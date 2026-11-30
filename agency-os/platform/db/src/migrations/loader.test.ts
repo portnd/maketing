@@ -51,6 +51,8 @@ describe('loadMigrations', () => {
       'core_outbox_relay_and_budgets',
       'core_outbox_relay_queue_index',
       'core_outbox_validate_terminal_state',
+      'core_approval_kind_length',
+      'core_approval_kind_length_validate',
     ]);
   });
 });
