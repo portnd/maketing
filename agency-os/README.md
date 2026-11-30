@@ -14,8 +14,11 @@ live in [`docs/adr/`](docs/adr/README.md).
 | `platform/observability` | JSON logging with PII/secret redaction, request context, OpenTelemetry                        |
 | `platform/db`            | SQL-first migrations + runner, Kysely access, `withAccessScope` (RLS), tenant isolation suite |
 | `platform/audit`         | Tamper-evident audit log (per-tenant SHA-256 hash chain)                                      |
+| `platform/outbox`        | Transactional outbox: enqueue with the business change; relay with leases, backoff, DLQ       |
+| `platform/cost-ledger`   | AI/generation/API spend ledger and fail-closed monthly budget guard (Bangkok months)          |
 | `platform/testing`       | Test doubles and PostgreSQL Testcontainers fixtures (dev only)                                |
-| `apps/api`               | Fastify HTTP API: OpenAPI 3.1, OIDC JWT auth, deny-by-default authorization                   |
+| `modules/approvals`      | Human-in-the-loop approval gates (domain / application / infrastructure layers)               |
+| `apps/api`               | Fastify HTTP API: OpenAPI 3.1 (`openapi.json`), OIDC JWT auth, deny-by-default authorization  |
 | `infra/terraform`        | AWS landing zone (Organizations, SCPs, CloudTrail, GuardDuty, Security Hub, Config, SSO)      |
 | `docs/adr`               | Architecture Decision Records 0001–0022                                                       |
 
@@ -37,12 +40,19 @@ pnpm build && pnpm --filter @agency-os/api start
 
 Ports bind to `127.0.0.1` only and are offset so they never clash with other local databases.
 
+## Container image
+
+`docker build -t agency-os-api .` produces one distroless, non-root image for both the API
+(default command) and the migrator (`node_modules/@agency-os/db/dist/cli/migrate-main.js`).
+
 ## Quality gates
 
 `pnpm verify` runs everything CI runs locally: format, lint (typescript-eslint strict), dependency
 boundaries (dependency-cruiser), migration lint (Squawk), typecheck, all tests with coverage
-thresholds, generated-types drift check and build. CI (`.github/workflows/ci.yml`) adds gitleaks,
-OSV, Trivy, Semgrep, Checkov and CodeQL.
+thresholds, generated-types and API-contract drift checks and build. CI (`../.github/workflows/`)
+adds hadolint + Trivy image scan, gitleaks, OSV, Semgrep (community + `.semgrep/` project rules),
+Checkov, CodeQL, OpenAPI breaking-change detection on PRs (oasdiff) and nightly mutation testing
+(`pnpm test:mutation`, Stryker, break threshold 80).
 
 Integration tests start their own PostgreSQL container — no local stack needed for `pnpm test`.
 

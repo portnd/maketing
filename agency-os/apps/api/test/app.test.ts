@@ -2,7 +2,16 @@ import { AppError, err } from '@agency-os/kernel';
 import { z } from 'zod';
 import { access } from '../src/http/access.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ALICE, createTestApi, TENANT_A, TENANT_B, type TestApi } from './fakes.js';
+import {
+  ALICE,
+  APPROVAL_1,
+  createTestApi,
+  pendingApproval,
+  TENANT_A,
+  TENANT_B,
+  type TestApi,
+} from './fakes.js';
+import { encodeCursor } from '../src/http/cursor.js';
 
 let api: TestApi;
 
@@ -86,6 +95,8 @@ describe('cross-cutting HTTP behaviour', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
       '/v1/me',
       '/v1/tenants/{tenantId}',
+      '/v1/tenants/{tenantId}/approvals',
+      '/v1/tenants/{tenantId}/approvals/{approvalId}/decision',
       '/v1/tenants/{tenantId}/audit/verification',
     ]);
   });
@@ -368,5 +379,119 @@ describe('rate limiting', () => {
     } finally {
       await limited.app.close();
     }
+  });
+});
+
+describe('approvals', () => {
+  const list = async (query = '') =>
+    api.app.inject({
+      method: 'GET',
+      url: `/v1/tenants/${TENANT_A}/approvals${query}`,
+      headers: await bearer(),
+    });
+  const decide = async (payload: unknown, approvalId = APPROVAL_1) =>
+    api.app.inject({
+      method: 'POST',
+      url: `/v1/tenants/${TENANT_A}/approvals/${approvalId}/decision`,
+      headers: await bearer(),
+      payload: payload as Record<string, unknown>,
+    });
+
+  it('lists pending approvals with a cursor for the next page', async () => {
+    const second = '00000000-0000-7000-8000-0000000000e2';
+    api.world.approvals.set(second, {
+      ...pendingApproval(second),
+      createdAt: '2026-12-01T03:05:00.000Z',
+    });
+
+    const first = await list('?limit=1');
+    expect(first.statusCode).toBe(200);
+    const body = first.json<{ items: { id: string }[]; nextCursor?: string }>();
+    expect(body.items.map((item) => item.id)).toEqual([APPROVAL_1]);
+    expect(body.nextCursor).toBeDefined();
+
+    await list(`?limit=1&cursor=${body.nextCursor ?? ''}`);
+    expect(api.approvalsPort.lastPage).toEqual({
+      limit: 1,
+      after: { createdAt: new Date('2026-12-01T03:00:00.000Z'), id: APPROVAL_1 },
+    });
+  });
+
+  it('defaults the page size and omits the cursor on the last page', async () => {
+    const response = await list();
+    expect(response.json()).toEqual({ items: [pendingApproval()] });
+    expect(api.approvalsPort.lastPage).toEqual({ limit: 20 });
+  });
+
+  it.each(['?limit=0', '?limit=101', '?limit=abc', '?cursor=not!base64'])(
+    'rejects invalid paging %s',
+    async (query) => {
+      const response = await list(query);
+      expect(response.statusCode).toBe(400);
+    },
+  );
+
+  it('rejects a well-formed but forged cursor', async () => {
+    const forged = Buffer.from(JSON.stringify({ c: 'x', i: 'y' })).toString('base64url');
+    const response = await list(`?cursor=${forged}`);
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('records a decision by the caller and returns the decided approval', async () => {
+    const response = await decide({ decision: 'approve', note: 'ok' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      id: APPROVAL_1,
+      status: 'approved',
+      decision: { by: ALICE, note: 'ok' },
+    });
+  });
+
+  it('answers 409 when the approval was already decided', async () => {
+    await decide({ decision: 'reject' });
+    const again = await decide({ decision: 'approve' });
+    expect(again.statusCode).toBe(409);
+    expect(again.json()).toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('answers 404 for an unknown approval', async () => {
+    const response = await decide({ decision: 'approve' }, '00000000-0000-7000-8000-0000000000ff');
+    expect(response.statusCode).toBe(404);
+  });
+
+  it.each([
+    { decision: 'maybe' },
+    {},
+    { decision: 'approve', note: 'x'.repeat(2_001) },
+    { decision: 'approve', approvedBy: 'someone-else' },
+  ])('rejects an invalid body %#', async (payload) => {
+    const response = await decide(payload);
+    expect(response.statusCode).toBe(400);
+    expect(api.world.approvals.get(APPROVAL_1)?.status).toBe('pending');
+  });
+
+  it('forbids roles without approval.decide from deciding', async () => {
+    api.world.roles.set(`${ALICE}:${TENANT_A}`, 'client_viewer');
+    const response = await decide({ decision: 'approve' });
+    expect(response.statusCode).toBe(403);
+    expect(api.world.approvals.get(APPROVAL_1)?.status).toBe('pending');
+  });
+
+  it('lets client_viewer read the queue', async () => {
+    api.world.roles.set(`${ALICE}:${TENANT_A}`, 'client_viewer');
+    expect((await list()).statusCode).toBe(200);
+  });
+
+  it('accepts an upper-case approval id and normalises it', async () => {
+    const response = await decide({ decision: 'approve' }, APPROVAL_1.toUpperCase());
+    expect(response.statusCode).toBe(200);
+  });
+});
+
+describe('cursor encoding used by the API', () => {
+  it('is stable for a given position', () => {
+    const cursor = { createdAt: new Date('2026-12-01T03:00:00.000Z'), id: APPROVAL_1 };
+    expect(encodeCursor(cursor)).toBe(encodeCursor(cursor));
   });
 });

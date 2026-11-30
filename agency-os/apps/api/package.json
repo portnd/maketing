@@ -19,9 +19,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "start": "node --import @opentelemetry/instrumentation/hook.mjs dist/main.js"
+    "start": "node --import @opentelemetry/instrumentation/hook.mjs dist/main.js",
+    "openapi": "tsx --conditions=@agency-os/source scripts/openapi.ts",
+    "openapi:check": "tsx --conditions=@agency-os/source scripts/openapi.ts --check"
   },
   "dependencies": {
+    "@agency-os/approvals": "workspace:*",
     "@agency-os/audit": "workspace:*",
     "@agency-os/config": "workspace:*",
     "@agency-os/db": "workspace:*",
@@ -33,6 +36,7 @@
     "@opentelemetry/instrumentation": "0.301.2",
     "fastify": "5.12.8",
     "fastify-type-provider-zod": "7.0.0",
+    "iovalkey": "0.4.0",
     "jose": "6.2.18",
     "kysely": "0.29.9",
     "pino": "10.4.0",
@@ -42,6 +46,7 @@
     "@agency-os/testing": "workspace:*",
     "@types/pg": "8.23.1",
     "pg": "8.23.1",
-    "testcontainers": "12.2.2"
+    "testcontainers": "12.2.2",
+    "tsx": "4.23.15"
   }
 }

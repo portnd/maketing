@@ -1,3 +1,4 @@
+export { createApprovalsAdapter, toApprovalView } from './adapters/approvals.js';
 export { createPostgresAdapters, type PostgresAdapters } from './adapters/postgres.js';
 export {
   isRole,

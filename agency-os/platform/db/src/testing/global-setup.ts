@@ -8,6 +8,8 @@ export interface ProvidedPostgres {
   readonly adminUrl: string;
   /** Unprivileged login role that inherits `agency_app` — what the services use. */
   readonly appUrl: string;
+  /** Login role that inherits `agency_outbox_relay` — what the outbox relay uses. */
+  readonly relayUrl: string;
 }
 
 declare module 'vitest' {
@@ -37,6 +39,12 @@ export default async function setup(project: TestProject): Promise<() => Promise
     memberOf: 'agency_app',
   });
 
-  project.provide('postgres', { adminUrl: postgres.adminUrl, appUrl });
+  const relayUrl = await createLoginRole(postgres.adminUrl, {
+    name: 'agency_outbox_relay_login',
+    password: 'agency_outbox_relay_login',
+    memberOf: 'agency_outbox_relay',
+  });
+
+  project.provide('postgres', { adminUrl: postgres.adminUrl, appUrl, relayUrl });
   return () => postgres.stop();
 }

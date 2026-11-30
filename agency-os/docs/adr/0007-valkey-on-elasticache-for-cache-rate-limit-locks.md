@@ -100,3 +100,21 @@ best place for.
   Postgres without breaching hot-path budgets).
 - A need for durable streams/queues arises — use Temporal or a purpose-built
   service, not Valkey.
+
+## Amendment — 2026-12-01 (Sprint 2): rate limiting fails open
+
+The API's rate limiter uses Valkey as a shared store (`@fastify/rate-limit` with
+`iovalkey`, namespace `agency-os:rate-limit:`) so limits hold across all instances.
+When Valkey is unreachable the limiter **fails open** (`skipOnError: true`): the
+client is configured with `enableOfflineQueue: false` and `maxRetriesPerRequest: 1`,
+so requests are never stalled waiting for Valkey, and limits resume automatically
+once it is reachable again.
+
+- **Why:** rate limiting protects capacity; making Valkey a hard dependency of every
+  request would turn a cache outage into a full API outage. WAF rate rules (ADR 0010)
+  remain in front as the coarse, always-on layer.
+- **Enforced by:** `VALKEY_URL` must be `rediss://` (TLS) in production (config
+  validation); integration tests prove the shared budget across two instances and
+  the fail-open behaviour against an unreachable Valkey.
+- **Revisit when:** a feature needs a hard (fail-closed) limit, e.g. per-tenant AI
+  spend — that uses the cost ledger's budget guard in PostgreSQL, not Valkey.

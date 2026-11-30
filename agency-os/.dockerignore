@@ -1,0 +1,19 @@
+# Only what the build needs; never secrets, local state or build output.
+**/node_modules
+**/dist
+**/coverage
+**/reports
+**/.turbo
+**/.stryker-tmp
+**/*.tsbuildinfo
+.git
+.github
+.env
+.env.*
+!.env.example
+infra
+docs
+**/*.md
+compose.yaml
+Dockerfile
+.dockerignore

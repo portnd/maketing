@@ -30,6 +30,8 @@ export const apiConfigSchema = z
     OIDC_JWKS_URL: url(['https:', 'http:']),
 
     RATE_LIMIT_PER_MINUTE: positiveInteger.prefault('300'),
+    /** Shared rate-limit store. Required (with TLS) in production. */
+    VALKEY_URL: secretUrl(['redis:', 'rediss:']).optional(),
     OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: url(['http:', 'https:']).optional(),
   })
   .superRefine((config, context) => {
@@ -46,6 +48,13 @@ export const apiConfigSchema = z
         code: 'custom',
         path: ['OIDC_ISSUER'],
         message: 'must use https in production',
+      });
+    }
+    if (config.VALKEY_URL?.reveal().protocol !== 'rediss:') {
+      context.addIssue({
+        code: 'custom',
+        path: ['VALKEY_URL'],
+        message: 'a rediss:// (TLS) URL is required in production',
       });
     }
     if (config.OIDC_JWKS_URL.protocol !== 'https:') {

@@ -1,6 +1,6 @@
 # ACTION PLAN — AI-Native Agency ("Agency OS")
 
-> **สถานะ:** v1.2 · อัปเดต 2026-12-01 (Sprint 1 เสร็จ)
+> **สถานะ:** v1.3 · อัปเดต 2026-12-01 (Sprint 2 เสร็จ)
 > **เจ้าของแผน:** Founder · **ที่ปรึกษาและผู้สร้างระบบ:** Claude
 > **เอกสารนี้คือ:** แผนปฏิบัติการหลักของบริษัท ใช้ตัดสินใจ จัดลำดับงาน และติดตามความคืบหน้า อัปเดตทุกสัปดาห์
 > **เอกสารคู่กัน:** [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md) — มาตรฐานวิศวกรรมที่บังคับใช้กับโค้ดทุกบรรทัด
@@ -595,9 +595,35 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - ให้ทนายประเมิน **PDPA cross-border transfer** สำหรับ Claude API (ข้อมูล prompt ประมวลผลนอกประเทศไทย) และผู้ให้บริการ SaaS อื่น (R11)
 - ถ้า repo อยู่ใน GitHub organization ต้องมี `GITLEAKS_LICENSE` สำหรับ CI
 
+## 13. Sprint 2: สถานะ (เสร็จ 2026-12-01, branch `sprint-2/platform-core`)
+
+**ผลลัพธ์:** `pnpm verify` ผ่านทุก gate — เทสต์ 652 รายการใน 10 package, coverage statements 99–100% ทุก package
+
+| # | งาน | สถานะ | หลักฐาน |
+|---|---|---|---|
+| 1 | Transactional outbox + relay (lease, backoff แบบ jitter, dead-letter, role `agency_outbox_relay` ที่แตะได้เฉพาะคอลัมน์ส่งงาน) | ✅ | `platform/outbox`, migration 0005–0007 |
+| 2 | Cost ledger + budget guard แบบ fail-closed (นับเดือนตามเวลากรุงเทพ, เงินเป็นจำนวนเต็ม micro-unit) | ✅ | `platform/cost-ledger`, ตาราง `core.tenant_budgets` |
+| 3 | Approvals module (domain/application/infrastructure) + API list/decide; การตัดสินใจ audit และ outbox commit พร้อมกันใน transaction เดียว | ✅ | `modules/approvals`, `/v1/tenants/{id}/approvals` |
+| 4 | Rate limit ใช้ Valkey ร่วมกันทุก instance (fail-open ตาม ADR 0007) | ✅ | เทสต์กับ Valkey จริง 2 instance |
+| 5 | Container image distroless non-root + hadolint + Trivy ใน CI | ✅ | Trivy 0 ช่องโหว่ (เปลี่ยนเป็น Debian 13 เพราะ Debian 12 มี libssl3 ที่ยังไม่แพตช์) |
+| 6 | Contract gate: `openapi.json` + ตรวจ breaking change ใน PR (oasdiff) | ✅ | `apps/api/openapi.json` |
+| 7 | Mutation testing (Stryker) ทุก domain package + nightly CI | ✅ | kernel 100%, outbox 97%, approvals 93%, cost-ledger 90%, audit 86% |
+| 8 | Semgrep project rules (มี rule tests), ESLint boundary สำหรับ LLM SDK, Renovate | ✅ | `.semgrep/`, `renovate.json` |
+
+**ข้อสังเกต**
+- `renovate.json` ยังไม่ได้ผ่าน validator ในเครื่อง (ระบบสิทธิ์ไม่อนุญาตให้ดาวน์โหลด package `renovate` ผ่าน npx) — Renovate จะตรวจเองตอนรันครั้งแรก
+- Relay ของ outbox ยังไม่มี process ที่รันจริง (จะอยู่ใน `apps/worker` พร้อม Temporal ใน Sprint 3) และยังไม่มี publisher ปลายทาง
+
+**Backlog Sprint 3**
+- `apps/worker` + Temporal: รัน outbox relay, workflow ที่รอ `approval.decided`, sweeper ปิด approval ที่หมดอายุ
+- `platform/agent-runtime`: model routing (Opus/Sonnet/Haiku), budget guard ก่อนทุก call, บันทึก cost ledger, tracing (Langfuse) — เป็นที่เดียวที่ ESLint อนุญาตให้ import LLM SDK
+- Brand Brain v1 (W3 ในแผน) สำหรับลูกค้า #1
+- เชื่อม IdP จริง + provisioning tenant/user/budget (ต้องรอการเลือก WorkOS/Auth0 ตาม ADR 0013)
+
 ---
 
 ### Changelog
+- **2026-12-01** — v1.3 Sprint 2 เสร็จ: outbox, cost ledger + budget guard, approvals + API, Valkey rate limit, container image, contract/mutation/SAST gates; เพิ่มข้อ 13 และ backlog Sprint 3
 - **2026-12-01** — v1.2 Sprint 1 เสร็จ: ฐานระบบ (kernel, config, observability, db + RLS, audit, API, Terraform, CI) ผ่านทุก gate; เพิ่ม R11 (PDPA cross-border) และ backlog Sprint 2
 - **2026-12-01** — v1.1 อัปเดตตามคำตอบ D1, D3, D4 และ D5: ลูกค้ารายแรกเป็นธุรกิจ Sound Healing (B2B + B2C), เปลี่ยน playbook แรกเป็นธุรกิจบริการ, ยกระดับ tech stack เป็น enterprise (AWS, Aurora PostgreSQL, Temporal, Fastify, Kysely, Terraform), เพิ่ม Booking, Local Search และ B2B Pipeline Engine, เพิ่ม pen test และ DR drill และเชื่อมกับ ENGINEERING_STANDARDS.md
 - **2026-11-30** — v1.0 แผนปฏิบัติการฉบับแรก

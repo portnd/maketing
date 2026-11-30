@@ -25,6 +25,7 @@ export default tseslint.config(
       '**/.stryker-tmp/**',
       'infra/**',
       'platform/db/src/generated/**',
+      '.semgrep/**',
     ],
   },
   js.configs.recommended,
@@ -57,6 +58,18 @@ export default tseslint.config(
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
       ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@anthropic-ai/*', '@aws-sdk/client-bedrock*', 'openai'],
+              message:
+                'Call models only through @agency-os/agent-runtime (model routing, budget guard, cost ledger, tracing, guardrails).',
+            },
+          ],
+        },
+      ],
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/consistent-type-exports': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
@@ -68,6 +81,11 @@ export default tseslint.config(
         { allowString: false, allowNumber: false, allowNullableObject: true },
       ],
     },
+  },
+  {
+    // The one place allowed to talk to model providers directly.
+    files: ['platform/agent-runtime/src/**'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   {
     // Command-line scripts report to the terminal.

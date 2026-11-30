@@ -45,7 +45,7 @@ describe('runMigrateCommand', () => {
     expect(code).toBe(0);
     expect(lines.at(-1)).toMatchObject({
       message: 'migrations complete',
-      applied: 4,
+      applied: 7,
       alreadyApplied: 0,
     });
     const tables = await withClient(database.url, async (client) => {
@@ -54,7 +54,7 @@ describe('runMigrateCommand', () => {
       );
       return (result.rows[0] as { n: number }).n;
     });
-    expect(tables).toBe(8);
+    expect(tables).toBe(9);
   });
 
   it('exits 78 on invalid configuration without logging the bad value', async () => {

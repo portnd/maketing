@@ -48,6 +48,9 @@ describe('loadMigrations', () => {
       'core_tenancy',
       'core_audit',
       'core_workflow_support',
+      'core_outbox_relay_and_budgets',
+      'core_outbox_relay_queue_index',
+      'core_outbox_validate_terminal_state',
     ]);
   });
 });

@@ -9,6 +9,8 @@ import { createLogger } from '@agency-os/observability';
 import { withClient } from '@agency-os/testing';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
+import { createApprovalsAdapter } from '../src/adapters/approvals.js';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiServer } from '../src/http/app.js';
@@ -84,6 +86,13 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         clock: { now: () => NOW },
       }),
       ...createPostgresAdapters(db),
+      approvals: createApprovalsAdapter(
+        createApprovalsService({
+          uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
+          ids: uuidV7Generator,
+          clock: { now: () => NOW },
+        }),
+      ),
       rateLimit: { max: 1_000, timeWindowMs: 60_000 },
       trustProxy: false,
     });
@@ -199,5 +208,86 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       client.query("UPDATE core.users SET status = 'disabled' WHERE id = $1", [seeded.userId]),
     );
     expect((await get('/v1/me', seeded.subject)).statusCode).toBe(401);
+  });
+
+  it('runs an approval from agent request to human decision, with audit and outbox', async () => {
+    const seeded = await seed('client_approver');
+    const service = createApprovalsService({
+      uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
+      ids: uuidV7Generator,
+      clock: { now: () => NOW },
+    });
+    const opened = await service.request({
+      tenantId: seeded.tenantId,
+      kind: 'content.publish',
+      subject: { type: 'content_item', id: 'post-1' },
+      requestedBy: { type: 'agent', id: 'content-agent' },
+      payload: { caption: 'Sound bath' },
+    });
+    const approvalId = opened.ok ? opened.value.id : '';
+
+    const queue = await get(`/v1/tenants/${seeded.tenantId}/approvals`, seeded.subject);
+    expect(queue.json<{ items: { id: string }[] }>().items.map((item) => item.id)).toEqual([
+      approvalId,
+    ]);
+
+    const decided = await app.inject({
+      method: 'POST',
+      url: `/v1/tenants/${seeded.tenantId}/approvals/${approvalId}/decision`,
+      headers: { authorization: `Bearer ${await issuer.sign({ sub: seeded.subject })}` },
+      payload: { decision: 'approve' },
+    });
+    expect(decided.statusCode).toBe(200);
+    expect(decided.json()).toMatchObject({ status: 'approved', decision: { by: seeded.userId } });
+
+    const rows = await withClient(adminUrl, async (client) => ({
+      audit: (
+        await client.query<{ action: string; actor_id: string }>(
+          'SELECT action, actor_id FROM core.audit_events WHERE tenant_id = $1 ORDER BY seq',
+          [seeded.tenantId],
+        )
+      ).rows,
+      outbox: (
+        await client.query<{ event_type: string }>(
+          'SELECT event_type FROM core.outbox_events WHERE tenant_id = $1 ORDER BY created_at, id',
+          [seeded.tenantId],
+        )
+      ).rows.map((row) => row.event_type),
+    }));
+    expect(rows.audit).toEqual([
+      { action: 'approval.requested', actor_id: 'content-agent' },
+      { action: 'approval.approved', actor_id: seeded.userId },
+    ]);
+    expect(rows.outbox).toEqual(['approval.requested', 'approval.decided']);
+
+    const emptied = await get(`/v1/tenants/${seeded.tenantId}/approvals`, seeded.subject);
+    expect(emptied.json()).toEqual({ items: [] });
+  });
+
+  it('never shows or decides another tenant’s approvals', async () => {
+    const [mine, theirs] = await Promise.all([seed('client_admin'), seed('client_admin')]);
+    const service = createApprovalsService({
+      uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
+      ids: uuidV7Generator,
+      clock: { now: () => NOW },
+    });
+    const opened = await service.request({
+      tenantId: theirs.tenantId,
+      kind: 'content.publish',
+      subject: { type: 'content_item', id: 'secret-post' },
+      requestedBy: { type: 'agent', id: 'content-agent' },
+    });
+    const theirApproval = opened.ok ? opened.value.id : '';
+
+    const queue = await get(`/v1/tenants/${mine.tenantId}/approvals`, mine.subject);
+    expect(queue.json()).toEqual({ items: [] });
+
+    const attempt = await app.inject({
+      method: 'POST',
+      url: `/v1/tenants/${mine.tenantId}/approvals/${theirApproval}/decision`,
+      headers: { authorization: `Bearer ${await issuer.sign({ sub: mine.subject })}` },
+      payload: { decision: 'approve' },
+    });
+    expect(attempt.statusCode).toBe(404);
   });
 });

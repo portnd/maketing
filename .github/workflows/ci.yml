@@ -27,6 +27,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Full history so the base branch's API contract is available without re-authenticating.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -41,8 +43,43 @@ jobs:
       # Integration tests start PostgreSQL 17 + pgvector with Testcontainers (Docker is on the runner).
       - run: pnpm test:coverage
       - name: Generated database types are up to date
-        run: pnpm --filter @agency-os/db codegen:check
+        run: pnpm codegen:check
+      - name: API contract (OpenAPI) is up to date
+        run: pnpm openapi:check
+      - name: No breaking API changes against the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if git show "origin/$BASE_REF:agency-os/apps/api/openapi.json" > "$RUNNER_TEMP/base-openapi.json" 2>/dev/null; then
+            docker run --rm -v "$RUNNER_TEMP:/base:ro" -v "$PWD/apps/api:/head:ro" \
+              tufin/oasdiff@sha256:12c79a50de1d58514c2961d2a41cf5b47cede5fc9b30697f5010518ef1195cc9 \
+              breaking /base/base-openapi.json /head/openapi.json --fail-on ERR
+          else
+            echo "Base branch has no contract yet; skipping breaking-change check."
+          fi
       - run: pnpm build
+
+  image:
+    name: Container image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Dockerfile lint (hadolint)
+        run: docker run --rm -i hadolint/hadolint@sha256:9a3944b7fddcb947d1ffd90829ac1a6e5c30479223358f249d8b96c7d0019e27 < Dockerfile
+      - name: Build
+        run: docker build -t agency-os-api:${{ github.sha }} .
+      - name: Image vulnerabilities and secrets (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: agency-os-api:${{ github.sha }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
 
   security:
     name: Secrets, dependencies, SAST, IaC
@@ -72,10 +109,17 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: true
-      - name: SAST (Semgrep)
+      - name: SAST rule tests (Semgrep)
         run: >-
-          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep
-          semgrep scan --config p/default --config p/typescript --config p/nodejsscan --error --metrics=off
+          docker run --rm -v "$PWD:/src" -w /src
+          semgrep/semgrep@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1
+          semgrep --test --metrics=off --config .semgrep/agency-os.yml .semgrep/agency-os.ts
+      - name: SAST (Semgrep community + project rules)
+        run: >-
+          docker run --rm -v "$PWD:/src" -w /src
+          semgrep/semgrep@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1
+          semgrep scan --config p/default --config p/typescript --config p/nodejsscan
+          --config .semgrep/agency-os.yml --exclude .semgrep --error --metrics=off
       - name: Terraform policy (Checkov)
         uses: bridgecrewio/checkov-action@6af769058023f4615614ef5304e7c909e8937bda # v12.3148.0
         with:
@@ -97,4 +141,8 @@ jobs:
         with:
           languages: javascript-typescript
           queries: security-and-quality
+          # Semgrep rule tests are deliberately insecure fixtures.
+          config: |
+            paths-ignore:
+              - agency-os/.semgrep
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

@@ -1,0 +1,46 @@
+# Project-specific SAST rules (ENGINEERING_STANDARDS §5). Rule tests live in
+# agency-os.ts next to this file (`semgrep --test .semgrep/`); CI runs both.
+rules:
+  - id: kysely-sql-raw-with-dynamic-input
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      sql.raw() inserts text into SQL unescaped. Use the sql`` template (bound
+      parameters) or sql.ref()/sql.table() for identifiers.
+    patterns:
+      - pattern: sql.raw($X)
+      - pattern-not: sql.raw("...")
+    paths:
+      exclude: ['*.test.ts', '**/test/**']
+
+  - id: rls-scope-must-be-transaction-local
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Row-level-security scope (app.*) must be set with set_config(..., true) so it
+      ends with the transaction and never leaks to the next user of a pooled connection.
+    pattern-regex: set_config\(\s*'app\.[a-z_]+'\s*,[^)]*,\s*false\s*\)
+    paths:
+      exclude: ['*.test.ts', '**/test/**']
+
+  - id: jwt-decoded-without-verification
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      decodeJwt() does not verify the signature. Use the AccessTokenVerifier
+      (jwtVerify with issuer, audience and allowed algorithms).
+    pattern-either:
+      - pattern: decodeJwt(...)
+      - pattern: $JOSE.decodeJwt(...)
+    paths:
+      exclude: ['*.test.ts', '**/test/**']
+
+  - id: insecure-randomness
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Math.random() is predictable. Use node:crypto (randomUUID/randomBytes) for
+      identifiers and secrets, or an injected RandomSource for jitter.
+    pattern: Math.random()
+    paths:
+      exclude: ['*.test.ts', '**/test/**']

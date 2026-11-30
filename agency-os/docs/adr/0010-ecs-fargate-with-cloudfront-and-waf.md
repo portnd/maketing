@@ -92,3 +92,18 @@ layer with WAF and DDoS protection.
 - Fargate spend becomes a material share of infra cost with steady utilisation →
   evaluate ECS on EC2 capacity providers.
 - A required Fargate feature is missing in the chosen region.
+
+## Amendment — 2026-12-01 (Sprint 2): container image
+
+One image (`agency-os/Dockerfile`) runs both the API (default command) and the
+migrator (`node_modules/@agency-os/db/dist/cli/migrate-main.js`), so a release always
+ships schema and code built from the same commit.
+
+- Build stage `node:24-trixie-slim`, runtime `gcr.io/distroless/nodejs24-debian13:nonroot`,
+  both pinned by digest (Renovate bumps them). The runtime has no shell or package
+  manager and runs as UID 65532.
+- **Debian 13, not 12:** on 2026-12-01 the Debian 12 distroless image still carried an
+  unpatched `libssl3` (1 CRITICAL, 6 HIGH with fixes available, per Trivy). The
+  Debian 13 image had none.
+- **Enforced by:** CI `image` job — hadolint, build, Trivy image scan failing on
+  fixable HIGH/CRITICAL vulnerabilities or embedded secrets.

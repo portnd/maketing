@@ -21,12 +21,16 @@
     "dev:down": "docker compose down",
     "db:migrate": "pnpm --filter @agency-os/db run migrate",
     "db:codegen": "pnpm --filter @agency-os/db run codegen",
-    "verify": "pnpm format:check && pnpm lint && pnpm depcruise && pnpm lint:migrations && pnpm typecheck && pnpm test:coverage && pnpm codegen:check && pnpm build",
+    "verify": "pnpm format:check && pnpm lint && pnpm depcruise && pnpm lint:migrations && pnpm typecheck && pnpm test:coverage && pnpm codegen:check && pnpm openapi:check && pnpm build",
     "db:dev-app-role": "docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U agency_owner -d agency_os -c \"DO \\$\\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'agency_app_dev') THEN CREATE ROLE agency_app_dev LOGIN NOBYPASSRLS PASSWORD 'agency_app_dev_local_only' IN ROLE agency_app; END IF; END \\$\\$;\"",
-    "codegen:check": "pnpm --filter @agency-os/db codegen:check"
+    "codegen:check": "pnpm --filter @agency-os/db codegen:check",
+    "openapi:check": "pnpm --filter @agency-os/api openapi:check",
+    "test:mutation": "turbo run test:mutation --concurrency=1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "24.19.4",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/eslint-plugin": "1.6.28",

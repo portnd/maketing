@@ -4,7 +4,8 @@ import { randomBytes } from 'node:crypto';
 import { inject } from 'vitest';
 import { createDatabase, type Database } from '../src/database.js';
 
-export const postgres = (): { adminUrl: string; appUrl: string } => inject('postgres');
+export const postgres = (): { adminUrl: string; appUrl: string; relayUrl: string } =>
+  inject('postgres');
 
 /** Kysely connected as the unprivileged application role (RLS applies). */
 export function appDatabase(): Database {

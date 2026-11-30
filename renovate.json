@@ -1,0 +1,53 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Dependency updates for Agency OS. Everything is pinned (exact versions, action SHAs, image digests); Renovate keeps the pins fresh.",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":pinAllExceptPeerDependencies",
+    "docker:pinDigests"
+  ],
+  "timezone": "Asia/Bangkok",
+  "schedule": ["before 9am on monday"],
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 5,
+  "labels": ["dependencies"],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 9am on monday"]
+  },
+  "vulnerabilityAlerts": {
+    "labels": ["security"],
+    "minimumReleaseAge": null,
+    "schedule": ["at any time"]
+  },
+  "packageRules": [
+    {
+      "description": "OpenTelemetry SDK and API versions must move together (peer ranges)",
+      "groupName": "OpenTelemetry",
+      "matchPackageNames": ["@opentelemetry/**"]
+    },
+    {
+      "groupName": "Stryker",
+      "matchPackageNames": ["@stryker-mutator/**"]
+    },
+    {
+      "groupName": "typescript-eslint",
+      "matchPackageNames": ["typescript-eslint", "@typescript-eslint/**"]
+    },
+    {
+      "description": "typescript-eslint supports TypeScript < 6.1 only (ADR 0001)",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<6.1.0"
+    },
+    {
+      "description": "Node.js 24 LTS line (ADR 0001); the runtime image and .nvmrc move together",
+      "matchDepNames": ["node", "gcr.io/distroless/nodejs24-debian13"],
+      "groupName": "Node.js runtime"
+    },
+    {
+      "groupName": "Terraform providers",
+      "matchManagers": ["terraform"]
+    }
+  ]
+}

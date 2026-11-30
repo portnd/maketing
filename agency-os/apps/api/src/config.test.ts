@@ -48,7 +48,7 @@ describe('apiConfigSchema', () => {
 
   it('requires database TLS and https identity endpoints in production', () => {
     const paths = issuesOf({ ...minimal, NODE_ENV: 'production' }).map((issue) => issue.path);
-    expect(paths.sort()).toEqual(['DATABASE_TLS_CA', 'OIDC_ISSUER', 'OIDC_JWKS_URL']);
+    expect(paths.sort()).toEqual(['DATABASE_TLS_CA', 'OIDC_ISSUER', 'OIDC_JWKS_URL', 'VALKEY_URL']);
   });
 
   it('accepts a hardened production configuration', () => {
@@ -58,6 +58,7 @@ describe('apiConfigSchema', () => {
       DATABASE_TLS_CA: '-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----',
       OIDC_ISSUER: 'https://auth.agency-os.example/',
       OIDC_JWKS_URL: 'https://auth.agency-os.example/.well-known/jwks.json',
+      VALKEY_URL: 'rediss://cache.agency-os.internal:6379',
     });
     expect(result.ok).toBe(true);
   });
@@ -67,5 +68,17 @@ describe('apiConfigSchema', () => {
       (i) => i.path,
     );
     expect(paths.sort()).toEqual(['DATABASE_URL', 'OIDC_AUDIENCE']);
+  });
+
+  it('rejects a plaintext Valkey URL in production', () => {
+    const paths = issuesOf({
+      ...minimal,
+      NODE_ENV: 'production',
+      DATABASE_TLS_CA: 'ca',
+      OIDC_ISSUER: 'https://auth.agency-os.example/',
+      OIDC_JWKS_URL: 'https://auth.agency-os.example/.well-known/jwks.json',
+      VALKEY_URL: 'redis://cache:6379',
+    }).map((issue) => issue.path);
+    expect(paths).toEqual(['VALKEY_URL']);
   });
 });
