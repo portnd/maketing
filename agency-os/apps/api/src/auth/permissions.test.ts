@@ -19,17 +19,26 @@ describe('isRole', () => {
 });
 
 describe('roleGrants', () => {
-  const matrix: Record<Role, Record<Permission, boolean>> = {
-    agency_owner: { 'tenant.read': true, 'audit.verify': true },
-    strategist: { 'tenant.read': true, 'audit.verify': false },
-    creative: { 'tenant.read': true, 'audit.verify': false },
-    engineer: { 'tenant.read': true, 'audit.verify': true },
-    performance: { 'tenant.read': true, 'audit.verify': false },
-    ops: { 'tenant.read': true, 'audit.verify': false },
-    client_admin: { 'tenant.read': true, 'audit.verify': true },
-    client_approver: { 'tenant.read': true, 'audit.verify': false },
-    client_viewer: { 'tenant.read': true, 'audit.verify': false },
+  const T = true;
+  const F = false;
+  // tenant.read, audit.verify, approval.read, approval.decide
+  const rows: Record<Role, [boolean, boolean, boolean, boolean]> = {
+    agency_owner: [T, T, T, T],
+    strategist: [T, F, T, T],
+    creative: [T, F, T, T],
+    engineer: [T, T, T, F],
+    performance: [T, F, T, T],
+    ops: [T, F, T, T],
+    client_admin: [T, T, T, T],
+    client_approver: [T, F, T, T],
+    client_viewer: [T, F, T, F],
   };
+  const matrix = Object.fromEntries(
+    Object.entries(rows).map(([role, grants]) => [
+      role,
+      Object.fromEntries(PERMISSIONS.map((permission, index) => [permission, grants[index]])),
+    ]),
+  ) as Record<Role, Record<Permission, boolean>>;
 
   const cases = ROLES.flatMap((role) =>
     PERMISSIONS.map((permission) => [role, permission, matrix[role][permission]] as const),

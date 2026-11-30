@@ -19,4 +19,15 @@ export {
   type TenantId,
   type UserId,
 } from './ids.js';
-export { andThen, err, map, mapErr, ok, type Err, type Ok, type Result } from './result.js';
+export type { JsonObject, JsonPrimitive, JsonValue } from './json.js';
+export {
+  andThen,
+  err,
+  expectOk,
+  map,
+  mapErr,
+  ok,
+  type Err,
+  type Ok,
+  type Result,
+} from './result.js';

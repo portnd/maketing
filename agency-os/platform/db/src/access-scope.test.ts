@@ -1,9 +1,9 @@
 import { uuidV7Generator } from '@agency-os/kernel';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { appDatabase } from '../test/support.js';
+import { appDatabase, postgres } from '../test/support.js';
 import { withAccessScope } from './access-scope.js';
-import { isDatabaseReachable, type Database } from './database.js';
+import { createDatabase, isDatabaseReachable, type Database } from './database.js';
 
 describe('withAccessScope', () => {
   let db: Database;
@@ -36,16 +36,37 @@ describe('withAccessScope', () => {
     expect(scope).toEqual({ tenant: null, user: null, subject: null });
   });
 
-  it('returns the work result and rolls back when the work throws', async () => {
+  it('returns the work result', async () => {
     await expect(withAccessScope(db, {}, () => Promise.resolve(42))).resolves.toBe(42);
+  });
 
-    const marker = `rollback_probe_${uuidV7Generator.next().replaceAll('-', '')}`;
-    await expect(
-      withAccessScope(db, {}, async (trx) => {
-        await sql`SELECT set_config('app.marker', ${marker}, false)`.execute(trx);
-        throw new Error('work failed');
-      }),
-    ).rejects.toThrow('work failed');
+  it('rolls back everything — even session-level settings — when the work throws', async () => {
+    const single = createDatabase({
+      connectionString: postgres().appUrl,
+      applicationName: 'rollback-probe',
+      maxConnections: 1,
+      connectionTimeoutMs: 5_000,
+      idleTimeoutMs: 1_000,
+      statementTimeoutMs: 10_000,
+      lockTimeoutMs: 2_000,
+      idleInTransactionTimeoutMs: 10_000,
+      tls: 'disabled',
+    });
+    try {
+      await expect(
+        withAccessScope(single, {}, async (trx) => {
+          // Session-level on purpose: only a real ROLLBACK can undo it.
+          await sql`SELECT set_config('app.rollback_probe', 'written', false)`.execute(trx);
+          throw new Error('work failed');
+        }),
+      ).rejects.toThrow('work failed');
+      const probe = await sql<{
+        value: string | null;
+      }>`SELECT current_setting('app.rollback_probe', true) AS value`.execute(single);
+      expect(probe.rows[0]?.value ?? '').toBe('');
+    } finally {
+      await single.destroy();
+    }
   });
 
   it('binds scope values as parameters, never as SQL text', async () => {

@@ -16,6 +16,10 @@
     "test:coverage": {
       "inputs": ["src/**", "test/**", "migrations/**", "vitest.config.ts", "package.json"],
       "outputs": ["coverage/**"]
+    },
+    "test:mutation": {
+      "inputs": ["src/**", "stryker.config.json", "vitest.mutation.config.ts"],
+      "outputs": ["reports/mutation/**"]
     }
   }
 }

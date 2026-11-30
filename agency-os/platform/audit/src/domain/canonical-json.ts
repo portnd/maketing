@@ -1,8 +1,6 @@
-export type JsonPrimitive = string | number | boolean | null;
-export type JsonValue = JsonPrimitive | readonly JsonValue[] | JsonObject;
-export interface JsonObject {
-  readonly [key: string]: JsonValue;
-}
+import type { JsonValue } from '@agency-os/kernel';
+
+export type { JsonObject, JsonPrimitive, JsonValue } from '@agency-os/kernel';
 
 /**
  * Deterministic JSON: object keys sorted by code point, no insignificant

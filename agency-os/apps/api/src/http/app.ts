@@ -23,8 +23,16 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import { roleGrants } from '../auth/permissions.js';
+import type { ValkeyClient } from '../adapters/valkey.js';
 import type { AccessTokenVerifier } from '../auth/token-verifier.js';
-import type { AuditVerifier, IdentityDirectory, ReadinessProbe, TenantReader } from '../ports.js';
+import type {
+  ApprovalsPort,
+  AuditVerifier,
+  IdentityDirectory,
+  ReadinessProbe,
+  TenantReader,
+} from '../ports.js';
+import { approvalRoutes } from '../routes/approvals.js';
 import { healthRoutes } from '../routes/health.js';
 import { meRoutes } from '../routes/me.js';
 import { openApiRoutes } from '../routes/openapi.js';
@@ -41,8 +49,14 @@ export interface ApiDependencies {
   readonly identity: IdentityDirectory;
   readonly tenants: TenantReader;
   readonly audit: AuditVerifier;
+  readonly approvals: ApprovalsPort;
   readonly readiness: ReadinessProbe;
-  readonly rateLimit: { readonly max: number; readonly timeWindowMs: number };
+  readonly rateLimit: {
+    readonly max: number;
+    readonly timeWindowMs: number;
+    /** Shared store so limits hold across all API instances. Omitted only in local dev and tests. */
+    readonly store?: ValkeyClient;
+  };
   readonly trustProxy: boolean;
 }
 
@@ -101,8 +115,14 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(rateLimit, {
     max: deps.rateLimit.max,
     timeWindow: deps.rateLimit.timeWindowMs,
-    // TODO(W2): move to the Valkey store so limits hold across API instances (ADR 0007).
     errorResponseBuilder: () => new AppError('RATE_LIMITED', 'Rate limit exceeded'),
+    ...(deps.rateLimit.store && {
+      redis: deps.rateLimit.store,
+      nameSpace: 'agency-os:rate-limit:',
+      // Fail open: rate limiting protects capacity, so a Valkey outage must not take the
+      // whole API down with it. Limits resume as soon as Valkey is reachable (ADR 0007).
+      skipOnError: true,
+    }),
   });
 
   await app.register(swagger, {
@@ -221,6 +241,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(openApiRoutes);
   await app.register(meRoutes, { identity: deps.identity });
   await app.register(tenantRoutes, { tenants: deps.tenants, audit: deps.audit });
+  await app.register(approvalRoutes, { approvals: deps.approvals });
 
   return app;
 }

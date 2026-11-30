@@ -4,7 +4,10 @@ import { createDatabase } from '@agency-os/db';
 import { systemClock, uuidV7Generator } from '@agency-os/kernel';
 import { createLogger, startTelemetry } from '@agency-os/observability';
 import { createRemoteJWKSet } from 'jose';
+import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
+import { createApprovalsAdapter } from './adapters/approvals.js';
 import { createPostgresAdapters } from './adapters/postgres.js';
+import { createValkeyClient } from './adapters/valkey.js';
 import { createJwtVerifier } from './auth/token-verifier.js';
 import { apiConfigSchema } from './config.js';
 import { buildApp } from './http/app.js';
@@ -46,6 +49,11 @@ const db = createDatabase({
     config.DATABASE_TLS_CA === undefined ? 'disabled' : { caCertificate: config.DATABASE_TLS_CA },
 });
 
+const valkey =
+  config.VALKEY_URL === undefined
+    ? undefined
+    : createValkeyClient({ url: config.VALKEY_URL.reveal().href });
+
 const app = await buildApp({
   logger,
   version: config.SERVICE_VERSION,
@@ -61,7 +69,18 @@ const app = await buildApp({
     clock: systemClock,
   }),
   ...createPostgresAdapters(db),
-  rateLimit: { max: config.RATE_LIMIT_PER_MINUTE, timeWindowMs: 60_000 },
+  approvals: createApprovalsAdapter(
+    createApprovalsService({
+      uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
+      ids: uuidV7Generator,
+      clock: systemClock,
+    }),
+  ),
+  rateLimit: {
+    max: config.RATE_LIMIT_PER_MINUTE,
+    timeWindowMs: 60_000,
+    ...(valkey && { store: valkey }),
+  },
   trustProxy: config.TRUST_PROXY,
 });
 
@@ -72,6 +91,7 @@ async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, 'shutting down');
   await app.close();
   await db.destroy();
+  await valkey?.quit();
   await telemetry.shutdown();
 }
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {

@@ -1,4 +1,4 @@
-import type { TenantId, UserId } from '@agency-os/kernel';
+import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
 import type { Role } from './auth/permissions.js';
 
 export interface UserRecord {
@@ -49,4 +49,36 @@ export interface AuditVerifier {
 
 export interface ReadinessProbe {
   isReady(): Promise<boolean>;
+}
+
+export interface ApprovalView {
+  readonly id: string;
+  readonly kind: string;
+  readonly subject: { readonly type: string; readonly id: string };
+  readonly status: 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled';
+  readonly requestedBy: { readonly type: 'user' | 'agent' | 'system'; readonly id: string };
+  readonly payload: JsonObject;
+  readonly expiresAt?: string;
+  readonly decision?: { readonly by: string; readonly at: string; readonly note?: string };
+  readonly createdAt: string;
+}
+
+export interface ApprovalCursor {
+  readonly createdAt: Date;
+  readonly id: string;
+}
+
+export interface ApprovalsPort {
+  listPending(
+    scope: TenantAccessScope,
+    page: { readonly limit: number; readonly after?: ApprovalCursor },
+  ): Promise<{ readonly items: readonly ApprovalView[]; readonly next?: ApprovalCursor }>;
+  decide(
+    scope: TenantAccessScope,
+    command: {
+      readonly approvalId: string;
+      readonly decision: 'approve' | 'reject';
+      readonly note?: string;
+    },
+  ): Promise<Result<ApprovalView, AppError>>;
 }

@@ -6,4 +6,4 @@ reports
 pnpm-lock.yaml
 *.tsbuildinfo
 infra/terraform/**/.terraform
-platform/db/src/generated
+.semgrep

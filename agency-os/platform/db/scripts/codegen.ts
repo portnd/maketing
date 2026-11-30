@@ -4,10 +4,11 @@
  */
 import { startPostgres, withClient } from '@agency-os/testing';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { format, resolveConfig } from 'prettier';
 import { CORE_MIGRATIONS_DIRECTORY, loadMigrations, runMigrations } from '../src/index.js';
 
 const checkOnly = process.argv.includes('--check');
@@ -34,6 +35,13 @@ try {
       '--runtime-enums=false',
     ],
     { stdio: 'inherit' },
+  );
+
+  // Format like every other source file, so running Prettier anywhere never changes it.
+  const options = (await resolveConfig(committed)) ?? {};
+  writeFileSync(
+    output,
+    await format(readFileSync(output, 'utf8'), { ...options, filepath: committed }),
   );
 
   if (checkOnly && readFileSync(output, 'utf8') !== readFileSync(committed, 'utf8')) {

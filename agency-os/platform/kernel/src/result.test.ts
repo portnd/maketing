@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { andThen, err, map, mapErr, ok, type Result } from './result.js';
+import { andThen, err, expectOk, map, mapErr, ok, type Result } from './result.js';
 
 /** Widens a literal Ok/Err to the full union, as values arrive in real call sites. */
 const asResult = <T, E>(result: Result<T, E>): Result<T, E> => result;
@@ -63,6 +63,17 @@ describe('mapErr', () => {
   it('passes a success through untouched', () => {
     const success = asResult<number, string>(ok(1));
     expect(mapErr(success, (e) => e.length)).toBe(success);
+  });
+});
+
+describe('expectOk', () => {
+  it('returns the value of a success', () => {
+    expect(expectOk(ok(7))).toBe(7);
+  });
+
+  it('throws the error of a failure', () => {
+    const failure = new Error('invariant broken');
+    expect(() => expectOk(err(failure))).toThrow(failure);
   });
 });
 

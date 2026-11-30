@@ -20,7 +20,7 @@ module.exports = {
         orphan: true,
         pathNot: [
           '\\.d\\.ts$',
-          '(^|/)vitest\\.config\\.ts$',
+          '(^|/)vitest(\\.mutation)?\\.config\\.ts$',
           '(^|/)test/',
           '\\.test\\.ts$',
           '(^|/)scripts/',

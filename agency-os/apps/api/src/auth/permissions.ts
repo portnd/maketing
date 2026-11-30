@@ -13,7 +13,12 @@ export const ROLES = [
 
 export type Role = (typeof ROLES)[number];
 
-export const PERMISSIONS = ['tenant.read', 'audit.verify'] as const;
+export const PERMISSIONS = [
+  'tenant.read',
+  'audit.verify',
+  'approval.read',
+  'approval.decide',
+] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -22,15 +27,16 @@ export type Permission = (typeof PERMISSIONS)[number];
  * not granted, and every new permission must be added explicitly per role.
  */
 const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
-  agency_owner: ['tenant.read', 'audit.verify'],
-  strategist: ['tenant.read'],
-  creative: ['tenant.read'],
-  engineer: ['tenant.read', 'audit.verify'],
-  performance: ['tenant.read'],
-  ops: ['tenant.read'],
-  client_admin: ['tenant.read', 'audit.verify'],
-  client_approver: ['tenant.read'],
-  client_viewer: ['tenant.read'],
+  agency_owner: ['tenant.read', 'audit.verify', 'approval.read', 'approval.decide'],
+  strategist: ['tenant.read', 'approval.read', 'approval.decide'],
+  creative: ['tenant.read', 'approval.read', 'approval.decide'],
+  // Engineers operate the platform; they do not approve client-facing actions.
+  engineer: ['tenant.read', 'audit.verify', 'approval.read'],
+  performance: ['tenant.read', 'approval.read', 'approval.decide'],
+  ops: ['tenant.read', 'approval.read', 'approval.decide'],
+  client_admin: ['tenant.read', 'audit.verify', 'approval.read', 'approval.decide'],
+  client_approver: ['tenant.read', 'approval.read', 'approval.decide'],
+  client_viewer: ['tenant.read', 'approval.read'],
 };
 
 export function isRole(value: string): value is Role {

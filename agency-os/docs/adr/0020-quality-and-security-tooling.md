@@ -98,3 +98,17 @@ LLM SDK imports outside `platform/agent-runtime`).
 - CI wall time exceeds the agreed budget due to tooling → consolidate tools.
 - SOC 2 / ISO 27001 audit requires capabilities we lack (e.g. reachability-based SCA).
 - typescript-eslint supports TypeScript 7 → coordinate upgrade with ADR 0001.
+
+## Amendment — 2026-12-01: pnpm trust policy and Semgrep supply-chain rules
+
+- Added `trustPolicy: no-downgrade` (reject a version published with weaker trust evidence than
+  an earlier version of the same package) and `blockExoticSubdeps: true` (transitive dependencies
+  only from the registry, never from git or tarball URLs). The current lockfile installs cleanly
+  under both.
+- Semgrep's generic `pnpm-minimum-release-age` rule asks for 7 days. We keep **3 days**, the
+  trade-off above: 7 days would also hold back urgent security patches for a week (and would
+  re-resolve ~30 current packages). The rule is suppressed on that one line with this ADR as the
+  reason; any other pnpm policy finding still fails CI.
+- Community-rule false positives in tests (fixture IDs, fake secrets whose redaction is under
+  test) are suppressed line by line with `nosemgrep: <rule-id> -- <reason>`, never by excluding a
+  rule or path globally.

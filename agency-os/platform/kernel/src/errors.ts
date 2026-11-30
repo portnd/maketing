@@ -14,6 +14,10 @@ export const ERROR_CATALOG = {
   NOT_FOUND: { httpStatus: 404, title: 'The resource was not found.' },
   CONFLICT: { httpStatus: 409, title: 'The request conflicts with the current state.' },
   RATE_LIMITED: { httpStatus: 429, title: 'Too many requests.' },
+  BUDGET_EXCEEDED: {
+    httpStatus: 403,
+    title: 'The spending limit for this tenant has been reached.',
+  },
   CONFIG_INVALID: { httpStatus: 500, title: 'The service is misconfigured.' },
   DEPENDENCY_UNAVAILABLE: { httpStatus: 503, title: 'A required dependency is unavailable.' },
   INTERNAL: { httpStatus: 500, title: 'An unexpected error occurred.' },

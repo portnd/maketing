@@ -52,6 +52,7 @@ describe('loadConfig', () => {
   });
 
   it('never includes offending values in the error, so secrets cannot leak into logs', () => {
+    // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password -- fake secret the test asserts is never echoed
     const leakedPassword = 'hunter2-super-secret';
     const result = loadConfig(schema, {
       PORT: leakedPassword,

@@ -30,6 +30,15 @@ export function mapErr<T, E, F>(result: Result<T, E>, fn: (error: E) => F): Resu
   return result.ok ? result : err(fn(result.error));
 }
 
+/**
+ * For results that can only fail because of a programming error (e.g. input the
+ * caller already validated). Throws so the surrounding transaction rolls back.
+ */
+export function expectOk<T, E extends Error>(result: Result<T, E>): T {
+  if (!result.ok) throw result.error;
+  return result.value;
+}
+
 export function andThen<T, U, E, F>(
   result: Result<T, E>,
   fn: (value: T) => Result<U, F>,

@@ -3,9 +3,16 @@ packages:
   - modules/*
   - platform/*
 
-# Supply-chain hardening: never install a version published less than 3 days ago,
-# which gives the ecosystem time to catch compromised releases.
-minimumReleaseAge: 4320
+# Supply-chain hardening:
+# - never install a version published less than 3 days ago, which gives the ecosystem time to
+#   catch compromised releases. 3 days (not the 7 Semgrep's generic rule suggests) is the
+#   trade-off recorded in ADR 0020: a longer wait also delays urgent security patches;
+# - refuse a version whose publish trust (provenance / trusted publisher) is weaker than an
+#   earlier version of the same package;
+# - transitive dependencies may only come from the registry, never from git or tarball URLs.
+minimumReleaseAge: 4320 # nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age -- 3 days per ADR 0020
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
 
 saveExact: true
 engineStrict: true
@@ -21,3 +28,17 @@ allowBuilds:
   ssh2: false
   # esbuild (via tsx/vite): postinstall validates the platform binary; reviewed and allowed.
   esbuild: true
+
+overrides:
+  # GHSA-3g3m-2fjr-6pw4 (glob) + GHSA-g3hv-75wg-m249 (minimatch): archiver-utils, pulled in by
+  # testcontainers (tests only), pins glob ^10, which has no fixed 10.x. glob 14.0.6 depends on
+  # minimatch ^11 (fixed ≥ 11.0.1) and keeps the `sync` API archiver-utils calls (verified in
+  # platform/testing). Remove once archiver-utils widens its glob range.
+  archiver-utils>glob: 14.0.6
+  # GHSA-g3hv-75wg-m249: Stryker (dev only, mutation testing) pins minimatch ~10.2.4; every 10.x is
+  # affected. Stryker only uses the `minimatch`/`Minimatch` exports, unchanged in 11 (verified by
+  # `pnpm test:mutation`).
+  '@stryker-mutator/core>minimatch': 11.0.9
+  # GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw, GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx: typed-rest-client
+  # (Stryker's dashboard reporter, unused here) pins qs 6.15.1. 6.16.2 is past every fix, same major.
+  typed-rest-client>qs: 6.16.2

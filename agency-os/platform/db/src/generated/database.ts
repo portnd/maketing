@@ -3,11 +3,12 @@
  * Please do not edit it manually.
  */
 
-import type { ColumnType } from "kysely";
+import type { ColumnType } from 'kysely';
 
-export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
-  ? ColumnType<S, I | undefined, U>
-  : ColumnType<T, T | undefined, T>;
+export type Generated<T> =
+  T extends ColumnType<infer S, infer I, infer U>
+    ? ColumnType<S, I | undefined, U>
+    : ColumnType<T, T | undefined, T>;
 
 export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
 
@@ -100,14 +101,26 @@ export interface CoreOutboxEvents {
   aggregate_type: string;
   attempts: Generated<Int8>;
   created_at: Generated<Timestamp>;
+  dead_lettered_at: Timestamp | null;
   event_type: string;
   id: string;
   last_error: string | null;
+  locked_until: Timestamp | null;
+  next_attempt_at: Timestamp | null;
   occurred_at: Timestamp;
   payload: Json;
   published_at: Timestamp | null;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface CoreTenantBudgets {
+  created_at: Generated<Timestamp>;
+  currency: string;
+  monthly_cap_micros: Int8;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  warning_ratio: Generated<Numeric>;
 }
 
 export interface CoreTenants {
@@ -130,12 +143,13 @@ export interface CoreUsers {
 }
 
 export interface DB {
-  "core.approval_requests": CoreApprovalRequests;
-  "core.audit_chain_heads": CoreAuditChainHeads;
-  "core.audit_events": CoreAuditEvents;
-  "core.cost_entries": CoreCostEntries;
-  "core.memberships": CoreMemberships;
-  "core.outbox_events": CoreOutboxEvents;
-  "core.tenants": CoreTenants;
-  "core.users": CoreUsers;
+  'core.approval_requests': CoreApprovalRequests;
+  'core.audit_chain_heads': CoreAuditChainHeads;
+  'core.audit_events': CoreAuditEvents;
+  'core.cost_entries': CoreCostEntries;
+  'core.memberships': CoreMemberships;
+  'core.outbox_events': CoreOutboxEvents;
+  'core.tenant_budgets': CoreTenantBudgets;
+  'core.tenants': CoreTenants;
+  'core.users': CoreUsers;
 }

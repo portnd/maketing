@@ -6,8 +6,14 @@ import { uuidV7Generator } from '@agency-os/kernel';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withAccessScope } from '../src/access-scope.js';
-import type { Database } from '../src/database.js';
-import { appDatabase, asAdmin, seedTenantWithMember, type SeededTenant } from './support.js';
+import { createDatabase, type Database } from '../src/database.js';
+import {
+  appDatabase,
+  asAdmin,
+  postgres,
+  seedTenantWithMember,
+  type SeededTenant,
+} from './support.js';
 
 const APPLICATION_SCHEMAS = ['core'];
 
@@ -46,6 +52,7 @@ describe('structural guarantees (every table)', () => {
       'core.cost_entries',
       'core.memberships',
       'core.outbox_events',
+      'core.tenant_budgets',
       'core.tenants',
       'core.users',
     ]);
@@ -62,7 +69,8 @@ describe('structural guarantees (every table)', () => {
       const result = await client.query<{ table: string }>(
         `SELECT DISTINCT schemaname || '.' || tablename AS table FROM pg_policies
           WHERE schemaname || '.' || tablename = ANY($1)
-            AND coalesce(qual, '') NOT LIKE '%current_tenant_id()%'`,
+            AND coalesce(qual, '') NOT LIKE '%current_tenant_id()%'
+            AND NOT (roles @> ARRAY['agency_outbox_relay']::name[])`,
         [tenantTables],
       );
       return result.rows.map((row) => row.table);
@@ -71,23 +79,53 @@ describe('structural guarantees (every table)', () => {
     expect(unscoped).toEqual([]);
   });
 
-  it('gives the application role no superuser, BYPASSRLS or table ownership', async () => {
-    const facts = await asAdmin(async (client) => {
-      const role = await client.query<{
-        rolsuper: boolean;
-        rolbypassrls: boolean;
-        rolcanlogin: boolean;
-      }>("SELECT rolsuper, rolbypassrls, rolcanlogin FROM pg_roles WHERE rolname = 'agency_app'");
-      const owned = await client.query<{ count: number }>(
-        `SELECT count(*)::int AS count FROM pg_tables
-          WHERE tableowner IN ('agency_app', 'agency_app_login') AND schemaname = ANY($1)`,
+  it('allows cross-tenant access only to the outbox relay, and only on outbox_events', async () => {
+    const crossTenant = await asAdmin(async (client) => {
+      const result = await client.query<{ table: string; policy: string; roles: string[] }>(
+        `SELECT schemaname || '.' || tablename AS table, policyname AS policy, roles::text[] AS roles
+           FROM pg_policies
+          WHERE schemaname = ANY($1) AND coalesce(qual, '') NOT LIKE '%current_tenant_id()%'
+          ORDER BY policyname`,
         [APPLICATION_SCHEMAS],
       );
-      return { role: role.rows[0], owned: owned.rows[0]?.count };
+      return result.rows;
     });
-    expect(facts.role).toEqual({ rolsuper: false, rolbypassrls: false, rolcanlogin: false });
-    expect(facts.owned).toBe(0);
+    expect(crossTenant).toEqual([
+      {
+        table: 'core.outbox_events',
+        policy: 'outbox_events_relay_read',
+        roles: ['agency_outbox_relay'],
+      },
+      {
+        table: 'core.outbox_events',
+        policy: 'outbox_events_relay_update',
+        roles: ['agency_outbox_relay'],
+      },
+    ]);
   });
+
+  it.each(['agency_app', 'agency_outbox_relay'])(
+    'gives the %s role no superuser, BYPASSRLS, login or table ownership',
+    async (roleName) => {
+      const facts = await asAdmin(async (client) => {
+        const role = await client.query<{
+          rolsuper: boolean;
+          rolbypassrls: boolean;
+          rolcanlogin: boolean;
+        }>('SELECT rolsuper, rolbypassrls, rolcanlogin FROM pg_roles WHERE rolname = $1', [
+          roleName,
+        ]);
+        const owned = await client.query<{ count: number }>(
+          `SELECT count(*)::int AS count FROM pg_tables
+            WHERE tableowner IN ($1::text, $1::text || '_login') AND schemaname = ANY($2)`,
+          [roleName, APPLICATION_SCHEMAS],
+        );
+        return { role: role.rows[0], owned: owned.rows[0]?.count };
+      });
+      expect(facts.role).toEqual({ rolsuper: false, rolbypassrls: false, rolcanlogin: false });
+      expect(facts.owned).toBe(0);
+    },
+  );
 });
 
 describe('behavioural guarantees', () => {
@@ -116,6 +154,10 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, 'booking', 'b-1', 'booking.created', '{}', now())`,
           [uuidV7Generator.next(), tenant.tenantId],
         );
+        await client.query(
+          `INSERT INTO core.tenant_budgets (tenant_id, monthly_cap_micros, currency) VALUES ($1, 100000000, 'USD')`,
+          [tenant.tenantId],
+        );
       }
     });
   });
@@ -128,6 +170,7 @@ describe('behavioural guarantees', () => {
     'core.approval_requests',
     'core.cost_entries',
     'core.outbox_events',
+    'core.tenant_budgets',
   ] as const;
 
   it.each(TENANT_TABLES)('%s: a tenant sees only its own rows', async (table) => {
@@ -243,5 +286,75 @@ describe('behavioural guarantees', () => {
       await sql.raw(statement).execute(trx);
     });
     await expect(attempt).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('outbox relay role', () => {
+  let relay: Database;
+  let a: SeededTenant;
+  let b: SeededTenant;
+  const ids = { a: uuidV7Generator.next(), b: uuidV7Generator.next() };
+
+  beforeAll(async () => {
+    relay = createDatabase({
+      connectionString: postgres().relayUrl,
+      applicationName: 'relay-tests',
+      maxConnections: 2,
+      connectionTimeoutMs: 5_000,
+      idleTimeoutMs: 1_000,
+      statementTimeoutMs: 10_000,
+      lockTimeoutMs: 2_000,
+      idleInTransactionTimeoutMs: 10_000,
+      tls: 'disabled',
+    });
+    [a, b] = await Promise.all([seedTenantWithMember(), seedTenantWithMember()]);
+    await asAdmin(async (client) => {
+      for (const [id, tenant] of [
+        [ids.a, a],
+        [ids.b, b],
+      ] as const) {
+        await client.query(
+          `INSERT INTO core.outbox_events (id, tenant_id, aggregate_type, aggregate_id, event_type, payload, occurred_at)
+           VALUES ($1, $2, 'booking', 'b-1', 'booking.created', '{}', now())`,
+          [id, tenant.tenantId],
+        );
+      }
+    });
+  });
+
+  afterAll(async () => {
+    await relay.destroy();
+  });
+
+  it('reads pending events of every tenant', async () => {
+    const seen = await relay
+      .selectFrom('core.outbox_events')
+      .select('id')
+      .where('id', 'in', [ids.a, ids.b])
+      .execute();
+    expect(seen.map((row) => row.id).sort()).toEqual([ids.a, ids.b].sort());
+  });
+
+  it('may update delivery bookkeeping columns', async () => {
+    const result = await relay
+      .updateTable('core.outbox_events')
+      .set({ attempts: '1', last_error: 'timeout' })
+      .where('id', '=', ids.a)
+      .executeTakeFirst();
+    expect(result.numUpdatedRows).toBe(1n);
+  });
+
+  it.each([
+    ['UPDATE core.outbox_events SET payload = \'{"forged":true}\''],
+    ['UPDATE core.outbox_events SET tenant_id = gen_random_uuid()'],
+    ['DELETE FROM core.outbox_events'],
+    [
+      "INSERT INTO core.outbox_events (id, tenant_id, aggregate_type, aggregate_id, event_type, payload, occurred_at) VALUES (gen_random_uuid(), gen_random_uuid(), 'x', 'x', 'x.y', '{}', now())",
+    ],
+    ['SELECT count(*) FROM core.tenants'],
+    ['SELECT count(*) FROM core.users'],
+    ['SELECT count(*) FROM core.audit_events'],
+  ])('is denied: %s', async (statement) => {
+    await expect(sql.raw(statement).execute(relay)).rejects.toThrow(/permission denied/);
   });
 });
