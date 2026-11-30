@@ -181,6 +181,8 @@ describe('createAgentRuntime', () => {
           tenantId: TENANT,
           records: [
             {
+              provider: 'anthropic',
+              referenceType: 'agent_call',
               model: 'claude-sonnet-5-5',
               tokens: 1_500,
               costMicros: 7_000n,

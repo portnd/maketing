@@ -140,3 +140,27 @@ export function createAnthropicGateway(client: Anthropic): ModelGateway {
     },
   };
 }
+
+export interface AnthropicGatewayOptions {
+  /** Read from Secrets Manager (or the environment in evals); never logged. */
+  readonly apiKey: string;
+  readonly baseURL?: string;
+  /** SDK-level retries for transient errors; Temporal adds its own on top for activities. */
+  readonly maxRetries?: number;
+  readonly timeoutMs?: number;
+}
+
+/**
+ * Builds the gateway from configuration, so callers outside this package never import the SDK
+ * (ESLint boundary, ADR 0015).
+ */
+export function createAnthropicGatewayFromOptions(options: AnthropicGatewayOptions): ModelGateway {
+  return createAnthropicGateway(
+    new Anthropic({
+      apiKey: options.apiKey,
+      maxRetries: options.maxRetries ?? 2,
+      timeout: options.timeoutMs ?? 120_000,
+      ...(options.baseURL !== undefined && { baseURL: options.baseURL }),
+    }),
+  );
+}

@@ -10,8 +10,16 @@ import {
   approvalGate,
   type ApprovalGateInput,
 } from '../workflows/approval-gate.js';
+import {
+  brandDocumentEmbedding,
+  type EmbedBrandDocumentInput,
+} from '../workflows/embed-brand-document.js';
 
 export const approvalGateWorkflowId = (approvalId: string): string => `approval-gate-${approvalId}`;
+export const brandDocumentEmbeddingWorkflowId = (documentId: string): string =>
+  `brand-document-embedding-${documentId}`;
+
+const documentAddedPayload = z.object({ documentId: z.uuid(), brandId: z.uuid() });
 
 const requestedPayload = z.object({
   approvalId: z.uuid(),
@@ -79,6 +87,21 @@ export function createTemporalEventPublisher(options: TemporalPublisherOptions):
               args: [{ tenantId: event.tenantId, approvalId: payload.approvalId, expiresAt: null }],
               signal: approvalDecidedSignal,
               signalArgs: [{ decision: payload.decision, decidedBy: payload.decidedBy }],
+            }),
+          );
+          return;
+        }
+        case 'brand_document.added': {
+          const payload = documentAddedPayload.parse(event.payload);
+          const input: EmbedBrandDocumentInput = {
+            tenantId: event.tenantId,
+            documentId: payload.documentId,
+          };
+          await idempotently(() =>
+            options.workflows.start(brandDocumentEmbedding, {
+              ...start,
+              workflowId: brandDocumentEmbeddingWorkflowId(payload.documentId),
+              args: [input],
             }),
           );
           return;

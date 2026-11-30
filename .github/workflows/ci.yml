@@ -91,6 +91,32 @@ jobs:
           exit-code: "1"
           ignore-unfixed: true
 
+  llm-evals:
+    name: LLM evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Real model calls cost money and need the API key, so forks (no secrets) skip this job.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: agency-os/.nvmrc
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Golden evals (≥ 50 cases per agent, thresholds in each suite)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_MAX_USD: '2'
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::warning title=LLM eval gate not enforced::Add the ANTHROPIC_API_KEY repository secret to run the golden evals."
+            exit 0
+          fi
+          pnpm evals
+
   security:
     name: Secrets, dependencies, SAST, IaC
     runs-on: ubuntu-24.04

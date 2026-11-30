@@ -15,7 +15,7 @@ import {
   type SeededTenant,
 } from './support.js';
 
-const APPLICATION_SCHEMAS = ['core'];
+const APPLICATION_SCHEMAS = ['brand_brain', 'core'];
 
 interface TableSecurity {
   table: string;
@@ -46,6 +46,10 @@ async function tableSecurity(): Promise<TableSecurity[]> {
 describe('structural guarantees (every table)', () => {
   it('finds the application tables', async () => {
     expect((await tableSecurity()).map((t) => t.table)).toEqual([
+      'brand_brain.brands',
+      'brand_brain.document_chunks',
+      'brand_brain.documents',
+      'brand_brain.profiles',
       'core.approval_requests',
       'core.audit_chain_heads',
       'core.audit_events',
@@ -154,6 +158,27 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, 'booking', 'b-1', 'booking.created', '{}', now())`,
           [uuidV7Generator.next(), tenant.tenantId],
         );
+        const brandId = uuidV7Generator.next();
+        const documentId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO brand_brain.brands (id, tenant_id, name) VALUES ($1, $2, 'Brand')`,
+          [brandId, tenant.tenantId],
+        );
+        await client.query(
+          `INSERT INTO brand_brain.documents (id, tenant_id, brand_id, kind, title, content_sha256, char_count, chunk_count)
+           VALUES ($1, $2, $3, 'note', 'Note', repeat('a', 64), 10, 1)`,
+          [documentId, tenant.tenantId, brandId],
+        );
+        await client.query(
+          `INSERT INTO brand_brain.document_chunks (id, tenant_id, brand_id, document_id, ordinal, content)
+           VALUES ($1, $2, $3, $4, 0, 'chunk')`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId, documentId],
+        );
+        await client.query(
+          `INSERT INTO brand_brain.profiles (id, tenant_id, brand_id, version, profile, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, 1, '{}', 'system', 'seed')`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId],
+        );
         await client.query(
           `INSERT INTO core.tenant_budgets (tenant_id, monthly_cap_micros, currency) VALUES ($1, 100000000, 'USD')`,
           [tenant.tenantId],
@@ -167,6 +192,10 @@ describe('behavioural guarantees', () => {
   });
 
   const TENANT_TABLES = [
+    'brand_brain.brands',
+    'brand_brain.document_chunks',
+    'brand_brain.documents',
+    'brand_brain.profiles',
     'core.approval_requests',
     'core.cost_entries',
     'core.outbox_events',

@@ -1,5 +1,12 @@
 // Composition root and process entry point. Logic lives in tested modules.
+import {
+  createEmbedder,
+  createLedgerSpendGuard,
+  createUnconfiguredEmbeddingGateway,
+  createVoyageGateway,
+} from '@agency-os/agent-runtime';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
+import { createBrandBrainService, createKyselyBrandBrainUnitOfWork } from '@agency-os/brand-brain';
 import { loadConfig, readProcessEnvironment } from '@agency-os/config';
 import { createDatabase, type DatabaseOptions } from '@agency-os/db';
 import { systemClock, uuidV7Generator } from '@agency-os/kernel';
@@ -10,6 +17,7 @@ import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createApprovalActivities } from './activities/approval-activities.js';
+import { createBrandBrainActivities } from './activities/brand-brain-activities.js';
 import { workflowBundlerOptions, workflowsPath } from './bundler.js';
 import { workerConfigSchema } from './config.js';
 import { createTemporalEventPublisher } from './publishing/temporal-publisher.js';
@@ -76,12 +84,33 @@ const approvals = createApprovalsService({
   clock: systemClock,
 });
 
+if (config.VOYAGE_API_KEY === undefined) {
+  logger.warn('VOYAGE_API_KEY is not set: Brand Brain documents will fail to embed');
+}
+const brandBrain = createBrandBrainService({
+  uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),
+  embedder: createEmbedder({
+    gateway:
+      config.VOYAGE_API_KEY === undefined
+        ? createUnconfiguredEmbeddingGateway()
+        : createVoyageGateway({ apiKey: config.VOYAGE_API_KEY.reveal() }),
+    spend: createLedgerSpendGuard(db, uuidV7Generator, systemClock),
+    clock: systemClock,
+    ids: uuidV7Generator,
+  }),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+
 const bundlePath = fileURLToPath(new URL('./workflow-bundle.js', import.meta.url));
 const worker = await Worker.create({
   connection: nativeConnection,
   namespace: config.TEMPORAL_NAMESPACE,
   taskQueue: config.TEMPORAL_TASK_QUEUE,
-  activities: createApprovalActivities({ approvals }),
+  activities: {
+    ...createApprovalActivities({ approvals }),
+    ...createBrandBrainActivities({ brandBrain }),
+  },
   ...(existsSync(bundlePath)
     ? { workflowBundle: { codePath: bundlePath } }
     : { workflowsPath: workflowsPath('.ts'), bundlerOptions: workflowBundlerOptions }),

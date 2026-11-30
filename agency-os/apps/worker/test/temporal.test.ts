@@ -2,7 +2,7 @@
  * Against a real Temporal server (the same image as compose) and real
  * PostgreSQL: approval-gate workflow semantics, determinism (history replay),
  * the outbox → Temporal publisher, and the full request → decide → workflow
- * flow including expiry.
+ * flow including expiry; Brand Brain document embedding with retries and failure.
  */
 import {
   createApprovalsService,
@@ -11,20 +11,30 @@ import {
   type ApprovalsService,
   type ApprovalStatus,
 } from '@agency-os/approvals';
+import type { Embedder } from '@agency-os/agent-runtime';
+import {
+  createBrandBrainService,
+  createKyselyBrandBrainUnitOfWork,
+  type BrandId,
+  type BrandBrainService,
+} from '@agency-os/brand-brain';
 import { createDatabase, type Database } from '@agency-os/db';
-import { systemClock, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
+import { ok, systemClock, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
 import { createOutboxRelay, type OutboxRelay, type PublishedEvent } from '@agency-os/outbox';
 import { withClient } from '@agency-os/testing';
 import { Client, Connection } from '@temporalio/client';
+import { ApplicationFailure } from '@temporalio/common';
 import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { createApprovalActivities } from '../src/activities/approval-activities.js';
+import { createBrandBrainActivities } from '../src/activities/brand-brain-activities.js';
 import { workflowBundlerOptions, workflowsPath } from '../src/bundler.js';
 import {
   approvalGateWorkflowId,
+  brandDocumentEmbeddingWorkflowId,
   createTemporalEventPublisher,
 } from '../src/publishing/temporal-publisher.js';
 import {
@@ -32,6 +42,7 @@ import {
   approvalGate,
   approvalStatusQuery,
 } from '../src/workflows/approval-gate.js';
+import { brandDocumentEmbedding } from '../src/workflows/embed-brand-document.js';
 
 const NAMESPACE = 'agency-os';
 const { adminUrl, appUrl, relayUrl } = inject('postgres');
@@ -73,10 +84,7 @@ afterAll(async () => {
 });
 
 /** A worker on its own task queue, running until the test block finishes. */
-async function startWorker(
-  taskQueue: string,
-  activities: ReturnType<typeof createApprovalActivities>,
-) {
+async function startWorker(taskQueue: string, activities: object) {
   const worker = await Worker.create({
     connection: native,
     namespace: NAMESPACE,
@@ -98,6 +106,79 @@ const fakeActivities = (status: ApprovalStatus = 'expired') => {
   const expireApproval = vi.fn(() => Promise.resolve(status));
   return { activities: { expireApproval }, expireApproval };
 };
+
+/** Brand Brain activities whose embed step follows a script, one entry per attempt. */
+const fakeBrandActivities = (script: (() => Promise<string>)[]) => {
+  const embedBrandDocument = vi.fn(() => (script.shift() ?? (() => Promise.resolve('embedded')))());
+  const failBrandDocument = vi.fn(() => Promise.resolve('failed'));
+  return {
+    activities: { embedBrandDocument, failBrandDocument },
+    embedBrandDocument,
+    failBrandDocument,
+  };
+};
+
+describe('brandDocumentEmbedding workflow', () => {
+  const run = async (script: (() => Promise<string>)[]) => {
+    const taskQueue = `embed-${randomBytes(4).toString('hex')}`;
+    const fake = fakeBrandActivities(script);
+    const worker = await startWorker(taskQueue, fake.activities);
+    try {
+      const handle = await client.workflow.start(brandDocumentEmbedding, {
+        taskQueue,
+        workflowId: `embed-test-${randomUUID()}`,
+        args: [{ tenantId: randomUUID(), documentId: randomUUID() }],
+      });
+      return { outcome: await handle.result(), handle, ...fake };
+    } finally {
+      await worker.stop();
+    }
+  };
+
+  it('completes when the document is embedded', async () => {
+    const { outcome, failBrandDocument } = await run([() => Promise.resolve('embedded')]);
+    expect(outcome).toBe('embedded');
+    expect(failBrandDocument).not.toHaveBeenCalled();
+  });
+
+  it('retries a transient provider failure, then succeeds', async () => {
+    const { outcome, embedBrandDocument } = await run([
+      () => Promise.reject(ApplicationFailure.retryable('voyage 503', 'DEPENDENCY_UNAVAILABLE')),
+      () => Promise.resolve('embedded'),
+    ]);
+    expect(outcome).toBe('embedded');
+    expect(embedBrandDocument).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks the document failed with the reason on a permanent failure, without retrying', async () => {
+    const { outcome, embedBrandDocument, failBrandDocument } = await run([
+      () => Promise.reject(ApplicationFailure.nonRetryable('no budget', 'BUDGET_EXCEEDED')),
+    ]);
+    expect(outcome).toBe('failed');
+    expect(embedBrandDocument).toHaveBeenCalledTimes(1);
+    expect(failBrandDocument).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'embedding_failed: BUDGET_EXCEEDED' }),
+    );
+  });
+
+  it('reports a document that had already failed without failing it again', async () => {
+    const { outcome, failBrandDocument } = await run([() => Promise.resolve('failed')]);
+    expect(outcome).toBe('failed');
+    expect(failBrandDocument).not.toHaveBeenCalled();
+  });
+
+  it('is deterministic: its recorded history replays without divergence', async () => {
+    const { handle } = await run([
+      () => Promise.reject(ApplicationFailure.nonRetryable('bad key', 'CONFIG_INVALID')),
+    ]);
+    await expect(
+      Worker.runReplayHistory(
+        { workflowsPath: workflowsPath('.ts'), bundlerOptions: workflowBundlerOptions },
+        await handle.fetchHistory(),
+      ),
+    ).resolves.toBeUndefined();
+  });
+});
 
 describe('approvalGate workflow', () => {
   const taskQueue = `gate-${randomBytes(4).toString('hex')}`;
@@ -180,7 +261,10 @@ describe('createTemporalEventPublisher', () => {
   const tenantId = randomUUID();
 
   beforeAll(async () => {
-    worker = await startWorker(taskQueue, fakeActivities().activities);
+    worker = await startWorker(taskQueue, {
+      ...fakeActivities().activities,
+      ...fakeBrandActivities([]).activities,
+    });
   });
 
   afterAll(async () => {
@@ -244,6 +328,17 @@ describe('createTemporalEventPublisher', () => {
     expect(await handle.result()).toEqual({ status: 'rejected', decidedBy });
   });
 
+  it('starts one embedding per added document, even when the event is delivered twice', async () => {
+    const documentId = randomUUID();
+    const added = { ...event('brand_document.added', { documentId, brandId: randomUUID() }) };
+    await publisher().publish(added);
+    await publisher().publish(added);
+    const description = await client.workflow
+      .getHandle(brandDocumentEmbeddingWorkflowId(documentId))
+      .describe();
+    expect(description.workflowId).toBe(`brand-document-embedding-${documentId}`);
+  });
+
   it('acknowledges events nobody here subscribes to', async () => {
     await expect(
       publisher().publish(event('booking.created', { approvalId: 'n/a' })),
@@ -253,6 +348,7 @@ describe('createTemporalEventPublisher', () => {
   it.each([
     ['approval.requested', { approvalId: 'not-a-uuid', expiresAt: null }],
     ['approval.decided', { approvalId: randomUUID(), decision: 'maybe', decidedBy: randomUUID() }],
+    ['brand_document.added', { documentId: 'not-a-uuid', brandId: randomUUID() }],
   ])(
     'rejects a malformed %s payload so the relay retries and dead-letters it',
     async (type, payload) => {
@@ -266,6 +362,7 @@ describe('end to end: approvals service → outbox → relay → Temporal → ac
   let appDb: Database;
   let relayDb: Database;
   let service: ApprovalsService;
+  let brandBrain: BrandBrainService;
   let relay: OutboxRelay;
   let worker: { stop: () => Promise<void> };
   let tenantId: TenantId;
@@ -306,7 +403,31 @@ describe('end to end: approvals service → outbox → relay → Temporal → ac
       batchSize: 100,
       leaseMs: 30_000,
     });
-    worker = await startWorker(taskQueue, createApprovalActivities({ approvals: service }));
+    // A deterministic embedder: unit vectors, no network, no spend.
+    const embedder: Embedder = {
+      embed: (call) =>
+        Promise.resolve(
+          ok({
+            model: 'voyage-4',
+            dimensions: 1024,
+            vectors: call.texts.map(() =>
+              Array.from({ length: 1024 }, (_, i) => (i === 0 ? 1 : 0)),
+            ),
+            totalTokens: call.texts.length,
+            costMicros: 1n,
+          }),
+        ),
+    };
+    brandBrain = createBrandBrainService({
+      uow: createKyselyBrandBrainUnitOfWork(appDb, uuidV7Generator),
+      embedder,
+      ids: uuidV7Generator,
+      clock: systemClock,
+    });
+    worker = await startWorker(taskQueue, {
+      ...createApprovalActivities({ approvals: service }),
+      ...createBrandBrainActivities({ brandBrain }),
+    });
 
     tenantId = uuidV7Generator.next<'TenantId'>();
     approver = uuidV7Generator.next<'UserId'>();
@@ -375,5 +496,33 @@ describe('end to end: approvals service → outbox → relay → Temporal → ac
     const handle = client.workflow.getHandle(approvalGateWorkflowId(approvalId));
     expect(await handle.result()).toEqual({ status: 'expired' });
     expect(await statusInDb(approvalId)).toBe('expired');
+  });
+
+  it('an added Brand Brain document is embedded by the worker', async () => {
+    const brand = await brandBrain.createBrand({
+      tenantId,
+      actor: { type: 'user', id: approver },
+      name: `Brand ${randomBytes(3).toString('hex')}`,
+    });
+    const brandId = brand.ok ? brand.value.id : ('' as BrandId);
+    const added = await brandBrain.addDocument({
+      tenantId,
+      brandId,
+      actor: { type: 'user', id: approver },
+      document: { kind: 'faq', title: 'FAQ', text: 'Sound bath for teams' },
+    });
+    const documentId = added.ok ? added.value.document.id : '';
+    await relay.runOnce();
+
+    const handle = client.workflow.getHandle(brandDocumentEmbeddingWorkflowId(documentId));
+    expect(await handle.result()).toBe('embedded');
+    const status = await withClient(adminUrl, async (pg) => {
+      const result = await pg.query<{ status: string }>(
+        'SELECT status FROM brand_brain.documents WHERE id = $1',
+        [documentId],
+      );
+      return result.rows[0]?.status;
+    });
+    expect(status).toBe('embedded');
   });
 });

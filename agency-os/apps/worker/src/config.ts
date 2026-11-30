@@ -28,6 +28,9 @@ export const workerConfigSchema = z
     TEMPORAL_TLS: booleanFlag.prefault('false'),
     TEMPORAL_API_KEY: secretString.optional(),
 
+    /** Voyage AI key for Brand Brain embeddings (ADR 0023). Optional only outside production. */
+    VOYAGE_API_KEY: secretString.optional(),
+
     OUTBOX_BATCH_SIZE: positiveInteger.prefault('50'),
     OUTBOX_IDLE_INTERVAL_MS: positiveInteger.prefault('1000'),
     OUTBOX_LEASE_MS: positiveInteger.prefault('30000'),
@@ -46,6 +49,13 @@ export const workerConfigSchema = z
       context.addIssue({
         code: 'custom',
         path: ['DATABASE_TLS_CA'],
+        message: 'required in production',
+      });
+    }
+    if (config.VOYAGE_API_KEY === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['VOYAGE_API_KEY'],
         message: 'required in production',
       });
     }

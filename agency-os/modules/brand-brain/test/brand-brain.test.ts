@@ -1,0 +1,692 @@
+/**
+ * Brand Brain against real PostgreSQL 17 + pgvector (RLS, composite keys, HNSW search) with a
+ * deterministic fake embedder: no network, no spend.
+ */
+import type { EmbedCall, Embedder, EmbedResult } from '@agency-os/agent-runtime';
+import { verifyAuditChain } from '@agency-os/audit';
+import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
+import {
+  AppError,
+  err,
+  ok,
+  uuidV7Generator,
+  type Result,
+  type TenantId,
+  type UserId,
+} from '@agency-os/kernel';
+import { ManualClock, withClient } from '@agency-os/testing';
+import { randomBytes } from 'node:crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import {
+  createBrandBrainService,
+  type BrandBrainService,
+} from '../src/application/brand-brain-service.js';
+import type { Actor } from '../src/application/ports.js';
+import type { BrandDocumentId, BrandId, DocumentInput } from '../src/domain/document.js';
+import { createKyselyBrandBrainUnitOfWork } from '../src/infrastructure/kysely-brand-brain.js';
+import { validProfile } from './fixtures.js';
+
+const { adminUrl, appUrl } = inject('postgres');
+const admin = <T>(fn: Parameters<typeof withClient<T>>[1]) => withClient(adminUrl, fn);
+
+const DIMENSIONS = 1024;
+/** Keyword → axis: texts about price, companies and home visits land on different axes. */
+const TOPICS: readonly [RegExp, number][] = [
+  [/ราคา|price/i, 1],
+  [/องค์กร|team/i, 2],
+  [/บ้าน|home/i, 3],
+];
+
+function topicVector(text: string): number[] {
+  const vector = Array.from<number>({ length: DIMENSIONS }).fill(0);
+  const axes = TOPICS.filter(([pattern]) => pattern.test(text)).map(([, axis]) => axis);
+  for (const axis of axes.length > 0 ? axes : [0]) vector[axis] = 1;
+  const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+  return vector.map((value) => value / norm);
+}
+
+class FakeEmbedder implements Embedder {
+  calls: EmbedCall[] = [];
+  failWith: AppError | undefined;
+  /** Runs while the provider call is "in flight", to simulate concurrent changes. */
+  during: (() => Promise<unknown>) | undefined;
+  /** Overrides the returned vectors, to simulate a provider contract violation. */
+  vectorsFor: ((texts: readonly string[]) => number[][]) | undefined;
+  async embed(call: EmbedCall): Promise<Result<EmbedResult, AppError>> {
+    this.calls.push(call);
+    await this.during?.();
+    if (this.failWith) return err(this.failWith);
+    return ok({
+      model: 'voyage-4',
+      dimensions: DIMENSIONS,
+      vectors: this.vectorsFor?.(call.texts) ?? call.texts.map(topicVector),
+      totalTokens: call.texts.length,
+      costMicros: 1n,
+    });
+  }
+}
+
+interface Tenant {
+  tenantId: TenantId;
+  userId: UserId;
+}
+
+async function newTenant(): Promise<Tenant> {
+  const tenantId = uuidV7Generator.next<'TenantId'>();
+  const userId = uuidV7Generator.next<'UserId'>();
+  const suffix = randomBytes(5).toString('hex');
+  await admin(async (client) => {
+    await client.query('INSERT INTO core.tenants (id, slug, name) VALUES ($1, $2, $3)', [
+      tenantId,
+      `bb-${suffix}`,
+      'T',
+    ]);
+    await client.query(
+      'INSERT INTO core.users (id, idp_subject, email, display_name) VALUES ($1, $2, $3, $4)',
+      [userId, `idp|${suffix}`, `${suffix}@example.com`, 'Creative Director'],
+    );
+    await client.query(
+      'INSERT INTO core.memberships (id, tenant_id, user_id, role) VALUES ($1, $2, $3, $4)',
+      [uuidV7Generator.next(), tenantId, userId, 'client_approver'],
+    );
+  });
+  return { tenantId, userId };
+}
+
+const outboxEvents = (tenantId: TenantId) =>
+  admin(async (client) => {
+    const result = await client.query<{ event_type: string; payload: Record<string, unknown> }>(
+      'SELECT event_type, payload FROM core.outbox_events WHERE tenant_id = $1 ORDER BY created_at, id',
+      [tenantId],
+    );
+    return result.rows;
+  });
+
+const auditActions = (tenantId: TenantId) =>
+  admin(async (client) => {
+    const result = await client.query<{ action: string }>(
+      'SELECT action FROM core.audit_events WHERE tenant_id = $1 ORDER BY seq',
+      [tenantId],
+    );
+    return result.rows.map((row) => row.action);
+  });
+
+const embeddedChunkCount = (documentId: string) =>
+  admin(async (client) => {
+    const result = await client.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM brand_brain.document_chunks
+        WHERE document_id = $1 AND embedding IS NOT NULL AND embedding_model = 'voyage-4'`,
+      [documentId],
+    );
+    return result.rows[0]?.count;
+  });
+
+const user = (tenant: Tenant): Actor => ({ type: 'user', id: tenant.userId });
+
+const doc = (overrides: Partial<DocumentInput> = {}): DocumentInput => ({
+  kind: 'service_doc',
+  title: 'Services',
+  text: 'Sound bath for your team.',
+  ...overrides,
+});
+
+describe('brand brain (PostgreSQL + pgvector)', () => {
+  let db: Database;
+  let embedder: FakeEmbedder;
+  let service: BrandBrainService;
+  const clock = new ManualClock('2026-12-01T03:00:00.000Z');
+
+  beforeAll(() => {
+    db = createDatabase({
+      connectionString: appUrl,
+      applicationName: 'brand-brain-tests',
+      maxConnections: 6,
+      connectionTimeoutMs: 5_000,
+      idleTimeoutMs: 1_000,
+      statementTimeoutMs: 10_000,
+      lockTimeoutMs: 5_000,
+      idleInTransactionTimeoutMs: 10_000,
+      tls: 'disabled',
+    });
+  });
+
+  beforeEach(() => {
+    embedder = new FakeEmbedder();
+    service = createBrandBrainService({
+      uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),
+      embedder,
+      ids: uuidV7Generator,
+      clock,
+    });
+  });
+
+  afterAll(async () => {
+    await db.destroy();
+  });
+
+  async function brandFor(tenant: Tenant, name = 'Sound Studio'): Promise<BrandId> {
+    const created = await service.createBrand({
+      tenantId: tenant.tenantId,
+      actor: user(tenant),
+      name,
+    });
+    if (!created.ok) throw created.error;
+    return created.value.id;
+  }
+
+  async function addDoc(tenant: Tenant, brandId: BrandId, input: DocumentInput = doc()) {
+    const added = await service.addDocument({
+      tenantId: tenant.tenantId,
+      brandId,
+      actor: user(tenant),
+      document: input,
+    });
+    if (!added.ok) throw added.error;
+    return added.value;
+  }
+
+  async function embedded(tenant: Tenant, brandId: BrandId, input: DocumentInput) {
+    const { document } = await addDoc(tenant, brandId, input);
+    const result = await service.embedDocument({
+      tenantId: tenant.tenantId,
+      documentId: document.id,
+    });
+    expect(result).toEqual(ok('embedded'));
+    return document.id;
+  }
+
+  describe('brands', () => {
+    it('creates a brand and audits it', async () => {
+      const tenant = await newTenant();
+      const result = await service.createBrand({
+        tenantId: tenant.tenantId,
+        actor: user(tenant),
+        name: '  Sound Studio ',
+      });
+      expect(result.ok && result.value).toMatchObject({
+        tenantId: tenant.tenantId,
+        name: 'Sound Studio',
+      });
+      expect(await auditActions(tenant.tenantId)).toEqual(['brand.created']);
+    });
+
+    it('refuses a second brand with the same name in any case, without breaking the transaction', async () => {
+      const tenant = await newTenant();
+      await brandFor(tenant);
+      const result = await service.createBrand({
+        tenantId: tenant.tenantId,
+        actor: user(tenant),
+        name: 'SOUND studio',
+      });
+      expect(result.ok ? undefined : result.error.code).toBe('CONFLICT');
+      expect(await auditActions(tenant.tenantId)).toEqual(['brand.created']);
+    });
+
+    it('rejects an invalid name', async () => {
+      const tenant = await newTenant();
+      const result = await service.createBrand({
+        tenantId: tenant.tenantId,
+        actor: user(tenant),
+        name: ' ',
+      });
+      expect(result.ok ? undefined : result.error.code).toBe('VALIDATION_FAILED');
+    });
+  });
+
+  describe('documents', () => {
+    it('stores the document and its chunks, audits it and publishes brand_document.added', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const { document, created } = await addDoc(
+        tenant,
+        brandId,
+        doc({ text: `${'เสียงบำบัดสำหรับองค์กร '.repeat(150)}\n\nราคาเริ่มต้น 15,000 บาท` }),
+      );
+      expect(created).toBe(true);
+      expect(document).toMatchObject({ brandId, status: 'pending', kind: 'service_doc' });
+      expect(document.chunkCount).toBeGreaterThan(1);
+      const chunks = await admin(async (client) => {
+        const result = await client.query<{ ordinal: string }>(
+          'SELECT ordinal FROM brand_brain.document_chunks WHERE document_id = $1 ORDER BY ordinal',
+          [document.id],
+        );
+        return result.rows.map((row) => Number(row.ordinal));
+      });
+      expect(chunks).toEqual(Array.from({ length: document.chunkCount }, (_, index) => index));
+      expect(await outboxEvents(tenant.tenantId)).toEqual([
+        { event_type: 'brand_document.added', payload: { documentId: document.id, brandId } },
+      ]);
+      expect(await auditActions(tenant.tenantId)).toEqual([
+        'brand.created',
+        'brand_document.added',
+      ]);
+    });
+
+    it('is idempotent for the same content, ignoring whitespace differences', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const first = await addDoc(tenant, brandId, doc({ text: 'Sound bath\n\nfor teams' }));
+      const second = await addDoc(
+        tenant,
+        brandId,
+        doc({ text: '  Sound   bath\r\n\r\n\r\nfor teams ' }),
+      );
+      expect(second).toEqual({ document: first.document, created: false });
+      expect(await outboxEvents(tenant.tenantId)).toHaveLength(1);
+    });
+
+    it('rejects an invalid document before touching the database', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const result = await service.addDocument({
+        tenantId: tenant.tenantId,
+        brandId,
+        actor: user(tenant),
+        document: doc({ sourceUri: 'http://insecure.example.com' }),
+      });
+      expect(result.ok ? undefined : result.error.details?.['field']).toBe('sourceUri');
+    });
+
+    it("cannot add a document to another tenant's brand", async () => {
+      const [tenant, other] = await Promise.all([newTenant(), newTenant()]);
+      const otherBrand = await brandFor(other);
+      const result = await service.addDocument({
+        tenantId: tenant.tenantId,
+        brandId: otherBrand,
+        actor: user(tenant),
+        document: doc(),
+      });
+      expect(result.ok ? undefined : result.error.code).toBe('NOT_FOUND');
+    });
+  });
+
+  describe('embedding', () => {
+    it('embeds every chunk once, marks the document embedded and publishes the event', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const { document } = await addDoc(
+        tenant,
+        brandId,
+        doc({ text: 'ราคา\n\n'.repeat(3) + 'x'.repeat(3_000) }),
+      );
+      const ref = { tenantId: tenant.tenantId, documentId: document.id };
+
+      expect(await service.embedDocument(ref)).toEqual(ok('embedded'));
+      expect(await embeddedChunkCount(document.id)).toBe(document.chunkCount);
+      expect(embedder.calls).toHaveLength(1);
+      expect(embedder.calls[0]).toMatchObject({
+        tenantId: tenant.tenantId,
+        purpose: 'brand_brain.document_embed',
+        inputType: 'document',
+      });
+      expect(embedder.calls[0]?.texts).toHaveLength(document.chunkCount);
+
+      // Redelivery: nothing to do, no provider call.
+      expect(await service.embedDocument(ref)).toEqual(ok('embedded'));
+      expect(embedder.calls).toHaveLength(1);
+      expect((await outboxEvents(tenant.tenantId)).map((event) => event.event_type)).toEqual([
+        'brand_document.added',
+        'brand_document.embedded',
+      ]);
+    });
+
+    it('leaves the document pending when the provider fails, so the worker can retry', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const { document } = await addDoc(tenant, brandId);
+      embedder.failWith = new AppError('DEPENDENCY_UNAVAILABLE', 'voyage 503');
+      const result = await service.embedDocument({
+        tenantId: tenant.tenantId,
+        documentId: document.id,
+      });
+      expect(result.ok ? undefined : result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+      expect(await embeddedChunkCount(document.id)).toBe(0);
+
+      embedder.failWith = undefined;
+      expect(
+        await service.embedDocument({ tenantId: tenant.tenantId, documentId: document.id }),
+      ).toEqual(ok('embedded'));
+    });
+
+    it('records a permanent failure once and then ignores the document', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const { document } = await addDoc(tenant, brandId);
+      const ref = { tenantId: tenant.tenantId, documentId: document.id };
+
+      expect(
+        await service.failDocument({ ...ref, reason: `  budget_exceeded ${'x'.repeat(600)}` }),
+      ).toEqual(ok('failed'));
+      const stored = await admin(async (client) => {
+        const result = await client.query<{ status: string; failure_reason: string }>(
+          'SELECT status, failure_reason FROM brand_brain.documents WHERE id = $1',
+          [document.id],
+        );
+        return result.rows[0];
+      });
+      expect(stored?.status).toBe('failed');
+      expect(stored?.failure_reason.length).toBe(500);
+      expect(await service.failDocument({ ...ref, reason: 'again' })).toEqual(ok('failed'));
+      expect(await service.embedDocument(ref)).toEqual(ok('failed'));
+      expect(embedder.calls).toHaveLength(0);
+      expect(await auditActions(tenant.tenantId)).toEqual([
+        'brand.created',
+        'brand_document.added',
+        'brand_document.failed',
+      ]);
+    });
+
+    it('keeps the outcome of a concurrent run that finished first', async () => {
+      const tenant = await newTenant();
+      const { document } = await addDoc(tenant, await brandFor(tenant));
+      const ref = { tenantId: tenant.tenantId, documentId: document.id };
+      embedder.during = () => service.failDocument({ ...ref, reason: 'cancelled' });
+      expect(await service.embedDocument(ref)).toEqual(ok('failed'));
+      expect(await embeddedChunkCount(document.id)).toBe(0);
+    });
+
+    it('reports NOT_FOUND when the document disappears during embedding', async () => {
+      const tenant = await newTenant();
+      const { document } = await addDoc(tenant, await brandFor(tenant));
+      embedder.during = () =>
+        admin((client) =>
+          client.query('DELETE FROM brand_brain.documents WHERE id = $1', [document.id]),
+        );
+      const result = await service.embedDocument({
+        tenantId: tenant.tenantId,
+        documentId: document.id,
+      });
+      expect(result.ok ? undefined : result.error.code).toBe('NOT_FOUND');
+    });
+
+    it('fails loudly on a pending document without chunks (a broken invariant)', async () => {
+      const tenant = await newTenant();
+      const { document } = await addDoc(tenant, await brandFor(tenant));
+      await admin((client) =>
+        client.query('DELETE FROM brand_brain.document_chunks WHERE document_id = $1', [
+          document.id,
+        ]),
+      );
+      const result = await service.embedDocument({
+        tenantId: tenant.tenantId,
+        documentId: document.id,
+      });
+      expect(result.ok ? undefined : result.error.code).toBe('INTERNAL');
+      expect(embedder.calls).toHaveLength(0);
+    });
+
+    it('refuses to store vectors when the embedder breaks its contract', async () => {
+      const tenant = await newTenant();
+      const { document } = await addDoc(tenant, await brandFor(tenant));
+      embedder.vectorsFor = () => [];
+      const result = await service.embedDocument({
+        tenantId: tenant.tenantId,
+        documentId: document.id,
+      });
+      expect(result.ok ? undefined : result.error.code).toBe('INTERNAL');
+      expect(await embeddedChunkCount(document.id)).toBe(0);
+    });
+
+    it('requires a failure reason', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const { document } = await addDoc(tenant, brandId);
+      const result = await service.failDocument({
+        tenantId: tenant.tenantId,
+        documentId: document.id,
+        reason: '  ',
+      });
+      expect(result.ok ? undefined : result.error.details?.['field']).toBe('reason');
+    });
+
+    it.each(['embedDocument', 'failDocument'] as const)(
+      '%s reports NOT_FOUND for an unknown or foreign document',
+      async (method) => {
+        const [tenant, other] = await Promise.all([newTenant(), newTenant()]);
+        const { document } = await addDoc(other, await brandFor(other));
+        const ref = { tenantId: tenant.tenantId, documentId: document.id, reason: 'x' };
+        const result = await service[method](ref);
+        expect(result.ok ? undefined : result.error.code).toBe('NOT_FOUND');
+        const missing = await service[method]({
+          ...ref,
+          documentId: uuidV7Generator.next<'BrandDocumentId'>(),
+        });
+        expect(missing.ok ? undefined : missing.error.code).toBe('NOT_FOUND');
+      },
+    );
+  });
+
+  describe('search', () => {
+    let tenant: Tenant;
+    let brandId: BrandId;
+    let priceDoc: BrandDocumentId;
+    let teamDoc: BrandDocumentId;
+
+    beforeAll(async () => {
+      embedder = new FakeEmbedder();
+      service = createBrandBrainService({
+        uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),
+        embedder,
+        ids: uuidV7Generator,
+        clock,
+      });
+      tenant = await newTenant();
+      brandId = await brandFor(tenant);
+      priceDoc = await embedded(
+        tenant,
+        brandId,
+        doc({ kind: 'faq', title: 'Prices', text: 'ราคาเริ่มต้น 15,000 บาท' }),
+      );
+      teamDoc = await embedded(
+        tenant,
+        brandId,
+        doc({ title: 'Teams', text: 'Workshop สำหรับองค์กร' }),
+      );
+      await embedded(tenant, brandId, doc({ title: 'Home', text: 'Session ที่บ้านของคุณ' }));
+      // A pending document must never be returned.
+      await addDoc(tenant, brandId, doc({ title: 'Draft', text: 'ราคาโปรโมชัน (ยังไม่ยืนยัน)' }));
+      // Another brand of the same tenant must not leak into this brand's results.
+      const sibling = await brandFor(tenant, 'Sibling brand');
+      await embedded(tenant, sibling, doc({ title: 'Sibling prices', text: 'ราคาของอีกแบรนด์' }));
+    });
+
+    it('returns the closest chunks of this brand first, with similarity scores', async () => {
+      const result = await service.search({
+        tenantId: tenant.tenantId,
+        brandId,
+        query: 'ราคาเท่าไร',
+        limit: 2,
+      });
+      expect(result.ok).toBe(true);
+      const hits = result.ok ? result.value : [];
+      expect(hits.map((hit) => hit.documentId)).toEqual([priceDoc, expect.any(String)]);
+      expect(hits[0]).toMatchObject({
+        documentTitle: 'Prices',
+        documentKind: 'faq',
+        content: 'ราคาเริ่มต้น 15,000 บาท',
+      });
+      expect(hits[0]?.score).toBeCloseTo(1, 5);
+      expect(hits[1]?.score).toBeCloseTo(0, 5);
+      expect(embedder.calls.at(-1)).toMatchObject({
+        purpose: 'brand_brain.search',
+        inputType: 'query',
+        texts: ['ราคาเท่าไร'],
+      });
+    });
+
+    it('never returns pending documents or other brands', async () => {
+      const result = await service.search({
+        tenantId: tenant.tenantId,
+        brandId,
+        query: 'price',
+        limit: 20,
+      });
+      const titles = result.ok ? result.value.map((hit) => hit.documentTitle) : [];
+      expect(titles).toHaveLength(3);
+      expect(titles).not.toContain('Draft');
+      expect(titles).not.toContain('Sibling prices');
+    });
+
+    it('ranks by topic', async () => {
+      const result = await service.search({
+        tenantId: tenant.tenantId,
+        brandId,
+        query: 'team building',
+        limit: 1,
+      });
+      expect(result.ok && result.value[0]?.documentId).toBe(teamDoc);
+    });
+
+    it("cannot search another tenant's brand and spends nothing trying", async () => {
+      const intruder = await newTenant();
+      const before = embedder.calls.length;
+      const result = await service.search({ tenantId: intruder.tenantId, brandId, query: 'ราคา' });
+      expect(result.ok ? undefined : result.error.code).toBe('NOT_FOUND');
+      expect(embedder.calls).toHaveLength(before);
+    });
+
+    it.each([
+      ['query', { query: ' ​ ' }],
+      ['query', { query: 'x'.repeat(1_001) }],
+      ['limit', { query: 'ราคา', limit: 0 }],
+      ['limit', { query: 'ราคา', limit: 21 }],
+      ['limit', { query: 'ราคา', limit: 2.5 }],
+    ])('rejects an invalid %s', async (field, overrides) => {
+      const result = await service.search({
+        tenantId: tenant.tenantId,
+        brandId,
+        ...overrides,
+      });
+      expect(result.ok ? undefined : result.error.details?.['field']).toBe(field);
+    });
+
+    it('fails loudly when the embedder returns no query vector', async () => {
+      embedder.vectorsFor = () => [];
+      const result = await service.search({ tenantId: tenant.tenantId, brandId, query: 'ราคา' });
+      embedder.vectorsFor = undefined;
+      expect(result.ok ? undefined : result.error.code).toBe('INTERNAL');
+    });
+
+    it('surfaces embedding failures', async () => {
+      embedder.failWith = new AppError('BUDGET_EXCEEDED', 'cap');
+      const result = await service.search({ tenantId: tenant.tenantId, brandId, query: 'ราคา' });
+      embedder.failWith = undefined;
+      expect(result.ok ? undefined : result.error.code).toBe('BUDGET_EXCEEDED');
+    });
+  });
+
+  describe('profiles', () => {
+    it('versions drafts, approves one at a time and supersedes the previous approval', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const agent: Actor = { type: 'agent', id: 'brand_brain.profile_extract' };
+      const draft = (profile: unknown) =>
+        service.saveProfileDraft({ tenantId: tenant.tenantId, brandId, actor: agent, profile });
+
+      const v1 = await draft(validProfile);
+      const v2 = await draft({ ...validProfile, serviceAreas: ['กรุงเทพมหานคร', 'นนทบุรี'] });
+      expect(v1.ok && v1.value).toMatchObject({ version: 1, status: 'draft', createdBy: agent });
+      expect(v2.ok && v2.value.version).toBe(2);
+
+      const approve = (version: number) =>
+        service.approveProfile({
+          tenantId: tenant.tenantId,
+          brandId,
+          version,
+          approvedBy: tenant.userId,
+        });
+      const approved1 = await approve(1);
+      expect(approved1.ok && approved1.value).toMatchObject({
+        version: 1,
+        status: 'approved',
+        approval: { by: tenant.userId, at: clock.now() },
+      });
+      expect(await approve(2)).toMatchObject({
+        ok: true,
+        value: { version: 2, status: 'approved' },
+      });
+
+      const current = await service.getApprovedProfile({ tenantId: tenant.tenantId, brandId });
+      expect(current.ok && current.value.version).toBe(2);
+      expect(current.ok && current.value.profile.serviceAreas).toEqual(['กรุงเทพมหานคร', 'นนทบุรี']);
+
+      const statuses = await admin(async (client) => {
+        const result = await client.query<{ version: string; status: string }>(
+          'SELECT version, status FROM brand_brain.profiles WHERE brand_id = $1 ORDER BY version',
+          [brandId],
+        );
+        return result.rows.map((row) => [Number(row.version), row.status]);
+      });
+      expect(statuses).toEqual([
+        [1, 'superseded'],
+        [2, 'approved'],
+      ]);
+
+      const again = await approve(1);
+      expect(again.ok ? undefined : again.error.code).toBe('CONFLICT');
+      const missing = await approve(9);
+      expect(missing.ok ? undefined : missing.error.code).toBe('NOT_FOUND');
+
+      expect((await outboxEvents(tenant.tenantId)).map((event) => event.payload)).toEqual([
+        { brandId, version: 1 },
+        { brandId, version: 2 },
+      ]);
+      const chain = await withAccessScope(db, { tenantId: tenant.tenantId }, (trx) =>
+        verifyAuditChain(trx, tenant.tenantId),
+      );
+      expect(chain.ok && chain.value.seq).toBe(5n);
+    });
+
+    it('assigns distinct versions to concurrent drafts', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const results = await Promise.all(
+        Array.from({ length: 4 }, () =>
+          service.saveProfileDraft({
+            tenantId: tenant.tenantId,
+            brandId,
+            actor: user(tenant),
+            profile: validProfile,
+          }),
+        ),
+      );
+      expect(
+        results.map((result) => (result.ok ? result.value.version : 0)).sort((a, b) => a - b),
+      ).toEqual([1, 2, 3, 4]);
+    });
+
+    it('rejects an invalid profile and unknown brands', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const invalid = await service.saveProfileDraft({
+        tenantId: tenant.tenantId,
+        brandId,
+        actor: user(tenant),
+        profile: { identity: {} },
+      });
+      expect(invalid.ok ? undefined : invalid.error.code).toBe('VALIDATION_FAILED');
+      const unknown = uuidV7Generator.next<'BrandId'>();
+      const noBrand = await service.saveProfileDraft({
+        tenantId: tenant.tenantId,
+        brandId: unknown,
+        actor: user(tenant),
+        profile: validProfile,
+      });
+      expect(noBrand.ok ? undefined : noBrand.error.code).toBe('NOT_FOUND');
+      const approveUnknown = await service.approveProfile({
+        tenantId: tenant.tenantId,
+        brandId: unknown,
+        version: 1,
+        approvedBy: tenant.userId,
+      });
+      expect(approveUnknown.ok ? undefined : approveUnknown.error.code).toBe('NOT_FOUND');
+    });
+
+    it('reports when no profile has been approved yet', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const result = await service.getApprovedProfile({ tenantId: tenant.tenantId, brandId });
+      expect(result.ok ? undefined : result.error.code).toBe('NOT_FOUND');
+    });
+  });
+});

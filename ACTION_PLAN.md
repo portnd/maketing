@@ -646,9 +646,39 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - เชื่อม IdP จริง + provisioning tenant/user/budget (รอเลือก WorkOS/Auth0)
 - ลดขนาด image worker; ตั้ง AWS (Terraform apply) เมื่อเปิดบัญชีแล้ว
 
+## 15. Sprint 4: สถานะ (เสร็จ 2026-12-01, branch `sprint-4/brand-brain`)
+
+**ผลลัพธ์:** `pnpm verify` ผ่านทุก gate — เทสต์ 1,048 รายการใน 14 package, Semgrep 0 finding
+
+| # | งาน | สถานะ | หลักฐาน |
+|---|---|---|---|
+| 1 | ADR 0023: ใช้ Voyage AI `voyage-4` (1024 มิติ, USD 0.06/ล้าน token) เก็บใน pgvector + HNSW | ✅ | `docs/adr/0023-…` |
+| 2 | Schema `brand_brain` (brands, documents, document_chunks, profiles) — FORCE RLS, composite FK ที่ผูก tenant + brand, ตรวจมิติ vector ใน DB | ✅ | migration 0010, isolation suite ครอบคลุม schema ใหม่ |
+| 3 | Embedding ใน agent-runtime: ตรวจงบก่อนเรียก, แบ่ง batch ตามขีดจำกัด, บันทึก cost ราย request (provider `voyage`), ตรวจว่า vector ยาวครบและเป็น unit length | ✅ | เทสต์ 143 รายการ, mutation 94.71% |
+| 4 | `modules/brand-brain`: ingest (normalise → hash กันซ้ำ → แบ่ง chunk ตามขอบคำภาษาไทยด้วย `Intl.Segmenter`), embed ผ่าน worker, ค้นหาแบบ filtered HNSW, BrandProfile แบบมี version + คนอนุมัติ | ✅ | เทสต์ 140 รายการ (กับ PostgreSQL + pgvector จริง), mutation 90.76% |
+| 5 | Worker: workflow `brandDocumentEmbedding` (retry เมื่อ provider ล่ม, mark failed พร้อมเหตุผลเมื่อเป็นปัญหาถาวร) + publisher `brand_document.added` แบบ idempotent | ✅ | เทสต์ 49 รายการ รวม end-to-end ถึงฐานข้อมูล + replay test |
+| 6 | Voice & Claims Checker (agent ตัวแรก) — นโยบายพื้นฐานอยู่ใน instructions, รายการห้ามของแบรนด์ส่งเป็น data ที่เพิ่มข้อห้ามได้อย่างเดียว | ✅ | `claims-checker.ts` |
+| 7 | Eval harness `platform/evals` + golden set 60 เคส (ส่วนใหญ่ภาษาไทย) + CI job `LLM evals` (เกณฑ์ ≥ 90%, ต้องจับได้ ≥ 95%, prompt injection 100%) | ✅ | ADR 0019 amendment |
+| 8 | `docs/data-catalog.md` (PDPA) ฉบับแรก | ✅ | ร่าง รอทนายตรวจ |
+
+**ข้อสังเกต**
+- **Eval ยังไม่ได้รันกับโมเดลจริง** เพราะยังไม่มี `ANTHROPIC_API_KEY` — CI job จะขึ้น warning จนกว่าจะเพิ่ม secret ใน GitHub แล้วจะบังคับเกณฑ์ทันที (cap USD 2 ต่อรอบ)
+- **Golden set 60 เคสเป็นร่าง** ต้องให้ทนายและ Creative Director ตรวจคำต้องห้าม (ตรงกับข้อ 9 "รายการคำกล่าวอ้างต้องห้ามสำหรับธุรกิจ wellness")
+- ยังไม่มี `VOYAGE_API_KEY` — worker จะ mark เอกสารเป็น failed พร้อมเหตุผล `CONFIG_INVALID` จนกว่าจะใส่ key; ต้องตั้ง opt-out การเก็บข้อมูล/training ใน dashboard ของ Voyage ก่อนส่งข้อมูลลูกค้าจริง
+- เทสต์จับบั๊กจริงได้ 1 จุดระหว่างทาง: การ normalise ข้อความเคยลบ form feed / vertical tab ทิ้งจนคำติดกัน แก้แล้ว
+- ยังไม่มี HTTP endpoint ของ Brand Brain (ตอนนี้ใช้ผ่าน service และ worker)
+
+**Backlog Sprint 5**
+- API ของ Brand Brain (สร้าง brand, เพิ่มเอกสาร, ค้นหา, ร่าง/อนุมัติ profile) + authorization tests ครบทุก endpoint
+- Agent `brand_brain.profile_extract` (ร่าง BrandProfile จากเอกสาร) + golden eval
+- รัน eval กับโมเดลจริงครั้งแรก, ปรับ prompt จนผ่านเกณฑ์, วัด retrieval p95
+- ขั้นตอน redact ชื่อลูกค้าใน testimonial ก่อน ingest, use case ลบเอกสาร (PDPA erasure)
+- กระทบยอด cost รายเดือน, IdP, AWS (ยกมาจาก Sprint 4)
+
 ---
 
 ### Changelog
+- **2026-12-01** — v1.5 Sprint 4 เสร็จ: Brand Brain foundation (schema + RLS, ingest/chunk ภาษาไทย, Voyage embeddings, filtered HNSW search, versioned BrandProfile), Voice & Claims Checker, eval harness + golden set 60 เคส + CI gate, data catalog; เพิ่มข้อ 15 และ backlog Sprint 5
 - **2026-12-01** — v1.4 Sprint 3 เสร็จ: agent-runtime (routing, budget guard, cost จาก usage จริง, injection defence, refusal fallback) และ apps/worker (Temporal approval gate + outbox relay); เพิ่มข้อ 14 และ backlog Sprint 4
 - **2026-12-01** — v1.3 Sprint 2 เสร็จ: outbox, cost ledger + budget guard, approvals + API, Valkey rate limit, container image, contract/mutation/SAST gates; เพิ่มข้อ 13 และ backlog Sprint 3
 - **2026-12-01** — v1.2 Sprint 1 เสร็จ: ฐานระบบ (kernel, config, observability, db + RLS, audit, API, Terraform, CI) ผ่านทุก gate; เพิ่ม R11 (PDPA cross-border) และ backlog Sprint 2

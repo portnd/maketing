@@ -1,0 +1,31 @@
+{
+  "name": "@agency-os/evals",
+  "version": "0.0.0",
+  "private": true,
+  "description": "LLM eval harness: golden datasets, graded runs, thresholds and reports (ADR 0019).",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@agency-os/agent-runtime": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@agency-os/testing": "workspace:*"
+  }
+}

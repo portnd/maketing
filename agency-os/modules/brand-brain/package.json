@@ -1,0 +1,43 @@
+{
+  "name": "@agency-os/brand-brain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Brand Brain: brand documents, retrieval over pgvector, and versioned, human-approved brand profiles.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
+    "eval": "tsx --conditions=@agency-os/source scripts/eval-claims-check.ts"
+  },
+  "dependencies": {
+    "@agency-os/agent-runtime": "workspace:*",
+    "@agency-os/audit": "workspace:*",
+    "@agency-os/db": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "@agency-os/outbox": "workspace:*",
+    "kysely": "0.29.9",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@agency-os/config": "workspace:*",
+    "@agency-os/evals": "workspace:*",
+    "@agency-os/testing": "workspace:*",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.2",
+    "tsx": "4.23.15"
+  }
+}

@@ -99,3 +99,21 @@ Shared fixtures, factories, fake `Clock`/`Random`/`IdGenerator` live in `platfor
   → parallelise, shard or split suites.
 - A tool loses support for our Node/TypeScript line (ADR 0001).
 - Eval noise makes the gate unreliable → change scoring method or thresholds.
+
+## Amendment — 2026-12-01 (Sprint 4): the eval harness in practice
+
+- **Harness:** `platform/evals` provides JSONL dataset parsing (strict schemas, unique ids),
+  `runEval` (bounded concurrency, errors count as failures), `checkThreshold` (overall, per-tag
+  and minimum case count, default 50), a content-free Markdown report, and a capped,
+  database-free spend guard.
+- **Suites live with their agent:** `modules/<module>/evals/<suite>.jsonl` + `<suite>.suite.ts`
+  (schemas, grader, threshold), run by `modules/<module>/scripts/eval-*.ts`. Dataset integrity
+  (size, balance, category coverage, injection cases) is a normal unit test that runs on every
+  `pnpm verify`, with no model calls.
+- **First suite:** `brand_brain.claims_check`, 60 cases (mostly Thai). Gate: ≥ 90% overall,
+  ≥ 95% on copy that must be flagged, 100% on prompt-injection cases. The dataset is a draft until
+  legal counsel and the Creative Director review it.
+- **CI:** job `LLM evals` runs `pnpm evals` with a USD 2 cap per run. Until the
+  `ANTHROPIC_API_KEY` repository secret exists, the job passes with a visible warning; once the
+  secret is set, a score below threshold fails the PR. Pull requests from forks skip the job
+  (no secrets).

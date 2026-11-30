@@ -11,6 +11,7 @@ import { z } from 'zod';
 import type { GatewayRequest } from '../application/ports.js';
 import {
   createAnthropicGateway,
+  createAnthropicGatewayFromOptions,
   mapAnthropicError,
   REFUSAL_FALLBACK_BETA,
 } from './anthropic-gateway.js';
@@ -272,5 +273,37 @@ describe('createAnthropicGateway — errors', () => {
 
   it('maps anything that is not an SDK error to INTERNAL', () => {
     expect(mapAnthropicError(new TypeError('bug')).code).toBe('INTERNAL');
+  });
+});
+
+describe('createAnthropicGatewayFromOptions', () => {
+  it('builds a working gateway from configuration alone', async () => {
+    reply = {
+      status: 200,
+      body: {
+        id: 'msg_1',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-haiku-5-5',
+        content: [{ type: 'text', text: 'ok' }],
+        stop_reason: 'end_turn',
+        stop_sequence: null,
+        usage: { input_tokens: 3, output_tokens: 1 },
+      },
+    };
+    const gateway = createAnthropicGatewayFromOptions({
+      apiKey: 'from-options',
+      baseURL,
+      maxRetries: 0,
+    });
+    const result = await gateway.generate({
+      model: 'claude-haiku-5-5',
+      system: 's',
+      user: 'u',
+      maxTokens: 10,
+      effort: 'low',
+    });
+    expect(result.ok && result.value.text).toBe('ok');
+    expect(captured.at(-1)?.headers.authorization).toBe('Bearer from-options');
   });
 });
