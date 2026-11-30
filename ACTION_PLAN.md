@@ -612,6 +612,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 **ข้อสังเกต**
 - `renovate.json` ยังไม่ได้ผ่าน validator ในเครื่อง (ระบบสิทธิ์ไม่อนุญาตให้ดาวน์โหลด package `renovate` ผ่าน npx) — Renovate จะตรวจเองตอนรันครั้งแรก
+- GitHub Code Security (code scanning) ยังไม่เปิดใน repo private นี้ CodeQL จึงวิเคราะห์ใน CI แล้วทำให้ job ล้มเมื่อเจอ finding แทนการส่งผลขึ้นแท็บ Security — ถ้าเปิด Code Security ภายหลังให้กลับไปใช้การ upload
 - Relay ของ outbox ยังไม่มี process ที่รันจริง (จะอยู่ใน `apps/worker` พร้อม Temporal ใน Sprint 3) และยังไม่มี publisher ปลายทาง
 
 **Backlog Sprint 3**

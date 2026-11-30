@@ -21,3 +21,17 @@ allowBuilds:
   ssh2: false
   # esbuild (via tsx/vite): postinstall validates the platform binary; reviewed and allowed.
   esbuild: true
+
+overrides:
+  # GHSA-3g3m-2fjr-6pw4 (glob) + GHSA-g3hv-75wg-m249 (minimatch): archiver-utils, pulled in by
+  # testcontainers (tests only), pins glob ^10, which has no fixed 10.x. glob 14.0.6 depends on
+  # minimatch ^11 (fixed ≥ 11.0.1) and keeps the `sync` API archiver-utils calls (verified in
+  # platform/testing). Remove once archiver-utils widens its glob range.
+  archiver-utils>glob: 14.0.6
+  # GHSA-g3hv-75wg-m249: Stryker (dev only, mutation testing) pins minimatch ~10.2.4; every 10.x is
+  # affected. Stryker only uses the `minimatch`/`Minimatch` exports, unchanged in 11 (verified by
+  # `pnpm test:mutation`).
+  '@stryker-mutator/core>minimatch': 11.0.9
+  # GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw, GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx: typed-rest-client
+  # (Stryker's dashboard reporter, unused here) pins qs 6.15.1. 6.16.2 is past every fix, same major.
+  typed-rest-client>qs: 6.16.2
