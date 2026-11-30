@@ -1,0 +1,142 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import { AppError, err, ok, type Result } from '@agency-os/kernel';
+import type { GatewayResponse, ModelGateway, StopReason } from '../application/ports.js';
+import type { IterationUsage } from '../domain/pricing.js';
+
+/**
+ * Server-side refusal fallback: on a policy decline the API re-runs the request
+ * on the model's server-defined fallback inside the same call. With "default",
+ * a model that has no fallback simply runs alone.
+ */
+export const REFUSAL_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+
+const STOP_REASONS: readonly StopReason[] = [
+  'end_turn',
+  'max_tokens',
+  'refusal',
+  'stop_sequence',
+  'tool_use',
+  'pause_turn',
+];
+
+function toStopReason(value: string | null): StopReason {
+  return value !== null && (STOP_REASONS as readonly string[]).includes(value)
+    ? (value as StopReason)
+    : 'other';
+}
+
+interface UsageLike {
+  readonly input_tokens: number;
+  readonly output_tokens: number;
+  readonly cache_read_input_tokens: number | null;
+  readonly cache_creation_input_tokens: number | null;
+  readonly cache_creation: {
+    readonly ephemeral_5m_input_tokens: number;
+    readonly ephemeral_1h_input_tokens: number;
+  } | null;
+}
+
+function toIteration(model: string, usage: UsageLike): IterationUsage {
+  const cacheWrites = usage.cache_creation_input_tokens ?? 0;
+  const breakdown = usage.cache_creation;
+  return {
+    model,
+    inputTokens: usage.input_tokens,
+    outputTokens: usage.output_tokens,
+    cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+    // Without a TTL breakdown, assume the default 5-minute TTL.
+    cacheWrite5mTokens: breakdown ? breakdown.ephemeral_5m_input_tokens : cacheWrites,
+    cacheWrite1hTokens: breakdown ? breakdown.ephemeral_1h_input_tokens : 0,
+  };
+}
+
+/** Per-model billing: each sampling iteration (including a fallback model's) is priced on its own. */
+export function iterationsOf(message: Anthropic.Beta.BetaMessage): IterationUsage[] {
+  const billable = (message.usage.iterations ?? []).flatMap((entry) =>
+    entry.type === 'message' || entry.type === 'fallback_message'
+      ? [toIteration(entry.model ?? message.model, entry)]
+      : [],
+  );
+  return billable.length > 0 ? billable : [toIteration(message.model, message.usage)];
+}
+
+function toResponse(message: Anthropic.Beta.BetaMessage, parsed: unknown): GatewayResponse {
+  const text = message.content
+    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+    .join('');
+  return {
+    stopReason: toStopReason(message.stop_reason),
+    text,
+    parsed: parsed ?? undefined,
+    servedModel: message.model,
+    iterations: iterationsOf(message),
+  };
+}
+
+/** Classifies SDK errors (most specific first): retryable outage vs. our own bug vs. bad credentials. */
+export function mapAnthropicError(error: unknown): AppError {
+  if (
+    error instanceof Anthropic.AuthenticationError ||
+    error instanceof Anthropic.PermissionDeniedError
+  ) {
+    return new AppError('CONFIG_INVALID', 'Model provider rejected our credentials', {
+      cause: error,
+    });
+  }
+  if (error instanceof Anthropic.BadRequestError || error instanceof Anthropic.NotFoundError) {
+    return new AppError('INTERNAL', 'Model provider rejected the request shape', { cause: error });
+  }
+  if (
+    error instanceof Anthropic.RateLimitError ||
+    error instanceof Anthropic.InternalServerError ||
+    error instanceof Anthropic.APIConnectionError ||
+    error instanceof Anthropic.APIError
+  ) {
+    return new AppError('DEPENDENCY_UNAVAILABLE', 'Model provider unavailable', {
+      cause: error,
+      details: { dependency: 'anthropic' },
+    });
+  }
+  return new AppError('INTERNAL', 'Unexpected model gateway failure', { cause: error });
+}
+
+/**
+ * Anthropic adapter. Uses the beta Messages endpoint for server-side refusal
+ * fallback; structured output goes through `messages.parse` with a Zod format.
+ * Thinking is left to the model's adaptive default (it cannot be disabled on
+ * Opus 5.5); depth is controlled with `output_config.effort`.
+ */
+export function createAnthropicGateway(client: Anthropic): ModelGateway {
+  return {
+    async generate(request): Promise<Result<GatewayResponse, AppError>> {
+      const base = {
+        model: request.model,
+        max_tokens: request.maxTokens,
+        system: request.system,
+        messages: [{ role: 'user' as const, content: request.user }],
+        betas: [REFUSAL_FALLBACK_BETA],
+        fallbacks: 'default' as const,
+      };
+      try {
+        if (request.outputSchema) {
+          const message = await client.beta.messages.parse({
+            ...base,
+            output_config: {
+              effort: request.effort,
+              format: betaZodOutputFormat(request.outputSchema),
+            },
+          });
+          return ok(toResponse(message, message.parsed_output));
+        }
+        const message = await client.beta.messages.create({
+          ...base,
+          output_config: { effort: request.effort },
+        });
+        return ok(toResponse(message, undefined));
+      } catch (error) {
+        return err(mapAnthropicError(error));
+      }
+    },
+  };
+}

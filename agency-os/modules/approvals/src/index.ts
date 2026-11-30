@@ -4,6 +4,7 @@ export {
   type ApprovalsService,
   type ApprovalsServiceDependencies,
   type DecideApprovalCommand,
+  type ExpireApprovalCommand,
   type ListPendingQuery,
 } from './application/approvals-service.js';
 export type {

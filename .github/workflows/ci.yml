@@ -70,12 +70,22 @@ jobs:
           persist-credentials: false
       - name: Dockerfile lint (hadolint)
         run: docker run --rm -i hadolint/hadolint@sha256:9a3944b7fddcb947d1ffd90829ac1a6e5c30479223358f249d8b96c7d0019e27 < Dockerfile
-      - name: Build
-        run: docker build -t agency-os-api:${{ github.sha }} .
-      - name: Image vulnerabilities and secrets (Trivy)
+      - name: Build API image
+        run: docker build --target api -t agency-os-api:${{ github.sha }} .
+      - name: Build worker image
+        run: docker build --target worker -t agency-os-worker:${{ github.sha }} .
+      - name: API image vulnerabilities and secrets (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: agency-os-api:${{ github.sha }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Worker image vulnerabilities and secrets (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: agency-os-worker:${{ github.sha }}
           scanners: vuln,secret
           severity: HIGH,CRITICAL
           exit-code: "1"

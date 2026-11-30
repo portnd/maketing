@@ -18,6 +18,10 @@ export const ERROR_CATALOG = {
     httpStatus: 403,
     title: 'The spending limit for this tenant has been reached.',
   },
+  /** The model declined the request (stop_reason: refusal) after any fallbacks. */
+  MODEL_REFUSED: { httpStatus: 422, title: 'The request could not be completed by the model.' },
+  /** The model's output was truncated or did not match the required structure. */
+  MODEL_OUTPUT_INVALID: { httpStatus: 502, title: 'The model returned an unusable response.' },
   CONFIG_INVALID: { httpStatus: 500, title: 'The service is misconfigured.' },
   DEPENDENCY_UNAVAILABLE: { httpStatus: 503, title: 'A required dependency is unavailable.' },
   INTERNAL: { httpStatus: 500, title: 'An unexpected error occurred.' },

@@ -28,6 +28,9 @@ allowBuilds:
   ssh2: false
   # esbuild (via tsx/vite): postinstall validates the platform binary; reviewed and allowed.
   esbuild: true
+  # @swc/core (via @temporalio/worker's workflow bundler): postinstall validates the native
+  # binding and falls back to WASM; reviewed and allowed.
+  '@swc/core': true
 
 overrides:
   # GHSA-3g3m-2fjr-6pw4 (glob) + GHSA-g3hv-75wg-m249 (minimatch): archiver-utils, pulled in by

@@ -1,1 +1,3 @@
 .DS_Store
+# Turborepo cache when a task is started from the repository root
+.turbo/

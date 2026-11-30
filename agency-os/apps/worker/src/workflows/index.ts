@@ -1,0 +1,3 @@
+// Entry point bundled into the Temporal workflow sandbox. Every workflow type
+// the worker serves must be exported from here.
+export { approvalGate } from './approval-gate.js';
