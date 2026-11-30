@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+reports
+.turbo
+pnpm-lock.yaml
+*.tsbuildinfo
+infra/terraform/**/.terraform
+platform/db/src/generated

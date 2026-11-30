@@ -1,0 +1,23 @@
+packages:
+  - apps/*
+  - modules/*
+  - platform/*
+
+# Supply-chain hardening: never install a version published less than 3 days ago,
+# which gives the ecosystem time to catch compromised releases.
+minimumReleaseAge: 4320
+
+saveExact: true
+engineStrict: true
+strictPeerDependencies: true
+
+# Dependency lifecycle scripts are denied unless explicitly reviewed and allowed here.
+# protobufjs: its postinstall only prints CLI-dependency hints; not needed at runtime.
+allowBuilds:
+  protobufjs: false
+  # cpu-features / ssh2: optional native accelerators pulled in by testcontainers'
+  # docker-modem (SSH transport only); the pure-JS fallback is sufficient.
+  cpu-features: false
+  ssh2: false
+  # esbuild (via tsx/vite): postinstall validates the platform binary; reviewed and allowed.
+  esbuild: true

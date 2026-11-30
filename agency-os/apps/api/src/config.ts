@@ -1,0 +1,60 @@
+import {
+  booleanFlag,
+  logLevel,
+  nodeEnvironment,
+  port,
+  positiveInteger,
+  secretUrl,
+  url,
+} from '@agency-os/config';
+import { z } from 'zod';
+
+export const apiConfigSchema = z
+  .object({
+    NODE_ENV: nodeEnvironment,
+    LOG_LEVEL: logLevel.prefault('info'),
+    SERVICE_VERSION: z.string().min(1).prefault('0.0.0'),
+    HOST: z.string().min(1).prefault('0.0.0.0'),
+    PORT: port.prefault('8080'),
+    /** Only behind a trusted load balancer (ALB/CloudFront) that sets X-Forwarded-For. */
+    TRUST_PROXY: booleanFlag.prefault('false'),
+
+    DATABASE_URL: secretUrl(['postgres:', 'postgresql:']),
+    DATABASE_POOL_MAX: positiveInteger.prefault('10'),
+    /** PEM bundle used to verify the database server certificate. Required in production. */
+    DATABASE_TLS_CA: z.string().min(1).optional(),
+
+    /** Exact `iss` value the IdP puts in access tokens. */
+    OIDC_ISSUER: z.url({ protocol: /^https?$/ }),
+    OIDC_AUDIENCE: z.string().min(1),
+    OIDC_JWKS_URL: url(['https:', 'http:']),
+
+    RATE_LIMIT_PER_MINUTE: positiveInteger.prefault('300'),
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: url(['http:', 'https:']).optional(),
+  })
+  .superRefine((config, context) => {
+    if (config.NODE_ENV !== 'production') return;
+    if (config.DATABASE_TLS_CA === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['DATABASE_TLS_CA'],
+        message: 'required in production',
+      });
+    }
+    if (!config.OIDC_ISSUER.startsWith('https://')) {
+      context.addIssue({
+        code: 'custom',
+        path: ['OIDC_ISSUER'],
+        message: 'must use https in production',
+      });
+    }
+    if (config.OIDC_JWKS_URL.protocol !== 'https:') {
+      context.addIssue({
+        code: 'custom',
+        path: ['OIDC_JWKS_URL'],
+        message: 'must use https in production',
+      });
+    }
+  });
+
+export type ApiConfig = z.output<typeof apiConfigSchema>;

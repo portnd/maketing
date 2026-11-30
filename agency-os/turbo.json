@@ -1,0 +1,21 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**", "tsconfig*.json", "package.json"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "inputs": ["src/**", "test/**", "tsconfig*.json", "package.json", "vitest.config.ts"]
+    },
+    "test": {
+      "inputs": ["src/**", "test/**", "migrations/**", "vitest.config.ts", "package.json"]
+    },
+    "test:coverage": {
+      "inputs": ["src/**", "test/**", "migrations/**", "vitest.config.ts", "package.json"],
+      "outputs": ["coverage/**"]
+    }
+  }
+}

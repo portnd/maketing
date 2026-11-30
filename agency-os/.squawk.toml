@@ -1,0 +1,7 @@
+# Postgres migration linter (ENGINEERING_STANDARDS.md §4.1).
+# Rules are all enabled by default; exclusions must be justified here.
+pg_version = "17.0"
+
+# Every migration runs inside a transaction by our runner unless it declares
+# `-- migrate:no-transaction`, so squawk should assume transactional execution.
+assume_in_transaction = true

@@ -1,0 +1,8 @@
+account_id = "000000000000" # management account
+region     = "ap-southeast-7"
+
+# Outputs of live/log-archive:
+cloudtrail_bucket_name = "agencyos-cloudtrail-000000000000-ap-southeast-7"
+cloudtrail_kms_key_arn = "arn:aws:kms:ap-southeast-7:000000000000:key/00000000-0000-0000-0000-000000000000"
+config_bucket_name     = "agencyos-config-000000000000-ap-southeast-7"
+config_kms_key_arn     = "arn:aws:kms:ap-southeast-7:000000000000:key/00000000-0000-0000-0000-000000000000"

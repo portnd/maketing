@@ -1,0 +1,33 @@
+# Terraform working directories and plans
+**/.terraform/*
+*.tfplan
+*.tfplan.json
+tfplan
+crash.log
+crash.*.log
+
+# State must only live in the remote backend
+*.tfstate
+*.tfstate.*
+*.tfstate.lock.info
+
+# Real variable / backend values (commit only the *.example files)
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+backend.hcl
+*.backend.hcl
+
+# Local-only overrides (e.g. the bootstrap local backend)
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# CLI config
+.terraformrc
+terraform.rc
+
+# Tool output
+.checkov.cache/
+results_*.sarif

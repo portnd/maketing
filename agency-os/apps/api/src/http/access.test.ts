@@ -1,0 +1,42 @@
+import type { TenantId, UserId } from '@agency-os/kernel';
+import { describe, expect, it } from 'vitest';
+import { access, requirePrincipal, requireTenantScope } from './access.js';
+
+const userId = '00000000-0000-7000-8000-000000000001' as UserId;
+const tenantId = '00000000-0000-7000-8000-000000000002' as TenantId;
+
+describe('access policies', () => {
+  it('builds each policy kind', () => {
+    expect(access.public()).toEqual({ kind: 'public' });
+    expect(access.authenticated()).toEqual({ kind: 'authenticated' });
+    expect(access.tenant('audit.verify')).toEqual({ kind: 'tenant', permission: 'audit.verify' });
+  });
+});
+
+describe('requirePrincipal', () => {
+  it('returns the principal', () => {
+    expect(requirePrincipal({ userId, subject: 's' })).toEqual({ userId, subject: 's' });
+  });
+
+  it('throws when authentication did not run', () => {
+    expect(() => requirePrincipal(undefined)).toThrow('without an authenticated principal');
+  });
+});
+
+describe('requireTenantScope', () => {
+  it('returns the authorized tenant scope', () => {
+    expect(requireTenantScope({ userId, subject: 's', tenant: { tenantId, role: 'ops' } })).toEqual(
+      {
+        tenantId,
+        userId,
+      },
+    );
+  });
+
+  it.each([undefined, { userId, subject: 's' }])(
+    'throws when tenant authorization is missing (%#)',
+    (principal) => {
+      expect(() => requireTenantScope(principal)).toThrow('without tenant authorization');
+    },
+  );
+});

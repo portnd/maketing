@@ -1,0 +1,53 @@
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CORE_MIGRATIONS_DIRECTORY, loadMigrations } from './loader.js';
+
+describe('loadMigrations', () => {
+  let directory: string;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'migrations-'));
+  });
+
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it('loads and orders .sql files, ignoring other files and folders', async () => {
+    await writeFile(join(directory, '0002_second.sql'), 'SELECT 2;');
+    await writeFile(join(directory, '0001_first.sql'), 'SELECT 1;');
+    await writeFile(join(directory, 'README.md'), '# notes');
+    await mkdir(join(directory, '0003_folder.sql'));
+
+    const result = await loadMigrations(directory);
+    expect(result.ok && result.value.map((m) => `${String(m.version)}:${m.name}`)).toEqual([
+      '1:first',
+      '2:second',
+    ]);
+  });
+
+  it('reports an invalid file name', async () => {
+    await writeFile(join(directory, '1_bad.sql'), 'SELECT 1;');
+    const result = await loadMigrations(directory);
+    expect(result.ok ? undefined : result.error.reason).toBe('invalid_file_name');
+  });
+
+  it('reports a version gap', async () => {
+    await writeFile(join(directory, '0001_first.sql'), 'SELECT 1;');
+    await writeFile(join(directory, '0003_third.sql'), 'SELECT 3;');
+    const result = await loadMigrations(directory);
+    expect(result.ok ? undefined : result.error.reason).toBe('version_gap');
+  });
+
+  it('loads the shipped core migrations in order', async () => {
+    const result = await loadMigrations(CORE_MIGRATIONS_DIRECTORY);
+    expect(result.ok && result.value.map((m) => m.name)).toEqual([
+      'core_foundation',
+      'core_tenancy',
+      'core_audit',
+      'core_workflow_support',
+    ]);
+  });
+});

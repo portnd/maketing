@@ -1,0 +1,100 @@
+# Quality gates — ENGINEERING_STANDARDS.md §8.1. Every job must pass before merge.
+# Third-party actions are pinned to full commit SHAs (supply-chain hardening); Renovate bumps them.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The pnpm workspace lives in agency-os/; the repository root also holds the plan documents.
+defaults:
+  run:
+    working-directory: agency-os
+
+jobs:
+  quality:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: agency-os/.nvmrc
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm depcruise
+      - run: pnpm lint:migrations
+      - run: pnpm typecheck
+      # Integration tests start PostgreSQL 17 + pgvector with Testcontainers (Docker is on the runner).
+      - run: pnpm test:coverage
+      - name: Generated database types are up to date
+        run: pnpm --filter @agency-os/db codegen:check
+      - run: pnpm build
+
+  security:
+    name: Secrets, dependencies, SAST, IaC
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Required when the repository belongs to a GitHub organization.
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+      - name: Dependency vulnerabilities (OSV)
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        with:
+          scan-args: --lockfile=agency-os/pnpm-lock.yaml
+      - name: Filesystem vulnerabilities and misconfiguration (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: agency-os
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: SAST (Semgrep)
+        run: >-
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep
+          semgrep scan --config p/default --config p/typescript --config p/nodejsscan --error --metrics=off
+      - name: Terraform policy (Checkov)
+        uses: bridgecrewio/checkov-action@6af769058023f4615614ef5304e7c909e8937bda # v12.3148.0
+        with:
+          directory: agency-os/infra/terraform
+          framework: terraform
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: javascript-typescript
+          queries: security-and-quality
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

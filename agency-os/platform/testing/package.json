@@ -1,0 +1,32 @@
+{
+  "name": "@agency-os/testing",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Deterministic test doubles and container fixtures. Dev-only: never imported by production code.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@agency-os/kernel": "workspace:*",
+    "@testcontainers/postgresql": "12.2.2",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.2"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}

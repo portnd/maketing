@@ -1,0 +1,247 @@
+/**
+ * Tenant isolation suite (ENGINEERING_STANDARDS §4.3). Structural checks run over
+ * EVERY table, so a new table without RLS fails CI automatically.
+ */
+import { uuidV7Generator } from '@agency-os/kernel';
+import { sql } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { withAccessScope } from '../src/access-scope.js';
+import type { Database } from '../src/database.js';
+import { appDatabase, asAdmin, seedTenantWithMember, type SeededTenant } from './support.js';
+
+const APPLICATION_SCHEMAS = ['core'];
+
+interface TableSecurity {
+  table: string;
+  rls: boolean;
+  forced: boolean;
+  policies: number;
+  hasTenantId: boolean;
+}
+
+async function tableSecurity(): Promise<TableSecurity[]> {
+  return asAdmin(async (client) => {
+    const result = await client.query<TableSecurity>(
+      `SELECT n.nspname || '.' || c.relname AS table,
+              c.relrowsecurity AS rls,
+              c.relforcerowsecurity AS forced,
+              (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies,
+              EXISTS (SELECT 1 FROM pg_attribute a
+                       WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped) AS "hasTenantId"
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE c.relkind IN ('r', 'p') AND n.nspname = ANY($1)
+        ORDER BY 1`,
+      [APPLICATION_SCHEMAS],
+    );
+    return result.rows;
+  });
+}
+
+describe('structural guarantees (every table)', () => {
+  it('finds the application tables', async () => {
+    expect((await tableSecurity()).map((t) => t.table)).toEqual([
+      'core.approval_requests',
+      'core.audit_chain_heads',
+      'core.audit_events',
+      'core.cost_entries',
+      'core.memberships',
+      'core.outbox_events',
+      'core.tenants',
+      'core.users',
+    ]);
+  });
+
+  it('enables and FORCES row-level security with at least one policy on every table', async () => {
+    const insecure = (await tableSecurity()).filter((t) => !t.rls || !t.forced || t.policies === 0);
+    expect(insecure).toEqual([]);
+  });
+
+  it('scopes every tenant_id policy to the current tenant', async () => {
+    const tenantTables = (await tableSecurity()).filter((t) => t.hasTenantId).map((t) => t.table);
+    const unscoped = await asAdmin(async (client) => {
+      const result = await client.query<{ table: string }>(
+        `SELECT DISTINCT schemaname || '.' || tablename AS table FROM pg_policies
+          WHERE schemaname || '.' || tablename = ANY($1)
+            AND coalesce(qual, '') NOT LIKE '%current_tenant_id()%'`,
+        [tenantTables],
+      );
+      return result.rows.map((row) => row.table);
+    });
+    // memberships also lets users see their own rows; every other tenant table is tenant-only.
+    expect(unscoped).toEqual([]);
+  });
+
+  it('gives the application role no superuser, BYPASSRLS or table ownership', async () => {
+    const facts = await asAdmin(async (client) => {
+      const role = await client.query<{
+        rolsuper: boolean;
+        rolbypassrls: boolean;
+        rolcanlogin: boolean;
+      }>("SELECT rolsuper, rolbypassrls, rolcanlogin FROM pg_roles WHERE rolname = 'agency_app'");
+      const owned = await client.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM pg_tables
+          WHERE tableowner IN ('agency_app', 'agency_app_login') AND schemaname = ANY($1)`,
+        [APPLICATION_SCHEMAS],
+      );
+      return { role: role.rows[0], owned: owned.rows[0]?.count };
+    });
+    expect(facts.role).toEqual({ rolsuper: false, rolbypassrls: false, rolcanlogin: false });
+    expect(facts.owned).toBe(0);
+  });
+});
+
+describe('behavioural guarantees', () => {
+  let db: Database;
+  let a: SeededTenant;
+  let b: SeededTenant;
+
+  beforeAll(async () => {
+    db = appDatabase();
+    [a, b] = await Promise.all([seedTenantWithMember(), seedTenantWithMember()]);
+    // One row per tenant in every tenant-scoped table, inserted as superuser.
+    await asAdmin(async (client) => {
+      for (const tenant of [a, b]) {
+        await client.query(
+          `INSERT INTO core.approval_requests (id, tenant_id, kind, subject_type, subject_id, requested_by_type, requested_by_id)
+           VALUES ($1, $2, 'content.publish', 'content_item', 'c-1', 'agent', 'content-agent')`,
+          [uuidV7Generator.next(), tenant.tenantId],
+        );
+        await client.query(
+          `INSERT INTO core.cost_entries (id, tenant_id, occurred_at, category, provider, quantity, unit, amount_micros, currency)
+           VALUES ($1, $2, now(), 'llm', 'anthropic', 1000, 'input_tokens', 3000, 'USD')`,
+          [uuidV7Generator.next(), tenant.tenantId],
+        );
+        await client.query(
+          `INSERT INTO core.outbox_events (id, tenant_id, aggregate_type, aggregate_id, event_type, payload, occurred_at)
+           VALUES ($1, $2, 'booking', 'b-1', 'booking.created', '{}', now())`,
+          [uuidV7Generator.next(), tenant.tenantId],
+        );
+      }
+    });
+  });
+
+  afterAll(async () => {
+    await db.destroy();
+  });
+
+  const TENANT_TABLES = [
+    'core.approval_requests',
+    'core.cost_entries',
+    'core.outbox_events',
+  ] as const;
+
+  it.each(TENANT_TABLES)('%s: a tenant sees only its own rows', async (table) => {
+    const tenantIds = await withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
+      const result = await sql<{
+        tenant_id: string;
+      }>`SELECT tenant_id FROM ${sql.table(table)}`.execute(trx);
+      return [...new Set(result.rows.map((row) => row.tenant_id))];
+    });
+    expect(tenantIds).toEqual([a.tenantId]);
+  });
+
+  it.each([
+    ...TENANT_TABLES,
+    'core.tenants',
+    'core.users',
+    'core.memberships',
+    'core.audit_events',
+  ])('%s: no rows are visible without an access scope', async (table) => {
+    const count = await withAccessScope(db, {}, async (trx) => {
+      const result = await sql<{
+        count: number;
+      }>`SELECT count(*)::int AS count FROM ${sql.table(table)}`.execute(trx);
+      return result.rows[0]?.count;
+    });
+    expect(count).toBe(0);
+  });
+
+  it.each(TENANT_TABLES)('%s: cannot write rows for another tenant', async (table) => {
+    const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
+      await sql`UPDATE ${sql.table(table)} SET tenant_id = ${b.tenantId} WHERE tenant_id = ${a.tenantId}`.execute(
+        trx,
+      );
+    });
+    await expect(attempt).rejects.toThrow(/row-level security|permission denied/);
+  });
+
+  it('rejects inserting into another tenant via WITH CHECK', async () => {
+    const attempt = withAccessScope(db, { tenantId: a.tenantId }, (trx) =>
+      trx
+        .insertInto('core.cost_entries')
+        .values({
+          id: uuidV7Generator.next(),
+          tenant_id: b.tenantId,
+          occurred_at: new Date(),
+          category: 'llm',
+          provider: 'anthropic',
+          quantity: 1,
+          unit: 'output_tokens',
+          amount_micros: 1,
+          currency: 'USD',
+        })
+        .execute(),
+    );
+    await expect(attempt).rejects.toThrow(/row-level security/);
+  });
+
+  it('sees only the current tenant and its members', async () => {
+    const visible = await withAccessScope(db, { tenantId: a.tenantId }, async (trx) => ({
+      tenants: await trx.selectFrom('core.tenants').select('id').execute(),
+      users: await trx.selectFrom('core.users').select('id').execute(),
+      memberships: await trx.selectFrom('core.memberships').select('tenant_id').execute(),
+    }));
+    expect(visible.tenants).toEqual([{ id: a.tenantId }]);
+    expect(visible.users).toEqual([{ id: a.userId }]);
+    expect(visible.memberships).toEqual([{ tenant_id: a.tenantId }]);
+  });
+
+  it('lets a signed-in user resolve themselves by IdP subject only', async () => {
+    const found = await withAccessScope(db, { idpSubject: a.idpSubject }, (trx) =>
+      trx.selectFrom('core.users').select('id').execute(),
+    );
+    expect(found).toEqual([{ id: a.userId }]);
+  });
+
+  it('lets a user list their own memberships and tenants across tenants', async () => {
+    const own = await withAccessScope(db, { userId: a.userId }, async (trx) => ({
+      memberships: await trx.selectFrom('core.memberships').select('tenant_id').execute(),
+      tenants: await trx.selectFrom('core.tenants').select('id').execute(),
+    }));
+    expect(own.memberships).toEqual([{ tenant_id: a.tenantId }]);
+    expect(own.tenants).toEqual([{ id: a.tenantId }]);
+  });
+
+  it('fails closed on a malformed tenant setting', async () => {
+    const attempt = db.transaction().execute(async (trx) => {
+      await sql`SELECT set_config('app.tenant_id', 'not-a-uuid', true)`.execute(trx);
+      await sql`SELECT count(*) FROM core.cost_entries`.execute(trx);
+    });
+    await expect(attempt).rejects.toThrow(/invalid input syntax for type uuid/);
+  });
+
+  it('does not leak the scope to the next transaction on the same pooled connection', async () => {
+    const single = appDatabase();
+    try {
+      await withAccessScope(single, { tenantId: a.tenantId }, () => Promise.resolve());
+      const leaked = await sql<{
+        tenant: string | null;
+      }>`SELECT core.current_tenant_id() AS tenant`.execute(single);
+      expect(leaked.rows[0]?.tenant).toBeNull();
+    } finally {
+      await single.destroy();
+    }
+  });
+
+  it.each([
+    ["INSERT INTO core.tenants (id, slug, name) VALUES (gen_random_uuid(), 'x-tenant', 'X')"],
+    ["UPDATE core.users SET display_name = 'x'"],
+    ['DELETE FROM core.memberships'],
+    ['DELETE FROM core.cost_entries'],
+  ])('denies the application role privileges it was never granted: %s', async (statement) => {
+    const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
+      await sql.raw(statement).execute(trx);
+    });
+    await expect(attempt).rejects.toThrow(/permission denied/);
+  });
+});

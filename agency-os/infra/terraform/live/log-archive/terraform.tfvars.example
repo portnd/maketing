@@ -1,0 +1,8 @@
+account_id            = "000000000000" # log-archive account
+management_account_id = "000000000000"
+security_account_id   = "000000000000"
+organization_id       = "o-xxxxxxxxxx"
+region                = "ap-southeast-7"
+
+monthly_budget_usd  = 50
+budget_alert_emails = ["finance@example.com"]

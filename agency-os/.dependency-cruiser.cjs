@@ -1,0 +1,132 @@
+/**
+ * Architectural rules (ENGINEERING_STANDARDS.md §2). Violations fail CI.
+ * @type {import('dependency-cruiser').IConfiguration}
+ */
+module.exports = {
+  forbidden: [
+    {
+      name: 'no-circular',
+      severity: 'error',
+      comment:
+        'Circular dependencies make modules impossible to reason about and test in isolation.',
+      from: {},
+      to: { circular: true },
+    },
+    {
+      name: 'no-orphans',
+      severity: 'error',
+      comment: 'Dead source files rot. Delete them or wire them in.',
+      from: {
+        orphan: true,
+        pathNot: [
+          '\\.d\\.ts$',
+          '(^|/)vitest\\.config\\.ts$',
+          '(^|/)test/',
+          '\\.test\\.ts$',
+          '(^|/)scripts/',
+        ],
+      },
+      to: {},
+    },
+    {
+      name: 'domain-is-pure',
+      severity: 'error',
+      comment: 'Domain code must not depend on application, infrastructure or interface layers.',
+      from: { path: '^(modules/[^/]+|platform/[^/]+)/src/domain/' },
+      to: { path: '^(modules/[^/]+|platform/[^/]+)/src/(application|infrastructure|interface)/' },
+    },
+    {
+      name: 'application-not-infrastructure',
+      severity: 'error',
+      comment: 'Use cases depend on ports, never on concrete adapters.',
+      from: { path: '^(modules/[^/]+|platform/[^/]+)/src/application/' },
+      to: { path: '^(modules/[^/]+|platform/[^/]+)/src/(infrastructure|interface)/' },
+    },
+    {
+      name: 'platform-not-modules-or-apps',
+      severity: 'error',
+      comment: 'The platform layer is business-agnostic.',
+      from: { path: '^platform/' },
+      to: { path: '^(modules|apps)/' },
+    },
+    {
+      name: 'modules-not-apps',
+      severity: 'error',
+      from: { path: '^modules/' },
+      to: { path: '^apps/' },
+    },
+    {
+      name: 'only-public-api-across-packages',
+      severity: 'error',
+      comment:
+        'Import other packages through their package name (public index), never their internals.',
+      from: { path: '^(modules|platform|apps)/([^/]+)/' },
+      to: {
+        path: '^(modules|platform|apps)/([^/]+)/src/',
+        pathNot: [
+          '^$1/$2/',
+          // Public entry points: the package index and its `./testing` test-support subpath.
+          '^(modules|platform)/[^/]+/src/(testing/)?index\\.ts$',
+          '^platform/testing/src/',
+        ],
+      },
+    },
+    {
+      name: 'testing-only-from-tests',
+      severity: 'error',
+      comment: '@agency-os/testing is a dev dependency; production code must not import it.',
+      from: {
+        path: '^(apps|modules|platform)/[^/]+/src/',
+        // src/testing/ holds test-support entry points (exported as `<pkg>/testing`).
+        pathNot: [
+          '\\.test\\.ts$',
+          '^platform/testing/',
+          '^(apps|modules|platform)/[^/]+/src/testing/',
+        ],
+      },
+      to: { path: '^platform/testing/' },
+    },
+    {
+      name: 'not-to-dev-dep',
+      severity: 'error',
+      comment: 'Production code must not import devDependencies.',
+      from: {
+        path: '^(apps|modules|platform)/[^/]+/src/',
+        pathNot: [
+          '\\.test\\.ts$',
+          '^platform/testing/',
+          '^(apps|modules|platform)/[^/]+/src/testing/',
+        ],
+      },
+      to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only'] },
+    },
+    {
+      name: 'no-unresolvable',
+      severity: 'error',
+      from: {},
+      to: { couldNotResolve: true },
+    },
+    {
+      name: 'no-deprecated-core',
+      severity: 'error',
+      from: {},
+      to: {
+        dependencyTypes: ['core'],
+        path: '^(punycode|domain|constants|sys|_linklist|_stream_wrap)$',
+      },
+    },
+  ],
+  options: {
+    doNotFollow: { path: 'node_modules' },
+    exclude: { path: '(^|/)(dist|coverage|node_modules)/' },
+    tsPreCompilationDeps: true,
+    combinedDependencies: true,
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['@agency-os/source', 'import', 'types', 'default'],
+      mainFields: ['module', 'main', 'types'],
+      extensions: ['.ts', '.js', '.json'],
+    },
+    tsConfig: { fileName: 'tsconfig.base.json' },
+  },
+};

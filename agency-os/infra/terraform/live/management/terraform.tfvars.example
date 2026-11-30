@@ -1,0 +1,20 @@
+account_id = "000000000000" # management account
+region     = "ap-southeast-7"
+
+member_accounts = {
+  security    = { name = "agency-os-security", email = "aws+security@example.com", ou = "security" }
+  log-archive = { name = "agency-os-log-archive", email = "aws+log-archive@example.com", ou = "security" }
+  dev         = { name = "agency-os-dev", email = "aws+dev@example.com", ou = "workloads_dev" }
+  staging     = { name = "agency-os-staging", email = "aws+staging@example.com", ou = "workloads_staging" }
+  prod        = { name = "agency-os-prod", email = "aws+prod@example.com", ou = "workloads_prod" }
+}
+
+monthly_budget_usd  = 200
+budget_alert_emails = ["finance@example.com"]
+
+security_contact = {
+  name  = "Security Team"
+  title = "Security"
+  email = "security@example.com"
+  phone = "+66 2 000 0000"
+}

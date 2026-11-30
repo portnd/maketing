@@ -1,0 +1,47 @@
+{
+  "name": "@agency-os/db",
+  "version": "0.0.0",
+  "private": true,
+  "description": "PostgreSQL schema (SQL-first migrations), migration runner, Kysely access with tenant-scoped transactions.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "@agency-os/source": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "migrations"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "migrate": "tsx --conditions=@agency-os/source src/cli/migrate-main.ts",
+    "codegen": "tsx --conditions=@agency-os/source scripts/codegen.ts",
+    "codegen:check": "tsx --conditions=@agency-os/source scripts/codegen.ts --check"
+  },
+  "dependencies": {
+    "@agency-os/config": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "@agency-os/observability": "workspace:*",
+    "kysely": "0.29.9",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@agency-os/testing": "workspace:*",
+    "@types/pg": "8.23.1",
+    "kysely-codegen": "0.20.0",
+    "testcontainers": "12.2.2",
+    "tsx": "4.23.15"
+  }
+}

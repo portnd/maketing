@@ -1,0 +1,11 @@
+# Copy to backend.hcl (git-ignored) and fill in, then:
+#   terraform init -backend-config=backend.hcl
+# The state bucket and key come from live/bootstrap outputs.
+# Credentials for the backend are the CALLER's (management account session),
+# not the provider's assume_role.
+bucket       = "<state_bucket_name from live/bootstrap>"
+key          = "landing-zone/workloads/staging/terraform.tfstate"
+region       = "ap-southeast-7"
+encrypt      = true
+kms_key_id   = "<state_kms_key_arn from live/bootstrap>"
+use_lockfile = true

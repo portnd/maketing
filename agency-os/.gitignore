@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+reports/
+.turbo/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+.stryker-tmp/

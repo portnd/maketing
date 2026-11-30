@@ -1,0 +1,71 @@
+import { loadConfig } from '@agency-os/config';
+import { describe, expect, it } from 'vitest';
+import { apiConfigSchema } from './config.js';
+
+const minimal = {
+  NODE_ENV: 'development',
+  DATABASE_URL: 'postgres://app:pw@localhost:5432/agency_os',
+  OIDC_ISSUER: 'http://localhost:8081/',
+  OIDC_AUDIENCE: 'agency-os-api',
+  OIDC_JWKS_URL: 'http://localhost:8081/.well-known/jwks.json',
+};
+
+const issuesOf = (environment: Record<string, string>) => {
+  const result = loadConfig(apiConfigSchema, environment);
+  return result.ok ? [] : (result.error.details?.['issues'] as { path: string; message: string }[]);
+};
+
+describe('apiConfigSchema', () => {
+  it('applies safe defaults in development', () => {
+    const result = loadConfig(apiConfigSchema, minimal);
+    expect(result.ok).toBe(true);
+    const config = result.ok ? result.value : undefined;
+    expect(config).toMatchObject({
+      LOG_LEVEL: 'info',
+      HOST: '0.0.0.0',
+      PORT: 8080,
+      TRUST_PROXY: false,
+      DATABASE_POOL_MAX: 10,
+      RATE_LIMIT_PER_MINUTE: 300,
+      SERVICE_VERSION: '0.0.0',
+    });
+    expect(config?.DATABASE_URL.reveal().hostname).toBe('localhost');
+    expect(config?.OIDC_ISSUER).toBe('http://localhost:8081/');
+  });
+
+  it('parses explicit values', () => {
+    const result = loadConfig(apiConfigSchema, {
+      ...minimal,
+      PORT: '3000',
+      TRUST_PROXY: 'true',
+      RATE_LIMIT_PER_MINUTE: '60',
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'http://collector:4318/v1/traces',
+    });
+    expect(result.ok && result.value.PORT).toBe(3000);
+    expect(result.ok && result.value.TRUST_PROXY).toBe(true);
+    expect(result.ok && result.value.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?.port).toBe('4318');
+  });
+
+  it('requires database TLS and https identity endpoints in production', () => {
+    const paths = issuesOf({ ...minimal, NODE_ENV: 'production' }).map((issue) => issue.path);
+    expect(paths.sort()).toEqual(['DATABASE_TLS_CA', 'OIDC_ISSUER', 'OIDC_JWKS_URL']);
+  });
+
+  it('accepts a hardened production configuration', () => {
+    const result = loadConfig(apiConfigSchema, {
+      ...minimal,
+      NODE_ENV: 'production',
+      DATABASE_TLS_CA: '-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----',
+      OIDC_ISSUER: 'https://auth.agency-os.example/',
+      OIDC_JWKS_URL: 'https://auth.agency-os.example/.well-known/jwks.json',
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it('rejects a non-postgres database URL and a missing audience', () => {
+    const paths = issuesOf({ ...minimal, DATABASE_URL: 'mysql://x/y', OIDC_AUDIENCE: '' }).map(
+      (i) => i.path,
+    );
+    expect(paths.sort()).toEqual(['DATABASE_URL', 'OIDC_AUDIENCE']);
+  });
+});

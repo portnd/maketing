@@ -1,0 +1,226 @@
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import { AppError, err, ok, parseId, type IdGenerator, type Result } from '@agency-os/kernel';
+import {
+  currentContext,
+  isHealthCheck,
+  runWithContext,
+  type Logger,
+} from '@agency-os/observability';
+import Fastify, {
+  LogController,
+  type FastifyInstance,
+  type FastifyRequest,
+  type RawReplyDefaultExpression,
+  type RawRequestDefaultExpression,
+  type RawServerDefault,
+} from 'fastify';
+import {
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from 'fastify-type-provider-zod';
+import { roleGrants } from '../auth/permissions.js';
+import type { AccessTokenVerifier } from '../auth/token-verifier.js';
+import type { AuditVerifier, IdentityDirectory, ReadinessProbe, TenantReader } from '../ports.js';
+import { healthRoutes } from '../routes/health.js';
+import { meRoutes } from '../routes/me.js';
+import { openApiRoutes } from '../routes/openapi.js';
+import { tenantRoutes } from '../routes/tenants.js';
+import type { Principal } from './access.js';
+import { mapError } from './problem.js';
+import { requestIdGenerator } from './request-id.js';
+
+export interface ApiDependencies {
+  readonly logger: Logger;
+  readonly version: string;
+  readonly ids: IdGenerator;
+  readonly tokenVerifier: AccessTokenVerifier;
+  readonly identity: IdentityDirectory;
+  readonly tenants: TenantReader;
+  readonly audit: AuditVerifier;
+  readonly readiness: ReadinessProbe;
+  readonly rateLimit: { readonly max: number; readonly timeWindowMs: number };
+  readonly trustProxy: boolean;
+}
+
+export type ApiServer = FastifyInstance<
+  RawServerDefault,
+  RawRequestDefaultExpression,
+  RawReplyDefaultExpression,
+  Logger,
+  ZodTypeProvider
+>;
+
+const BEARER = /^Bearer ([A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]*)$/;
+
+export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
+  const app = Fastify({
+    loggerInstance: deps.logger,
+    genReqId: requestIdGenerator(deps.ids),
+    logController: new LogController({
+      requestIdLogLabel: 'requestId',
+      // Load-balancer probes would otherwise dominate the logs.
+      disableRequestLogging: (request) => isHealthCheck(request),
+    }),
+    trustProxy: deps.trustProxy,
+    bodyLimit: 1_048_576,
+    connectionTimeout: 10_000,
+    // Longer than the load balancer's idle timeout so it never reuses a closed socket.
+    keepAliveTimeout: 65_000,
+    requestTimeout: 30_000,
+    return503OnClosing: true,
+    routerOptions: { maxParamLength: 200 },
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  app.decorateRequest('principal', undefined);
+
+  // Deny by default: refuse to start if any route forgets to declare its access policy.
+  app.addHook('onRoute', (route) => {
+    if (route.config?.access === undefined) {
+      throw new Error(`Route ${String(route.method)} ${route.url} must declare config.access`);
+    }
+  });
+
+  app.addHook('onRequest', (request, reply, done) => {
+    void reply.header('x-request-id', request.id);
+    runWithContext({ requestId: request.id }, done);
+  });
+
+  await app.register(helmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    crossOriginResourcePolicy: { policy: 'same-origin' },
+    hsts: { maxAge: 63_072_000, includeSubDomains: true, preload: true },
+    referrerPolicy: { policy: 'no-referrer' },
+  });
+
+  await app.register(rateLimit, {
+    max: deps.rateLimit.max,
+    timeWindow: deps.rateLimit.timeWindowMs,
+    // TODO(W2): move to the Valkey store so limits hold across API instances (ADR 0007).
+    errorResponseBuilder: () => new AppError('RATE_LIMITED', 'Rate limit exceeded'),
+  });
+
+  await app.register(swagger, {
+    openapi: {
+      openapi: '3.1.0',
+      info: { title: 'Agency OS API', version: deps.version },
+      components: {
+        securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+      },
+      security: [{ bearerAuth: [] }],
+    },
+    transform: jsonSchemaTransform,
+  });
+
+  async function authenticate(request: FastifyRequest): Promise<Result<Principal, AppError>> {
+    const bearerToken = BEARER.exec(request.headers.authorization ?? '')?.[1];
+    if (bearerToken === undefined) {
+      return err(new AppError('UNAUTHENTICATED', 'Missing or malformed bearer token'));
+    }
+    const token = await deps.tokenVerifier.verify(bearerToken);
+    if (!token.ok) return token;
+    const user = await deps.identity.findUserBySubject(token.value.subject);
+    if (user?.status !== 'active') {
+      // Unknown and disabled users get the same answer as a bad token.
+      return err(new AppError('UNAUTHENTICATED', 'User unknown or disabled'));
+    }
+    return ok({ userId: user.userId, subject: token.value.subject });
+  }
+
+  // Authentication runs before the body is parsed, so anonymous callers cost almost nothing.
+  app.addHook('onRequest', (request, _reply, done) => {
+    const policy = request.routeOptions.config.access;
+    if (policy === undefined || policy.kind === 'public') {
+      done();
+      return;
+    }
+    authenticate(request).then(
+      (result) => {
+        if (!result.ok) {
+          done(result.error);
+          return;
+        }
+        request.principal = result.value;
+        runWithContext({ requestId: request.id, actorId: result.value.userId }, done);
+      },
+      (error: unknown) => {
+        done(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+
+  // Authorization runs after validation, so `tenantId` is already a well-formed UUID.
+  app.addHook('preHandler', (request, _reply, done) => {
+    const policy = request.routeOptions.config.access;
+    if (policy?.kind !== 'tenant') {
+      done();
+      return;
+    }
+    const principal = request.principal;
+    const tenantId = parseId(
+      'TenantId',
+      String((request.params as { tenantId?: unknown }).tenantId),
+    );
+    if (!principal || !tenantId.ok) {
+      done(
+        new Error(
+          `Tenant route ${request.routeOptions.url ?? ''} is missing a principal or :tenantId`,
+        ),
+      );
+      return;
+    }
+    deps.identity.findRole(principal.userId, tenantId.value).then(
+      (role) => {
+        if (role === undefined) {
+          // Not a member: answer 404 so tenant ids cannot be probed for existence.
+          done(new AppError('NOT_FOUND', 'Tenant not found or not accessible'));
+          return;
+        }
+        if (!roleGrants(role, policy.permission)) {
+          done(new AppError('FORBIDDEN', `Role lacks ${policy.permission}`));
+          return;
+        }
+        request.principal = { ...principal, tenant: { tenantId: tenantId.value, role } };
+        runWithContext(
+          { ...currentContext(), requestId: request.id, tenantId: tenantId.value },
+          done,
+        );
+      },
+      (error: unknown) => {
+        done(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+
+  app.addHook('onSend', (_request, reply, payload, done) => {
+    if (!reply.hasHeader('cache-control')) void reply.header('cache-control', 'no-store');
+    done(null, payload);
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    const { problem, logAsError } = mapError(error, request.id);
+    if (logAsError) {
+      request.log.error({ err: error }, 'request failed');
+    } else {
+      request.log.info({ code: problem.code, status: problem.status }, 'request rejected');
+    }
+    return reply.code(problem.status).type('application/problem+json').send(problem);
+  });
+
+  app.setNotFoundHandler((request, reply) => {
+    const { problem } = mapError(new AppError('NOT_FOUND', 'No such route'), request.id);
+    return reply.code(404).type('application/problem+json').send(problem);
+  });
+
+  await app.register(healthRoutes, { readiness: deps.readiness });
+  await app.register(openApiRoutes);
+  await app.register(meRoutes, { identity: deps.identity });
+  await app.register(tenantRoutes, { tenants: deps.tenants, audit: deps.audit });
+
+  return app;
+}

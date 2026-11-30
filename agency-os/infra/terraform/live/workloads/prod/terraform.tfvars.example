@@ -1,0 +1,9 @@
+account_id = "000000000000" # prod account
+region     = "ap-southeast-7"
+
+# Outputs of live/log-archive:
+config_bucket_name = "agencyos-config-000000000000-ap-southeast-7"
+config_kms_key_arn = "arn:aws:kms:ap-southeast-7:000000000000:key/00000000-0000-0000-0000-000000000000"
+
+monthly_budget_usd  = 1000
+budget_alert_emails = ["finance@example.com"]

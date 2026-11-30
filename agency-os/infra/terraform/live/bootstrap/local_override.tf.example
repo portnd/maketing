@@ -1,0 +1,12 @@
+# FIRST RUN ONLY. The state bucket does not exist yet, so the first apply uses
+# local state:
+#   cp local_override.tf.example local_override.tf
+#   terraform init && terraform apply
+# Then remove the override and move the state into the new bucket:
+#   rm local_override.tf
+#   terraform init -migrate-state -backend-config=backend.hcl
+#   rm terraform.tfstate terraform.tfstate.backup   # after verifying the migration
+# *_override.tf files are git-ignored.
+terraform {
+  backend "local" {}
+}

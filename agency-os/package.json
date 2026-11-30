@@ -1,0 +1,44 @@
+{
+  "name": "agency-os",
+  "private": true,
+  "description": "Agency OS \u2014 core system of an AI-native marketing agency",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:coverage": "turbo run test:coverage",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "depcruise": "depcruise $(ls -d apps platform modules 2>/dev/null) --config .dependency-cruiser.cjs",
+    "lint:migrations": "squawk --config=.squawk.toml platform/db/migrations/*.sql",
+    "dev:up": "docker compose up -d --wait",
+    "dev:down": "docker compose down",
+    "db:migrate": "pnpm --filter @agency-os/db run migrate",
+    "db:codegen": "pnpm --filter @agency-os/db run codegen",
+    "verify": "pnpm format:check && pnpm lint && pnpm depcruise && pnpm lint:migrations && pnpm typecheck && pnpm test:coverage && pnpm codegen:check && pnpm build",
+    "db:dev-app-role": "docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U agency_owner -d agency_os -c \"DO \\$\\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'agency_app_dev') THEN CREATE ROLE agency_app_dev LOGIN NOBYPASSRLS PASSWORD 'agency_app_dev_local_only' IN ROLE agency_app; END IF; END \\$\\$;\"",
+    "codegen:check": "pnpm --filter @agency-os/db codegen:check"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vitest/eslint-plugin": "1.6.28",
+    "dependency-cruiser": "18.9.0",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "fast-check": "4.11.0",
+    "prettier": "3.10.1",
+    "squawk-cli": "2.74.0",
+    "turbo": "2.11.13",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}
