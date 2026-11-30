@@ -34,7 +34,12 @@ beforeAll(async () => {
         body: JSON.parse(raw) as unknown,
       });
       setTimeout(() => {
-        response.writeHead(reply.status, { 'content-type': 'application/json' });
+        // No keep-alive: the timeout test abandons a request, and a reused socket would let
+        // its late response leak into whichever test runs next (order is shuffled).
+        response.writeHead(reply.status, {
+          'content-type': 'application/json',
+          connection: 'close',
+        });
         response.end(reply.body);
       }, reply.delayMs ?? 0);
     });
