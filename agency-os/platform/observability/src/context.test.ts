@@ -21,9 +21,10 @@ describe('request context', () => {
   });
 
   it('keeps concurrent units of work isolated from each other', async () => {
-    const work = (id: string) =>
+    // Later units finish first, so their continuations interleave with the earlier ones.
+    const work = (id: string, index: number) =>
       runWithContext({ requestId: id }, async () => {
-        await sleep(Math.floor(Math.random() * 5));
+        await sleep(8 - index * 2);
         return currentContext()?.requestId;
       });
     const results = await Promise.all(['a', 'b', 'c', 'd'].map(work));

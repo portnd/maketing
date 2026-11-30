@@ -24,9 +24,19 @@ export const booleanFlag = z.enum(['true', 'false']).transform((value) => value 
 
 /** A URL restricted to an explicit set of protocols, e.g. `httpUrl(['https:'])`. */
 export function url(protocols: readonly [string, ...string[]]): z.ZodType<URL, string> {
-  return z
-    .url({ protocol: new RegExp(`^(${protocols.map((p) => p.replace(':', '')).join('|')})$`) })
-    .transform((value) => new URL(value));
+  // Compared as exact strings against the WHATWG-parsed protocol (no regex built from input).
+  const allowed = new Set(protocols);
+  return z.url().transform((value, context) => {
+    const parsed = new URL(value);
+    if (!allowed.has(parsed.protocol)) {
+      context.addIssue({
+        code: 'custom',
+        message: `protocol must be one of ${protocols.join(', ')}`,
+      });
+      return z.NEVER;
+    }
+    return parsed;
+  });
 }
 
 /** A non-empty string that is redacted everywhere except `reveal()`. */

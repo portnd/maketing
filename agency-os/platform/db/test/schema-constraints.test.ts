@@ -150,6 +150,26 @@ describe('core.approval_requests', () => {
     ]);
   });
 
+  it('caps the kind at 100 characters', async () => {
+    const withKind = `INSERT INTO core.approval_requests
+      (id, tenant_id, kind, subject_type, subject_id, requested_by_type, requested_by_id)
+      VALUES ($1, $2, $3, 'content_item', 'c-1', 'agent', 'a-1')`;
+    await expectInsertFails(withKind, [
+      uuidV7Generator.next(),
+      tenant.tenantId,
+      `a.${'b'.repeat(99)}`,
+    ]);
+    const inserted = await asAdmin(async (client) => {
+      const result = await client.query(withKind, [
+        uuidV7Generator.next(),
+        tenant.tenantId,
+        `a.${'b'.repeat(98)}`,
+      ]);
+      return result.rowCount;
+    });
+    expect(inserted).toBe(1);
+  });
+
   it('accepts consistent pending and decided requests', async () => {
     const inserted = await asAdmin(async (client) => {
       const pending = await client.query(insert, [

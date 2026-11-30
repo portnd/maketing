@@ -2,6 +2,7 @@ import type { TenantId, UserId } from '@agency-os/kernel';
 import { describe, expect, it } from 'vitest';
 import { access, requirePrincipal, requireTenantScope } from './access.js';
 
+// nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username -- fixture UUID, not a credential
 const userId = '00000000-0000-7000-8000-000000000001' as UserId;
 const tenantId = '00000000-0000-7000-8000-000000000002' as TenantId;
 

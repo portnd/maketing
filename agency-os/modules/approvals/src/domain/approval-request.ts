@@ -57,6 +57,9 @@ export type Decision = 'approve' | 'reject';
 
 export const MAX_NOTE_LENGTH = 2_000;
 export const MAX_PAYLOAD_BYTES = 16 * 1024;
+export const MAX_KIND_LENGTH = 100;
+// Linear-time: each segment starts after a literal '.', which no character class contains,
+// so there is exactly one way to match any input. Input length is also capped before matching.
 const KIND_FORMAT = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 const REQUESTER_TYPES: readonly RequesterType[] = ['user', 'agent', 'system'];
 
@@ -75,7 +78,8 @@ export function openApprovalRequest(
   id: ApprovalId,
   now: Date,
 ): Result<ApprovalRequest, AppError> {
-  if (!KIND_FORMAT.test(input.kind)) {
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- linear-time pattern, length capped first
+  if (!withinLength(input.kind, MAX_KIND_LENGTH) || !KIND_FORMAT.test(input.kind)) {
     return err(invalid('kind', 'kind must be dotted lower snake case, e.g. content.publish'));
   }
   if (!withinLength(input.subject.type, 100) || !withinLength(input.subject.id, 200)) {

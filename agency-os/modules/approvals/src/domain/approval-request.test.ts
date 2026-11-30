@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   decideApproval,
   expireIfDue,
+  MAX_KIND_LENGTH,
   MAX_NOTE_LENGTH,
   MAX_PAYLOAD_BYTES,
   openApprovalRequest,
@@ -48,9 +49,15 @@ describe('openApprovalRequest', () => {
     expect(request.ok && 'expiresAt' in request.value).toBe(false);
   });
 
+  it('accepts a kind of exactly the maximum length', () => {
+    const kind = `a.${'b'.repeat(MAX_KIND_LENGTH - 2)}`;
+    expect(openApprovalRequest({ ...input, kind }, id, now).ok).toBe(true);
+  });
+
   it.each<[string, Partial<OpenApprovalInput>]>([
     ['kind', { kind: 'publish' }],
     ['kind', { kind: 'Content.Publish' }],
+    ['kind', { kind: `a.${'b'.repeat(MAX_KIND_LENGTH - 1)}` }],
     ['subject', { subject: { type: '', id: 'x' } }],
     ['subject', { subject: { type: 'x', id: 'y'.repeat(201) } }],
     ['requestedBy', { requestedBy: { type: 'robot' as 'agent', id: 'x' } }],

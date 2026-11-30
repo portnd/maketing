@@ -71,6 +71,15 @@ describe('url', () => {
     },
   );
 
+  it('names the allowed protocols when rejecting one', () => {
+    const result = httpsOnly.safeParse('http://idp.example.com');
+    expect(result.error?.issues[0]?.message).toBe('protocol must be one of https:');
+  });
+
+  it('matches the protocol exactly, not as a pattern', () => {
+    expect(url(['http:']).safeParse('https://idp.example.com').success).toBe(false);
+  });
+
   it('supports several protocols', () => {
     const local = url(['http:', 'https:']);
     expect(local.parse('http://localhost:4318').port).toBe('4318');
