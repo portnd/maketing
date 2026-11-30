@@ -621,9 +621,35 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - Brand Brain v1 (W3 ในแผน) สำหรับลูกค้า #1
 - เชื่อม IdP จริง + provisioning tenant/user/budget (ต้องรอการเลือก WorkOS/Auth0 ตาม ADR 0013)
 
+## 14. Sprint 3: สถานะ (เสร็จ 2026-12-01, branch `sprint-3/agent-runtime-worker`)
+
+**ผลลัพธ์:** `pnpm verify` ผ่านทุก gate — เทสต์ 780 รายการใน 12 package, Semgrep 0 finding
+
+| # | งาน | สถานะ | หลักฐาน |
+|---|---|---|---|
+| 1 | `platform/agent-runtime`: เลือกโมเดลตาม tier (reasoning → Opus 5.5, standard → Sonnet 5.5, bulk → Haiku 5.5) + effort ที่ส่งชัดเจนทุกครั้ง | ✅ | เทสต์ 89 รายการ, mutation 94.87% |
+| 2 | ตรวจงบก่อนทุก call (fail-closed) + บันทึก cost จาก `usage.iterations` ของผู้ให้บริการ ทุก iteration รวมโมเดลสำรอง เป็นจำนวนเต็ม micro-USD ปัดขึ้น แม้คำตอบใช้ไม่ได้ (refusal/ตัดกลางทาง/schema ไม่ตรง) ก็ยังบันทึก | ✅ | `createLedgerSpendGuard`, เทสต์กับ PostgreSQL จริง |
+| 3 | ป้องกัน prompt injection: ห่อเนื้อหาภายนอกใน `<untrusted_document>` + นโยบาย data-not-instructions + กันการหลุดจากกรอบ | ✅ | `domain/prompt.ts` |
+| 4 | Refusal fallback ฝั่งเซิร์ฟเวอร์ (beta `server-side-fallback-2026-07-01`), structured output ผ่าน Zod และตรวจซ้ำ, tracing แบบไม่เก็บเนื้อหา prompt | ✅ | เทสต์ gateway กับ SDK จริงผ่าน HTTP server ในเครื่อง |
+| 5 | `apps/worker`: Temporal worker + outbox relay ใน process เดียว, workflow `approvalGate` (รอการตัดสินใจหรือหมดเวลา → ให้ DB เป็นผู้ตัดสินสุดท้าย) | ✅ | เทสต์ 28 รายการ รวม end-to-end กับ Temporal จริง (Testcontainers) + replay test |
+| 6 | ส่ง event แบบ idempotent (`REJECT_DUPLICATE`, `signalWithStart`), workflow bundle สร้างตอน build, shutdown อย่างเป็นลำดับ | ✅ | smoke test container ปิดตัวด้วย exit 0 |
+| 7 | Dockerfile multi-target (`api`, `worker`) + ตัด Rust source ของ Temporal ออกจาก image | ✅ | Trivy 0 ช่องโหว่ทั้งสอง image, hadolint ผ่าน |
+
+**ข้อสังเกต**
+- ราคาโมเดลอยู่ในโค้ด (`PRICING_AS_OF = 2026-11-03`) การเปลี่ยนราคาต้องผ่าน code review; โมเดลที่ไม่รู้ราคาจะคิดที่อัตราแพงสุดและติดป้าย `tokens_estimated_price`
+- ยังไม่ได้เรียก Claude API จริง (ไม่มี `ANTHROPIC_API_KEY` ในเครื่อง) — เทสต์ใช้ SDK จริงกับ server จำลอง
+- Image worker ใหญ่ 498 MB (api 312 MB) เพราะ native module ของ Temporal
+
+**Backlog Sprint 4**
+- Brand Brain v1 สำหรับลูกค้า #1 (ต้องได้ข้อมูลจาก discovery กับลูกค้าก่อน)
+- กระทบยอด cost รายเดือนกับ Usage & Cost API ของ Anthropic
+- เชื่อม IdP จริง + provisioning tenant/user/budget (รอเลือก WorkOS/Auth0)
+- ลดขนาด image worker; ตั้ง AWS (Terraform apply) เมื่อเปิดบัญชีแล้ว
+
 ---
 
 ### Changelog
+- **2026-12-01** — v1.4 Sprint 3 เสร็จ: agent-runtime (routing, budget guard, cost จาก usage จริง, injection defence, refusal fallback) และ apps/worker (Temporal approval gate + outbox relay); เพิ่มข้อ 14 และ backlog Sprint 4
 - **2026-12-01** — v1.3 Sprint 2 เสร็จ: outbox, cost ledger + budget guard, approvals + API, Valkey rate limit, container image, contract/mutation/SAST gates; เพิ่มข้อ 13 และ backlog Sprint 3
 - **2026-12-01** — v1.2 Sprint 1 เสร็จ: ฐานระบบ (kernel, config, observability, db + RLS, audit, API, Terraform, CI) ผ่านทุก gate; เพิ่ม R11 (PDPA cross-border) และ backlog Sprint 2
 - **2026-12-01** — v1.1 อัปเดตตามคำตอบ D1, D3, D4 และ D5: ลูกค้ารายแรกเป็นธุรกิจ Sound Healing (B2B + B2C), เปลี่ยน playbook แรกเป็นธุรกิจบริการ, ยกระดับ tech stack เป็น enterprise (AWS, Aurora PostgreSQL, Temporal, Fastify, Kysely, Terraform), เพิ่ม Booking, Local Search และ B2B Pipeline Engine, เพิ่ม pen test และ DR drill และเชื่อมกับ ENGINEERING_STANDARDS.md

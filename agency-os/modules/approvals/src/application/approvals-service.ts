@@ -15,6 +15,7 @@ import {
   openApprovalRequest,
   type ApprovalId,
   type ApprovalRequest,
+  type ApprovalStatus,
   type Decision,
   type OpenApprovalInput,
 } from '../domain/approval-request.js';
@@ -40,6 +41,11 @@ export interface ListPendingQuery {
   readonly page: Page;
 }
 
+export interface ExpireApprovalCommand {
+  readonly tenantId: TenantId;
+  readonly approvalId: ApprovalId;
+}
+
 export interface ApprovalPage {
   readonly items: readonly ApprovalRequest[];
   /** Present when another page may exist. */
@@ -52,6 +58,11 @@ export interface ApprovalsService {
   /** A human approves or rejects. Exactly once; expired requests cannot be decided. */
   decide(command: DecideApprovalCommand): Promise<Result<ApprovalRequest, AppError>>;
   listPending(query: ListPendingQuery): Promise<ApprovalPage>;
+  /**
+   * Called by the approval-gate workflow when its deadline passes. Idempotent:
+   * expires a pending, overdue request and otherwise reports the current status.
+   */
+  expire(command: ExpireApprovalCommand): Promise<Result<ApprovalStatus, AppError>>;
 }
 
 /** Audit metadata describes *what* was decided — never the free-text note (may hold personal data). */
@@ -111,7 +122,11 @@ export function createApprovalsService(deps: ApprovalsServiceDependencies): Appr
             aggregateType: 'approval',
             aggregateId: request.id,
             eventType: 'approval.requested',
-            payload: { approvalId: request.id, kind: request.kind },
+            payload: {
+              approvalId: request.id,
+              kind: request.kind,
+              expiresAt: request.expiresAt?.toISOString() ?? null,
+            },
             occurredAt: now,
           }),
         );
@@ -172,6 +187,19 @@ export function createApprovalsService(deps: ApprovalsServiceDependencies): Appr
           }),
         );
         return ok(decided.value);
+      }),
+
+    expire: (command) =>
+      deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
+        const current = await tx.approvals.findForUpdate(command.approvalId);
+        if (!current) {
+          return err(new AppError('NOT_FOUND', 'Approval request not found'));
+        }
+        const now = deps.clock.now();
+        const expired = expireIfDue(current, now);
+        if (!expired) return ok(current.status);
+        await markExpired(tx, expired, now);
+        return ok(expired.status);
       }),
 
     listPending: (query) =>

@@ -114,3 +114,23 @@ and crashes.
 - Temporal Cloud cost per workflow becomes a material share of cost per client
   (measured via cost ledger).
 - The TypeScript SDK drops support for our Node.js LTS line.
+
+## Amendment — 2026-12-01 (Sprint 3): `apps/worker`
+
+- One worker process runs the Temporal worker **and** the outbox relay; the relay's
+  `EventPublisher` turns outbox events into workflow starts/signals.
+- **Approval gate workflow** (`approvalGate`): waits for an `approval_decided` signal or the
+  request's deadline; on timeout it asks the database (single source of truth) to expire the
+  request, so a decision that beat the deadline wins.
+- **Idempotent delivery:** gates are started with `WorkflowIdReusePolicy.REJECT_DUPLICATE` and a
+  deterministic workflow ID per approval; decisions use `signalWithStart`. Redelivered events
+  and decisions for finished gates are acknowledged, not retried. Malformed payloads throw so the
+  outbox dead-letters them.
+- **Pre-bundled workflow code** (`dist/workflow-bundle.js`, built in `pnpm build`): production
+  runs exactly the code that was tested; sources are bundled only in local runs and tests.
+- **Determinism is tested** by replaying recorded histories (`Worker.runReplayHistory`).
+- The process owns shutdown (`Runtime.install({ shutdownSignals: [] })`): relay first, then the
+  worker, then connections.
+- **Image hygiene:** the worker image drops `@temporalio/core-bridge`'s vendored Rust sources and
+  non-Linux binaries (smaller image; removes source-only dependencies such as `aws-smithy-json`
+  that are not compiled into the module).

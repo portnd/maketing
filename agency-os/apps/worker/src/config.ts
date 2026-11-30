@@ -1,0 +1,61 @@
+import {
+  booleanFlag,
+  logLevel,
+  nodeEnvironment,
+  positiveInteger,
+  secretString,
+  secretUrl,
+  url,
+} from '@agency-os/config';
+import { z } from 'zod';
+
+export const workerConfigSchema = z
+  .object({
+    NODE_ENV: nodeEnvironment,
+    LOG_LEVEL: logLevel.prefault('info'),
+    SERVICE_VERSION: z.string().min(1).prefault('0.0.0'),
+
+    /** Application role (RLS-scoped) used by activities. */
+    DATABASE_URL: secretUrl(['postgres:', 'postgresql:']),
+    /** Outbox relay role: reads pending events across tenants, nothing else. */
+    DATABASE_RELAY_URL: secretUrl(['postgres:', 'postgresql:']),
+    DATABASE_TLS_CA: z.string().min(1).optional(),
+
+    /** host:port of the Temporal frontend (Temporal Cloud: <ns>.<acct>.tmprl.cloud:7233). */
+    TEMPORAL_ADDRESS: z.string().regex(/^[A-Za-z0-9.-]+:\d{1,5}$/, 'must be host:port'),
+    TEMPORAL_NAMESPACE: z.string().min(1),
+    TEMPORAL_TASK_QUEUE: z.string().min(1).prefault('agency-os'),
+    TEMPORAL_TLS: booleanFlag.prefault('false'),
+    TEMPORAL_API_KEY: secretString.optional(),
+
+    OUTBOX_BATCH_SIZE: positiveInteger.prefault('50'),
+    OUTBOX_IDLE_INTERVAL_MS: positiveInteger.prefault('1000'),
+    OUTBOX_LEASE_MS: positiveInteger.prefault('30000'),
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: url(['http:', 'https:']).optional(),
+  })
+  .superRefine((config, context) => {
+    if (config.TEMPORAL_API_KEY !== undefined && !config.TEMPORAL_TLS) {
+      context.addIssue({
+        code: 'custom',
+        path: ['TEMPORAL_TLS'],
+        message: 'an API key must only travel over TLS',
+      });
+    }
+    if (config.NODE_ENV !== 'production') return;
+    if (config.DATABASE_TLS_CA === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['DATABASE_TLS_CA'],
+        message: 'required in production',
+      });
+    }
+    if (!config.TEMPORAL_TLS) {
+      context.addIssue({
+        code: 'custom',
+        path: ['TEMPORAL_TLS'],
+        message: 'must be true in production',
+      });
+    }
+  });
+
+export type WorkerConfig = z.output<typeof workerConfigSchema>;

@@ -1,0 +1,61 @@
+import { loadConfig } from '@agency-os/config';
+import { describe, expect, it } from 'vitest';
+import { workerConfigSchema } from './config.js';
+
+const minimal = {
+  NODE_ENV: 'development',
+  DATABASE_URL: 'postgres://app:pw@localhost:55432/agency_os',
+  DATABASE_RELAY_URL: 'postgres://relay:pw@localhost:55432/agency_os',
+  TEMPORAL_ADDRESS: 'localhost:57233',
+  TEMPORAL_NAMESPACE: 'agency-os',
+};
+
+const issuePaths = (environment: Record<string, string>) => {
+  const result = loadConfig(workerConfigSchema, environment);
+  return result.ok
+    ? []
+    : (result.error.details?.['issues'] as { path: string }[]).map((i) => i.path).sort();
+};
+
+describe('workerConfigSchema', () => {
+  it('applies defaults for local development', () => {
+    const result = loadConfig(workerConfigSchema, minimal);
+    expect(result.ok && result.value).toMatchObject({
+      TEMPORAL_TASK_QUEUE: 'agency-os',
+      TEMPORAL_TLS: false,
+      OUTBOX_BATCH_SIZE: 50,
+      OUTBOX_IDLE_INTERVAL_MS: 1_000,
+      OUTBOX_LEASE_MS: 30_000,
+    });
+  });
+
+  it.each(['localhost', 'http://localhost:7233', 'host:port'])(
+    'rejects TEMPORAL_ADDRESS %j',
+    (address) => {
+      expect(issuePaths({ ...minimal, TEMPORAL_ADDRESS: address })).toEqual(['TEMPORAL_ADDRESS']);
+    },
+  );
+
+  it('refuses to send a Temporal API key without TLS', () => {
+    expect(issuePaths({ ...minimal, TEMPORAL_API_KEY: 'secret' })).toEqual(['TEMPORAL_TLS']);
+  });
+
+  it('requires TLS everywhere in production', () => {
+    expect(issuePaths({ ...minimal, NODE_ENV: 'production' })).toEqual([
+      'DATABASE_TLS_CA',
+      'TEMPORAL_TLS',
+    ]);
+  });
+
+  it('accepts a hardened production configuration', () => {
+    const result = loadConfig(workerConfigSchema, {
+      ...minimal,
+      NODE_ENV: 'production',
+      DATABASE_TLS_CA: 'ca',
+      TEMPORAL_ADDRESS: 'agency-os.abc12.tmprl.cloud:7233',
+      TEMPORAL_TLS: 'true',
+      TEMPORAL_API_KEY: 'key',
+    });
+    expect(result.ok).toBe(true);
+  });
+});
