@@ -1,0 +1,379 @@
+/**
+ * Against a real Temporal server (the same image as compose) and real
+ * PostgreSQL: approval-gate workflow semantics, determinism (history replay),
+ * the outbox → Temporal publisher, and the full request → decide → workflow
+ * flow including expiry.
+ */
+import {
+  createApprovalsService,
+  createKyselyApprovalsUnitOfWork,
+  type ApprovalId,
+  type ApprovalsService,
+  type ApprovalStatus,
+} from '@agency-os/approvals';
+import { createDatabase, type Database } from '@agency-os/db';
+import { systemClock, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
+import { createOutboxRelay, type OutboxRelay, type PublishedEvent } from '@agency-os/outbox';
+import { withClient } from '@agency-os/testing';
+import { Client, Connection } from '@temporalio/client';
+import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
+import { createApprovalActivities } from '../src/activities/approval-activities.js';
+import { workflowBundlerOptions, workflowsPath } from '../src/bundler.js';
+import {
+  approvalGateWorkflowId,
+  createTemporalEventPublisher,
+} from '../src/publishing/temporal-publisher.js';
+import {
+  approvalDecidedSignal,
+  approvalGate,
+  approvalStatusQuery,
+} from '../src/workflows/approval-gate.js';
+
+const NAMESPACE = 'agency-os';
+const { adminUrl, appUrl, relayUrl } = inject('postgres');
+
+let container: StartedTestContainer;
+let native: NativeConnection;
+let connection: Connection;
+let client: Client;
+
+async function connectWithRetry(address: string): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      native = await NativeConnection.connect({ address });
+      connection = await Connection.connect({ address });
+      await connection.workflowService.getSystemInfo({});
+      return;
+    } catch (error) {
+      if (attempt >= 30) throw error;
+      await sleep(500);
+    }
+  }
+}
+
+beforeAll(async () => {
+  Runtime.install({ shutdownSignals: [] });
+  container = await new GenericContainer('temporalio/temporal:1.5.1')
+    .withCommand(['server', 'start-dev', '--ip', '0.0.0.0', '--namespace', NAMESPACE])
+    .withExposedPorts(7233)
+    .withWaitStrategy(Wait.forListeningPorts())
+    .start();
+  await connectWithRetry(`${container.getHost()}:${String(container.getMappedPort(7233))}`);
+  client = new Client({ connection, namespace: NAMESPACE });
+});
+
+afterAll(async () => {
+  await native.close();
+  await connection.close();
+  await container.stop();
+});
+
+/** A worker on its own task queue, running until the test block finishes. */
+async function startWorker(
+  taskQueue: string,
+  activities: ReturnType<typeof createApprovalActivities>,
+) {
+  const worker = await Worker.create({
+    connection: native,
+    namespace: NAMESPACE,
+    taskQueue,
+    workflowsPath: workflowsPath('.ts'),
+    bundlerOptions: workflowBundlerOptions,
+    activities,
+  });
+  const running = worker.run();
+  return {
+    stop: async () => {
+      worker.shutdown();
+      await running;
+    },
+  };
+}
+
+const fakeActivities = (status: ApprovalStatus = 'expired') => {
+  const expireApproval = vi.fn(() => Promise.resolve(status));
+  return { activities: { expireApproval }, expireApproval };
+};
+
+describe('approvalGate workflow', () => {
+  const taskQueue = `gate-${randomBytes(4).toString('hex')}`;
+  const fake = fakeActivities();
+  let worker: { stop: () => Promise<void> };
+
+  beforeAll(async () => {
+    worker = await startWorker(taskQueue, fake.activities);
+  });
+
+  afterAll(async () => {
+    await worker.stop();
+  });
+
+  const startGate = (expiresAt: string | null) =>
+    client.workflow.start(approvalGate, {
+      taskQueue,
+      workflowId: `gate-test-${randomUUID()}`,
+      args: [{ tenantId: randomUUID(), approvalId: randomUUID(), expiresAt }],
+    });
+
+  it('reports pending, then completes with the first decision; later signals are ignored', async () => {
+    const handle = await startGate(null);
+    expect(await handle.query(approvalStatusQuery)).toBe('pending');
+
+    await handle.signal(approvalDecidedSignal, { decision: 'reject', decidedBy: 'user-a' });
+    await handle.signal(approvalDecidedSignal, { decision: 'approve', decidedBy: 'user-b' });
+    expect(await handle.result()).toEqual({ status: 'rejected', decidedBy: 'user-a' });
+    expect(await handle.query(approvalStatusQuery)).toBe('rejected');
+  });
+
+  it('expires through the activity when the deadline passes', async () => {
+    fake.expireApproval.mockClear();
+    const handle = await startGate(new Date(Date.now() + 1_500).toISOString());
+    expect(await handle.result()).toEqual({ status: 'expired' });
+    expect(fake.expireApproval).toHaveBeenCalledTimes(1);
+  });
+
+  it('expires immediately when the deadline is already in the past', async () => {
+    const handle = await startGate(new Date(Date.now() - 60_000).toISOString());
+    expect(await handle.result()).toEqual({ status: 'expired' });
+  });
+
+  it('is deterministic: its recorded history replays without divergence', async () => {
+    const handle = await startGate(null);
+    await handle.signal(approvalDecidedSignal, { decision: 'approve', decidedBy: 'user-c' });
+    await handle.result();
+    const history = await handle.fetchHistory();
+    await expect(
+      Worker.runReplayHistory(
+        { workflowsPath: workflowsPath('.ts'), bundlerOptions: workflowBundlerOptions },
+        history,
+      ),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe('approvalGate deadline race', () => {
+  it('reports the decision the database recorded when it beat the deadline', async () => {
+    const taskQueue = `race-${randomBytes(4).toString('hex')}`;
+    const worker = await startWorker(taskQueue, fakeActivities('approved').activities);
+    try {
+      const outcome = await client.workflow.execute(approvalGate, {
+        taskQueue,
+        workflowId: `race-${randomUUID()}`,
+        args: [
+          { tenantId: randomUUID(), approvalId: randomUUID(), expiresAt: new Date().toISOString() },
+        ],
+      });
+      expect(outcome).toEqual({ status: 'approved' });
+    } finally {
+      await worker.stop();
+    }
+  });
+});
+
+describe('createTemporalEventPublisher', () => {
+  const taskQueue = `publisher-${randomBytes(4).toString('hex')}`;
+  let worker: { stop: () => Promise<void> };
+  const tenantId = randomUUID();
+
+  beforeAll(async () => {
+    worker = await startWorker(taskQueue, fakeActivities().activities);
+  });
+
+  afterAll(async () => {
+    await worker.stop();
+  });
+
+  const publisher = () => createTemporalEventPublisher({ workflows: client.workflow, taskQueue });
+  const event = (eventType: string, payload: Record<string, unknown>): PublishedEvent => ({
+    id: randomUUID() as PublishedEvent['id'],
+    tenantId: tenantId as TenantId,
+    aggregateType: 'approval',
+    aggregateId: String(payload['approvalId']),
+    eventType,
+    payload: payload as PublishedEvent['payload'],
+    occurredAt: new Date(),
+    attempt: 1,
+  });
+
+  it('starts one gate per approval, even when the event is delivered twice', async () => {
+    const approvalId = randomUUID();
+    const requested = event('approval.requested', {
+      approvalId,
+      kind: 'content.publish',
+      expiresAt: null,
+    });
+    await publisher().publish(requested);
+    await publisher().publish(requested);
+
+    const description = await client.workflow
+      .getHandle(approvalGateWorkflowId(approvalId))
+      .describe();
+    expect(description.status.name).toBe('RUNNING');
+  });
+
+  it('delivers a decision to the running gate, then acknowledges redeliveries', async () => {
+    const approvalId = randomUUID();
+    const decidedBy = randomUUID();
+    await publisher().publish(
+      event('approval.requested', { approvalId, kind: 'k.k', expiresAt: null }),
+    );
+    const decided = event('approval.decided', {
+      approvalId,
+      decision: 'approve',
+      decidedBy,
+      kind: 'k.k',
+    });
+    await publisher().publish(decided);
+
+    const handle = client.workflow.getHandle(approvalGateWorkflowId(approvalId));
+    expect(await handle.result()).toEqual({ status: 'approved', decidedBy });
+    await expect(publisher().publish(decided)).resolves.toBeUndefined();
+  });
+
+  it('starts and completes a gate when the decision arrives before the request event', async () => {
+    const approvalId = randomUUID();
+    const decidedBy = randomUUID();
+    await publisher().publish(
+      event('approval.decided', { approvalId, decision: 'reject', decidedBy }),
+    );
+    const handle = client.workflow.getHandle(approvalGateWorkflowId(approvalId));
+    expect(await handle.result()).toEqual({ status: 'rejected', decidedBy });
+  });
+
+  it('acknowledges events nobody here subscribes to', async () => {
+    await expect(
+      publisher().publish(event('booking.created', { approvalId: 'n/a' })),
+    ).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['approval.requested', { approvalId: 'not-a-uuid', expiresAt: null }],
+    ['approval.decided', { approvalId: randomUUID(), decision: 'maybe', decidedBy: randomUUID() }],
+  ])(
+    'rejects a malformed %s payload so the relay retries and dead-letters it',
+    async (type, payload) => {
+      await expect(publisher().publish(event(type, payload))).rejects.toThrow();
+    },
+  );
+});
+
+describe('end to end: approvals service → outbox → relay → Temporal → activities → database', () => {
+  const taskQueue = `e2e-${randomBytes(4).toString('hex')}`;
+  let appDb: Database;
+  let relayDb: Database;
+  let service: ApprovalsService;
+  let relay: OutboxRelay;
+  let worker: { stop: () => Promise<void> };
+  let tenantId: TenantId;
+  let approver: UserId;
+
+  const dbOptions = {
+    maxConnections: 4,
+    connectionTimeoutMs: 5_000,
+    idleTimeoutMs: 1_000,
+    statementTimeoutMs: 10_000,
+    lockTimeoutMs: 5_000,
+    idleInTransactionTimeoutMs: 10_000,
+    tls: 'disabled' as const,
+  };
+
+  beforeAll(async () => {
+    appDb = createDatabase({
+      ...dbOptions,
+      connectionString: appUrl,
+      applicationName: 'worker-e2e',
+    });
+    relayDb = createDatabase({
+      ...dbOptions,
+      connectionString: relayUrl,
+      applicationName: 'worker-e2e-relay',
+    });
+    service = createApprovalsService({
+      uow: createKyselyApprovalsUnitOfWork(appDb, uuidV7Generator),
+      ids: uuidV7Generator,
+      clock: systemClock,
+    });
+    relay = createOutboxRelay({
+      db: relayDb,
+      publisher: createTemporalEventPublisher({ workflows: client.workflow, taskQueue }),
+      policy: { baseDelayMs: 1_000, maxDelayMs: 10_000, maxAttempts: 5 },
+      random: () => 0.5,
+      logger: { warn: vi.fn() },
+      batchSize: 100,
+      leaseMs: 30_000,
+    });
+    worker = await startWorker(taskQueue, createApprovalActivities({ approvals: service }));
+
+    tenantId = uuidV7Generator.next<'TenantId'>();
+    approver = uuidV7Generator.next<'UserId'>();
+    const suffix = randomBytes(5).toString('hex');
+    await withClient(adminUrl, async (pg) => {
+      await pg.query('INSERT INTO core.tenants (id, slug, name) VALUES ($1, $2, $3)', [
+        tenantId,
+        `w-${suffix}`,
+        'W',
+      ]);
+      await pg.query(
+        'INSERT INTO core.users (id, idp_subject, email, display_name) VALUES ($1, $2, $3, $4)',
+        [approver, `idp|${suffix}`, `${suffix}@example.com`, 'Approver'],
+      );
+      // Other test files share this database; publish only this tenant's events.
+      await pg.query(
+        'UPDATE core.outbox_events SET published_at = now() WHERE published_at IS NULL',
+      );
+    });
+  });
+
+  afterAll(async () => {
+    await worker.stop();
+    await Promise.all([appDb.destroy(), relayDb.destroy()]);
+  });
+
+  const statusInDb = async (approvalId: string) =>
+    withClient(adminUrl, async (pg) => {
+      const result = await pg.query<{ status: string }>(
+        'SELECT status FROM core.approval_requests WHERE id = $1',
+        [approvalId],
+      );
+      return result.rows[0]?.status;
+    });
+
+  it('a human decision recorded through the service completes the workflow', async () => {
+    const opened = await service.request({
+      tenantId,
+      kind: 'content.publish',
+      subject: { type: 'content_item', id: 'post-1' },
+      requestedBy: { type: 'agent', id: 'content-agent' },
+      expiresAt: new Date(Date.now() + 3_600_000),
+    });
+    const approvalId = opened.ok ? opened.value.id : ('' as ApprovalId);
+    expect((await relay.runOnce()).published).toBeGreaterThanOrEqual(1);
+
+    const handle = client.workflow.getHandle(approvalGateWorkflowId(approvalId));
+    expect(await handle.query(approvalStatusQuery)).toBe('pending');
+
+    await service.decide({ tenantId, approvalId, decision: 'approve', decidedBy: approver });
+    await relay.runOnce();
+    expect(await handle.result()).toEqual({ status: 'approved', decidedBy: approver });
+  });
+
+  it('a missed deadline expires the request in the database through the activity', async () => {
+    const opened = await service.request({
+      tenantId,
+      kind: 'content.publish',
+      subject: { type: 'content_item', id: 'post-2' },
+      requestedBy: { type: 'agent', id: 'content-agent' },
+      expiresAt: new Date(Date.now() + 2_000),
+    });
+    const approvalId = opened.ok ? opened.value.id : ('' as ApprovalId);
+    await relay.runOnce();
+
+    const handle = client.workflow.getHandle(approvalGateWorkflowId(approvalId));
+    expect(await handle.result()).toEqual({ status: 'expired' });
+    expect(await statusInDb(approvalId)).toBe('expired');
+  });
+});

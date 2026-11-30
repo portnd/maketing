@@ -112,3 +112,32 @@ multi-step tool use (Claude Agent SDK is available for TypeScript, ADR 0001).
 - Cost per client from LLM usage exceeds the package budget after routing/caching.
 - Bedrock cannot serve our models in a usable region → choose another fallback path.
 - Anthropic changes model lineup or pricing in a way that alters the routing table.
+
+## Amendment — 2026-12-01 (Sprint 3): `platform/agent-runtime`
+
+The runtime is the only package allowed to import a model SDK (ESLint
+`no-restricted-imports`). What it implements:
+
+- **Routing by tier, not model ID:** `reasoning` → `claude-opus-5-5` (effort `high`),
+  `standard` → `claude-sonnet-5-5` (`medium`), `bulk` → `claude-haiku-5-5` (`low`). Effort is
+  always sent explicitly because model defaults differ (Opus 5.5 and Haiku 5.5 default to
+  `medium`). Thinking is left on the models' adaptive default (it cannot be disabled on Opus 5.5).
+- **Refusal fallback on by default:** beta `server-side-fallback-2026-07-01` with
+  `fallbacks: "default"`; a model without fallbacks simply runs alone.
+- **Fail-closed spend:** every call checks the tenant budget first, then records cost from
+  the provider's own `usage.iterations` — each iteration (including a fallback model's) priced
+  at its own rates, in integer micro-USD, rounded up. Unusable answers (refusal, truncation,
+  schema mismatch) are still recorded because their tokens were billed. A model missing from the
+  price table is priced at the most expensive tier and flagged `tokens_estimated_price`.
+- **Prices** come from the Claude API reference (cached 2026-11-03) and live in code
+  (`PRICING_AS_OF`); a price change is a reviewed code change. **Monthly reconciliation** against
+  Anthropic's Usage & Cost API is a follow-up.
+- **Prompt-injection defence:** third-party content is fenced in `<untrusted_document>` elements
+  with an explicit data-not-instructions policy, never interpolated into the system prompt, and
+  attempts to break out of the fence are neutralised.
+- **Structured output** through `client.beta.messages.parse` + `betaZodOutputFormat`, then
+  re-validated with the same Zod schema.
+- **Tracing:** one `agent.generate` span per call with `gen_ai.*` attributes, tenant, purpose and
+  cost — never prompt or completion content.
+- **Data residency:** prompts are processed outside Thailand (R11 in ACTION_PLAN.md) — PDPA
+  cross-border review is still open.

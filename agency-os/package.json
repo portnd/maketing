@@ -25,7 +25,8 @@
     "db:dev-app-role": "docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U agency_owner -d agency_os -c \"DO \\$\\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'agency_app_dev') THEN CREATE ROLE agency_app_dev LOGIN NOBYPASSRLS PASSWORD 'agency_app_dev_local_only' IN ROLE agency_app; END IF; END \\$\\$;\"",
     "codegen:check": "pnpm --filter @agency-os/db codegen:check",
     "openapi:check": "pnpm --filter @agency-os/api openapi:check",
-    "test:mutation": "turbo run test:mutation --concurrency=1"
+    "test:mutation": "turbo run test:mutation --concurrency=1",
+    "db:dev-relay-role": "docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U agency_owner -d agency_os -c \"DO \\$\\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'agency_relay_dev') THEN CREATE ROLE agency_relay_dev LOGIN NOBYPASSRLS PASSWORD 'agency_relay_dev_local_only' IN ROLE agency_outbox_relay; END IF; END \\$\\$;\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

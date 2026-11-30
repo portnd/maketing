@@ -1,0 +1,45 @@
+{
+  "name": "@agency-os/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Agency OS background worker: Temporal workflows and activities, outbox relay.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node dist/build/bundle-workflows.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "start": "node --import @opentelemetry/instrumentation/hook.mjs dist/main.js"
+  },
+  "dependencies": {
+    "@agency-os/approvals": "workspace:*",
+    "@agency-os/config": "workspace:*",
+    "@agency-os/db": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "@agency-os/observability": "workspace:*",
+    "@agency-os/outbox": "workspace:*",
+    "@opentelemetry/instrumentation": "0.301.2",
+    "@temporalio/activity": "1.27.0",
+    "@temporalio/client": "1.27.0",
+    "@temporalio/common": "1.27.0",
+    "@temporalio/worker": "1.27.0",
+    "@temporalio/workflow": "1.27.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@agency-os/testing": "workspace:*",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.2"
+  }
+}

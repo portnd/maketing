@@ -16,9 +16,11 @@ live in [`docs/adr/`](docs/adr/README.md).
 | `platform/audit`         | Tamper-evident audit log (per-tenant SHA-256 hash chain)                                      |
 | `platform/outbox`        | Transactional outbox: enqueue with the business change; relay with leases, backoff, DLQ       |
 | `platform/cost-ledger`   | AI/generation/API spend ledger and fail-closed monthly budget guard (Bangkok months)          |
+| `platform/agent-runtime` | The only path to models: tier routing, budget guard, cost ledger, tracing, injection defence  |
 | `platform/testing`       | Test doubles and PostgreSQL Testcontainers fixtures (dev only)                                |
 | `modules/approvals`      | Human-in-the-loop approval gates (domain / application / infrastructure layers)               |
 | `apps/api`               | Fastify HTTP API: OpenAPI 3.1 (`openapi.json`), OIDC JWT auth, deny-by-default authorization  |
+| `apps/worker`            | Temporal worker (approval-gate workflow, activities) + outbox relay                           |
 | `infra/terraform`        | AWS landing zone (Organizations, SCPs, CloudTrail, GuardDuty, Security Hub, Config, SSO)      |
 | `docs/adr`               | Architecture Decision Records 0001–0022                                                       |
 
@@ -35,6 +37,7 @@ cp .env.example .env            # local-only values
 pnpm dev:up                     # Postgres 17 + pgvector :55432, Valkey :56379, Temporal :57233 (UI :58233)
 pnpm db:migrate                 # needs DATABASE_MIGRATOR_URL (see .env.example)
 pnpm db:dev-app-role            # unprivileged login role for the API
+pnpm db:dev-relay-role          # outbox relay login role for the worker
 pnpm build && pnpm --filter @agency-os/api start
 ```
 
@@ -42,8 +45,9 @@ Ports bind to `127.0.0.1` only and are offset so they never clash with other loc
 
 ## Container image
 
-`docker build -t agency-os-api .` produces one distroless, non-root image for both the API
-(default command) and the migrator (`node_modules/@agency-os/db/dist/cli/migrate-main.js`).
+`docker build --target api -t agency-os-api .` builds the API image, which also runs the migrator
+(`node_modules/@agency-os/db/dist/cli/migrate-main.js`); `--target worker` builds the worker.
+Both are distroless and run as UID 65532.
 
 ## Quality gates
 

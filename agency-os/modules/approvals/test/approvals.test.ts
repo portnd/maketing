@@ -127,7 +127,10 @@ describe('approvals (PostgreSQL)', () => {
     expect(await statusOf(id)).toMatchObject({ status: 'pending', decided_by: null });
     expect(await auditActions(tenant.tenantId)).toEqual(['approval.requested']);
     expect(await outboxEvents(tenant.tenantId)).toEqual([
-      { event_type: 'approval.requested', payload: { approvalId: id, kind: 'content.publish' } },
+      {
+        event_type: 'approval.requested',
+        payload: { approvalId: id, kind: 'content.publish', expiresAt: null },
+      },
     ]);
   });
 
@@ -347,5 +350,70 @@ describe('approvals (PostgreSQL)', () => {
         updated_at: new Date(0),
       }),
     ).toThrow('Unexpected approval status value from database');
+  });
+
+  describe('expire (called by the approval-gate workflow)', () => {
+    it('leaves a request that is not yet due untouched', async () => {
+      const tenant = await newTenant();
+      const id = await opened(tenant, { expiresAt: new Date(clock.now().getTime() + 60_000) });
+      const result = await service.expire({ tenantId: tenant.tenantId, approvalId: id });
+      expect(result).toEqual({ ok: true, value: 'pending' });
+      expect(await auditActions(tenant.tenantId)).toEqual(['approval.requested']);
+    });
+
+    it('expires an overdue request with audit and outbox, and is idempotent', async () => {
+      const tenant = await newTenant();
+      const expiresAt = new Date(clock.now().getTime() + 60_000);
+      const id = await opened(tenant, { expiresAt });
+      expect((await outboxEvents(tenant.tenantId))[0]?.payload).toMatchObject({
+        expiresAt: expiresAt.toISOString(),
+      });
+      clock.advance(60_000);
+      try {
+        expect(await service.expire({ tenantId: tenant.tenantId, approvalId: id })).toEqual({
+          ok: true,
+          value: 'expired',
+        });
+        expect(await service.expire({ tenantId: tenant.tenantId, approvalId: id })).toEqual({
+          ok: true,
+          value: 'expired',
+        });
+        expect(await auditActions(tenant.tenantId)).toEqual([
+          'approval.requested',
+          'approval.expired',
+        ]);
+      } finally {
+        clock.set('2026-12-01T03:00:00.000Z');
+      }
+    });
+
+    it('reports a decided request without changing it', async () => {
+      const tenant = await newTenant();
+      const id = await opened(tenant, { expiresAt: new Date(clock.now().getTime() + 1_000) });
+      await service.decide({
+        tenantId: tenant.tenantId,
+        approvalId: id,
+        decision: 'approve',
+        decidedBy: tenant.approver,
+      });
+      clock.advance(5_000);
+      try {
+        expect(await service.expire({ tenantId: tenant.tenantId, approvalId: id })).toEqual({
+          ok: true,
+          value: 'approved',
+        });
+      } finally {
+        clock.set('2026-12-01T03:00:00.000Z');
+      }
+    });
+
+    it('answers NOT_FOUND for an unknown request', async () => {
+      const tenant = await newTenant();
+      const result = await service.expire({
+        tenantId: tenant.tenantId,
+        approvalId: uuidV7Generator.next<'ApprovalId'>(),
+      });
+      expect(result.ok ? undefined : result.error.code).toBe('NOT_FOUND');
+    });
   });
 });
