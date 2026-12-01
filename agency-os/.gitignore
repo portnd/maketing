@@ -7,6 +7,10 @@ reports/
 .env
 .env.*
 !.env.example
+# Server-only secrets next to the stage 0 compose file (Google service account key)
+infra/internal/secrets/
+# Local development secrets (the dev Google service account key)
+.secrets/
 .DS_Store
 *.log
 .stryker-tmp/

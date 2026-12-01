@@ -138,6 +138,41 @@ The console (ADR 0027) signs users in through the Keycloak client `agency-os-con
 docker compose exec valkey sh -c 'valkey-cli --no-auth-warning -a "$VALKEY_PASSWORD" --scan --pattern "console:session:*" | xargs -r valkey-cli --no-auth-warning -a "$VALKEY_PASSWORD" del'
 ```
 
+## Google service account (Search Console and GA4)
+
+The worker syncs Search Console and GA4 as one agency-wide service account (ADR 0028 §3):
+
+- **Account:** `agency-os-sync@agency-os-516418.iam.gserviceaccount.com` in Google Cloud project
+  `agency-os-516418`. It has no roles in that project. It can read only what clients grant
+  it: "Restricted" in Search Console, "Viewer" in GA4.
+- **Key:** an RSA key pair generated on this server. Only the public certificate was uploaded
+  to Google (key id `7842c18b…`, expires 2027-12-01), so the private key has never left the
+  server.
+- **Key file:** `~/agency-os/deploy/secrets/google-service-account.json`.
+  - The directory `secrets/` is mode 700 and the file is mode 444.
+  - Compose mounts it into the worker as the secret `google-service-account`, at
+    `/run/secrets/google-service-account`.
+  - Deploys never ship or replace anything in `secrets/`.
+- **Startup:** the worker refuses to start if the file is set but unreadable or invalid.
+
+To issue a new key, for rotation before expiry or after a suspected leak:
+
+```sh
+cd ~/agency-os/deploy/secrets && umask 077
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj /CN=agency-os-sync \
+  -keyout new-key.pem -out new-cert.pem
+cat new-cert.pem   # public: paste into Cloud console > IAM > Service accounts > Keys > Upload
+```
+
+Then:
+
+1. Write the new key and the key id Google shows into a new JSON file. Use the same fields as
+   the current file.
+2. Swap the new file in, set it to mode 444, and delete `new-key.pem` and `new-cert.pem`.
+3. Run `docker compose up -d worker`.
+4. Delete the old key in the Cloud console. The full steps are in
+   `docs/runbooks/credential-revocation.md`.
+
 ## Keycloak admin console
 
 Only on the server's loopback interface. From a developer machine:

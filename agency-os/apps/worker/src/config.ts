@@ -44,6 +44,15 @@ export const workerConfigSchema = z
         'must be a service account key file (JSON)',
       )
       .optional(),
+    /**
+     * The same key as a read-only mounted file (stage 0: a Compose secret), so the JSON never
+     * sits in the environment. Absolute path; set this or GOOGLE_SERVICE_ACCOUNT_KEY, not both.
+     */
+    GOOGLE_SERVICE_ACCOUNT_KEY_FILE: z
+      .string()
+      .regex(/^\/[^\0]*$/, 'must be an absolute path')
+      .max(4096)
+      .optional(),
     /** The hourly analytics sync schedule; turn off where no syncs should run (e.g. tests). */
     ANALYTICS_SCHEDULE_ENABLED: booleanFlag.prefault('true'),
 
@@ -58,6 +67,16 @@ export const workerConfigSchema = z
         code: 'custom',
         path: ['TEMPORAL_TLS'],
         message: 'an API key must only travel over TLS',
+      });
+    }
+    if (
+      config.GOOGLE_SERVICE_ACCOUNT_KEY !== undefined &&
+      config.GOOGLE_SERVICE_ACCOUNT_KEY_FILE !== undefined
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_SERVICE_ACCOUNT_KEY_FILE'],
+        message: 'set the key or the key file, not both',
       });
     }
     if (config.NODE_ENV !== 'production') return;
