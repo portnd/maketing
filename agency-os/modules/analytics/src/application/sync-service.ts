@@ -30,6 +30,8 @@ export interface SyncServiceDeps {
   readonly maxWindowsPerRun: number;
   /** A connection is due again this long after its last sync. */
   readonly syncIntervalMs: number;
+  /** More pages than this for one window means something is wrong (default 40). */
+  readonly maxPagesPerWindow?: number;
 }
 
 export interface WindowResult {
@@ -51,8 +53,7 @@ export interface SyncService {
   listDueConnections(limit: number): Promise<readonly ConnectionRef[]>;
 }
 
-/** More pages than this for one window means something is wrong. */
-const MAX_PAGES = 40;
+const DEFAULT_MAX_PAGES = 40;
 
 /** Failures a person must resolve: retrying will not help, and syncing stops until fixed. */
 const NEEDS_ATTENTION: readonly AppError['code'][] = ['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED'];
@@ -78,10 +79,10 @@ const notConfigured = (): AppError =>
 const contractBreak = (provider: string, reason: string): AppError =>
   new AppError('INTERNAL', `${provider} returned data outside the contract (${reason})`);
 
-const tooManyPages = (): AppError =>
+const tooManyPages = (maxPages: number): AppError =>
   new AppError(
     'INTERNAL',
-    `More than ${String(MAX_PAGES)} pages for one window; refusing to continue`,
+    `More than ${String(maxPages)} pages for one window; refusing to continue`,
   );
 
 /** Short, non-secret, fits `last_error` and `sync_runs.error`. */
@@ -95,13 +96,15 @@ function describe(error: AppError): string {
  * safe.
  */
 export function createSyncService(deps: SyncServiceDeps): SyncService {
+  const maxPages = deps.maxPagesPerWindow ?? DEFAULT_MAX_PAGES;
+
   async function searchConsoleFacts(
     source: SearchConsoleSource,
     connection: Connection,
     window: DateWindow,
   ): Promise<Result<readonly SearchConsoleFact[], AppError>> {
     const facts: SearchConsoleFact[] = [];
-    for (let page = 0; page < MAX_PAGES; page += 1) {
+    for (let page = 0; page < maxPages; page += 1) {
       const rows = await source.query({
         property: connection.externalAccount,
         window,
@@ -122,7 +125,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       facts.push(...parsed.facts);
       if (rows.value.length < SEARCH_CONSOLE_ROW_LIMIT) return ok(facts);
     }
-    return err(tooManyPages());
+    return err(tooManyPages(maxPages));
   }
 
   async function ga4Facts(
@@ -131,7 +134,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     window: DateWindow,
   ): Promise<Result<readonly Ga4Fact[], AppError>> {
     const facts: Ga4Fact[] = [];
-    for (let page = 0; page < MAX_PAGES; page += 1) {
+    for (let page = 0; page < maxPages; page += 1) {
       const body = await source.runReport({
         property: connection.externalAccount,
         window,
@@ -146,7 +149,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
         return ok(facts);
       }
     }
-    return err(tooManyPages());
+    return err(tooManyPages(maxPages));
   }
 
   const providers: Partial<Record<Provider, ProviderSync>> = {

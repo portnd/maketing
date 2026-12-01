@@ -106,7 +106,11 @@ describe('sync service', () => {
     store = new MemoryStore();
   });
 
-  const service = (source: SearchConsoleSource | undefined, ga4?: Ga4Source) =>
+  const service = (
+    source: SearchConsoleSource | undefined,
+    ga4?: Ga4Source,
+    maxPagesPerWindow?: number,
+  ) =>
     createSyncService({
       store,
       searchConsole: source,
@@ -114,6 +118,7 @@ describe('sync service', () => {
       clock,
       maxWindowsPerRun: 3,
       syncIntervalMs: 55 * 60_000,
+      ...(maxPagesPerWindow !== undefined && { maxPagesPerWindow }),
     });
 
   describe('planSync', () => {
@@ -330,16 +335,24 @@ describe('sync service', () => {
       const fullPage = Array.from({ length: 25_000 }, (_, i) =>
         gscRow('2026-11-01', `https://example.com/${String(i)}`),
       );
-      const source: SearchConsoleSource = { query: () => Promise.resolve(ok(fullPage)) };
-      const result = await service(source).syncWindow(REF, WINDOW, 'w');
+      let requests = 0;
+      const source: SearchConsoleSource = {
+        query: () => {
+          requests += 1;
+          return Promise.resolve(ok(fullPage));
+        },
+      };
+      const result = await service(source, undefined, 3).syncWindow(REF, WINDOW, 'w');
       expect(result).toMatchObject({
         ok: false,
         error: {
           code: 'INTERNAL',
-          message: expect.stringContaining('More than 40 pages') as string,
+          message: expect.stringContaining('More than 3 pages') as string,
         },
       });
-    }, 60_000);
+      expect(requests).toBe(3);
+      expect(store.commits).toEqual([]);
+    });
 
     it('reports a missing connection without fetching', async () => {
       store.current = undefined;
@@ -443,12 +456,18 @@ describe('sync service', () => {
     });
 
     it('refuses to page forever', async () => {
-      const ga4: Ga4Source = { runReport: () => Promise.resolve(ok(report(100_000, 10_000_000))) };
-      expect(await service(undefined, ga4).syncWindow(REF, WINDOW, 'w')).toMatchObject({
+      const ga4 = new ScriptedGa4([]);
+      ga4.runReport = (request) => {
+        ga4.requests.push(request);
+        return Promise.resolve(ok(report(100_000, 10_000_000)));
+      };
+      expect(await service(undefined, ga4, 2).syncWindow(REF, WINDOW, 'w')).toMatchObject({
         ok: false,
-        error: { message: expect.stringContaining('More than 40 pages') as string },
+        error: { message: expect.stringContaining('More than 2 pages') as string },
       });
-    }, 120_000);
+      expect(ga4.requests.map((request) => request.offset)).toEqual([0, 100_000]);
+      expect(store.ga4Commits).toEqual([]);
+    });
 
     describe('planSync when the history was empty', () => {
       beforeEach(() => {
