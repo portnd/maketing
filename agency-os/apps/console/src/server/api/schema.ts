@@ -1,0 +1,1265 @@
+/**
+ * GENERATED from apps/api/openapi.json by scripts/api-types.ts. Do not edit.
+ * Regenerate with: pnpm --filter @agency-os/console api-types
+ */
+/* eslint-disable */
+export type paths = {
+  '/v1/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The signed-in user and the tenants they can access */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              memberships: {
+                /** @enum {string} */
+                role:
+                  | 'agency_owner'
+                  | 'strategist'
+                  | 'creative'
+                  | 'engineer'
+                  | 'performance'
+                  | 'ops'
+                  | 'client_admin'
+                  | 'client_approver'
+                  | 'client_viewer';
+                /** Format: uuid */
+                tenantId: string;
+                tenantName: string;
+              }[];
+              /** Format: uuid */
+              userId: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A tenant the caller is a member of */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              id: string;
+              name: string;
+              slug: string;
+              /** @enum {string} */
+              status: 'active' | 'suspended' | 'offboarded';
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/approvals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pending approval requests, oldest first */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+          limit?: number;
+        };
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: date-time */
+                createdAt: string;
+                decision?: {
+                  /** Format: date-time */
+                  at: string;
+                  /** Format: uuid */
+                  by: string;
+                  note?: string;
+                };
+                /** Format: date-time */
+                expiresAt?: string;
+                /** Format: uuid */
+                id: string;
+                kind: string;
+                payload: {
+                  [key: string]: unknown;
+                };
+                requestedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** @enum {string} */
+                status: 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled';
+                subject: {
+                  id: string;
+                  type: string;
+                };
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/approvals/{approvalId}/decision': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve or reject a pending request (exactly once) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          approvalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            decision: 'approve' | 'reject';
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              createdAt: string;
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note?: string;
+              };
+              /** Format: date-time */
+              expiresAt?: string;
+              /** Format: uuid */
+              id: string;
+              kind: string;
+              payload: {
+                [key: string]: unknown;
+              };
+              requestedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** @enum {string} */
+              status: 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled';
+              subject: {
+                id: string;
+                type: string;
+              };
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/audit/verification': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Re-verify the tenant's tamper-evident audit chain */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              brokenAtSeq?: string;
+              lastVerifiedSeq: string;
+              reason?: string;
+              verified: boolean;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Brands of the tenant, oldest first */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+          limit?: number;
+        };
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: uuid */
+                id: string;
+                name: string;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Create a brand (names are unique per tenant, ignoring case) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            name: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: uuid */
+              id: string;
+              name: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One brand */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: uuid */
+              id: string;
+              name: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/documents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Documents of a brand with their embedding status (metadata only) */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+          limit?: number;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                charCount: number;
+                chunkCount: number;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                embeddedAt?: string;
+                embeddingModel?: string;
+                failureReason?: string;
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: 'service_doc' | 'website' | 'faq' | 'testimonial' | 'policy' | 'note';
+                sourceUri?: string;
+                /** @enum {string} */
+                status: 'pending' | 'embedded' | 'failed';
+                title: string;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Add a document; it is embedded in the background. The same content returns the existing document (200). */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            kind: 'service_doc' | 'website' | 'faq' | 'testimonial' | 'policy' | 'note';
+            /** Format: uri */
+            sourceUri?: string;
+            text: string;
+            title: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              charCount: number;
+              chunkCount: number;
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: date-time */
+              embeddedAt?: string;
+              embeddingModel?: string;
+              failureReason?: string;
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'service_doc' | 'website' | 'faq' | 'testimonial' | 'policy' | 'note';
+              sourceUri?: string;
+              /** @enum {string} */
+              status: 'pending' | 'embedded' | 'failed';
+              title: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              charCount: number;
+              chunkCount: number;
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: date-time */
+              embeddedAt?: string;
+              embeddingModel?: string;
+              failureReason?: string;
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'service_doc' | 'website' | 'faq' | 'testimonial' | 'policy' | 'note';
+              sourceUri?: string;
+              /** @enum {string} */
+              status: 'pending' | 'embedded' | 'failed';
+              title: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Erase a document with its chunks and embeddings (PDPA); audited */
+    delete: {
+      parameters: {
+        query: {
+          reason:
+            'data_subject_request' | 'client_request' | 'retention_expired' | 'ingested_in_error';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          documentId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/profile-extractions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Ask the AI to draft a profile from the brand documents (runs in the background). While a job is pending, the same job is returned (200). */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              completedAt?: string;
+              /** Format: date-time */
+              createdAt: string;
+              failureReason?: string;
+              /** Format: uuid */
+              id: string;
+              profileVersion?: number;
+              requestedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** @enum {string} */
+              status: 'pending' | 'succeeded' | 'failed';
+            };
+          };
+        };
+        /** @description Default Response */
+        202: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              completedAt?: string;
+              /** Format: date-time */
+              createdAt: string;
+              failureReason?: string;
+              /** Format: uuid */
+              id: string;
+              profileVersion?: number;
+              requestedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** @enum {string} */
+              status: 'pending' | 'succeeded' | 'failed';
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/profile-extractions/{extractionId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Status of a profile extraction job, and the draft version it produced */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          extractionId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              completedAt?: string;
+              /** Format: date-time */
+              createdAt: string;
+              failureReason?: string;
+              /** Format: uuid */
+              id: string;
+              profileVersion?: number;
+              requestedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** @enum {string} */
+              status: 'pending' | 'succeeded' | 'failed';
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/profiles': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Profile versions of a brand, newest first (without bodies) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                approval?: {
+                  /** Format: date-time */
+                  at: string;
+                  /** Format: uuid */
+                  by: string;
+                };
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** @enum {string} */
+                status: 'draft' | 'approved' | 'superseded';
+                version: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Save a profile draft as the next version; a human approves it separately */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            profile: {
+              audiences: {
+                description: string;
+                name: string;
+              }[];
+              guardrails: {
+                prohibitedClaims: string[];
+                requiredDisclaimers: string[];
+              };
+              identity: {
+                name: string;
+                positioning: string;
+                story?: string;
+                tagline?: string;
+              };
+              offers: {
+                /** @enum {string} */
+                audience: 'b2b' | 'b2c' | 'both';
+                description: string;
+                name: string;
+                price?: {
+                  amountMinor: number;
+                  currency: string;
+                  unit: string;
+                };
+              }[];
+              serviceAreas: string[];
+              voice: {
+                avoidTerms: string[];
+                /** @enum {string} */
+                formality: 'casual' | 'friendly' | 'professional' | 'formal';
+                languages: ('th' | 'en')[];
+                preferredTerms: string[];
+                traits: string[];
+              };
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              approval?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              profile: {
+                audiences: {
+                  description: string;
+                  name: string;
+                }[];
+                guardrails: {
+                  prohibitedClaims: string[];
+                  requiredDisclaimers: string[];
+                };
+                identity: {
+                  name: string;
+                  positioning: string;
+                  story?: string;
+                  tagline?: string;
+                };
+                offers: {
+                  /** @enum {string} */
+                  audience: 'b2b' | 'b2c' | 'both';
+                  description: string;
+                  name: string;
+                  price?: {
+                    amountMinor: number;
+                    currency: string;
+                    unit: string;
+                  };
+                }[];
+                serviceAreas: string[];
+                voice: {
+                  avoidTerms: string[];
+                  /** @enum {string} */
+                  formality: 'casual' | 'friendly' | 'professional' | 'formal';
+                  languages: ('th' | 'en')[];
+                  preferredTerms: string[];
+                  traits: string[];
+                };
+              };
+              /** @enum {string} */
+              status: 'draft' | 'approved' | 'superseded';
+              version: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/profiles/{version}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One profile version, with its body */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+          version: number;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              approval?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              profile: {
+                audiences: {
+                  description: string;
+                  name: string;
+                }[];
+                guardrails: {
+                  prohibitedClaims: string[];
+                  requiredDisclaimers: string[];
+                };
+                identity: {
+                  name: string;
+                  positioning: string;
+                  story?: string;
+                  tagline?: string;
+                };
+                offers: {
+                  /** @enum {string} */
+                  audience: 'b2b' | 'b2c' | 'both';
+                  description: string;
+                  name: string;
+                  price?: {
+                    amountMinor: number;
+                    currency: string;
+                    unit: string;
+                  };
+                }[];
+                serviceAreas: string[];
+                voice: {
+                  avoidTerms: string[];
+                  /** @enum {string} */
+                  formality: 'casual' | 'friendly' | 'professional' | 'formal';
+                  languages: ('th' | 'en')[];
+                  preferredTerms: string[];
+                  traits: string[];
+                };
+              };
+              /** @enum {string} */
+              status: 'draft' | 'approved' | 'superseded';
+              version: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/profiles/{version}/approval': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve a draft; the previously approved version becomes superseded */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+          version: number;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              approval?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              profile: {
+                audiences: {
+                  description: string;
+                  name: string;
+                }[];
+                guardrails: {
+                  prohibitedClaims: string[];
+                  requiredDisclaimers: string[];
+                };
+                identity: {
+                  name: string;
+                  positioning: string;
+                  story?: string;
+                  tagline?: string;
+                };
+                offers: {
+                  /** @enum {string} */
+                  audience: 'b2b' | 'b2c' | 'both';
+                  description: string;
+                  name: string;
+                  price?: {
+                    amountMinor: number;
+                    currency: string;
+                    unit: string;
+                  };
+                }[];
+                serviceAreas: string[];
+                voice: {
+                  avoidTerms: string[];
+                  /** @enum {string} */
+                  formality: 'casual' | 'friendly' | 'professional' | 'formal';
+                  languages: ('th' | 'en')[];
+                  preferredTerms: string[];
+                  traits: string[];
+                };
+              };
+              /** @enum {string} */
+              status: 'draft' | 'approved' | 'superseded';
+              version: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/profiles/approved': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The approved profile agents work from */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              approval?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              profile: {
+                audiences: {
+                  description: string;
+                  name: string;
+                }[];
+                guardrails: {
+                  prohibitedClaims: string[];
+                  requiredDisclaimers: string[];
+                };
+                identity: {
+                  name: string;
+                  positioning: string;
+                  story?: string;
+                  tagline?: string;
+                };
+                offers: {
+                  /** @enum {string} */
+                  audience: 'b2b' | 'b2c' | 'both';
+                  description: string;
+                  name: string;
+                  price?: {
+                    amountMinor: number;
+                    currency: string;
+                    unit: string;
+                  };
+                }[];
+                serviceAreas: string[];
+                voice: {
+                  avoidTerms: string[];
+                  /** @enum {string} */
+                  formality: 'casual' | 'friendly' | 'professional' | 'formal';
+                  languages: ('th' | 'en')[];
+                  preferredTerms: string[];
+                  traits: string[];
+                };
+              };
+              /** @enum {string} */
+              status: 'draft' | 'approved' | 'superseded';
+              version: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Semantic search over one brand's embedded documents, closest first */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @default 8 */
+            limit?: number;
+            query: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              hits: {
+                content: string;
+                /** Format: uuid */
+                documentId: string;
+                /** @enum {string} */
+                documentKind: 'service_doc' | 'website' | 'faq' | 'testimonial' | 'policy' | 'note';
+                documentTitle: string;
+                score: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+};
+export type webhooks = Record<string, never>;
+export type components = {
+  schemas: never;
+  responses: never;
+  parameters: never;
+  requestBodies: never;
+  headers: never;
+  pathItems: never;
+};
+export type $defs = Record<string, never>;
+export type operations = Record<string, never>;

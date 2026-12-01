@@ -1,0 +1,66 @@
+{
+  "realm": "agency-os",
+  "displayName": "Agency OS (local development)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 30,
+  "passwordPolicy": "length(8) and notUsername",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "clients": [
+    {
+      "clientId": "agency-os-console",
+      "name": "Agency OS Ops Console",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "console-dev-secret-local-only",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:53000/auth/callback"],
+      "webOrigins": ["http://localhost:53000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:53000/auth/signed-out"
+      },
+      "protocolMappers": [
+        {
+          "name": "agency-os-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "agency-os-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "e2e00000-0000-4000-8000-000000000001",
+      "username": "e2e-owner",
+      "email": "e2e-owner@agency-os.test",
+      "emailVerified": true,
+      "firstName": "E2E",
+      "lastName": "Owner",
+      "enabled": true,
+      "credentials": [
+        { "type": "password", "value": "e2e-password-local-only", "temporary": false }
+      ]
+    }
+  ]
+}

@@ -10,3 +10,10 @@ reports/
 .DS_Store
 *.log
 .stryker-tmp/
+
+# Next.js (apps/console): build output and generated type references
+.next/
+next-env.d.ts
+# Playwright (apps/console)
+playwright-report/
+test-results/

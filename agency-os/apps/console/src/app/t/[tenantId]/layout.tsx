@@ -1,0 +1,58 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { load, requireApi } from '../../../server/request';
+import { buttonClass } from '../../../ui/components';
+import { roleLabel } from '../../../ui/labels';
+
+/** Shell for one tenant: who is signed in, the tenant's sections, and sign-out. */
+export default async function TenantLayout({
+  children,
+  params,
+}: {
+  readonly children: ReactNode;
+  readonly params: Promise<{ readonly tenantId: string }>;
+}): Promise<ReactNode> {
+  const { tenantId } = await params;
+  const here = `/t/${tenantId}`;
+  const api = await requireApi(here);
+  const me = await load(here, () => api.me());
+  const membership = me.memberships.find((item) => item.tenantId === tenantId);
+  if (membership === undefined) notFound();
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-6 px-4 py-3">
+          <Link href={here} className="font-semibold">
+            Agency OS
+          </Link>
+          <nav aria-label="เมนูหลัก" className="flex gap-4 text-sm">
+            <Link href={here} className="text-slate-700 hover:text-slate-900">
+              แบรนด์
+            </Link>
+            <Link href={`${here}/approvals`} className="text-slate-700 hover:text-slate-900">
+              คิวอนุมัติ
+            </Link>
+          </nav>
+          <div className="ml-auto flex items-center gap-4 text-sm">
+            <span className="text-slate-600">
+              {membership.tenantName} · {roleLabel(membership.role)}
+            </span>
+            {me.memberships.length > 1 ? (
+              <Link href="/" className="text-slate-600 hover:text-slate-900">
+                เปลี่ยน tenant
+              </Link>
+            ) : null}
+            <form action="/auth/logout" method="post">
+              <button type="submit" className={buttonClass('ghost')}>
+                ออกจากระบบ
+              </button>
+            </form>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+    </div>
+  );
+}

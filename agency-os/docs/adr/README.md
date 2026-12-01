@@ -44,6 +44,7 @@ Source decisions: `ACTION_PLAN.md` §2.2 (A1–A22). Rules: `ENGINEERING_STANDAR
 | [0024](0024-brand-brain-http-api-authorization-and-erasure.md)                   | Brand Brain HTTP API: permissions, PDPA erasure and answer evals                                   | Accepted                                        | 2026-12-01 |
 | [0025](0025-ai-profile-extraction-jobs-and-testimonial-redaction.md)             | AI profile extraction as background jobs, and testimonial redaction at ingest                      | Accepted                                        | 2026-12-01 |
 | [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md)       | Stage 1 platform on DigitalOcean, with a self-hosted Keycloak identity provider                    | Accepted                                        | 2026-12-01 |
+| [0027](0027-ops-console-as-a-nextjs-backend-for-frontend.md)                     | Ops Console as a Next.js backend-for-frontend; tokens stay on the server, sessions in Valkey       | Accepted                                        | 2026-12-01 |
 
 ## Open verification items (from the ADRs above)
 

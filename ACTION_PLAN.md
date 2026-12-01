@@ -863,6 +863,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - worker ต้องมี `ANTHROPIC_API_KEY` ใน production
 
 **แผน Sprint 7: Data Foundation (ข้อ 8.10) + งานที่ยกมา**
+0. **Ops Console v0 (ทำก่อน, ADR 0027) — สร้างแล้ว 2026-12-01 ขึ้นระบบที่ stage 0:** `apps/console` (Next.js) ที่ `app.agency.how.co.th` เป็น BFF เก็บ token ฝั่ง server, session ใน Valkey, login ผ่าน Keycloak client แบบ confidential + PKCE; หน้าจอสำหรับงานที่มีแล้ว: เลือก tenant, แบรนด์, เอกสาร Brand Brain (เพิ่ม/ลบ), ค้นหา, โปรไฟล์ (ดู/อนุมัติ/ให้ AI ร่าง) และคิวอนุมัติ; เทสต์ unit + component + Playwright E2E
 1. ADR: data foundation (schema `analytics`, การ sync, ทางอ่านของ agent) และนโยบาย credential ของแพลตฟอร์มโฆษณา
 2. Schema `analytics` + connector แรก 3 ตัว: Meta Ads insights, GA4, Search Console (Temporal schedule, incremental, idempotent, backfill, เคารพ rate limit)
 3. Credential store: Secrets Manager แยกตาม tenant, แยก token อ่าน/เขียน, rotation และ runbook เพิกถอน (local dev ใช้ fake)
@@ -883,6 +884,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-01** — v1.15 Founder ตัดสินสร้าง Ops Console ก่อน MCP connector เพื่อให้ใช้ระบบผ่านหน้าเว็บได้: เพิ่ม Sprint 7 ข้อ 0 และ ADR 0027 (Next.js BFF); stage 0 ขึ้นระบบที่ login.agency.how.co.th และ api.agency.how.co.th แล้ว
 - **2026-12-01** — v1.14 Founder ตัดสินใช้ DigitalOcean ทั้งระบบเป็นระยะที่ 1 และติดตั้ง Keycloak เองแทน WorkOS (ADR 0026 แทน ADR 0008–0010, 0012–0014 และส่วน hosting ของ 0004, 0007; AWS เป็นทางย้ายในอนาคต); ปรับ A4–A17, C1–C2, นโยบาย credential ข้อ 8.10 และเพิ่ม Sprint 7 ข้อ 9 (platform ระยะที่ 1)
 - **2026-12-01** — v1.13 จากการค้นแนวคิด marketing automation: เพิ่มการส่ง conversion จริงกลับแพลตฟอร์มโฆษณา (8.10), LINE lifecycle (8.3), Sentinel (8.8), event จาก Booking (8.4), ระบบรีวิวที่เริ่มจากการจองจริงและ GEO fact-check (8.6), holdout test และเงื่อนไขการทำ MMM (8.9); ไม่เพิ่ม creative testing เป็นงานแยก
 - **2026-12-01** — v1.12 เพิ่มข้อ 8.13 Client Onboarding & Data Readiness (สแกนข้อมูลสาธารณะ, ทะเบียนข้อมูลที่ต้องใช้, readiness report, ถามเฉพาะสิ่งที่ขาด, ชุดตั้งต้นวันแรก, readiness score) และจัดลง Sprint 7–8

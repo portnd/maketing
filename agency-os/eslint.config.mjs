@@ -2,10 +2,17 @@
 import js from '@eslint/js';
 import vitest from '@vitest/eslint-plugin';
 import prettier from 'eslint-config-prettier';
+import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 /** Files allowed to read process.env directly (composition roots and config loading only). */
-const ENV_ALLOWED = ['platform/config/src/**', 'apps/*/src/main.ts', '**/scripts/**', '**/test/**'];
+const ENV_ALLOWED = [
+  'platform/config/src/**',
+  'apps/*/src/main.ts',
+  '**/scripts/**',
+  '**/test/**',
+  'apps/*/e2e/**',
+];
 
 /** Layers that must stay pure: no wall-clock or randomness — inject Clock / IdGenerator instead. */
 const PURE_LAYERS = [
@@ -25,6 +32,9 @@ export default tseslint.config(
       '**/.stryker-tmp/**',
       'infra/**',
       'platform/db/src/generated/**',
+      'apps/console/src/server/api/schema.ts',
+      '**/.next/**',
+      '**/next-env.d.ts',
       '.semgrep/**',
     ],
   },
@@ -83,13 +93,18 @@ export default tseslint.config(
     },
   },
   {
+    // React (apps/console): the rules of hooks and exhaustive dependencies.
+    files: ['apps/console/**/*.tsx'],
+    ...reactHooks.configs.flat['recommended-latest'],
+  },
+  {
     // The one place allowed to talk to model providers directly.
     files: ['platform/agent-runtime/src/**'],
     rules: { 'no-restricted-imports': 'off' },
   },
   {
-    // Command-line scripts report to the terminal.
-    files: ['**/scripts/**'],
+    // Command-line scripts (and end-to-end test setup) report to the terminal.
+    files: ['**/scripts/**', 'apps/*/e2e/**'],
     rules: { 'no-console': 'off' },
   },
   {
@@ -117,7 +132,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.test.ts', '**/test/**/*.ts'],
+    files: ['**/*.test.ts', '**/*.test.tsx', '**/test/**/*.ts'],
     ...vitest.configs.recommended,
     rules: {
       ...vitest.configs.recommended.rules,

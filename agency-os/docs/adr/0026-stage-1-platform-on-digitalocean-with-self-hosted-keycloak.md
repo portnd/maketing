@@ -181,3 +181,39 @@ What DigitalOcean offers (docs, read 2026-12-01):
 - A second operator joins (multi-person access needs stronger platform audit).
 - Load or availability needs exceed what App Platform and the managed database provide.
 - The Keycloak spike fails, or Keycloak's licence or security posture changes.
+
+## Amendment — 2026-12-01: stage 0, internal testing on a shared server
+
+Before building stage 1, the founder chose to test internally on an existing DigitalOcean
+server that already runs other systems (`68.183.176.150`, Debian 11, 4 vCPU, 8 GB). The founder
+also chose to defer Cloudflare and the account's 2FA for now. Stage 0 therefore differs from
+decisions 1–5:
+
+- **Hosting:** one Docker Compose project (`infra/internal/`) next to other systems.
+  - **Memory limits:** set on every container.
+  - **No published ports:** the shared Caddy reaches only `api` and `keycloak` over its own
+    network, and the Keycloak admin console listens on 127.0.0.1 behind an SSH tunnel.
+- **Data stores:** PostgreSQL, Valkey and a Temporal dev server (SQLite file) run as
+  containers, not managed services.
+- **Secrets:** random secrets generated on the server into a mode-600 `.env`, not SOPS.
+- **Configuration:** the services run with `NODE_ENV=development`, because the production
+  configuration requires controls stage 0 does not have, such as TLS to the database. Running
+  them as "production" would misstate what is guaranteed.
+- **No real client personal data** until the checklist in `infra/internal/README.md` is done:
+  - account 2FA;
+  - a Cloud Firewall allowing only 22, 80 and 443;
+  - SSH keys only;
+  - a supported OS;
+  - off-server backups with a tested restore;
+  - a hardened, exported Keycloak realm.
+- **Risks found during the read-only survey:** other systems on this server expose PostgreSQL
+  (5432) and Redis (6379) to the internet, along with other ports. The OS is past its security
+  support. A compromise through them would reach this deployment too; this is why the data rule
+  above exists.
+- **Update (2026-12-01):** the founder approved a DigitalOcean Cloud Firewall on this server,
+  `shared-server-web-and-ssh-only`.
+  - **Inbound:** only TCP 22, 80 and 443 are allowed.
+  - **Now closed to the internet:** ports 3000, 3002, 3389, 5432, 6379 and 8080, including other
+    projects' PostgreSQL and Redis.
+  - **Unaffected:** traffic inside the server (Docker networks, Caddy upstreams) and outbound
+    traffic.

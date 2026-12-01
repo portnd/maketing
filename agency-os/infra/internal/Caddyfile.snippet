@@ -1,0 +1,26 @@
+# Appended to the shared Caddy's Caddyfile on the stage 0 server (see README.md).
+login.agency.how.co.th {
+	# The admin console is never public: it is served on 127.0.0.1:18080 (SSH tunnel).
+	# Nor is the `master` realm, which holds the Keycloak administrators: only
+	# `/realms/agency-os` is meant for the internet.
+	@admin path /admin /admin/* /realms/master /realms/master/*
+	respond @admin 404
+	reverse_proxy agency-os-keycloak:8080
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		-Server
+	}
+}
+
+api.agency.how.co.th {
+	reverse_proxy agency-os-api:8080
+	header -Server
+}
+
+app.agency.how.co.th {
+	reverse_proxy agency-os-console:3000
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		-Server
+	}
+}

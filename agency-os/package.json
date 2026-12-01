@@ -18,7 +18,7 @@
     "depcruise": "depcruise $(ls -d apps platform modules 2>/dev/null) --config .dependency-cruiser.cjs",
     "lint:migrations": "squawk --config=.squawk.toml platform/db/migrations/*.sql",
     "dev:up": "docker compose up -d --wait",
-    "dev:down": "docker compose down",
+    "dev:down": "docker compose --profile app down",
     "db:migrate": "pnpm --filter @agency-os/db run migrate",
     "db:codegen": "pnpm --filter @agency-os/db run codegen",
     "verify": "pnpm format:check && pnpm lint && pnpm depcruise && pnpm lint:migrations && pnpm typecheck && pnpm test:coverage && pnpm codegen:check && pnpm openapi:check && pnpm build",
@@ -28,7 +28,11 @@
     "test:mutation": "turbo run test:mutation --concurrency=1",
     "db:dev-relay-role": "docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U agency_owner -d agency_os -c \"DO \\$\\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'agency_relay_dev') THEN CREATE ROLE agency_relay_dev LOGIN NOBYPASSRLS PASSWORD 'agency_relay_dev_local_only' IN ROLE agency_outbox_relay; END IF; END \\$\\$;\"",
     "evals": "pnpm --filter @agency-os/brand-brain eval",
-    "demo": "pnpm --filter @agency-os/demo demo"
+    "demo": "pnpm --filter @agency-os/demo demo",
+    "test:e2e": "pnpm --filter @agency-os/console test:e2e",
+    "api-types:check": "pnpm --filter @agency-os/console api-types:check",
+    "dev:app": "docker compose --profile app up -d --build",
+    "dev:logs": "docker compose --profile app logs -f api worker console"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -40,6 +44,7 @@
     "dependency-cruiser": "18.9.0",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-react-hooks": "7.1.1",
     "fast-check": "4.11.0",
     "prettier": "3.10.1",
     "squawk-cli": "2.74.0",

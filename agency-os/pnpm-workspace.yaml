@@ -57,3 +57,11 @@ overrides:
   # GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw, GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx: typed-rest-client
   # (Stryker's dashboard reporter, unused here) pins qs 6.15.1. 6.16.2 is past every fix, same major.
   typed-rest-client>qs: 6.16.2
+
+peerDependencyRules:
+  allowedVersions:
+    # openapi-typescript 7.13.0 (latest) declares typescript ^5 but only uses the stable printer
+    # API, which TypeScript 6 keeps. apps/console generates and type-checks its API types with it
+    # (`pnpm --filter @agency-os/console api-types:check`), so a break would fail CI. Drop this
+    # rule once openapi-typescript declares TypeScript 6.
+    openapi-typescript>typescript: '6'

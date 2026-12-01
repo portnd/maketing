@@ -5,6 +5,10 @@
 **/reports
 **/.turbo
 **/.stryker-tmp
+**/.next
+**/next-env.d.ts
+**/playwright-report
+**/test-results
 **/*.tsbuildinfo
 .git
 .github

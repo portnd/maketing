@@ -21,7 +21,8 @@
     "test:coverage": "vitest run --coverage",
     "start": "node --import @opentelemetry/instrumentation/hook.mjs dist/main.js",
     "openapi": "tsx --conditions=@agency-os/source scripts/openapi.ts",
-    "openapi:check": "tsx --conditions=@agency-os/source scripts/openapi.ts --check"
+    "openapi:check": "tsx --conditions=@agency-os/source scripts/openapi.ts --check",
+    "dev": "tsx watch --conditions=@agency-os/source --clear-screen=false src/main.ts"
   },
   "dependencies": {
     "@agency-os/agent-runtime": "workspace:*",

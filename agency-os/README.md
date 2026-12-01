@@ -45,6 +45,27 @@ pnpm build && pnpm --filter @agency-os/api start
 
 Ports bind to `127.0.0.1` only and are offset so they never clash with other local databases.
 
+### Everything in Docker, with hot reload
+
+```bash
+pnpm dev:app      # dependencies + API, worker and Ops Console (first start installs packages)
+pnpm dev:logs     # follow the API, worker and console logs
+pnpm dev:down     # stop everything (data stays in the volumes)
+```
+
+- Ops Console: http://localhost:53000. Sign in as `e2e-owner` / `e2e-password-local-only` (the
+  development realm, `infra/dev/keycloak`). Use Chrome or Firefox: they resolve
+  `keycloak.localhost`, the name the containers also use for Keycloak. Safari needs
+  `127.0.0.1 keycloak.localhost` in `/etc/hosts`.
+- API: http://localhost:58080. Temporal UI: http://localhost:58233.
+- Saving a file reloads what uses it: console pages in about a second, and the API and worker
+  restart (`tsx watch`), including after changes in `modules/` and `platform/`.
+- After changing dependencies (`pnpm-lock.yaml`), run `pnpm dev:app` again.
+- AI features (search, profile drafts) need model keys: put `ANTHROPIC_API_KEY` and
+  `VOYAGE_API_KEY` in `.env.dev` (gitignored; the dev containers read only this file).
+- The end-to-end tests (`pnpm test:e2e`) start their own API and console on the same ports: run
+  `pnpm dev:down` first, then `pnpm dev:up`.
+
 ## Container image
 
 `docker build --target api -t agency-os-api .` builds the API image, which also runs the migrator

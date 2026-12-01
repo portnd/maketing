@@ -1,0 +1,250 @@
+# Agency OS — stage 0 internal test deployment (ADR 0026 amendment).
+# Runs on a shared server next to other systems, so:
+#   - no service publishes a port to the internet; the shared Caddy reaches `api`, `keycloak`
+#     and `console` over the external `edge` network, and the Keycloak admin console listens on
+#     127.0.0.1 only (reach it through an SSH tunnel);
+#   - services address each other only by `agency-os-*` aliases, never by bare service
+#     names: `api` and `keycloak` also sit on the shared `edge` network, where other
+#     projects' containers answer to names like `postgres` and `redis`, and Docker DNS
+#     would then be free to resolve a bare name to another project's database;
+#   - every container has a memory limit;
+#   - secrets come from `.env` next to this file (generated on the server, mode 600, never in
+#     Git; see README.md).
+# NOT for real client personal data until the checklist in README.md is complete.
+name: agency-os-internal
+
+x-limits: &small
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: '10m', max-file: '3' }
+
+services:
+  postgres:
+    <<: *small
+    image: pgvector/pgvector:0.8.1-pg17
+    mem_limit: 512m
+    environment:
+      POSTGRES_DB: agency_os
+      POSTGRES_USER: agency_owner
+      POSTGRES_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      internal: { aliases: [agency-os-postgres] }
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U agency_owner -d agency_os']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  valkey:
+    <<: *small
+    image: valkey/valkey:8.1-alpine
+    mem_limit: 128m
+    # The default user (API rate limits) needs the password; the console's own ACL user may only
+    # read and write `console:*` keys with GET/SET/DEL (ADR 0027 §3).
+    command:
+      - sh
+      - -c
+      - >-
+        exec valkey-server --save "" --appendonly no --requirepass "$$VALKEY_PASSWORD"
+        --user console on ">$$CONSOLE_VALKEY_PASSWORD" "~console:*" resetchannels
+        -@all +@connection +get +set +del +info
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?}
+      CONSOLE_VALKEY_PASSWORD: ${CONSOLE_VALKEY_PASSWORD:?}
+    networks:
+      internal: { aliases: [agency-os-valkey] }
+    healthcheck:
+      test: ['CMD-SHELL', 'valkey-cli -a "$$VALKEY_PASSWORD" --no-auth-warning ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # One-shot: the named volume is created root-owned; Temporal runs as uid 1000.
+  temporal-init:
+    image: temporalio/temporal:1.5.1
+    user: '0:0'
+    entrypoint: ['sh', '-c', 'chown 1000:1000 /data']
+    volumes:
+      - temporal-data:/data
+    network_mode: none
+    restart: 'no'
+
+  temporal:
+    <<: *small
+    image: temporalio/temporal:1.5.1
+    mem_limit: 384m
+    # Dev server with a persistent SQLite file: enough for internal testing (ADR 0026
+    # amendment). Temporal Cloud or a full cluster before real workloads.
+    command:
+      [
+        'server',
+        'start-dev',
+        '--ip',
+        '0.0.0.0',
+        '--namespace',
+        'agency-os',
+        '--db-filename',
+        '/data/temporal.db',
+        '--headless',
+      ]
+    volumes:
+      - temporal-data:/data
+    depends_on:
+      temporal-init: { condition: service_completed_successfully }
+    networks:
+      internal: { aliases: [agency-os-temporal] }
+    healthcheck:
+      test: ['CMD', 'temporal', 'operator', 'cluster', 'health']
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      # First start creates the SQLite schema; do not count that time as failures.
+      start_period: 60s
+
+  # One-shot: applies migrations as the schema owner, then exits.
+  migrate:
+    image: agency-os-api:${AGENCY_OS_VERSION:?}
+    command: ['node_modules/@agency-os/db/dist/cli/migrate-main.js']
+    environment:
+      NODE_ENV: development
+      DATABASE_MIGRATOR_URL: postgres://agency_owner:${POSTGRES_OWNER_PASSWORD}@agency-os-postgres:5432/agency_os
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [internal]
+    restart: 'no'
+
+  # One-shot: login roles for the app and the outbox relay (the roles they join are created
+  # by the migrations). Idempotent; also resets the passwords to the ones in .env.
+  db-roles:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      PGPASSWORD: ${POSTGRES_OWNER_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?}
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        psql -v ON_ERROR_STOP=1 -h agency-os-postgres -U agency_owner -d agency_os
+        -v app_pw="$$APP_DB_PASSWORD" -v relay_pw="$$RELAY_DB_PASSWORD" -f /roles.sql
+    volumes:
+      - ./roles.sql:/roles.sql:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [internal]
+    restart: 'no'
+
+  keycloak:
+    <<: *small
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    mem_limit: 1g
+    command: ['start']
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://agency-os-postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      # TLS ends at the shared Caddy; Keycloak trusts its X-Forwarded-* headers only.
+      KC_HTTP_ENABLED: 'true'
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: https://login.agency.how.co.th
+      # The admin console is served only on the loopback port below (SSH tunnel).
+      KC_HOSTNAME_ADMIN: http://localhost:18080
+      KC_HEALTH_ENABLED: 'true'
+      # Single node: no Infinispan/JGroups cluster port (7800) on the shared network.
+      KC_CACHE: local
+      KC_BOOTSTRAP_ADMIN_USERNAME: bootstrap-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD:?}
+      JAVA_OPTS_KC_HEAP: '-XX:MaxRAMPercentage=65'
+    ports:
+      - '127.0.0.1:18080:8080'
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks:
+      internal: { aliases: [agency-os-keycloak] }
+      edge: { aliases: [agency-os-keycloak] }
+
+  api:
+    <<: *small
+    image: agency-os-api:${AGENCY_OS_VERSION}
+    # Optional model keys; absent means search fails closed (CONFIG_INVALID).
+    env_file:
+      - path: ./models.env
+        required: false
+    mem_limit: 384m
+    environment:
+      NODE_ENV: development
+      SERVICE_VERSION: ${AGENCY_OS_VERSION}
+      LOG_LEVEL: info
+      PORT: '8080'
+      TRUST_PROXY: 'true'
+      DATABASE_URL: postgres://agency_app_login:${APP_DB_PASSWORD}@agency-os-postgres:5432/agency_os
+      VALKEY_URL: redis://:${VALKEY_PASSWORD}@agency-os-valkey:6379
+      OIDC_ISSUER: https://login.agency.how.co.th/realms/agency-os
+      OIDC_AUDIENCE: agency-os-api
+      # Internal URL: the API never leaves the server to fetch signing keys.
+      OIDC_JWKS_URL: http://agency-os-keycloak:8080/realms/agency-os/protocol/openid-connect/certs
+    depends_on:
+      db-roles: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+    networks:
+      internal: {}
+      edge: { aliases: [agency-os-api] }
+
+  worker:
+    <<: *small
+    image: agency-os-worker:${AGENCY_OS_VERSION}
+    # Optional model keys; absent means embedding and AI profile jobs fail closed.
+    env_file:
+      - path: ./models.env
+        required: false
+    mem_limit: 512m
+    environment:
+      NODE_ENV: development
+      SERVICE_VERSION: ${AGENCY_OS_VERSION}
+      LOG_LEVEL: info
+      DATABASE_URL: postgres://agency_app_login:${APP_DB_PASSWORD}@agency-os-postgres:5432/agency_os
+      DATABASE_RELAY_URL: postgres://agency_relay_login:${RELAY_DB_PASSWORD}@agency-os-postgres:5432/agency_os
+      TEMPORAL_ADDRESS: agency-os-temporal:7233
+      TEMPORAL_NAMESPACE: agency-os
+      TEMPORAL_TASK_QUEUE: agency-os
+    depends_on:
+      db-roles: { condition: service_completed_successfully }
+      temporal: { condition: service_healthy }
+    networks: [internal]
+
+  # Ops Console (ADR 0027): server-side sessions in Valkey, API calls over the internal network.
+  console:
+    <<: *small
+    image: agency-os-console:${AGENCY_OS_VERSION}
+    mem_limit: 384m
+    environment:
+      APP_URL: https://app.agency.how.co.th
+      # Public issuer: the console's server reaches it through the edge, like a browser does.
+      OIDC_ISSUER: https://login.agency.how.co.th/realms/agency-os
+      OIDC_CLIENT_ID: agency-os-console
+      OIDC_CLIENT_SECRET: ${CONSOLE_CLIENT_SECRET:?}
+      API_URL: http://agency-os-api:8080
+      VALKEY_URL: redis://console:${CONSOLE_VALKEY_PASSWORD}@agency-os-valkey:6379
+      LOGIN_STATE_KEY: ${CONSOLE_LOGIN_STATE_KEY:?}
+    depends_on:
+      api: { condition: service_started }
+      valkey: { condition: service_healthy }
+    networks:
+      internal: {}
+      edge: { aliases: [agency-os-console] }
+
+networks:
+  internal: {}
+  # The shared Caddy's network on this server; only `api`, `keycloak` and `console` join it.
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:-sentinel-staging_sentinel_net}
+
+volumes:
+  postgres-data:
+  temporal-data:

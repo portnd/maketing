@@ -3,7 +3,47 @@
 # offset (55432, 56379, …) so they never collide with other local Postgres/Redis instances;
 # override with AGENCY_OS_*_PORT if needed.
 # Credentials here are for local development only and are never used elsewhere.
+#
+#   pnpm dev:up        the dependencies only (Postgres, Valkey, Temporal, Keycloak)
+#   pnpm dev:app       the same plus API, worker and Ops Console in containers with hot reload
+#                      (profile `app`): http://localhost:53000, API http://localhost:58080
 name: agency-os
+
+# Docker dev stack (profile `app`): the source is bind-mounted for hot reload, and every
+# node_modules is a volume holding a Linux install, so the host's macOS node_modules is never
+# touched. infra/dev/app/deps.sh refuses to install if a workspace package has no volume here.
+x-dev-volumes: &dev-volumes
+  - .:/repo
+  - dev-pnpm-store:/pnpm/store
+  - dev-corepack:/root/.cache/node/corepack
+  - dev-console-next:/repo/apps/console/.next
+  - dev-nm-root:/repo/node_modules
+  - dev-nm-apps-api:/repo/apps/api/node_modules
+  - dev-nm-apps-console:/repo/apps/console/node_modules
+  - dev-nm-apps-demo:/repo/apps/demo/node_modules
+  - dev-nm-apps-worker:/repo/apps/worker/node_modules
+  - dev-nm-modules-approvals:/repo/modules/approvals/node_modules
+  - dev-nm-modules-brand-brain:/repo/modules/brand-brain/node_modules
+  - dev-nm-platform-agent-runtime:/repo/platform/agent-runtime/node_modules
+  - dev-nm-platform-audit:/repo/platform/audit/node_modules
+  - dev-nm-platform-config:/repo/platform/config/node_modules
+  - dev-nm-platform-cost-ledger:/repo/platform/cost-ledger/node_modules
+  - dev-nm-platform-db:/repo/platform/db/node_modules
+  - dev-nm-platform-evals:/repo/platform/evals/node_modules
+  - dev-nm-platform-kernel:/repo/platform/kernel/node_modules
+  - dev-nm-platform-observability:/repo/platform/observability/node_modules
+  - dev-nm-platform-outbox:/repo/platform/outbox/node_modules
+  - dev-nm-platform-testing:/repo/platform/testing/node_modules
+
+x-dev-app: &dev-app # Built once, by app-deps; the other services only use the image.
+  image: agency-os-dev:local
+  pull_policy: never
+  profiles: [app]
+  volumes: *dev-volumes
+  # Model keys for the dev stack only (optional): ANTHROPIC_API_KEY, VOYAGE_API_KEY.
+  env_file:
+    - path: .env.dev
+      required: false
 
 services:
   postgres:
@@ -45,5 +85,164 @@ services:
       timeout: 5s
       retries: 40
 
+  # Identity provider for the console (ADR 0026/0027). In-memory database; the realm, its console
+  # client and a test user are imported at every start from infra/dev/keycloak/.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    command: ['start-dev', '--import-realm']
+    # No fixed hostname (development mode): the issuer follows the URL a client used. Tests and
+    # tools on the host use http://localhost:58180; the containers of profile `app` and the
+    # browser use http://keycloak.localhost:58180 (browsers resolve *.localhost to 127.0.0.1).
+    # Keycloak listens on the same port inside, so both names work everywhere they resolve.
+    environment:
+      KC_HTTP_PORT: '58180'
+      KC_HEALTH_ENABLED: 'true'
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-local-only
+    ports:
+      - '127.0.0.1:58180:58180'
+    networks:
+      default:
+        aliases: [keycloak.localhost]
+    volumes:
+      - ./infra/dev/keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3",
+        ]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  # ---- Profile `app`: the application itself, with hot reload -------------------------------
+
+  app-deps:
+    <<: *dev-app
+    build: { context: ., target: dev }
+    pull_policy: build
+    command: ['sh', 'infra/dev/app/deps.sh']
+    restart: 'no'
+
+  app-migrate:
+    <<: *dev-app
+    command: ['pnpm', 'db:migrate']
+    environment:
+      NODE_ENV: development
+      DATABASE_MIGRATOR_URL: postgres://agency_owner:agency_owner_local_only@postgres:5432/agency_os
+    depends_on:
+      app-deps: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    restart: 'no'
+
+  app-db-roles:
+    image: pgvector/pgvector:0.8.1-pg17
+    profiles: [app]
+    environment:
+      PGPASSWORD: agency_owner_local_only
+    command:
+      [
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-h',
+        'postgres',
+        '-U',
+        'agency_owner',
+        '-d',
+        'agency_os',
+        '-f',
+        '/roles.sql',
+      ]
+    volumes:
+      - ./infra/dev/app/roles.sql:/roles.sql:ro
+    depends_on:
+      app-migrate: { condition: service_completed_successfully }
+    restart: 'no'
+
+  api:
+    <<: *dev-app
+    command: ['pnpm', '--filter', '@agency-os/api', 'dev']
+    environment:
+      NODE_ENV: development
+      PORT: '8080'
+      LOG_LEVEL: info
+      DATABASE_URL: postgres://agency_app_dev:agency_app_dev_local_only@postgres:5432/agency_os
+      VALKEY_URL: redis://valkey:6379
+      OIDC_ISSUER: http://keycloak.localhost:58180/realms/agency-os
+      OIDC_AUDIENCE: agency-os-api
+      OIDC_JWKS_URL: http://keycloak.localhost:58180/realms/agency-os/protocol/openid-connect/certs
+    ports:
+      - '127.0.0.1:${AGENCY_OS_API_PORT:-58080}:8080'
+    depends_on:
+      app-db-roles: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+
+  worker:
+    <<: *dev-app
+    command: ['pnpm', '--filter', '@agency-os/worker', 'dev']
+    environment:
+      NODE_ENV: development
+      LOG_LEVEL: info
+      DATABASE_URL: postgres://agency_app_dev:agency_app_dev_local_only@postgres:5432/agency_os
+      DATABASE_RELAY_URL: postgres://agency_relay_dev:agency_relay_dev_local_only@postgres:5432/agency_os
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_NAMESPACE: agency-os
+    depends_on:
+      app-db-roles: { condition: service_completed_successfully }
+      temporal: { condition: service_healthy }
+
+  console:
+    <<: *dev-app
+    command:
+      [
+        'pnpm',
+        '--filter',
+        '@agency-os/console',
+        'exec',
+        'next',
+        'dev',
+        '--hostname',
+        '0.0.0.0',
+        '--port',
+        '53000',
+      ]
+    environment:
+      APP_URL: http://localhost:53000
+      OIDC_ISSUER: http://keycloak.localhost:58180/realms/agency-os
+      OIDC_CLIENT_ID: agency-os-console
+      OIDC_CLIENT_SECRET: console-dev-secret-local-only
+      API_URL: http://api:8080
+      VALKEY_URL: redis://valkey:6379
+      # 32 fixed bytes, base64url: local development only.
+      LOGIN_STATE_KEY: KioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKio
+    ports:
+      - '127.0.0.1:53000:53000'
+    depends_on:
+      app-deps: { condition: service_completed_successfully }
+      api: { condition: service_started }
+
 volumes:
   postgres-data:
+  dev-pnpm-store:
+  dev-corepack:
+  dev-console-next:
+  dev-nm-root:
+  dev-nm-apps-api:
+  dev-nm-apps-console:
+  dev-nm-apps-demo:
+  dev-nm-apps-worker:
+  dev-nm-modules-approvals:
+  dev-nm-modules-brand-brain:
+  dev-nm-platform-agent-runtime:
+  dev-nm-platform-audit:
+  dev-nm-platform-config:
+  dev-nm-platform-cost-ledger:
+  dev-nm-platform-db:
+  dev-nm-platform-evals:
+  dev-nm-platform-kernel:
+  dev-nm-platform-observability:
+  dev-nm-platform-outbox:
+  dev-nm-platform-testing:
