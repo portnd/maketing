@@ -38,8 +38,13 @@ export function useActionForm<S extends { readonly status: string } = FormState>
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
-    // Include the clicked button's name and value (e.g. approve or reject).
-    const form = new FormData(event.currentTarget, event.nativeEvent.submitter);
+    const form = new FormData(event.currentTarget);
+    // Include the clicked button's name and value (e.g. approve or reject), as a native submit
+    // would.
+    const { submitter } = event.nativeEvent;
+    if (submitter instanceof HTMLButtonElement && submitter.name !== '') {
+      form.append(submitter.name, submitter.value);
+    }
     startTransition(() => {
       dispatch(form);
     });
