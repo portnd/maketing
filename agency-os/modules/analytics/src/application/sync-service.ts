@@ -32,6 +32,8 @@ export interface SyncServiceDeps {
   readonly syncIntervalMs: number;
   /** More pages than this for one window means something is wrong (default 40). */
   readonly maxPagesPerWindow?: number;
+  /** Rows per request (defaults: the providers' maximums, 25,000 and 100,000). */
+  readonly pageSizes?: { readonly searchConsole?: number; readonly ga4?: number };
 }
 
 export interface WindowResult {
@@ -97,6 +99,8 @@ function describe(error: AppError): string {
  */
 export function createSyncService(deps: SyncServiceDeps): SyncService {
   const maxPages = deps.maxPagesPerWindow ?? DEFAULT_MAX_PAGES;
+  const searchConsolePageSize = deps.pageSizes?.searchConsole ?? SEARCH_CONSOLE_ROW_LIMIT;
+  const ga4PageSize = deps.pageSizes?.ga4 ?? GA4_PAGE_SIZE;
 
   async function searchConsoleFacts(
     source: SearchConsoleSource,
@@ -108,8 +112,8 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       const rows = await source.query({
         property: connection.externalAccount,
         window,
-        startRow: page * SEARCH_CONSOLE_ROW_LIMIT,
-        rowLimit: SEARCH_CONSOLE_ROW_LIMIT,
+        startRow: page * searchConsolePageSize,
+        rowLimit: searchConsolePageSize,
       });
       if (!rows.ok) return rows;
       const parsed = parseSearchConsoleRows(rows.value);
@@ -123,7 +127,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
         );
       }
       facts.push(...parsed.facts);
-      if (rows.value.length < SEARCH_CONSOLE_ROW_LIMIT) return ok(facts);
+      if (rows.value.length < searchConsolePageSize) return ok(facts);
     }
     return err(tooManyPages(maxPages));
   }
@@ -138,14 +142,14 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       const body = await source.runReport({
         property: connection.externalAccount,
         window,
-        offset: page * GA4_PAGE_SIZE,
-        limit: GA4_PAGE_SIZE,
+        offset: page * ga4PageSize,
+        limit: ga4PageSize,
       });
       if (!body.ok) return body;
       const parsed = parseGa4Report(body.value);
       if (!parsed.ok) return err(contractBreak('GA4', parsed.reason));
       facts.push(...parsed.page.facts);
-      if (parsed.page.pageRows < GA4_PAGE_SIZE || facts.length >= parsed.page.rowCount) {
+      if (parsed.page.pageRows < ga4PageSize || facts.length >= parsed.page.rowCount) {
         return ok(facts);
       }
     }
