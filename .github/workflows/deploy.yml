@@ -1,0 +1,146 @@
+# Continuous deployment to stage 0 (the shared DigitalOcean server; ADR 0026, ADR 0027).
+#
+# Release by moving the `production` branch to a commit that is already on main:
+#   git push origin main:production
+# Every quality gate runs again on that exact commit, then the images are built, scanned, pushed
+# to GitHub Container Registry and deployed over SSH. The server side
+# (agency-os/infra/internal/ci-deploy.sh) checks health and rolls back by itself.
+name: deploy
+
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never two deploys at once, and never cancel one halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/portnd/maketing
+
+jobs:
+  ci:
+    name: Quality gates
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    secrets: inherit
+
+  release:
+    name: Build, scan and publish images
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        working-directory: agency-os
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build images
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          for target in api worker console; do
+            docker build --target "$target" \
+              --label "org.opencontainers.image.revision=$SHA" \
+              --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+              -t "$REGISTRY/agency-os-$target:$SHA" .
+          done
+      - name: API image vulnerabilities and secrets (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/agency-os-api:${{ github.sha }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Worker image vulnerabilities and secrets (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/agency-os-worker:${{ github.sha }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Console image vulnerabilities and secrets (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/agency-os-console:${{ github.sha }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Push images
+        env:
+          SHA: ${{ github.sha }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for target in api worker console; do
+            docker push "$REGISTRY/agency-os-$target:$SHA"
+          done
+          docker logout ghcr.io
+
+  deploy:
+    name: Deploy to stage 0
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Secrets live in this environment, which only the production branch may use.
+    environment:
+      name: production
+      url: https://app.agency.how.co.th
+    permissions:
+      contents: read
+      # The server pulls with this job's short-lived token; nothing long-lived is stored there.
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Deploy over SSH (the key can only run the deploy script)
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          umask 077
+          ssh_dir="$RUNNER_TEMP/ssh"
+          mkdir -p "$ssh_dir"
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          {
+            printf '%s %s\n' "$GITHUB_ACTOR" "$TOKEN"
+            tar -czf - -C agency-os/infra/internal \
+              --exclude=.env --exclude=models.env --exclude=founder-initial-password .
+          } | ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+                -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+                "$DEPLOY_USER@$DEPLOY_HOST" "deploy $SHA"
+          rm -rf "$ssh_dir"
+      - name: Smoke test from the internet
+        run: |
+          check() {
+            for _ in $(seq 1 12); do
+              if curl -fsS -o /dev/null --max-time 10 "$1"; then echo "ok  $1"; return 0; fi
+              sleep 5
+            done
+            echo "FAILED  $1"; return 1
+          }
+          check https://api.agency.how.co.th/health/ready
+          check https://app.agency.how.co.th/auth/signed-out
+          check https://login.agency.how.co.th/realms/agency-os/.well-known/openid-configuration

@@ -6,6 +6,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The deploy workflow runs every gate again on the exact commit it releases.
+  workflow_call:
 
 permissions:
   contents: read
@@ -107,6 +109,8 @@ jobs:
         run: docker build --target api -t agency-os-api:${{ github.sha }} .
       - name: Build worker image
         run: docker build --target worker -t agency-os-worker:${{ github.sha }} .
+      - name: Build console image
+        run: docker build --target console -t agency-os-console:${{ github.sha }} .
       - name: API image vulnerabilities and secrets (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -119,6 +123,14 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: agency-os-worker:${{ github.sha }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Console image vulnerabilities and secrets (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: agency-os-console:${{ github.sha }}
           scanners: vuln,secret
           severity: HIGH,CRITICAL
           exit-code: "1"

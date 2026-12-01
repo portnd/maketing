@@ -19,7 +19,7 @@ past its security support, and there is no off-server backup yet. **Use fictiona
 non-personal data only** until every item below is done and recorded in ADR 0026:
 
 - [ ] DigitalOcean account 2FA on
-- [ ] DigitalOcean Cloud Firewall: only 22, 80 and 443 reach the server
+- [x] DigitalOcean Cloud Firewall: only 22, 80 and 443 reach the server (`shared-server-web-and-ssh-only`, 2026-12-01; outbound unrestricted)
 - [ ] SSH: keys only, no password login, no root login
 - [ ] OS upgraded to a supported Debian release
 - [ ] Nightly encrypted `pg_dump` copied off the server, restore tested
@@ -44,7 +44,43 @@ src/      the agency-os source the images are built from (rsync, no secrets)
 deploy/   this folder: compose.yaml, roles.sql, postgres-init/, .env (mode 600)
 ```
 
-## First deploy
+## Releasing (CI/CD)
+
+Releases are continuous: move the `production` branch to a commit that is already on `main`.
+
+```sh
+git push origin main:production
+```
+
+The `deploy` workflow (`.github/workflows/deploy.yml`) then:
+
+1. runs every CI gate again on that exact commit (`ci.yml` as a reusable workflow, LLM evals
+   included);
+2. builds the api, worker and console images, scans each with Trivy and pushes them to
+   `ghcr.io/portnd/maketing/agency-os-*:<commit>`;
+3. deploys over SSH with the key in the `production` environment. On the server that key can only
+   run `~/agency-os/bin/ci-deploy` (`ci-deploy.sh`): it pulls the images with the job's
+   short-lived token, updates the deploy files (never `.env` or `models.env`), runs
+   `docker compose up` and `keycloak-setup.sh`, checks the API and console, and **rolls back by
+   itself** to the previous version if they are unhealthy;
+4. checks the public URLs.
+
+Each deploy is appended to `~/agency-os/deploys.log`. To roll back by hand, push an older commit
+to `production` (`git push origin <commit>:production --force-with-lease`).
+
+One-time setup (done 2026-12-01):
+
+- the gatekeeper is installed with `install -m 755 ci-deploy.sh ~/agency-os/bin/ci-deploy`, by
+  hand, so a commit cannot rewrite it;
+- the `production` environment holds the variables `DEPLOY_HOST`, `DEPLOY_USER` and
+  `DEPLOY_KNOWN_HOSTS` (the server's ed25519 host key, checked against the server itself);
+- the secret `DEPLOY_SSH_KEY` is created by the founder with `sh infra/internal/setup-deploy-key.sh`.
+  Run the same script to rotate the key.
+
+Changes to `Caddyfile.snippet` are not applied automatically: the shared Caddy belongs to another
+project. The deploy prints a warning when the snippet differs from what Caddy runs.
+
+## First deploy (by hand, before CI/CD)
 
 ```sh
 # from agency-os/ on a developer machine
