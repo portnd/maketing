@@ -17,6 +17,18 @@ export {
   type SearchQuery,
 } from './application/brand-brain-service.js';
 export {
+  ANSWER_INSTRUCTIONS,
+  ANSWER_PURPOSE,
+  ANSWER_SOURCES,
+  brandAnswerSchema,
+  createBrandAnswerer,
+  MAX_QUESTION_CHARS,
+  type BrandAnswer,
+  type BrandAnswerer,
+  type BrandAnswerRequest,
+  type BrandSearch,
+} from './application/brand-answerer.js';
+export {
   CLAIM_CATEGORIES,
   CLAIMS_CHECK_INSTRUCTIONS,
   CLAIMS_CHECK_PURPOSE,
@@ -30,6 +42,17 @@ export {
   type ClaimsCheckResult,
   type ClaimViolation,
 } from './application/claims-checker.js';
+export {
+  createProfileExtractor,
+  MAX_EXTRACT_CHARS,
+  MAX_EXTRACT_DOCUMENTS,
+  PROFILE_EXTRACT_INSTRUCTIONS,
+  PROFILE_EXTRACT_PURPOSE,
+  type ProfileExtractor,
+  type ProfileExtractRequest,
+  type ProfileExtractResult,
+  type SourceDocument,
+} from './application/profile-extractor.js';
 export type {
   Actor,
   BrandBrainEffects,

@@ -27,7 +27,8 @@
     "openapi:check": "pnpm --filter @agency-os/api openapi:check",
     "test:mutation": "turbo run test:mutation --concurrency=1",
     "db:dev-relay-role": "docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U agency_owner -d agency_os -c \"DO \\$\\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'agency_relay_dev') THEN CREATE ROLE agency_relay_dev LOGIN NOBYPASSRLS PASSWORD 'agency_relay_dev_local_only' IN ROLE agency_outbox_relay; END IF; END \\$\\$;\"",
-    "evals": "pnpm --filter @agency-os/brand-brain eval"
+    "evals": "pnpm --filter @agency-os/brand-brain eval",
+    "demo": "pnpm --filter @agency-os/demo demo"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

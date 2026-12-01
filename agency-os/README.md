@@ -67,6 +67,19 @@ against the real model and fails when a suite misses its threshold. It needs `AN
 and costs money: `EVAL_MAX_USD` caps each run (default 2). Reports go to `reports/evals/`. Dataset
 integrity is checked in the normal test run without calling any model.
 
+`pnpm demo` runs Brand Brain end to end on a fictional brand (`apps/demo/src/mock-brand.ts`) in a
+throwaway PostgreSQL container and writes `reports/demo/brand-brain-demo.html`: ingestion,
+retrieval, the AI-drafted and human-approved brand profile, grounded answers to customer
+questions, claims checks, cost ledger and audit trail. Keys are read from the environment or
+`.env.local` (git-ignored). Without `ANTHROPIC_API_KEY` the Claude steps are reported as skipped;
+without `VOYAGE_API_KEY`, or with `DEMO_EMBEDDINGS=local`, embeddings use the offline
+`local-hash-v1` model. `DEMO_MAX_USD` (default 3) is the demo tenant's hard budget. A full run
+with Claude costs about USD 0.22. A Voyage account without a payment method is limited to 3
+requests a minute, which the demo exceeds.
+
+Every agent call also passes a repetition check: output that matches its schema but loops on a
+phrase (8 or more back-to-back repeats) is rejected as a retryable `MODEL_OUTPUT_INVALID`.
+
 Brand Brain embeddings need `VOYAGE_API_KEY` in the worker's environment (ADR 0023). Without it,
 the worker starts but marks new documents failed with reason `CONFIG_INVALID`.
 

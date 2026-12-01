@@ -223,6 +223,12 @@ describe('mapVoyageStatus', () => {
     expect(error.details).toMatchObject({ dependency: 'voyage', status });
   });
 
+  it('tells a rate limit apart from an outage', () => {
+    expect(mapVoyageStatus(429).message).toBe('Embedding provider rate limit reached');
+    expect(mapVoyageStatus(500).message).toBe('Embedding provider unavailable');
+    expect(mapVoyageStatus(500).details?.['retryable']).toBe(true);
+  });
+
   it('marks only transient statuses as retryable', () => {
     expect(mapVoyageStatus(429).details?.['retryable']).toBe(true);
     expect(mapVoyageStatus(400).details?.['retryable']).toBeUndefined();

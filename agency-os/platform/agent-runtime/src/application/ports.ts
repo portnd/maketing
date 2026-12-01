@@ -53,7 +53,7 @@ export interface EmbeddingGateway {
 }
 
 export interface SpendRecord {
-  readonly provider: 'anthropic' | 'voyage';
+  readonly provider: 'anthropic' | 'voyage' | 'local';
   /** What the spend is attributed to in the cost ledger. */
   readonly referenceType: 'agent_call' | 'embedding_call';
   readonly model: string;

@@ -95,3 +95,12 @@ model, so this is a second model provider. Facts below come from docs.voyageai.c
 - The retrieval eval (recall@5 on the golden set) falls below its threshold with `voyage-4`.
 - Voyage changes pricing, retention terms or regional processing in a way that affects PDPA.
 - The PDPA cross-border review (R11) requires in-country processing.
+
+## Amendment — 2026-12-01: offline `local-hash-v1` for development and demos
+
+`agent-runtime` also has `local-hash-v1`: a deterministic feature-hashing embedder (Latin words
+plus character trigrams, 1024-d, unit length) with no provider and no cost. It exists so the
+demo (`pnpm demo`) and local development work without a Voyage key. Rows it produces carry
+`embedding_model = 'local-hash-v1'` and cost-ledger provider `local`, so they can never pass for
+real embeddings. Production wiring (`apps/worker`) never selects it: without `VOYAGE_API_KEY` the
+worker fails closed with `CONFIG_INVALID`, and production config requires the key.

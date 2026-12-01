@@ -16,6 +16,7 @@ import {
   promptTokens,
   type IterationUsage,
 } from '../domain/pricing.js';
+import { findRepetitionInOutput } from '../domain/output-quality.js';
 import {
   buildPrompt,
   DEFAULT_PROMPT_LIMITS,
@@ -195,10 +196,28 @@ export function createAgentRuntime(deps: AgentRuntimeDependencies): AgentRuntime
     });
   }
 
+  /** Well-formed output can still be degenerate (a phrase looping); nobody should see it. */
+  function rejectRepetition(callId: string, output: unknown): AppError | undefined {
+    const found = findRepetitionInOutput(output);
+    if (found === undefined) return undefined;
+    return new AppError('MODEL_OUTPUT_INVALID', 'The model output repeats itself', {
+      details: {
+        callId,
+        reason: 'degenerate_repetition',
+        path: found.path,
+        unitLength: found.unitLength,
+        repeats: found.repeats,
+      },
+    });
+  }
+
   return {
     async generateText(call) {
       const result = await run(call, undefined);
-      return result.ok ? ok({ ...result.value.meta, text: result.value.response.text }) : result;
+      if (!result.ok) return result;
+      const { text } = result.value.response;
+      const repetition = rejectRepetition(result.value.meta.callId, text);
+      return repetition === undefined ? ok({ ...result.value.meta, text }) : err(repetition);
     },
 
     async generateObject(call, schema) {
@@ -217,6 +236,8 @@ export function createAgentRuntime(deps: AgentRuntimeDependencies): AgentRuntime
           ),
         );
       }
+      const repetition = rejectRepetition(result.value.meta.callId, validated.data);
+      if (repetition !== undefined) return err(repetition);
       return ok({ ...result.value.meta, value: validated.data });
     },
   };

@@ -20,8 +20,18 @@ describe('EMBEDDING_MODELS', () => {
     });
   });
 
+  it('describes the offline local model as free and provider-less', () => {
+    expect(EMBEDDING_MODELS['local-hash-v1']).toMatchObject({
+      provider: 'local',
+      dimensions: 1024,
+      microsPerMillionTokens: 0n,
+    });
+    expect(embeddingCostMicros('local-hash-v1', 1_000_000)).toBe(0n);
+  });
+
   it('recognises only known model ids', () => {
     expect(isEmbeddingModelId('voyage-4')).toBe(true);
+    expect(isEmbeddingModelId('local-hash-v1')).toBe(true);
     expect(isEmbeddingModelId('voyage-4-large')).toBe(false);
     expect(isEmbeddingModelId('')).toBe(false);
   });

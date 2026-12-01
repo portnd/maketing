@@ -309,6 +309,34 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
+  apps/demo:
+    dependencies:
+      '@agency-os/agent-runtime':
+        specifier: workspace:*
+        version: link:../../platform/agent-runtime
+      '@agency-os/brand-brain':
+        specifier: workspace:*
+        version: link:../../modules/brand-brain
+      '@agency-os/config':
+        specifier: workspace:*
+        version: link:../../platform/config
+      '@agency-os/db':
+        specifier: workspace:*
+        version: link:../../platform/db
+      '@agency-os/kernel':
+        specifier: workspace:*
+        version: link:../../platform/kernel
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@agency-os/testing':
+        specifier: workspace:*
+        version: link:../../platform/testing
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+
   apps/worker:
     dependencies:
       '@agency-os/agent-runtime':

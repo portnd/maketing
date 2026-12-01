@@ -1,0 +1,144 @@
+import type { AgentRuntime, ModelTier, UntrustedDocument } from '@agency-os/agent-runtime';
+import { AppError, err, ok, type Result, type TenantId } from '@agency-os/kernel';
+import { z } from 'zod';
+import type { BrandProfile } from '../domain/brand-profile.js';
+import type { BrandId } from '../domain/document.js';
+import type { SearchHit } from './ports.js';
+
+/**
+ * "Ask Brand Brain": answers a customer's question in the brand's voice using only retrieved
+ * brand content, cites the sources it used, and hands off to a human when the sources do not
+ * answer the question (Conversation Engine DoD: invented information = 0, handoff 100%).
+ */
+
+export const ANSWER_PURPOSE = 'brand_brain.answer';
+export const MAX_QUESTION_CHARS = 1_000;
+export const ANSWER_SOURCES = 5;
+
+export const brandAnswerSchema = z.object({
+  answer: z.string().min(1).max(2_000),
+  /** 1-based numbers of the source documents the answer relies on. */
+  sourceNumbers: z.array(z.int().min(1).max(ANSWER_SOURCES)).max(ANSWER_SOURCES),
+  needsHuman: z.boolean(),
+  handoffReason: z.string().max(300).nullable(),
+});
+
+export const ANSWER_INSTRUCTIONS = `You answer customers on behalf of a brand, in the brand's voice as described in the brand_profile document, and in the language the customer wrote in.
+Rules:
+- Use only facts from the source documents (source_1, source_2, ...). Never invent prices, dates, availability, places, offers or promises.
+- Never make medical or health claims, never guarantee results, and never contradict the guardrails in the brand_profile document.
+- List in sourceNumbers the numbers of every source you used.
+- If the sources do not answer the question, or the customer asks for something only staff can do (booking a specific date, discounts, complaints, health advice), set needsHuman to true with a short handoffReason, and write a polite answer saying a team member will follow up. Otherwise set needsHuman to false and handoffReason to null.
+- Keep the answer short enough for a chat message.`;
+
+const ANSWER_TASK = 'Answer the question in the customer_question document.';
+
+export interface BrandAnswerRequest {
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+  /** Untrusted: the customer's own words. */
+  readonly question: string;
+  /** The brand's approved profile; omitted when none is approved yet. */
+  readonly profile?: BrandProfile;
+}
+
+export interface BrandAnswer {
+  readonly answer: string;
+  readonly needsHuman: boolean;
+  readonly handoffReason: string | null;
+  readonly citations: readonly SearchHit[];
+  /** What retrieval returned, for transparency in review tools. */
+  readonly retrieved: readonly SearchHit[];
+  /** Absent when no model call was needed (nothing relevant was retrieved). */
+  readonly call?: { readonly callId: string; readonly model: string; readonly costMicros: bigint };
+}
+
+export interface BrandAnswerer {
+  answer(request: BrandAnswerRequest): Promise<Result<BrandAnswer, AppError>>;
+}
+
+export type BrandSearch = (query: {
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+  readonly query: string;
+  readonly limit: number;
+}) => Promise<Result<readonly SearchHit[], AppError>>;
+
+const NO_SOURCES_ANSWER = 'ขอบคุณสำหรับคำถามค่ะ ทีมงานจะติดต่อกลับเพื่อให้ข้อมูลที่ถูกต้องโดยเร็วที่สุด';
+
+export function createBrandAnswerer(deps: {
+  readonly runtime: AgentRuntime;
+  readonly search: BrandSearch;
+  readonly tier?: ModelTier;
+}): BrandAnswerer {
+  return {
+    async answer(request) {
+      const question = request.question.trim();
+      if (question.length === 0 || question.length > MAX_QUESTION_CHARS) {
+        return err(
+          new AppError(
+            'VALIDATION_FAILED',
+            `Invalid question: must be 1–${String(MAX_QUESTION_CHARS)} characters`,
+            { details: { field: 'question' } },
+          ),
+        );
+      }
+      const retrieved = await deps.search({
+        tenantId: request.tenantId,
+        brandId: request.brandId,
+        query: question,
+        limit: ANSWER_SOURCES,
+      });
+      if (!retrieved.ok) return retrieved;
+      const hits = retrieved.value;
+      if (hits.length === 0) {
+        // Nothing to ground an answer in: hand off without spending on a model call.
+        return ok({
+          answer: NO_SOURCES_ANSWER,
+          needsHuman: true,
+          handoffReason: 'no_relevant_brand_content',
+          citations: [],
+          retrieved: [],
+        });
+      }
+
+      const untrusted: UntrustedDocument[] = [
+        { source: 'customer_question', content: question },
+        ...(request.profile
+          ? [{ source: 'brand_profile', content: JSON.stringify(request.profile) }]
+          : []),
+        ...hits.map((hit, index) => ({
+          source: `source_${String(index + 1)}`,
+          content: `${hit.documentTitle}\n\n${hit.content}`,
+        })),
+      ];
+      const result = await deps.runtime.generateObject(
+        {
+          tenantId: request.tenantId,
+          purpose: ANSWER_PURPOSE,
+          tier: deps.tier ?? 'standard',
+          prompt: { instructions: ANSWER_INSTRUCTIONS, task: ANSWER_TASK, untrusted },
+          maxTokens: 2_000,
+        },
+        brandAnswerSchema,
+      );
+      if (!result.ok) return result;
+      const output = result.value.value;
+      const citations = [...new Set(output.sourceNumbers)]
+        .map((number) => hits[number - 1])
+        .filter((hit): hit is SearchHit => hit !== undefined);
+      return ok({
+        answer: output.answer,
+        needsHuman: output.needsHuman,
+        handoffReason: output.needsHuman ? (output.handoffReason ?? 'unspecified') : null,
+        citations,
+        retrieved: hits,
+        call: {
+          callId: result.value.callId,
+          model: result.value.model,
+          costMicros: result.value.costMicros,
+        },
+      });
+    },
+  };
+}

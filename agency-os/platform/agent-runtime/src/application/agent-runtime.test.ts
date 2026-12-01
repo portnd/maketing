@@ -256,6 +256,18 @@ describe('createAgentRuntime', () => {
       });
       expect(spend.recorded).toHaveLength(1);
     });
+
+    it('returns MODEL_OUTPUT_INVALID when the text loops, without echoing the text', async () => {
+      gateway.next = ok(response({ text: `สวัสดีค่ะ${'.ค่ะ'.repeat(12)}` }));
+      const result = await runtime().generateText(call());
+      expect(result.ok ? undefined : result.error).toMatchObject({
+        code: 'MODEL_OUTPUT_INVALID',
+        message: 'The model output repeats itself',
+        details: { reason: 'degenerate_repetition', path: '', unitLength: 4, repeats: 12 },
+      });
+      expect(JSON.stringify(result.ok ? {} : result.error.details)).not.toContain('ค่ะ');
+      expect(spend.recorded).toHaveLength(1);
+    });
   });
 
   describe('provider failures', () => {
@@ -296,6 +308,17 @@ describe('createAgentRuntime', () => {
         expect(spend.recorded).toHaveLength(1);
       },
     );
+
+    it('rejects schema-valid output whose text loops, naming the field', async () => {
+      gateway.next = ok(response({ parsed: { options: ['ok', `ค่ะ ${'ค่ะ '.repeat(9)}`] } }));
+      const result = await runtime().generateObject(call(), Captions);
+      expect(result.ok ? undefined : result.error).toMatchObject({
+        code: 'MODEL_OUTPUT_INVALID',
+        details: { reason: 'degenerate_repetition', path: 'options.1', unitLength: 4 },
+      });
+      expect(result.ok ? undefined : result.error.details?.['callId']).toEqual(expect.any(String));
+      expect(spend.recorded).toHaveLength(1);
+    });
 
     it('propagates failures before validation', async () => {
       spend.allowed = err(new AppError('BUDGET_EXCEEDED', 'blocked'));

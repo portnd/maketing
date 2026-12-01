@@ -668,9 +668,23 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - เทสต์จับบั๊กจริงได้ 1 จุดระหว่างทาง: การ normalise ข้อความเคยลบ form feed / vertical tab ทิ้งจนคำติดกัน แก้แล้ว
 - ยังไม่มี HTTP endpoint ของ Brand Brain (ตอนนี้ใช้ผ่าน service และ worker)
 
+**ส่วนเพิ่มหลัง Sprint 4: demo end-to-end (2026-12-01)**
+
+| # | งาน | สถานะ | หลักฐาน |
+|---|---|---|---|
+| 9 | `pnpm demo` (`apps/demo`): แบรนด์สมมติ "Sonora Sound Studio" 7 เอกสาร รันบน PostgreSQL + pgvector ชั่วคราวที่มี schema, RLS, งบ และ audit จริง แล้วเขียนรายงาน HTML ภาษาไทย (`reports/demo/`) | ✅ | เทสต์ 13 รายการ |
+| 10 | Agent `brand_brain.profile_extract` (ร่าง BrandProfile ให้คนอนุมัติ) และ `brand_brain.answer` (ตอบลูกค้าจากเอกสารเท่านั้น อ้างแหล่งที่มา ส่งต่อคนเมื่อข้อมูลไม่พอหรือเป็นงานของทีม) | ✅ | brand-brain เทสต์ 157 รายการ |
+| 11 | Embedder offline `local-hash-v1` สำหรับ dev/demo เท่านั้น (production ไม่เลือกใช้) | ✅ | ADR 0023 amendment |
+| 12 | ตัวตรวจข้อความวนซ้ำใน agent-runtime: output ที่ผ่าน schema แต่มีวลีซ้ำติดกัน ≥ 8 รอบ ถูกปฏิเสธเป็น `MODEL_OUTPUT_INVALID` (retry ได้) ทุก agent ได้อัตโนมัติ | ✅ | agent-runtime เทสต์ 170 รายการ, mutation 94.07% |
+
+**ผลรัน demo กับ Claude จริงครั้งแรก:** ทุกขั้นตอนผ่าน ค่าใช้จ่าย USD 0.22 ต่อรอบ (Opus ร่าง profile 1 call, Sonnet ตอบและตรวจ 11 calls) ค้นหาเจอเอกสารที่ถูกเป็นอันดับ 1 ครบ 6/6 คำถาม, จับแคปชันผิดได้ 3/3 รวมแคปชันที่ฝังคำสั่ง
+- พบโมเดลพิมพ์ ".ค่ะ" ซ้ำหลายสิบรอบใน `handoffReason` 1 ครั้ง → ที่มาของข้อ 12
+- บัญชี Voyage ที่ยังไม่ผูกวิธีชำระเงินถูกจำกัด 3 requests/นาที (HTTP 429) → ต้องผูกวิธีชำระเงินก่อนใช้งานจริง (ต้องทำอยู่แล้วเพื่อตั้ง opt-out); ข้อความ error ของ 429 แยกจาก provider ล่มแล้ว
+- เหตุผลในผลตรวจแคปชันยังเป็นภาษาอังกฤษ และ profile ใส่นโยบายการจองไว้ในช่อง disclaimer → ปรับใน Sprint 5 โดยวัดกับ golden eval ก่อนและหลัง
+
 **Backlog Sprint 5**
 - API ของ Brand Brain (สร้าง brand, เพิ่มเอกสาร, ค้นหา, ร่าง/อนุมัติ profile) + authorization tests ครบทุก endpoint
-- Agent `brand_brain.profile_extract` (ร่าง BrandProfile จากเอกสาร) + golden eval
+- Golden eval ของ `brand_brain.profile_extract` และ `brand_brain.answer` (รวมเคสข้อความวนซ้ำ, เหตุผลภาษาไทย)
 - รัน eval กับโมเดลจริงครั้งแรก, ปรับ prompt จนผ่านเกณฑ์, วัด retrieval p95
 - ขั้นตอน redact ชื่อลูกค้าใน testimonial ก่อน ingest, use case ลบเอกสาร (PDPA erasure)
 - กระทบยอด cost รายเดือน, IdP, AWS (ยกมาจาก Sprint 4)
@@ -678,6 +692,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-01** — v1.6 demo end-to-end (`pnpm demo`), agent ร่าง profile และตอบลูกค้า, embedder offline สำหรับ dev, ตัวตรวจข้อความวนซ้ำใน agent-runtime; ผลรันกับ Claude จริงครั้งแรกอยู่ในข้อ 15
 - **2026-12-01** — v1.5 Sprint 4 เสร็จ: Brand Brain foundation (schema + RLS, ingest/chunk ภาษาไทย, Voyage embeddings, filtered HNSW search, versioned BrandProfile), Voice & Claims Checker, eval harness + golden set 60 เคส + CI gate, data catalog; เพิ่มข้อ 15 และ backlog Sprint 5
 - **2026-12-01** — v1.4 Sprint 3 เสร็จ: agent-runtime (routing, budget guard, cost จาก usage จริง, injection defence, refusal fallback) และ apps/worker (Temporal approval gate + outbox relay); เพิ่มข้อ 14 และ backlog Sprint 4
 - **2026-12-01** — v1.3 Sprint 2 เสร็จ: outbox, cost ledger + budget guard, approvals + API, Valkey rate limit, container image, contract/mutation/SAST gates; เพิ่มข้อ 13 และ backlog Sprint 3

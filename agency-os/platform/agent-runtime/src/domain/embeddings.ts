@@ -4,7 +4,11 @@
  */
 export const EMBEDDING_PRICING_AS_OF = '2026-12-01';
 
-export const EMBEDDING_MODEL_IDS = ['voyage-4'] as const;
+/**
+ * `local-hash-v1` is a deterministic, offline embedder for local development and demos only
+ * (no provider, no cost, lower quality). Production wiring never selects it.
+ */
+export const EMBEDDING_MODEL_IDS = ['voyage-4', 'local-hash-v1'] as const;
 export type EmbeddingModelId = (typeof EMBEDDING_MODEL_IDS)[number];
 
 export const DEFAULT_EMBEDDING_MODEL: EmbeddingModelId = 'voyage-4';
@@ -12,7 +16,7 @@ export const DEFAULT_EMBEDDING_MODEL: EmbeddingModelId = 'voyage-4';
 export type EmbeddingInputType = 'document' | 'query';
 
 export interface EmbeddingModelSpec {
-  readonly provider: 'voyage';
+  readonly provider: 'voyage' | 'local';
   readonly dimensions: number;
   /** List price in micro-USD per million input tokens (free-token credits are ignored). */
   readonly microsPerMillionTokens: bigint;
@@ -27,6 +31,13 @@ export const EMBEDDING_MODELS: Readonly<Record<EmbeddingModelId, EmbeddingModelS
     microsPerMillionTokens: 60_000n,
     maxInputsPerRequest: 1_000,
     maxTokensPerRequest: 320_000,
+  },
+  'local-hash-v1': {
+    provider: 'local',
+    dimensions: 1024,
+    microsPerMillionTokens: 0n,
+    maxInputsPerRequest: 1_000,
+    maxTokensPerRequest: 1_000_000,
   },
 };
 

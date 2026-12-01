@@ -80,6 +80,10 @@ export {
   REFUSAL_FALLBACK_BETA,
 } from './infrastructure/anthropic-gateway.js';
 export { createLedgerSpendGuard } from './infrastructure/ledger-spend-guard.js';
+export {
+  createLocalHashEmbeddingGateway,
+  hashEmbedding,
+} from './infrastructure/local-hash-embedding-gateway.js';
 export { createUnconfiguredEmbeddingGateway } from './infrastructure/unconfigured-embedding-gateway.js';
 export {
   createVoyageGateway,

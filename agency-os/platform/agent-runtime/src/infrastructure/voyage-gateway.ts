@@ -45,7 +45,11 @@ export function mapVoyageStatus(status: number): AppError {
       details: { dependency: 'voyage', status },
     });
   }
-  if (status === 429 || status >= 500) {
+  if (status === 429) {
+    // Also what an account without a payment method gets beyond its reduced quota.
+    return unavailable('Embedding provider rate limit reached', { status, retryable: true });
+  }
+  if (status >= 500) {
     return unavailable('Embedding provider unavailable', { status, retryable: true });
   }
   return new AppError('INTERNAL', 'Embedding provider rejected the request', {
