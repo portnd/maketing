@@ -17,6 +17,8 @@ describe('mcp config', () => {
       PORT: 8090,
       HOST: '0.0.0.0',
       OIDC_AUDIENCE: 'agency-os-api',
+      TRUST_PROXY: false,
+      RATE_LIMIT_PER_MINUTE: 120,
     });
   });
 

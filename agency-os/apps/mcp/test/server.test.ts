@@ -237,4 +237,39 @@ describe('MCP server over HTTP', () => {
       status: 'ok',
     });
   });
+
+  it('rate-limits each client address before authentication, but never the health check', async () => {
+    const server = await buildMcpServer({
+      publicUrl: new URL('https://mcp.example.test'),
+      issuer: ISSUER,
+      verify: createTokenVerifier({ issuer: ISSUER, audience: AUDIENCE, keys: issuer.keys }),
+      api,
+      version: '0',
+      trustProxy: true,
+      rateLimit: { max: 2, timeWindowMs: 60_000 },
+    });
+    const post = (address: string) =>
+      server.inject({
+        method: 'POST',
+        url: '/mcp',
+        headers: { 'x-forwarded-for': address },
+        payload: {},
+      });
+    expect((await post('203.0.113.1')).statusCode).toBe(401);
+    expect((await post('203.0.113.1')).statusCode).toBe(401);
+    const limited = await post('203.0.113.1');
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json()).toMatchObject({ error: 'rate_limited' });
+    // Another client keeps its own budget.
+    expect((await post('203.0.113.2')).statusCode).toBe(401);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const ready = await server.inject({
+        method: 'GET',
+        url: '/health/ready',
+        headers: { 'x-forwarded-for': '203.0.113.1' },
+      });
+      expect(ready.statusCode).toBe(200);
+    }
+    await server.close();
+  });
 });
