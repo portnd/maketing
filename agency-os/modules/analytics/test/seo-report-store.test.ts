@@ -8,6 +8,7 @@ import type { BrandId, ConnectionRef } from '../src/domain/connection.js';
 import type { LocalDate } from '../src/domain/local-date.js';
 import type { SearchConsoleFact } from '../src/domain/search-console.js';
 import { createAnalyticsStore } from '../src/infrastructure/kysely-analytics-store.js';
+import { createMarketingDailyStore } from '../src/infrastructure/kysely-marketing-daily-store.js';
 import { createSeoReportStore } from '../src/infrastructure/kysely-seo-report-store.js';
 
 const { adminUrl, appUrl, relayUrl } = inject('postgres');
@@ -218,5 +219,69 @@ describe('SEO report store (PostgreSQL)', () => {
       ),
     );
     expect(await store.searchConsoleSyncedThrough(brand)).toBe('2026-11-14');
+  });
+});
+
+describe('marketing daily store (PostgreSQL)', () => {
+  let app: Database;
+  let scheduler: Database;
+
+  beforeAll(() => {
+    app = database(appUrl, 'marketing-daily-tests');
+    scheduler = database(relayUrl, 'marketing-daily-scheduler-tests');
+  });
+
+  afterAll(async () => {
+    await app.destroy();
+    await scheduler.destroy();
+  });
+
+  it('returns both sources per day for the brand and range only, oldest first', async () => {
+    const analytics = createAnalyticsStore({ app, scheduler, ids });
+    const brand = await newBrand();
+    const ref = await newConnection(brand);
+    const other = await newBrand();
+    const otherRef = await newConnection(other);
+    const window = (start: string, end: string) => ({
+      window: { start: d(start), end: d(end) },
+      workflowId: 'marketing-daily-test',
+      startedAt: new Date('2026-12-01T00:00:00Z'),
+      finishedAt: new Date('2026-12-01T00:00:01Z'),
+    });
+    await analytics.commitSearchConsoleWindow(ref, {
+      ...window('2026-11-01', '2026-11-07'),
+      facts: [
+        fact('2026-11-03', 'b', 50, 12, { clicks: 5 }),
+        fact('2026-11-02', 'a', 40, 3, { clicks: 4 }),
+        fact('2026-11-02', 'c', 10, 5, { clicks: 1 }),
+        fact('2026-11-09', 'outside', 10, 5, { clicks: 1 }),
+      ],
+    });
+    await analytics.commitSearchConsoleWindow(otherRef, {
+      ...window('2026-11-01', '2026-11-07'),
+      facts: [fact('2026-11-02', 'theirs', 999, 3, { clicks: 99 })],
+    });
+    const store = createMarketingDailyStore({ db: app });
+    const days = await store.marketingDaily(brand, { from: d('2026-11-01'), to: d('2026-11-07') });
+    expect(days).toEqual([
+      {
+        date: '2026-11-02',
+        searchClicks: 5,
+        searchImpressions: 50,
+        sessions: 0,
+        engagedSessions: 0,
+        keyEvents: 0,
+        revenueMinor: 0,
+        currency: null,
+      },
+      expect.objectContaining({ date: '2026-11-03', searchClicks: 5, searchImpressions: 50 }),
+    ]);
+    // Another tenant asking for this brand sees nothing.
+    expect(
+      await store.marketingDaily(
+        { tenantId: other.tenantId, brandId: brand.brandId },
+        { from: d('2026-11-01'), to: d('2026-11-07') },
+      ),
+    ).toEqual([]);
   });
 });

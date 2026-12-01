@@ -1,0 +1,90 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import type { AgencyApi } from './api.js';
+import { bearerChallenge, type VerifyResult } from './auth.js';
+import { registerTools } from './tools.js';
+
+export interface McpServerDependencies {
+  /** This server's public base URL, e.g. https://mcp.agency.how.co.th */
+  readonly publicUrl: URL;
+  /** The OAuth authorization server (the Keycloak realm's issuer). */
+  readonly issuer: string;
+  readonly verify: (authorization: string | undefined) => Promise<VerifyResult>;
+  readonly api: AgencyApi;
+  readonly version: string;
+  readonly logger?: FastifyBaseLogger;
+}
+
+export const MCP_PATH = '/mcp';
+const METADATA_PATH = '/.well-known/oauth-protected-resource';
+
+/**
+ * The MCP endpoint (ADR 0029): Streamable HTTP, stateless (a fresh protocol server per request,
+ * bound to the caller's token), behind OAuth 2.1 bearer authentication with RFC 9728 resource
+ * metadata so clients can find the authorization server.
+ */
+export async function buildMcpServer(deps: McpServerDependencies): Promise<FastifyInstance> {
+  const app = Fastify({
+    ...(deps.logger !== undefined && { loggerInstance: deps.logger }),
+    bodyLimit: 1_048_576,
+    connectionTimeout: 10_000,
+    keepAliveTimeout: 65_000,
+    requestTimeout: 60_000,
+    return503OnClosing: true,
+  });
+
+  const resource = new URL(MCP_PATH, deps.publicUrl).href;
+  const metadataUrl = new URL(`${METADATA_PATH}${MCP_PATH}`, deps.publicUrl).href;
+  const metadata = {
+    resource,
+    authorization_servers: [deps.issuer],
+    bearer_methods_supported: ['header'],
+    scopes_supported: ['openid'],
+    resource_name: 'Agency OS',
+  };
+
+  app.addHook('onSend', (_request, reply, payload, done) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('cache-control', 'no-store');
+    done(null, payload);
+  });
+
+  app.get('/health/ready', () => ({ status: 'ok' }));
+  // RFC 9728 §3: metadata for the resource at /mcp, and at the root for clients that ask there.
+  app.get(`${METADATA_PATH}${MCP_PATH}`, () => metadata);
+  app.get(METADATA_PATH, () => metadata);
+
+  app.post(MCP_PATH, async (request, reply) => {
+    const verified = await deps.verify(request.headers.authorization);
+    if (!verified.ok) {
+      return reply
+        .code(401)
+        .header('www-authenticate', bearerChallenge(metadataUrl, verified))
+        .send({ error: verified.error, error_description: verified.description });
+    }
+
+    const server = new McpServer({ name: 'agency-os', version: deps.version });
+    registerTools(server, deps.api, verified.caller.token);
+    // No sessionIdGenerator: stateless mode. JSON responses: every tool answers in one reply.
+    const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
+    reply.hijack();
+    reply.raw.on('close', () => {
+      void transport.close();
+      void server.close();
+    });
+    await server.connect(transport);
+    await transport.handleRequest(request.raw, reply.raw, request.body);
+    return reply;
+  });
+
+  // Stateless: no server-sent event stream to open and no session to end.
+  app.route({
+    method: ['GET', 'DELETE'],
+    url: MCP_PATH,
+    handler: (_request, reply) =>
+      reply.code(405).header('allow', 'POST').send({ error: 'method_not_allowed' }),
+  });
+
+  return app;
+}

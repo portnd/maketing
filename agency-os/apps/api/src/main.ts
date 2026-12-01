@@ -2,6 +2,8 @@
 import {
   createConnectionsService,
   createConnectionsStore,
+  createMarketingDailyService,
+  createMarketingDailyStore,
   createSeoReportsService,
   createSeoReportStore,
 } from '@agency-os/analytics';
@@ -97,6 +99,7 @@ const app = await buildApp({
       clock: systemClock,
     }),
     createSeoReportsService({ store: createSeoReportStore({ db }) }),
+    createMarketingDailyService({ store: createMarketingDailyStore({ db }) }),
   ),
   brandBrain: createBrandBrainAdapter(
     createBrandBrainService({

@@ -5,6 +5,8 @@
 import {
   createConnectionsService,
   createConnectionsStore,
+  createMarketingDailyService,
+  createMarketingDailyStore,
   createSeoReportsService,
   createSeoReportStore,
 } from '@agency-os/analytics';
@@ -137,6 +139,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           clock: { now: () => NOW },
         }),
         createSeoReportsService({ store: createSeoReportStore({ db }) }),
+        createMarketingDailyService({ store: createMarketingDailyStore({ db }) }),
       ),
       rateLimit: { max: 1_000, timeWindowMs: 60_000 },
       trustProxy: false,
@@ -699,6 +702,25 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           )
         ).statusCode,
       ).toBe(404);
+
+      const daily = await call(
+        owner.subject,
+        'GET',
+        `${ownerBase}/${brandId}/reports/marketing-daily?from=2026-11-01&to=2026-11-28`,
+      );
+      expect(daily.json()).toEqual({
+        items: [
+          {
+            date: '2026-11-20',
+            searchClicks: 51,
+            searchImpressions: 600,
+            sessions: 0,
+            engagedSessions: 0,
+            keyEvents: 0,
+            revenueMinor: 0,
+          },
+        ],
+      });
     });
   });
 });

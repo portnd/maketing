@@ -4,6 +4,7 @@
 #   --target worker   Temporal worker + outbox relay
 #   --target console  Ops Console (Next.js standalone server, ADR 0027)
 #   --target dev      Local development only (compose profile `app`): Node + pnpm, source mounted
+#   --target mcp      MCP server for AI clients (ADR 0029)
 #   --target api      HTTP API (default target). Also runs the migrator:
 #                     ["node_modules/@agency-os/db/dist/cli/migrate-main.js"]
 #
@@ -30,9 +31,10 @@ COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm \
     pnpm install --frozen-lockfile \
- && pnpm turbo run build --filter=@agency-os/api... --filter=@agency-os/worker... \
+ && pnpm turbo run build --filter=@agency-os/api... --filter=@agency-os/worker... --filter=@agency-os/mcp... \
  && pnpm deploy --legacy --filter=@agency-os/api --prod /out/api \
- && pnpm deploy --legacy --filter=@agency-os/worker --prod /out/worker
+ && pnpm deploy --legacy --filter=@agency-os/worker --prod /out/worker \
+ && pnpm deploy --legacy --filter=@agency-os/mcp --prod /out/mcp
 
 # Temporal's npm package ships its Rust sources (with their own Cargo.lock files) and native
 # binaries for every platform. Only the Linux binaries are loaded at runtime; dropping the rest
@@ -79,6 +81,11 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
 COPY --from=console-build --chown=65532:65532 /repo/apps/console/.next/standalone ./
 EXPOSE 3000
 CMD ["apps/console/server.js"]
+
+FROM runtime AS mcp
+COPY --from=build --chown=65532:65532 /out/mcp ./
+EXPOSE 8090
+CMD ["dist/main.js"]
 
 FROM runtime AS api
 COPY --from=build --chown=65532:65532 /out/api ./

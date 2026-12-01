@@ -247,6 +247,18 @@ export interface PageTwoReportDto {
   readonly items: readonly PageTwoKeywordDto[];
 }
 
+/** One day of a brand's Google Search and GA4 totals. */
+export interface MarketingDayDto {
+  readonly date: string;
+  readonly searchClicks: number;
+  readonly searchImpressions: number;
+  readonly sessions: number;
+  readonly engagedSessions: number;
+  readonly keyEvents: number;
+  readonly revenueMinor: number;
+  readonly currency?: string;
+}
+
 export interface AnalyticsPort {
   listConnections(
     scope: TenantAccessScope,
@@ -268,4 +280,9 @@ export interface AnalyticsPort {
     brandId: string,
     options: { readonly days: number; readonly minImpressions: number; readonly limit: number },
   ): Promise<Result<PageTwoReportDto, AppError>>;
+  marketingDaily(
+    scope: TenantAccessScope,
+    brandId: string,
+    range: { readonly from: string; readonly to: string },
+  ): Promise<Result<readonly MarketingDayDto[], AppError>>;
 }

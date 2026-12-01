@@ -3,6 +3,7 @@ import type {
   ConnectionId,
   ConnectionsService,
   ConnectionView,
+  MarketingDailyService,
   PageTwoReport,
   SeoReportsService,
 } from '@agency-os/analytics';
@@ -10,6 +11,7 @@ import { map, ok } from '@agency-os/kernel';
 import type {
   AnalyticsPort,
   ConnectionViewDto,
+  MarketingDayDto,
   PageTwoReportDto,
   TenantAccessScope,
 } from '../ports.js';
@@ -51,6 +53,7 @@ const actorOf = (scope: TenantAccessScope) => ({ type: 'user' as const, id: scop
 export function createAnalyticsAdapter(
   service: ConnectionsService,
   reports: SeoReportsService,
+  marketing: MarketingDailyService,
 ): AnalyticsPort {
   return {
     async listConnections(scope, brandId) {
@@ -87,6 +90,25 @@ export function createAnalyticsAdapter(
         ...options,
       });
       return map(result, toPageTwoReportDto);
+    },
+    async marketingDaily(scope, brandId, range) {
+      const result = await marketing.marketingDaily({
+        tenantId: scope.tenantId,
+        brandId: brandId as BrandId,
+        ...range,
+      });
+      return map(result, (days) =>
+        days.map((day): MarketingDayDto => ({
+          date: day.date,
+          searchClicks: day.searchClicks,
+          searchImpressions: day.searchImpressions,
+          sessions: day.sessions,
+          engagedSessions: day.engagedSessions,
+          keyEvents: day.keyEvents,
+          revenueMinor: day.revenueMinor,
+          ...(day.currency !== null && { currency: day.currency }),
+        })),
+      );
     },
   };
 }

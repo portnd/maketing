@@ -107,3 +107,11 @@ export {
   type AnalystRequest,
   type MarketingAnalyst,
 } from './application/marketing-analyst.js';
+export {
+  createMarketingDailyService,
+  MAX_MARKETING_DAYS,
+  type MarketingDailyService,
+  type MarketingDailyStore,
+  type MarketingDay,
+} from './application/marketing-daily.js';
+export { createMarketingDailyStore } from './infrastructure/kysely-marketing-daily-store.js';

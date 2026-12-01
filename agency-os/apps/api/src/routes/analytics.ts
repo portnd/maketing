@@ -157,5 +157,44 @@ export const analyticsRoutes: FastifyPluginCallbackZod<{ analytics: AnalyticsPor
     },
   );
 
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/reports/marketing-daily',
+    {
+      config: { access: access.tenant('analytics.read') },
+      schema: {
+        summary: 'Google Search and GA4 totals per day for a brand (at most 366 days)',
+        description:
+          'Only days with data are listed. `revenueMinor` is in the minor unit of `currency` ' +
+          '(satang, cents); `currency` is absent on days with Search Console data only.',
+        tags: ['analytics'],
+        params: brandParams,
+        querystring: z.strictObject({ from: isoDate, to: isoDate }),
+        response: {
+          200: z.object({
+            items: z.array(
+              z.object({
+                date: isoDate,
+                searchClicks: z.number().int().nonnegative(),
+                searchImpressions: z.number().int().nonnegative(),
+                sessions: z.number().int().nonnegative(),
+                engagedSessions: z.number().int().nonnegative(),
+                keyEvents: z.number().int().nonnegative(),
+                revenueMinor: z.number().int(),
+                currency: z.string().length(3).optional(),
+              }),
+            ),
+          }),
+        },
+      },
+    },
+    async (request) => {
+      const scope = requireTenantScope(request.principal);
+      const items = unwrap(
+        await analytics.marketingDaily(scope, request.params.brandId, request.query),
+      );
+      return { items: [...items] };
+    },
+  );
+
   done();
 };
