@@ -478,7 +478,10 @@ export type paths = {
       };
     };
     put?: never;
-    /** Connect a Search Console or GA4 property; its backfill starts on the next hourly sync */
+    /**
+     * Connect a Search Console or GA4 property or a Meta ad account; its backfill starts on the next hourly sync
+     * @description Meta Ads needs `accessToken`, a System User token with ads_read. It is sealed into the vault in the same transaction and is never returned. Google sources take no token: they read as the agency service account.
+     */
     post: {
       parameters: {
         query?: never;
@@ -492,9 +495,10 @@ export type paths = {
       requestBody: {
         content: {
           'application/json': {
+            accessToken?: string;
             externalAccount: string;
             /** @enum {string} */
-            provider: 'search_console' | 'ga4';
+            provider: 'search_console' | 'ga4' | 'meta_ads';
           };
         };
       };

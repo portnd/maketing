@@ -138,6 +138,27 @@ export default async function DataConnectionsPage({
             submitLabel="เชื่อม GA4"
           />
         </Card>
+        <Card title="เชื่อม Meta Ads (Facebook / Instagram)">
+          <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+            <li>
+              ใน Business Settings ของแบรนด์ สร้าง System User แล้วมอบสิทธิ์ดูบัญชีโฆษณา (View performance)
+            </li>
+            <li>สร้าง token ของ System User นั้น เลือกสิทธิ์ ads_read อย่างเดียว</li>
+            <li>วางเลขบัญชีโฆษณาและ token ด้านล่าง token จะถูกเข้ารหัสทันทีและไม่มีใครเห็นได้อีก</li>
+          </ol>
+          <AddConnectionForm
+            action={addConnectionAction.bind(null, tenantId, brandId, 'meta_ads')}
+            id="meta-ad-account"
+            label="เลขบัญชีโฆษณา Meta"
+            hint="เช่น act_1234567890 (ดูได้ใน Ads Manager)"
+            submitLabel="เชื่อม Meta Ads"
+            token={{
+              id: 'meta-access-token',
+              label: 'Access token ของ System User',
+              hint: 'สิทธิ์ ads_read เท่านั้น ห้ามใช้ token ส่วนตัวของพนักงาน',
+            }}
+          />
+        </Card>
       </div>
     </div>
   );

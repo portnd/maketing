@@ -115,3 +115,12 @@ export {
   type MarketingDay,
 } from './application/marketing-daily.js';
 export { createMarketingDailyStore } from './infrastructure/kysely-marketing-daily-store.js';
+export {
+  isMetaAdAccount,
+  META_ADS_POLICY,
+  parseMetaAdsPage,
+  type MetaAdsFact,
+} from './domain/meta-ads.js';
+export { createMetaAdsClient } from './infrastructure/meta-ads-client.js';
+export { createVaultCredentialReader } from './infrastructure/vault-credential-reader.js';
+export type { CredentialReader, MetaAdsSource } from './application/ports.js';

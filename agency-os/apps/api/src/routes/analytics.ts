@@ -62,12 +62,17 @@ export const analyticsRoutes: FastifyPluginCallbackZod<{ analytics: AnalyticsPor
       config: { access: access.tenant('analytics.manage') },
       schema: {
         summary:
-          'Connect a Search Console or GA4 property; its backfill starts on the next hourly sync',
+          'Connect a Search Console or GA4 property or a Meta ad account; its backfill starts on the next hourly sync',
+        description:
+          'Meta Ads needs `accessToken`, a System User token with ads_read. It is sealed into the ' +
+          'vault in the same transaction and is never returned. Google sources take no token: ' +
+          'they read as the agency service account.',
         tags: ['analytics'],
         params: brandParams,
         body: z.strictObject({
-          provider: z.enum(['search_console', 'ga4']),
+          provider: z.enum(['search_console', 'ga4', 'meta_ads']),
           externalAccount: z.string().min(1).max(500),
+          accessToken: z.string().min(1).max(1024).optional(),
         }),
         response: { 201: connectionView },
       },

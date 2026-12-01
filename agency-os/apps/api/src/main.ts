@@ -25,6 +25,7 @@ import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
 import { createPostgresAdapters } from './adapters/postgres.js';
 import { createValkeyClient } from './adapters/valkey.js';
+import { activePublicKey } from '@agency-os/vault';
 import { createJwtVerifier } from './auth/token-verifier.js';
 import { apiConfigSchema } from './config.js';
 import { buildApp } from './http/app.js';
@@ -66,6 +67,16 @@ const db = createDatabase({
     config.DATABASE_TLS_CA === undefined ? 'disabled' : { caCertificate: config.DATABASE_TLS_CA },
 });
 
+// The config already checked that the active id is among the keys; this only narrows the type.
+const vaultKey = (() => {
+  if (config.VAULT_PUBLIC_KEYS === undefined || config.VAULT_ACTIVE_KEY_ID === undefined) {
+    return undefined;
+  }
+  const active = activePublicKey(config.VAULT_PUBLIC_KEYS, config.VAULT_ACTIVE_KEY_ID);
+  if (!active.ok) throw active.error;
+  return active.value;
+})();
+
 const valkey =
   config.VALKEY_URL === undefined
     ? undefined
@@ -95,7 +106,12 @@ const app = await buildApp({
   ),
   analytics: createAnalyticsAdapter(
     createConnectionsService({
-      store: createConnectionsStore({ db, ids: uuidV7Generator, now: () => systemClock.now() }),
+      store: createConnectionsStore({
+        db,
+        ids: uuidV7Generator,
+        now: () => systemClock.now(),
+        ...(vaultKey !== undefined && { vaultKey }),
+      }),
       clock: systemClock,
     }),
     createSeoReportsService({ store: createSeoReportStore({ db }) }),

@@ -1,0 +1,35 @@
+{
+  "data": [
+    {
+      "date_start": "2026-11-20",
+      "date_stop": "2026-11-20",
+      "campaign_id": "120210000000000001",
+      "campaign_name": "Sound bath กรุงเทพ - Leads",
+      "impressions": "15420",
+      "clicks": "312",
+      "spend": "1250.75",
+      "account_currency": "THB",
+      "actions": [
+        { "action_type": "link_click", "value": "290" },
+        { "action_type": "lead", "value": "14" },
+        { "action_type": "onsite_conversion.lead_grouped", "value": "14" }
+      ]
+    },
+    {
+      "date_start": "2026-11-20",
+      "date_stop": "2026-11-20",
+      "campaign_id": "120210000000000002",
+      "campaign_name": "Corporate wellness - Conversions",
+      "impressions": "8100",
+      "clicks": "95",
+      "spend": "980",
+      "account_currency": "THB",
+      "actions": [{ "action_type": "purchase", "value": "3" }],
+      "action_values": [{ "action_type": "purchase", "value": "10500.5" }]
+    }
+  ],
+  "paging": {
+    "cursors": { "before": "MAZDZD", "after": "MQZDZD" },
+    "next": "https://graph.facebook.com/v23.0/act_123/insights?after=MQZDZD"
+  }
+}

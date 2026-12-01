@@ -107,6 +107,55 @@ describe('AddDocumentForm', () => {
 });
 
 describe('AddConnectionForm', () => {
+  it('sends a token as a hidden field with the account, and clears both after success', async () => {
+    const user = userEvent.setup();
+    const { action, seen } = actionReturning<FormState>({ status: 'success', message: 'เชื่อมแล้ว' });
+    render(
+      <AddConnectionForm
+        action={action}
+        id="meta-ad-account"
+        label="เลขบัญชีโฆษณา Meta"
+        hint="เช่น act_1"
+        submitLabel="เชื่อม Meta Ads"
+        token={{ id: 'meta-access-token', label: 'Access token', hint: 'ads_read' }}
+      />,
+    );
+    const token = screen.getByLabelText<HTMLInputElement>('Access token');
+    expect(token.type).toBe('password');
+    expect(token.autocomplete).toBe('off');
+    await user.type(screen.getByLabelText('เลขบัญชีโฆษณา Meta'), 'act_1');
+    await user.type(token, 'EAAB-token-0123456789');
+    await user.click(screen.getByRole('button', { name: 'เชื่อม Meta Ads' }));
+    await screen.findByRole('status');
+    expect(seen).toEqual([{ property: 'act_1', accessToken: 'EAAB-token-0123456789' }]);
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>('Access token').value).toBe('');
+    });
+  });
+
+  it('shows a token error on the token field', async () => {
+    const user = userEvent.setup();
+    const { action } = actionReturning<FormState>({
+      status: 'error',
+      message: 'ตรวจสอบข้อมูล',
+      fieldErrors: { accessToken: 'token ไม่ถูกรูปแบบ' },
+    });
+    render(
+      <AddConnectionForm
+        action={action}
+        id="meta-ad-account"
+        label="เลขบัญชีโฆษณา Meta"
+        hint="เช่น act_1"
+        submitLabel="เชื่อม Meta Ads"
+        token={{ id: 'meta-access-token', label: 'Access token', hint: 'ads_read' }}
+      />,
+    );
+    await user.type(screen.getByLabelText('เลขบัญชีโฆษณา Meta'), 'act_1');
+    await user.click(screen.getByRole('button', { name: 'เชื่อม Meta Ads' }));
+    expect(await screen.findByText('token ไม่ถูกรูปแบบ')).toBeTruthy();
+    expect(screen.getByLabelText('Access token').getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('sends the property and clears after success', async () => {
     const user = userEvent.setup();
     const { action, seen } = actionReturning<FormState>({ status: 'success', message: 'เชื่อมแล้ว' });

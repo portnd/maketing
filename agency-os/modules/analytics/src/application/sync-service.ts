@@ -1,3 +1,4 @@
+import type { Secret } from '@agency-os/config';
 import { AppError, err, ok, type Clock, type Result } from '@agency-os/kernel';
 import {
   isSyncable,
@@ -6,6 +7,7 @@ import {
   type Provider,
 } from '../domain/connection.js';
 import { GA4_PAGE_SIZE, parseGa4Report, type Ga4Fact } from '../domain/ga4.js';
+import { META_ADS_POLICY, parseMetaAdsPage, type MetaAdsFact } from '../domain/meta-ads.js';
 import {
   parseSearchConsoleRows,
   SEARCH_CONSOLE_ROW_LIMIT,
@@ -18,13 +20,23 @@ import {
   type DateWindow,
   type SyncPolicy,
 } from '../domain/sync-plan.js';
-import type { AnalyticsStore, Ga4Source, SearchConsoleSource, WindowOutcome } from './ports.js';
+import type {
+  AnalyticsStore,
+  CredentialReader,
+  Ga4Source,
+  MetaAdsSource,
+  SearchConsoleSource,
+  WindowOutcome,
+} from './ports.js';
 
 export interface SyncServiceDeps {
   readonly store: AnalyticsStore;
   /** Undefined when the Google service account is not configured: Google syncs fail closed. */
   readonly searchConsole: SearchConsoleSource | undefined;
   readonly ga4: Ga4Source | undefined;
+  /** Undefined when the worker has no vault keys or no Meta client: Meta syncs fail closed. */
+  readonly metaAds?: MetaAdsSource | undefined;
+  readonly credentials?: CredentialReader | undefined;
   readonly clock: Clock;
   /** Windows per run (a backfill continues on the next run). */
   readonly maxWindowsPerRun: number;
@@ -77,6 +89,9 @@ interface ProviderSync {
 
 const notConfigured = (): AppError =>
   new AppError('CONFIG_INVALID', 'The Google service account is not configured');
+
+const metaNotConfigured = (): AppError =>
+  new AppError('CONFIG_INVALID', 'Meta syncs are not configured (vault keys or the Meta client)');
 
 const contractBreak = (provider: string, reason: string): AppError =>
   new AppError('INTERNAL', `${provider} returned data outside the contract (${reason})`);
@@ -156,7 +171,78 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     return err(tooManyPages(maxPages));
   }
 
+  /** The connection's token for this sync: revealed from the vault, audited, never stored. */
+  async function metaToken(
+    connection: Connection,
+    workflowId: string,
+  ): Promise<Result<Secret, AppError>> {
+    if (deps.credentials === undefined) return err(metaNotConfigured());
+    if (connection.credentialId === null) {
+      return err(new AppError('FORBIDDEN', 'The Meta connection has no credential'));
+    }
+    return deps.credentials.reveal(
+      { tenantId: connection.tenantId, credentialId: connection.credentialId },
+      { connectionId: connection.id, workflowId },
+    );
+  }
+
+  async function metaAdsFacts(
+    source: MetaAdsSource,
+    connection: Connection,
+    window: DateWindow,
+    token: Secret,
+  ): Promise<Result<readonly MetaAdsFact[], AppError>> {
+    const facts: MetaAdsFact[] = [];
+    let after: string | undefined;
+    for (let page = 0; page < maxPages; page += 1) {
+      const body = await source.insights({
+        adAccount: connection.externalAccount,
+        window,
+        token,
+        after,
+      });
+      if (!body.ok) return body;
+      const parsed = parseMetaAdsPage(body.value);
+      if (!parsed.ok) return err(contractBreak('Meta Ads', parsed.reason));
+      facts.push(...parsed.page.facts);
+      if (parsed.page.after === undefined) return ok(facts);
+      after = parsed.page.after;
+    }
+    return err(tooManyPages(maxPages));
+  }
+
   const providers: Partial<Record<Provider, ProviderSync>> = {
+    meta_ads: {
+      policy: META_ADS_POLICY,
+      async run(connection, window, outcome) {
+        if (deps.metaAds === undefined) return err(metaNotConfigured());
+        const token = await metaToken(connection, outcome.workflowId);
+        if (!token.ok) return token;
+        const facts = await metaAdsFacts(deps.metaAds, connection, window, token.value);
+        if (!facts.ok) return facts;
+        await deps.store.commitMetaAdsWindow(
+          { tenantId: connection.tenantId, connectionId: connection.id },
+          { ...outcome, finishedAt: deps.clock.now(), facts: facts.value },
+        );
+        return ok(facts.value.length);
+      },
+      async hasRows(connection, window) {
+        if (deps.metaAds === undefined) return err(metaNotConfigured());
+        const token = await metaToken(connection, 'analytics-plan');
+        if (!token.ok) return token;
+        const body = await deps.metaAds.insights({
+          adAccount: connection.externalAccount,
+          window,
+          token: token.value,
+          after: undefined,
+        });
+        if (!body.ok) return body;
+        const parsed = parseMetaAdsPage(body.value);
+        return parsed.ok
+          ? ok(parsed.page.facts.length > 0)
+          : err(contractBreak('Meta Ads', parsed.reason));
+      },
+    },
     search_console: {
       policy: SEARCH_CONSOLE_POLICY,
       async run(connection, window, outcome) {

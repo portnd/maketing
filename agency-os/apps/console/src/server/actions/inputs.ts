@@ -110,10 +110,42 @@ const ga4Form = z.object({
     ),
 });
 
+const metaForm = z.object({
+  property: z
+    .string()
+    .trim()
+    .min(1, 'กรุณากรอกเลขบัญชีโฆษณา Meta')
+    .refine(
+      (value) => /^(act_)?\d{1,20}$/.test(value),
+      'ใช้เลขบัญชีโฆษณา เช่น act_1234567890 หรือ 1234567890',
+    ),
+  // Whitespace around a pasted token is never part of it.
+  accessToken: z
+    .string()
+    .trim()
+    .min(1, 'กรุณาวาง access token ของ System User')
+    .refine(
+      (value) => /^[A-Za-z0-9_\-|.]{20,1024}$/.test(value),
+      'token ไม่ถูกรูปแบบ: คัดลอก token ของ System User มาทั้งก้อน',
+    ),
+});
+
+/** A connection to add: Google sources need only the property, Meta also its token. */
+export interface ConnectionInput {
+  readonly property: string;
+  readonly accessToken?: string;
+}
+
 export function parseConnectionForm(
-  provider: 'search_console' | 'ga4',
+  provider: 'search_console' | 'ga4' | 'meta_ads',
   form: FormData,
-): ReturnType<typeof searchConsoleForm.safeParse> {
+): z.ZodSafeParseResult<ConnectionInput> {
+  if (provider === 'meta_ads') {
+    return metaForm.safeParse({
+      property: field(form, 'property'),
+      accessToken: field(form, 'accessToken'),
+    });
+  }
   const schema = provider === 'ga4' ? ga4Form : searchConsoleForm;
   return schema.safeParse({ property: field(form, 'property') });
 }

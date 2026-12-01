@@ -30,6 +30,8 @@ export interface Connection {
    * a day), so the days already synced are checked again (ADR 0028 §2).
    */
   readonly hasData: boolean;
+  /** The vault credential the sync uses (Meta's System User token); null for Google sources. */
+  readonly credentialId: string | null;
 }
 
 export interface ConnectionRef {

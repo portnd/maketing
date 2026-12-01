@@ -1,6 +1,7 @@
 import { appendAuditEvent } from '@agency-os/audit';
 import { withAccessScope, type Database, type ScopedTransaction } from '@agency-os/db';
 import { AppError, err, ok, type IdGenerator, type TenantId } from '@agency-os/kernel';
+import { storeCredential, type VaultPublicKey } from '@agency-os/vault';
 import { sql } from 'kysely';
 import type {
   Actor,
@@ -71,6 +72,8 @@ export function createConnectionsStore(deps: {
   readonly db: Database;
   readonly ids: IdGenerator;
   readonly now: () => Date;
+  /** The vault's active public key: needed only to connect sources with a token (Meta). */
+  readonly vaultKey?: VaultPublicKey;
 }): ConnectionsStore {
   const scoped = <T>(tenantId: TenantId, fn: Parameters<typeof withAccessScope<T>>[2]) =>
     withAccessScope(deps.db, { tenantId }, fn);
@@ -121,6 +124,26 @@ export function createConnectionsStore(deps: {
       const id = deps.ids.next<'ConnectionId'>();
       try {
         const row = await scoped(input.tenantId, async (trx) => {
+          let credentialId: string | null = null;
+          if (input.credential !== undefined) {
+            if (deps.vaultKey === undefined) {
+              throw new AppError('CONFIG_INVALID', 'The vault public key is not configured');
+            }
+            const stored = await storeCredential(
+              trx,
+              {
+                tenantId: input.tenantId,
+                provider: input.provider,
+                purpose: 'read',
+                label: input.credential.label,
+                secret: input.credential.secret,
+                createdBy: input.actor,
+              },
+              { ids: deps.ids, clock: { now: deps.now }, key: deps.vaultKey },
+            );
+            if (!stored.ok) throw stored.error;
+            credentialId = stored.value;
+          }
           const created = await trx
             .insertInto('analytics.connections')
             .values({
@@ -130,6 +153,7 @@ export function createConnectionsStore(deps: {
               provider: input.provider,
               external_account: input.externalAccount,
               history_start: input.historyStart,
+              credential_id: credentialId,
             })
             .returning(COLUMNS)
             .executeTakeFirstOrThrow();
@@ -150,6 +174,7 @@ export function createConnectionsStore(deps: {
           return err(new AppError('CONFLICT', 'This account is already connected'));
         }
         if (state === '23503') return err(new AppError('NOT_FOUND', 'Brand not found'));
+        if (error instanceof AppError) return err(error);
         throw error;
       }
     },

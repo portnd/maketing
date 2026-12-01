@@ -1,4 +1,5 @@
 import { loadConfig } from '@agency-os/config';
+import { generateVaultKey } from '@agency-os/vault';
 import { describe, expect, it } from 'vitest';
 import { apiConfigSchema } from './config.js';
 
@@ -88,5 +89,44 @@ describe('apiConfigSchema', () => {
       VOYAGE_API_KEY: 'pa-test-not-a-real-key',
     }).map((issue) => issue.path);
     expect(paths).toEqual(['VALKEY_URL']);
+  });
+
+  describe('vault keys (sealing Meta tokens)', () => {
+    const key = generateVaultKey('k1');
+    const keys = `k1:${key.publicKey}`;
+
+    it('parses the public keys and the active id together', () => {
+      const result = loadConfig(apiConfigSchema, {
+        ...minimal,
+        VAULT_PUBLIC_KEYS: keys,
+        VAULT_ACTIVE_KEY_ID: 'k1',
+      });
+      expect(result.ok && result.value.VAULT_PUBLIC_KEYS?.has('k1')).toBe(true);
+    });
+
+    it('is optional', () => {
+      const result = loadConfig(apiConfigSchema, minimal);
+      expect(result.ok && result.value.VAULT_PUBLIC_KEYS).toBeUndefined();
+    });
+
+    it.each([
+      [{ VAULT_PUBLIC_KEYS: keys }],
+      [{ VAULT_ACTIVE_KEY_ID: 'k1' }],
+      [{ VAULT_PUBLIC_KEYS: keys, VAULT_ACTIVE_KEY_ID: 'k2' }],
+    ])('refuses half a configuration or an unknown active id (%#)', (extra) => {
+      expect(issuesOf({ ...minimal, ...extra })).toEqual([
+        expect.objectContaining({ path: 'VAULT_ACTIVE_KEY_ID' }),
+      ]);
+    });
+
+    it('refuses a private key or garbage where public keys belong', () => {
+      for (const value of [`k1:${key.privateKey}`, 'k1:not-base64!', 'nonsense']) {
+        expect(
+          issuesOf({ ...minimal, VAULT_PUBLIC_KEYS: value, VAULT_ACTIVE_KEY_ID: 'k1' }).map(
+            (issue) => issue.path,
+          ),
+        ).toContain('VAULT_PUBLIC_KEYS');
+      }
+    });
   });
 });

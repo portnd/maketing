@@ -9,6 +9,8 @@ import {
 } from '../domain/connection.js';
 import type { LocalDate } from '../domain/local-date.js';
 import { defaultHistoryStart, GA4_POLICY, SEARCH_CONSOLE_POLICY } from '../domain/sync-plan.js';
+import { isMetaAdAccount, META_ADS_POLICY } from '../domain/meta-ads.js';
+import type { Secret } from '@agency-os/config';
 
 /** What people see about a connection. Never a credential, never raw provider data. */
 export interface ConnectionView {
@@ -39,6 +41,8 @@ export interface NewConnection extends BrandRef {
   readonly externalAccount: string;
   readonly historyStart: LocalDate;
   readonly actor: Actor;
+  /** Meta's System User token: sealed into the vault with the connection, never stored plain. */
+  readonly credential?: { readonly secret: Secret; readonly label: string };
 }
 
 /**
@@ -91,7 +95,7 @@ export function normaliseGa4Property(value: string): string {
 }
 
 /** Providers people can connect from the console today (Meta needs a vault credential). */
-export type ConnectableProvider = 'search_console' | 'ga4';
+export type ConnectableProvider = 'search_console' | 'ga4' | 'meta_ads';
 
 const CONNECTABLE: Readonly<
   Record<
@@ -116,7 +120,22 @@ const CONNECTABLE: Readonly<
     policy: GA4_POLICY,
     hint: 'Not a GA4 property: use the numeric property id, e.g. 123456789',
   },
+  meta_ads: {
+    normalise: normaliseMetaAdAccount,
+    valid: isMetaAdAccount,
+    policy: META_ADS_POLICY,
+    hint: 'Not a Meta ad account: use act_ and the number, e.g. act_1234567890',
+  },
 };
+
+/** `act_123`, also accepting the bare number Ads Manager shows. */
+export function normaliseMetaAdAccount(value: string): string {
+  const trimmed = value.trim();
+  return /^\d+$/.test(trimmed) ? `act_${trimmed}` : trimmed;
+}
+
+/** A Graph API access token: one run of URL-safe characters, of a plausible length. */
+const META_TOKEN = /^[A-Za-z0-9_\-|.]{20,1024}$/;
 
 export interface ConnectionsService {
   listConnections(ref: BrandRef): Promise<readonly ConnectionView[]>;
@@ -126,6 +145,8 @@ export interface ConnectionsService {
       readonly provider: ConnectableProvider;
       readonly externalAccount: string;
       readonly actor: Actor;
+      /** Required for Meta (its System User token), refused for Google sources. */
+      readonly accessToken?: Secret;
     },
   ): Promise<Result<ConnectionView, AppError>>;
   setStatus(
@@ -152,6 +173,25 @@ export function createConnectionsService(deps: {
           new AppError('VALIDATION_FAILED', rules.hint, { details: { field: 'externalAccount' } }),
         );
       }
+      const needsToken = input.provider === 'meta_ads';
+      if (needsToken !== (input.accessToken !== undefined)) {
+        return err(
+          new AppError(
+            'VALIDATION_FAILED',
+            needsToken
+              ? 'Meta needs a System User access token'
+              : 'Google sources use the agency service account, not a token',
+            { details: { field: 'accessToken' } },
+          ),
+        );
+      }
+      if (input.accessToken !== undefined && !META_TOKEN.test(input.accessToken.reveal())) {
+        return err(
+          new AppError('VALIDATION_FAILED', 'That does not look like a Meta access token', {
+            details: { field: 'accessToken' },
+          }),
+        );
+      }
       return deps.store.create({
         tenantId: input.tenantId,
         brandId: input.brandId,
@@ -159,6 +199,9 @@ export function createConnectionsService(deps: {
         externalAccount: account,
         historyStart: defaultHistoryStart(rules.policy, deps.clock.now()),
         actor: input.actor,
+        ...(input.accessToken !== undefined && {
+          credential: { secret: input.accessToken, label: `Meta ${account} (read)` },
+        }),
       });
     },
 

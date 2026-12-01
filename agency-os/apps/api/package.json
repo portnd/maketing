@@ -34,6 +34,7 @@
     "@agency-os/db": "workspace:*",
     "@agency-os/kernel": "workspace:*",
     "@agency-os/observability": "workspace:*",
+    "@agency-os/vault": "workspace:*",
     "@fastify/helmet": "13.2.0",
     "@fastify/rate-limit": "11.3.0",
     "@fastify/swagger": "9.9.5",

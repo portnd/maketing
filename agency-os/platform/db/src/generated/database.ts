@@ -70,6 +70,23 @@ export interface AnalyticsGa4Daily {
   updated_at: Generated<Timestamp>;
 }
 
+export interface AnalyticsMetaAdsDaily {
+  campaign_id: string;
+  campaign_name: string;
+  clicks: Int8;
+  connection_id: string;
+  currency: string;
+  date: Timestamp;
+  impressions: Int8;
+  leads: Int8;
+  purchase_value_minor: Int8;
+  purchases: Int8;
+  spend_minor: Int8;
+  sync_run_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface AnalyticsReadGa4Daily {
   brand_id: string | null;
   campaign: string | null;
@@ -100,6 +117,22 @@ export interface AnalyticsReadMarketingDaily {
   search_clicks: Numeric | null;
   search_impressions: Numeric | null;
   sessions: Numeric | null;
+}
+
+export interface AnalyticsReadMetaAdsDaily {
+  ad_account: string | null;
+  brand_id: string | null;
+  campaign_id: string | null;
+  campaign_name: string | null;
+  clicks: Int8 | null;
+  connection_id: string | null;
+  currency: string | null;
+  date: Timestamp | null;
+  impressions: Int8 | null;
+  leads: Int8 | null;
+  purchase_value_minor: Int8 | null;
+  purchases: Int8 | null;
+  spend_minor: Int8 | null;
 }
 
 export interface AnalyticsReadSearchConsoleDaily {
@@ -352,9 +385,11 @@ export interface VaultCredentials {
 export interface DB {
   'analytics_read.ga4_daily': AnalyticsReadGa4Daily;
   'analytics_read.marketing_daily': AnalyticsReadMarketingDaily;
+  'analytics_read.meta_ads_daily': AnalyticsReadMetaAdsDaily;
   'analytics_read.search_console_daily': AnalyticsReadSearchConsoleDaily;
   'analytics.connections': AnalyticsConnections;
   'analytics.ga4_daily': AnalyticsGa4Daily;
+  'analytics.meta_ads_daily': AnalyticsMetaAdsDaily;
   'analytics.search_console_daily': AnalyticsSearchConsoleDaily;
   'analytics.sync_runs': AnalyticsSyncRuns;
   'brand_brain.brands': BrandBrainBrands;

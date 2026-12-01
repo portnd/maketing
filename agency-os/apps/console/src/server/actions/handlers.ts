@@ -184,10 +184,15 @@ function dataPath(tenantId: string, brandId: string): string {
   return `${brandPath(tenantId, brandId)}/data`;
 }
 
-const CONNECTED: Readonly<Record<'search_console' | 'ga4', string>> = {
+const CONNECTED: Readonly<Record<'search_console' | 'ga4' | 'meta_ads', string>> = {
   search_console: 'เชื่อม Search Console แล้ว ระบบจะเริ่มดึงข้อมูลย้อนหลังในรอบถัดไป (ภายใน 1 ชั่วโมง)',
   ga4: 'เชื่อม Google Analytics 4 แล้ว ระบบจะเริ่มดึงข้อมูลย้อนหลังในรอบถัดไป (ภายใน 1 ชั่วโมง)',
+  meta_ads:
+    'เชื่อม Meta Ads แล้ว token ถูกเข้ารหัสเก็บในตู้นิรภัย ระบบจะเริ่มดึงข้อมูลย้อนหลังในรอบถัดไป (ภายใน 1 ชั่วโมง)',
 };
+
+const isProvider = (value: unknown): value is keyof typeof CONNECTED =>
+  value === 'search_console' || value === 'ga4' || value === 'meta_ads';
 
 export async function addConnection(
   api: ApiClient,
@@ -197,14 +202,20 @@ export async function addConnection(
   form: FormData,
 ): Promise<Outcome> {
   const checked = ids(rawTenantId, rawBrandId);
-  if (checked === undefined || (rawProvider !== 'search_console' && rawProvider !== 'ga4')) {
+  if (checked === undefined || !isProvider(rawProvider)) {
     return BAD_REFERENCE;
   }
   const [tenantId = '', brandId = ''] = checked;
   const input = parseConnectionForm(rawProvider, form);
   if (!input.success) return { state: invalidForm(input.error) };
   const state = await attempt(async () => {
-    await api.addConnection(tenantId, brandId, rawProvider, input.data.property);
+    await api.addConnection(
+      tenantId,
+      brandId,
+      rawProvider,
+      input.data.property,
+      input.data.accessToken,
+    );
   }, CONNECTED[rawProvider]);
   return { state, revalidate: dataPath(tenantId, brandId) };
 }

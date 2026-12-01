@@ -173,6 +173,21 @@ Then:
 4. Delete the old key in the Cloud console. The full steps are in
    `docs/runbooks/credential-revocation.md`.
 
+## Credential vault (Meta tokens)
+
+Clients' Meta System User tokens are stored envelope-encrypted in `vault.credentials` (ADR 0028
+§4). `generate-env.sh` creates the vault's RSA-3072 key pair once, on the server, and writes it
+to `.env` (mode 600):
+
+- `VAULT_PUBLIC_KEYS` and `VAULT_ACTIVE_KEY_ID` go to the API, which can seal but not open;
+- `VAULT_PRIVATE_KEYS` goes to the worker only, which opens a token for each sync window. Every
+  open is audited.
+
+The private key never leaves the server. Losing it makes every stored token unreadable: clients
+would have to issue new tokens. Copy it into the founder's password manager when the off-server
+backup is set up. To rotate, add a key with `pnpm --filter @agency-os/vault keygen <id> <file>`,
+make it active, then re-wrap the stored credentials. Never replace a key in place.
+
 ## MCP server (AI clients)
 
 `mcp` serves `https://mcp.agency.how.co.th/mcp` (ADR 0029). It is read-only and calls the API

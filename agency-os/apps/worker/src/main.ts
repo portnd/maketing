@@ -13,7 +13,9 @@ import {
   createGa4Client,
   createGoogleTokenProvider,
   createSearchConsoleClient,
+  createMetaAdsClient,
   createSyncService,
+  createVaultCredentialReader,
   SCOPES,
 } from '@agency-os/analytics';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
@@ -78,6 +80,9 @@ if (googleKey === undefined) {
   logger.warn('No Google service account key: Search Console and GA4 syncs will fail closed');
 } else {
   logger.info({ serviceAccount: googleKey.clientEmail }, 'Google service account key loaded');
+}
+if (config.VAULT_PRIVATE_KEYS === undefined) {
+  logger.warn('VAULT_PRIVATE_KEYS is not set: Meta Ads syncs will fail closed');
 }
 
 const databaseDefaults: Omit<DatabaseOptions, 'connectionString' | 'applicationName'> = {
@@ -170,6 +175,16 @@ const analyticsSync = createSyncService({
   searchConsole:
     googleTokens === undefined ? undefined : createSearchConsoleClient({ tokens: googleTokens }),
   ga4: googleTokens === undefined ? undefined : createGa4Client({ tokens: googleTokens }),
+  metaAds: createMetaAdsClient(),
+  credentials:
+    config.VAULT_PRIVATE_KEYS === undefined
+      ? undefined
+      : createVaultCredentialReader({
+          db,
+          keys: config.VAULT_PRIVATE_KEYS,
+          ids: uuidV7Generator,
+          clock: systemClock,
+        }),
   clock: systemClock,
   // Twelve 7-day windows: a new connection's 16-month backfill finishes in about six hours.
   maxWindowsPerRun: 12,

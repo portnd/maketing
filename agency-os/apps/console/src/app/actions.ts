@@ -87,7 +87,7 @@ export async function decideApprovalAction(
 export async function addConnectionAction(
   tenantId: string,
   brandId: string,
-  provider: 'search_console' | 'ga4',
+  provider: 'search_console' | 'ga4' | 'meta_ads',
   _previous: FormState,
   form: FormData,
 ): Promise<FormState> {

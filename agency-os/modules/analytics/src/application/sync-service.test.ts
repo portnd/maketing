@@ -4,12 +4,17 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Connection, ConnectionId, ConnectionRef } from '../domain/connection.js';
 import type { LocalDate } from '../domain/local-date.js';
 import type { Ga4Fact } from '../domain/ga4.js';
+import type { MetaAdsFact } from '../domain/meta-ads.js';
+import { Secret } from '@agency-os/config';
 import type { SearchConsoleFact } from '../domain/search-console.js';
 import type {
   AnalyticsStore,
   Ga4ReportRequest,
   Ga4Source,
   SearchConsoleQuery,
+  CredentialReader,
+  MetaAdsInsightsRequest,
+  MetaAdsSource,
   SearchConsoleSource,
   WindowOutcome,
 } from './ports.js';
@@ -32,6 +37,7 @@ const connection = (overrides: Partial<Connection> = {}): Connection => ({
   historyStart: '2026-11-01' as LocalDate,
   syncedThrough: null,
   hasData: false,
+  credentialId: null,
   ...overrides,
 });
 
@@ -59,6 +65,14 @@ class MemoryStore implements AnalyticsStore {
     return Promise.resolve();
   }
   ga4Commits: (WindowOutcome & { facts: readonly Ga4Fact[] })[] = [];
+  metaCommits: (WindowOutcome & { facts: readonly MetaAdsFact[] })[] = [];
+  commitMetaAdsWindow(
+    _ref: ConnectionRef,
+    outcome: WindowOutcome & { facts: readonly MetaAdsFact[] },
+  ) {
+    this.metaCommits.push(outcome);
+    return Promise.resolve();
+  }
   commitGa4Window(_ref: ConnectionRef, outcome: WindowOutcome & { facts: readonly Ga4Fact[] }) {
     this.ga4Commits.push(outcome);
     return Promise.resolve();
@@ -165,7 +179,10 @@ describe('sync service', () => {
     });
 
     it('refuses providers it cannot sync yet', async () => {
-      store.current = connection({ provider: 'meta_ads', externalAccount: 'act_1' });
+      store.current = connection({
+        provider: 'tiktok_ads' as Connection['provider'],
+        externalAccount: 'x',
+      });
       expect(await service(undefined).planSync(REF)).toMatchObject({
         ok: false,
         error: { code: 'CONFIG_INVALID' },
@@ -538,6 +555,204 @@ describe('sync service', () => {
         expect((await service(undefined, undefined).planSync(REF)).ok).toBe(true);
         expect(store.restarts).toBe(0);
       });
+    });
+  });
+
+  describe('Meta Ads', () => {
+    const CREDENTIAL = '01938f3e-0000-7000-8000-0000000000e1';
+    const row = (date: string, campaign: string) => ({
+      date_start: date,
+      date_stop: date,
+      campaign_id: campaign,
+      campaign_name: `Campaign ${campaign}`,
+      impressions: '100',
+      clicks: '5',
+      spend: '10.5',
+      account_currency: 'THB',
+      actions: [{ action_type: 'lead', value: '2' }],
+    });
+
+    class ScriptedMeta implements MetaAdsSource {
+      readonly requests: MetaAdsInsightsRequest[] = [];
+      readonly pages: Result<unknown, AppError>[];
+      constructor(pages: Result<unknown, AppError>[]) {
+        this.pages = pages;
+      }
+      insights(request: MetaAdsInsightsRequest) {
+        this.requests.push(request);
+        return Promise.resolve(this.pages.shift() ?? ok({ data: [] }));
+      }
+    }
+
+    let reveals: { ref: unknown; use: unknown }[];
+    let revealResult: Result<Secret, AppError>;
+    const credentials: CredentialReader = {
+      reveal: (ref, use) => {
+        reveals.push({ ref, use });
+        return Promise.resolve(revealResult);
+      },
+    };
+
+    const metaService = (meta: MetaAdsSource | undefined, withCredentials = true) =>
+      createSyncService({
+        store,
+        searchConsole: undefined,
+        ga4: undefined,
+        metaAds: meta,
+        credentials: withCredentials ? credentials : undefined,
+        clock,
+        maxWindowsPerRun: 3,
+        syncIntervalMs: 55 * 60_000,
+        maxPagesPerWindow: 3,
+      });
+
+    beforeEach(() => {
+      reveals = [];
+      revealResult = ok(new Secret('meta-token'));
+      store.current = connection({
+        provider: 'meta_ads',
+        externalAccount: 'act_42',
+        credentialId: CREDENTIAL,
+      });
+    });
+
+    it('reveals the token for this sync, follows the cursors, and commits the window once', async () => {
+      const meta = new ScriptedMeta([
+        ok({
+          data: [row('2026-11-01', '1')],
+          paging: { cursors: { after: 'A1' }, next: 'https://x' },
+        }),
+        ok({ data: [row('2026-11-02', '1'), row('2026-11-02', '2')] }),
+      ]);
+      const result = await metaService(meta).syncWindow(REF, WINDOW, 'analytics-sync-m');
+      expect(result).toEqual({ ok: true, value: { rowsWritten: 3, skipped: false } });
+      expect(reveals).toEqual([
+        {
+          ref: { tenantId: REF.tenantId, credentialId: CREDENTIAL },
+          use: { connectionId: REF.connectionId, workflowId: 'analytics-sync-m' },
+        },
+      ]);
+      expect(meta.requests.map((request) => [request.adAccount, request.after])).toEqual([
+        ['act_42', undefined],
+        ['act_42', 'A1'],
+      ]);
+      expect(meta.requests[0]?.token.reveal()).toBe('meta-token');
+      expect(store.metaCommits[0]?.facts).toHaveLength(3);
+      expect(store.metaCommits[0]?.facts[0]).toMatchObject({ spendMinor: 1_050, leads: 2 });
+    });
+
+    it('re-pulls the last 28 days of Meta data (its attribution window)', async () => {
+      store.current = connection({
+        provider: 'meta_ads',
+        externalAccount: 'act_42',
+        credentialId: CREDENTIAL,
+        historyStart: '2025-11-01' as LocalDate,
+        syncedThrough: '2026-12-09' as LocalDate,
+        hasData: true,
+      });
+      const plan = await metaService(new ScriptedMeta([])).planSync(REF);
+      expect(plan.ok && plan.value[0]).toEqual({ start: '2026-11-12', end: '2026-11-18' });
+    });
+
+    it('marks the connection for a person when the token is refused', async () => {
+      const meta = new ScriptedMeta([err(new AppError('UNAUTHENTICATED', 'token expired'))]);
+      await metaService(meta).syncWindow(REF, WINDOW, 'w');
+      expect(store.failures[0]).toMatchObject({ needsAttention: true });
+    });
+
+    it('fails closed without the Meta client or the vault', async () => {
+      for (const service of [metaService(undefined), metaService(new ScriptedMeta([]), false)]) {
+        expect(await service.syncWindow(REF, WINDOW, 'w')).toMatchObject({
+          ok: false,
+          error: { code: 'CONFIG_INVALID' },
+        });
+      }
+    });
+
+    it('refuses a Meta connection without a credential', async () => {
+      store.current = connection({ provider: 'meta_ads', externalAccount: 'act_42' });
+      expect(await metaService(new ScriptedMeta([])).syncWindow(REF, WINDOW, 'w')).toMatchObject({
+        ok: false,
+        error: { code: 'FORBIDDEN' },
+      });
+      expect(store.failures[0]).toMatchObject({ needsAttention: true });
+    });
+
+    it('passes a vault refusal through (a revoked credential)', async () => {
+      revealResult = err(new AppError('FORBIDDEN', 'credential revoked'));
+      const meta = new ScriptedMeta([]);
+      expect(await metaService(meta).syncWindow(REF, WINDOW, 'w')).toMatchObject({
+        ok: false,
+        error: { code: 'FORBIDDEN' },
+      });
+      expect(meta.requests).toEqual([]);
+    });
+
+    it('fails loudly on a page outside the contract, and refuses to page forever', async () => {
+      const broken = new ScriptedMeta([
+        ok({ data: [{ ...row('2026-11-01', '1'), spend: 'n/a' }] }),
+      ]);
+      expect(await metaService(broken).syncWindow(REF, WINDOW, 'w')).toMatchObject({
+        ok: false,
+        error: {
+          message: expect.stringContaining('Meta Ads returned data outside the contract') as string,
+        },
+      });
+      const endless = new ScriptedMeta([]);
+      endless.insights = (request) => {
+        endless.requests.push(request);
+        return Promise.resolve(
+          ok({
+            data: [row('2026-11-01', '1')],
+            paging: { cursors: { after: 'X' }, next: 'https://x' },
+          }),
+        );
+      };
+      expect(await metaService(endless).syncWindow(REF, WINDOW, 'w')).toMatchObject({
+        ok: false,
+        error: { message: expect.stringContaining('More than 3 pages') as string },
+      });
+    });
+
+    it('checks an empty history with one request', async () => {
+      store.current = connection({
+        provider: 'meta_ads',
+        externalAccount: 'act_42',
+        credentialId: CREDENTIAL,
+        syncedThrough: '2026-11-14' as LocalDate,
+      });
+      const meta = new ScriptedMeta([ok({ data: [row('2026-11-03', '1')] })]);
+      await metaService(meta).planSync(REF);
+      expect(meta.requests).toHaveLength(1);
+      expect(store.restarts).toBe(1);
+    });
+
+    it.each([
+      ['the client is missing', undefined, true],
+      ['the vault refuses', new ScriptedMeta([]), false],
+    ])('plans as usual when the history check cannot run because %s', async (_case, meta, ok_) => {
+      store.current = connection({
+        provider: 'meta_ads',
+        externalAccount: 'act_42',
+        credentialId: CREDENTIAL,
+        syncedThrough: '2026-11-14' as LocalDate,
+      });
+      if (!ok_) revealResult = err(new AppError('FORBIDDEN', 'revoked'));
+      expect((await metaService(meta).planSync(REF)).ok).toBe(true);
+      expect(store.restarts).toBe(0);
+    });
+
+    it('plans as usual when the history check gets a bad page or an error', async () => {
+      store.current = connection({
+        provider: 'meta_ads',
+        externalAccount: 'act_42',
+        credentialId: CREDENTIAL,
+        syncedThrough: '2026-11-14' as LocalDate,
+      });
+      for (const page of [ok({ data: 'nope' }), err(new AppError('RATE_LIMITED', 'slow'))]) {
+        expect((await metaService(new ScriptedMeta([page])).planSync(REF)).ok).toBe(true);
+      }
+      expect(store.restarts).toBe(0);
     });
   });
 

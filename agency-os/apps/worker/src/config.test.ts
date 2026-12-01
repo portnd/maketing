@@ -1,4 +1,5 @@
 import { loadConfig } from '@agency-os/config';
+import { generateVaultKey } from '@agency-os/vault';
 import { describe, expect, it } from 'vitest';
 import { workerConfigSchema } from './config.js';
 
@@ -127,5 +128,27 @@ describe('workerConfigSchema', () => {
       ANTHROPIC_API_KEY: 'anthropic-key',
     });
     expect(result.ok).toBe(true);
+  });
+
+  it('reads the vault private keys, old and new, for opening Meta tokens', () => {
+    const old = generateVaultKey('k1');
+    const current = generateVaultKey('k2');
+    const result = loadConfig(workerConfigSchema, {
+      ...minimal,
+      VAULT_PRIVATE_KEYS: `k1:${old.privateKey},k2:${current.privateKey}`,
+    });
+    expect(result.ok && [...(result.value.VAULT_PRIVATE_KEYS?.keys() ?? [])]).toEqual(['k1', 'k2']);
+  });
+
+  it('refuses a public key where private keys belong, without echoing the value', () => {
+    const key = generateVaultKey('k1');
+    const result = loadConfig(workerConfigSchema, {
+      ...minimal,
+      VAULT_PRIVATE_KEYS: `k1:${key.publicKey}`,
+    });
+    expect(issuePaths({ ...minimal, VAULT_PRIVATE_KEYS: `k1:${key.publicKey}` })).toEqual([
+      'VAULT_PRIVATE_KEYS',
+    ]);
+    expect(JSON.stringify(result)).not.toContain(key.publicKey);
   });
 });

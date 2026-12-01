@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import type { ConnectionRef } from '../src/domain/connection.js';
 import type { LocalDate } from '../src/domain/local-date.js';
 import type { Ga4Fact } from '../src/domain/ga4.js';
+import type { MetaAdsFact } from '../src/domain/meta-ads.js';
 import type { SearchConsoleFact } from '../src/domain/search-console.js';
 import { runAgentQuery } from '../src/infrastructure/agent-query-runner.js';
 import { createAnalyticsStore } from '../src/infrastructure/kysely-analytics-store.js';
@@ -80,6 +81,44 @@ const ga4Fact = (date: string, landingPage: string, sessions = 4): Ga4Fact => ({
   revenueMinor: 350_000,
   currency: 'THB',
 });
+
+const metaFact = (date: string, campaignId: string, spendMinor = 125_050): MetaAdsFact => ({
+  date: d(date),
+  campaignId,
+  campaignName: `Campaign ${campaignId}`,
+  impressions: 1_200,
+  clicks: 40,
+  spendMinor,
+  currency: 'THB',
+  leads: 3,
+  purchases: 1,
+  purchaseValueMinor: 450_000,
+});
+
+/** Turns a connection into a Meta one, with the vault row the schema requires (opaque bytes). */
+async function asMetaConnection(ref: ConnectionRef): Promise<void> {
+  const credentialId = ids.next<'CredentialId'>();
+  await withClient(adminUrl, async (client) => {
+    await client.query(
+      `INSERT INTO vault.credentials (id, tenant_id, provider, purpose, label, key_id, wrapped_key, iv,
+                                      ciphertext, auth_tag, rotate_after, created_by_type, created_by_id)
+       VALUES ($1, $2, 'meta_ads', 'read', 'test', 'k1', $3, $4, $5, $6, now() + interval '90 days',
+               'system', 'test')`,
+      [
+        credentialId,
+        ref.tenantId,
+        randomBytes(384),
+        randomBytes(12),
+        randomBytes(32),
+        randomBytes(16),
+      ],
+    );
+    await client.query(
+      "UPDATE analytics.connections SET provider = 'meta_ads', external_account = 'act_42', credential_id = $2 WHERE id = $1",
+      [ref.connectionId, credentialId],
+    );
+  });
+}
 
 const outcome = (start: string, end: string) => ({
   window: { start: d(start), end: d(end) },
@@ -370,6 +409,62 @@ describe('analytics store (PostgreSQL)', () => {
     expect(await store.loadConnection(ref)).toMatchObject({ syncedThrough: null });
   });
 
+  it('commits a Meta Ads window and replaces it on re-pull (revised attribution), with progress', async () => {
+    const ref = await newConnection();
+    await asMetaConnection(ref);
+    await store.commitMetaAdsWindow(ref, {
+      ...outcome('2026-11-01', '2026-11-07'),
+      facts: [metaFact('2026-11-01', '111'), metaFact('2026-11-06', '222')],
+    });
+    // Meta revised 2026-11-06 inside its attribution window; campaign 222 lost its row.
+    await store.commitMetaAdsWindow(ref, {
+      ...outcome('2026-11-04', '2026-11-07'),
+      facts: [metaFact('2026-11-06', '333', 99_000)],
+    });
+    const rows = await withClient(adminUrl, (client) =>
+      client.query(
+        `SELECT date::text AS date, campaign_id, spend_minor::int AS spend, leads::int AS leads,
+                purchase_value_minor::int AS value, currency
+           FROM analytics.meta_ads_daily WHERE connection_id = $1 ORDER BY date, campaign_id`,
+        [ref.connectionId],
+      ),
+    );
+    expect(rows.rows).toEqual([
+      {
+        date: '2026-11-01',
+        campaign_id: '111',
+        spend: 125_050,
+        leads: 3,
+        value: 450_000,
+        currency: 'THB',
+      },
+      {
+        date: '2026-11-06',
+        campaign_id: '333',
+        spend: 99_000,
+        leads: 3,
+        value: 450_000,
+        currency: 'THB',
+      },
+    ]);
+    expect(await store.loadConnection(ref)).toMatchObject({
+      syncedThrough: '2026-11-07',
+      hasData: true,
+    });
+  });
+
+  it('refuses a Meta row outside the table constraints and keeps progress where it was', async () => {
+    const ref = await newConnection();
+    await asMetaConnection(ref);
+    await expect(
+      store.commitMetaAdsWindow(ref, {
+        ...outcome('2026-11-01', '2026-11-07'),
+        facts: [{ ...metaFact('2026-11-01', '111'), currency: 'thb' }],
+      }),
+    ).rejects.toThrow(/meta_ads_daily_currency_format/);
+    expect(await store.loadConnection(ref)).toMatchObject({ syncedThrough: null });
+  });
+
   it('lists due connections across tenants for the scheduler, active ones only', async () => {
     const due = await newConnection();
     const paused = await newConnection('paused');
@@ -490,6 +585,33 @@ describe('analytics store (PostgreSQL)', () => {
           trx.selectFrom('analytics.connections').select('credential_id').execute(),
         ),
       ).rejects.toThrow(/permission denied/);
+    });
+
+    it('reads Meta Ads campaigns of its own tenant only, through analytics_read', async () => {
+      await asMetaConnection(theirs);
+      await store.commitMetaAdsWindow(theirs, {
+        ...outcome('2026-11-01', '2026-11-07'),
+        facts: [metaFact('2026-11-02', '999')],
+      });
+      const metaMine = await newConnection();
+      await asMetaConnection(metaMine);
+      await store.commitMetaAdsWindow(metaMine, {
+        ...outcome('2026-11-01', '2026-11-07'),
+        facts: [metaFact('2026-11-02', '111')],
+      });
+      expect(
+        await runAgentQuery(
+          reader,
+          metaMine.tenantId,
+          'SELECT ad_account, campaign_id, spend_minor::int AS spend FROM analytics_read.meta_ads_daily',
+        ),
+      ).toEqual({
+        ok: true,
+        value: {
+          truncated: false,
+          rows: [{ ad_account: 'act_42', campaign_id: '111', spend: 125_050 }],
+        },
+      });
     });
 
     it('joins Search Console and GA4 per brand and day in marketing_daily', async () => {

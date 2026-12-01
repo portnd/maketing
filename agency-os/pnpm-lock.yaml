@@ -272,6 +272,9 @@ importers:
       '@agency-os/observability':
         specifier: workspace:*
         version: link:../../platform/observability
+      '@agency-os/vault':
+        specifier: workspace:*
+        version: link:../../platform/vault
       '@fastify/helmet':
         specifier: 13.2.0
         version: 13.2.0
@@ -501,6 +504,9 @@ importers:
       '@agency-os/outbox':
         specifier: workspace:*
         version: link:../../platform/outbox
+      '@agency-os/vault':
+        specifier: workspace:*
+        version: link:../../platform/vault
       '@opentelemetry/instrumentation':
         specifier: 0.301.2
         version: 0.301.2(@opentelemetry/api@1.10.0)(supports-color@7.2.0)
@@ -556,6 +562,9 @@ importers:
       '@agency-os/kernel':
         specifier: workspace:*
         version: link:../../platform/kernel
+      '@agency-os/vault':
+        specifier: workspace:*
+        version: link:../../platform/vault
       jose:
         specifier: 6.2.18
         version: 6.2.18

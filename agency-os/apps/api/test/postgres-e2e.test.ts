@@ -15,7 +15,8 @@ import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
 import { ok, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
 import { createLogger } from '@agency-os/observability';
 import { withClient } from '@agency-os/testing';
-import { randomBytes } from 'node:crypto';
+import { createPublicKey, randomBytes } from 'node:crypto';
+import { generateVaultKey } from '@agency-os/vault';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
   createEmbedder,
@@ -41,6 +42,15 @@ import { buildApp, type ApiServer } from '../src/http/app.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
 
 const { adminUrl, appUrl } = inject('postgres');
+const VAULT = generateVaultKey('e2e-1');
+const VAULT_KEY = {
+  keyId: VAULT.keyId,
+  key: createPublicKey({
+    key: Buffer.from(VAULT.publicKey, 'base64'),
+    format: 'der',
+    type: 'spki',
+  }),
+};
 
 interface Seeded {
   tenantId: TenantId;
@@ -135,7 +145,12 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       brandBrain: createBrandBrainAdapter(brandBrain),
       analytics: createAnalyticsAdapter(
         createConnectionsService({
-          store: createConnectionsStore({ db, ids: uuidV7Generator, now: () => NOW }),
+          store: createConnectionsStore({
+            db,
+            ids: uuidV7Generator,
+            now: () => NOW,
+            vaultKey: VAULT_KEY,
+          }),
           clock: { now: () => NOW },
         }),
         createSeoReportsService({ store: createSeoReportStore({ db }) }),
@@ -576,6 +591,46 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       const base = `/v1/tenants/${viewer.tenantId}/brands`;
       expect((await call(viewer.subject, 'GET', base)).statusCode).toBe(200);
       expect((await call(viewer.subject, 'POST', base, { name: 'Nope' })).statusCode).toBe(403);
+    });
+
+    it('connects a Meta ad account, sealing its token in the vault and never returning it', async () => {
+      const owner = await seed('agency_owner');
+      const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', ownerBase, { name: 'Ads Brand' })).json<{
+        id: string;
+      }>().id;
+      const connections = `${ownerBase}/${brandId}/connections`;
+      const accessToken = `EAAGe2e${'k'.repeat(80)}`;
+
+      const withoutToken = await call(owner.subject, 'POST', connections, {
+        provider: 'meta_ads',
+        externalAccount: '1234567890',
+      });
+      expect(withoutToken.statusCode).toBe(400);
+
+      const created = await call(owner.subject, 'POST', connections, {
+        provider: 'meta_ads',
+        externalAccount: '1234567890',
+        accessToken,
+      });
+      expect(created.statusCode).toBe(201);
+      expect(created.body).not.toContain(accessToken);
+      expect(created.json()).toMatchObject({
+        provider: 'meta_ads',
+        externalAccount: 'act_1234567890',
+      });
+      const listed = await call(owner.subject, 'GET', connections);
+      expect(listed.body).not.toContain(accessToken);
+
+      const stored = await withClient(adminUrl, (client) =>
+        client.query<{ key_id: string; sealed: boolean }>(
+          `SELECT v.key_id, position($2::bytea IN v.ciphertext) = 0 AS sealed
+             FROM analytics.connections c JOIN vault.credentials v ON v.id = c.credential_id
+            WHERE c.tenant_id = $1`,
+          [owner.tenantId, Buffer.from(accessToken)],
+        ),
+      );
+      expect(stored.rows).toEqual([{ key_id: 'e2e-1', sealed: true }]);
     });
 
     it('connects a Search Console property, pauses and resumes it, with RLS and audit', async () => {

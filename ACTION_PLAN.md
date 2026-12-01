@@ -865,7 +865,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 **แผน Sprint 7: Data Foundation (ข้อ 8.10) + งานที่ยกมา**
 0. **Ops Console v0 (ทำก่อน, ADR 0027) — สร้างแล้ว 2026-12-01 ขึ้นระบบที่ stage 0:** `apps/console` (Next.js) ที่ `app.agency.how.co.th` เป็น BFF เก็บ token ฝั่ง server, session ใน Valkey, login ผ่าน Keycloak client แบบ confidential + PKCE; หน้าจอสำหรับงานที่มีแล้ว: เลือก tenant, แบรนด์, เอกสาร Brand Brain (เพิ่ม/ลบ), ค้นหา, โปรไฟล์ (ดู/อนุมัติ/ให้ AI ร่าง) และคิวอนุมัติ; เทสต์ unit + component + Playwright E2E
 1. ✅ (2026-12-02, ADR 0028) ADR: data foundation (schema `analytics`, การ sync, ทางอ่านของ agent) และนโยบาย credential ของแพลตฟอร์มโฆษณา
-2. Schema `analytics` + connector แรก 3 ตัว: Meta Ads insights, GA4, Search Console (Temporal schedule, incremental, idempotent, backfill, เคารพ rate limit)
+2. ✅ (2026-12-02) Schema `analytics` + connector แรก 3 ตัว: Meta Ads insights, GA4, Search Console (Temporal schedule, incremental, idempotent, backfill, เคารพ rate limit) — Meta Ads: insights ระดับแคมเปญรายวัน (migration 0017), token ของ System User เชื่อมผ่าน Console แล้วเข้ารหัสใน vault ทันที worker ถอดรหัสเฉพาะตอน sync พร้อม audit
 3. Credential store: Secrets Manager แยกตาม tenant, แยก token อ่าน/เขียน, rotation และ runbook เพิกถอน (local dev ใช้ fake)
 4. ✅ (2026-12-02) ทางอ่านของ agent: view + role อ่านอย่างเดียว + timeout + จำกัดแถว และ golden eval สำหรับคำถามข้ามแพลตฟอร์ม (ตัวเลขต้องตรงกับ SQL อ้างอิง) — Marketing Analyst (เขียน SQL → รันผ่านทางอ่านของ agent → ตอบจากผลเท่านั้น) และ golden eval 51 ข้อบนฐานข้อมูลจริง ผ่าน 100% (USD 0.40/รอบ) รันใน CI เมื่อ agent, view หรือ dataset เปลี่ยน
 5. ✅ (2026-12-02) Quick win SEO: รายงาน keyword หน้า 2 จาก Search Console — แท็บ "โอกาส SEO" ใน Console (ช่วง 28/56/90 วัน, ประมาณคลิกที่อาจได้เพิ่มถ้าขึ้นอันดับ 5, ดาวน์โหลด CSV) และ API `GET …/reports/seo-page-two`
@@ -884,6 +884,12 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — v1.18 Meta Ads connector (Sprint 7 ข้อ 2 ครบ 3 ตัว):
+  - ตาราง `analytics.meta_ads_daily` + view `analytics_read.meta_ads_daily` (migration 0017)
+  - ดึง insights ระดับแคมเปญรายวันผ่าน Graph API v23.0 และดึงซ้ำ 28 วันล่าสุดทุกครั้งตาม attribution window ของ Meta
+  - Console มีฟอร์ม "เชื่อม Meta Ads" (เลขบัญชีโฆษณา + token ของ System User) API เข้ารหัส token ลง vault ใน transaction เดียวกันและไม่ส่ง token กลับ
+  - stage 0 สร้าง key ของ vault บนเซิร์ฟเวอร์เองตอน deploy (API ได้แค่ public key, worker ได้ private key)
+  - MCP: จำกัดจำนวนคำขอต่อ IP (120/นาที) ก่อนตรวจ token และ `pnpm verify` ตรวจ API types ของ Console เหมือน CI
 - **2026-12-02** — v1.17 สร้าง service account ของเอเจนซี่ `agency-os-sync` ใน Google Cloud project `agency-os-516418`:
   - ไม่มีสิทธิ์ใดๆ ใน project เปิดใช้เฉพาะ Search Console API กับ Analytics Data API
   - สร้าง key pair บนเซิร์ฟเวอร์ stage 0 แล้วอัปโหลดเฉพาะ public certificate ขึ้น Google key หมดอายุ 2027-12-01
