@@ -63,6 +63,31 @@ pnpm dev:down     # stop everything (data stays in the volumes)
 - After changing dependencies (`pnpm-lock.yaml`), run `pnpm dev:app` again.
 - AI features (search, profile drafts) need model keys: put `ANTHROPIC_API_KEY` and
   `VOYAGE_API_KEY` in `.env.dev` (gitignored; the dev containers read only this file).
+- Search Console and GA4 syncs use the dev-only service account
+  `agency-os-sync-dev@agency-os-516418.iam.gserviceaccount.com`. Its key never goes into Git.
+  To set it up on a new machine:
+  1. Make a key pair:
+
+     ```bash
+     mkdir -m 700 .secrets
+     openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj /CN=agency-os-sync-dev \
+       -keyout .secrets/key.pem -out .secrets/cert.pem
+     ```
+
+  2. Upload `cert.pem` in the Cloud console: Service accounts > `agency-os-sync-dev` > Keys >
+     Upload existing key.
+  3. Write `.secrets/google-service-account.dev.json` from the private key and the key id
+     Google shows. Use the format in `infra/internal/README.md`.
+  4. Delete the two `.pem` files.
+  5. Add these two lines to `.env.dev`:
+
+     ```bash
+     GOOGLE_SERVICE_ACCOUNT_KEY_FILE=/repo/.secrets/google-service-account.dev.json
+     GOOGLE_SERVICE_ACCOUNT_EMAIL=agency-os-sync-dev@agency-os-516418.iam.gserviceaccount.com
+     ```
+
+  Test sites grant read access to this account only, never to the production one.
+
 - The end-to-end tests (`pnpm test:e2e`) start their own API and console on the same ports: run
   `pnpm dev:down` first, then `pnpm dev:up`.
 

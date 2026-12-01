@@ -59,6 +59,7 @@ describe('loadMigrations', () => {
       'vault_credentials',
       'analytics_foundation',
       'analytics_ga4',
+      'analytics_connection_data_seen',
     ]);
   });
 });

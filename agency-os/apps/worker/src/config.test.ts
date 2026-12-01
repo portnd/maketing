@@ -68,6 +68,40 @@ describe('workerConfigSchema', () => {
     expect(JSON.stringify(result)).not.toContain('1//secret');
   });
 
+  it('accepts the key as an absolute file path', () => {
+    const result = loadConfig(workerConfigSchema, {
+      ...minimal,
+      GOOGLE_SERVICE_ACCOUNT_KEY_FILE: '/run/secrets/google-service-account',
+    });
+    expect(result.ok && result.value.GOOGLE_SERVICE_ACCOUNT_KEY_FILE).toBe(
+      '/run/secrets/google-service-account',
+    );
+  });
+
+  it.each(['secrets/key.json', '', `/${'a'.repeat(4096)}`])(
+    'rejects the key file path %j',
+    (path) => {
+      expect(issuePaths({ ...minimal, GOOGLE_SERVICE_ACCOUNT_KEY_FILE: path })).toEqual([
+        'GOOGLE_SERVICE_ACCOUNT_KEY_FILE',
+      ]);
+    },
+  );
+
+  it('refuses both the key and the key file', () => {
+    const key = JSON.stringify({
+      type: 'service_account',
+      client_email: 'sync@agency-os.iam.gserviceaccount.com',
+      private_key: '-----BEGIN PRIVATE KEY-----\nMII\n-----END PRIVATE KEY-----\n',
+    });
+    expect(
+      issuePaths({
+        ...minimal,
+        GOOGLE_SERVICE_ACCOUNT_KEY: key,
+        GOOGLE_SERVICE_ACCOUNT_KEY_FILE: '/run/secrets/google-service-account',
+      }),
+    ).toEqual(['GOOGLE_SERVICE_ACCOUNT_KEY_FILE']);
+  });
+
   it('refuses to send a Temporal API key without TLS', () => {
     expect(issuePaths({ ...minimal, TEMPORAL_API_KEY: 'secret' })).toEqual(['TEMPORAL_TLS']);
   });

@@ -28,10 +28,10 @@ import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
+import { testWorkflowBundle } from './workflow-bundle.js';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { createApprovalActivities } from '../src/activities/approval-activities.js';
 import { createBrandBrainActivities } from '../src/activities/brand-brain-activities.js';
-import { workflowBundlerOptions, workflowsPath } from '../src/bundler.js';
 import {
   approvalGateWorkflowId,
   brandDocumentEmbeddingWorkflowId,
@@ -91,8 +91,7 @@ async function startWorker(taskQueue: string, activities: object) {
     connection: native,
     namespace: NAMESPACE,
     taskQueue,
-    workflowsPath: workflowsPath('.ts'),
-    bundlerOptions: workflowBundlerOptions,
+    workflowBundle: await testWorkflowBundle(),
     activities,
   });
   const running = worker.run();
@@ -242,7 +241,7 @@ describe('brandDocumentEmbedding workflow', () => {
     ]);
     await expect(
       Worker.runReplayHistory(
-        { workflowsPath: workflowsPath('.ts'), bundlerOptions: workflowBundlerOptions },
+        { workflowBundle: await testWorkflowBundle() },
         await handle.fetchHistory(),
       ),
     ).resolves.toBeUndefined();
@@ -297,10 +296,7 @@ describe('approvalGate workflow', () => {
     await handle.result();
     const history = await handle.fetchHistory();
     await expect(
-      Worker.runReplayHistory(
-        { workflowsPath: workflowsPath('.ts'), bundlerOptions: workflowBundlerOptions },
-        history,
-      ),
+      Worker.runReplayHistory({ workflowBundle: await testWorkflowBundle() }, history),
     ).resolves.toBeUndefined();
   });
 });

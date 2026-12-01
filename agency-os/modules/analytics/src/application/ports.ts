@@ -50,8 +50,8 @@ export interface AnalyticsStore {
   loadConnection(ref: ConnectionRef): Promise<Connection | undefined>;
   /**
    * In one transaction: upsert the window's facts, record a succeeded run, move `synced_through`
-   * forward to the window's end (never backwards: re-pulled windows are older) and clear the
-   * last error.
+   * forward to the window's end (never backwards: re-pulled windows are older), clear the last
+   * error and, the first time the window has rows, mark the connection as having data.
    */
   commitSearchConsoleWindow(
     ref: ConnectionRef,
@@ -62,6 +62,12 @@ export interface AnalyticsStore {
     ref: ConnectionRef,
     outcome: WindowOutcome & { readonly facts: readonly Ga4Fact[] },
   ): Promise<void>;
+  /**
+   * Starts a connection's backfill again from its history start (`synced_through` back to NULL),
+   * but only while it has never had data; returns whether it did. For a property whose history
+   * the provider filled in after we had synced it as empty.
+   */
+  restartBackfill(ref: ConnectionRef): Promise<boolean>;
   /** Records a failed run; with `needsAttention` the connection stops syncing until fixed. */
   recordFailedRun(
     ref: ConnectionRef,

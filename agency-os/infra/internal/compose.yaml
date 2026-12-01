@@ -212,6 +212,9 @@ services:
       TEMPORAL_ADDRESS: agency-os-temporal:7233
       TEMPORAL_NAMESPACE: agency-os
       TEMPORAL_TASK_QUEUE: agency-os
+      # Search Console + GA4 syncs (ADR 0028): the key is a read-only file, never an env var.
+      GOOGLE_SERVICE_ACCOUNT_KEY_FILE: /run/secrets/google-service-account
+    secrets: [google-service-account]
     depends_on:
       db-roles: { condition: service_completed_successfully }
       temporal: { condition: service_healthy }
@@ -231,6 +234,8 @@ services:
       API_URL: http://agency-os-api:8080
       VALKEY_URL: redis://console:${CONSOLE_VALKEY_PASSWORD}@agency-os-valkey:6379
       LOGIN_STATE_KEY: ${CONSOLE_LOGIN_STATE_KEY:?}
+      # Shown to people connecting Search Console / GA4: the address they grant read access to.
+      GOOGLE_SERVICE_ACCOUNT_EMAIL: agency-os-sync@agency-os-516418.iam.gserviceaccount.com
     depends_on:
       api: { condition: service_started }
       valkey: { condition: service_healthy }
@@ -244,6 +249,13 @@ networks:
   edge:
     external: true
     name: ${EDGE_NETWORK:-sentinel-staging_sentinel_net}
+
+secrets:
+  # Created on the server, never in Git (README.md, "Google service account"): directory
+  # secrets/ is mode 700 and the file 444, so only the deploy user reaches it on the host and
+  # the worker's non-root user can read it inside the container.
+  google-service-account:
+    file: ./secrets/google-service-account.json
 
 volumes:
   postgres-data:

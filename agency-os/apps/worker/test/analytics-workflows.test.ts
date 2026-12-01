@@ -17,9 +17,9 @@ import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 import { randomBytes } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
+import { testWorkflowBundle } from './workflow-bundle.js';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createAnalyticsActivities } from '../src/activities/analytics-activities.js';
-import { workflowBundlerOptions, workflowsPath } from '../src/bundler.js';
 import {
   ANALYTICS_SCHEDULE_ID,
   ensureAnalyticsSchedule,
@@ -144,8 +144,7 @@ async function startWorker(source: FakeSearchConsole, clock: ManualClock) {
     connection: native,
     namespace: NAMESPACE,
     taskQueue,
-    workflowsPath: workflowsPath('.ts'),
-    bundlerOptions: workflowBundlerOptions,
+    workflowBundle: await testWorkflowBundle(),
     activities: createAnalyticsActivities({ sync, dueBatchSize: 10_000 }),
   });
   const running = worker.run();
@@ -191,7 +190,7 @@ describe('analyticsConnectionSync workflow', () => {
       const history = await handle.fetchHistory();
       await expect(
         Worker.runReplayHistory(
-          { workflowsPath: workflowsPath('.ts'), bundlerOptions: workflowBundlerOptions },
+          { workflowBundle: await testWorkflowBundle() },
           history,
           handle.workflowId,
         ),

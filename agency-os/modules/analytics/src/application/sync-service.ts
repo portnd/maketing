@@ -30,6 +30,8 @@ export interface SyncServiceDeps {
   readonly maxWindowsPerRun: number;
   /** A connection is due again this long after its last sync. */
   readonly syncIntervalMs: number;
+  /** More pages than this for one window means something is wrong (default 40). */
+  readonly maxPagesPerWindow?: number;
 }
 
 export interface WindowResult {
@@ -51,8 +53,7 @@ export interface SyncService {
   listDueConnections(limit: number): Promise<readonly ConnectionRef[]>;
 }
 
-/** More pages than this for one window means something is wrong. */
-const MAX_PAGES = 40;
+const DEFAULT_MAX_PAGES = 40;
 
 /** Failures a person must resolve: retrying will not help, and syncing stops until fixed. */
 const NEEDS_ATTENTION: readonly AppError['code'][] = ['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED'];
@@ -68,6 +69,8 @@ interface ProviderSync {
     window: DateWindow,
     outcome: Omit<WindowOutcome, 'finishedAt'>,
   ): Promise<Result<number, AppError>>;
+  /** Whether the provider has any row in the window: one request for a single row. */
+  hasRows(connection: Connection, window: DateWindow): Promise<Result<boolean, AppError>>;
 }
 
 const notConfigured = (): AppError =>
@@ -76,10 +79,10 @@ const notConfigured = (): AppError =>
 const contractBreak = (provider: string, reason: string): AppError =>
   new AppError('INTERNAL', `${provider} returned data outside the contract (${reason})`);
 
-const tooManyPages = (): AppError =>
+const tooManyPages = (maxPages: number): AppError =>
   new AppError(
     'INTERNAL',
-    `More than ${String(MAX_PAGES)} pages for one window; refusing to continue`,
+    `More than ${String(maxPages)} pages for one window; refusing to continue`,
   );
 
 /** Short, non-secret, fits `last_error` and `sync_runs.error`. */
@@ -93,13 +96,15 @@ function describe(error: AppError): string {
  * safe.
  */
 export function createSyncService(deps: SyncServiceDeps): SyncService {
+  const maxPages = deps.maxPagesPerWindow ?? DEFAULT_MAX_PAGES;
+
   async function searchConsoleFacts(
     source: SearchConsoleSource,
     connection: Connection,
     window: DateWindow,
   ): Promise<Result<readonly SearchConsoleFact[], AppError>> {
     const facts: SearchConsoleFact[] = [];
-    for (let page = 0; page < MAX_PAGES; page += 1) {
+    for (let page = 0; page < maxPages; page += 1) {
       const rows = await source.query({
         property: connection.externalAccount,
         window,
@@ -120,7 +125,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       facts.push(...parsed.facts);
       if (rows.value.length < SEARCH_CONSOLE_ROW_LIMIT) return ok(facts);
     }
-    return err(tooManyPages());
+    return err(tooManyPages(maxPages));
   }
 
   async function ga4Facts(
@@ -129,7 +134,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     window: DateWindow,
   ): Promise<Result<readonly Ga4Fact[], AppError>> {
     const facts: Ga4Fact[] = [];
-    for (let page = 0; page < MAX_PAGES; page += 1) {
+    for (let page = 0; page < maxPages; page += 1) {
       const body = await source.runReport({
         property: connection.externalAccount,
         window,
@@ -144,7 +149,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
         return ok(facts);
       }
     }
-    return err(tooManyPages());
+    return err(tooManyPages(maxPages));
   }
 
   const providers: Partial<Record<Provider, ProviderSync>> = {
@@ -160,6 +165,16 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
         );
         return ok(facts.value.length);
       },
+      async hasRows(connection, window) {
+        if (deps.searchConsole === undefined) return err(notConfigured());
+        const rows = await deps.searchConsole.query({
+          property: connection.externalAccount,
+          window,
+          startRow: 0,
+          rowLimit: 1,
+        });
+        return rows.ok ? ok(rows.value.length > 0) : rows;
+      },
     },
     ga4: {
       policy: GA4_POLICY,
@@ -173,6 +188,20 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
         );
         return ok(facts.value.length);
       },
+      async hasRows(connection, window) {
+        if (deps.ga4 === undefined) return err(notConfigured());
+        const body = await deps.ga4.runReport({
+          property: connection.externalAccount,
+          window,
+          offset: 0,
+          limit: 1,
+        });
+        if (!body.ok) return body;
+        const parsed = parseGa4Report(body.value);
+        return parsed.ok
+          ? ok(parsed.page.facts.length > 0)
+          : err(contractBreak('GA4', parsed.reason));
+      },
     },
   };
 
@@ -183,6 +212,28 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       : ok(provider);
   }
 
+  /**
+   * A connection that has synced days but never received a row: does the provider have rows for
+   * those days now? Then the history was filled in after we synced it (a newly verified Search
+   * Console property is empty for about a day), and the backfill starts again from the history
+   * start. One single-row request per run, and only until the first row arrives.
+   *
+   * A failed check changes nothing: the windows themselves report any real problem.
+   */
+  async function historyFilledIn(connection: Connection, provider: ProviderSync): Promise<boolean> {
+    if (connection.hasData || connection.syncedThrough === null) return false;
+    if (connection.syncedThrough < connection.historyStart) return false;
+    const found = await provider.hasRows(connection, {
+      start: connection.historyStart,
+      end: connection.syncedThrough,
+    });
+    if (!found.ok || !found.value) return false;
+    return deps.store.restartBackfill({
+      tenantId: connection.tenantId,
+      connectionId: connection.id,
+    });
+  }
+
   return {
     async planSync(ref) {
       const connection = await deps.store.loadConnection(ref);
@@ -190,12 +241,15 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       if (!isSyncable(connection)) return ok([]);
       const provider = providerFor(connection);
       if (!provider.ok) return provider;
+      const syncedThrough = (await historyFilledIn(connection, provider.value))
+        ? null
+        : connection.syncedThrough;
       return ok(
         planWindows({
           policy: provider.value.policy,
           now: deps.clock.now(),
           historyStart: connection.historyStart,
-          syncedThrough: connection.syncedThrough,
+          syncedThrough,
           maxWindows: deps.maxWindowsPerRun,
         }),
       );

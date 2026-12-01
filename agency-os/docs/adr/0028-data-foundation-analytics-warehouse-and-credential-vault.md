@@ -65,6 +65,16 @@ The first sources are Google Search Console, GA4 and Meta Ads insights (Sprint 7
   - **Backfill:** a new connection walks back to the provider's history limit (16 months for
     Search Console) in 7-day chunks. It resumes after a failure because `synced_through` only
     advances after a chunk commits.
+  - **Empty history filled in later** (amendment, 2026-12-02): a newly verified Search Console
+    property reports nothing for about a day, then Google fills in its whole history at once.
+    Without a check, those days would stay empty forever, because only the last 4 days are
+    re-pulled. The rule:
+    - **Before planning:** while a connection has never written a row
+      (`connections.data_seen_at` is NULL), the sync asks for one row over the days it has
+      already synced.
+    - **If Google now has data:** `synced_through` resets to NULL and the backfill starts again.
+    - **Cost:** one single-row request per run, and only until the first row arrives.
+    - **If the check fails:** nothing changes. The window fetches report any real problem.
 - **Activities.** One activity syncs one window. It fetches every page from the provider, upserts
   the rows in one transaction, records a `sync_runs` row and advances `synced_through`.
 - **Failures.**

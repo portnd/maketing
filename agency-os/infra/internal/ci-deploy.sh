@@ -57,6 +57,8 @@ for required in compose.yaml keycloak-setup.sh generate-env.sh roles.sql Caddyfi
   [ -f "$WORK/bundle/$required" ] || fail "bundle lacks $required"
 done
 rm -f "$WORK/bundle/.env" "$WORK/bundle/models.env" "$WORK/bundle/founder-initial-password"
+# Secrets live only on the server: a bundle never brings or replaces one.
+rm -rf "$WORK/bundle/secrets"
 
 log "deploying $SHA"
 export DOCKER_CONFIG="$WORK/docker"

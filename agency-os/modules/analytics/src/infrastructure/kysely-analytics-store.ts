@@ -70,6 +70,7 @@ export function createAnalyticsStore(deps: {
           synced_through: sql`GREATEST(COALESCE(synced_through, ${outcome.window.end}::date), ${outcome.window.end}::date)`,
           last_synced_at: outcome.finishedAt,
           last_error: null,
+          ...(rows > 0 && { data_seen_at: sql`COALESCE(data_seen_at, ${outcome.finishedAt})` }),
         })
         .where('tenant_id', '=', ref.tenantId)
         .where('id', '=', ref.connectionId)
@@ -90,6 +91,7 @@ export function createAnalyticsStore(deps: {
             'status',
             sql<string>`history_start::text`.as('history_start'),
             sql<string | null>`synced_through::text`.as('synced_through'),
+            sql<boolean>`data_seen_at IS NOT NULL`.as('has_data'),
           ])
           .where('tenant_id', '=', ref.tenantId)
           .where('id', '=', ref.connectionId)
@@ -105,8 +107,23 @@ export function createAnalyticsStore(deps: {
         status: row.status as ConnectionStatus,
         historyStart: row.history_start as LocalDate,
         syncedThrough: row.synced_through as LocalDate | null,
+        hasData: row.has_data,
       };
       return connection;
+    },
+
+    async restartBackfill(ref) {
+      const result = await scoped(ref.tenantId, (trx) =>
+        trx
+          .updateTable('analytics.connections')
+          .set({ synced_through: null })
+          .where('tenant_id', '=', ref.tenantId)
+          .where('id', '=', ref.connectionId)
+          .where('data_seen_at', 'is', null)
+          .where('synced_through', 'is not', null)
+          .executeTakeFirst(),
+      );
+      return result.numUpdatedRows > 0n;
     },
 
     async commitSearchConsoleWindow(ref, outcome) {

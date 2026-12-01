@@ -24,6 +24,12 @@ export interface Connection {
   readonly status: ConnectionStatus;
   readonly historyStart: LocalDate;
   readonly syncedThrough: LocalDate | null;
+  /**
+   * Whether any sync has written rows. Until then an empty window may only mean the provider has
+   * not processed the property yet (a newly verified Search Console property is empty for about
+   * a day), so the days already synced are checked again (ADR 0028 §2).
+   */
+  readonly hasData: boolean;
 }
 
 export interface ConnectionRef {

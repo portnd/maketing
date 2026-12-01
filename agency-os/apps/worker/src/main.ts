@@ -14,7 +14,6 @@ import {
   createGoogleTokenProvider,
   createSearchConsoleClient,
   createSyncService,
-  parseServiceAccountKey,
   SCOPES,
 } from '@agency-os/analytics';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
@@ -31,7 +30,7 @@ import { createLogger, startTelemetry } from '@agency-os/observability';
 import { createOutboxRelay, runRelayLoop } from '@agency-os/outbox';
 import { Client, Connection } from '@temporalio/client';
 import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createAnalyticsActivities } from './activities/analytics-activities.js';
 import { createApprovalActivities } from './activities/approval-activities.js';
@@ -39,6 +38,7 @@ import { createBrandBrainActivities } from './activities/brand-brain-activities.
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
 import { workflowBundlerOptions, workflowsPath } from './bundler.js';
 import { workerConfigSchema } from './config.js';
+import { loadGoogleServiceAccountKey } from './google-key.js';
 import { createTemporalEventPublisher } from './publishing/temporal-publisher.js';
 import { ensureAnalyticsSchedule } from './scheduling/analytics-schedule.js';
 
@@ -65,6 +65,20 @@ const logger = createLogger({
   level: config.LOG_LEVEL,
   environment: config.NODE_ENV,
 });
+
+// A configured but unreadable or invalid Google key stops the worker before it connects to
+// anything; no key at all only means Google syncs fail closed.
+const googleKeyLoaded = loadGoogleServiceAccountKey(config, (path) => readFileSync(path, 'utf8'));
+if (!googleKeyLoaded.ok) {
+  logger.fatal({ err: googleKeyLoaded.error }, 'invalid Google service account key');
+  process.exit(78);
+}
+const googleKey = googleKeyLoaded.value;
+if (googleKey === undefined) {
+  logger.warn('No Google service account key: Search Console and GA4 syncs will fail closed');
+} else {
+  logger.info({ serviceAccount: googleKey.clientEmail }, 'Google service account key loaded');
+}
 
 const databaseDefaults: Omit<DatabaseOptions, 'connectionString' | 'applicationName'> = {
   maxConnections: 5,
@@ -142,25 +156,15 @@ const profileExtractionRunner = createProfileExtractionRunner({
   clock: systemClock,
 });
 
-// The config schema already checked the key file; parsing cannot fail here.
-const googleKey =
-  config.GOOGLE_SERVICE_ACCOUNT_KEY === undefined
-    ? undefined
-    : parseServiceAccountKey(config.GOOGLE_SERVICE_ACCOUNT_KEY.reveal());
-if (googleKey === undefined) {
-  logger.warn(
-    'GOOGLE_SERVICE_ACCOUNT_KEY is not set: Search Console and GA4 syncs will fail closed',
-  );
-}
 // One token provider for both Google APIs (the service account holds both read-only scopes).
 const googleTokens =
-  googleKey?.ok === true
-    ? createGoogleTokenProvider({
-        key: googleKey.value,
+  googleKey === undefined
+    ? undefined
+    : createGoogleTokenProvider({
+        key: googleKey,
         scopes: [SCOPES.searchConsole, SCOPES.analytics],
         clock: systemClock,
-      })
-    : undefined;
+      });
 const analyticsSync = createSyncService({
   store: createAnalyticsStore({ app: db, scheduler: relayDb, ids: uuidV7Generator }),
   searchConsole:
