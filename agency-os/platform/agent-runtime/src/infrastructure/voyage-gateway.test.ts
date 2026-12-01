@@ -4,7 +4,7 @@
  */
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EmbeddingGatewayRequest } from '../application/ports.js';
 import { createVoyageGateway, mapVoyageStatus } from './voyage-gateway.js';
 
@@ -20,7 +20,11 @@ let baseUrl: string;
 let captured: Captured[] = [];
 let reply: { status: number; body: string; delayMs?: number } = { status: 200, body: '{}' };
 
-beforeAll(async () => {
+// A fresh server for every test: a request a previous test abandoned (the timeout test) can
+// otherwise reach a shared server late and be counted as the next test's request.
+beforeEach(async () => {
+  captured = [];
+  reply = { status: 200, body: '{}' };
   server = createServer((request, response) => {
     let raw = '';
     request.on('data', (chunk: Buffer) => {
@@ -34,8 +38,6 @@ beforeAll(async () => {
         body: JSON.parse(raw) as unknown,
       });
       setTimeout(() => {
-        // No keep-alive: the timeout test abandons a request, and a reused socket would let
-        // its late response leak into whichever test runs next (order is shuffled).
         response.writeHead(reply.status, {
           'content-type': 'application/json',
           connection: 'close',
@@ -48,17 +50,13 @@ beforeAll(async () => {
   baseUrl = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}/v1`;
 });
 
-afterAll(async () => {
+afterEach(async () => {
   server.closeAllConnections();
   await new Promise<void>((resolve) => {
     server.close(() => {
       resolve();
     });
   });
-});
-
-beforeEach(() => {
-  captured = [];
 });
 
 const request: EmbeddingGatewayRequest = {
