@@ -175,8 +175,13 @@ describe('redactPersonalData', () => {
       return Math.min(...samples);
     };
     time(2_000); // warm up the JIT
-    const ratio = time(40_000) / time(10_000);
-    expect(ratio).toBeLessThan(10);
+    // Alternating rounds, lowest ratio: a busy CI runner (other packages' tests in parallel) can
+    // stall one round by seconds, but a quadratic scanner scales about 16x in every round.
+    const ratios = [0, 1, 2, 3, 4].map(() => {
+      const small = time(10_000);
+      return time(40_000) / small;
+    });
+    expect(Math.min(...ratios)).toBeLessThan(10);
     // Mutation testing instruments every statement, which slows this test several times over.
   }, 30_000);
 });
