@@ -172,6 +172,21 @@ describe('analytics routes', () => {
     });
   });
 
+  it('adds a Meta ad account with its token and never sends the token back', async () => {
+    const accessToken = `EAAB${'t'.repeat(60)}`;
+    const response = await send({
+      ...ADD,
+      payload: { provider: 'meta_ads', externalAccount: 'act_1', accessToken },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.body).not.toContain(accessToken);
+    expect(api.analyticsPort.calls[0]?.args[2]).toEqual({
+      provider: 'meta_ads',
+      externalAccount: 'act_1',
+      accessToken,
+    });
+  });
+
   it('pauses and resumes', async () => {
     const response = await send(SET_STATUS);
     expect(response.json()).toMatchObject({ status: 'paused' });
@@ -179,7 +194,12 @@ describe('analytics routes', () => {
   });
 
   it.each([
-    ['another provider', { provider: 'meta_ads', externalAccount: 'act_1' }],
+    ['another provider', { provider: 'tiktok_ads', externalAccount: '1' }],
+    [
+      'an over-long token',
+      { provider: 'meta_ads', externalAccount: 'act_1', accessToken: 'x'.repeat(1025) },
+    ],
+    ['an empty token', { provider: 'meta_ads', externalAccount: 'act_1', accessToken: '' }],
     ['an empty account', { provider: 'search_console', externalAccount: '' }],
     ['an over-long account', { provider: 'search_console', externalAccount: 'x'.repeat(501) }],
     [

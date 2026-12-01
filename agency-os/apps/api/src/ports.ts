@@ -267,7 +267,12 @@ export interface AnalyticsPort {
   addConnection(
     scope: TenantAccessScope,
     brandId: string,
-    connection: { readonly provider: 'search_console' | 'ga4'; readonly externalAccount: string },
+    connection: {
+      readonly provider: 'search_console' | 'ga4' | 'meta_ads';
+      readonly externalAccount: string;
+      /** Meta's System User token; sealed into the vault, never returned or logged. */
+      readonly accessToken?: string | undefined;
+    },
   ): Promise<Result<ConnectionViewDto, AppError>>;
   setConnectionStatus(
     scope: TenantAccessScope,

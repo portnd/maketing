@@ -315,7 +315,7 @@ describe('addConnection', () => {
     async (provider, property, account, message) => {
       const api = stubApi();
       const outcome = await addConnection(api, T, B, provider, form({ property }));
-      expect(api.addConnection).toHaveBeenCalledWith(T, B, provider, account);
+      expect(api.addConnection).toHaveBeenCalledWith(T, B, provider, account, undefined);
       expect(outcome.revalidate).toBe(`/t/${T}/brands/${B}/data`);
       expect(outcome.state).toMatchObject({
         status: 'success',
@@ -337,6 +337,44 @@ describe('addConnection', () => {
     expect(api.addConnection).not.toHaveBeenCalled();
   });
 
+  it('connects a Meta ad account with its trimmed token, and never echoes the token', async () => {
+    const api = stubApi();
+    const token = `EAAB${'t'.repeat(60)}`;
+    const outcome = await addConnection(
+      api,
+      T,
+      B,
+      'meta_ads',
+      form({ property: ' act_123 ', accessToken: `  ${token}\n` }),
+    );
+    expect(api.addConnection).toHaveBeenCalledWith(T, B, 'meta_ads', 'act_123', token);
+    expect(outcome.state).toMatchObject({
+      status: 'success',
+      message: expect.stringContaining('เชื่อม Meta Ads แล้ว') as string,
+    });
+    expect(JSON.stringify(outcome)).not.toContain(token);
+  });
+
+  it.each([
+    [{ property: 'act_1', accessToken: '' }, 'accessToken', 'กรุณาวาง access token'],
+    [
+      { property: 'act_1', accessToken: 'has spaces in the middle of it' },
+      'accessToken',
+      'token ไม่ถูกรูปแบบ',
+    ],
+    [{ property: 'act_1' }, 'accessToken', 'กรุณาวาง access token'],
+    [{ property: 'act_x', accessToken: `EAAB${'t'.repeat(60)}` }, 'property', 'ใช้เลขบัญชีโฆษณา'],
+  ])('rejects Meta form %j on %s without calling the API', async (fields, fieldName, message) => {
+    const api = stubApi();
+    const outcome = await addConnection(api, T, B, 'meta_ads', form(fields));
+    expect(outcome.state).toMatchObject({
+      fieldErrors: { [fieldName]: expect.stringContaining(message) as string },
+    });
+    const secret = (fields as { accessToken?: string }).accessToken ?? '';
+    if (secret !== '') expect(JSON.stringify(outcome)).not.toContain(secret);
+    expect(api.addConnection).not.toHaveBeenCalled();
+  });
+
   it('explains an account that is already connected', async () => {
     const api = stubApi({
       addConnection: vi.fn(() => Promise.reject(new ApiProblem(409, 'CONFLICT', undefined))),
@@ -349,7 +387,7 @@ describe('addConnection', () => {
 
   it.each([
     ['a tampered tenant id', 'x', 'ga4'],
-    ['an unknown provider', T, 'meta_ads'],
+    ['an unknown provider', T, 'tiktok_ads'],
   ])('rejects %s', async (_case, tenantId, provider) => {
     const api = stubApi();
     expect(

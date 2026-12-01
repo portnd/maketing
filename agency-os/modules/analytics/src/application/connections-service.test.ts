@@ -1,3 +1,4 @@
+import { Secret } from '@agency-os/config';
 import { AppError, err, ok, type TenantId } from '@agency-os/kernel';
 import { ManualClock } from '@agency-os/testing';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,7 @@ import type { LocalDate } from '../domain/local-date.js';
 import {
   createConnectionsService,
   normaliseGa4Property,
+  normaliseMetaAdAccount,
   normaliseSearchConsoleProperty,
   type ConnectionsStore,
   type ConnectionView,
@@ -130,6 +132,111 @@ describe('connections service', () => {
       error: { code: 'VALIDATION_FAILED', details: { field: 'externalAccount' } },
     });
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  describe('Meta Ads', () => {
+    const TOKEN = new Secret(`EAAB${'x'.repeat(60)}`);
+
+    it.each([
+      [' 1234567890 ', 'act_1234567890'],
+      ['act_42', 'act_42'],
+    ])('connects ad account %j as %j, sealing the token with it', async (account, stored) => {
+      const { service, mocks } = serviceWith();
+      const result = await service.addConnection({
+        tenantId: TENANT,
+        brandId: BRAND,
+        provider: 'meta_ads',
+        externalAccount: account,
+        actor: ACTOR,
+        accessToken: TOKEN,
+      });
+      expect(result.ok && result.value.externalAccount).toBe(stored);
+      expect(mocks.create).toHaveBeenCalledWith({
+        tenantId: TENANT,
+        brandId: BRAND,
+        provider: 'meta_ads',
+        externalAccount: stored,
+        // META_ADS_POLICY: 13 months of history, UTC.
+        historyStart: '2025-11-11',
+        actor: ACTOR,
+        credential: { secret: TOKEN, label: `Meta ${stored} (read)` },
+      });
+    });
+
+    it.each(['act_', 'act_12a', 'acct_1', '1234 5678'])(
+      'rejects ad account %j',
+      async (account) => {
+        const { service, mocks } = serviceWith();
+        expect(
+          await service.addConnection({
+            tenantId: TENANT,
+            brandId: BRAND,
+            provider: 'meta_ads',
+            externalAccount: account,
+            actor: ACTOR,
+            accessToken: TOKEN,
+          }),
+        ).toMatchObject({
+          ok: false,
+          error: { code: 'VALIDATION_FAILED', details: { field: 'externalAccount' } },
+        });
+        expect(mocks.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('needs a token for Meta and refuses one for Google sources', async () => {
+      const { service, mocks } = serviceWith();
+      const noToken = await service.addConnection({
+        tenantId: TENANT,
+        brandId: BRAND,
+        provider: 'meta_ads',
+        externalAccount: 'act_1',
+        actor: ACTOR,
+      });
+      const googleWithToken = await service.addConnection({
+        tenantId: TENANT,
+        brandId: BRAND,
+        provider: 'ga4',
+        externalAccount: '123',
+        actor: ACTOR,
+        accessToken: TOKEN,
+      });
+      for (const result of [noToken, googleWithToken]) {
+        expect(result).toMatchObject({
+          ok: false,
+          error: { code: 'VALIDATION_FAILED', details: { field: 'accessToken' } },
+        });
+      }
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      'short',
+      'has spaces in it but is long enough',
+      `${'a'.repeat(1025)}`,
+      'x\n'.repeat(15),
+    ])('rejects a token that is not a Graph token (%#), without echoing it', async (token) => {
+      const { service, mocks } = serviceWith();
+      const result = await service.addConnection({
+        tenantId: TENANT,
+        brandId: BRAND,
+        provider: 'meta_ads',
+        externalAccount: 'act_1',
+        actor: ACTOR,
+        accessToken: new Secret(token),
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION_FAILED', details: { field: 'accessToken' } },
+      });
+      expect(JSON.stringify(result)).not.toContain(token);
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it('normalises the number Ads Manager shows', () => {
+      expect(normaliseMetaAdAccount(' 987 ')).toBe('act_987');
+      expect(normaliseMetaAdAccount('act_987')).toBe('act_987');
+    });
   });
 
   it('passes store refusals through (duplicate account, unknown brand)', async () => {

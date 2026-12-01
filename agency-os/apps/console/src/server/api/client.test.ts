@@ -182,6 +182,7 @@ describe('createApiClient', () => {
     expect(await api.listConnections(TENANT, BRAND)).toEqual([connection]);
     await api.addConnection(TENANT, BRAND, 'search_console', 'sc-domain:a.co');
     await api.setConnectionStatus(TENANT, BRAND, DOC, 'paused');
+    await api.addConnection(TENANT, BRAND, 'meta_ads', 'act_1', 'EAAB-token-0123456789');
     expect(calls[0]?.url.pathname).toBe(`/v1/tenants/${TENANT}/brands/${BRAND}/connections`);
     expect(calls[1]?.body).toEqual({
       provider: 'search_console',
@@ -191,6 +192,11 @@ describe('createApiClient', () => {
       `/v1/tenants/${TENANT}/brands/${BRAND}/connections/${DOC}/status`,
     );
     expect(calls[2]?.body).toEqual({ status: 'paused' });
+    expect(calls[3]?.body).toEqual({
+      provider: 'meta_ads',
+      externalAccount: 'act_1',
+      accessToken: 'EAAB-token-0123456789',
+    });
   });
 
   it('asks for the page-two report over the chosen days, the whole list at once', async () => {

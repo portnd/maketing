@@ -188,6 +188,9 @@ services:
       OIDC_AUDIENCE: agency-os-api
       # Internal URL: the API never leaves the server to fetch signing keys.
       OIDC_JWKS_URL: http://agency-os-keycloak:8080/realms/agency-os/protocol/openid-connect/certs
+      # Seals Meta tokens into the vault; the API never holds the private key (ADR 0028 §4).
+      VAULT_PUBLIC_KEYS: ${VAULT_PUBLIC_KEYS:?}
+      VAULT_ACTIVE_KEY_ID: ${VAULT_ACTIVE_KEY_ID:?}
     depends_on:
       db-roles: { condition: service_completed_successfully }
       valkey: { condition: service_healthy }
@@ -216,6 +219,8 @@ services:
       TEMPORAL_TASK_QUEUE: agency-os
       # Search Console + GA4 syncs (ADR 0028): the key is a read-only file, never an env var.
       GOOGLE_SERVICE_ACCOUNT_KEY_FILE: /run/secrets/google-service-account
+      # Opens Meta tokens for syncs; only the worker has it (ADR 0028 §4).
+      VAULT_PRIVATE_KEYS: ${VAULT_PRIVATE_KEYS:?}
     secrets: [google-service-account]
     depends_on:
       db-roles: { condition: service_completed_successfully }

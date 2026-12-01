@@ -7,6 +7,7 @@ import type {
   PageTwoReport,
   SeoReportsService,
 } from '@agency-os/analytics';
+import { Secret } from '@agency-os/config';
 import { map, ok } from '@agency-os/kernel';
 import type {
   AnalyticsPort,
@@ -70,6 +71,9 @@ export function createAnalyticsAdapter(
         provider: connection.provider,
         externalAccount: connection.externalAccount,
         actor: actorOf(scope),
+        ...(connection.accessToken !== undefined && {
+          accessToken: new Secret(connection.accessToken),
+        }),
       });
       return map(result, toConnectionDto);
     },

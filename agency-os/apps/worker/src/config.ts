@@ -8,6 +8,7 @@ import {
   secretUrl,
   url,
 } from '@agency-os/config';
+import { vaultPrivateKeysSchema } from '@agency-os/vault';
 import { z } from 'zod';
 
 export const workerConfigSchema = z
@@ -53,6 +54,12 @@ export const workerConfigSchema = z
       .regex(/^\/[^\0]*$/, 'must be an absolute path')
       .max(4096)
       .optional(),
+    /**
+     * The vault's private keys (`id:base64 PKCS#8`, comma-separated, old keys kept until every
+     * credential is re-wrapped). Only the worker holds them, to open Meta tokens for syncs
+     * (ADR 0028 §4). Without them, Meta connections fail closed with CONFIG_INVALID.
+     */
+    VAULT_PRIVATE_KEYS: vaultPrivateKeysSchema.optional(),
     /** The hourly analytics sync schedule; turn off where no syncs should run (e.g. tests). */
     ANALYTICS_SCHEDULE_ENABLED: booleanFlag.prefault('true'),
 

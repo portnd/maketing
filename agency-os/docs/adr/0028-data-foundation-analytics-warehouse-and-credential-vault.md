@@ -185,6 +185,18 @@ The vault is `platform/vault` plus the table `vault.credentials` (tenant-scoped,
 1. Schema, vault, Search Console connector, sync workflows, read path: Sprint 7, first.
 2. GA4 Data API connector (`runReport`).
 3. Meta Ads insights connector (Graph API, `ads_read` token from the vault).
+   - **Built 2026-12-02** (migration 0017, `analytics.meta_ads_daily`). Insights at
+     `level=campaign`, `time_increment=1`, Graph API v23.0, cursor paging, UTC days. Each sync
+     re-pulls the last 28 settled days, because Meta revises results inside its attribution
+     window. Leads and purchases come from the aggregate `lead` and `purchase` action types;
+     spend and purchase value are stored in the currency's minor unit.
+   - **Token path.** The console sends the System User token once, over HTTPS. The API seals it
+     with the vault's public key in the same transaction as the connection, and never returns
+     it. The worker opens it per sync window, inside the tenant's scope, and every open is
+     audited (`vault.credential_decrypted`).
+   - **Graph errors.** Code 190 (bad or expired token) and codes 10 and 200–299 (no permission)
+     mark the connection `needs_attention`. Throttling codes (4, 17, 32, 613, 80000, 80003, 80004, 80014) and HTTP 429 retry
+     later.
 
 Each connector ships with contract tests against recorded provider responses (MSW-style local
 fixtures) and a scheduled smoke test against the real API in staging (ENGINEERING_STANDARDS §6).

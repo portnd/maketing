@@ -138,8 +138,10 @@ export interface ApiClient {
   readonly addConnection: (
     tenantId: string,
     brandId: string,
-    provider: 'search_console' | 'ga4',
+    provider: 'search_console' | 'ga4' | 'meta_ads',
     externalAccount: string,
+    /** Meta's System User token; the API seals it into the vault and never returns it. */
+    accessToken?: string,
   ) => Promise<DataConnection>;
   readonly setConnectionStatus: (
     tenantId: string,
@@ -335,11 +337,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       return result.items;
     },
 
-    async addConnection(tenantId, brandId, provider, externalAccount) {
+    async addConnection(tenantId, brandId, provider, externalAccount, accessToken) {
       return unwrap(
         await client.POST('/v1/tenants/{tenantId}/brands/{brandId}/connections', {
           params: brandPath(tenantId, brandId),
-          body: { provider, externalAccount },
+          body: { provider, externalAccount, ...(accessToken !== undefined && { accessToken }) },
         }),
       );
     },

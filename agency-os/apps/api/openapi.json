@@ -2401,8 +2401,9 @@
         }
       },
       "post": {
-        "summary": "Connect a Search Console or GA4 property; its backfill starts on the next hourly sync",
+        "summary": "Connect a Search Console or GA4 property or a Meta ad account; its backfill starts on the next hourly sync",
         "tags": ["analytics"],
+        "description": "Meta Ads needs `accessToken`, a System User token with ads_read. It is sealed into the vault in the same transaction and is never returned. Google sources take no token: they read as the agency service account.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2410,8 +2411,9 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "provider": { "type": "string", "enum": ["search_console", "ga4"] },
-                  "externalAccount": { "type": "string", "minLength": 1, "maxLength": 500 }
+                  "provider": { "type": "string", "enum": ["search_console", "ga4", "meta_ads"] },
+                  "externalAccount": { "type": "string", "minLength": 1, "maxLength": 500 },
+                  "accessToken": { "type": "string", "minLength": 1, "maxLength": 1024 }
                 },
                 "required": ["provider", "externalAccount"],
                 "additionalProperties": false

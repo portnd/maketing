@@ -27,4 +27,19 @@ add KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD "$(secret)"
 add CONSOLE_CLIENT_SECRET "$(secret)"
 add CONSOLE_VALKEY_PASSWORD "$(secret)"
 add CONSOLE_LOGIN_STATE_KEY "$(key32)"
+# Credential vault (ADR 0028 §4): an RSA-3072 key pair, base64 DER. The API gets only the public
+# key (it seals); the worker gets the private key (it opens). Made once; rotation adds a key with
+# `pnpm --filter @agency-os/vault keygen` and re-wraps, it never replaces one here.
+if ! grep -q '^VAULT_ACTIVE_KEY_ID=' .env; then
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$work/key.pem" 2>/dev/null
+  key_id="s0-$(date -u +%Y%m%d)"
+  public=$(openssl pkey -in "$work/key.pem" -pubout -outform DER | openssl base64 -A)
+  private=$(openssl pkcs8 -topk8 -nocrypt -in "$work/key.pem" -outform DER | openssl base64 -A)
+  rm -rf "$work"
+  add VAULT_PUBLIC_KEYS "$key_id:$public"
+  add VAULT_PRIVATE_KEYS "$key_id:$private"
+  add VAULT_ACTIVE_KEY_ID "$key_id"
+fi
 echo "$(pwd)/.env is complete (mode 600)"

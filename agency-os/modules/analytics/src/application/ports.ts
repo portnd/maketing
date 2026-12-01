@@ -1,6 +1,8 @@
-import type { AppError, Result } from '@agency-os/kernel';
+import type { Secret } from '@agency-os/config';
+import type { AppError, Result, TenantId } from '@agency-os/kernel';
 import type { Connection, ConnectionRef } from '../domain/connection.js';
 import type { Ga4Fact } from '../domain/ga4.js';
+import type { MetaAdsFact } from '../domain/meta-ads.js';
 import type { SearchConsoleFact } from '../domain/search-console.js';
 import type { DateWindow } from '../domain/sync-plan.js';
 
@@ -39,6 +41,32 @@ export interface Ga4Source {
   runReport(request: Ga4ReportRequest): Promise<Result<unknown, AppError>>;
 }
 
+export interface MetaAdsInsightsRequest {
+  /** `act_123`. */
+  readonly adAccount: string;
+  readonly window: DateWindow;
+  /** The System User token, revealed from the vault for this sync only. */
+  readonly token: Secret;
+  /** The cursor of the next page; undefined for the first. */
+  readonly after: string | undefined;
+}
+
+/**
+ * Meta's Marketing API (`GET /act_{id}/insights`): one page, as returned. Errors use the kernel
+ * codes as for the Google sources; an expired or revoked token is `UNAUTHENTICATED`.
+ */
+export interface MetaAdsSource {
+  insights(request: MetaAdsInsightsRequest): Promise<Result<unknown, AppError>>;
+}
+
+/** Reveals a connection's vault credential for one sync, and audits it (ADR 0028 §4). */
+export interface CredentialReader {
+  reveal(
+    ref: { readonly tenantId: TenantId; readonly credentialId: string },
+    use: { readonly connectionId: string; readonly workflowId: string },
+  ): Promise<Result<Secret, AppError>>;
+}
+
 export interface WindowOutcome {
   readonly window: DateWindow;
   readonly workflowId: string;
@@ -68,6 +96,11 @@ export interface AnalyticsStore {
    * the provider filled in after we had synced it as empty.
    */
   restartBackfill(ref: ConnectionRef): Promise<boolean>;
+  /** The same, for a Meta Ads window. */
+  commitMetaAdsWindow(
+    ref: ConnectionRef,
+    outcome: WindowOutcome & { readonly facts: readonly MetaAdsFact[] },
+  ): Promise<void>;
   /** Records a failed run; with `needsAttention` the connection stops syncing until fixed. */
   recordFailedRun(
     ref: ConnectionRef,

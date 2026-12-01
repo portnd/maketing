@@ -92,6 +92,7 @@ export function createAnalyticsStore(deps: {
             sql<string>`history_start::text`.as('history_start'),
             sql<string | null>`synced_through::text`.as('synced_through'),
             sql<boolean>`data_seen_at IS NOT NULL`.as('has_data'),
+            'credential_id',
           ])
           .where('tenant_id', '=', ref.tenantId)
           .where('id', '=', ref.connectionId)
@@ -108,6 +109,7 @@ export function createAnalyticsStore(deps: {
         historyStart: row.history_start as LocalDate,
         syncedThrough: row.synced_through as LocalDate | null,
         hasData: row.has_data,
+        credentialId: row.credential_id,
       };
       return connection;
     },
@@ -149,6 +151,39 @@ export function createAnalyticsStore(deps: {
                 clicks: fact.clicks,
                 impressions: fact.impressions,
                 position: fact.position,
+                sync_run_id: runId,
+              })),
+            )
+            .execute();
+        }
+      });
+    },
+
+    async commitMetaAdsWindow(ref, outcome) {
+      await commitWindow(ref, outcome, outcome.facts.length, async (trx, runId) => {
+        await trx
+          .deleteFrom('analytics.meta_ads_daily')
+          .where('tenant_id', '=', ref.tenantId)
+          .where('connection_id', '=', ref.connectionId)
+          .where(inWindow(outcome.window))
+          .execute();
+        for (let offset = 0; offset < outcome.facts.length; offset += INSERT_BATCH) {
+          await trx
+            .insertInto('analytics.meta_ads_daily')
+            .values(
+              outcome.facts.slice(offset, offset + INSERT_BATCH).map((fact) => ({
+                tenant_id: ref.tenantId,
+                connection_id: ref.connectionId,
+                date: fact.date,
+                campaign_id: fact.campaignId,
+                campaign_name: fact.campaignName,
+                impressions: fact.impressions,
+                clicks: fact.clicks,
+                spend_minor: fact.spendMinor,
+                currency: fact.currency,
+                leads: fact.leads,
+                purchases: fact.purchases,
+                purchase_value_minor: fact.purchaseValueMinor,
                 sync_run_id: runId,
               })),
             )
