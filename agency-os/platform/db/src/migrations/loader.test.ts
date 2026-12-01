@@ -53,6 +53,7 @@ describe('loadMigrations', () => {
       'core_outbox_validate_terminal_state',
       'core_approval_kind_length',
       'core_approval_kind_length_validate',
+      'brand_brain_foundation',
     ]);
   });
 });

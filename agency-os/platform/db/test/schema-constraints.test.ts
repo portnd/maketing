@@ -1,5 +1,6 @@
 /** Invariants enforced by the database itself, independent of application code. */
 import { uuidV7Generator } from '@agency-os/kernel';
+import { createHash } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { asAdmin, seedTenantWithMember, type SeededTenant } from './support.js';
 
@@ -216,6 +217,241 @@ describe('core.cost_entries', () => {
       quantity,
       amount,
       currency,
+    ]);
+  });
+});
+
+describe('brand_brain', () => {
+  let tenant: SeededTenant;
+  let other: SeededTenant;
+  let brandId: string;
+  let otherBrandId: string;
+  let documentId: string;
+
+  const insertBrand = (id: string, tenantId: string, name: string) =>
+    asAdmin((client) =>
+      client.query('INSERT INTO brand_brain.brands (id, tenant_id, name) VALUES ($1, $2, $3)', [
+        id,
+        tenantId,
+        name,
+      ]),
+    );
+  const insertDocument = `INSERT INTO brand_brain.documents
+    (id, tenant_id, brand_id, kind, title, source_uri, content_sha256, char_count, chunk_count, status, embedding_model, embedded_at, failure_reason)
+    VALUES ($1, $2, $3, $4, 'Title', $5, $6, 10, 1, $7, $8, $9, $10)`;
+  const insertChunk = `INSERT INTO brand_brain.document_chunks
+    (id, tenant_id, brand_id, document_id, ordinal, content, embedding, embedding_model)
+    VALUES ($1, $2, $3, $4, $5, 'chunk', $6, $7)`;
+  const insertProfile = `INSERT INTO brand_brain.profiles
+    (id, tenant_id, brand_id, version, status, profile, created_by_type, created_by_id, approved_by, approved_at)
+    VALUES ($1, $2, $3, $4, $5, '{}', 'agent', 'brand_brain.profile_extract', $6, $7)`;
+  const sha = (character: string) => character.repeat(64);
+  /** Tests run in random order, so each chunk test gets its own document. */
+  const newDocument = async () => {
+    const id = uuidV7Generator.next();
+    await asAdmin((client) =>
+      client.query(insertDocument, [
+        id,
+        tenant.tenantId,
+        brandId,
+        'note',
+        null,
+        createHash('sha256').update(id).digest('hex'),
+        'pending',
+        null,
+        null,
+        null,
+      ]),
+    );
+    return id;
+  };
+  const vector = (dimensions: number) =>
+    `[${Array.from({ length: dimensions }, () => '0').join(',')}]`;
+
+  beforeAll(async () => {
+    [tenant, other] = await Promise.all([seedTenantWithMember(), seedTenantWithMember()]);
+    brandId = uuidV7Generator.next();
+    otherBrandId = uuidV7Generator.next();
+    documentId = uuidV7Generator.next();
+    await insertBrand(brandId, tenant.tenantId, 'Sound Studio');
+    await insertBrand(otherBrandId, other.tenantId, 'Other');
+    await asAdmin((client) =>
+      client.query(insertDocument, [
+        documentId,
+        tenant.tenantId,
+        brandId,
+        'service_doc',
+        null,
+        sha('0'),
+        'pending',
+        null,
+        null,
+        null,
+      ]),
+    );
+  });
+
+  it('keeps brand names unique per tenant, ignoring case', async () => {
+    await expect(
+      insertBrand(uuidV7Generator.next(), tenant.tenantId, 'sound studio'),
+    ).rejects.toThrow(/violates unique constraint/);
+    await expect(
+      insertBrand(uuidV7Generator.next(), other.tenantId, 'Sound Studio'),
+    ).resolves.toBeDefined();
+  });
+
+  it.each([
+    ['an unknown kind', 'brochure', null, sha('1'), 'pending', null, null, null],
+    ['a non-https source', 'website', 'http://example.com', sha('2'), 'pending', null, null, null],
+    ['a malformed hash', 'note', null, 'ABC', 'pending', null, null, null],
+    ['embedded without a model', 'note', null, sha('3'), 'embedded', null, null, null],
+    ['a model while pending', 'note', null, sha('4'), 'pending', 'voyage-4', new Date(), null],
+    ['failed without a reason', 'note', null, sha('5'), 'failed', null, null, null],
+    ['a reason while pending', 'note', null, sha('6'), 'pending', null, null, 'boom'],
+  ])('rejects a document with %s', async (_label, kind, uri, hash, status, model, at, reason) => {
+    await expectInsertFails(insertDocument, [
+      uuidV7Generator.next(),
+      tenant.tenantId,
+      brandId,
+      kind,
+      uri,
+      hash,
+      status,
+      model,
+      at,
+      reason,
+    ]);
+  });
+
+  it('ingests the same content once per brand', async () => {
+    await expectInsertFails(insertDocument, [
+      uuidV7Generator.next(),
+      tenant.tenantId,
+      brandId,
+      'note',
+      null,
+      sha('0'),
+      'pending',
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("rejects a document for another tenant's brand", async () => {
+    await expectInsertFails(insertDocument, [
+      uuidV7Generator.next(),
+      tenant.tenantId,
+      otherBrandId,
+      'note',
+      null,
+      sha('7'),
+      'pending',
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('accepts a 1024-dimension embedding and rejects any other dimension', async () => {
+    const documentId = await newDocument();
+    await expect(
+      asAdmin((client) =>
+        client.query(insertChunk, [
+          uuidV7Generator.next(),
+          tenant.tenantId,
+          brandId,
+          documentId,
+          0,
+          vector(1024),
+          'voyage-4',
+        ]),
+      ),
+    ).resolves.toBeDefined();
+    await expect(
+      asAdmin((client) =>
+        client.query(insertChunk, [
+          uuidV7Generator.next(),
+          tenant.tenantId,
+          brandId,
+          documentId,
+          1,
+          vector(512),
+          'voyage-4',
+        ]),
+      ),
+    ).rejects.toThrow(/expected 1024 dimensions/);
+  });
+
+  it.each([
+    ['a duplicate ordinal', 0, null, null, 'same'],
+    ['a negative ordinal', -1, null, null, 'same'],
+    ['an embedding without its model', 2, vector(1024), null, 'same'],
+    ['a chunk whose brand differs from its document', 3, null, null, 'other'],
+  ])('rejects a chunk with %s', async (_label, ordinal, embedding, model, brand) => {
+    // Rows are built before beforeAll runs, so brands are resolved here.
+    const documentId = await newDocument();
+    if (ordinal === 0) {
+      await asAdmin((client) =>
+        client.query(insertChunk, [
+          uuidV7Generator.next(),
+          tenant.tenantId,
+          brandId,
+          documentId,
+          0,
+          null,
+          null,
+        ]),
+      );
+    }
+    let chunkBrand = brandId;
+    if (brand === 'other') {
+      chunkBrand = uuidV7Generator.next();
+      await insertBrand(chunkBrand, tenant.tenantId, `Second ${chunkBrand}`);
+    }
+    await expectInsertFails(insertChunk, [
+      uuidV7Generator.next(),
+      tenant.tenantId,
+      chunkBrand,
+      documentId,
+      ordinal,
+      embedding,
+      model,
+    ]);
+  });
+
+  it('allows one approved profile per brand and requires an approver on approved versions', async () => {
+    const approve = (version: number) =>
+      asAdmin((client) =>
+        client.query(insertProfile, [
+          uuidV7Generator.next(),
+          tenant.tenantId,
+          brandId,
+          version,
+          'approved',
+          tenant.userId,
+          new Date(),
+        ]),
+      );
+    await expect(approve(1)).resolves.toBeDefined();
+    await expect(approve(2)).rejects.toThrow(/violates unique constraint/);
+    await expectInsertFails(insertProfile, [
+      uuidV7Generator.next(),
+      tenant.tenantId,
+      brandId,
+      3,
+      'approved',
+      null,
+      null,
+    ]);
+    await expectInsertFails(insertProfile, [
+      uuidV7Generator.next(),
+      tenant.tenantId,
+      brandId,
+      4,
+      'draft',
+      tenant.userId,
+      new Date(),
     ]);
   });
 });

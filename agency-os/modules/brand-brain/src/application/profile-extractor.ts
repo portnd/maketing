@@ -1,0 +1,118 @@
+import type { AgentRuntime, ModelTier, UntrustedDocument } from '@agency-os/agent-runtime';
+import { AppError, err, ok, type Result, type TenantId } from '@agency-os/kernel';
+import { brandProfileSchema, type BrandProfile } from '../domain/brand-profile.js';
+
+/**
+ * Drafts a structured BrandProfile from the brand's own documents. The result is always a
+ * draft: a human (client + Creative Director) approves it before any agent relies on it.
+ */
+
+export const PROFILE_EXTRACT_PURPOSE = 'brand_brain.profile_extract';
+export const MAX_EXTRACT_DOCUMENTS = 40;
+/** Keeps one extraction well inside the prompt limit and predictable in cost. */
+export const MAX_EXTRACT_CHARS = 120_000;
+
+export const PROFILE_EXTRACT_INSTRUCTIONS = `You build a structured brand profile for a marketing agency from the brand's own documents (services, website pages, FAQs, testimonials, policies).
+Fill every field from what the documents state. Rules:
+- Use only facts in the documents. Never invent prices, places, offers, credentials or claims. Leave optional fields out and lists empty when the documents say nothing.
+- Prices are integer minor units (satang for THB: 15,000 baht is 1500000) with an ISO currency code and the unit the price is for.
+- identity.positioning: one or two sentences on who the brand serves and why it is different, in the brand's main language.
+- voice: traits as short adjectives in the brand's language, formality from how the documents address customers, preferredTerms the brand actually uses, avoidTerms it avoids or should avoid, languages it writes in.
+- guardrails.prohibitedClaims: claims this brand must never make. For any health, wellness or beauty service this always includes curing or treating illness, effects on named medical conditions, replacing medical care and guaranteed results. Add any limits the documents state themselves.
+- guardrails.requiredDisclaimers: disclaimers the documents already use, or that its claims require.
+- Never copy customers' names or personal details into the profile.`;
+
+const PROFILE_EXTRACT_TASK =
+  'Build the brand profile for the brand named in the brand_name document from the brand_document documents.';
+
+export interface SourceDocument {
+  /** A document kind (see DOCUMENT_KINDS); only used as a label in the prompt. */
+  readonly kind: string;
+  readonly title: string;
+  readonly text: string;
+}
+
+export interface ProfileExtractRequest {
+  readonly tenantId: TenantId;
+  readonly brandName: string;
+  readonly documents: readonly SourceDocument[];
+}
+
+export interface ProfileExtractResult {
+  readonly profile: BrandProfile;
+  readonly callId: string;
+  readonly model: string;
+  readonly costMicros: bigint;
+}
+
+export interface ProfileExtractor {
+  extract(request: ProfileExtractRequest): Promise<Result<ProfileExtractResult, AppError>>;
+}
+
+function invalid(field: string, message: string): AppError {
+  return new AppError('VALIDATION_FAILED', `Invalid profile extraction: ${message}`, {
+    details: { field },
+  });
+}
+
+export function createProfileExtractor(deps: {
+  readonly runtime: AgentRuntime;
+  /** `reasoning` by default: one careful call that a human then reviews. */
+  readonly tier?: ModelTier;
+}): ProfileExtractor {
+  return {
+    async extract(request) {
+      const brandName = request.brandName.trim();
+      if (brandName.length === 0 || brandName.length > 200) {
+        return err(invalid('brandName', 'brandName must be 1–200 characters'));
+      }
+      const documents = request.documents.filter((document) => document.text.trim().length > 0);
+      if (documents.length === 0 || documents.length > MAX_EXTRACT_DOCUMENTS) {
+        return err(
+          invalid(
+            'documents',
+            `documents must contain 1–${String(MAX_EXTRACT_DOCUMENTS)} non-empty texts`,
+          ),
+        );
+      }
+      const totalChars = documents.reduce((sum, document) => sum + document.text.length, 0);
+      if (totalChars > MAX_EXTRACT_CHARS) {
+        return err(
+          invalid(
+            'documents',
+            `documents must total at most ${String(MAX_EXTRACT_CHARS)} characters`,
+          ),
+        );
+      }
+
+      const untrusted: UntrustedDocument[] = [
+        { source: 'brand_name', content: brandName },
+        ...documents.map((document) => ({
+          source: 'brand_document',
+          content: `[${document.kind}] ${document.title}\n\n${document.text}`,
+        })),
+      ];
+      const result = await deps.runtime.generateObject(
+        {
+          tenantId: request.tenantId,
+          purpose: PROFILE_EXTRACT_PURPOSE,
+          tier: deps.tier ?? 'reasoning',
+          prompt: {
+            instructions: PROFILE_EXTRACT_INSTRUCTIONS,
+            task: PROFILE_EXTRACT_TASK,
+            untrusted,
+          },
+          maxTokens: 8_000,
+        },
+        brandProfileSchema,
+      );
+      if (!result.ok) return result;
+      return ok({
+        profile: result.value.value,
+        callId: result.value.callId,
+        model: result.value.model,
+        costMicros: result.value.costMicros,
+      });
+    },
+  };
+}

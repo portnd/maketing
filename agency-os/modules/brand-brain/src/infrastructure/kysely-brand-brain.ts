@@ -1,0 +1,381 @@
+import { appendAuditEvent } from '@agency-os/audit';
+import { withAccessScope, type Database, type ScopedTransaction } from '@agency-os/db';
+import type { IdGenerator, TenantId, UserId } from '@agency-os/kernel';
+import { enqueueOutboxEvent } from '@agency-os/outbox';
+import { sql } from 'kysely';
+import type {
+  BrandBrainStore,
+  BrandBrainUnitOfWork,
+  DocumentRecord,
+  SearchHit,
+} from '../application/ports.js';
+import {
+  parseBrandProfile,
+  PROFILE_STATUSES,
+  type BrandProfileId,
+  type BrandProfileVersion,
+  type ProfileAuthorType,
+  type ProfileStatus,
+} from '../domain/brand-profile.js';
+import {
+  DOCUMENT_KINDS,
+  DOCUMENT_STATUSES,
+  type BrandDocumentId,
+  type BrandId,
+  type ChunkId,
+  type DocumentKind,
+  type DocumentStatus,
+} from '../domain/document.js';
+
+/** HNSW candidates examined per query; higher trades latency for recall (pgvector default 40). */
+export const HNSW_EF_SEARCH = 100;
+
+const AUTHOR_TYPES: readonly ProfileAuthorType[] = ['user', 'agent', 'system'];
+
+function narrow<T extends string>(allowed: readonly T[], value: string, what: string): T {
+  if (!(allowed as readonly string[]).includes(value)) {
+    throw new Error(`Unexpected ${what} value from database`);
+  }
+  return value as T;
+}
+
+/** pgvector text form: `[0.1,0.2,…]`. Non-finite values are rejected by pgvector itself. */
+export function toVectorLiteral(vector: readonly number[]): string {
+  return `[${vector.join(',')}]`;
+}
+
+const DOCUMENT_COLUMNS = [
+  'id',
+  'tenant_id',
+  'brand_id',
+  'kind',
+  'title',
+  'source_uri',
+  'content_sha256',
+  'char_count',
+  'chunk_count',
+  'status',
+  'embedding_model',
+  'embedded_at',
+  'failure_reason',
+  'created_at',
+] as const;
+
+export interface DocumentRow {
+  id: string;
+  tenant_id: string;
+  brand_id: string;
+  kind: string;
+  title: string;
+  source_uri: string | null;
+  content_sha256: string;
+  char_count: string;
+  chunk_count: string;
+  status: string;
+  embedding_model: string | null;
+  embedded_at: Date | null;
+  failure_reason: string | null;
+  created_at: Date;
+}
+
+export function toDocument(row: DocumentRow): DocumentRecord {
+  return {
+    id: row.id as BrandDocumentId,
+    tenantId: row.tenant_id as TenantId,
+    brandId: row.brand_id as BrandId,
+    kind: narrow<DocumentKind>(DOCUMENT_KINDS, row.kind, 'document kind'),
+    title: row.title,
+    ...(row.source_uri !== null && { sourceUri: row.source_uri }),
+    contentSha256: row.content_sha256,
+    charCount: Number(row.char_count),
+    chunkCount: Number(row.chunk_count),
+    status: narrow<DocumentStatus>(DOCUMENT_STATUSES, row.status, 'document status'),
+    ...(row.embedding_model !== null && { embeddingModel: row.embedding_model }),
+    ...(row.embedded_at !== null && { embeddedAt: row.embedded_at }),
+    ...(row.failure_reason !== null && { failureReason: row.failure_reason }),
+    createdAt: row.created_at,
+  };
+}
+
+const PROFILE_COLUMNS = [
+  'id',
+  'tenant_id',
+  'brand_id',
+  'version',
+  'status',
+  'profile',
+  'created_by_type',
+  'created_by_id',
+  'approved_by',
+  'approved_at',
+  'created_at',
+] as const;
+
+export interface ProfileRow {
+  id: string;
+  tenant_id: string;
+  brand_id: string;
+  version: string;
+  status: string;
+  profile: unknown;
+  created_by_type: string;
+  created_by_id: string;
+  approved_by: string | null;
+  approved_at: Date | null;
+  created_at: Date;
+}
+
+export function toProfile(row: ProfileRow): BrandProfileVersion {
+  const profile = parseBrandProfile(row.profile);
+  if (!profile.ok) throw new Error('Stored brand profile no longer matches the schema');
+  return {
+    id: row.id as BrandProfileId,
+    tenantId: row.tenant_id as TenantId,
+    brandId: row.brand_id as BrandId,
+    version: Number(row.version),
+    status: narrow<ProfileStatus>(PROFILE_STATUSES, row.status, 'profile status'),
+    profile: profile.value,
+    createdBy: {
+      type: narrow(AUTHOR_TYPES, row.created_by_type, 'profile author type'),
+      id: row.created_by_id,
+    },
+    ...(row.approved_by !== null &&
+      row.approved_at !== null && {
+        approval: { by: row.approved_by as UserId, at: row.approved_at },
+      }),
+    createdAt: row.created_at,
+  };
+}
+
+function store(trx: ScopedTransaction): BrandBrainStore {
+  return {
+    async insertBrand(brand) {
+      // ON CONFLICT instead of catching the error: a failed statement would abort the transaction.
+      const result = await sql`
+        INSERT INTO brand_brain.brands (id, tenant_id, name, created_at, updated_at)
+        VALUES (${brand.id}, ${brand.tenantId}, ${brand.name}, ${brand.createdAt}, ${brand.createdAt})
+        ON CONFLICT (tenant_id, lower(name)) DO NOTHING`.execute(trx);
+      return result.numAffectedRows === 1n ? 'inserted' : 'duplicate_name';
+    },
+
+    async lockBrand(brandId) {
+      const row = await trx
+        .selectFrom('brand_brain.brands')
+        .select('id')
+        .where('id', '=', brandId)
+        .forUpdate()
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
+    async brandExists(brandId) {
+      const row = await trx
+        .selectFrom('brand_brain.brands')
+        .select('id')
+        .where('id', '=', brandId)
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
+    async findDocumentByHash(brandId, contentSha256) {
+      const row = await trx
+        .selectFrom('brand_brain.documents')
+        .select(DOCUMENT_COLUMNS)
+        .where('brand_id', '=', brandId)
+        .where('content_sha256', '=', contentSha256)
+        .executeTakeFirst();
+      return row ? toDocument(row) : undefined;
+    },
+
+    async insertDocument(document, chunks) {
+      await trx
+        .insertInto('brand_brain.documents')
+        .values({
+          id: document.id,
+          tenant_id: document.tenantId,
+          brand_id: document.brandId,
+          kind: document.kind,
+          title: document.title,
+          source_uri: document.sourceUri ?? null,
+          content_sha256: document.contentSha256,
+          char_count: document.charCount,
+          chunk_count: document.chunkCount,
+          status: document.status,
+          created_at: document.createdAt,
+          updated_at: document.createdAt,
+        })
+        .execute();
+      // One multi-row INSERT (≤ ~700 rows for the largest document), not one per chunk.
+      await trx
+        .insertInto('brand_brain.document_chunks')
+        .values(
+          chunks.map((chunk) => ({
+            id: chunk.id,
+            tenant_id: document.tenantId,
+            brand_id: document.brandId,
+            document_id: document.id,
+            ordinal: chunk.ordinal,
+            content: chunk.content,
+            created_at: document.createdAt,
+            updated_at: document.createdAt,
+          })),
+        )
+        .execute();
+    },
+
+    async findDocument(documentId, options) {
+      let query = trx
+        .selectFrom('brand_brain.documents')
+        .select(DOCUMENT_COLUMNS)
+        .where('id', '=', documentId);
+      if (options?.forUpdate === true) query = query.forUpdate();
+      const row = await query.executeTakeFirst();
+      return row ? toDocument(row) : undefined;
+    },
+
+    async listChunksToEmbed(documentId) {
+      const rows = await trx
+        .selectFrom('brand_brain.document_chunks')
+        .select(['id', 'content'])
+        .where('document_id', '=', documentId)
+        .where('embedding', 'is', null)
+        .orderBy('ordinal')
+        .execute();
+      return rows.map((row) => ({ id: row.id as ChunkId, content: row.content }));
+    },
+
+    async saveEmbeddings(documentId, model, embeddings, at) {
+      await sql`
+        UPDATE brand_brain.document_chunks AS c
+           SET embedding = v.embedding::extensions.vector, embedding_model = ${model}
+          FROM unnest(
+                 ${embeddings.map((e) => e.chunkId)}::uuid[],
+                 ${embeddings.map((e) => toVectorLiteral(e.vector))}::text[]
+               ) AS v(id, embedding)
+         WHERE c.id = v.id AND c.document_id = ${documentId}`.execute(trx);
+      await trx
+        .updateTable('brand_brain.documents')
+        .set({ status: 'embedded', embedding_model: model, embedded_at: at })
+        .where('id', '=', documentId)
+        .execute();
+    },
+
+    async markDocumentFailed(documentId, reason) {
+      await trx
+        .updateTable('brand_brain.documents')
+        .set({ status: 'failed', failure_reason: reason })
+        .where('id', '=', documentId)
+        .execute();
+    },
+
+    async searchChunks(brandId, vector, limit) {
+      // Filtered HNSW search: iterative scans keep returning candidates until `limit` rows pass
+      // the brand filter (pgvector ≥ 0.8), in exact distance order.
+      await sql`SET LOCAL hnsw.iterative_scan = strict_order`.execute(trx);
+      await sql`SELECT set_config('hnsw.ef_search', ${String(HNSW_EF_SEARCH)}, true)`.execute(trx);
+      const query = toVectorLiteral(vector);
+      const result = await sql<{
+        chunk_id: string;
+        document_id: string;
+        title: string;
+        kind: string;
+        content: string;
+        distance: number;
+      }>`
+        SELECT c.id AS chunk_id, c.document_id, d.title, d.kind, c.content,
+               c.embedding OPERATOR(extensions.<=>) ${query}::extensions.vector AS distance
+          FROM brand_brain.document_chunks AS c
+          JOIN brand_brain.documents AS d
+            ON d.tenant_id = c.tenant_id AND d.brand_id = c.brand_id AND d.id = c.document_id
+         WHERE c.brand_id = ${brandId}
+           AND c.embedding IS NOT NULL
+           AND d.status = 'embedded'
+         ORDER BY c.embedding OPERATOR(extensions.<=>) ${query}::extensions.vector
+         LIMIT ${limit}`.execute(trx);
+      return result.rows.map((row): SearchHit => ({
+        chunkId: row.chunk_id as ChunkId,
+        documentId: row.document_id as BrandDocumentId,
+        documentTitle: row.title,
+        documentKind: narrow<DocumentKind>(DOCUMENT_KINDS, row.kind, 'document kind'),
+        content: row.content,
+        score: 1 - row.distance,
+      }));
+    },
+
+    async latestProfileVersion(brandId) {
+      const row = await trx
+        .selectFrom('brand_brain.profiles')
+        .select((eb) => eb.fn.max('version').as('latest'))
+        .where('brand_id', '=', brandId)
+        .executeTakeFirst();
+      const latest = row?.latest ?? null;
+      return latest === null ? 0 : Number(latest);
+    },
+
+    async insertProfile(profile) {
+      await trx
+        .insertInto('brand_brain.profiles')
+        .values({
+          id: profile.id,
+          tenant_id: profile.tenantId,
+          brand_id: profile.brandId,
+          version: profile.version,
+          status: profile.status,
+          profile: JSON.stringify(profile.profile),
+          created_by_type: profile.createdBy.type,
+          created_by_id: profile.createdBy.id,
+          approved_by: profile.approval?.by ?? null,
+          approved_at: profile.approval?.at ?? null,
+          created_at: profile.createdAt,
+          updated_at: profile.createdAt,
+        })
+        .execute();
+    },
+
+    async findProfile(brandId, query, options) {
+      let select = trx
+        .selectFrom('brand_brain.profiles')
+        .select(PROFILE_COLUMNS)
+        .where('brand_id', '=', brandId);
+      select =
+        'version' in query
+          ? select.where('version', '=', String(query.version))
+          : select.where('status', '=', query.status);
+      if (options?.forUpdate === true) select = select.forUpdate();
+      const row = await select.executeTakeFirst();
+      return row ? toProfile(row) : undefined;
+    },
+
+    async updateProfileStatus(profile) {
+      await trx
+        .updateTable('brand_brain.profiles')
+        .set({
+          status: profile.status,
+          approved_by: profile.approval?.by ?? null,
+          approved_at: profile.approval?.at ?? null,
+        })
+        .where('id', '=', profile.id)
+        .execute();
+    },
+  };
+}
+
+/** One transaction per unit of work: Brand Brain rows, audit event and outbox event commit together. */
+export function createKyselyBrandBrainUnitOfWork(
+  db: Database,
+  ids: IdGenerator,
+): BrandBrainUnitOfWork {
+  return {
+    run: (scope, work) =>
+      withAccessScope(db, scope, (trx) =>
+        work({
+          store: store(trx),
+          effects: {
+            audit: (event) => appendAuditEvent(trx, { ...event, tenantId: scope.tenantId }, ids),
+            publish: (event) =>
+              enqueueOutboxEvent(trx, { ...event, tenantId: scope.tenantId }, ids),
+          },
+        }),
+      ),
+  };
+}

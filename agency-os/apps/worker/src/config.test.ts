@@ -36,6 +36,11 @@ describe('workerConfigSchema', () => {
     },
   );
 
+  it('runs without a Voyage key outside production', () => {
+    const result = loadConfig(workerConfigSchema, minimal);
+    expect(result.ok && result.value.VOYAGE_API_KEY).toBeUndefined();
+  });
+
   it('refuses to send a Temporal API key without TLS', () => {
     expect(issuePaths({ ...minimal, TEMPORAL_API_KEY: 'secret' })).toEqual(['TEMPORAL_TLS']);
   });
@@ -44,6 +49,7 @@ describe('workerConfigSchema', () => {
     expect(issuePaths({ ...minimal, NODE_ENV: 'production' })).toEqual([
       'DATABASE_TLS_CA',
       'TEMPORAL_TLS',
+      'VOYAGE_API_KEY',
     ]);
   });
 
@@ -55,6 +61,7 @@ describe('workerConfigSchema', () => {
       TEMPORAL_ADDRESS: 'agency-os.abc12.tmprl.cloud:7233',
       TEMPORAL_TLS: 'true',
       TEMPORAL_API_KEY: 'key',
+      VOYAGE_API_KEY: 'voyage-key',
     });
     expect(result.ok).toBe(true);
   });

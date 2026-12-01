@@ -16,6 +16,7 @@ import {
   promptTokens,
   type IterationUsage,
 } from '../domain/pricing.js';
+import { findRepetitionInOutput } from '../domain/output-quality.js';
 import {
   buildPrompt,
   DEFAULT_PROMPT_LIMITS,
@@ -23,6 +24,7 @@ import {
   type PromptLimits,
 } from '../domain/prompt.js';
 import type { GatewayResponse, ModelGateway, SpendGuard, SpendRecord } from './ports.js';
+import { validatePurpose } from './purpose.js';
 
 export interface AgentCall {
   readonly tenantId: TenantId;
@@ -69,11 +71,7 @@ export interface AgentRuntimeDependencies {
 }
 
 export const MAX_NON_STREAMING_TOKENS = 16_000;
-/** Purposes label spend and traces; long enough for `area.task_name`, short enough to index. */
-export const MAX_PURPOSE_LENGTH = 100;
-// Linear-time: each segment starts after a literal '.', which no character class contains,
-// so there is exactly one way to match any input. Input length is also capped before matching.
-const PURPOSE_FORMAT = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+export { MAX_PURPOSE_LENGTH } from './purpose.js';
 
 /** Effort per tier when the caller does not choose: deep for reasoning, lean for bulk. */
 export const DEFAULT_EFFORT: Readonly<Record<ModelTier, Effort>> = {
@@ -103,18 +101,8 @@ export function createAgentRuntime(deps: AgentRuntimeDependencies): AgentRuntime
     call: AgentCall,
     outputSchema: z.ZodType | undefined,
   ): Promise<Result<{ response: GatewayResponse; meta: AgentResultMeta }, AppError>> {
-    if (
-      call.purpose.length > MAX_PURPOSE_LENGTH ||
-      // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- linear-time pattern, length capped first
-      !PURPOSE_FORMAT.test(call.purpose)
-    ) {
-      return err(
-        invalid(
-          'purpose',
-          'purpose must be dotted lower snake case, e.g. brand_brain.profile_extract',
-        ),
-      );
-    }
+    const purpose = validatePurpose(call.purpose, 'agent call');
+    if (!purpose.ok) return purpose;
     const maxTokens = call.maxTokens ?? MAX_NON_STREAMING_TOKENS;
     if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > MAX_NON_STREAMING_TOKENS) {
       return err(invalid('maxTokens', `maxTokens must be 1–${String(MAX_NON_STREAMING_TOKENS)}`));
@@ -157,6 +145,8 @@ export function createAgentRuntime(deps: AgentRuntimeDependencies): AgentRuntime
         const response = generated.value;
         const occurredAt = deps.clock.now();
         const records: SpendRecord[] = response.iterations.map((usage) => ({
+          provider: 'anthropic',
+          referenceType: 'agent_call',
           model: usage.model,
           tokens: promptTokens(usage) + usage.outputTokens,
           costMicros: iterationCostMicros(usage),
@@ -206,10 +196,28 @@ export function createAgentRuntime(deps: AgentRuntimeDependencies): AgentRuntime
     });
   }
 
+  /** Well-formed output can still be degenerate (a phrase looping); nobody should see it. */
+  function rejectRepetition(callId: string, output: unknown): AppError | undefined {
+    const found = findRepetitionInOutput(output);
+    if (found === undefined) return undefined;
+    return new AppError('MODEL_OUTPUT_INVALID', 'The model output repeats itself', {
+      details: {
+        callId,
+        reason: 'degenerate_repetition',
+        path: found.path,
+        unitLength: found.unitLength,
+        repeats: found.repeats,
+      },
+    });
+  }
+
   return {
     async generateText(call) {
       const result = await run(call, undefined);
-      return result.ok ? ok({ ...result.value.meta, text: result.value.response.text }) : result;
+      if (!result.ok) return result;
+      const { text } = result.value.response;
+      const repetition = rejectRepetition(result.value.meta.callId, text);
+      return repetition === undefined ? ok({ ...result.value.meta, text }) : err(repetition);
     },
 
     async generateObject(call, schema) {
@@ -228,6 +236,8 @@ export function createAgentRuntime(deps: AgentRuntimeDependencies): AgentRuntime
           ),
         );
       }
+      const repetition = rejectRepetition(result.value.meta.callId, validated.data);
+      if (repetition !== undefined) return err(repetition);
       return ok({ ...result.value.meta, value: validated.data });
     },
   };

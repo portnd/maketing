@@ -61,6 +61,8 @@ describe('createLedgerSpendGuard (PostgreSQL)', () => {
 
     await guard().record(tenantId, [
       {
+        provider: 'anthropic',
+        referenceType: 'agent_call',
         model: 'claude-sonnet-5-5',
         tokens: 1_500,
         costMicros: 7_000n,
@@ -69,12 +71,24 @@ describe('createLedgerSpendGuard (PostgreSQL)', () => {
         callId: 'call-1',
       },
       {
+        provider: 'anthropic',
+        referenceType: 'agent_call',
         model: 'claude-opus-4-8',
         tokens: 100,
         costMicros: 3_000n,
         estimated: true,
         occurredAt: clock.now(),
         callId: 'call-1',
+      },
+      {
+        provider: 'voyage',
+        referenceType: 'embedding_call',
+        model: 'voyage-4',
+        tokens: 20,
+        costMicros: 2n,
+        estimated: false,
+        occurredAt: clock.now(),
+        callId: 'call-2',
       },
     ]);
 
@@ -106,6 +120,16 @@ describe('createLedgerSpendGuard (PostgreSQL)', () => {
         provider: 'anthropic',
         reference_type: 'agent_call',
         reference_id: 'call-1',
+      },
+      {
+        model: 'voyage-4',
+        unit: 'tokens',
+        amount_micros: '2',
+        currency: 'USD',
+        category: 'llm',
+        provider: 'voyage',
+        reference_type: 'embedding_call',
+        reference_id: 'call-2',
       },
     ]);
 

@@ -13,6 +13,13 @@ packages:
 minimumReleaseAge: 4320 # nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age -- 3 days per ADR 0020
 trustPolicy: no-downgrade
 blockExoticSubdeps: true
+# Exact-version exceptions to the 3-day wait, for security fixes only. Each one is reviewed
+# (diff against the previous version: no new dependencies, install scripts or network/file
+# access) and recorded in ADR 0020. Remove an entry once the version is older than 3 days.
+minimumReleaseAgeExclude:
+  # GHSA-ghv9-86vm-4v8m (critical, cross-spawn < 7.1.0): published 2026-11-28, past the wait on
+  # 2026-12-02. Reviewed 7.0.6 → 7.1.2 on 2026-12-01.
+  - cross-spawn@7.1.2
 
 saveExact: true
 engineStrict: true
@@ -33,6 +40,11 @@ allowBuilds:
   '@swc/core': true
 
 overrides:
+  # GHSA-ghv9-86vm-4v8m: command injection on Windows through batch files. Dev only (ESLint,
+  # Stryker via execa) and our CI and dev machines are not Windows, but the gate is the gate.
+  # Both parents accept ^7.0.6; 7.1.2 adds further batch-file hardening on top of the 7.1.0 fix
+  # with the same runtime dependencies. Drop once eslint and execa resolve to ≥ 7.1.0 unaided.
+  cross-spawn: 7.1.2
   # GHSA-3g3m-2fjr-6pw4 (glob) + GHSA-g3hv-75wg-m249 (minimatch): archiver-utils, pulled in by
   # testcontainers (tests only), pins glob ^10, which has no fixed 10.x. glob 14.0.6 depends on
   # minimatch ^11 (fixed ≥ 11.0.1) and keeps the `sync` API archiver-utils calls (verified in

@@ -182,6 +182,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  cross-spawn: 7.1.2
   archiver-utils>glob: 14.0.6
   '@stryker-mutator/core>minimatch': 11.0.9
   typed-rest-client>qs: 6.16.2
@@ -309,11 +310,45 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
+  apps/demo:
+    dependencies:
+      '@agency-os/agent-runtime':
+        specifier: workspace:*
+        version: link:../../platform/agent-runtime
+      '@agency-os/brand-brain':
+        specifier: workspace:*
+        version: link:../../modules/brand-brain
+      '@agency-os/config':
+        specifier: workspace:*
+        version: link:../../platform/config
+      '@agency-os/db':
+        specifier: workspace:*
+        version: link:../../platform/db
+      '@agency-os/kernel':
+        specifier: workspace:*
+        version: link:../../platform/kernel
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@agency-os/testing':
+        specifier: workspace:*
+        version: link:../../platform/testing
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+
   apps/worker:
     dependencies:
+      '@agency-os/agent-runtime':
+        specifier: workspace:*
+        version: link:../../platform/agent-runtime
       '@agency-os/approvals':
         specifier: workspace:*
         version: link:../../modules/approvals
+      '@agency-os/brand-brain':
+        specifier: workspace:*
+        version: link:../../modules/brand-brain
       '@agency-os/config':
         specifier: workspace:*
         version: link:../../platform/config
@@ -394,6 +429,52 @@ importers:
       testcontainers:
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.3)(supports-color@7.2.0)
+
+  modules/brand-brain:
+    dependencies:
+      '@agency-os/agent-runtime':
+        specifier: workspace:*
+        version: link:../../platform/agent-runtime
+      '@agency-os/audit':
+        specifier: workspace:*
+        version: link:../../platform/audit
+      '@agency-os/db':
+        specifier: workspace:*
+        version: link:../../platform/db
+      '@agency-os/kernel':
+        specifier: workspace:*
+        version: link:../../platform/kernel
+      '@agency-os/outbox':
+        specifier: workspace:*
+        version: link:../../platform/outbox
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@agency-os/config':
+        specifier: workspace:*
+        version: link:../../platform/config
+      '@agency-os/evals':
+        specifier: workspace:*
+        version: link:../../platform/evals
+      '@agency-os/testing':
+        specifier: workspace:*
+        version: link:../../platform/testing
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      testcontainers:
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)(supports-color@7.2.0)
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
 
   platform/agent-runtime:
     dependencies:
@@ -530,6 +611,22 @@ importers:
       tsx:
         specifier: 4.23.15
         version: 4.23.15
+
+  platform/evals:
+    dependencies:
+      '@agency-os/agent-runtime':
+        specifier: workspace:*
+        version: link:../agent-runtime
+      '@agency-os/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@agency-os/testing':
+        specifier: workspace:*
+        version: link:../testing
 
   platform/kernel:
     dependencies:
@@ -2491,8 +2588,8 @@ packages:
     resolution: {integrity: sha512-piICUB6ei4IlTv1+653yq5+KoqfBYmj9bw6LqXoOneTMDXk5nM1qt12mFW1caG3LlJXEKW1Bp0WggEmIfQB34g==}
     engines: {node: '>= 14'}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   debug@4.4.3:
@@ -6107,7 +6204,7 @@ snapshots:
       crc-32: 1.2.2
       readable-stream: 4.8.0
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -6291,7 +6388,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.11
       ajv: 6.15.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@7.2.0)
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -6348,7 +6445,7 @@ snapshots:
   execa@9.6.1:
     dependencies:
       '@sindresorhus/merge-streams': 4.0.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       figures: 6.1.0
       get-stream: 9.0.1
       human-signals: 8.0.1

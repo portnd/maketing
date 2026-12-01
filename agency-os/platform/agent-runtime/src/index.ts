@@ -9,7 +9,19 @@ export {
   type AgentRuntimeDependencies,
   type AgentTextResult,
 } from './application/agent-runtime.js';
+export {
+  createEmbedder,
+  MAX_EMBED_TEXT_CHARS,
+  MAX_EMBED_TEXTS_PER_CALL,
+  type EmbedCall,
+  type Embedder,
+  type EmbedderDependencies,
+  type EmbedResult,
+} from './application/embedder.js';
 export type {
+  EmbeddingGateway,
+  EmbeddingGatewayRequest,
+  EmbeddingGatewayResponse,
   GatewayRequest,
   GatewayResponse,
   ModelGateway,
@@ -17,6 +29,18 @@ export type {
   SpendRecord,
   StopReason,
 } from './application/ports.js';
+export { MAX_PURPOSE_LENGTH, validatePurpose } from './application/purpose.js';
+export {
+  DEFAULT_EMBEDDING_MODEL,
+  EMBEDDING_MODEL_IDS,
+  EMBEDDING_MODELS,
+  EMBEDDING_PRICING_AS_OF,
+  embeddingCostMicros,
+  isEmbeddingModelId,
+  type EmbeddingInputType,
+  type EmbeddingModelId,
+  type EmbeddingModelSpec,
+} from './domain/embeddings.js';
 export {
   DEFAULT_ROUTES,
   EFFORT_LEVELS,
@@ -49,8 +73,21 @@ export {
 } from './domain/prompt.js';
 export {
   createAnthropicGateway,
+  createAnthropicGatewayFromOptions,
+  type AnthropicGatewayOptions,
   iterationsOf,
   mapAnthropicError,
   REFUSAL_FALLBACK_BETA,
 } from './infrastructure/anthropic-gateway.js';
 export { createLedgerSpendGuard } from './infrastructure/ledger-spend-guard.js';
+export {
+  createLocalHashEmbeddingGateway,
+  hashEmbedding,
+} from './infrastructure/local-hash-embedding-gateway.js';
+export { createUnconfiguredEmbeddingGateway } from './infrastructure/unconfigured-embedding-gateway.js';
+export {
+  createVoyageGateway,
+  mapVoyageStatus,
+  VOYAGE_BASE_URL,
+  type VoyageGatewayOptions,
+} from './infrastructure/voyage-gateway.js';

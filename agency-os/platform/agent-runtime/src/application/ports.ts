@@ -1,5 +1,6 @@
 import type { AppError, Result, TenantId } from '@agency-os/kernel';
 import type { z } from 'zod';
+import type { EmbeddingInputType, EmbeddingModelId } from '../domain/embeddings.js';
 import type { Effort, ModelId } from '../domain/models.js';
 import type { IterationUsage } from '../domain/pricing.js';
 
@@ -33,7 +34,28 @@ export interface ModelGateway {
   generate(request: GatewayRequest): Promise<Result<GatewayResponse, AppError>>;
 }
 
+export interface EmbeddingGatewayRequest {
+  readonly model: EmbeddingModelId;
+  readonly inputType: EmbeddingInputType;
+  /** Never truncated by the provider: an over-long text is an error, not a partial vector. */
+  readonly texts: readonly string[];
+}
+
+export interface EmbeddingGatewayResponse {
+  /** One vector per input text, in input order. */
+  readonly vectors: readonly (readonly number[])[];
+  readonly totalTokens: number;
+}
+
+/** Port to an embedding provider. Transport failures are returned, not thrown. */
+export interface EmbeddingGateway {
+  embed(request: EmbeddingGatewayRequest): Promise<Result<EmbeddingGatewayResponse, AppError>>;
+}
+
 export interface SpendRecord {
+  readonly provider: 'anthropic' | 'voyage' | 'local';
+  /** What the spend is attributed to in the cost ledger. */
+  readonly referenceType: 'agent_call' | 'embedding_call';
   readonly model: string;
   readonly tokens: number;
   readonly costMicros: bigint;

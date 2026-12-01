@@ -1,0 +1,125 @@
+import type { AuditEventInput, RecordedAuditEvent } from '@agency-os/audit';
+import type { AppError, Result, TenantId, UserId } from '@agency-os/kernel';
+import type { OutboxEventId, OutboxEventInput } from '@agency-os/outbox';
+import type { BrandProfileVersion } from '../domain/brand-profile.js';
+import type {
+  BrandDocumentId,
+  BrandId,
+  ChunkId,
+  DocumentKind,
+  DocumentStatus,
+} from '../domain/document.js';
+
+export interface Actor {
+  readonly type: 'user' | 'agent' | 'system';
+  readonly id: string;
+}
+
+export interface BrandRecord {
+  readonly id: BrandId;
+  readonly tenantId: TenantId;
+  readonly name: string;
+  readonly createdAt: Date;
+}
+
+export interface DocumentRecord {
+  readonly id: BrandDocumentId;
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+  readonly kind: DocumentKind;
+  readonly title: string;
+  readonly sourceUri?: string;
+  readonly contentSha256: string;
+  readonly charCount: number;
+  readonly chunkCount: number;
+  readonly status: DocumentStatus;
+  readonly embeddingModel?: string;
+  readonly embeddedAt?: Date;
+  readonly failureReason?: string;
+  readonly createdAt: Date;
+}
+
+export interface NewChunk {
+  readonly id: ChunkId;
+  readonly ordinal: number;
+  readonly content: string;
+}
+
+export interface ChunkToEmbed {
+  readonly id: ChunkId;
+  readonly content: string;
+}
+
+export interface ChunkEmbedding {
+  readonly chunkId: ChunkId;
+  readonly vector: readonly number[];
+}
+
+export interface SearchHit {
+  readonly chunkId: ChunkId;
+  readonly documentId: BrandDocumentId;
+  readonly documentTitle: string;
+  readonly documentKind: DocumentKind;
+  readonly content: string;
+  /** Cosine similarity in [-1, 1]; higher is closer. */
+  readonly score: number;
+}
+
+/** Persistence for Brand Brain, always inside one tenant-scoped transaction (RLS). */
+export interface BrandBrainStore {
+  /** `duplicate_name` when the tenant already has a brand with this name (any case). */
+  insertBrand(brand: BrandRecord): Promise<'inserted' | 'duplicate_name'>;
+  /** Locks the brand row (SELECT … FOR UPDATE) to serialise profile changes; false if absent. */
+  lockBrand(brandId: BrandId): Promise<boolean>;
+  brandExists(brandId: BrandId): Promise<boolean>;
+
+  findDocumentByHash(brandId: BrandId, contentSha256: string): Promise<DocumentRecord | undefined>;
+  insertDocument(document: DocumentRecord, chunks: readonly NewChunk[]): Promise<void>;
+  findDocument(
+    documentId: BrandDocumentId,
+    options?: { readonly forUpdate: boolean },
+  ): Promise<DocumentRecord | undefined>;
+  /** Chunks still without an embedding, in reading order. */
+  listChunksToEmbed(documentId: BrandDocumentId): Promise<ChunkToEmbed[]>;
+  /** Stores every vector and marks the document embedded, in one statement each. */
+  saveEmbeddings(
+    documentId: BrandDocumentId,
+    model: string,
+    embeddings: readonly ChunkEmbedding[],
+    at: Date,
+  ): Promise<void>;
+  markDocumentFailed(documentId: BrandDocumentId, reason: string): Promise<void>;
+  /** Nearest chunks of one brand's embedded documents, closest first. */
+  searchChunks(brandId: BrandId, vector: readonly number[], limit: number): Promise<SearchHit[]>;
+
+  /** Highest stored profile version for the brand, or 0. */
+  latestProfileVersion(brandId: BrandId): Promise<number>;
+  insertProfile(profile: BrandProfileVersion): Promise<void>;
+  findProfile(
+    brandId: BrandId,
+    query: { readonly version: number } | { readonly status: 'approved' },
+    options?: { readonly forUpdate: boolean },
+  ): Promise<BrandProfileVersion | undefined>;
+  updateProfileStatus(profile: BrandProfileVersion): Promise<void>;
+}
+
+/** Side effects that must commit atomically with the Brand Brain change. */
+export interface BrandBrainEffects {
+  audit(event: Omit<AuditEventInput, 'tenantId'>): Promise<Result<RecordedAuditEvent, AppError>>;
+  publish(event: Omit<OutboxEventInput, 'tenantId'>): Promise<Result<OutboxEventId, AppError>>;
+}
+
+export interface BrandBrainTransaction {
+  readonly store: BrandBrainStore;
+  readonly effects: BrandBrainEffects;
+}
+
+export interface BrandBrainScope {
+  readonly tenantId: TenantId;
+  readonly userId?: UserId;
+}
+
+/** Runs `work` in one database transaction under the tenant's RLS scope. */
+export interface BrandBrainUnitOfWork {
+  run<T>(scope: BrandBrainScope, work: (tx: BrandBrainTransaction) => Promise<T>): Promise<T>;
+}

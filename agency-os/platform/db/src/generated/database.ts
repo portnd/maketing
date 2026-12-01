@@ -28,6 +28,60 @@ export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface BrandBrainBrands {
+  created_at: Generated<Timestamp>;
+  id: string;
+  name: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BrandBrainDocumentChunks {
+  brand_id: string;
+  content: string;
+  created_at: Generated<Timestamp>;
+  document_id: string;
+  embedding: string | null;
+  embedding_model: string | null;
+  id: string;
+  ordinal: Int8;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BrandBrainDocuments {
+  brand_id: string;
+  char_count: Int8;
+  chunk_count: Int8;
+  content_sha256: string;
+  created_at: Generated<Timestamp>;
+  embedded_at: Timestamp | null;
+  embedding_model: string | null;
+  failure_reason: string | null;
+  id: string;
+  kind: string;
+  source_uri: string | null;
+  status: Generated<string>;
+  tenant_id: string;
+  title: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BrandBrainProfiles {
+  approved_at: Timestamp | null;
+  approved_by: string | null;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  profile: Json;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  version: Int8;
+}
+
 export interface CoreApprovalRequests {
   created_at: Generated<Timestamp>;
   decided_at: Timestamp | null;
@@ -143,6 +197,10 @@ export interface CoreUsers {
 }
 
 export interface DB {
+  'brand_brain.brands': BrandBrainBrands;
+  'brand_brain.document_chunks': BrandBrainDocumentChunks;
+  'brand_brain.documents': BrandBrainDocuments;
+  'brand_brain.profiles': BrandBrainProfiles;
   'core.approval_requests': CoreApprovalRequests;
   'core.audit_chain_heads': CoreAuditChainHeads;
   'core.audit_events': CoreAuditEvents;

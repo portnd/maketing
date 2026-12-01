@@ -16,10 +16,12 @@ live in [`docs/adr/`](docs/adr/README.md).
 | `platform/audit`         | Tamper-evident audit log (per-tenant SHA-256 hash chain)                                      |
 | `platform/outbox`        | Transactional outbox: enqueue with the business change; relay with leases, backoff, DLQ       |
 | `platform/cost-ledger`   | AI/generation/API spend ledger and fail-closed monthly budget guard (Bangkok months)          |
-| `platform/agent-runtime` | The only path to models: tier routing, budget guard, cost ledger, tracing, injection defence  |
+| `platform/agent-runtime` | The only path to models: tier routing, embeddings, budget guard, cost ledger, tracing         |
+| `platform/evals`         | LLM eval harness: golden datasets, graded runs, thresholds, reports                           |
 | `platform/testing`       | Test doubles and PostgreSQL Testcontainers fixtures (dev only)                                |
 | `modules/approvals`      | Human-in-the-loop approval gates (domain / application / infrastructure layers)               |
 | `apps/api`               | Fastify HTTP API: OpenAPI 3.1 (`openapi.json`), OIDC JWT auth, deny-by-default authorization  |
+| `modules/brand-brain`    | Brands, documents, pgvector retrieval, versioned brand profiles, claims checker               |
 | `apps/worker`            | Temporal worker (approval-gate workflow, activities) + outbox relay                           |
 | `infra/terraform`        | AWS landing zone (Organizations, SCPs, CloudTrail, GuardDuty, Security Hub, Config, SSO)      |
 | `docs/adr`               | Architecture Decision Records 0001–0022                                                       |
@@ -59,6 +61,27 @@ Checkov, CodeQL, OpenAPI breaking-change detection on PRs (oasdiff) and nightly 
 (`pnpm test:mutation`, Stryker, break threshold 80).
 
 Integration tests start their own PostgreSQL container — no local stack needed for `pnpm test`.
+
+`pnpm evals` runs the golden LLM evals (currently the Brand Brain claims checker, 60 cases)
+against the real model and fails when a suite misses its threshold. It needs `ANTHROPIC_API_KEY`
+and costs money: `EVAL_MAX_USD` caps each run (default 2). Reports go to `reports/evals/`. Dataset
+integrity is checked in the normal test run without calling any model.
+
+`pnpm demo` runs Brand Brain end to end on a fictional brand (`apps/demo/src/mock-brand.ts`) in a
+throwaway PostgreSQL container and writes `reports/demo/brand-brain-demo.html`: ingestion,
+retrieval, the AI-drafted and human-approved brand profile, grounded answers to customer
+questions, claims checks, cost ledger and audit trail. Keys are read from the environment or
+`.env.local` (git-ignored). Without `ANTHROPIC_API_KEY` the Claude steps are reported as skipped;
+without `VOYAGE_API_KEY`, or with `DEMO_EMBEDDINGS=local`, embeddings use the offline
+`local-hash-v1` model. `DEMO_MAX_USD` (default 3) is the demo tenant's hard budget. A full run
+with Claude costs about USD 0.22. A Voyage account without a payment method is limited to 3
+requests a minute, which the demo exceeds.
+
+Every agent call also passes a repetition check: output that matches its schema but loops on a
+phrase (8 or more back-to-back repeats) is rejected as a retryable `MODEL_OUTPUT_INVALID`.
+
+Brand Brain embeddings need `VOYAGE_API_KEY` in the worker's environment (ADR 0023). Without it,
+the worker starts but marks new documents failed with reason `CONFIG_INVALID`.
 
 ## Database changes
 

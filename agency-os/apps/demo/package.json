@@ -1,0 +1,25 @@
+{
+  "name": "@agency-os/demo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "End-to-end Brand Brain demo on a fictional brand; writes an HTML report. Not deployed.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "demo": "node --env-file-if-exists=../../.env.local --conditions=@agency-os/source --import tsx scripts/run-demo.ts"
+  },
+  "dependencies": {
+    "@agency-os/agent-runtime": "workspace:*",
+    "@agency-os/brand-brain": "workspace:*",
+    "@agency-os/config": "workspace:*",
+    "@agency-os/db": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@agency-os/testing": "workspace:*",
+    "tsx": "4.23.15"
+  }
+}
