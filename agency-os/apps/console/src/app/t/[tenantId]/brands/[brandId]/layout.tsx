@@ -1,0 +1,45 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { load, requireApi } from '../../../../../server/request';
+
+/** One brand: its name and the Brand Brain sections. */
+export default async function BrandLayout({
+  children,
+  params,
+}: {
+  readonly children: ReactNode;
+  readonly params: Promise<{ readonly tenantId: string; readonly brandId: string }>;
+}): Promise<ReactNode> {
+  const { tenantId, brandId } = await params;
+  const base = `/t/${tenantId}/brands/${brandId}`;
+  const api = await requireApi(base);
+  const brand = await load(base, () => api.getBrand(tenantId, brandId));
+  const tabs = [
+    { href: base, label: 'เอกสาร' },
+    { href: `${base}/search`, label: 'ค้นหา' },
+    { href: `${base}/profiles`, label: 'โปรไฟล์แบรนด์' },
+  ];
+  return (
+    <>
+      <p className="mb-1 text-sm">
+        <Link href={`/t/${tenantId}`} className="text-slate-500 hover:text-slate-800">
+          แบรนด์
+        </Link>
+        <span className="text-slate-400"> / </span>
+      </p>
+      <h1 className="mb-4 text-2xl font-semibold">{brand.name}</h1>
+      <nav aria-label="ส่วนของแบรนด์" className="mb-6 flex gap-1 border-b border-slate-200">
+        {tabs.map((tab) => (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            className="-mb-px border-b-2 border-transparent px-4 py-2 text-sm text-slate-600 hover:border-slate-300 hover:text-slate-900"
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
+      {children}
+    </>
+  );
+}

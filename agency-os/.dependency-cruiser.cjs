@@ -24,6 +24,11 @@ module.exports = {
           '(^|/)test/',
           '\\.test\\.ts$',
           '(^|/)scripts/',
+          // Next.js entry points (apps/console): the framework loads them by file name.
+          '^apps/console/src/app/',
+          '^apps/console/src/proxy\\.ts$',
+          '^apps/console/(next|postcss)\\.config\\.(ts|mjs)$',
+          '\\.test\\.tsx$',
         ],
       },
       to: {},
@@ -79,7 +84,7 @@ module.exports = {
         path: '^(apps|modules|platform)/[^/]+/src/',
         // src/testing/ holds test-support entry points (exported as `<pkg>/testing`).
         pathNot: [
-          '\\.test\\.ts$',
+          '\\.test\\.tsx?$',
           '^platform/testing/',
           '^(apps|modules|platform)/[^/]+/src/testing/',
         ],
@@ -93,7 +98,7 @@ module.exports = {
       from: {
         path: '^(apps|modules|platform)/[^/]+/src/',
         pathNot: [
-          '\\.test\\.ts$',
+          '\\.test\\.tsx?$',
           '^platform/testing/',
           '^(apps|modules|platform)/[^/]+/src/testing/',
         ],
@@ -118,14 +123,14 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(^|/)(dist|coverage|node_modules)/' },
+    exclude: { path: '(^|/)(dist|coverage|node_modules|\\.next)/|(^|/)next-env\\.d\\.ts$' },
     tsPreCompilationDeps: true,
     combinedDependencies: true,
     enhancedResolveOptions: {
       exportsFields: ['exports'],
       conditionNames: ['@agency-os/source', 'import', 'types', 'default'],
       mainFields: ['module', 'main', 'types'],
-      extensions: ['.ts', '.js', '.json'],
+      extensions: ['.ts', '.tsx', '.js', '.json'],
     },
     tsConfig: { fileName: 'tsconfig.base.json' },
   },

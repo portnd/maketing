@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+
+@layer base {
+  html {
+    font-family:
+      'Sarabun', 'Noto Sans Thai', 'Leelawadee UI', 'Thonburi', ui-sans-serif, system-ui, sans-serif;
+  }
+}

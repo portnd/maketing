@@ -1,0 +1,193 @@
+import { describe, expect, it } from 'vitest';
+import { createApiClient } from './client';
+import { ApiProblem } from './problem';
+
+const TENANT = '01938f3e-0000-7000-8000-000000000001';
+const BRAND = '01938f3e-0000-7000-8000-000000000002';
+const DOC = '01938f3e-0000-7000-8000-000000000003';
+const APPROVAL = '01938f3e-0000-7000-8000-000000000004';
+const EXTRACTION = '01938f3e-0000-7000-8000-000000000005';
+
+interface Recorded {
+  method: string;
+  url: URL;
+  authorization: string | null;
+  body: unknown;
+}
+
+function fakeApi(respond: (request: Recorded) => Response) {
+  const calls: Recorded[] = [];
+  const fetch = async (request: Request): Promise<Response> => {
+    const text = await request.text();
+    const recorded = {
+      method: request.method,
+      url: new URL(request.url),
+      authorization: request.headers.get('authorization'),
+      body: text === '' ? undefined : (JSON.parse(text) as unknown),
+    };
+    calls.push(recorded);
+    return respond(recorded);
+  };
+  const api = createApiClient({
+    baseUrl: new URL('http://api.internal:8080/'),
+    accessToken: 'token-123',
+    fetch,
+  });
+  return { api, calls };
+}
+
+const brand = { id: BRAND, name: 'Sound', createdAt: '2026-12-01T10:00:00Z' };
+
+describe('createApiClient', () => {
+  it('sends the bearer token to the internal base URL', async () => {
+    const { api, calls } = fakeApi(() => Response.json({ userId: TENANT, memberships: [] }));
+    expect(await api.me()).toEqual({ userId: TENANT, memberships: [] });
+    expect(calls[0]?.url.href).toBe('http://api.internal:8080/v1/me');
+    expect(calls[0]?.authorization).toBe('Bearer token-123');
+  });
+
+  it.each([
+    [
+      'listBrands',
+      (api: ReturnType<typeof createApiClient>) => api.listBrands(TENANT),
+      'GET',
+      `/v1/tenants/${TENANT}/brands?limit=100`,
+    ],
+    [
+      'listDocuments',
+      (api: ReturnType<typeof createApiClient>) => api.listDocuments(TENANT, BRAND),
+      'GET',
+      `/v1/tenants/${TENANT}/brands/${BRAND}/documents?limit=100`,
+    ],
+    [
+      'listApprovals',
+      (api: ReturnType<typeof createApiClient>) => api.listApprovals(TENANT),
+      'GET',
+      `/v1/tenants/${TENANT}/approvals?limit=100`,
+    ],
+    [
+      'listProfiles',
+      (api: ReturnType<typeof createApiClient>) => api.listProfiles(TENANT, BRAND),
+      'GET',
+      `/v1/tenants/${TENANT}/brands/${BRAND}/profiles`,
+    ],
+  ])('%s reads the first page of items', async (_name, call, method, path) => {
+    const { api, calls } = fakeApi(() => Response.json({ items: [] }));
+    expect(await call(api)).toEqual([]);
+    expect(calls[0]?.method).toBe(method);
+    expect(`${calls[0]?.url.pathname ?? ''}${calls[0]?.url.search ?? ''}`).toBe(path);
+  });
+
+  it('reads and creates brands', async () => {
+    const { api, calls } = fakeApi((request) =>
+      Response.json(brand, { status: request.method === 'POST' ? 201 : 200 }),
+    );
+    expect(await api.getBrand(TENANT, BRAND)).toEqual(brand);
+    expect(await api.createBrand(TENANT, 'Sound')).toEqual(brand);
+    expect(calls[1]?.body).toEqual({ name: 'Sound' });
+  });
+
+  it('adds a document with or without a source link', async () => {
+    const document = {
+      id: DOC,
+      kind: 'faq',
+      title: 'T',
+      charCount: 1,
+      chunkCount: 0,
+      status: 'pending',
+      createdAt: '2026-12-01T10:00:00Z',
+    };
+    const { api, calls } = fakeApi(() => Response.json(document, { status: 201 }));
+    await api.addDocument(TENANT, BRAND, { kind: 'faq', title: 'T', text: 'x' });
+    await api.addDocument(TENANT, BRAND, {
+      kind: 'faq',
+      title: 'T',
+      text: 'x',
+      sourceUri: 'https://a.example',
+    });
+    expect(calls[0]?.body).toEqual({ kind: 'faq', title: 'T', text: 'x' });
+    expect(calls[1]?.body).toEqual({
+      kind: 'faq',
+      title: 'T',
+      text: 'x',
+      sourceUri: 'https://a.example',
+    });
+  });
+
+  it('erases a document with its legal reason', async () => {
+    const { api, calls } = fakeApi(() => new Response(null, { status: 204 }));
+    await api.eraseDocument(TENANT, BRAND, DOC, 'client_request');
+    expect(calls[0]?.method).toBe('DELETE');
+    expect(calls[0]?.url.searchParams.get('reason')).toBe('client_request');
+  });
+
+  it('searches with a bounded result count', async () => {
+    const hits = [
+      { documentId: DOC, documentTitle: 'T', documentKind: 'faq', content: 'c', score: 0.8 },
+    ];
+    const { api, calls } = fakeApi(() => Response.json({ hits }));
+    expect(await api.search(TENANT, BRAND, 'price')).toEqual(hits);
+    expect(calls[0]?.body).toEqual({ query: 'price', limit: 8 });
+  });
+
+  it('reads and approves profile versions', async () => {
+    const { api, calls } = fakeApi((request) =>
+      request.method === 'POST'
+        ? new Response(null, { status: 204 })
+        : Response.json({ version: 2 }),
+    );
+    expect(await api.getProfile(TENANT, BRAND, 2)).toEqual({ version: 2 });
+    await api.approveProfile(TENANT, BRAND, 2);
+    expect(calls[1]?.url.pathname).toBe(
+      `/v1/tenants/${TENANT}/brands/${BRAND}/profiles/2/approval`,
+    );
+  });
+
+  it('requests and reads profile extractions', async () => {
+    const job = {
+      id: EXTRACTION,
+      status: 'pending',
+      requestedBy: { type: 'user', id: 'u' },
+      createdAt: '2026-12-01T10:00:00Z',
+    };
+    const { api, calls } = fakeApi(() => Response.json(job, { status: 202 }));
+    expect(await api.requestProfileExtraction(TENANT, BRAND)).toEqual(job);
+    expect(await api.getProfileExtraction(TENANT, BRAND, EXTRACTION)).toEqual(job);
+    expect(calls[1]?.url.pathname).toContain(`/profile-extractions/${EXTRACTION}`);
+  });
+
+  it('records an approval decision, with the note only when given', async () => {
+    const { api, calls } = fakeApi(() => Response.json({ id: APPROVAL }));
+    await api.decideApproval(TENANT, APPROVAL, 'approve', undefined);
+    await api.decideApproval(TENANT, APPROVAL, 'reject', 'not on brand');
+    expect(calls[0]?.body).toEqual({ decision: 'approve' });
+    expect(calls[1]?.body).toEqual({ decision: 'reject', note: 'not on brand' });
+  });
+
+  it('turns a problem response into an ApiProblem with its code and request id', async () => {
+    const { api } = fakeApi(() =>
+      Response.json(
+        { type: 'urn:x', title: 'Forbidden', status: 403, code: 'FORBIDDEN', requestId: 'req-1' },
+        { status: 403 },
+      ),
+    );
+    const error = await api.listBrands(TENANT).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiProblem);
+    expect(error).toMatchObject({ status: 403, code: 'FORBIDDEN', requestId: 'req-1' });
+  });
+
+  it('reports a non-problem failure body as an unexpected response', async () => {
+    const { api } = fakeApi(() => new Response('<html>bad gateway</html>', { status: 502 }));
+    await expect(api.me()).rejects.toMatchObject({ status: 502, code: 'UNEXPECTED_RESPONSE' });
+  });
+
+  it('fails a no-content call that the API refused', async () => {
+    const { api } = fakeApi(() =>
+      Response.json({ status: 404, code: 'NOT_FOUND' }, { status: 404 }),
+    );
+    await expect(api.eraseDocument(TENANT, BRAND, DOC, 'client_request')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(api.approveProfile(TENANT, BRAND, 1)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});

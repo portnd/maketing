@@ -1,0 +1,51 @@
+{
+  "name": "@agency-os/console",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Agency OS Ops Console (Next.js backend-for-frontend, ADR 0027): the agency team's web application.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 53000",
+    "build": "next build && tsx scripts/standalone-assets.ts",
+    "start": "node .next/standalone/apps/console/server.js",
+    "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "tsx e2e/prepare.ts && playwright test",
+    "api-types": "tsx scripts/api-types.ts",
+    "api-types:check": "tsx scripts/api-types.ts --check"
+  },
+  "dependencies": {
+    "@agency-os/config": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "iovalkey": "0.4.0",
+    "jose": "6.2.18",
+    "next": "16.4.6",
+    "openapi-fetch": "0.17.0",
+    "openid-client": "6.9.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@agency-os/testing": "workspace:*",
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.13",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "fast-check": "4.11.0",
+    "jsdom": "31.0.1",
+    "openapi-typescript": "7.13.0",
+    "pg": "8.23.1",
+    "postcss": "8.5.34",
+    "tailwindcss": "4.3.5",
+    "testcontainers": "12.2.2",
+    "tsx": "4.23.15"
+  }
+}

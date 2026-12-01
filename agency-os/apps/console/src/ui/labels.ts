@@ -1,0 +1,83 @@
+import type {
+  Approval,
+  BrandDocument,
+  DocumentKind,
+  ErasureReason,
+  Membership,
+  ProfileExtraction,
+  ProfileSummary,
+} from '../server/api/client';
+
+/** Thai names for API enums. Unknown values (a newer API) show as-is rather than break a page. */
+function lookup<K extends string>(table: Readonly<Record<K, string>>, value: string): string {
+  return (table as Readonly<Record<string, string>>)[value] ?? value;
+}
+
+const DOCUMENT_KIND: Readonly<Record<DocumentKind, string>> = {
+  service_doc: 'เอกสารบริการ',
+  website: 'เนื้อหาเว็บไซต์',
+  faq: 'คำถามที่พบบ่อย',
+  testimonial: 'รีวิวจากลูกค้า',
+  policy: 'นโยบาย',
+  note: 'บันทึก',
+};
+
+const DOCUMENT_STATUS: Readonly<Record<BrandDocument['status'], string>> = {
+  pending: 'กำลังเตรียมให้ค้นหา',
+  embedded: 'พร้อมค้นหา',
+  failed: 'เตรียมไม่สำเร็จ',
+};
+
+const ERASURE_REASON: Readonly<Record<ErasureReason, string>> = {
+  client_request: 'ลูกค้าขอให้ลบ',
+  data_subject_request: 'เจ้าของข้อมูลขอให้ลบ (PDPA)',
+  retention_expired: 'ครบระยะเวลาเก็บรักษา',
+  ingested_in_error: 'นำเข้าผิดพลาด',
+};
+
+const PROFILE_STATUS: Readonly<Record<ProfileSummary['status'], string>> = {
+  draft: 'ฉบับร่าง',
+  approved: 'อนุมัติแล้ว (ใช้งานอยู่)',
+  superseded: 'ถูกแทนที่แล้ว',
+};
+
+const EXTRACTION_STATUS: Readonly<Record<ProfileExtraction['status'], string>> = {
+  pending: 'AI กำลังร่าง',
+  succeeded: 'ร่างเสร็จแล้ว',
+  failed: 'ร่างไม่สำเร็จ',
+};
+
+const APPROVAL_STATUS: Readonly<Record<Approval['status'], string>> = {
+  pending: 'รออนุมัติ',
+  approved: 'อนุมัติแล้ว',
+  rejected: 'ไม่อนุมัติ',
+  expired: 'หมดเวลา',
+  cancelled: 'ยกเลิกแล้ว',
+};
+
+const ROLE: Readonly<Record<Membership['role'], string>> = {
+  agency_owner: 'เจ้าของเอเจนซี่',
+  strategist: 'นักวางกลยุทธ์',
+  creative: 'ครีเอทีฟ',
+  engineer: 'วิศวกร',
+  performance: 'ฝ่าย performance',
+  ops: 'ฝ่ายปฏิบัติการ',
+  client_admin: 'ผู้ดูแลฝั่งลูกค้า',
+  client_approver: 'ผู้อนุมัติฝั่งลูกค้า',
+  client_viewer: 'ผู้ดูฝั่งลูกค้า',
+};
+
+const ACTOR: Readonly<Record<'user' | 'agent' | 'system', string>> = {
+  user: 'ผู้ใช้',
+  agent: 'AI',
+  system: 'ระบบ',
+};
+
+export const documentKindLabel = (value: string): string => lookup(DOCUMENT_KIND, value);
+export const documentStatusLabel = (value: string): string => lookup(DOCUMENT_STATUS, value);
+export const erasureReasonLabel = (value: string): string => lookup(ERASURE_REASON, value);
+export const profileStatusLabel = (value: string): string => lookup(PROFILE_STATUS, value);
+export const extractionStatusLabel = (value: string): string => lookup(EXTRACTION_STATUS, value);
+export const approvalStatusLabel = (value: string): string => lookup(APPROVAL_STATUS, value);
+export const roleLabel = (value: string): string => lookup(ROLE, value);
+export const actorLabel = (value: string): string => lookup(ACTOR, value);
