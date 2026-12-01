@@ -1370,6 +1370,63 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/reports/marketing-daily': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Google Search and GA4 totals per day for a brand (at most 366 days)
+     * @description Only days with data are listed. `revenueMinor` is in the minor unit of `currency` (satang, cents); `currency` is absent on days with Search Console data only.
+     */
+    get: {
+      parameters: {
+        query: {
+          from: string;
+          to: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                currency?: string;
+                /** Format: date */
+                date: string;
+                engagedSessions: number;
+                keyEvents: number;
+                revenueMinor: number;
+                searchClicks: number;
+                searchImpressions: number;
+                sessions: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/reports/seo-page-two': {
     parameters: {
       query?: never;

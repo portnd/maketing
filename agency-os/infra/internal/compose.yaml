@@ -257,6 +257,8 @@ services:
       LOG_LEVEL: info
       PORT: '8090'
       PUBLIC_URL: https://mcp.agency.how.co.th
+      # Only Caddy reaches this port; it sets X-Forwarded-For.
+      TRUST_PROXY: 'true'
       OIDC_ISSUER: https://login.agency.how.co.th/realms/agency-os
       # Internal URL: the server never leaves the host to fetch signing keys.
       OIDC_JWKS_URL: http://agency-os-keycloak:8080/realms/agency-os/protocol/openid-connect/certs

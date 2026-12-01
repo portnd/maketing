@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import type { AgencyApi } from './api.js';
 import { bearerChallenge, type VerifyResult } from './auth.js';
@@ -13,10 +14,15 @@ export interface McpServerDependencies {
   readonly verify: (authorization: string | undefined) => Promise<VerifyResult>;
   readonly api: AgencyApi;
   readonly version: string;
+  /** Trust X-Forwarded-For (only behind the server's own reverse proxy). */
+  readonly trustProxy?: boolean;
+  /** Per client address, before authentication. One instance, so the memory store suffices. */
+  readonly rateLimit?: { readonly max: number; readonly timeWindowMs: number };
   readonly logger?: FastifyBaseLogger;
 }
 
 export const MCP_PATH = '/mcp';
+const DEFAULT_RATE_LIMIT = { max: 120, timeWindowMs: 60_000 } as const;
 const METADATA_PATH = '/.well-known/oauth-protected-resource';
 
 /**
@@ -32,6 +38,18 @@ export async function buildMcpServer(deps: McpServerDependencies): Promise<Fasti
     keepAliveTimeout: 65_000,
     requestTimeout: 60_000,
     return503OnClosing: true,
+    trustProxy: deps.trustProxy ?? false,
+  });
+
+  const limit = deps.rateLimit ?? DEFAULT_RATE_LIMIT;
+  await app.register(rateLimit, {
+    max: limit.max,
+    timeWindow: limit.timeWindowMs,
+    errorResponseBuilder: (_request, context) => ({
+      statusCode: 429,
+      error: 'rate_limited',
+      error_description: `Too many requests; retry in ${context.after}`,
+    }),
   });
 
   const resource = new URL(MCP_PATH, deps.publicUrl).href;
@@ -50,7 +68,7 @@ export async function buildMcpServer(deps: McpServerDependencies): Promise<Fasti
     done(null, payload);
   });
 
-  app.get('/health/ready', () => ({ status: 'ok' }));
+  app.get('/health/ready', { config: { rateLimit: false } }, () => ({ status: 'ok' }));
   // RFC 9728 §3: metadata for the resource at /mcp, and at the root for clients that ask there.
   app.get(`${METADATA_PATH}${MCP_PATH}`, () => metadata);
   app.get(METADATA_PATH, () => metadata);

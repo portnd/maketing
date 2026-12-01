@@ -34,6 +34,7 @@ export function createTokenVerifier(deps: {
     }
     const match = BEARER.exec(authorization);
     const token = match?.[1];
+    // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- checks the regex group is absent, compares no secret
     if (token === undefined) {
       return { ok: false, error: 'invalid_request', description: 'Malformed Authorization header' };
     }

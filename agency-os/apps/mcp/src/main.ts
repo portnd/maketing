@@ -32,6 +32,8 @@ const app = await buildMcpServer({
   }),
   api: createAgencyApi({ baseUrl: config.API_URL }),
   version: config.SERVICE_VERSION,
+  trustProxy: config.TRUST_PROXY,
+  rateLimit: { max: config.RATE_LIMIT_PER_MINUTE, timeWindowMs: 60_000 },
   logger,
 });
 
