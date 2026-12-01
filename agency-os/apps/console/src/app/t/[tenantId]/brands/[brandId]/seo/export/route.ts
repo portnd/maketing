@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ApiProblem } from '../../../../../../../server/api/problem';
 import { pageTwoCsv, pageTwoFileName } from '../../../../../../../server/seo/page-two-csv';
 import { parseReportPeriod } from '../../../../../../../server/seo/period';
-import { requireApi, runtime } from '../../../../../../../server/request';
+import { requireApi } from '../../../../../../../server/request';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,8 +16,7 @@ export async function GET(
 ): Promise<NextResponse> {
   const { tenantId, brandId } = await params;
   const days = parseReportPeriod(request.nextUrl.searchParams.get('days') ?? undefined);
-  const page = `/t/${tenantId}/brands/${brandId}/seo?days=${String(days)}`;
-  const api = await requireApi(page);
+  const api = await requireApi(`/t/${tenantId}/brands/${brandId}/seo?days=${String(days)}`);
   try {
     const report = await api.pageTwoKeywords(tenantId, brandId, days);
     return new NextResponse(pageTwoCsv(report), {
@@ -29,13 +28,9 @@ export async function GET(
       },
     });
   } catch (error) {
-    // The API no longer accepts the token: sign in again, then land on the report page.
-    if (error instanceof ApiProblem && error.status === 401) {
-      return NextResponse.redirect(
-        new URL(`/auth/login?returnTo=${encodeURIComponent(page)}`, runtime().config.APP_URL),
-      );
-    }
-    if (error instanceof ApiProblem && (error.status === 404 || error.status === 403)) {
+    // 401: the API no longer accepts the session's token (it was revoked); 403/404: not this
+    // user's brand. No redirect here: the report page signs the user in again when they return.
+    if (error instanceof ApiProblem && [401, 403, 404].includes(error.status)) {
       return new NextResponse(null, { status: error.status });
     }
     throw error;

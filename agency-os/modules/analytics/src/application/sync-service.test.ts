@@ -110,6 +110,7 @@ describe('sync service', () => {
     source: SearchConsoleSource | undefined,
     ga4?: Ga4Source,
     maxPagesPerWindow?: number,
+    pageSizes?: { searchConsole?: number; ga4?: number },
   ) =>
     createSyncService({
       store,
@@ -119,7 +120,10 @@ describe('sync service', () => {
       maxWindowsPerRun: 3,
       syncIntervalMs: 55 * 60_000,
       ...(maxPagesPerWindow !== undefined && { maxPagesPerWindow }),
+      ...(pageSizes !== undefined && { pageSizes }),
     });
+  // Small pages keep the paging tests fast on slow CI runners; the defaults are checked once.
+  const SMALL = { searchConsole: 3, ga4: 4 };
 
   describe('planSync', () => {
     it('plans the oldest windows first for an active connection', async () => {
@@ -245,8 +249,16 @@ describe('sync service', () => {
   });
 
   describe('syncWindow', () => {
+    it('asks for the largest page Search Console allows by default', async () => {
+      const source = new ScriptedSource([ok([gscRow('2026-11-02', 'https://example.com/')])]);
+      await service(source).syncWindow(REF, WINDOW, 'w');
+      expect(source.requests).toEqual([
+        { property: 'sc-domain:example.com', window: WINDOW, startRow: 0, rowLimit: 25_000 },
+      ]);
+    });
+
     it('fetches every page and commits the window once', async () => {
-      const fullPage = Array.from({ length: 25_000 }, (_, i) =>
+      const fullPage = Array.from({ length: 3 }, (_, i) =>
         gscRow('2026-11-01', `https://example.com/${String(i)}`),
       );
       const source = new ScriptedSource([
@@ -254,13 +266,17 @@ describe('sync service', () => {
         ok([gscRow('2026-11-02', 'https://example.com/last')]),
       ]);
       clock.advance(0);
-      const result = await service(source).syncWindow(REF, WINDOW, 'analytics-sync-x');
-      expect(result).toEqual({ ok: true, value: { rowsWritten: 25_001, skipped: false } });
-      expect(source.requests.map((request) => request.startRow)).toEqual([0, 25_000]);
+      const result = await service(source, undefined, undefined, SMALL).syncWindow(
+        REF,
+        WINDOW,
+        'analytics-sync-x',
+      );
+      expect(result).toEqual({ ok: true, value: { rowsWritten: 4, skipped: false } });
+      expect(source.requests.map((request) => request.startRow)).toEqual([0, 3]);
       expect(source.requests[0]).toMatchObject({
         property: 'sc-domain:example.com',
         window: WINDOW,
-        rowLimit: 25_000,
+        rowLimit: 3,
       });
       expect(store.commits).toHaveLength(1);
       expect(store.commits[0]).toMatchObject({ window: WINDOW, workflowId: 'analytics-sync-x' });
@@ -332,7 +348,7 @@ describe('sync service', () => {
     });
 
     it('refuses to page forever', async () => {
-      const fullPage = Array.from({ length: 25_000 }, (_, i) =>
+      const fullPage = Array.from({ length: 3 }, (_, i) =>
         gscRow('2026-11-01', `https://example.com/${String(i)}`),
       );
       let requests = 0;
@@ -342,7 +358,7 @@ describe('sync service', () => {
           return Promise.resolve(ok(fullPage));
         },
       };
-      const result = await service(source, undefined, 3).syncWindow(REF, WINDOW, 'w');
+      const result = await service(source, undefined, 3, SMALL).syncWindow(REF, WINDOW, 'w');
       expect(result).toMatchObject({
         ok: false,
         error: {
@@ -407,27 +423,34 @@ describe('sync service', () => {
       store.current = connection({ provider: 'ga4', externalAccount: 'properties/42' });
     });
 
+    it('asks for the largest page GA4 allows by default', async () => {
+      const ga4 = new ScriptedGa4([ok(report(1, 1))]);
+      await service(undefined, ga4).syncWindow(REF, WINDOW, 'w');
+      expect(ga4.requests).toEqual([
+        { property: 'properties/42', window: WINDOW, offset: 0, limit: 100_000 },
+      ]);
+    });
+
     it('pages by offset until it has every row the report counts', async () => {
-      const ga4 = new ScriptedGa4([ok(report(100_000, 100_002)), ok(report(2, 100_002))]);
-      const result = await service(undefined, ga4).syncWindow(REF, WINDOW, 'w');
-      expect(result).toEqual({ ok: true, value: { rowsWritten: 100_002, skipped: false } });
-      expect(ga4.requests.map((request) => request.offset)).toEqual([0, 100_000]);
-      expect(ga4.requests[0]).toMatchObject({ property: 'properties/42', limit: 100_000 });
+      const ga4 = new ScriptedGa4([ok(report(4, 6)), ok(report(2, 6))]);
+      const result = await service(undefined, ga4, undefined, SMALL).syncWindow(REF, WINDOW, 'w');
+      expect(result).toEqual({ ok: true, value: { rowsWritten: 6, skipped: false } });
+      expect(ga4.requests.map((request) => request.offset)).toEqual([0, 4]);
+      expect(ga4.requests[0]).toMatchObject({ property: 'properties/42', limit: 4 });
       expect(store.ga4Commits[0]?.facts[0]).toMatchObject({
         revenueMinor: 150_050,
         currency: 'THB',
         landingPage: '/p0',
       });
-    }, 60_000);
+    });
 
     it('stops at a full last page when the count says so', async () => {
-      const ga4 = new ScriptedGa4([ok(report(100_000, 100_000))]);
-      expect(await service(undefined, ga4).syncWindow(REF, WINDOW, 'w')).toMatchObject({
-        ok: true,
-        value: { rowsWritten: 100_000 },
-      });
+      const ga4 = new ScriptedGa4([ok(report(4, 4))]);
+      expect(
+        await service(undefined, ga4, undefined, SMALL).syncWindow(REF, WINDOW, 'w'),
+      ).toMatchObject({ ok: true, value: { rowsWritten: 4 } });
       expect(ga4.requests).toHaveLength(1);
-    }, 60_000);
+    });
 
     it('fails loudly on a report outside the contract', async () => {
       const ga4 = new ScriptedGa4([ok({ ...report(1, 1), metricHeaders: [{ name: 'sessions' }] })]);
@@ -459,13 +482,13 @@ describe('sync service', () => {
       const ga4 = new ScriptedGa4([]);
       ga4.runReport = (request) => {
         ga4.requests.push(request);
-        return Promise.resolve(ok(report(100_000, 10_000_000)));
+        return Promise.resolve(ok(report(4, 10_000_000)));
       };
-      expect(await service(undefined, ga4, 2).syncWindow(REF, WINDOW, 'w')).toMatchObject({
+      expect(await service(undefined, ga4, 2, SMALL).syncWindow(REF, WINDOW, 'w')).toMatchObject({
         ok: false,
         error: { message: expect.stringContaining('More than 2 pages') as string },
       });
-      expect(ga4.requests.map((request) => request.offset)).toEqual([0, 100_000]);
+      expect(ga4.requests.map((request) => request.offset)).toEqual([0, 4]);
       expect(store.ga4Commits).toEqual([]);
     });
 
