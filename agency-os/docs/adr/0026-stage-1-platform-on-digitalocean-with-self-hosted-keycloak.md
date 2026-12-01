@@ -210,3 +210,10 @@ decisions 1–5:
   (5432) and Redis (6379) to the internet, along with other ports. The OS is past its security
   support. A compromise through them would reach this deployment too; this is why the data rule
   above exists.
+- **Update (2026-12-01):** the founder approved a DigitalOcean Cloud Firewall on this server,
+  `shared-server-web-and-ssh-only`.
+  - **Inbound:** only TCP 22, 80 and 443 are allowed.
+  - **Now closed to the internet:** ports 3000, 3002, 3389, 5432, 6379 and 8080, including other
+    projects' PostgreSQL and Redis.
+  - **Unaffected:** traffic inside the server (Docker networks, Caddy upstreams) and outbound
+    traffic.
