@@ -106,12 +106,13 @@ docker compose config -q || rollback
 docker compose up -d --remove-orphans || rollback
 ./keycloak-setup.sh >/dev/null || rollback
 
-# 6. Health, from inside the deployment's own network.
+# 6. Health, from inside the deployment's own network. The hostnames must be aliases on the
+#    `internal` network (CI checks this: verify-compose.sh).
 healthy() {
   docker run --rm --network agency-os-internal_internal --entrypoint sh \
     valkey/valkey:8.1-alpine -c \
     'wget -qO- -T 5 http://agency-os-api:8080/health/ready | grep -q ok &&
-     wget -qO /dev/null -T 5 http://console:3000/auth/signed-out' >/dev/null 2>&1
+     wget -qO /dev/null -T 5 http://agency-os-console:3000/auth/signed-out' >/dev/null 2>&1
 }
 attempt=0
 until healthy; do
