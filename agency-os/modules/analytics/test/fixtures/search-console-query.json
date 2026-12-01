@@ -1,0 +1,26 @@
+{
+  "_comment": "Shaped like the documented searchAnalytics.query response (developers.google.com/webmaster-tools/v1/searchanalytics/query, read 2026-12-01). Values are made up. Replace with a recorded staging response once a property is connected.",
+  "rows": [
+    {
+      "keys": [
+        "2026-11-20",
+        "https://example.com/corporate-sound-bath/",
+        "sound bath องค์กร",
+        "tha",
+        "DESKTOP"
+      ],
+      "clicks": 4,
+      "impressions": 61,
+      "ctr": 0.06557377049180328,
+      "position": 3.4426229508196724
+    },
+    {
+      "keys": ["2026-11-20", "https://example.com/", "sound healing กรุงเทพ", "tha", "MOBILE"],
+      "clicks": 0,
+      "impressions": 12,
+      "ctr": 0,
+      "position": 11.25
+    }
+  ],
+  "responseAggregationType": "byPage"
+}

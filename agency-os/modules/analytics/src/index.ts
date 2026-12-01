@@ -1,0 +1,79 @@
+export {
+  createSyncService,
+  RETRYABLE,
+  type SyncService,
+  type SyncServiceDeps,
+  type WindowResult,
+} from './application/sync-service.js';
+export type {
+  AnalyticsStore,
+  Ga4ReportRequest,
+  Ga4Source,
+  SearchConsoleQuery,
+  SearchConsoleSource,
+  WindowOutcome,
+} from './application/ports.js';
+export {
+  isGa4Property,
+  isSearchConsoleProperty,
+  isSyncable,
+  PROVIDERS,
+  type BrandId,
+  type Connection,
+  type ConnectionId,
+  type ConnectionRef,
+  type ConnectionStatus,
+  type Provider,
+} from './domain/connection.js';
+export { parseLocalDate, type LocalDate } from './domain/local-date.js';
+export {
+  defaultHistoryStart,
+  GA4_POLICY,
+  planWindows,
+  SEARCH_CONSOLE_POLICY,
+  settledThrough,
+  type DateWindow,
+  type SyncPolicy,
+} from './domain/sync-plan.js';
+export {
+  createGoogleTokenProvider,
+  GOOGLE_TOKEN_URL,
+  parseServiceAccountKey,
+  SCOPES,
+  type ServiceAccountKey,
+  type TokenProvider,
+} from './infrastructure/google-service-account.js';
+export { createAnalyticsStore } from './infrastructure/kysely-analytics-store.js';
+export {
+  createSearchConsoleClient,
+  SEARCH_CONSOLE_BASE_URL,
+} from './infrastructure/search-console-client.js';
+export { checkAgentSql, MAX_AGENT_SQL_LENGTH } from './domain/agent-sql.js';
+export {
+  runAgentQuery,
+  type AgentQueryOptions,
+  type AgentQueryResult,
+} from './infrastructure/agent-query-runner.js';
+export {
+  createConnectionsService,
+  normaliseGa4Property,
+  normaliseSearchConsoleProperty,
+  type ConnectableProvider,
+  type Actor,
+  type BrandRef,
+  type ConnectionsService,
+  type ConnectionsStore,
+  type ConnectionView,
+  type NewConnection,
+  type SettableStatus,
+} from './application/connections-service.js';
+export { createConnectionsStore } from './infrastructure/kysely-connections-store.js';
+export {
+  GA4_DIMENSIONS,
+  GA4_METRICS,
+  minorUnitDigits,
+  parseGa4Report,
+  toMinorUnits,
+  type Ga4Fact,
+} from './domain/ga4.js';
+export { createGa4Client, GA4_BASE_URL } from './infrastructure/ga4-client.js';
