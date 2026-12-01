@@ -153,8 +153,32 @@ The vault is `platform/vault` plus the table `vault.credentials` (tenant-scoped,
   - wrapped so at most 1,000 rows come back;
   - after a guard rejects anything but a single `SELECT`/`WITH` statement. The guard is defence in
     depth: the role is the real boundary.
-- **Evals.** A golden eval for cross-source questions lands with the agent tool that uses this
-  path (ENGINEERING_STANDARDS: ≥ 50 cases, numbers must match the warehouse).
+- **The marketing analyst** (amendment, 2026-12-02) is the first agent on this path. It works
+  in two model calls with our code between them:
+  1. The model writes one query.
+  2. Our code checks that the query filters on the brand, then runs it through the query runner
+     (at most 200 rows).
+  3. The model answers from the rows only and lists every number it states.
+
+  Two safeguards:
+  - **One retry:** a failed query is retried once, with our own explanation of the failure.
+  - **Untrusted input:** the question and the result rows travel as untrusted documents.
+    Search terms come from strangers, so they can carry instructions.
+
+- **Evals.** `pnpm --filter @agency-os/analytics eval` runs the analyst against a real
+  PostgreSQL with the migrations applied, as `agency_agent_reader`.
+  - **Fixture:** a fictional brand. A second brand in the same tenant has ten times its numbers,
+    so a missing brand filter shows in every total.
+  - **51 golden cases:**
+    - totals, ratios, rankings and period comparisons across Search Console and GA4;
+    - questions in English;
+    - refusals: personal data, writes, other brands, forecasts;
+    - periods with no data;
+    - a planted search term that gives orders.
+  - **Expected numbers:** computed from the fixture in plain code. A unit test keeps the dataset
+    and the fixture equal.
+  - **Gate:** at least 90 % overall, and 100 % on refusals and injection.
+  - **First run** (2026-12-02): 51/51, USD 0.40.
 
 ### 6. Delivery order
 

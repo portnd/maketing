@@ -5,5 +5,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "test", "vitest.config.ts", "vitest.mutation.config.ts"]
+  "include": ["src", "test", "evals", "scripts", "vitest.config.ts", "vitest.mutation.config.ts"]
 }
