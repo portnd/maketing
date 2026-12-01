@@ -1370,6 +1370,69 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/reports/seo-page-two': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Search terms on Google page two (average position 11–20), biggest estimated gain first
+     * @description Sums Search Console data over the last `days` synced days. `potentialClicks` estimates the extra clicks the period would have brought at `targetPosition`.
+     */
+    get: {
+      parameters: {
+        query?: {
+          days?: number;
+          limit?: number;
+          minImpressions?: number;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                clicks: number;
+                ctr: number;
+                impressions: number;
+                page: string;
+                position: number;
+                potentialClicks: number;
+                query: string;
+              }[];
+              targetPosition: number;
+              window?: {
+                /** Format: date */
+                end: string;
+                /** Format: date */
+                start: string;
+              };
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/search': {
     parameters: {
       query?: never;

@@ -10,6 +10,7 @@ import type {
   ApprovalView,
   AuditChainStatus,
   AnalyticsPort,
+  PageTwoReportDto,
   BrandBrainPort,
   ConnectionViewDto,
   BrandDocumentView,
@@ -255,14 +256,35 @@ export function connectionDto(overrides: Partial<ConnectionViewDto> = {}): Conne
   };
 }
 
+export function pageTwoReportDto(): PageTwoReportDto {
+  return {
+    window: { start: '2026-11-01', end: '2026-11-28' },
+    targetPosition: 5,
+    items: [
+      {
+        query: 'ติดโซล่าเซลล์ ลำปาง',
+        page: 'https://je.co.th/areas/lampang/',
+        clicks: 2,
+        impressions: 400,
+        ctr: 0.005,
+        position: 13.2,
+        potentialClicks: 26,
+      },
+    ],
+  };
+}
+
 /** A scripted analytics port that records its calls; `next` fails the next call once. */
 export function fakeAnalytics(): AnalyticsPort & {
   calls: AnalyticsCall[];
   next: { ok: false; error: AppError } | undefined;
+  /** The page-two report the next call returns once (default: {@link pageTwoReportDto}). */
+  nextPageTwo: PageTwoReportDto | undefined;
 } {
   const port = {
     calls: [] as AnalyticsCall[],
     next: undefined as { ok: false; error: AppError } | undefined,
+    nextPageTwo: undefined as PageTwoReportDto | undefined,
   };
   const answer = <T>(method: keyof AnalyticsPort, args: unknown[], value: T) => {
     port.calls.push({ method, args });
@@ -275,6 +297,11 @@ export function fakeAnalytics(): AnalyticsPort & {
     addConnection: (...args) => answer('addConnection', args, connectionDto()),
     setConnectionStatus: (...args) =>
       answer('setConnectionStatus', args, connectionDto({ status: 'paused' })),
+    pageTwoKeywords: (...args) => {
+      const report = port.nextPageTwo ?? pageTwoReportDto();
+      port.nextPageTwo = undefined;
+      return answer('pageTwoKeywords', args, report);
+    },
   };
   return Object.assign(port, methods);
 }

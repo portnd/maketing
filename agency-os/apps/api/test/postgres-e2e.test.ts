@@ -2,7 +2,12 @@
  * End to end against a real PostgreSQL (RLS on): real JWT verification, real
  * adapters, real audit chain. Only the identity provider is local.
  */
-import { createConnectionsService, createConnectionsStore } from '@agency-os/analytics';
+import {
+  createConnectionsService,
+  createConnectionsStore,
+  createSeoReportsService,
+  createSeoReportStore,
+} from '@agency-os/analytics';
 import { appendAuditEvent } from '@agency-os/audit';
 import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
 import { ok, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
@@ -131,6 +136,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           store: createConnectionsStore({ db, ids: uuidV7Generator, now: () => NOW }),
           clock: { now: () => NOW },
         }),
+        createSeoReportsService({ store: createSeoReportStore({ db }) }),
       ),
       rateLimit: { max: 1_000, timeWindowMs: 60_000 },
       trustProxy: false,
@@ -648,6 +654,51 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         'analytics.connection_created',
         'analytics.connection_status_changed',
       ]);
+
+      // The SEO page-two report reads the synced facts in the tenant's scope.
+      await withClient(adminUrl, async (client) => {
+        await client.query(
+          `INSERT INTO analytics.search_console_daily
+             (tenant_id, connection_id, date, page, query, country, device, clicks, impressions, position, sync_run_id)
+           VALUES ($1, $2, '2026-11-20', 'https://example.com/a', 'page two term', 'tha', 'MOBILE', 1, 300, 13.5, $3),
+                  ($1, $2, '2026-11-20', 'https://example.com/b', 'page one term', 'tha', 'MOBILE', 50, 300, 2, $3)`,
+          [owner.tenantId, connection.id, uuidV7Generator.next()],
+        );
+        await client.query(
+          "UPDATE analytics.connections SET synced_through = '2026-11-28' WHERE id = $1",
+          [connection.id],
+        );
+      });
+      const report = await call(
+        owner.subject,
+        'GET',
+        `${ownerBase}/${brandId}/reports/seo-page-two`,
+      );
+      expect(report.statusCode).toBe(200);
+      expect(report.json()).toEqual({
+        window: { start: '2026-11-01', end: '2026-11-28' },
+        targetPosition: 5,
+        items: [
+          {
+            query: 'page two term',
+            page: 'https://example.com/a',
+            clicks: 1,
+            impressions: 300,
+            ctr: 1 / 300,
+            position: 13.5,
+            potentialClicks: 20,
+          },
+        ],
+      });
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${owner.tenantId}/brands/${brandId}/reports/seo-page-two`,
+          )
+        ).statusCode,
+      ).toBe(404);
     });
   });
 });

@@ -77,3 +77,21 @@ export {
   type Ga4Fact,
 } from './domain/ga4.js';
 export { createGa4Client, GA4_BASE_URL } from './infrastructure/ga4-client.js';
+export {
+  createSeoReportsService,
+  PAGE_TWO_LIMITS,
+  type PageTwoReport,
+  type PageTwoRequest,
+  type SeoReportStore,
+  type SeoReportsService,
+} from './application/seo-reports-service.js';
+export {
+  expectedCtr,
+  isOnPageTwo,
+  PAGE_TWO,
+  pageTwoOpportunities,
+  TARGET_POSITION,
+  type PageTwoOpportunity,
+  type QueryPagePerformance,
+} from './domain/seo-opportunities.js';
+export { createSeoReportStore, MAX_CANDIDATES } from './infrastructure/kysely-seo-report-store.js';

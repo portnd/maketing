@@ -1,5 +1,10 @@
 // Composition root and process entry point. Business logic lives elsewhere (and is tested there).
-import { createConnectionsService, createConnectionsStore } from '@agency-os/analytics';
+import {
+  createConnectionsService,
+  createConnectionsStore,
+  createSeoReportsService,
+  createSeoReportStore,
+} from '@agency-os/analytics';
 import { loadConfig, readProcessEnvironment } from '@agency-os/config';
 import { createDatabase } from '@agency-os/db';
 import { systemClock, uuidV7Generator } from '@agency-os/kernel';
@@ -91,6 +96,7 @@ const app = await buildApp({
       store: createConnectionsStore({ db, ids: uuidV7Generator, now: () => systemClock.now() }),
       clock: systemClock,
     }),
+    createSeoReportsService({ store: createSeoReportStore({ db }) }),
   ),
   brandBrain: createBrandBrainAdapter(
     createBrandBrainService({

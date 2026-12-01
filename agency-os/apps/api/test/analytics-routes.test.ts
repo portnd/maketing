@@ -13,6 +13,7 @@ import {
   CONNECTION_1,
   connectionDto,
   createTestApi,
+  pageTwoReportDto,
   TENANT_A,
   type TestApi,
 } from './fakes.js';
@@ -52,8 +53,16 @@ const SET_STATUS: RouteCase = {
   status: 200,
 };
 
+const PAGE_TWO: RouteCase = {
+  name: 'SEO page-two report',
+  method: 'GET',
+  url: `/v1/tenants/${TENANT_A}/brands/${BRAND_1}/reports/seo-page-two`,
+  permission: 'analytics.read',
+  status: 200,
+};
+
 /** Every analytics route with a valid request and the permission it must require. */
-const ROUTES: readonly RouteCase[] = [LIST, ADD, SET_STATUS];
+const ROUTES: readonly RouteCase[] = [LIST, ADD, SET_STATUS, PAGE_TWO];
 
 describe('analytics routes', () => {
   let api: TestApi;
@@ -71,6 +80,7 @@ describe('analytics routes', () => {
   beforeEach(() => {
     api.analyticsPort.calls.length = 0;
     api.analyticsPort.next = undefined;
+    api.analyticsPort.nextPageTwo = undefined;
     api.world.roles.set(`${ALICE}:${TENANT_A}`, 'agency_owner');
   });
 
@@ -179,6 +189,50 @@ describe('analytics routes', () => {
   ])('rejects %s', async (_case, payload) => {
     const response = await send({ method: 'POST', url: `${BASE}/${CONNECTION_1}/status`, payload });
     expect(response.statusCode).toBe(400);
+  });
+
+  describe('SEO page-two report', () => {
+    it('applies the default period, threshold and size', async () => {
+      const response = await send(PAGE_TWO);
+      expect(response.json()).toEqual(pageTwoReportDto());
+      expect(api.analyticsPort.calls[0]).toEqual({
+        method: 'pageTwoKeywords',
+        args: [
+          { tenantId: TENANT_A, userId: ALICE },
+          BRAND_1,
+          { days: 28, minImpressions: 10, limit: 100 },
+        ],
+      });
+    });
+
+    it('passes the parameters through', async () => {
+      await send({ ...PAGE_TWO, url: `${PAGE_TWO.url}?days=90&minImpressions=1&limit=500` });
+      expect(api.analyticsPort.calls[0]?.args[2]).toEqual({
+        days: 90,
+        minImpressions: 1,
+        limit: 500,
+      });
+    });
+
+    it.each([
+      'days=6',
+      'days=91',
+      'days=abc',
+      'minImpressions=0',
+      'limit=501',
+      'limit=2.5',
+      'brand=other',
+    ])('rejects ?%s before the module is called', async (query) => {
+      const response = await send({ ...PAGE_TWO, url: `${PAGE_TWO.url}?${query}` });
+      expect(response.statusCode).toBe(400);
+      expect(api.analyticsPort.calls).toHaveLength(0);
+    });
+
+    it('leaves the window out when nothing has synced', async () => {
+      api.analyticsPort.nextPageTwo = { targetPosition: 5, items: [] };
+      const response = await send(PAGE_TWO);
+      expect(response.json()).toEqual({ targetPosition: 5, items: [] });
+    });
   });
 
   it('rejects a malformed connection id', async () => {

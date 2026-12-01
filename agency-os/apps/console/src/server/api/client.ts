@@ -38,6 +38,12 @@ export type ProfileExtraction = Json<
   200
 >;
 export type Approval = Json<'/v1/tenants/{tenantId}/approvals', 'get', 200>['items'][number];
+export type PageTwoReport = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/reports/seo-page-two',
+  'get',
+  200
+>;
+export type PageTwoKeyword = PageTwoReport['items'][number];
 export type DataConnection = Json<
   '/v1/tenants/{tenantId}/brands/{brandId}/connections',
   'get',
@@ -141,6 +147,12 @@ export interface ApiClient {
     connectionId: string,
     status: 'active' | 'paused',
   ) => Promise<DataConnection>;
+  /** Search terms on Google page two over the last `days` synced days (7–90). */
+  readonly pageTwoKeywords: (
+    tenantId: string,
+    brandId: string,
+    days: number,
+  ) => Promise<PageTwoReport>;
 }
 
 /**
@@ -338,6 +350,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           '/v1/tenants/{tenantId}/brands/{brandId}/connections/{connectionId}/status',
           { params: { path: { tenantId, brandId, connectionId } }, body: { status } },
         ),
+      );
+    },
+
+    async pageTwoKeywords(tenantId, brandId, days) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/reports/seo-page-two', {
+          params: { path: { tenantId, brandId }, query: { days, limit: 500 } },
+        }),
       );
     },
   };

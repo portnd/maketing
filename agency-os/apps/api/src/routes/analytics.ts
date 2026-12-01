@@ -1,6 +1,7 @@
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { access, requireTenantScope } from '../http/access.js';
+import { PAGE_TWO_LIMITS } from '@agency-os/analytics';
 import type { AnalyticsPort } from '../ports.js';
 
 const isoDate = z.iso.date();
@@ -102,6 +103,57 @@ export const analyticsRoutes: FastifyPluginCallbackZod<{ analytics: AnalyticsPor
           request.body.status,
         ),
       );
+    },
+  );
+
+  const bounded = (bounds: {
+    readonly min: number;
+    readonly max: number;
+    readonly default: number;
+  }) => z.coerce.number().int().min(bounds.min).max(bounds.max).default(bounds.default);
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/reports/seo-page-two',
+    {
+      config: { access: access.tenant('analytics.read') },
+      schema: {
+        summary:
+          'Search terms on Google page two (average position 11–20), biggest estimated gain first',
+        description:
+          'Sums Search Console data over the last `days` synced days. `potentialClicks` estimates ' +
+          'the extra clicks the period would have brought at `targetPosition`.',
+        tags: ['analytics'],
+        params: brandParams,
+        querystring: z.strictObject({
+          days: bounded(PAGE_TWO_LIMITS.days),
+          minImpressions: bounded(PAGE_TWO_LIMITS.minImpressions),
+          limit: bounded(PAGE_TWO_LIMITS.limit),
+        }),
+        response: {
+          200: z.object({
+            window: z.object({ start: isoDate, end: isoDate }).optional(),
+            targetPosition: z.number().int(),
+            items: z.array(
+              z.object({
+                query: z.string(),
+                page: z.string(),
+                clicks: z.number().int().nonnegative(),
+                impressions: z.number().int().nonnegative(),
+                ctr: z.number().min(0).max(1),
+                position: z.number(),
+                potentialClicks: z.number().int().nonnegative(),
+              }),
+            ),
+          }),
+        },
+      },
+    },
+    async (request) => {
+      const scope = requireTenantScope(request.principal);
+      const report = unwrap(
+        await analytics.pageTwoKeywords(scope, request.params.brandId, request.query),
+      );
+      return { ...report, items: [...report.items] };
     },
   );
 

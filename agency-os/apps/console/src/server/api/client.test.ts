@@ -193,6 +193,19 @@ describe('createApiClient', () => {
     expect(calls[2]?.body).toEqual({ status: 'paused' });
   });
 
+  it('asks for the page-two report over the chosen days, the whole list at once', async () => {
+    const report = { targetPosition: 5, items: [] };
+    const { api, calls } = fakeApi(() => Response.json(report));
+    expect(await api.pageTwoKeywords(TENANT, BRAND, 56)).toEqual(report);
+    expect(calls[0]?.url.pathname).toBe(
+      `/v1/tenants/${TENANT}/brands/${BRAND}/reports/seo-page-two`,
+    );
+    expect(Object.fromEntries(calls[0]?.url.searchParams ?? [])).toEqual({
+      days: '56',
+      limit: '500',
+    });
+  });
+
   it('turns a problem response into an ApiProblem with its code and request id', async () => {
     const { api } = fakeApi(() =>
       Response.json(
