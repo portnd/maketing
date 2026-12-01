@@ -24,6 +24,11 @@ export const consoleConfigSchema = z
     API_URL: url(['https:', 'http:']),
     VALKEY_URL: secretUrl(['redis:', 'rediss:']),
     LOGIN_STATE_KEY: base64Url32Bytes,
+    /**
+     * The agency's Google service account (ADR 0028 §3). Shown to people connecting Search
+     * Console, who must add it as a user of the property. Not a secret.
+     */
+    GOOGLE_SERVICE_ACCOUNT_EMAIL: z.email().optional(),
     SESSION_IDLE_SECONDS: positiveInteger.prefault('1800'),
     SESSION_ABSOLUTE_SECONDS: positiveInteger.prefault('36000'),
   })

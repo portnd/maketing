@@ -100,6 +100,8 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/audit/verification',
       '/v1/tenants/{tenantId}/brands',
       '/v1/tenants/{tenantId}/brands/{brandId}',
+      '/v1/tenants/{tenantId}/brands/{brandId}/connections',
+      '/v1/tenants/{tenantId}/brands/{brandId}/connections/{connectionId}/status',
       '/v1/tenants/{tenantId}/brands/{brandId}/documents',
       '/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}',
       '/v1/tenants/{tenantId}/brands/{brandId}/profile-extractions',

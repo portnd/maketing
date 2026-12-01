@@ -38,6 +38,11 @@ export type ProfileExtraction = Json<
   200
 >;
 export type Approval = Json<'/v1/tenants/{tenantId}/approvals', 'get', 200>['items'][number];
+export type DataConnection = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/connections',
+  'get',
+  200
+>['items'][number];
 export type ErasureReason = NonNullable<
   paths['/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}']['delete']['parameters']['query']
 >['reason'];
@@ -120,6 +125,22 @@ export interface ApiClient {
     decision: 'approve' | 'reject',
     note: string | undefined,
   ) => Promise<Approval>;
+  readonly listConnections: (
+    tenantId: string,
+    brandId: string,
+  ) => Promise<readonly DataConnection[]>;
+  readonly addConnection: (
+    tenantId: string,
+    brandId: string,
+    provider: 'search_console' | 'ga4',
+    externalAccount: string,
+  ) => Promise<DataConnection>;
+  readonly setConnectionStatus: (
+    tenantId: string,
+    brandId: string,
+    connectionId: string,
+    status: 'active' | 'paused',
+  ) => Promise<DataConnection>;
 }
 
 /**
@@ -290,6 +311,33 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           params: { path: { tenantId, approvalId } },
           body: { decision, ...(note === undefined ? {} : { note }) },
         }),
+      );
+    },
+
+    async listConnections(tenantId, brandId) {
+      const result = unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/connections', {
+          params: brandPath(tenantId, brandId),
+        }),
+      );
+      return result.items;
+    },
+
+    async addConnection(tenantId, brandId, provider, externalAccount) {
+      return unwrap(
+        await client.POST('/v1/tenants/{tenantId}/brands/{brandId}/connections', {
+          params: brandPath(tenantId, brandId),
+          body: { provider, externalAccount },
+        }),
+      );
+    },
+
+    async setConnectionStatus(tenantId, brandId, connectionId, status) {
+      return unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/connections/{connectionId}/status',
+          { params: { path: { tenantId, brandId, connectionId } }, body: { status } },
+        ),
       );
     },
   };

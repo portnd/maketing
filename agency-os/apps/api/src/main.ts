@@ -1,4 +1,5 @@
 // Composition root and process entry point. Business logic lives elsewhere (and is tested there).
+import { createConnectionsService, createConnectionsStore } from '@agency-os/analytics';
 import { loadConfig, readProcessEnvironment } from '@agency-os/config';
 import { createDatabase } from '@agency-os/db';
 import { systemClock, uuidV7Generator } from '@agency-os/kernel';
@@ -13,6 +14,7 @@ import {
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
 import { createBrandBrainService, createKyselyBrandBrainUnitOfWork } from '@agency-os/brand-brain';
 import { createApprovalsAdapter } from './adapters/approvals.js';
+import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
 import { createPostgresAdapters } from './adapters/postgres.js';
 import { createValkeyClient } from './adapters/valkey.js';
@@ -81,6 +83,12 @@ const app = await buildApp({
     createApprovalsService({
       uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
       ids: uuidV7Generator,
+      clock: systemClock,
+    }),
+  ),
+  analytics: createAnalyticsAdapter(
+    createConnectionsService({
+      store: createConnectionsStore({ db, ids: uuidV7Generator, now: () => systemClock.now() }),
       clock: systemClock,
     }),
   ),

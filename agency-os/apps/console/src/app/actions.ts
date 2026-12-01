@@ -83,3 +83,34 @@ export async function decideApprovalAction(
 ): Promise<FormState> {
   return finish(await handlers.decideApproval(await requireApi('/'), tenantId, approvalId, form));
 }
+
+export async function addConnectionAction(
+  tenantId: string,
+  brandId: string,
+  provider: 'search_console' | 'ga4',
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await handlers.addConnection(await requireApi('/'), tenantId, brandId, provider, form),
+  );
+}
+
+export async function setConnectionStatusAction(
+  tenantId: string,
+  brandId: string,
+  connectionId: string,
+  status: 'active' | 'paused',
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await handlers.setConnectionStatus(
+      await requireApi('/'),
+      tenantId,
+      brandId,
+      connectionId,
+      status,
+    ),
+  );
+}

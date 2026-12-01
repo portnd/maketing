@@ -164,6 +164,35 @@ describe('createApiClient', () => {
     expect(calls[1]?.body).toEqual({ decision: 'reject', note: 'not on brand' });
   });
 
+  it('lists, adds and pauses data connections', async () => {
+    const connection = {
+      id: DOC,
+      brandId: BRAND,
+      provider: 'search_console',
+      externalAccount: 'sc-domain:a.co',
+      status: 'active',
+      historyStart: '2025-08-08',
+      createdAt: '2026-12-01T00:00:00Z',
+    };
+    const { api, calls } = fakeApi((request) =>
+      request.method === 'GET'
+        ? Response.json({ items: [connection] })
+        : Response.json(connection, { status: 201 }),
+    );
+    expect(await api.listConnections(TENANT, BRAND)).toEqual([connection]);
+    await api.addConnection(TENANT, BRAND, 'search_console', 'sc-domain:a.co');
+    await api.setConnectionStatus(TENANT, BRAND, DOC, 'paused');
+    expect(calls[0]?.url.pathname).toBe(`/v1/tenants/${TENANT}/brands/${BRAND}/connections`);
+    expect(calls[1]?.body).toEqual({
+      provider: 'search_console',
+      externalAccount: 'sc-domain:a.co',
+    });
+    expect(calls[2]?.url.pathname).toBe(
+      `/v1/tenants/${TENANT}/brands/${BRAND}/connections/${DOC}/status`,
+    );
+    expect(calls[2]?.body).toEqual({ status: 'paused' });
+  });
+
   it('turns a problem response into an ApiProblem with its code and request id', async () => {
     const { api } = fakeApi(() =>
       Response.json(

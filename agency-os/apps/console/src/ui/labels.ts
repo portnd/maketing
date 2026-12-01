@@ -1,5 +1,6 @@
 import type {
   Approval,
+  DataConnection,
   BrandDocument,
   DocumentKind,
   ErasureReason,
@@ -67,6 +68,19 @@ const ROLE: Readonly<Record<Membership['role'], string>> = {
   client_viewer: 'ผู้ดูฝั่งลูกค้า',
 };
 
+const PROVIDER: Readonly<Record<DataConnection['provider'], string>> = {
+  search_console: 'Google Search Console',
+  ga4: 'Google Analytics 4',
+  meta_ads: 'Meta Ads',
+};
+
+const CONNECTION_STATUS: Readonly<Record<DataConnection['status'], string>> = {
+  active: 'ดึงข้อมูลอยู่',
+  paused: 'หยุดไว้',
+  needs_attention: 'ต้องแก้สิทธิ์การเข้าถึง',
+  revoked: 'ถูกถอนสิทธิ์',
+};
+
 const ACTOR: Readonly<Record<'user' | 'agent' | 'system', string>> = {
   user: 'ผู้ใช้',
   agent: 'AI',
@@ -81,3 +95,5 @@ export const extractionStatusLabel = (value: string): string => lookup(EXTRACTIO
 export const approvalStatusLabel = (value: string): string => lookup(APPROVAL_STATUS, value);
 export const roleLabel = (value: string): string => lookup(ROLE, value);
 export const actorLabel = (value: string): string => lookup(ACTOR, value);
+export const providerLabel = (value: string): string => lookup(PROVIDER, value);
+export const connectionStatusLabel = (value: string): string => lookup(CONNECTION_STATUS, value);

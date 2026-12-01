@@ -27,12 +27,14 @@ import type { ValkeyClient } from '../adapters/valkey.js';
 import type { AccessTokenVerifier } from '../auth/token-verifier.js';
 import type {
   ApprovalsPort,
+  AnalyticsPort,
   AuditVerifier,
   BrandBrainPort,
   IdentityDirectory,
   ReadinessProbe,
   TenantReader,
 } from '../ports.js';
+import { analyticsRoutes } from '../routes/analytics.js';
 import { approvalRoutes } from '../routes/approvals.js';
 import {
   brandBrainRoutes,
@@ -57,6 +59,7 @@ export interface ApiDependencies {
   readonly audit: AuditVerifier;
   readonly approvals: ApprovalsPort;
   readonly brandBrain: BrandBrainPort;
+  readonly analytics: AnalyticsPort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
     readonly max: number;
@@ -255,6 +258,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
     brandBrain: deps.brandBrain,
     limits: deps.rateLimit.brandBrain ?? DEFAULT_BRAND_BRAIN_LIMITS,
   });
+  await app.register(analyticsRoutes, { analytics: deps.analytics });
 
   return app;
 }

@@ -3,6 +3,8 @@ import type { ApiClient } from '../api/client';
 import { ApiProblem } from '../api/problem';
 import {
   addDocument,
+  addConnection,
+  setConnectionStatus,
   approveProfile,
   createBrand,
   decideApproval,
@@ -27,6 +29,8 @@ function stubApi(overrides: Partial<Record<keyof ApiClient, unknown>> = {}): Api
     approveProfile: vi.fn(ok),
     requestProfileExtraction: vi.fn(() => Promise.resolve({ id: X })),
     decideApproval: vi.fn(ok),
+    addConnection: vi.fn(ok),
+    setConnectionStatus: vi.fn(ok),
     ...overrides,
   } as unknown as ApiClient;
 }
@@ -294,5 +298,88 @@ describe('decideApproval', () => {
     expect(
       (await decideApproval(stubApi(), T, 'x', form({ decision: 'approve' }))).state.status,
     ).toBe('error');
+  });
+});
+
+describe('addConnection', () => {
+  it.each([
+    [
+      'search_console',
+      '  sc-domain:example.com ',
+      'sc-domain:example.com',
+      'เชื่อม Search Console แล้ว',
+    ],
+    ['ga4', ' 123456789 ', '123456789', 'เชื่อม Google Analytics 4 แล้ว'],
+  ] as const)(
+    'connects %s with the trimmed account',
+    async (provider, property, account, message) => {
+      const api = stubApi();
+      const outcome = await addConnection(api, T, B, provider, form({ property }));
+      expect(api.addConnection).toHaveBeenCalledWith(T, B, provider, account);
+      expect(outcome.revalidate).toBe(`/t/${T}/brands/${B}/data`);
+      expect(outcome.state).toMatchObject({
+        status: 'success',
+        message: expect.stringContaining(message) as string,
+      });
+    },
+  );
+
+  it.each([
+    ['search_console', '', 'กรุณากรอก property ของ Search Console'],
+    ['search_console', 'example.com', 'ใช้รูปแบบ https://example.com/ หรือ sc-domain:example.com'],
+    ['ga4', '', 'กรุณากรอก Property ID ของ GA4'],
+    ['ga4', 'G-ABC123', 'ใช้ Property ID ที่เป็นตัวเลข'],
+  ] as const)('rejects %s %j on its field', async (provider, property, message) => {
+    const api = stubApi();
+    expect((await addConnection(api, T, B, provider, form({ property }))).state).toMatchObject({
+      fieldErrors: { property: expect.stringContaining(message) as string },
+    });
+    expect(api.addConnection).not.toHaveBeenCalled();
+  });
+
+  it('explains an account that is already connected', async () => {
+    const api = stubApi({
+      addConnection: vi.fn(() => Promise.reject(new ApiProblem(409, 'CONFLICT', undefined))),
+    });
+    expect((await addConnection(api, T, B, 'ga4', form({ property: '1' }))).state).toMatchObject({
+      status: 'error',
+      message: expect.stringContaining('มีอยู่แล้ว') as string,
+    });
+  });
+
+  it.each([
+    ['a tampered tenant id', 'x', 'ga4'],
+    ['an unknown provider', T, 'meta_ads'],
+  ])('rejects %s', async (_case, tenantId, provider) => {
+    const api = stubApi();
+    expect(
+      (await addConnection(api, tenantId, B, provider, form({ property: '1' }))).state.status,
+    ).toBe('error');
+    expect(api.addConnection).not.toHaveBeenCalled();
+  });
+});
+
+describe('setConnectionStatus', () => {
+  it.each([
+    ['paused', 'หยุดดึงข้อมูลแล้ว'],
+    ['active', 'กลับมาดึงข้อมูลแล้ว'],
+  ])('sets %s', async (status, message) => {
+    const api = stubApi();
+    const outcome = await setConnectionStatus(api, T, B, D, status);
+    expect(api.setConnectionStatus).toHaveBeenCalledWith(T, B, D, status);
+    expect(outcome.state).toMatchObject({
+      status: 'success',
+      message: expect.stringContaining(message) as string,
+    });
+  });
+
+  it.each([['revoked'], ['needs_attention'], [undefined]])('rejects status %j', async (status) => {
+    const api = stubApi();
+    expect((await setConnectionStatus(api, T, B, D, status)).state.status).toBe('error');
+    expect(api.setConnectionStatus).not.toHaveBeenCalled();
+  });
+
+  it('rejects a tampered connection id', async () => {
+    expect((await setConnectionStatus(stubApi(), T, B, 'x', 'paused')).state.status).toBe('error');
   });
 });

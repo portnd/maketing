@@ -95,6 +95,51 @@ test('a team member signs in, manages a Brand Brain document and signs out', asy
   expect(violations).toEqual([]);
 });
 
+test('a team member connects Search Console to a brand, then pauses and resumes it', async ({
+  page,
+}) => {
+  await signIn(page);
+  await expect(page).toHaveURL(/\/t\/[0-9a-f-]{36}$/);
+  const brandName = `แบรนด์ข้อมูล ${String(Date.now())}`;
+  await page.getByLabel('ชื่อแบรนด์').fill(brandName);
+  await page.getByRole('button', { name: 'สร้างแบรนด์' }).click();
+  await page.getByRole('link', { name: brandName }).click();
+  await page.getByRole('link', { name: 'ข้อมูลการตลาด' }).click();
+  await expect(page.getByText('ยังไม่ได้เชื่อมแหล่งข้อมูล')).toBeVisible();
+  await expect(page.getByText('sync@agency-os-e2e.iam.gserviceaccount.com')).toHaveCount(2);
+
+  // A wrong format is explained on the field, without a round trip to the API.
+  await page.getByLabel('Property ของ Search Console').fill('example.com');
+  await page.getByRole('button', { name: 'เชื่อม Search Console' }).click();
+  await expect(
+    page.getByText('ใช้รูปแบบ https://example.com/ หรือ sc-domain:example.com'),
+  ).toBeVisible();
+
+  const property = `sc-domain:e2e-${String(Date.now())}.example.com`;
+  await page.getByLabel('Property ของ Search Console').fill(property);
+  await page.getByRole('button', { name: 'เชื่อม Search Console' }).click();
+  await expect(page.getByRole('status')).toContainText('เชื่อม Search Console แล้ว');
+  const item = page.getByRole('listitem').filter({ hasText: property });
+  await expect(item).toContainText('ดึงข้อมูลอยู่');
+  await expect(item).toContainText('รอดึงข้อมูลครั้งแรก');
+
+  await item.getByRole('button', { name: 'หยุดดึงข้อมูล' }).click();
+  await expect(item).toContainText('หยุดไว้');
+  await item.getByRole('button', { name: 'ดึงข้อมูลต่อ' }).click();
+  await expect(item).toContainText('ดึงข้อมูลอยู่');
+
+  // GA4: a Measurement ID (G-…) is the classic mistake; the form says what to use instead.
+  await page.getByLabel('Property ID ของ GA4').fill('G-ABC123');
+  await page.getByRole('button', { name: 'เชื่อม GA4' }).click();
+  await expect(page.getByText(/ใช้ Property ID ที่เป็นตัวเลข/)).toBeVisible();
+  const propertyId = String(Date.now()).slice(-9);
+  await page.getByLabel('Property ID ของ GA4').fill(propertyId);
+  await page.getByRole('button', { name: 'เชื่อม GA4' }).click();
+  const ga4 = page.getByRole('listitem').filter({ hasText: `properties/${propertyId}` });
+  await expect(ga4).toContainText('Google Analytics 4');
+  await expect(ga4).toContainText('รอดึงข้อมูลครั้งแรก');
+});
+
 test('returns to the page the user asked for, but never to another site', async ({ page }) => {
   await signIn(page, `/auth/login?returnTo=${encodeURIComponent('https://evil.example/')}`);
   await expect(page).toHaveURL(/localhost:53000\/t\/[0-9a-f-]{36}$/);
