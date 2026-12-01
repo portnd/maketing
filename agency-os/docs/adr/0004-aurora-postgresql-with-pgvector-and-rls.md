@@ -1,6 +1,6 @@
 # 0004. Aurora PostgreSQL 17 with pgvector, schema per bounded context, FORCE RLS
 
-- **Status:** Accepted
+- **Status:** Accepted; hosting superseded for stage 1 by [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md)
 - **Date:** 2026-12-01
 - **Deciders:** Founder, Claude
 - **Related:** ACTION_PLAN §2.2 A4, §4.3; ENGINEERING_STANDARDS §4; ADR [0002](0002-modular-monolith-hexagonal-bounded-contexts.md), [0005](0005-sql-first-migrations-and-kysely.md), [0008](0008-aws-region-thailand-with-singapore-fallback.md), [0014](0014-secrets-manager-and-kms-envelope-encryption.md)

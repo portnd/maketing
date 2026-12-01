@@ -71,20 +71,20 @@ v1.1 ปรับจาก v1.0 เพื่อให้เป็น stack ร�
 | A1 | ภาษา | **TypeScript (Node.js 24 LTS)** ทั้งระบบ + **Python** เฉพาะ ML service | ภาษาเดียวทั้ง frontend, backend และ agent ทำให้ดูแลและย้ายคนข้ามส่วนได้ |
 | A2 | สถาปัตยกรรม | **Modular monolith + hexagonal + bounded contexts** | Deploy และดีบักง่ายกว่า microservices แต่ขอบเขตชัดพอจะแยก service ได้เมื่อจำเป็น |
 | A3 | API | **Fastify + Zod**, REST + **OpenAPI 3.1**, มีเวอร์ชัน (`/v1`) | Fastify เร็วและเบา, domain ไม่ผูกกับ framework, Zod เป็นแหล่งเดียวของ validation และเอกสาร API |
-| A4 | ฐานข้อมูล | **PostgreSQL (Amazon Aurora PostgreSQL, Multi-AZ)** + **pgvector** + **RLS** | Postgres คือฐานข้อมูลที่ปลอดภัยที่สุดสำหรับระยะยาว, pgvector ทำให้ไม่ต้องแยก vector DB, RLS แยกข้อมูลลูกค้าที่ระดับฐานข้อมูล |
+| A4 | ฐานข้อมูล | **PostgreSQL** + **pgvector** + **RLS** — ระยะที่ 1: DigitalOcean Managed PostgreSQL 17 (ADR 0026); ระยะถัดไป: Amazon Aurora | Postgres คือฐานข้อมูลที่ปลอดภัยที่สุดสำหรับระยะยาว, pgvector ทำให้ไม่ต้องแยก vector DB, RLS แยกข้อมูลลูกค้าที่ระดับฐานข้อมูล |
 | A5 | Data access | **SQL-first migrations + Kysely** (type generate จาก schema จริง) | คุม SQL และ performance ได้เต็มที่ ไม่มี ORM magic และ type ตรงกับ DB เสมอ |
 | A6 | Workflow | **Temporal (Temporal Cloud)** | มาตรฐานสำหรับงานยาว, retry, รออนุมัติจากคน (signal) และ saga; รองรับ agent ที่ทำงานหลายขั้นได้อย่างทนทาน |
-| A7 | Cache / Rate limit | **Valkey (Amazon ElastiCache)** | Rate limit ต่อ tenant, cache และ distributed lock |
-| A8 | Cloud | **AWS** ภูมิภาคไทย (`ap-southeast-7`) ถ้าบริการที่ต้องใช้พร้อม ไม่เช่นนั้นใช้สิงคโปร์ (`ap-southeast-1`) **ตรวจสอบใน W0** | ข้อมูลอยู่ใกล้ผู้ใช้และสอดคล้องกับ PDPA, มีบริการ security ครบที่สุด |
-| A9 | Account structure | **AWS Organizations / Control Tower**: แยก account `security`, `log-archive`, `dev`, `staging`, `prod` + IAM Identity Center (MFA) | แยก blast radius, audit log กลางที่แก้ไขไม่ได้ และพร้อมสำหรับ SOC 2 / ISO 27001 |
-| A10 | Compute | **ECS Fargate** (API, workers, web) + **CloudFront + AWS WAF** | ไม่ต้องดูแล server หรือ Kubernetes cluster และขยายได้ตามโหลด |
+| A7 | Cache / Rate limit | **Valkey** — ระยะที่ 1: managed caching ของ DigitalOcean (ตรวจใน Sprint 7); ระยะถัดไป: Amazon ElastiCache | Rate limit ต่อ tenant, cache และ distributed lock |
+| A8 | Cloud | **ระยะที่ 1: DigitalOcean region สิงคโปร์ (SGP1)** ทั้งระบบ (ADR 0026, ตัดสินโดย Founder 2026-12-01); ย้ายไป **AWS** (ภูมิภาคไทยถ้าพร้อม) เมื่อถึง revisit trigger ใน ADR 0026 | ข้อมูลอยู่ใกล้ผู้ใช้และสอดคล้องกับ PDPA, มีบริการ security ครบที่สุด |
+| A9 | Account structure | **ระยะที่ 1:** DigitalOcean team บังคับ MFA, project/VPC/DB cluster แยก `staging` และ `prod`, `dev` ในเครื่อง; **ระยะถัดไป:** AWS Organizations / Control Tower | แยก blast radius, audit log กลางที่แก้ไขไม่ได้ และพร้อมสำหรับ SOC 2 / ISO 27001 |
+| A10 | Compute | **ระยะที่ 1:** DigitalOcean App Platform (API, worker, Keycloak, web) ใน VPC + **Cloudflare** (DNS, TLS, WAF, DDoS); **ระยะถัดไป:** ECS Fargate + CloudFront + AWS WAF | ไม่ต้องดูแล server หรือ Kubernetes cluster และขยายได้ตามโหลด |
 | A11 | IaC | **Terraform** (เข้ากันได้กับ OpenTofu) | Infra ทุกชิ้นอยู่ในโค้ด ผ่าน review และทำซ้ำได้ |
-| A12 | Storage | **Amazon S3 + CloudFront**, เข้ารหัสด้วย KMS | อยู่ใน security perimeter เดียวกับระบบทั้งหมด |
-| A13 | Identity | **Managed OIDC IdP** รองรับ SSO/SAML/SCIM + บังคับ MFA (ค่าเริ่มต้น WorkOS, ADR เทียบกับ Auth0) | ลูกค้าองค์กรต้องการ SSO และการจัดการผู้ใช้แบบองค์กร ไม่ควรสร้างระบบ auth เอง |
-| A14 | Secrets | **AWS Secrets Manager + KMS envelope encryption** | Rotation อัตโนมัติ และ OAuth token ของลูกค้าถูกเข้ารหัสแยก |
+| A12 | Storage | **ระยะที่ 1:** DigitalOcean Spaces (S3-compatible, private, signed URL); **ระยะถัดไป:** Amazon S3 + KMS | อยู่ใน security perimeter เดียวกับระบบทั้งหมด |
+| A13 | Identity | **Keycloak ติดตั้งเอง** (OIDC, MFA, passkey, SSO ให้ลูกค้าองค์กร, OAuth สำหรับ MCP) ตาม ADR 0026 แทน WorkOS | ข้อมูลผู้ใช้อยู่กับระบบของเรา ไม่มีค่าใช้จ่ายต่อผู้ใช้ และไม่ต้องเขียนส่วนเข้ารหัสเอง ระบบสิทธิ์ยังเป็นของ Agency OS |
+| A14 | Secrets | **ระยะที่ 1:** App Platform encrypted variables (ต้นทางเป็นไฟล์ SOPS + age) และ envelope encryption ใน PostgreSQL สำหรับ secret ที่ระบบเขียนเอง (ADR 0026); **ระยะถัดไป:** AWS Secrets Manager + KMS | Rotation อัตโนมัติ และ OAuth token ของลูกค้าถูกเข้ารหัสแยก |
 | A15 | LLM | **Claude ผ่าน Anthropic API** + model routing: **Opus 5.5** (กลยุทธ์และงานซับซ้อน), **Sonnet 5.5** (agent ทั่วไป), **Haiku 5.5** (งานปริมาณมาก) และ **Amazon Bedrock** เป็นช่องทางสำรอง | คุณภาพภาษาไทยดี คุมต้นทุนตามงาน และมีช่องทางสำรองเมื่อ API หลักมีปัญหา |
 | A16 | Creative generation | Provider abstraction สำหรับภาพ วิดีโอ และเสียง เลือกผู้ให้บริการจาก bake-off | โมเดลเปลี่ยนเร็ว ต้องเปลี่ยนได้โดยไม่แก้ทั้งระบบ |
-| A17 | Frontend | **Next.js + React + TypeScript + Tailwind + shadcn/ui** รันเป็น container บน AWS | มาตรฐานอุตสาหกรรม และอยู่ใน perimeter เดียวกับระบบ |
+| A17 | Frontend | **Next.js + React + TypeScript + Tailwind + shadcn/ui** รันเป็น container บน DigitalOcean App Platform (ระยะที่ 1) | มาตรฐานอุตสาหกรรม และอยู่ใน perimeter เดียวกับระบบ |
 | A18 | Observability | **OpenTelemetry** (ไม่ผูก vendor) → backend ตาม ADR (Datadog หรือ Grafana Cloud) + **Sentry** + **Langfuse** (self-host) | เปลี่ยน vendor ได้โดยไม่แก้โค้ด และเห็นทุก LLM call |
 | A19 | Testing | Vitest, Testcontainers, Playwright, fast-check, Stryker, k6 และ eval harness | ครบทุกชั้นตาม ENGINEERING_STANDARDS ข้อ 6 |
 | A20 | Quality & security tooling | typescript-eslint (strict), Prettier, dependency-cruiser, Squawk, gitleaks, Semgrep, CodeQL, osv-scanner, Trivy, Checkov, Renovate | บังคับมาตรฐานด้วยเครื่องมือ ไม่พึ่งความจำของคน |
@@ -245,8 +245,8 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 | # | รายการ | ใช้ทำอะไร | ผู้รับผิดชอบ | ทางสำรองระหว่างรอ |
 |---|---|---|---|---|
-| C1 | AWS Organization + billing + Control Tower | Infra ทั้งหมด | Founder (billing) + Claude (Terraform) | พัฒนาในเครื่องด้วย container |
-| C2 | Temporal Cloud, IdP, Anthropic API (org), GitHub org, observability vendor | แพลตฟอร์มหลัก | Founder (billing) + Claude | Temporal dev server ในเครื่อง |
+| C1 | DigitalOcean team (MFA) + Cloudflare (ระยะที่ 1, ADR 0026) | Infra ทั้งหมด | Founder (billing) + Claude (Terraform) | พัฒนาในเครื่องด้วย container |
+| C2 | Temporal Cloud, Anthropic API (org), GitHub org, observability vendor (IdP ติดตั้งเองตาม ADR 0026) | แพลตฟอร์มหลัก | Founder (billing) + Claude | Temporal dev server ในเครื่อง |
 | C3 | LINE Official Account ของลูกค้า #1 + Messaging API | Conversation + Booking | Founder ประสานลูกค้า + Claude | LINE OA ทดสอบของเอเจนซี่ |
 | C4 | Meta Business verification + Meta App (Marketing API, Conversions API) | โฆษณาและวัดผล FB/IG | Founder (เอกสาร) + Claude | Export CSV |
 | C5 | Google Ads API developer token + Google Business Profile API | โฆษณา Google และ Local Search | Founder + Claude | CSV, จัดการ profile ด้วยมือ |
@@ -494,7 +494,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **หลักข้อ 4: credential ของแพลตฟอร์มโฆษณา** (ADR ใน Sprint 7)
   - ลูกค้าเป็นเจ้าของ Business Manager และบัญชีโฆษณาของตัวเอง แล้วให้สิทธิ์ partner กับ Business Manager ของเรา ลูกค้าถอนสิทธิ์เองได้ทุกเมื่อ
   - ใช้ Meta System User (ไม่ผูกกับคนใดคนหนึ่ง) แยก token สำหรับอ่าน (`ads_read`) กับเขียน (`ads_management`) และกำหนด asset ให้ token เฉพาะบัญชีของลูกค้ารายนั้น
-  - เก็บใน AWS Secrets Manager แยกตาม tenant, เข้าถึงได้เฉพาะ IAM role ของ worker, rotate ทุก 90 วันและทันทีเมื่อสงสัยว่ารั่ว, มี runbook เพิกถอน, ไม่เคยอยู่ใน log, ใน prompt ของโมเดล หรือในระบบของผู้ให้บริการภายนอก
+  - เก็บด้วย envelope encryption ใน PostgreSQL แยกตาม tenant (ADR 0026; บน AWS ใช้ Secrets Manager), ถอดรหัสได้เฉพาะใน worker, rotate ทุก 90 วันและทันทีเมื่อสงสัยว่ารั่ว, มี runbook เพิกถอน, ไม่เคยอยู่ใน log, ใน prompt ของโมเดล หรือในระบบของผู้ให้บริการภายนอก
 - **ส่งผลลัพธ์จริงกลับแพลตฟอร์มโฆษณา (offline / server-side conversions):**
   - **กลไก:** event การจอง จ่ายมัดจำ และมาใช้บริการจาก Booking Engine ถูกส่งฝั่ง server ไป Meta Conversions API และ Google Ads offline conversions พร้อม `event_id` กันนับซ้ำกับ Pixel
   - **ประโยชน์:** แพลตฟอร์มเรียนรู้จากคนที่จองจริง ไม่ใช่คนที่กดลิงก์ และ Reporting พิสูจน์ยอดจองได้
@@ -868,10 +868,11 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 3. Credential store: Secrets Manager แยกตาม tenant, แยก token อ่าน/เขียน, rotation และ runbook เพิกถอน (local dev ใช้ fake)
 4. ทางอ่านของ agent: view + role อ่านอย่างเดียว + timeout + จำกัดแถว และ golden eval สำหรับคำถามข้ามแพลตฟอร์ม (ตัวเลขต้องตรงกับ SQL อ้างอิง)
 5. Quick win SEO: รายงาน keyword หน้า 2 จาก Search Console
-6. MCP connector ระยะที่ 1 (ข้อ 8.11): `apps/mcp` + OAuth + เครื่องมืออ่านอย่างเดียว + เทสต์สิทธิ์ + eval (ADR แยก) เริ่มได้เมื่อข้อ 2 และ 4 เสร็จ
+6. MCP connector ระยะที่ 1 (ข้อ 8.11): `apps/mcp` + OAuth (ผ่าน Keycloak) + เครื่องมืออ่านอย่างเดียว + เทสต์สิทธิ์ + eval (ADR แยก) เริ่มได้เมื่อข้อ 2, 4 และ spike ของ Keycloak ในข้อ 9 ผ่าน
 7. Feedback Loop วงจรแรก (ข้อ 8.12): บันทึกคำถามที่ agent ตอบไม่ได้, จัดกลุ่มรายสัปดาห์ และร่างเอกสารที่ขาดให้คนอนุมัติ
 8. Onboarding ระยะที่ 1 (ข้อ 8.13): ทะเบียนข้อมูลที่ต้องใช้, Data Readiness checklist และนำเข้าเว็บไซต์ของแบรนด์เป็นเอกสาร Brand Brain ใช้ onboard ลูกค้า #1
-9. ยกมา: offboarding (ลบแบรนด์ทั้งหมดตาม PDPA), กระทบยอดค่าใช้จ่ายรายเดือน, ลบข้อยกเว้น `cross-spawn` (ทำได้ตั้งแต่ 2026-12-02), เพิ่มเคสยากในชุดทดสอบจากข้อมูลจริงของลูกค้า #1, IdP, AWS
+9. Platform ระยะที่ 1 (ADR 0026): Terraform root ของ DigitalOcean (VPC, Managed PostgreSQL + pgvector, caching, Spaces, App Platform), Cloudflare, ไฟล์ secret แบบ SOPS, backup รายวันข้าม region + restore drill และ spike ของ Keycloak (MCP OAuth, passkey, ขนาดเครื่อง) แล้วเชื่อม Keycloak กับ API
+10. ยกมา: offboarding (ลบแบรนด์ทั้งหมดตาม PDPA), กระทบยอดค่าใช้จ่ายรายเดือน, ลบข้อยกเว้น `cross-spawn` (ทำได้ตั้งแต่ 2026-12-02), เพิ่มเคสยากในชุดทดสอบจากข้อมูลจริงของลูกค้า #1
 
 **Sprint 8:** ส่ง conversion จริงกลับแพลตฟอร์มโฆษณา (ข้อ 8.10, เริ่มจาก event ที่มีแล้ว และต่อกับ Booking Engine เมื่อพร้อม) และ Sentinel (ข้อ 8.8) ก่อนเปิด Media Engine ฝั่งเขียน; Onboarding ระยะที่ 2 (ข้อ 8.13): สแกนข้อมูลสาธารณะอัตโนมัติ, แบบฟอร์มถามเฉพาะสิ่งที่ขาด, ตรวจสิทธิ์อัตโนมัติ, ชุดตั้งต้นวันแรก และ readiness score ที่คุมการเปิด engine; creative registry + Media Engine ฝั่งเขียน (อัปโหลด/เปิด-ปิดโฆษณาผ่าน approval) พร้อม MCP connector ระยะที่ 2 (เครื่องมือเขียนที่สร้าง approval request), dashboard ที่ลูกค้าเปิดได้, connector Google Ads / LINE OA / Google Business Profile และแบบสอบถามหลัง session (ข้อ 8.12)
 
@@ -882,6 +883,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-01** — v1.14 Founder ตัดสินใช้ DigitalOcean ทั้งระบบเป็นระยะที่ 1 และติดตั้ง Keycloak เองแทน WorkOS (ADR 0026 แทน ADR 0008–0010, 0012–0014 และส่วน hosting ของ 0004, 0007; AWS เป็นทางย้ายในอนาคต); ปรับ A4–A17, C1–C2, นโยบาย credential ข้อ 8.10 และเพิ่ม Sprint 7 ข้อ 9 (platform ระยะที่ 1)
 - **2026-12-01** — v1.13 จากการค้นแนวคิด marketing automation: เพิ่มการส่ง conversion จริงกลับแพลตฟอร์มโฆษณา (8.10), LINE lifecycle (8.3), Sentinel (8.8), event จาก Booking (8.4), ระบบรีวิวที่เริ่มจากการจองจริงและ GEO fact-check (8.6), holdout test และเงื่อนไขการทำ MMM (8.9); ไม่เพิ่ม creative testing เป็นงานแยก
 - **2026-12-01** — v1.12 เพิ่มข้อ 8.13 Client Onboarding & Data Readiness (สแกนข้อมูลสาธารณะ, ทะเบียนข้อมูลที่ต้องใช้, readiness report, ถามเฉพาะสิ่งที่ขาด, ชุดตั้งต้นวันแรก, readiness score) และจัดลง Sprint 7–8
 - **2026-12-01** — v1.11 เพิ่มข้อ 8.12 Feedback Loop (เสียงของตลาด → insight → คนตัดสินใจ → คอนเทนต์ → วัดผล → Learning log) และจัดลง Sprint 7–9

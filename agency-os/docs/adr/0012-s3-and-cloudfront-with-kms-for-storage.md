@@ -1,6 +1,6 @@
 # 0012. Amazon S3 + CloudFront with KMS encryption for object storage
 
-- **Status:** Accepted
+- **Status:** Superseded for stage 1 by [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md); kept as the AWS exit path
 - **Date:** 2026-12-01
 - **Deciders:** Founder, Claude
 - **Related:** ACTION_PLAN §2.2 A12, §4.3 (Asset); ENGINEERING_STANDARDS §4.5, §5; ADR [0008](0008-aws-region-thailand-with-singapore-fallback.md), [0014](0014-secrets-manager-and-kms-envelope-encryption.md), [0016](0016-provider-abstraction-for-creative-generation.md)

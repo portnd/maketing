@@ -1,6 +1,6 @@
 # 0008. AWS as the single cloud; Thailand region preferred, Singapore as fallback
 
-- **Status:** Accepted (region choice conditional on the W0 availability check below)
+- **Status:** Superseded for stage 1 by [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md); kept as the AWS exit path
 - **Date:** 2026-12-01
 - **Deciders:** Founder, Claude
 - **Related:** ACTION_PLAN §2.2 A8, §6 W0; ENGINEERING_STANDARDS §4.5, §5, §9; ADR [0004](0004-aurora-postgresql-with-pgvector-and-rls.md), [0009](0009-aws-organizations-control-tower-account-structure.md), [0010](0010-ecs-fargate-with-cloudfront-and-waf.md), [0015](0015-claude-via-anthropic-api-with-model-routing-and-bedrock-fallback.md)

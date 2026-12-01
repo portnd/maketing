@@ -1,6 +1,6 @@
 # 0009. AWS Organizations + Control Tower multi-account structure with IAM Identity Center
 
-- **Status:** Accepted
+- **Status:** Superseded for stage 1 by [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md); kept as the AWS exit path
 - **Date:** 2026-12-01
 - **Deciders:** Founder, Claude
 - **Related:** ACTION_PLAN §2.2 A9, §5 C1, §6 W0; ENGINEERING_STANDARDS §5; ADR [0008](0008-aws-region-thailand-with-singapore-fallback.md), [0011](0011-terraform-infrastructure-as-code.md)
