@@ -66,6 +66,8 @@ export {
 } from './domain/profile-extraction.js';
 export {
   createProfileExtractor,
+  isHollow,
+  MAX_EXTRACT_ATTEMPTS,
   MAX_EXTRACT_CHARS,
   MAX_EXTRACT_DOCUMENTS,
   PROFILE_EXTRACT_INSTRUCTIONS,

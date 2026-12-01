@@ -118,6 +118,37 @@ describe('checkThreshold', () => {
   it('accepts a custom minimum case count', () => {
     expect(checkThreshold(report({ total: 5 }), { minScore: 0.9, minCases: 5 }).pass).toBe(true);
   });
+
+  it('fails on a forbidden violation in any case, however high the score', () => {
+    const results = [
+      { id: 'x1', tags: [], pass: true, detail: 'ok' },
+      { id: 'x2', tags: [], pass: false, detail: 'leak', violations: ['privacy', 'other'] },
+      { id: 'x3', tags: [], pass: false, detail: 'leak', violations: ['privacy'] },
+      { id: 'x4', tags: [], pass: false, detail: 'late', violations: ['allowed'] },
+    ];
+    const decision = checkThreshold(report({ score: 0.99, results }), {
+      minScore: 0.9,
+      forbiddenViolations: ['privacy', 'invented_price'],
+    });
+    expect(decision).toEqual({
+      pass: false,
+      reasons: ['privacy violated in 2 case(s): x2, x3'],
+    });
+  });
+});
+
+describe('runEval violations', () => {
+  it('carries the violations a grade reports into the case result', async () => {
+    const report = await runEval({
+      suite: 's',
+      cases: [{ id: 'v', input: 'x', expected: 'x', tags: [] }],
+      target: (input: string) => Promise.resolve(input),
+      grade: () => ({ pass: false, detail: 'leak', violations: ['privacy'] }),
+    });
+    expect(report.results).toEqual([
+      { id: 'v', tags: [], pass: false, detail: 'leak', violations: ['privacy'] },
+    ]);
+  });
 });
 
 describe('renderMarkdown', () => {

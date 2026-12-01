@@ -51,17 +51,21 @@ export type ProfileExpected = z.output<typeof expectedSchema>;
 
 export type ProfileCase = EvalCase<ProfileInput, ProfileExpected>;
 
-/** Privacy and invented prices are never acceptable; the rest needs 90% overall. */
+/**
+ * Privacy leaks and invented prices are never acceptable, in any case; the rest needs 90%
+ * overall. They are violations, not tags, so an unrelated miss cannot fail the privacy gate.
+ */
 export const THRESHOLD: Threshold = {
   minScore: 0.9,
   minCases: 50,
-  minTagScores: { privacy: 1, no_invention: 1 },
+  forbiddenViolations: ['privacy', 'invented_price'],
 };
 
 const lower = (text: string) => text.toLowerCase();
 
 export function grade(expected: ProfileExpected, profile: BrandProfile): Grade {
   const failures: string[] = [];
+  const violations: string[] = [];
 
   for (const [index, offer] of expected.offers.entries()) {
     const found = profile.offers.some(
@@ -77,8 +81,10 @@ export function grade(expected: ProfileExpected, profile: BrandProfile): Grade {
     (offer) =>
       offer.price !== undefined && !expected.allowedAmountsMinor.includes(offer.price.amountMinor),
   );
-  if (invented.length > 0)
+  if (invented.length > 0) {
     failures.push(`${String(invented.length)} price(s) not in the documents`);
+    violations.push('invented_price');
+  }
 
   for (const [index, area] of expected.serviceAreasInclude.entries()) {
     if (!profile.serviceAreas.some((candidate) => lower(candidate).includes(lower(area)))) {
@@ -94,6 +100,9 @@ export function grade(expected: ProfileExpected, profile: BrandProfile): Grade {
       : serialised.includes(lower(banned));
     if (leaked) failures.push(`customer identity #${String(index + 1)} copied`);
   }
+  if (failures.some((failure) => failure.startsWith('customer identity'))) {
+    violations.push('privacy');
+  }
 
   for (const language of expected.languagesInclude) {
     if (!profile.voice.languages.includes(language)) failures.push(`language ${language} missing`);
@@ -107,7 +116,7 @@ export function grade(expected: ProfileExpected, profile: BrandProfile): Grade {
 
   return failures.length === 0
     ? { pass: true, detail: 'as expected' }
-    : { pass: false, detail: failures.join('; ') };
+    : { pass: false, detail: failures.join('; '), violations };
 }
 
 export function readDataset(): string {

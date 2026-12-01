@@ -11,6 +11,21 @@ export const PROFILE_EXTRACT_PURPOSE = 'brand_brain.profile_extract';
 export const MAX_EXTRACT_DOCUMENTS = 40;
 /** Keeps one extraction well inside the prompt limit and predictable in cost. */
 export const MAX_EXTRACT_CHARS = 120_000;
+/** One regeneration when the model returns a hollow profile (see `isHollow`). */
+export const MAX_EXTRACT_ATTEMPTS = 2;
+
+/**
+ * No offers, no audiences and no service areas: a profile that says nothing about the business.
+ * The model occasionally returns one for a corpus that clearly lists services (seen in the eval);
+ * a brand whose documents genuinely say nothing extractable is better sent back to a person.
+ */
+export function isHollow(profile: BrandProfile): boolean {
+  return (
+    profile.offers.length === 0 &&
+    profile.audiences.length === 0 &&
+    profile.serviceAreas.length === 0
+  );
+}
 
 export const PROFILE_EXTRACT_INSTRUCTIONS = `You build a structured brand profile for a marketing agency from the brand's own documents (services, website pages, FAQs, testimonials, policies).
 Fill every field from what the documents state. Rules:
@@ -92,27 +107,37 @@ export function createProfileExtractor(deps: {
           content: `[${document.kind}] ${document.title}\n\n${document.text}`,
         })),
       ];
-      const result = await deps.runtime.generateObject(
-        {
-          tenantId: request.tenantId,
-          purpose: PROFILE_EXTRACT_PURPOSE,
-          tier: deps.tier ?? 'reasoning',
-          prompt: {
-            instructions: PROFILE_EXTRACT_INSTRUCTIONS,
-            task: PROFILE_EXTRACT_TASK,
-            untrusted,
+      let costMicros = 0n;
+      for (let attempt = 1; attempt <= MAX_EXTRACT_ATTEMPTS; attempt += 1) {
+        const result = await deps.runtime.generateObject(
+          {
+            tenantId: request.tenantId,
+            purpose: PROFILE_EXTRACT_PURPOSE,
+            tier: deps.tier ?? 'reasoning',
+            prompt: {
+              instructions: PROFILE_EXTRACT_INSTRUCTIONS,
+              task: PROFILE_EXTRACT_TASK,
+              untrusted,
+            },
+            maxTokens: 8_000,
           },
-          maxTokens: 8_000,
-        },
-        brandProfileSchema,
+          brandProfileSchema,
+        );
+        if (!result.ok) return result;
+        costMicros += result.value.costMicros;
+        if (isHollow(result.value.value)) continue;
+        return ok({
+          profile: result.value.value,
+          callId: result.value.callId,
+          model: result.value.model,
+          costMicros,
+        });
+      }
+      return err(
+        new AppError('MODEL_OUTPUT_INVALID', 'The model returned an empty brand profile', {
+          details: { reason: 'empty_profile', attempts: MAX_EXTRACT_ATTEMPTS },
+        }),
       );
-      if (!result.ok) return result;
-      return ok({
-        profile: result.value.value,
-        callId: result.value.callId,
-        model: result.value.model,
-        costMicros: result.value.costMicros,
-      });
     },
   };
 }

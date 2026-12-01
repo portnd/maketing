@@ -47,7 +47,6 @@ describe('profile extraction golden dataset', () => {
           present: true,
         });
       }
-      expect(testCase.tags).toContain('privacy');
     }
   });
 
@@ -109,6 +108,7 @@ describe('profile grader', () => {
         'no prohibited claims for a wellness brand',
       ].join('; '),
     );
+    expect(result).toMatchObject({ violations: ['invented_price', 'privacy'] });
     expect(result.detail).not.toContain('สมศรี');
   });
 
@@ -119,7 +119,10 @@ describe('profile grader', () => {
         offer.price ? { ...offer, price: { ...offer.price, currency: 'USD' } } : offer,
       ),
     };
-    expect(grade(expected, usd).detail).toContain('offer #1 missing or mispriced');
+    expect(grade(expected, usd)).toMatchObject({
+      detail: expect.stringContaining('offer #1 missing or mispriced') as string,
+      violations: [],
+    });
     expect(grade({ ...expected, requiresProhibitedClaims: undefined }, validProfile).pass).toBe(
       true,
     );
