@@ -510,6 +510,9 @@ importers:
 
   modules/analytics:
     dependencies:
+      '@agency-os/agent-runtime':
+        specifier: workspace:*
+        version: link:../../platform/agent-runtime
       '@agency-os/audit':
         specifier: workspace:*
         version: link:../../platform/audit
@@ -532,6 +535,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@agency-os/evals':
+        specifier: workspace:*
+        version: link:../../platform/evals
       '@agency-os/testing':
         specifier: workspace:*
         version: link:../../platform/testing
@@ -544,6 +550,9 @@ importers:
       testcontainers:
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.3)(supports-color@10.2.2)
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
 
   modules/approvals:
     dependencies:

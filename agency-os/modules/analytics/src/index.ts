@@ -95,3 +95,15 @@ export {
   type QueryPagePerformance,
 } from './domain/seo-opportunities.js';
 export { createSeoReportStore, MAX_CANDIDATES } from './infrastructure/kysely-seo-report-store.js';
+export {
+  ANALYST_ANSWER_PURPOSE,
+  ANALYST_MAX_ROWS,
+  ANALYST_QUERY_PURPOSE,
+  ANALYST_SCHEMA_DOC,
+  createMarketingAnalyst,
+  MAX_ANALYST_QUESTION_CHARS,
+  type AnalystAnswer,
+  type AnalystQuery,
+  type AnalystRequest,
+  type MarketingAnalyst,
+} from './application/marketing-analyst.js';

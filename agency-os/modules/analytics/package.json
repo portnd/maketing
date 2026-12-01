@@ -19,9 +19,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:mutation": "stryker run"
+    "test:mutation": "stryker run",
+    "eval": "tsx --conditions=@agency-os/source scripts/eval-analyst.ts",
+    "eval:build": "tsx --conditions=@agency-os/source scripts/build-analyst-dataset.ts"
   },
   "dependencies": {
+    "@agency-os/agent-runtime": "workspace:*",
     "@agency-os/audit": "workspace:*",
     "@agency-os/config": "workspace:*",
     "@agency-os/db": "workspace:*",
@@ -31,9 +34,11 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@agency-os/evals": "workspace:*",
     "@agency-os/testing": "workspace:*",
     "@types/pg": "8.23.1",
     "pg": "8.23.1",
-    "testcontainers": "12.2.2"
+    "testcontainers": "12.2.2",
+    "tsx": "4.23.15"
   }
 }

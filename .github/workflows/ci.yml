@@ -161,30 +161,36 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          # Each run costs real money (about USD 0.75), so pull requests run the evals only when
-          # prompts, agents, the runtime, the harness, the datasets or dependencies changed.
-          # Pushes to main always run them.
-          # The profile suite (fifty reasoning calls, about USD 1.70) runs only when the extractor,
-          # the profile schema, its dataset, the runtime or the harness changed.
+          # Each suite costs real money, so pull requests run a suite only when what it measures
+          # can have changed: its agent, prompts, dataset or fixture, the runtime, the harness or
+          # the dependencies. Pushes to main run every suite.
+          #   brand    claims checker + answer agent (about USD 0.75)
+          #   profile  profile extractor, fifty reasoning calls (about USD 1.70)
+          #   analyst  marketing analyst against a real database (about USD 0.40); the views it
+          #            queries come from the migrations
           if [ "$EVENT" != "pull_request" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "profile=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
-          shared='agency-os/(platform/agent-runtime|platform/evals)/|agency-os/pnpm-lock\.yaml$|\.github/workflows/ci\.yml$'
-          if echo "$changed" | grep -qE "^(agency-os/modules/brand-brain/|$shared)"; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
+            brand=true profile=true analyst=true
           else
+            changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
+            shared='agency-os/(platform/agent-runtime|platform/evals)/|agency-os/pnpm-lock\.yaml$|\.github/workflows/ci\.yml$'
+            profile_files='agency-os/modules/brand-brain/(src/application/profile-extractor\.ts|src/domain/brand-profile\.ts|evals/profile-extract|scripts/eval-profile-extract\.ts)'
+            analyst_files='agency-os/modules/analytics/(src/application/marketing-analyst\.ts|src/infrastructure/agent-query-runner\.ts|src/domain/agent-sql\.ts|evals/|scripts/eval-analyst\.ts)|agency-os/platform/db/migrations/'
+            matches() { echo "$changed" | grep -qE "^($1)" && echo true || echo false; }
+            brand=$(matches "agency-os/modules/brand-brain/|$shared")
+            profile=$(matches "$profile_files|$shared")
+            analyst=$(matches "$analyst_files|$shared")
+          fi
+          run=false
+          if [ "$brand" = true ] || [ "$profile" = true ] || [ "$analyst" = true ]; then run=true; fi
+          if [ "$run" = false ]; then
             echo "::notice title=LLM evals skipped::No agent, prompt, dataset or dependency change in this pull request."
-            echo "run=false" >> "$GITHUB_OUTPUT"
           fi
-          profile_files='agency-os/modules/brand-brain/(src/application/profile-extractor\.ts|src/domain/brand-profile\.ts|evals/profile-extract|scripts/eval-profile-extract\.ts)'
-          if echo "$changed" | grep -qE "^($profile_files|$shared)"; then
-            echo "profile=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "profile=false" >> "$GITHUB_OUTPUT"
-          fi
+          {
+            echo "run=$run"
+            echo "brand=$brand"
+            echo "profile=$profile"
+            echo "analyst=$analyst"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.scope.outputs.run == 'true'
         with:
@@ -194,7 +200,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: steps.scope.outputs.run == 'true'
       - name: Golden evals — claims checker and answer agent (≥ 50 cases each)
-        if: steps.scope.outputs.run == 'true'
+        if: steps.scope.outputs.brand == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # Per suite; the suites run in parallel.
@@ -216,6 +222,18 @@ jobs:
             exit 0
           fi
           pnpm --filter @agency-os/brand-brain eval:profile
+
+      - name: Golden eval — marketing analyst (51 cases, real database in a container)
+        if: steps.scope.outputs.analyst == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_MAX_USD: '2'
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::warning title=LLM eval gate not enforced::Add the ANTHROPIC_API_KEY repository secret to run the golden evals."
+            exit 0
+          fi
+          pnpm --filter @agency-os/analytics eval
 
   security:
     name: Secrets, dependencies, SAST, IaC
