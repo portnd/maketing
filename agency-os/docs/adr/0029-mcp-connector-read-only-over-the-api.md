@@ -62,13 +62,13 @@ data.
 
 Every tool carries the `readOnlyHint` and `idempotentHint` annotations:
 
-| Tool | API | Permission |
-| --- | --- | --- |
-| `list_workspaces` | `GET /v1/me` | signed in |
-| `list_brands` | `GET /v1/tenants/{t}/brands` | `brand.read` |
-| `list_data_connections` | `GET …/brands/{b}/connections` | `analytics.read` |
-| `get_marketing_daily` | `GET …/brands/{b}/reports/marketing-daily` (new) | `analytics.read` |
-| `get_seo_page_two` | `GET …/brands/{b}/reports/seo-page-two` | `analytics.read` |
+| Tool                    | API                                              | Permission       |
+| ----------------------- | ------------------------------------------------ | ---------------- |
+| `list_workspaces`       | `GET /v1/me`                                     | signed in        |
+| `list_brands`           | `GET /v1/tenants/{t}/brands`                     | `brand.read`     |
+| `list_data_connections` | `GET …/brands/{b}/connections`                   | `analytics.read` |
+| `get_marketing_daily`   | `GET …/brands/{b}/reports/marketing-daily` (new) | `analytics.read` |
+| `get_seo_page_two`      | `GET …/brands/{b}/reports/seo-page-two`          | `analytics.read` |
 
 - **New endpoint:** `marketing-daily` reads `analytics_read.marketing_daily`, the Search Console
   and GA4 daily totals side by side. It runs as `agency_app` under RLS, for at most 366 days.
