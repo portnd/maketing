@@ -884,6 +884,15 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — v1.17 สร้าง service account ของเอเจนซี่ `agency-os-sync` ใน Google Cloud project `agency-os-516418`:
+  - ไม่มีสิทธิ์ใดๆ ใน project เปิดใช้เฉพาะ Search Console API กับ Analytics Data API
+  - สร้าง key pair บนเซิร์ฟเวอร์ stage 0 แล้วอัปโหลดเฉพาะ public certificate ขึ้น Google key หมดอายุ 2027-12-01
+  - worker อ่าน key จากไฟล์ที่ mount ผ่าน Compose secret (`GOOGLE_SERVICE_ACCOUNT_KEY_FILE`)
+  - เพิ่ม runbook การเพิกถอน credential
+  - ยังต้องให้ลูกค้าเพิ่มอีเมล service account ใน Search Console/GA4 และรอสั่ง deploy
+  - local dev ใช้ service account แยก `agency-os-sync-dev`
+  - ทดสอบกับ je.co.th (เว็บของ founder): ยืนยัน Search Console แบบ Domain ผ่าน DNS แล้ว ติดตั้ง GA4 (`G-8X3BMCTK50`, property 566538971) โดยโหลดหลังผู้เข้าชมกดยอมรับคุกกี้ (PDPA)
+  - แก้ปัญหาข้อมูลย้อนหลังหาย: ถ้า property เพิ่งยืนยัน Google จะยังไม่มีข้อมูล ระบบเดิมบันทึกช่วงนั้นว่าว่างถาวร ตอนนี้ระบบจะเช็กซ้ำและเริ่มดึงย้อนหลังใหม่เองเมื่อ Google มีข้อมูล (migration 0016, ADR 0028 amendment)
 - **2026-12-02** — v1.16 เริ่ม Data Foundation (Sprint 7 ข้อ 1–4): ADR 0028; schema `analytics` + `analytics_read`; vault เข้ารหัสแบบ envelope (API เขียนได้อย่างเดียว worker ถอดรหัส); connector Search Console ผ่าน service account ของเอเจนซี่; Temporal sync รายชั่วโมงพร้อม backfill 16 เดือน; ทางอ่านของ agent (role อ่านอย่างเดียว + timeout + จำกัดแถว) ต่อด้วยหน้าจอ "ข้อมูลการตลาด" ใน Console (เชื่อม Search Console, หยุด/ดึงต่อ, ดูสถานะ) พร้อม API `analytics.read`/`analytics.manage` และ audit; ตามด้วย GA4 (Data API runReport: ช่องทาง/แหล่ง/แคมเปญ/หน้าแรก/อุปกรณ์, key events, รายได้เป็นหน่วยย่อย) และ view `marketing_daily` ที่รวม Search Console กับ GA4 ต่อแบรนด์ต่อวัน; ยังเหลือ Meta และ eval
 - **2026-12-01** — v1.15 Founder ตัดสินสร้าง Ops Console ก่อน MCP connector เพื่อให้ใช้ระบบผ่านหน้าเว็บได้: เพิ่ม Sprint 7 ข้อ 0 และ ADR 0027 (Next.js BFF); stage 0 ขึ้นระบบที่ login.agency.how.co.th และ api.agency.how.co.th แล้ว
 - **2026-12-01** — v1.14 Founder ตัดสินใช้ DigitalOcean ทั้งระบบเป็นระยะที่ 1 และติดตั้ง Keycloak เองแทน WorkOS (ADR 0026 แทน ADR 0008–0010, 0012–0014 และส่วน hosting ของ 0004, 0007; AWS เป็นทางย้ายในอนาคต); ปรับ A4–A17, C1–C2, นโยบาย credential ข้อ 8.10 และเพิ่ม Sprint 7 ข้อ 9 (platform ระยะที่ 1)
