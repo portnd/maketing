@@ -85,7 +85,20 @@ export function mapAnthropicError(error: unknown): AppError {
     });
   }
   if (error instanceof Anthropic.BadRequestError || error instanceof Anthropic.NotFoundError) {
-    return new AppError('INTERNAL', 'Model provider rejected the request shape', { cause: error });
+    // The provider also answers 400 when the account cannot pay; say so, because no code change
+    // fixes that. Only the error type and known causes are kept: provider messages can quote
+    // request content, which must not reach logs.
+    const body = (error.error ?? {}) as { error?: { type?: unknown; message?: unknown } };
+    const type = typeof body.error?.type === 'string' ? body.error.type.slice(0, 64) : 'unknown';
+    const message = typeof body.error?.message === 'string' ? body.error.message : '';
+    const billing = /credit balance|billing|purchase credits/i.test(message);
+    return new AppError(
+      'INTERNAL',
+      billing
+        ? 'Model provider refused the request: the account has no credit left'
+        : 'Model provider rejected the request shape',
+      { cause: error, details: { providerErrorType: type, ...(billing && { billing: true }) } },
+    );
   }
   if (
     error instanceof Anthropic.RateLimitError ||

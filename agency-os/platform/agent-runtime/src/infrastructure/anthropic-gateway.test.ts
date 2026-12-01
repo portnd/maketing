@@ -294,6 +294,48 @@ describe('createAnthropicGateway — errors', () => {
     expect(result.ok ? undefined : result.error.code).toBe(code);
   });
 
+  it('says when the account has no credit, keeping only the error type', async () => {
+    reply = {
+      status: 400,
+      body: {
+        type: 'error',
+        error: {
+          type: 'invalid_request_error',
+          message: 'Your credit balance is too low to access the Anthropic API.',
+        },
+      },
+    };
+    const result = await gateway().generate(request());
+    expect(result.ok ? undefined : result.error).toMatchObject({
+      code: 'INTERNAL',
+      message: 'Model provider refused the request: the account has no credit left',
+      details: { providerErrorType: 'invalid_request_error', billing: true },
+    });
+  });
+
+  it('never copies the provider message of other bad requests', async () => {
+    reply = {
+      status: 400,
+      body: {
+        type: 'error',
+        error: { type: 'invalid_request_error', message: 'secret prompt text' },
+      },
+    };
+    const result = await gateway().generate(request());
+    const failure = result.ok ? undefined : result.error;
+    expect(failure).toMatchObject({
+      message: 'Model provider rejected the request shape',
+      details: { providerErrorType: 'invalid_request_error' },
+    });
+    expect(JSON.stringify(failure?.details)).not.toContain('secret prompt text');
+  });
+
+  it('reports an unknown error type when the body has none', async () => {
+    reply = { status: 404, body: {} };
+    const result = await gateway().generate(request());
+    expect(result.ok ? undefined : result.error.details).toEqual({ providerErrorType: 'unknown' });
+  });
+
   it('maps a refused connection to DEPENDENCY_UNAVAILABLE', async () => {
     const offline = createAnthropicGateway(
       new Anthropic({ apiKey: 'k', baseURL: 'http://127.0.0.1:1', maxRetries: 0, timeout: 2_000 }),
