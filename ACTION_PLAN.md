@@ -434,12 +434,17 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **เป้าหมาย:** เปลี่ยนแชตเป็นการจองตลอด 24 ชั่วโมงโดยไม่เพิ่มแอดมิน
 - **Autonomy:** L2 แล้วขึ้น L3 สำหรับคำถามทั่วไป
 - **DoD v1:** ความถูกต้อง ≥ 95%, ข้อมูลแต่งขึ้นและคำกล่าวอ้างทางการแพทย์ = 0, handoff 100%, p95 < 6 วินาที
-- **KPI:** อัตราแชตที่เป็นการจอง, เวลาตอบ, อัตรา handoff และความพึงพอใจ
+- **LINE lifecycle (ดึงขึ้นมาจาก CRM / Retention ข้อ 8.9 เพราะรายได้ของลูกค้า #1 มาจากการจองซ้ำและแพ็กเกจ):**
+  - **แบ่งกลุ่ม:** tag จากพฤติกรรมจริงใน Booking Engine (จองแล้ว, มาครบ N ครั้ง, ลูกค้าองค์กร)
+  - **ข้อความตามลำดับ:** ต้อนรับวันที่ 1/3/7, ชวนกลับเมื่อหายไป N วัน, เตือนก่อนแพ็กเกจหรือ voucher หมดอายุ, rich menu แยกตามกลุ่ม
+  - **กติกา:** เพดานความถี่ต่อคน, ส่งเฉพาะคนที่ยินยอมรับข้อความ, ทุกข้อความผ่าน claims checker
+- **KPI:** อัตราแชตที่เป็นการจอง, เวลาตอบ, อัตรา handoff, ความพึงพอใจ, อัตราจองซ้ำจากข้อความ lifecycle และอัตรา block
 
 ### 8.4 Booking Engine
 - **เป้าหมาย:** จองได้ถูกต้อง ไม่ซ้อน และเตือนนัดอัตโนมัติ
 - **ขอบเขต v1:** บริการ, ผู้ให้บริการ, วันว่าง, พื้นที่และเวลาเดินทาง, การจอง เลื่อน และยกเลิก, มัดจำผ่าน hosted payment page (เมื่อ C9 พร้อม) และนโยบายยกเลิก
 - **DoD v1:** การจองซ้อน = 0 (บังคับด้วย exclusion constraint ใน DB และ property-based test), ที่อยู่ลูกค้าเข้ารหัส และเข้าถึงได้เฉพาะผู้ที่ได้รับมอบหมาย
+- **Event ที่ engine อื่นใช้ (ผ่าน outbox):** จอง, จ่ายมัดจำ, มาใช้บริการ, ยกเลิก → ส่ง conversion กลับไปแพลตฟอร์มโฆษณา (ข้อ 8.10), กระตุ้นการขอรีวิว (ข้อ 8.6) และ LINE lifecycle (ข้อ 8.3)
 - **KPI:** อัตราการเข้าใช้บริการตามนัด, อัตราจองซ้ำ และอัตราการใช้ความจุ
 
 ### 8.5 Content Engine
@@ -451,6 +456,8 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ### 8.6 Local Search Engine (SEO / GEO)
 - **เป้าหมาย:** ให้ลูกค้าค้นเจอทั้งบน Google Maps, Google Search และในคำตอบของ AI
 - **ขอบเขต v1:** Google Business Profile, flow ขอรีวิว, ร่างคำตอบรีวิว, หน้าบริการตามพื้นที่และ GEO baseline
+- **รีวิว:** ขอรีวิวเมื่อ session จบจริงตาม event จาก Booking Engine, มีเพดานความถี่ (ไม่ยิงรวด เพราะ Google เข้มงวดกับการขอรีวิวแบบสแปม), AI ร่างคำตอบตามน้ำเสียงแบรนด์แล้วคนอนุมัติก่อนโพสต์ และรีวิวลบส่งต่อทีมกู้สถานการณ์ทันที
+- **GEO fact-check:** นอกจากวัดว่าแบรนด์ถูกพูดถึงไหม ให้ตรวจคำตอบของ AI search เทียบกับ Brand Profile ที่อนุมัติ (ราคา, บริการ, คำกล่าวอ้าง) ถ้าผิดให้เสนอเนื้อหาไปแก้ที่ต้นทาง
 - **Quick win:** รายงาน keyword ที่ติดหน้า 2 (อันดับ 11–20) จาก Search Console จัดอันดับตามโอกาส แล้วส่งเป็น content brief เข้า Content Engine (เผยแพร่หลังคนอนุมัติเท่านั้น)
 - **KPI:** การแสดงผลและการกดบน Maps, จำนวนและคะแนนรีวิว, อันดับคำค้นหลัก และ share of voice ในคำตอบของ AI
 
@@ -463,12 +470,16 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ### 8.8 Media Engine
 - **เป้าหมาย:** ทุกบาทของงบโฆษณาไปอยู่ที่ให้ผลตอบแทนสูงสุด
 - **Guardrails:** เพดานต่อวัน, ห้ามเกินงบรวมที่ลูกค้าอนุมัติ, kill switch และ audit ทุกคำสั่ง
+- **Sentinel (ต้องมีก่อนเปิดให้ระบบสั่งงานโฆษณา):**
+  - **ตรวจทุกชั่วโมงจาก `analytics`:** งบใช้เร็วผิดปกติ, CPA กระโดด, Pixel/CAPI หยุดส่ง event, โฆษณาถูก reject และครีเอทีฟล้า (frequency สูง CTR ลดลง)
+  - **เมื่อเจอ:** แจ้งเตือนทาง LINE พร้อมข้อเสนอว่าควรทำอะไร ทุกการแก้ผ่าน approval ยกเว้น kill switch ตามเพดานที่ลูกค้าอนุมัติไว้ล่วงหน้า
 - **การสั่งงานแพลตฟอร์ม:** อ่านจาก `analytics` เขียนผ่าน API ตามข้อ 8.10 ใช้ token ตามนโยบาย credential ข้อ 8.10 และครีเอทีฟทุกชิ้นมาจาก creative registry ที่ผ่าน claims checker และอนุมัติแล้ว
 - **KPI:** ต้นทุนต่อการจองหรือ lead เทียบ baseline และเวลาที่ใช้ดูแลบัญชีต่อสัปดาห์
 
 ### 8.9 Engines ช่วงเดือนที่ 4–12
-- **CRM / Retention:** membership, การจองซ้ำ และ voucher — KPI: อัตราจองซ้ำและ LTV
-- **Experiment:** backlog ด้วย ICE score และการวิเคราะห์เชิงสถิติ — KPI: จำนวนการทดลองและ win rate
+- **CRM / Retention:** membership, การจองซ้ำ และ voucher (flow ข้อความบน LINE ย้ายไปข้อ 8.3 แล้ว) — KPI: อัตราจองซ้ำและ LTV
+- **Experiment:** backlog ด้วย ICE score และการวิเคราะห์เชิงสถิติ รวมการทดสอบแบบหยุดโฆษณาบางพื้นที่หรือบางช่วงเวลา (holdout) เพื่อวัดผลที่แท้จริง — KPI: จำนวนการทดลองและ win rate
+  - **ยังไม่ทำ MMM:** พิจารณา Meridian เมื่อมีข้อมูลข้ามช่องทางอย่างน้อย 1 ปี และงบรวมของลูกค้าถึงระดับที่ผลมีนัยสำคัญ ก่อนหน้านั้นได้ตัวเลขที่ดูน่าเชื่อแต่ไม่น่าเชื่อจริง
 - **Insight:** social listening และติดตามคู่แข่ง — KPI: insight ที่ถูกนำไปใช้จริง
 - **Commerce:** listing optimizer และแคมเปญวันเลขเบิ้ล สำหรับลูกค้า e-commerce
 - **Creator:** ค้นหา, คัดกรอง และวัดยอดขายของ KOC
@@ -484,8 +495,14 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - ลูกค้าเป็นเจ้าของ Business Manager และบัญชีโฆษณาของตัวเอง แล้วให้สิทธิ์ partner กับ Business Manager ของเรา ลูกค้าถอนสิทธิ์เองได้ทุกเมื่อ
   - ใช้ Meta System User (ไม่ผูกกับคนใดคนหนึ่ง) แยก token สำหรับอ่าน (`ads_read`) กับเขียน (`ads_management`) และกำหนด asset ให้ token เฉพาะบัญชีของลูกค้ารายนั้น
   - เก็บใน AWS Secrets Manager แยกตาม tenant, เข้าถึงได้เฉพาะ IAM role ของ worker, rotate ทุก 90 วันและทันทีเมื่อสงสัยว่ารั่ว, มี runbook เพิกถอน, ไม่เคยอยู่ใน log, ใน prompt ของโมเดล หรือในระบบของผู้ให้บริการภายนอก
+- **ส่งผลลัพธ์จริงกลับแพลตฟอร์มโฆษณา (offline / server-side conversions):**
+  - **กลไก:** event การจอง จ่ายมัดจำ และมาใช้บริการจาก Booking Engine ถูกส่งฝั่ง server ไป Meta Conversions API และ Google Ads offline conversions พร้อม `event_id` กันนับซ้ำกับ Pixel
+  - **ประโยชน์:** แพลตฟอร์มเรียนรู้จากคนที่จองจริง ไม่ใช่คนที่กดลิงก์ และ Reporting พิสูจน์ยอดจองได้
+  - **PDPA:** ส่งเฉพาะ identifier ที่ hash แล้ว ตามความยินยอมใน consent banner และบันทึกใน data catalog
+  - **งานรัน:** เป็น activity บน Temporal ที่ retry ได้และ idempotent
 - **Creative registry:** ทุกภาพ/วิดีโอที่สร้างเก็บใน S3 + ตารางใน Postgres พร้อม prompt, โมเดล, ต้นทุน, สถานะอนุมัติ และผลลัพธ์เมื่อเผยแพร่ เพื่อย้อนดูได้และเรียนรู้ว่าครีเอทีฟแบบไหนได้ผล
 - **Pain-point mining:** ดึง pain point และผลลัพธ์ที่ลูกค้าอยากได้จากรีวิว Google Maps, กระทู้ (เช่น Pantip) และคอมเมนต์ในช่องทางของลูกค้าเอง เท่าที่เงื่อนไขของแต่ละแพลตฟอร์มอนุญาต ไปเป็นมุมโฆษณา, hook และสคริปต์ UGC ทุกชิ้นผ่าน claims checker
+- **ไม่เพิ่มเป็นงานแยก:** creative testing ต่อเนื่อง เพราะครอบคลุมแล้วด้วย creative registry + Experiment engine + Learning log + การจับครีเอทีฟล้าใน Sentinel
 - **ไม่รับมาใช้:**
   - scrape คนที่มีส่วนร่วมกับโพสต์ LinkedIn แล้วเดาอีเมลไปส่ง cold email (ผิดเงื่อนไขแพลตฟอร์มและเสี่ยง PDPA ตามข้อ 8.7)
   - โพสต์บล็อกหรืออัปโหลดโฆษณาโดยไม่มีคนตรวจ
@@ -856,7 +873,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 8. Onboarding ระยะที่ 1 (ข้อ 8.13): ทะเบียนข้อมูลที่ต้องใช้, Data Readiness checklist และนำเข้าเว็บไซต์ของแบรนด์เป็นเอกสาร Brand Brain ใช้ onboard ลูกค้า #1
 9. ยกมา: offboarding (ลบแบรนด์ทั้งหมดตาม PDPA), กระทบยอดค่าใช้จ่ายรายเดือน, ลบข้อยกเว้น `cross-spawn` (ทำได้ตั้งแต่ 2026-12-02), เพิ่มเคสยากในชุดทดสอบจากข้อมูลจริงของลูกค้า #1, IdP, AWS
 
-**Sprint 8:** Onboarding ระยะที่ 2 (ข้อ 8.13): สแกนข้อมูลสาธารณะอัตโนมัติ, แบบฟอร์มถามเฉพาะสิ่งที่ขาด, ตรวจสิทธิ์อัตโนมัติ, ชุดตั้งต้นวันแรก และ readiness score ที่คุมการเปิด engine; creative registry + Media Engine ฝั่งเขียน (อัปโหลด/เปิด-ปิดโฆษณาผ่าน approval) พร้อม MCP connector ระยะที่ 2 (เครื่องมือเขียนที่สร้าง approval request), dashboard ที่ลูกค้าเปิดได้, connector Google Ads / LINE OA / Google Business Profile และแบบสอบถามหลัง session (ข้อ 8.12)
+**Sprint 8:** ส่ง conversion จริงกลับแพลตฟอร์มโฆษณา (ข้อ 8.10, เริ่มจาก event ที่มีแล้ว และต่อกับ Booking Engine เมื่อพร้อม) และ Sentinel (ข้อ 8.8) ก่อนเปิด Media Engine ฝั่งเขียน; Onboarding ระยะที่ 2 (ข้อ 8.13): สแกนข้อมูลสาธารณะอัตโนมัติ, แบบฟอร์มถามเฉพาะสิ่งที่ขาด, ตรวจสิทธิ์อัตโนมัติ, ชุดตั้งต้นวันแรก และ readiness score ที่คุมการเปิด engine; creative registry + Media Engine ฝั่งเขียน (อัปโหลด/เปิด-ปิดโฆษณาผ่าน approval) พร้อม MCP connector ระยะที่ 2 (เครื่องมือเขียนที่สร้าง approval request), dashboard ที่ลูกค้าเปิดได้, connector Google Ads / LINE OA / Google Business Profile และแบบสอบถามหลัง session (ข้อ 8.12)
 
 **Sprint 9:** Feedback Loop ระยะที่ 2 (ข้อ 8.12): รีวิว Google และคอมเมนต์ในเพจลูกค้า → ตัวจัดประเภทพร้อม golden eval → insight board → Experiment backlog ที่ผูกกับผลจาก `analytics` รวม pain-point mining → มุมโฆษณาและสคริปต์ UGC
 
@@ -865,6 +882,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-01** — v1.13 จากการค้นแนวคิด marketing automation: เพิ่มการส่ง conversion จริงกลับแพลตฟอร์มโฆษณา (8.10), LINE lifecycle (8.3), Sentinel (8.8), event จาก Booking (8.4), ระบบรีวิวที่เริ่มจากการจองจริงและ GEO fact-check (8.6), holdout test และเงื่อนไขการทำ MMM (8.9); ไม่เพิ่ม creative testing เป็นงานแยก
 - **2026-12-01** — v1.12 เพิ่มข้อ 8.13 Client Onboarding & Data Readiness (สแกนข้อมูลสาธารณะ, ทะเบียนข้อมูลที่ต้องใช้, readiness report, ถามเฉพาะสิ่งที่ขาด, ชุดตั้งต้นวันแรก, readiness score) และจัดลง Sprint 7–8
 - **2026-12-01** — v1.11 เพิ่มข้อ 8.12 Feedback Loop (เสียงของตลาด → insight → คนตัดสินใจ → คอนเทนต์ → วัดผล → Learning log) และจัดลง Sprint 7–9
 - **2026-12-01** — v1.10 เพิ่มข้อ 8.11 สั่งงานผ่าน Claude chat (MCP connector): อ่านอย่างเดียวใน Sprint 7, เครื่องมือเขียนผ่าน approval ใน Sprint 8
