@@ -721,9 +721,42 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - กระทบยอดค่าใช้จ่ายรายเดือนกับใบแจ้งหนี้ผู้ให้บริการ, IdP, AWS (ยกมา)
 - ลบข้อยกเว้น `cross-spawn` ใน `pnpm-workspace.yaml`
 
+## 17. Sprint 6: สถานะ (เสร็จ 2026-12-01, branch `sprint-6/profile-extraction`)
+
+**ผลลัพธ์:** `pnpm verify` ผ่านทุก gate — เทสต์ 1,517 รายการใน 16 package, Semgrep 0 finding, mutation brand-brain 89.41% / agent-runtime 94.07%, eval ทั้งสามชุดผ่านกับ Claude จริง
+
+| # | งาน | สถานะ | หลักฐาน |
+|---|---|---|---|
+| 1 | ADR 0025: AI ร่าง Brand Profile เป็นงานเบื้องหลัง + ตัดข้อมูลส่วนตัวออกจาก testimonial | ✅ | `docs/adr/0025-…` |
+| 2 | Migration 0012 `profile_extractions` (RLS, หนึ่งงานค้างต่อแบรนด์, constraint ผูกสถานะกับผลลัพธ์) | ✅ | db เทสต์ 168 รายการ |
+| 3 | `POST …/profile-extractions` (202 / 200 ถ้ามีงานค้าง) + `GET …/{id}`; worker รัน workflow `brandProfileExtraction` บน Temporal (retry เฉพาะ error ชั่วคราว, ไม่มีงานค้างตลอดไป) | ✅ | API 433, worker 71 เทสต์ |
+| 4 | ประกอบเอกสารคืนจาก chunk (`joinChunks`) แทนการเก็บข้อความซ้ำ | ✅ | property test |
+| 5 | ตัดอีเมล, เบอร์โทรไทย, เลขบัตรประชาชน, เลขบัตรเครดิต และ LINE ID ออกจาก testimonial ก่อนเก็บ/embed/ส่งให้ AI (เฉพาะ testimonial; เอกสารอื่นของแบรนด์คงช่องทางติดต่อไว้) | ✅ | redaction เทสต์ 51 รายการ |
+| 6 | Golden eval ของ `profile_extract` 50 เคส (เกณฑ์ 90%, privacy และห้ามแต่งราคา 100%) | ✅ | ผ่าน 100% (USD 1.71) |
+| 7 | CI แยก step: claims + answer ทุก PR ที่แตะ agent, profile เฉพาะ PR ที่แตะตัวร่าง profile/schema/dataset | ✅ | actionlint ผ่าน |
+
+**ข้อบกพร่องที่เทสต์จับได้ระหว่างทาง (แก้แล้ว)**
+- ส่วนซ้อนระหว่าง chunk อาจคร่อมหลายย่อหน้า ทำให้ประกอบเอกสารแล้วคำซ้ำ (property test)
+- ตัดข้อมูลซ้ำบนข้อความที่ตัดแล้วไปจับคำว่า "line" ใน placeholder → hash ไม่ตรง การนำเข้าซ้ำตรวจไม่เจอ (property test)
+- ตัวสแกนเลขกินตัวเลขจาก LINE handle แล้วทำให้เลขบัตรที่ตามมาไม่ถูกตัด (property test)
+- Rate limit ราย route เป็นค่าคงที่ → ย้ายเป็น config มีค่าเริ่มต้นสำหรับ production
+
+**ข้อสังเกต**
+- ชื่อลูกค้าใน testimonial ยังไม่ถูกตัดอัตโนมัติ (ภาษาไทยไม่มีขอบคำ แยก "คุณ+ชื่อ" จาก "คุณภาพ" ด้วยกฎไม่ได้) ใช้นโยบายเก็บแค่อักษรย่อ + คนตรวจ
+- ชุดทดสอบ profile สร้างจากแม่แบบ ผ่าน 100% ตั้งแต่รอบแรก น่าจะง่ายเกินจริง ควรเพิ่มเคสจากเอกสารลูกค้าจริง (ปิดชื่อ)
+- worker ต้องมี `ANTHROPIC_API_KEY` ใน production
+
+**Backlog Sprint 7**
+- Offboarding: ลบแบรนด์ทั้งหมดตาม PDPA
+- กระทบยอดค่าใช้จ่ายรายเดือนกับใบแจ้งหนี้ Anthropic / Voyage
+- ลบข้อยกเว้น `cross-spawn` (ทำได้ตั้งแต่ 2026-12-02)
+- เพิ่มเคสยากในชุดทดสอบทั้งสามชุดจากข้อมูลจริงของลูกค้า #1
+- IdP, AWS (ยกมา)
+
 ---
 
 ### Changelog
+- **2026-12-01** — v1.8 Sprint 6 เสร็จ: AI ร่าง Brand Profile เป็นงานเบื้องหลังบน Temporal ผ่าน API, ตัดข้อมูลส่วนตัวออกจาก testimonial ก่อนนำเข้า, golden eval ของตัวร่าง profile 50 เคส (ผ่าน 100%); เพิ่มข้อ 17 และ backlog Sprint 7
 - **2026-12-01** — v1.7 Sprint 5 เสร็จ: Brand Brain HTTP API + สิทธิ์ + เทสต์ทุก role × endpoint, ลบเอกสารตาม PDPA, golden eval ของ agent ตอบลูกค้า (ผ่าน 100%), Claims Checker อธิบายเป็นภาษาไทย, แก้ gateway ไม่บันทึกค่าใช้จ่ายเมื่อ output ไม่ตรง schema; เพิ่มข้อ 16 และ backlog Sprint 6
 - **2026-12-01** — v1.6 demo end-to-end (`pnpm demo`), agent ร่าง profile และตอบลูกค้า, embedder offline สำหรับ dev, ตัวตรวจข้อความวนซ้ำใน agent-runtime; ผลรันกับ Claude จริงครั้งแรกอยู่ในข้อ 15
 - **2026-12-01** — v1.5 Sprint 4 เสร็จ: Brand Brain foundation (schema + RLS, ingest/chunk ภาษาไทย, Voyage embeddings, filtered HNSW search, versioned BrandProfile), Voice & Claims Checker, eval harness + golden set 60 เคส + CI gate, data catalog; เพิ่มข้อ 15 และ backlog Sprint 5

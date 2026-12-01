@@ -34,6 +34,8 @@ const app = await buildApp({
     getProfile: unused,
     getApprovedProfile: unused,
     approveProfile: unused,
+    requestProfileExtraction: unused,
+    getProfileExtraction: unused,
   },
   readiness: { isReady: () => Promise.resolve(true) },
   rateLimit: { max: 1, timeWindowMs: 1 },

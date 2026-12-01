@@ -42,6 +42,7 @@ Source decisions: `ACTION_PLAN.md` §2.2 (A1–A22). Rules: `ENGINEERING_STANDAR
 | [0022](0022-no-n8n-in-production.md)                                             | No n8n (or other low-code automation platforms) in the production system                           | Accepted                                   | 2026-12-01 |
 | [0023](0023-voyage-ai-embeddings-for-brand-brain-retrieval.md)                   | Voyage AI `voyage-4` embeddings (1024-d) in pgvector for Brand Brain retrieval                     | Accepted                                   | 2026-12-01 |
 | [0024](0024-brand-brain-http-api-authorization-and-erasure.md)                   | Brand Brain HTTP API: permissions, PDPA erasure and answer evals                                   | Accepted                                   | 2026-12-01 |
+| [0025](0025-ai-profile-extraction-jobs-and-testimonial-redaction.md)             | AI profile extraction as background jobs, and testimonial redaction at ingest                      | Accepted                                   | 2026-12-01 |
 
 ## Open verification items (from the ADRs above)
 

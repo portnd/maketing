@@ -85,6 +85,7 @@ export {
   hashEmbedding,
 } from './infrastructure/local-hash-embedding-gateway.js';
 export { createUnconfiguredEmbeddingGateway } from './infrastructure/unconfigured-embedding-gateway.js';
+export { createUnconfiguredModelGateway } from './infrastructure/unconfigured-model-gateway.js';
 export {
   createVoyageGateway,
   mapVoyageStatus,

@@ -54,8 +54,33 @@ describe('prepareDocument', () => {
         contentSha256: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
         charCount: 'Sound bath for teams.\n\nเสียงบำบัดสำหรับองค์กร'.length,
         chunks: ['Sound bath for teams.\n\nเสียงบำบัดสำหรับองค์กร'],
+        redactedItems: 0,
       },
     });
+  });
+
+  it("redacts customers' contact numbers from testimonials before hashing and chunking", () => {
+    const raw = '"ดีมาก" — คุณ ก. 081-234-5678, line: kanya_k';
+    const result = prepareDocument(input({ kind: 'testimonial', text: raw }));
+    const expected = '"ดีมาก" — คุณ ก. [redacted-phone], line: [redacted-line-id]';
+    expect(result.ok && result.value).toMatchObject({
+      chunks: [expected],
+      charCount: expected.length,
+      redactedItems: 2,
+    });
+    const same = prepareDocument(input({ kind: 'testimonial', text: expected }));
+    // The stored text is the redacted one, so re-ingesting it is recognised as a duplicate.
+    expect(result.ok && same.ok && result.value.contentSha256 === same.value.contentSha256).toBe(
+      true,
+    );
+  });
+
+  it("keeps the brand's own phone number and LINE account in its other documents", () => {
+    const text = 'จองผ่าน LINE: @hushstudio หรือโทร 02-123-4567';
+    for (const kind of ['service_doc', 'faq', 'policy', 'website', 'note']) {
+      const result = prepareDocument(input({ kind, text }));
+      expect(result.ok && result.value).toMatchObject({ chunks: [text], redactedItems: 0 });
+    }
   });
 
   it('gives the same hash to text that differs only in whitespace', () => {

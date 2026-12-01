@@ -13,6 +13,7 @@ import {
   BRAND_1,
   createTestApi,
   DOCUMENT_1,
+  EXTRACTION_1,
   profileView,
   TENANT_A,
   type TestApi,
@@ -104,6 +105,20 @@ const ROUTES: readonly RouteCase[] = [
     name: 'get profile version',
     method: 'GET',
     url: `${BASE}/${BRAND_1}/profiles/1`,
+    permission: 'brand.read',
+    status: 200,
+  },
+  {
+    name: 'request profile extraction',
+    method: 'POST',
+    url: `${BASE}/${BRAND_1}/profile-extractions`,
+    permission: 'brand.write',
+    status: 202,
+  },
+  {
+    name: 'get profile extraction',
+    method: 'GET',
+    url: `${BASE}/${BRAND_1}/profile-extractions/${EXTRACTION_1}`,
     permission: 'brand.read',
     status: 200,
   },
@@ -445,6 +460,78 @@ describe('Brand Brain routes', () => {
     });
   });
 
+  describe('profile extraction', () => {
+    const url = `${BASE}/${BRAND_1}/profile-extractions`;
+
+    it('accepts a new job with 202 and returns a pending one with 200', async () => {
+      const accepted = await send({ method: 'POST', url });
+      expect(accepted.statusCode).toBe(202);
+      expect(accepted.json()).toEqual({
+        id: EXTRACTION_1,
+        status: 'pending',
+        requestedBy: { type: 'user', id: ALICE },
+        createdAt: '2026-12-01T03:00:00.000Z',
+      });
+      expect(api.brandBrainPort.calls.at(-1)?.args).toEqual([
+        { tenantId: TENANT_A, userId: ALICE },
+        BRAND_1,
+      ]);
+      const original = api.brandBrainPort.requestProfileExtraction.bind(api.brandBrainPort);
+      api.brandBrainPort.requestProfileExtraction = async (...args) => {
+        const result = await original(...args);
+        return result.ok ? { ...result, value: { ...result.value, created: false } } : result;
+      };
+      try {
+        expect((await send({ method: 'POST', url })).statusCode).toBe(200);
+      } finally {
+        api.brandBrainPort.requestProfileExtraction = original;
+      }
+    });
+
+    it('reports a finished job with the draft version it produced', async () => {
+      const response = await send({ method: 'GET', url: `${url}/${EXTRACTION_1}` });
+      expect(response.json()).toMatchObject({ status: 'succeeded', profileVersion: 2 });
+      expect(api.brandBrainPort.calls.at(-1)?.args.slice(1)).toEqual([BRAND_1, EXTRACTION_1]);
+    });
+
+    it('limits extraction requests per client and minute, below the global limit', async () => {
+      const limited = await createTestApi({
+        rateLimit: {
+          max: 1_000,
+          timeWindowMs: 60_000,
+          brandBrain: {
+            documentsPerMinute: 1_000,
+            searchesPerMinute: 1_000,
+            extractionsPerMinute: 2,
+          },
+        },
+      });
+      try {
+        limited.world.roles.set(`${ALICE}:${TENANT_A}`, 'agency_owner');
+        const auth = { authorization: `Bearer ${await limited.tokenFor('idp|alice')}` };
+        const post = () => limited.app.inject({ method: 'POST', url, headers: auth });
+        expect((await post()).statusCode).toBe(202);
+        expect((await post()).statusCode).toBe(202);
+        const third = await post();
+        expect(third.statusCode).toBe(429);
+        expect(third.json()).toMatchObject({ code: 'RATE_LIMITED' });
+        // Other routes keep their own budget.
+        const brands = await limited.app.inject({ method: 'GET', url: BASE, headers: auth });
+        expect(brands.statusCode).toBe(200);
+      } finally {
+        await limited.app.close();
+      }
+    });
+
+    it('answers 404 for an unknown brand or job, and 400 for a malformed job id', async () => {
+      api.brandBrainPort.next = err(new AppError('NOT_FOUND', 'Brand not found'));
+      expect((await send({ method: 'POST', url })).statusCode).toBe(404);
+      api.brandBrainPort.next = err(new AppError('NOT_FOUND', 'Profile extraction not found'));
+      expect((await send({ method: 'GET', url: `${url}/${EXTRACTION_1}` })).statusCode).toBe(404);
+      expect((await send({ method: 'GET', url: `${url}/nope` })).statusCode).toBe(400);
+    });
+  });
+
   it('documents every route in the OpenAPI contract', async () => {
     const response = await api.app.inject({ method: 'GET', url: '/openapi.json' });
     const paths = Object.keys(response.json<{ paths: Record<string, unknown> }>().paths);
@@ -458,6 +545,8 @@ describe('Brand Brain routes', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/profiles/approved',
       '/v1/tenants/{tenantId}/brands/{brandId}/profiles/{version}',
       '/v1/tenants/{tenantId}/brands/{brandId}/profiles/{version}/approval',
+      '/v1/tenants/{tenantId}/brands/{brandId}/profile-extractions',
+      '/v1/tenants/{tenantId}/brands/{brandId}/profile-extractions/{extractionId}',
     ]) {
       expect(paths).toContain(path);
     }

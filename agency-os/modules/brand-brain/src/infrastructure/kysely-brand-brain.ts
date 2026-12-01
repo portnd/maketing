@@ -8,8 +8,15 @@ import type {
   BrandBrainUnitOfWork,
   BrandRecord,
   DocumentRecord,
+  DocumentSource,
   SearchHit,
 } from '../application/ports.js';
+import {
+  EXTRACTION_STATUSES,
+  type ExtractionStatus,
+  type ProfileExtraction,
+  type ProfileExtractionId,
+} from '../domain/profile-extraction.js';
 import {
   parseBrandProfile,
   PROFILE_STATUSES,
@@ -162,6 +169,49 @@ export function toProfile(row: ProfileRow): BrandProfileVersion {
       row.approved_at !== null && {
         approval: { by: row.approved_by as UserId, at: row.approved_at },
       }),
+    createdAt: row.created_at,
+  };
+}
+
+const EXTRACTION_COLUMNS = [
+  'id',
+  'tenant_id',
+  'brand_id',
+  'status',
+  'requested_by_type',
+  'requested_by_id',
+  'profile_version',
+  'failure_reason',
+  'completed_at',
+  'created_at',
+] as const;
+
+export interface ExtractionRow {
+  id: string;
+  tenant_id: string;
+  brand_id: string;
+  status: string;
+  requested_by_type: string;
+  requested_by_id: string;
+  profile_version: string | null;
+  failure_reason: string | null;
+  completed_at: Date | null;
+  created_at: Date;
+}
+
+export function toExtraction(row: ExtractionRow): ProfileExtraction {
+  return {
+    id: row.id as ProfileExtractionId,
+    tenantId: row.tenant_id as TenantId,
+    brandId: row.brand_id as BrandId,
+    status: narrow<ExtractionStatus>(EXTRACTION_STATUSES, row.status, 'extraction status'),
+    requestedBy: {
+      type: narrow(AUTHOR_TYPES, row.requested_by_type, 'extraction requester type'),
+      id: row.requested_by_id,
+    },
+    ...(row.profile_version !== null && { profileVersion: Number(row.profile_version) }),
+    ...(row.failure_reason !== null && { failureReason: row.failure_reason }),
+    ...(row.completed_at !== null && { completedAt: row.completed_at }),
     createdAt: row.created_at,
   };
 }
@@ -408,6 +458,96 @@ function store(trx: ScopedTransaction): BrandBrainStore {
         .limit(limit)
         .execute();
       return rows.map(toProfile);
+    },
+
+    async insertExtraction(extraction) {
+      // ON CONFLICT on the one-pending-per-brand index: a failed statement would abort the
+      // transaction, and two concurrent requests must both end with the same pending job.
+      const result = await sql`
+        INSERT INTO brand_brain.profile_extractions
+          (id, tenant_id, brand_id, status, requested_by_type, requested_by_id, created_at, updated_at)
+        VALUES (${extraction.id}, ${extraction.tenantId}, ${extraction.brandId}, 'pending',
+                ${extraction.requestedBy.type}, ${extraction.requestedBy.id},
+                ${extraction.createdAt}, ${extraction.createdAt})
+        ON CONFLICT (tenant_id, brand_id) WHERE status = 'pending' DO NOTHING`.execute(trx);
+      return result.numAffectedRows === 1n ? 'inserted' : 'pending_exists';
+    },
+
+    async findPendingExtraction(brandId) {
+      const row = await trx
+        .selectFrom('brand_brain.profile_extractions')
+        .select(EXTRACTION_COLUMNS)
+        .where('brand_id', '=', brandId)
+        .where('status', '=', 'pending')
+        .executeTakeFirst();
+      return row ? toExtraction(row) : undefined;
+    },
+
+    async findExtraction(extractionId, options) {
+      let query = trx
+        .selectFrom('brand_brain.profile_extractions')
+        .select(EXTRACTION_COLUMNS)
+        .where('id', '=', extractionId);
+      if (options?.forUpdate === true) query = query.forUpdate();
+      const row = await query.executeTakeFirst();
+      return row ? toExtraction(row) : undefined;
+    },
+
+    async completeExtraction(extractionId, version, at) {
+      await trx
+        .updateTable('brand_brain.profile_extractions')
+        .set({ status: 'succeeded', profile_version: String(version), completed_at: at })
+        .where('id', '=', extractionId)
+        .execute();
+    },
+
+    async failExtraction(extractionId, reason, at) {
+      await trx
+        .updateTable('brand_brain.profile_extractions')
+        .set({ status: 'failed', failure_reason: reason, completed_at: at })
+        .where('id', '=', extractionId)
+        .execute();
+    },
+
+    async documentTotals(brandId) {
+      const row = await trx
+        .selectFrom('brand_brain.documents')
+        .select((eb) => [
+          eb.fn.countAll<string>().as('documents'),
+          eb.fn.coalesce(eb.fn.sum<string>('char_count'), sql<string>`0`).as('chars'),
+        ])
+        .where('brand_id', '=', brandId)
+        .executeTakeFirstOrThrow();
+      return { documents: Number(row.documents), chars: Number(row.chars) };
+    },
+
+    async listDocumentSources(brandId) {
+      const documents = await trx
+        .selectFrom('brand_brain.documents')
+        .select(['id', 'kind', 'title'])
+        .where('brand_id', '=', brandId)
+        .orderBy('id')
+        .execute();
+      if (documents.length === 0) return [];
+      // One query for every chunk, not one per document.
+      const chunks = await trx
+        .selectFrom('brand_brain.document_chunks')
+        .select(['document_id', 'content'])
+        .where('brand_id', '=', brandId)
+        .orderBy('document_id')
+        .orderBy('ordinal')
+        .execute();
+      const byDocument = new Map<string, string[]>();
+      for (const chunk of chunks) {
+        const list = byDocument.get(chunk.document_id) ?? [];
+        list.push(chunk.content);
+        byDocument.set(chunk.document_id, list);
+      }
+      return documents.map((document): DocumentSource => ({
+        kind: narrow(DOCUMENT_KINDS, document.kind, 'document kind'),
+        title: document.title,
+        chunks: byDocument.get(document.id) ?? [],
+      }));
     },
 
     async updateProfileStatus(profile) {

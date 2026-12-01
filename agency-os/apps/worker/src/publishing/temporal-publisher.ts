@@ -14,12 +14,20 @@ import {
   brandDocumentEmbedding,
   type EmbedBrandDocumentInput,
 } from '../workflows/embed-brand-document.js';
+import {
+  brandProfileExtraction,
+  type ExtractBrandProfileInput,
+} from '../workflows/extract-brand-profile.js';
 
 export const approvalGateWorkflowId = (approvalId: string): string => `approval-gate-${approvalId}`;
 export const brandDocumentEmbeddingWorkflowId = (documentId: string): string =>
   `brand-document-embedding-${documentId}`;
 
+export const brandProfileExtractionWorkflowId = (extractionId: string): string =>
+  `brand-profile-extraction-${extractionId}`;
+
 const documentAddedPayload = z.object({ documentId: z.uuid(), brandId: z.uuid() });
+const extractionRequestedPayload = z.object({ extractionId: z.uuid(), brandId: z.uuid() });
 
 const requestedPayload = z.object({
   approvalId: z.uuid(),
@@ -101,6 +109,21 @@ export function createTemporalEventPublisher(options: TemporalPublisherOptions):
             options.workflows.start(brandDocumentEmbedding, {
               ...start,
               workflowId: brandDocumentEmbeddingWorkflowId(payload.documentId),
+              args: [input],
+            }),
+          );
+          return;
+        }
+        case 'brand_profile.extraction_requested': {
+          const payload = extractionRequestedPayload.parse(event.payload);
+          const input: ExtractBrandProfileInput = {
+            tenantId: event.tenantId,
+            extractionId: payload.extractionId,
+          };
+          await idempotently(() =>
+            options.workflows.start(brandProfileExtraction, {
+              ...start,
+              workflowId: brandProfileExtractionWorkflowId(payload.extractionId),
               args: [input],
             }),
           );

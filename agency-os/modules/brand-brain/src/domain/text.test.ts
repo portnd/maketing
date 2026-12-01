@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { chunkText, DEFAULT_CHUNK_OPTIONS, normalizeText } from './text.js';
+import { chunkText, DEFAULT_CHUNK_OPTIONS, joinChunks, normalizeText } from './text.js';
 
 describe('normalizeText', () => {
   it('unifies line endings, spaces and blank lines', () => {
@@ -142,6 +142,75 @@ describe('chunkText', () => {
           expect(compact(chunkText(text, { maxChars, overlapChars: 0 }).join(''))).toBe(
             compact(text),
           );
+        },
+      ),
+    );
+  });
+});
+
+describe('joinChunks', () => {
+  const small = { maxChars: 60, overlapChars: 20 };
+  const squash = (text: string) => text.replace(/\s+/g, '');
+
+  it('returns an empty text for no chunks and a lone chunk unchanged', () => {
+    expect(joinChunks([])).toBe('');
+    expect(joinChunks(['Sound healing for teams.'])).toBe('Sound healing for teams.');
+  });
+
+  it('drops the overlap carried into the next chunk', () => {
+    const text = 'First paragraph about home sessions.\n\nSecond paragraph about pricing.';
+    const chunks = chunkText(text, small);
+    expect(chunks).toHaveLength(2);
+    const lead = chunks[1]?.split('\n\n')[0] ?? '';
+    expect(lead.length).toBeGreaterThan(0);
+    expect(chunks[0]?.endsWith(lead)).toBe(true);
+    expect(joinChunks(chunks, small.overlapChars)).toBe(text);
+  });
+
+  it('drops an overlap that itself spans a paragraph break', () => {
+    expect(joinChunks(['w0 w1\n\nw2', 'w1\n\nw2\n\nw3 w4'], 9)).toBe('w0 w1\n\nw2\n\nw3 w4');
+  });
+
+  it('keeps a leading paragraph that is not an overlap of the previous chunk', () => {
+    expect(joinChunks(['Alpha.', 'Beta.\n\nGamma.'], 20)).toBe('Alpha.\n\nBeta.\n\nGamma.');
+  });
+
+  it('keeps a lead longer than the overlap limit even when it repeats the previous ending', () => {
+    const lead = 'x'.repeat(25);
+    expect(joinChunks([`start ${lead}`, `${lead}\n\nnext`], 20)).toBe(
+      `start ${lead}\n\n${lead}\n\nnext`,
+    );
+  });
+
+  it('round-trips Thai text without losing or repeating a word', () => {
+    const thai = normalizeText(
+      Array.from(
+        { length: 12 },
+        (_, i) => `ย่อหน้าที่ ${String(i)} บริการ sound bath ที่บ้านและที่ออฟฟิศสำหรับทีมของคุณ`,
+      ).join('\n\n'),
+    );
+    const chunks = chunkText(thai, { maxChars: 150, overlapChars: 50 });
+    expect(chunks.length).toBeGreaterThan(3);
+    expect(joinChunks(chunks, 50)).toBe(thai);
+  });
+
+  it('keeps every word of distinct-word text in order, for any chunking (property)', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.array(fc.integer({ min: 1, max: 12 }), { minLength: 1, maxLength: 30 }), {
+          minLength: 1,
+          maxLength: 8,
+        }),
+        fc.integer({ min: 20, max: 120 }),
+        (paragraphs, maxChars) => {
+          // Words are unique (w0, w1, …), so an overlap can never be mistaken for real text.
+          let n = 0;
+          const text = paragraphs
+            .map((lengths) => lengths.map((len) => `w${String(n++)}${'a'.repeat(len)}`).join(' '))
+            .join('\n\n');
+          const overlapChars = Math.floor(maxChars / 3);
+          const joined = joinChunks(chunkText(text, { maxChars, overlapChars }), overlapChars);
+          expect(squash(joined)).toBe(squash(text));
         },
       ),
     );

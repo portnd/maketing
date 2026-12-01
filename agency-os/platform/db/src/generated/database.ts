@@ -67,6 +67,20 @@ export interface BrandBrainDocuments {
   updated_at: Generated<Timestamp>;
 }
 
+export interface BrandBrainProfileExtractions {
+  brand_id: string;
+  completed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  failure_reason: string | null;
+  id: string;
+  profile_version: Int8 | null;
+  requested_by_id: string;
+  requested_by_type: string;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface BrandBrainProfiles {
   approved_at: Timestamp | null;
   approved_by: string | null;
@@ -200,6 +214,7 @@ export interface DB {
   'brand_brain.brands': BrandBrainBrands;
   'brand_brain.document_chunks': BrandBrainDocumentChunks;
   'brand_brain.documents': BrandBrainDocuments;
+  'brand_brain.profile_extractions': BrandBrainProfileExtractions;
   'brand_brain.profiles': BrandBrainProfiles;
   'core.approval_requests': CoreApprovalRequests;
   'core.audit_chain_heads': CoreAuditChainHeads;

@@ -18,6 +18,7 @@ export {
   type CreateBrandCommand,
   type DocumentRef,
   type EraseDocumentCommand,
+  type ExtractionRef,
   type ErasureReason,
   type Page,
   type PageQuery,
@@ -52,6 +53,18 @@ export {
   type ClaimViolation,
 } from './application/claims-checker.js';
 export {
+  createProfileExtractionRunner,
+  type ExtractionJobRef,
+  type ProfileExtractionRunner,
+} from './application/profile-extraction-runner.js';
+export {
+  EXTRACTION_STATUSES,
+  MAX_EXTRACTION_FAILURE_REASON_LENGTH,
+  type ExtractionStatus,
+  type ProfileExtraction,
+  type ProfileExtractionId,
+} from './domain/profile-extraction.js';
+export {
   createProfileExtractor,
   MAX_EXTRACT_CHARS,
   MAX_EXTRACT_DOCUMENTS,
@@ -73,6 +86,7 @@ export type {
   ChunkEmbedding,
   ChunkToEmbed,
   DocumentRecord,
+  DocumentSource,
   IdPage,
   NewChunk,
   SearchHit,
@@ -107,8 +121,18 @@ export {
   type PreparedDocument,
 } from './domain/document.js';
 export {
+  isThaiNationalId,
+  passesLuhn,
+  redactPersonalData,
+  REDACTION_KINDS,
+  REDACTION_PLACEHOLDERS,
+  type RedactionKind,
+  type RedactionResult,
+} from './domain/redaction.js';
+export {
   chunkText,
   DEFAULT_CHUNK_OPTIONS,
+  joinChunks,
   normalizeText,
   type ChunkOptions,
 } from './domain/text.js';

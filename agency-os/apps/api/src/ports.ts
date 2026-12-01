@@ -140,6 +140,16 @@ export interface PageRequest {
   readonly after?: string;
 }
 
+export interface ProfileExtractionView {
+  readonly id: string;
+  readonly status: 'pending' | 'succeeded' | 'failed';
+  readonly requestedBy: { readonly type: 'user' | 'agent' | 'system'; readonly id: string };
+  readonly profileVersion?: number;
+  readonly failureReason?: string;
+  readonly completedAt?: string;
+  readonly createdAt: string;
+}
+
 /** Brand Brain as the HTTP layer sees it: ids already validated as UUIDs, ISO dates out. */
 export interface BrandBrainPort {
   listBrands(
@@ -192,4 +202,15 @@ export interface BrandBrainPort {
     brandId: string,
     version: number,
   ): Promise<Result<ProfileView, AppError>>;
+  requestProfileExtraction(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<
+    Result<{ readonly extraction: ProfileExtractionView; readonly created: boolean }, AppError>
+  >;
+  getProfileExtraction(
+    scope: TenantAccessScope,
+    brandId: string,
+    extractionId: string,
+  ): Promise<Result<ProfileExtractionView, AppError>>;
 }

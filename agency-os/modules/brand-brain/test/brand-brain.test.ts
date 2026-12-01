@@ -5,17 +5,8 @@
 import type { EmbedCall, Embedder, EmbedResult } from '@agency-os/agent-runtime';
 import { verifyAuditChain } from '@agency-os/audit';
 import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
-import {
-  AppError,
-  err,
-  ok,
-  uuidV7Generator,
-  type Result,
-  type TenantId,
-  type UserId,
-} from '@agency-os/kernel';
-import { ManualClock, withClient } from '@agency-os/testing';
-import { randomBytes } from 'node:crypto';
+import { AppError, err, ok, uuidV7Generator, type Result } from '@agency-os/kernel';
+import { ManualClock } from '@agency-os/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import {
   createBrandBrainService,
@@ -29,9 +20,9 @@ import type { Actor } from '../src/application/ports.js';
 import type { BrandDocumentId, BrandId, DocumentInput } from '../src/domain/document.js';
 import { createKyselyBrandBrainUnitOfWork } from '../src/infrastructure/kysely-brand-brain.js';
 import { validProfile } from './fixtures.js';
+import { admin, auditActions, doc, newTenant, outboxEvents, user, type Tenant } from './support.js';
 
-const { adminUrl, appUrl } = inject('postgres');
-const admin = <T>(fn: Parameters<typeof withClient<T>>[1]) => withClient(adminUrl, fn);
+const { appUrl } = inject('postgres');
 
 const DIMENSIONS = 1024;
 /** Keyword → axis: texts about price, companies and home visits land on different axes. */
@@ -70,51 +61,6 @@ class FakeEmbedder implements Embedder {
   }
 }
 
-interface Tenant {
-  tenantId: TenantId;
-  userId: UserId;
-}
-
-async function newTenant(): Promise<Tenant> {
-  const tenantId = uuidV7Generator.next<'TenantId'>();
-  const userId = uuidV7Generator.next<'UserId'>();
-  const suffix = randomBytes(5).toString('hex');
-  await admin(async (client) => {
-    await client.query('INSERT INTO core.tenants (id, slug, name) VALUES ($1, $2, $3)', [
-      tenantId,
-      `bb-${suffix}`,
-      'T',
-    ]);
-    await client.query(
-      'INSERT INTO core.users (id, idp_subject, email, display_name) VALUES ($1, $2, $3, $4)',
-      [userId, `idp|${suffix}`, `${suffix}@example.com`, 'Creative Director'],
-    );
-    await client.query(
-      'INSERT INTO core.memberships (id, tenant_id, user_id, role) VALUES ($1, $2, $3, $4)',
-      [uuidV7Generator.next(), tenantId, userId, 'client_approver'],
-    );
-  });
-  return { tenantId, userId };
-}
-
-const outboxEvents = (tenantId: TenantId) =>
-  admin(async (client) => {
-    const result = await client.query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT event_type, payload FROM core.outbox_events WHERE tenant_id = $1 ORDER BY created_at, id',
-      [tenantId],
-    );
-    return result.rows;
-  });
-
-const auditActions = (tenantId: TenantId) =>
-  admin(async (client) => {
-    const result = await client.query<{ action: string }>(
-      'SELECT action FROM core.audit_events WHERE tenant_id = $1 ORDER BY seq',
-      [tenantId],
-    );
-    return result.rows.map((row) => row.action);
-  });
-
 const embeddedChunkCount = (documentId: string) =>
   admin(async (client) => {
     const result = await client.query<{ count: number }>(
@@ -124,15 +70,6 @@ const embeddedChunkCount = (documentId: string) =>
     );
     return result.rows[0]?.count;
   });
-
-const user = (tenant: Tenant): Actor => ({ type: 'user', id: tenant.userId });
-
-const doc = (overrides: Partial<DocumentInput> = {}): DocumentInput => ({
-  kind: 'service_doc',
-  title: 'Services',
-  text: 'Sound bath for your team.',
-  ...overrides,
-});
 
 describe('brand brain (PostgreSQL + pgvector)', () => {
   let db: Database;
@@ -264,6 +201,31 @@ describe('brand brain (PostgreSQL + pgvector)', () => {
         'brand.created',
         'brand_document.added',
       ]);
+    });
+
+    it('records how many identifiers were redacted from a testimonial, never which', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      await addDoc(tenant, brandId, doc({ kind: 'testimonial', text: 'ดีมาก — คุณ ส. 0812345678' }));
+      const metadata = await admin(async (client) => {
+        const rows = await client.query<{ metadata: Record<string, unknown> }>(
+          `SELECT metadata FROM core.audit_events WHERE tenant_id = $1 AND action = 'brand_document.added'`,
+          [tenant.tenantId],
+        );
+        return rows.rows[0]?.metadata;
+      });
+      expect(metadata).toMatchObject({ kind: 'testimonial', redactedItems: 1 });
+      expect(JSON.stringify(metadata)).not.toContain('081');
+      const stored = await admin(async (client) => {
+        const rows = await client.query<{ content: string }>(
+          `SELECT c.content FROM brand_brain.document_chunks c
+             JOIN brand_brain.documents d ON d.id = c.document_id
+            WHERE d.tenant_id = $1`,
+          [tenant.tenantId],
+        );
+        return rows.rows.map((row) => row.content);
+      });
+      expect(stored).toEqual(['ดีมาก — คุณ ส. [redacted-phone]']);
     });
 
     it('is idempotent for the same content, ignoring whitespace differences', async () => {

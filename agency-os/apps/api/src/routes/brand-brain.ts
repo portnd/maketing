@@ -4,6 +4,7 @@ import {
   DEFAULT_SEARCH_LIMIT,
   DOCUMENT_KINDS,
   ERASURE_REASONS,
+  EXTRACTION_STATUSES,
   MAX_BRAND_NAME_LENGTH,
   MAX_DOCUMENT_CHARS,
   MAX_PAGE_SIZE,
@@ -53,6 +54,16 @@ const profileSummaryView = z.object({
 
 const profileView = profileSummaryView.extend({ profile: brandProfileSchema });
 
+const extractionView = z.object({
+  id: z.uuid(),
+  status: z.enum(EXTRACTION_STATUSES),
+  requestedBy: z.object({ type: z.enum(['user', 'agent', 'system']), id: z.string() }),
+  profileVersion: z.number().int().optional(),
+  failureReason: z.string().optional(),
+  completedAt: z.iso.datetime().optional(),
+  createdAt: z.iso.datetime(),
+});
+
 const page = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), nextCursor: z.string().optional() });
 
@@ -67,6 +78,23 @@ const documentParams = brandParams.extend({ documentId: z.uuid() });
 const versionParams = brandParams.extend({
   version: z.coerce.number().int().min(1).max(1_000_000),
 });
+
+/** Per-route request limits under the global one, per client and minute. */
+export interface BrandBrainRouteLimits {
+  readonly documentsPerMinute: number;
+  readonly searchesPerMinute: number;
+  readonly extractionsPerMinute: number;
+}
+
+/**
+ * Each search pays for a query embedding and each extraction for a long reasoning call; the
+ * tenant budget is the hard stop, these keep one client from draining it in a burst.
+ */
+export const DEFAULT_BRAND_BRAIN_LIMITS: BrandBrainRouteLimits = {
+  documentsPerMinute: 60,
+  searchesPerMinute: 120,
+  extractionsPerMinute: 10,
+};
 
 /** Room for the largest document (1M characters, up to 3 UTF-8 bytes each) plus JSON. */
 const DOCUMENT_BODY_LIMIT = 4 * 1_048_576;
@@ -90,11 +118,10 @@ function pageResponse<T>(result: IdPage<T>) {
  * it needs; row-level security still isolates tenants underneath. Document text and search
  * queries travel only in request bodies, never in URLs, so they stay out of access logs.
  */
-export const brandBrainRoutes: FastifyPluginCallbackZod<{ brandBrain: BrandBrainPort }> = (
-  app,
-  options,
-  done,
-) => {
+export const brandBrainRoutes: FastifyPluginCallbackZod<{
+  brandBrain: BrandBrainPort;
+  limits: BrandBrainRouteLimits;
+}> = (app, options, done) => {
   const brandBrain = options.brandBrain;
   const unwrap = <T>(result: { ok: true; value: T } | { ok: false; error: Error }): T => {
     if (!result.ok) throw result.error;
@@ -184,7 +211,7 @@ export const brandBrainRoutes: FastifyPluginCallbackZod<{ brandBrain: BrandBrain
       bodyLimit: DOCUMENT_BODY_LIMIT,
       config: {
         access: access.tenant('brand.write'),
-        rateLimit: { max: 60, timeWindow: 60_000 },
+        rateLimit: { max: options.limits.documentsPerMinute, timeWindow: 60_000 },
       },
       schema: {
         summary:
@@ -247,8 +274,7 @@ export const brandBrainRoutes: FastifyPluginCallbackZod<{ brandBrain: BrandBrain
     {
       config: {
         access: access.tenant('brand.read'),
-        // Each search pays for a query embedding; the tenant budget is the hard stop.
-        rateLimit: { max: 120, timeWindow: 60_000 },
+        rateLimit: { max: options.limits.searchesPerMinute, timeWindow: 60_000 },
       },
       schema: {
         summary: "Semantic search over one brand's embedded documents, closest first",
@@ -370,6 +396,51 @@ export const brandBrainRoutes: FastifyPluginCallbackZod<{ brandBrain: BrandBrain
           requireTenantScope(request.principal),
           request.params.brandId,
           request.params.version,
+        ),
+      ),
+  );
+
+  app.post(
+    '/v1/tenants/:tenantId/brands/:brandId/profile-extractions',
+    {
+      config: {
+        access: access.tenant('brand.write'),
+        rateLimit: { max: options.limits.extractionsPerMinute, timeWindow: 60_000 },
+      },
+      schema: {
+        summary:
+          'Ask the AI to draft a profile from the brand documents (runs in the background). While a job is pending, the same job is returned (200).',
+        tags: ['brand-brain'],
+        params: brandParams,
+        response: { 200: extractionView, 202: extractionView },
+      },
+    },
+    async (request, reply) => {
+      const scope = requireTenantScope(request.principal);
+      const { extraction, created } = unwrap(
+        await brandBrain.requestProfileExtraction(scope, request.params.brandId),
+      );
+      return reply.code(created ? 202 : 200).send(extraction);
+    },
+  );
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/profile-extractions/:extractionId',
+    {
+      config: { access: access.tenant('brand.read') },
+      schema: {
+        summary: 'Status of a profile extraction job, and the draft version it produced',
+        tags: ['brand-brain'],
+        params: brandParams.extend({ extractionId: z.uuid() }),
+        response: { 200: extractionView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await brandBrain.getProfileExtraction(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.extractionId,
         ),
       ),
   );
