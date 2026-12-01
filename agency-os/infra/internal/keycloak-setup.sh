@@ -104,6 +104,45 @@ if ! kc get "clients/$CONSOLE_ID/protocol-mappers/models" -r agency-os --fields 
   echo "added audience mapper"
 fi
 
+# AI clients through MCP (ADR 0029): a public client, authorization code + PKCE S256 only,
+# redirects to loopback addresses (native apps, RFC 8252) and the claude.ai connector callback.
+# Tokens carry the API as audience: the MCP server passes them on to the API unchanged.
+mcp_client() {
+  cat <<'JSON'
+{
+  "clientId": "agency-os-mcp",
+  "name": "Agency OS for AI clients (MCP)",
+  "enabled": true,
+  "publicClient": true,
+  "standardFlowEnabled": true,
+  "directAccessGrantsEnabled": false,
+  "implicitFlowEnabled": false,
+  "serviceAccountsEnabled": false,
+  "redirectUris": ["http://localhost/*", "http://127.0.0.1/*", "https://claude.ai/api/mcp/auth_callback"],
+  "webOrigins": [],
+  "attributes": { "pkce.code.challenge.method": "S256" }
+}
+JSON
+}
+MCP_ID=$(kc get clients -r agency-os -q clientId=agency-os-mcp --fields id --format csv --noquotes)
+if [ -z "$MCP_ID" ]; then
+  mcp_client | kc create clients -r agency-os -f - >/dev/null
+  MCP_ID=$(kc get clients -r agency-os -q clientId=agency-os-mcp --fields id --format csv --noquotes)
+  echo "created client agency-os-mcp"
+else
+  mcp_client | kc update "clients/$MCP_ID" -r agency-os -f - >/dev/null
+fi
+if ! kc get "clients/$MCP_ID/protocol-mappers/models" -r agency-os --fields name --format csv --noquotes | grep -qx 'agency-os-api audience'; then
+  kc create "clients/$MCP_ID/protocol-mappers/models" -r agency-os \
+    -s 'name=agency-os-api audience' \
+    -s protocol=openid-connect \
+    -s protocolMapper=oidc-audience-mapper \
+    -s 'config."included.custom.audience"=agency-os-api' \
+    -s 'config."access.token.claim"=true' \
+    -s 'config."id.token.claim"=false' >/dev/null
+  echo "added audience mapper to agency-os-mcp"
+fi
+
 # The founder's account, with a one-time password that must be replaced at first sign-in.
 if [ -z "$(kc get users -r agency-os -q username=founder --fields id --format csv --noquotes)" ]; then
   kc create users -r agency-os -s username=founder -s enabled=true \

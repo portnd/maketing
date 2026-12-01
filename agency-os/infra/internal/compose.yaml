@@ -245,9 +245,31 @@ services:
       internal: { aliases: [agency-os-console] }
       edge: { aliases: [agency-os-console] }
 
+  # MCP server for AI clients (ADR 0029): calls the API with each caller's own token; no
+  # database credentials and no secrets of its own.
+  mcp:
+    <<: *small
+    image: agency-os-mcp:${AGENCY_OS_VERSION}
+    mem_limit: 256m
+    environment:
+      NODE_ENV: production
+      SERVICE_VERSION: ${AGENCY_OS_VERSION}
+      LOG_LEVEL: info
+      PORT: '8090'
+      PUBLIC_URL: https://mcp.agency.how.co.th
+      OIDC_ISSUER: https://login.agency.how.co.th/realms/agency-os
+      # Internal URL: the server never leaves the host to fetch signing keys.
+      OIDC_JWKS_URL: http://agency-os-keycloak:8080/realms/agency-os/protocol/openid-connect/certs
+      API_URL: http://agency-os-api:8080
+    depends_on:
+      api: { condition: service_started }
+    networks:
+      internal: { aliases: [agency-os-mcp] }
+      edge: { aliases: [agency-os-mcp] }
+
 networks:
   internal: {}
-  # The shared Caddy's network on this server; only `api`, `keycloak` and `console` join it.
+  # The shared Caddy's network on this server; only `api`, `keycloak`, `console` and `mcp` join it.
   edge:
     external: true
     name: ${EDGE_NETWORK:-sentinel-staging_sentinel_net}

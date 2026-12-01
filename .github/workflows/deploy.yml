@@ -55,7 +55,7 @@ jobs:
         env:
           SHA: ${{ github.sha }}
         run: |
-          for target in api worker console; do
+          for target in api worker console mcp; do
             docker build --target "$target" \
               --label "org.opencontainers.image.revision=$SHA" \
               --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
@@ -85,6 +85,14 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+      - name: MCP image vulnerabilities and secrets (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/agency-os-mcp:${{ github.sha }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
       - name: Push images
         env:
           SHA: ${{ github.sha }}
@@ -92,7 +100,7 @@ jobs:
         run: |
           printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           # GHCR sometimes rejects a blob mid-push ("unknown blob"); a push is idempotent, so retry.
-          for target in api worker console; do
+          for target in api worker console mcp; do
             for attempt in 1 2 3; do
               if docker push "$REGISTRY/agency-os-$target:$SHA"; then break; fi
               if [ "$attempt" -eq 3 ]; then exit 1; fi
