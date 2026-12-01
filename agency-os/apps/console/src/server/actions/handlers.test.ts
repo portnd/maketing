@@ -371,7 +371,8 @@ describe('addConnection', () => {
       fieldErrors: { [fieldName]: expect.stringContaining(message) as string },
     });
     const secret = (fields as { accessToken?: string }).accessToken ?? '';
-    if (secret !== '') expect(JSON.stringify(outcome)).not.toContain(secret);
+    // An empty token is a substring of everything; only a real one could leak.
+    expect(secret === '' || !JSON.stringify(outcome).includes(secret)).toBe(true);
     expect(api.addConnection).not.toHaveBeenCalled();
   });
 

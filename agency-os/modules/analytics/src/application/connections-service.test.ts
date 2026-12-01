@@ -210,28 +210,26 @@ describe('connections service', () => {
       expect(mocks.create).not.toHaveBeenCalled();
     });
 
-    it.each([
-      'short',
-      'has spaces in it but is long enough',
-      `${'a'.repeat(1025)}`,
-      'x\n'.repeat(15),
-    ])('rejects a token that is not a Graph token (%#), without echoing it', async (token) => {
-      const { service, mocks } = serviceWith();
-      const result = await service.addConnection({
-        tenantId: TENANT,
-        brandId: BRAND,
-        provider: 'meta_ads',
-        externalAccount: 'act_1',
-        actor: ACTOR,
-        accessToken: new Secret(token),
-      });
-      expect(result).toMatchObject({
-        ok: false,
-        error: { code: 'VALIDATION_FAILED', details: { field: 'accessToken' } },
-      });
-      expect(JSON.stringify(result)).not.toContain(token);
-      expect(mocks.create).not.toHaveBeenCalled();
-    });
+    it.each(['short', 'has spaces in it but is long enough', 'a'.repeat(1025), 'x\n'.repeat(15)])(
+      'rejects a token that is not a Graph token (%#), without echoing it',
+      async (token) => {
+        const { service, mocks } = serviceWith();
+        const result = await service.addConnection({
+          tenantId: TENANT,
+          brandId: BRAND,
+          provider: 'meta_ads',
+          externalAccount: 'act_1',
+          actor: ACTOR,
+          accessToken: new Secret(token),
+        });
+        expect(result).toMatchObject({
+          ok: false,
+          error: { code: 'VALIDATION_FAILED', details: { field: 'accessToken' } },
+        });
+        expect(JSON.stringify(result)).not.toContain(token);
+        expect(mocks.create).not.toHaveBeenCalled();
+      },
+    );
 
     it('normalises the number Ads Manager shows', () => {
       expect(normaliseMetaAdAccount(' 987 ')).toBe('act_987');

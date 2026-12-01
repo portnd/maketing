@@ -131,7 +131,10 @@ const metaForm = z.object({
 });
 
 /** A connection to add: Google sources need only the property, Meta also its token. */
-export type ConnectionInput = { readonly property: string; readonly accessToken?: string };
+export interface ConnectionInput {
+  readonly property: string;
+  readonly accessToken?: string;
+}
 
 export function parseConnectionForm(
   provider: 'search_console' | 'ga4' | 'meta_ads',
