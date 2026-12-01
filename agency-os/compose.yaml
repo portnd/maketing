@@ -22,6 +22,7 @@ x-dev-volumes: &dev-volumes
   - dev-nm-apps-console:/repo/apps/console/node_modules
   - dev-nm-apps-demo:/repo/apps/demo/node_modules
   - dev-nm-apps-worker:/repo/apps/worker/node_modules
+  - dev-nm-modules-analytics:/repo/modules/analytics/node_modules
   - dev-nm-modules-approvals:/repo/modules/approvals/node_modules
   - dev-nm-modules-brand-brain:/repo/modules/brand-brain/node_modules
   - dev-nm-platform-agent-runtime:/repo/platform/agent-runtime/node_modules
@@ -34,6 +35,7 @@ x-dev-volumes: &dev-volumes
   - dev-nm-platform-observability:/repo/platform/observability/node_modules
   - dev-nm-platform-outbox:/repo/platform/outbox/node_modules
   - dev-nm-platform-testing:/repo/platform/testing/node_modules
+  - dev-nm-platform-vault:/repo/platform/vault/node_modules
 
 x-dev-app: &dev-app # Built once, by app-deps; the other services only use the image.
   image: agency-os-dev:local
@@ -234,6 +236,7 @@ volumes:
   dev-nm-apps-console:
   dev-nm-apps-demo:
   dev-nm-apps-worker:
+  dev-nm-modules-analytics:
   dev-nm-modules-approvals:
   dev-nm-modules-brand-brain:
   dev-nm-platform-agent-runtime:
@@ -246,3 +249,4 @@ volumes:
   dev-nm-platform-observability:
   dev-nm-platform-outbox:
   dev-nm-platform-testing:
+  dev-nm-platform-vault:
