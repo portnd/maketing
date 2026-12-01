@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { decodeCursor, encodeCursor } from './cursor.js';
+import { decodeCursor, decodeIdCursor, encodeCursor, encodeIdCursor } from './cursor.js';
 
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
@@ -46,6 +46,38 @@ describe('cursor codec', () => {
     ],
   ])('rejects a cursor that is %s', (_label, token) => {
     const result = decodeCursor(token);
+    expect(result.ok ? undefined : result.error).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: { field: 'cursor' },
+    });
+  });
+});
+
+describe('id cursor codec', () => {
+  it('round-trips any id, normalised to lower case', () => {
+    fc.assert(
+      fc.property(fc.uuid(), (id) => {
+        expect(decodeIdCursor(encodeIdCursor(id.toUpperCase()))).toEqual({
+          ok: true,
+          value: id.toLowerCase(),
+        });
+      }),
+    );
+  });
+
+  it.each([
+    ['empty', ''],
+    ['too long', 'a'.repeat(257)],
+    ['not base64url', 'abc+/='],
+    ['not JSON', Buffer.from('nope').toString('base64url')],
+    ['missing id', encode({})],
+    ['bad id', encode({ i: "1' OR '1'='1" })],
+    [
+      'an approval cursor',
+      encode({ c: '2026-12-01T00:00:00.000Z', i: '00000000-0000-7000-8000-000000000001' }),
+    ],
+  ])('rejects a cursor that is %s', (_label, token) => {
+    const result = decodeIdCursor(token);
     expect(result.ok ? undefined : result.error).toMatchObject({
       code: 'VALIDATION_FAILED',
       details: { field: 'cursor' },

@@ -129,6 +129,37 @@ describe('createAnthropicGateway — request shape', () => {
     expect(JSON.stringify(format?.schema)).toContain('options');
     expect(result.ok && result.value.parsed).toEqual({ options: ['a', 'b'] });
   });
+
+  it('returns JSON that breaks the schema as is, with its usage, for the runtime to reject', async () => {
+    reply = {
+      status: 200,
+      body: message({ content: [{ type: 'text', text: '{"options":[1,2]}' }] }),
+    };
+    const result = await gateway().generate(
+      request({ outputSchema: z.object({ options: z.array(z.string()) }) }),
+    );
+    expect(result.ok && result.value.parsed).toEqual({ options: [1, 2] });
+    expect(result.ok && result.value.iterations[0]?.outputTokens).toBe(80);
+  });
+
+  it.each([
+    ['text that is not JSON', [{ type: 'text', text: 'Sorry, here are captions: a, b' }]],
+    ['no text block', []],
+  ])('returns no parsed value for %s, still billing the call', async (_label, content) => {
+    reply = { status: 200, body: message({ content }) };
+    const result = await gateway().generate(
+      request({ outputSchema: z.object({ options: z.array(z.string()) }) }),
+    );
+    expect(result.ok && result.value.parsed).toBeUndefined();
+    expect(result.ok && result.value.iterations).toHaveLength(1);
+  });
+
+  it('does not parse plain text requests', async () => {
+    reply = { status: 200, body: message({ content: [{ type: 'text', text: '{"a":1}' }] }) };
+    const result = await gateway().generate(request());
+    expect(result.ok && result.value.parsed).toBeUndefined();
+    expect(result.ok && result.value.text).toBe('{"a":1}');
+  });
 });
 
 describe('createAnthropicGateway — response mapping', () => {

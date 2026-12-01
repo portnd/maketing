@@ -54,6 +54,7 @@ describe('loadMigrations', () => {
       'core_approval_kind_length',
       'core_approval_kind_length_validate',
       'brand_brain_foundation',
+      'brand_brain_document_erasure',
     ]);
   });
 });

@@ -28,11 +28,13 @@ import type { AccessTokenVerifier } from '../auth/token-verifier.js';
 import type {
   ApprovalsPort,
   AuditVerifier,
+  BrandBrainPort,
   IdentityDirectory,
   ReadinessProbe,
   TenantReader,
 } from '../ports.js';
 import { approvalRoutes } from '../routes/approvals.js';
+import { brandBrainRoutes } from '../routes/brand-brain.js';
 import { healthRoutes } from '../routes/health.js';
 import { meRoutes } from '../routes/me.js';
 import { openApiRoutes } from '../routes/openapi.js';
@@ -50,6 +52,7 @@ export interface ApiDependencies {
   readonly tenants: TenantReader;
   readonly audit: AuditVerifier;
   readonly approvals: ApprovalsPort;
+  readonly brandBrain: BrandBrainPort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
     readonly max: number;
@@ -242,6 +245,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(meRoutes, { identity: deps.identity });
   await app.register(tenantRoutes, { tenants: deps.tenants, audit: deps.audit });
   await app.register(approvalRoutes, { approvals: deps.approvals });
+  await app.register(brandBrainRoutes, { brandBrain: deps.brandBrain });
 
   return app;
 }

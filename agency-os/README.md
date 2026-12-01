@@ -62,10 +62,16 @@ Checkov, CodeQL, OpenAPI breaking-change detection on PRs (oasdiff) and nightly 
 
 Integration tests start their own PostgreSQL container — no local stack needed for `pnpm test`.
 
-`pnpm evals` runs the golden LLM evals (currently the Brand Brain claims checker, 60 cases)
-against the real model and fails when a suite misses its threshold. It needs `ANTHROPIC_API_KEY`
-and costs money: `EVAL_MAX_USD` caps each run (default 2). Reports go to `reports/evals/`. Dataset
-integrity is checked in the normal test run without calling any model.
+`pnpm evals` runs the golden LLM evals against the real model and fails when a suite misses its
+threshold: the Brand Brain claims checker (60 cases) and the answer agent (65 cases), in parallel.
+It needs `ANTHROPIC_API_KEY` and costs about USD 0.75; `EVAL_MAX_USD` caps each suite (default 2).
+Reports go to `reports/evals/`. Dataset integrity and the graders are checked in the normal test
+run without calling any model. CI runs the evals on `main` and on pull requests that touch agents,
+prompts, the runtime, the harness, datasets or dependencies.
+
+The API serves Brand Brain under `/v1/tenants/{tenantId}/brands` (brands, documents, PDPA erasure,
+search, profile drafts and approval; ADR 0024). Search embeds the query on the request path, so
+the API needs `VOYAGE_API_KEY` too (required in production).
 
 `pnpm demo` runs Brand Brain end to end on a fictional brand (`apps/demo/src/mock-brand.ts`) in a
 throwaway PostgreSQL container and writes `reports/demo/brand-brain-demo.html`: ingestion,

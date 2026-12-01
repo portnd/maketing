@@ -4,8 +4,16 @@ import { createDatabase } from '@agency-os/db';
 import { systemClock, uuidV7Generator } from '@agency-os/kernel';
 import { createLogger, startTelemetry } from '@agency-os/observability';
 import { createRemoteJWKSet } from 'jose';
+import {
+  createEmbedder,
+  createLedgerSpendGuard,
+  createUnconfiguredEmbeddingGateway,
+  createVoyageGateway,
+} from '@agency-os/agent-runtime';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
+import { createBrandBrainService, createKyselyBrandBrainUnitOfWork } from '@agency-os/brand-brain';
 import { createApprovalsAdapter } from './adapters/approvals.js';
+import { createBrandBrainAdapter } from './adapters/brand-brain.js';
 import { createPostgresAdapters } from './adapters/postgres.js';
 import { createValkeyClient } from './adapters/valkey.js';
 import { createJwtVerifier } from './auth/token-verifier.js';
@@ -72,6 +80,23 @@ const app = await buildApp({
   approvals: createApprovalsAdapter(
     createApprovalsService({
       uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
+      ids: uuidV7Generator,
+      clock: systemClock,
+    }),
+  ),
+  brandBrain: createBrandBrainAdapter(
+    createBrandBrainService({
+      uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),
+      // Without a key (local dev only; production config requires it) search fails closed.
+      embedder: createEmbedder({
+        gateway:
+          config.VOYAGE_API_KEY === undefined
+            ? createUnconfiguredEmbeddingGateway()
+            : createVoyageGateway({ apiKey: config.VOYAGE_API_KEY.reveal() }),
+        spend: createLedgerSpendGuard(db, uuidV7Generator, systemClock),
+        clock: systemClock,
+        ids: uuidV7Generator,
+      }),
       ids: uuidV7Generator,
       clock: systemClock,
     }),

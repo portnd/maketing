@@ -689,9 +689,42 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - ขั้นตอน redact ชื่อลูกค้าใน testimonial ก่อน ingest, use case ลบเอกสาร (PDPA erasure)
 - กระทบยอด cost รายเดือน, IdP, AWS (ยกมาจาก Sprint 4)
 
+## 16. Sprint 5: สถานะ (เสร็จ 2026-12-01, branch `sprint-5/brand-brain-api`)
+
+**ผลลัพธ์:** `pnpm verify` ผ่านทุก gate — เทสต์ 1,384 รายการใน 16 package, Semgrep 0 finding, mutation agent-runtime 94.07% / brand-brain 90.76%, eval กับ Claude จริงผ่านทั้งสองชุด
+
+| # | งาน | สถานะ | หลักฐาน |
+|---|---|---|---|
+| 1 | ADR 0024: HTTP API ของ Brand Brain, สิทธิ์, การลบตาม PDPA, eval ของ agent ตอบลูกค้า | ✅ | `docs/adr/0024-…` |
+| 2 | API 12 endpoint ใต้ `/v1/tenants/{tenantId}/brands` (แบรนด์, เอกสาร, ค้นหา, ร่าง/อนุมัติ profile) — เนื้อหาเอกสารและคำค้นอยู่ใน body เท่านั้น ไม่อยู่ใน URL, keyset paging, rate limit ราย route | ✅ | `openapi.json`, API เทสต์ 406 รายการ |
+| 3 | สิทธิ์ใหม่ 4 ชุด (`brand.read/write/profile.approve/erase`) + เทสต์ครบทุก role × ทุก endpoint (108 ชุด) + end-to-end กับ PostgreSQL + RLS | ✅ | `brand-brain-routes.test.ts`, `postgres-e2e.test.ts` |
+| 4 | การลบเอกสารตาม PDPA: migration 0011 (DELETE เฉพาะ documents/chunks), audit + outbox ใน transaction เดียว, เหตุผลเป็นรายการปิด, worker จบงานเงียบ ๆ ถ้าเอกสารถูกลบระหว่าง embed | ✅ | isolation suite + brand-brain เทสต์ 198 รายการ |
+| 5 | Golden eval ของ `brand_brain.answer` 65 เคส (corpus แบรนด์สมมติแยกจาก demo, เกณฑ์ 90% และ 100% สำหรับ handoff / injection / ห้ามแต่งข้อมูล) | ✅ | ผ่าน 100% สองรอบติด (USD 0.42/รอบ) |
+| 6 | Claims Checker อธิบายผลเป็นภาษาไทย (grader บังคับ) | ✅ | ผ่าน 60/60 |
+| 7 | CI รัน LLM evals ทั้งสองชุดคู่กัน เฉพาะ PR ที่แตะ agent/prompt/dataset/dependency และทุก push เข้า main | ✅ | `ci.yml` (actionlint ผ่าน) |
+
+**ข้อบกพร่องที่ eval และการรันจริงจับได้ (แก้แล้ว)**
+- Agent ตอบเองเมื่อลูกค้าถาม "การันตีไหมว่าจะหายนอนไม่หลับ" และยกรีวิวเรื่องหลับสบายมาประกอบ → เพิ่มกฎ: คำถามเรื่องสุขภาพของลูกค้าต้องส่งต่อคนเสมอ และห้ามอ้างผลด้านสุขภาพแม้มาจากรีวิว
+- Agent บางครั้งตอบโดยไม่อ้างแหล่งที่มา → คำตอบที่ไม่ใช่ handoff ต้องอ้างอย่างน้อย 1 แหล่ง ไม่งั้นสร้างใหม่ 1 ครั้งแล้วปฏิเสธ
+- **Gateway ของ Anthropic:** เมื่อ output ไม่ตรง schema, SDK โยน error ทำให้ call ที่ถูกคิดเงินแล้วไม่ถูกบันทึกใน cost ledger และกลายเป็น error ภายในแทนที่จะ retry ได้ → gateway ส่งผลดิบให้ runtime ตรวจเอง ค่าใช้จ่ายถูกบันทึกทุก call
+- เกณฑ์ของชุดทดสอบ 3 เคสเข้มเกินจริงหรือกำกวม → ปรับ (ดูประวัติใน git)
+
+**ข้อสังเกต**
+- ลบเอกสารแล้ว profile ที่เคยร่างจากเอกสารนั้นไม่ถูกแก้อัตโนมัติ ต้องร่างและอนุมัติใหม่เอง (บันทึกใน data catalog)
+- ชุดทดสอบ answer เป็นร่าง รอ Creative Director ตรวจ
+- ยังไม่ได้ลบข้อยกเว้น cooldown ของ `cross-spawn@7.1.2` (ทำได้หลัง 2026-12-02)
+
+**Backlog Sprint 6**
+- AI ร่าง Brand Profile ผ่าน API: workflow บน Temporal (call ยาวเกิน request timeout) + golden eval ของ `profile_extract`
+- ขั้นตอนตัดชื่อ/เบอร์ลูกค้าออกจาก testimonial ก่อน ingest (redaction)
+- Offboarding: ลบแบรนด์ทั้งหมดตาม PDPA
+- กระทบยอดค่าใช้จ่ายรายเดือนกับใบแจ้งหนี้ผู้ให้บริการ, IdP, AWS (ยกมา)
+- ลบข้อยกเว้น `cross-spawn` ใน `pnpm-workspace.yaml`
+
 ---
 
 ### Changelog
+- **2026-12-01** — v1.7 Sprint 5 เสร็จ: Brand Brain HTTP API + สิทธิ์ + เทสต์ทุก role × endpoint, ลบเอกสารตาม PDPA, golden eval ของ agent ตอบลูกค้า (ผ่าน 100%), Claims Checker อธิบายเป็นภาษาไทย, แก้ gateway ไม่บันทึกค่าใช้จ่ายเมื่อ output ไม่ตรง schema; เพิ่มข้อ 16 และ backlog Sprint 6
 - **2026-12-01** — v1.6 demo end-to-end (`pnpm demo`), agent ร่าง profile และตอบลูกค้า, embedder offline สำหรับ dev, ตัวตรวจข้อความวนซ้ำใน agent-runtime; ผลรันกับ Claude จริงครั้งแรกอยู่ในข้อ 15
 - **2026-12-01** — v1.5 Sprint 4 เสร็จ: Brand Brain foundation (schema + RLS, ingest/chunk ภาษาไทย, Voyage embeddings, filtered HNSW search, versioned BrandProfile), Voice & Claims Checker, eval harness + golden set 60 เคส + CI gate, data catalog; เพิ่มข้อ 15 และ backlog Sprint 5
 - **2026-12-01** — v1.4 Sprint 3 เสร็จ: agent-runtime (routing, budget guard, cost จาก usage จริง, injection defence, refusal fallback) และ apps/worker (Temporal approval gate + outbox relay); เพิ่มข้อ 14 และ backlog Sprint 4

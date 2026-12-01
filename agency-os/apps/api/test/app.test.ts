@@ -98,6 +98,15 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/approvals',
       '/v1/tenants/{tenantId}/approvals/{approvalId}/decision',
       '/v1/tenants/{tenantId}/audit/verification',
+      '/v1/tenants/{tenantId}/brands',
+      '/v1/tenants/{tenantId}/brands/{brandId}',
+      '/v1/tenants/{tenantId}/brands/{brandId}/documents',
+      '/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}',
+      '/v1/tenants/{tenantId}/brands/{brandId}/profiles',
+      '/v1/tenants/{tenantId}/brands/{brandId}/profiles/approved',
+      '/v1/tenants/{tenantId}/brands/{brandId}/profiles/{version}',
+      '/v1/tenants/{tenantId}/brands/{brandId}/profiles/{version}/approval',
+      '/v1/tenants/{tenantId}/brands/{brandId}/search',
     ]);
   });
 });

@@ -8,7 +8,7 @@ export interface EmbedBrandDocumentInput {
   readonly documentId: string;
 }
 
-export type EmbedBrandDocumentOutcome = 'embedded' | 'failed';
+export type EmbedBrandDocumentOutcome = 'embedded' | 'failed' | 'erased';
 
 const { embedBrandDocument } = proxyActivities<BrandBrainActivities>({
   // Several provider batches for the largest documents; each batch is a few seconds.
@@ -35,17 +35,20 @@ function failureType(error: ActivityFailure): string {
 /**
  * Embeds a newly added Brand Brain document. Transient provider failures are retried with
  * backoff; a permanent failure, or retries running out, marks the document failed with the
- * reason, so it never stays pending forever.
+ * reason, so it never stays pending forever. A document erased meanwhile ends the workflow.
  */
 export async function brandDocumentEmbedding(
   input: EmbedBrandDocumentInput,
 ): Promise<EmbedBrandDocumentOutcome> {
   try {
     const status = await embedBrandDocument(input);
-    return status === 'embedded' ? 'embedded' : 'failed';
+    return status === 'pending' ? 'failed' : status;
   } catch (error) {
     if (!(error instanceof ActivityFailure)) throw error;
-    await failBrandDocument({ ...input, reason: `embedding_failed: ${failureType(error)}` });
-    return 'failed';
+    const status = await failBrandDocument({
+      ...input,
+      reason: `embedding_failed: ${failureType(error)}`,
+    });
+    return status === 'erased' ? 'erased' : 'failed';
   }
 }

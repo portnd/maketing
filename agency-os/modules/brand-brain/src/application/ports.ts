@@ -65,6 +65,15 @@ export interface SearchHit {
   readonly score: number;
 }
 
+/**
+ * Keyset page over UUIDv7 ids, which sort by creation time: `limit` rows with an id greater
+ * than `afterId`, in id order. No OFFSET, so every page costs the same.
+ */
+export interface IdPage {
+  readonly limit: number;
+  readonly afterId?: string;
+}
+
 /** Persistence for Brand Brain, always inside one tenant-scoped transaction (RLS). */
 export interface BrandBrainStore {
   /** `duplicate_name` when the tenant already has a brand with this name (any case). */
@@ -72,6 +81,8 @@ export interface BrandBrainStore {
   /** Locks the brand row (SELECT … FOR UPDATE) to serialise profile changes; false if absent. */
   lockBrand(brandId: BrandId): Promise<boolean>;
   brandExists(brandId: BrandId): Promise<boolean>;
+  findBrand(brandId: BrandId): Promise<BrandRecord | undefined>;
+  listBrands(page: IdPage): Promise<BrandRecord[]>;
 
   findDocumentByHash(brandId: BrandId, contentSha256: string): Promise<DocumentRecord | undefined>;
   insertDocument(document: DocumentRecord, chunks: readonly NewChunk[]): Promise<void>;
@@ -89,6 +100,10 @@ export interface BrandBrainStore {
     at: Date,
   ): Promise<void>;
   markDocumentFailed(documentId: BrandDocumentId, reason: string): Promise<void>;
+  /** One brand's documents (metadata only, never text). */
+  listDocuments(brandId: BrandId, page: IdPage): Promise<DocumentRecord[]>;
+  /** Deletes the document; its chunks and embeddings cascade. False if it was already gone. */
+  deleteDocument(documentId: BrandDocumentId): Promise<boolean>;
   /** Nearest chunks of one brand's embedded documents, closest first. */
   searchChunks(brandId: BrandId, vector: readonly number[], limit: number): Promise<SearchHit[]>;
 
@@ -101,6 +116,8 @@ export interface BrandBrainStore {
     options?: { readonly forUpdate: boolean },
   ): Promise<BrandProfileVersion | undefined>;
   updateProfileStatus(profile: BrandProfileVersion): Promise<void>;
+  /** The brand's newest profile versions first, at most `limit`. */
+  listProfiles(brandId: BrandId, limit: number): Promise<BrandProfileVersion[]>;
 }
 
 /** Side effects that must commit atomically with the Brand Brain change. */

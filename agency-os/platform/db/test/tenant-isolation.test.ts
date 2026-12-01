@@ -237,6 +237,25 @@ describe('behavioural guarantees', () => {
     await expect(attempt).rejects.toThrow(/row-level security|permission denied/);
   });
 
+  it.each(['brand_brain.documents', 'brand_brain.document_chunks'])(
+    '%s: erasure cannot reach another tenant',
+    async (table) => {
+      const deleted = await withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
+        const result =
+          await sql`DELETE FROM ${sql.table(table)} WHERE tenant_id = ${b.tenantId}`.execute(trx);
+        return result.numAffectedRows;
+      });
+      expect(deleted).toBe(0n);
+      const remaining = await withAccessScope(db, { tenantId: b.tenantId }, async (trx) => {
+        const result = await sql<{
+          count: number;
+        }>`SELECT count(*)::int AS count FROM ${sql.table(table)}`.execute(trx);
+        return result.rows[0]?.count;
+      });
+      expect(remaining).toBeGreaterThan(0);
+    },
+  );
+
   it('rejects inserting into another tenant via WITH CHECK', async () => {
     const attempt = withAccessScope(db, { tenantId: a.tenantId }, (trx) =>
       trx
@@ -310,6 +329,9 @@ describe('behavioural guarantees', () => {
     ["UPDATE core.users SET display_name = 'x'"],
     ['DELETE FROM core.memberships'],
     ['DELETE FROM core.cost_entries'],
+    // Erasure covers documents only (migration 0011); brands and profiles are offboarding.
+    ['DELETE FROM brand_brain.brands'],
+    ['DELETE FROM brand_brain.profiles'],
   ])('denies the application role privileges it was never granted: %s', async (statement) => {
     const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
       await sql.raw(statement).execute(trx);

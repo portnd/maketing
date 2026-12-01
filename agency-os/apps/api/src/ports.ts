@@ -1,3 +1,9 @@
+import type {
+  BrandProfile,
+  DocumentInput,
+  DocumentKind,
+  ErasureReason,
+} from '@agency-os/brand-brain';
 import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
 import type { Role } from './auth/permissions.js';
 
@@ -81,4 +87,109 @@ export interface ApprovalsPort {
       readonly note?: string;
     },
   ): Promise<Result<ApprovalView, AppError>>;
+}
+
+export interface IdPage<T> {
+  readonly items: readonly T[];
+  /** Id of the last item when more follow; the route turns it into an opaque cursor. */
+  readonly nextAfter?: string;
+}
+
+export interface BrandView {
+  readonly id: string;
+  readonly name: string;
+  readonly createdAt: string;
+}
+
+export interface BrandDocumentView {
+  readonly id: string;
+  readonly kind: DocumentKind;
+  readonly title: string;
+  readonly sourceUri?: string;
+  readonly charCount: number;
+  readonly chunkCount: number;
+  readonly status: 'pending' | 'embedded' | 'failed';
+  readonly embeddingModel?: string;
+  readonly embeddedAt?: string;
+  readonly failureReason?: string;
+  readonly createdAt: string;
+}
+
+export interface SearchHitView {
+  readonly documentId: string;
+  readonly documentTitle: string;
+  readonly documentKind: DocumentKind;
+  readonly content: string;
+  readonly score: number;
+}
+
+export interface ProfileSummaryView {
+  readonly version: number;
+  readonly status: 'draft' | 'approved' | 'superseded';
+  readonly createdBy: { readonly type: 'user' | 'agent' | 'system'; readonly id: string };
+  readonly approval?: { readonly by: string; readonly at: string };
+  readonly createdAt: string;
+}
+
+export interface ProfileView extends ProfileSummaryView {
+  readonly profile: BrandProfile;
+}
+
+export interface PageRequest {
+  readonly limit: number;
+  readonly after?: string;
+}
+
+/** Brand Brain as the HTTP layer sees it: ids already validated as UUIDs, ISO dates out. */
+export interface BrandBrainPort {
+  listBrands(
+    scope: TenantAccessScope,
+    page: PageRequest,
+  ): Promise<Result<IdPage<BrandView>, AppError>>;
+  createBrand(scope: TenantAccessScope, name: string): Promise<Result<BrandView, AppError>>;
+  getBrand(scope: TenantAccessScope, brandId: string): Promise<Result<BrandView, AppError>>;
+  listDocuments(
+    scope: TenantAccessScope,
+    brandId: string,
+    page: PageRequest,
+  ): Promise<Result<IdPage<BrandDocumentView>, AppError>>;
+  addDocument(
+    scope: TenantAccessScope,
+    brandId: string,
+    document: DocumentInput,
+  ): Promise<Result<{ readonly document: BrandDocumentView; readonly created: boolean }, AppError>>;
+  eraseDocument(
+    scope: TenantAccessScope,
+    brandId: string,
+    documentId: string,
+    reason: ErasureReason,
+  ): Promise<Result<void, AppError>>;
+  search(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: { readonly text: string; readonly limit: number },
+  ): Promise<Result<readonly SearchHitView[], AppError>>;
+  listProfiles(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<readonly ProfileSummaryView[], AppError>>;
+  saveProfileDraft(
+    scope: TenantAccessScope,
+    brandId: string,
+    profile: unknown,
+  ): Promise<Result<ProfileView, AppError>>;
+  getProfile(
+    scope: TenantAccessScope,
+    brandId: string,
+    version: number,
+  ): Promise<Result<ProfileView, AppError>>;
+  getApprovedProfile(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<ProfileView, AppError>>;
+  approveProfile(
+    scope: TenantAccessScope,
+    brandId: string,
+    version: number,
+  ): Promise<Result<ProfileView, AppError>>;
 }
