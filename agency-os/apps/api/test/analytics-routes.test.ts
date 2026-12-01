@@ -13,6 +13,7 @@ import {
   CONNECTION_1,
   connectionDto,
   createTestApi,
+  marketingDayDto,
   pageTwoReportDto,
   TENANT_A,
   type TestApi,
@@ -61,8 +62,16 @@ const PAGE_TWO: RouteCase = {
   status: 200,
 };
 
+const MARKETING_DAILY: RouteCase = {
+  name: 'marketing daily report',
+  method: 'GET',
+  url: `/v1/tenants/${TENANT_A}/brands/${BRAND_1}/reports/marketing-daily?from=2026-11-01&to=2026-11-28`,
+  permission: 'analytics.read',
+  status: 200,
+};
+
 /** Every analytics route with a valid request and the permission it must require. */
-const ROUTES: readonly RouteCase[] = [LIST, ADD, SET_STATUS, PAGE_TWO];
+const ROUTES: readonly RouteCase[] = [LIST, ADD, SET_STATUS, PAGE_TWO, MARKETING_DAILY];
 
 describe('analytics routes', () => {
   let api: TestApi;
@@ -232,6 +241,31 @@ describe('analytics routes', () => {
       api.analyticsPort.nextPageTwo = { targetPosition: 5, items: [] };
       const response = await send(PAGE_TWO);
       expect(response.json()).toEqual({ targetPosition: 5, items: [] });
+    });
+  });
+
+  describe('marketing daily report', () => {
+    it('passes the range through and lists the days', async () => {
+      const response = await send(MARKETING_DAILY);
+      expect(response.json()).toEqual({ items: [marketingDayDto()] });
+      expect(api.analyticsPort.calls[0]?.args.slice(1)).toEqual([
+        BRAND_1,
+        { from: '2026-11-01', to: '2026-11-28' },
+      ]);
+    });
+
+    it.each([
+      '',
+      '?from=2026-11-01',
+      '?from=2026-11-01&to=28-11-2026',
+      '?from=2026-11-01&to=2026-11-28&x=1',
+    ])('rejects %j before the module is called', async (query) => {
+      const response = await send({
+        ...MARKETING_DAILY,
+        url: `/v1/tenants/${TENANT_A}/brands/${BRAND_1}/reports/marketing-daily${query}`,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(api.analyticsPort.calls).toHaveLength(0);
     });
   });
 

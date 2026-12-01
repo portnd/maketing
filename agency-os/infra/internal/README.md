@@ -173,6 +173,23 @@ Then:
 4. Delete the old key in the Cloud console. The full steps are in
    `docs/runbooks/credential-revocation.md`.
 
+## MCP server (AI clients)
+
+`mcp` serves `https://mcp.agency.how.co.th/mcp` (ADR 0029). It is read-only and calls the API
+with each caller's own token, so it has no database credentials and no secrets of its own.
+
+Once, before the first deploy that includes it:
+
+1. **DNS:** add the record `A mcp.agency → 68.183.176.150` in DigitalOcean.
+2. **Caddy:** append the `mcp.agency.how.co.th` block of `Caddyfile.snippet` to the shared
+   Caddyfile. Keep a backup and edit in place, then validate and reload as in "DNS and HTTPS".
+
+`keycloak-setup.sh` creates the public client `agency-os-mcp` on every deploy:
+
+- PKCE S256 only;
+- loopback redirect URIs and the claude.ai connector callback;
+- the `agency-os-api` audience mapper.
+
 ## Keycloak admin console
 
 Only on the server's loopback interface. From a developer machine:

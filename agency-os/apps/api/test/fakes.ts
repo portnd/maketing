@@ -10,6 +10,7 @@ import type {
   ApprovalView,
   AuditChainStatus,
   AnalyticsPort,
+  MarketingDayDto,
   PageTwoReportDto,
   BrandBrainPort,
   ConnectionViewDto,
@@ -256,6 +257,19 @@ export function connectionDto(overrides: Partial<ConnectionViewDto> = {}): Conne
   };
 }
 
+export function marketingDayDto(): MarketingDayDto {
+  return {
+    date: '2026-11-01',
+    searchClicks: 31,
+    searchImpressions: 1200,
+    sessions: 107,
+    engagedSessions: 55,
+    keyEvents: 2,
+    revenueMinor: 350000,
+    currency: 'THB',
+  };
+}
+
 export function pageTwoReportDto(): PageTwoReportDto {
   return {
     window: { start: '2026-11-01', end: '2026-11-28' },
@@ -297,6 +311,7 @@ export function fakeAnalytics(): AnalyticsPort & {
     addConnection: (...args) => answer('addConnection', args, connectionDto()),
     setConnectionStatus: (...args) =>
       answer('setConnectionStatus', args, connectionDto({ status: 'paused' })),
+    marketingDaily: (...args) => answer('marketingDaily', args, [marketingDayDto()]),
     pageTwoKeywords: (...args) => {
       const report = port.nextPageTwo ?? pageTwoReportDto();
       port.nextPageTwo = undefined;

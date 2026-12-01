@@ -21,7 +21,7 @@ umask 077
 ROOT=/home/tnd/agency-os
 DEPLOY=$ROOT/deploy
 REGISTRY=ghcr.io/portnd/maketing
-SERVICES='api worker console'
+SERVICES='api worker console mcp'
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 fail() { log "FAILED: $*" >&2; exit 1; }
 
@@ -112,7 +112,8 @@ healthy() {
   docker run --rm --network agency-os-internal_internal --entrypoint sh \
     valkey/valkey:8.1-alpine -c \
     'wget -qO- -T 5 http://agency-os-api:8080/health/ready | grep -q ok &&
-     wget -qO /dev/null -T 5 http://agency-os-console:3000/auth/signed-out' >/dev/null 2>&1
+     wget -qO /dev/null -T 5 http://agency-os-console:3000/auth/signed-out &&
+     wget -qO- -T 5 http://agency-os-mcp:8090/health/ready | grep -q ok' >/dev/null 2>&1
 }
 attempt=0
 until healthy; do
@@ -120,7 +121,7 @@ until healthy; do
   [ "$attempt" -lt 30 ] || rollback
   sleep 4
 done
-log 'api and console are healthy'
+log 'api, console and mcp are healthy'
 
 # 7. The shared Caddy belongs to another project: never change it here, only report drift.
 SNIPPET_BYTES=$(wc -c < Caddyfile.snippet)

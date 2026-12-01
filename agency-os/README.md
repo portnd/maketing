@@ -91,6 +91,32 @@ pnpm dev:down     # stop everything (data stays in the volumes)
 - The end-to-end tests (`pnpm test:e2e`) start their own API and console on the same ports: run
   `pnpm dev:down` first, then `pnpm dev:up`.
 
+## Ask Agency OS from Claude (MCP)
+
+`apps/mcp` lets AI clients read a brand's marketing data (ADR 0029). It has five read-only tools,
+all calling the API with your own sign-in:
+
+- workspaces
+- brands
+- data connections
+- daily Search Console + GA4 totals
+- SEO page-two terms
+
+| Environment            | MCP URL                            |
+| ---------------------- | ---------------------------------- |
+| Local (`pnpm dev:app`) | `http://localhost:58090/mcp`       |
+| Stage 0                | `https://mcp.agency.how.co.th/mcp` |
+
+Sign-in is OAuth 2.1 with PKCE through Keycloak, as the public client `agency-os-mcp`:
+
+- **Claude Code:**
+  `claude mcp add --transport http agency-os https://mcp.agency.how.co.th/mcp --client-id agency-os-mcp`
+  Then run `/mcp` to sign in.
+- **claude.ai or Claude Desktop:** add a custom connector with that URL. Under advanced settings,
+  set the OAuth client ID to `agency-os-mcp`.
+
+Anonymous dynamic client registration is off by design: a client must use that client ID.
+
 ## Container image
 
 `docker build --target api -t agency-os-api .` builds the API image, which also runs the migrator

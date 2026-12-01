@@ -24,3 +24,13 @@ app.agency.how.co.th {
 		-Server
 	}
 }
+
+# MCP server for AI clients (ADR 0029). OAuth bearer tokens; only /mcp, the resource metadata and
+# the health check exist behind it.
+mcp.agency.how.co.th {
+	reverse_proxy agency-os-mcp:8090
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		-Server
+	}
+}

@@ -110,6 +110,7 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/profiles/approved',
       '/v1/tenants/{tenantId}/brands/{brandId}/profiles/{version}',
       '/v1/tenants/{tenantId}/brands/{brandId}/profiles/{version}/approval',
+      '/v1/tenants/{tenantId}/brands/{brandId}/reports/marketing-daily',
       '/v1/tenants/{tenantId}/brands/{brandId}/reports/seo-page-two',
       '/v1/tenants/{tenantId}/brands/{brandId}/search',
     ]);

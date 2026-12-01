@@ -21,6 +21,7 @@ x-dev-volumes: &dev-volumes
   - dev-nm-apps-api:/repo/apps/api/node_modules
   - dev-nm-apps-console:/repo/apps/console/node_modules
   - dev-nm-apps-demo:/repo/apps/demo/node_modules
+  - dev-nm-apps-mcp:/repo/apps/mcp/node_modules
   - dev-nm-apps-worker:/repo/apps/worker/node_modules
   - dev-nm-modules-analytics:/repo/modules/analytics/node_modules
   - dev-nm-modules-approvals:/repo/modules/approvals/node_modules
@@ -196,6 +197,24 @@ services:
       app-db-roles: { condition: service_completed_successfully }
       temporal: { condition: service_healthy }
 
+  # MCP server for AI clients (ADR 0029): http://localhost:58090/mcp, tokens from the dev realm.
+  mcp:
+    <<: *dev-app
+    command: ['pnpm', '--filter', '@agency-os/mcp', 'dev']
+    environment:
+      NODE_ENV: development
+      LOG_LEVEL: info
+      PORT: '8090'
+      PUBLIC_URL: http://localhost:58090
+      OIDC_ISSUER: http://keycloak.localhost:58180/realms/agency-os
+      OIDC_JWKS_URL: http://keycloak.localhost:58180/realms/agency-os/protocol/openid-connect/certs
+      API_URL: http://api:8080
+    ports:
+      - '127.0.0.1:${AGENCY_OS_MCP_PORT:-58090}:8090'
+    depends_on:
+      app-deps: { condition: service_completed_successfully }
+      api: { condition: service_started }
+
   console:
     <<: *dev-app
     command:
@@ -235,6 +254,7 @@ volumes:
   dev-nm-apps-api:
   dev-nm-apps-console:
   dev-nm-apps-demo:
+  dev-nm-apps-mcp:
   dev-nm-apps-worker:
   dev-nm-modules-analytics:
   dev-nm-modules-approvals:
