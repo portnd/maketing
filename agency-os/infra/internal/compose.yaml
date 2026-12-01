@@ -192,7 +192,9 @@ services:
       db-roles: { condition: service_completed_successfully }
       valkey: { condition: service_healthy }
     networks:
-      internal: {}
+      # The same alias on both networks: the console and the deploy health check reach the API
+      # on `internal`, the shared Caddy on `edge`.
+      internal: { aliases: [agency-os-api] }
       edge: { aliases: [agency-os-api] }
 
   worker:
@@ -240,7 +242,7 @@ services:
       api: { condition: service_started }
       valkey: { condition: service_healthy }
     networks:
-      internal: {}
+      internal: { aliases: [agency-os-console] }
       edge: { aliases: [agency-os-console] }
 
 networks:
