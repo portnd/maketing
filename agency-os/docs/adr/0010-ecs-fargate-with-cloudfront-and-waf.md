@@ -1,6 +1,6 @@
 # 0010. ECS on Fargate for all services, fronted by CloudFront + AWS WAF
 
-- **Status:** Accepted
+- **Status:** Superseded for stage 1 by [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md); kept as the AWS exit path
 - **Date:** 2026-12-01
 - **Deciders:** Founder, Claude
 - **Related:** ACTION_PLAN §2.2 A10; ENGINEERING_STANDARDS §5, §7, §8.2, §9; ADR [0002](0002-modular-monolith-hexagonal-bounded-contexts.md), [0006](0006-temporal-cloud-for-durable-workflows.md), [0017](0017-nextjs-react-tailwind-shadcn-frontend.md)

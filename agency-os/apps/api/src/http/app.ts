@@ -34,7 +34,11 @@ import type {
   TenantReader,
 } from '../ports.js';
 import { approvalRoutes } from '../routes/approvals.js';
-import { brandBrainRoutes } from '../routes/brand-brain.js';
+import {
+  brandBrainRoutes,
+  DEFAULT_BRAND_BRAIN_LIMITS,
+  type BrandBrainRouteLimits,
+} from '../routes/brand-brain.js';
 import { healthRoutes } from '../routes/health.js';
 import { meRoutes } from '../routes/me.js';
 import { openApiRoutes } from '../routes/openapi.js';
@@ -59,6 +63,8 @@ export interface ApiDependencies {
     readonly timeWindowMs: number;
     /** Shared store so limits hold across all API instances. Omitted only in local dev and tests. */
     readonly store?: ValkeyClient;
+    /** Tighter limits on costly Brand Brain routes; defaults to DEFAULT_BRAND_BRAIN_LIMITS. */
+    readonly brandBrain?: BrandBrainRouteLimits;
   };
   readonly trustProxy: boolean;
 }
@@ -245,7 +251,10 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(meRoutes, { identity: deps.identity });
   await app.register(tenantRoutes, { tenants: deps.tenants, audit: deps.audit });
   await app.register(approvalRoutes, { approvals: deps.approvals });
-  await app.register(brandBrainRoutes, { brandBrain: deps.brandBrain });
+  await app.register(brandBrainRoutes, {
+    brandBrain: deps.brandBrain,
+    limits: deps.rateLimit.brandBrain ?? DEFAULT_BRAND_BRAIN_LIMITS,
+  });
 
   return app;
 }

@@ -7,6 +7,8 @@ import type {
   BrandRecord,
   DocumentRecord,
   Page,
+  ProfileExtraction,
+  ProfileExtractionId,
   SearchHit,
 } from '@agency-os/brand-brain';
 import { map } from '@agency-os/kernel';
@@ -15,6 +17,7 @@ import type {
   BrandDocumentView,
   BrandView,
   IdPage,
+  ProfileExtractionView,
   ProfileSummaryView,
   ProfileView,
   SearchHitView,
@@ -67,6 +70,20 @@ export function toProfileView(version: BrandProfileVersion): ProfileView {
   return { ...toProfileSummaryView(version), profile: version.profile };
 }
 
+export function toExtractionView(extraction: ProfileExtraction): ProfileExtractionView {
+  return {
+    id: extraction.id,
+    status: extraction.status,
+    requestedBy: extraction.requestedBy,
+    ...(extraction.profileVersion !== undefined && { profileVersion: extraction.profileVersion }),
+    ...(extraction.failureReason !== undefined && { failureReason: extraction.failureReason }),
+    ...(extraction.completedAt !== undefined && {
+      completedAt: extraction.completedAt.toISOString(),
+    }),
+    createdAt: extraction.createdAt.toISOString(),
+  };
+}
+
 function toPage<T, V>(page: Page<T>, view: (item: T) => V): IdPage<V> {
   return {
     items: page.items.map(view),
@@ -77,6 +94,7 @@ function toPage<T, V>(page: Page<T>, view: (item: T) => V): IdPage<V> {
 /** Route params are validated UUIDs; the database compares them case-insensitively anyway. */
 const brandId = (id: string) => id.toLowerCase() as BrandId;
 const documentId = (id: string) => id.toLowerCase() as BrandDocumentId;
+const extractionId = (id: string) => id.toLowerCase() as ProfileExtractionId;
 const actorOf = (scope: TenantAccessScope): Actor => ({ type: 'user', id: scope.userId });
 
 /** Adapts the Brand Brain module to the HTTP layer's port. */
@@ -177,6 +195,27 @@ export function createBrandBrainAdapter(service: BrandBrainService): BrandBrainP
         brandId: brandId(id),
       });
       return map(result, toProfileView);
+    },
+
+    async requestProfileExtraction(scope, id) {
+      const result = await service.requestProfileExtraction({
+        tenantId: scope.tenantId,
+        brandId: brandId(id),
+        actor: actorOf(scope),
+      });
+      return map(result, (value) => ({
+        extraction: toExtractionView(value.extraction),
+        created: value.created,
+      }));
+    },
+
+    async getProfileExtraction(scope, brand, extraction) {
+      const result = await service.getProfileExtraction({
+        tenantId: scope.tenantId,
+        brandId: brandId(brand),
+        extractionId: extractionId(extraction),
+      });
+      return map(result, toExtractionView);
     },
 
     async approveProfile(scope, id, version) {

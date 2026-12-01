@@ -117,3 +117,38 @@ export function chunkText(text: string, options: ChunkOptions = DEFAULT_CHUNK_OP
   if (current.length > 0) chunks.push(current);
   return chunks;
 }
+
+/**
+ * Rebuilds a document's text from its stored chunks, dropping the overlap `chunkText` carried
+ * from one chunk into the next (whole trailing words, then a paragraph break). Used to give an
+ * agent the full document without storing the text twice. Long paragraphs that `chunkText` had
+ * to split come back with a paragraph break at each split, which changes no words.
+ */
+export function joinChunks(
+  chunks: readonly string[],
+  overlapChars: number = DEFAULT_CHUNK_OPTIONS.overlapChars,
+): string {
+  const parts: string[] = [];
+  let previous: string | undefined;
+  for (const chunk of chunks) {
+    const overlap = previous === undefined ? 0 : overlapLength(previous, chunk, overlapChars);
+    parts.push(overlap === 0 ? chunk : chunk.slice(overlap + PARAGRAPH_SEPARATOR.length));
+    previous = chunk;
+  }
+  return parts.join(PARAGRAPH_SEPARATOR);
+}
+
+/**
+ * Length of the overlap at the start of `chunk`: the longest lead, ending right before a
+ * paragraph break and at most `overlapChars` long, that the previous chunk ends with. The
+ * overlap can itself span paragraphs, so every break within reach is considered.
+ */
+function overlapLength(previous: string, chunk: string, overlapChars: number): number {
+  let found = 0;
+  let breakAt = chunk.indexOf(PARAGRAPH_SEPARATOR);
+  while (breakAt > 0 && breakAt <= overlapChars) {
+    if (previous.endsWith(chunk.slice(0, breakAt))) found = breakAt;
+    breakAt = chunk.indexOf(PARAGRAPH_SEPARATOR, breakAt + PARAGRAPH_SEPARATOR.length);
+  }
+  return found;
+}

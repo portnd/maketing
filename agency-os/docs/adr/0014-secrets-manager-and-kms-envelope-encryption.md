@@ -1,6 +1,6 @@
 # 0014. AWS Secrets Manager for secrets; KMS envelope encryption for sensitive data
 
-- **Status:** Accepted
+- **Status:** Superseded for stage 1 by [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md); kept as the AWS exit path
 - **Date:** 2026-12-01
 - **Deciders:** Founder, Claude
 - **Related:** ACTION_PLAN §2.2 A14, §11 R3/R4; ENGINEERING_STANDARDS §4.5, §5; ADR [0004](0004-aurora-postgresql-with-pgvector-and-rls.md), [0006](0006-temporal-cloud-for-durable-workflows.md), [0012](0012-s3-and-cloudfront-with-kms-for-storage.md)

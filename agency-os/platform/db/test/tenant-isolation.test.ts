@@ -49,6 +49,7 @@ describe('structural guarantees (every table)', () => {
       'brand_brain.brands',
       'brand_brain.document_chunks',
       'brand_brain.documents',
+      'brand_brain.profile_extractions',
       'brand_brain.profiles',
       'core.approval_requests',
       'core.audit_chain_heads',
@@ -180,6 +181,11 @@ describe('behavioural guarantees', () => {
           [uuidV7Generator.next(), tenant.tenantId, brandId],
         );
         await client.query(
+          `INSERT INTO brand_brain.profile_extractions (id, tenant_id, brand_id, requested_by_type, requested_by_id)
+           VALUES ($1, $2, $3, 'system', 'seed')`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId],
+        );
+        await client.query(
           `INSERT INTO core.tenant_budgets (tenant_id, monthly_cap_micros, currency) VALUES ($1, 100000000, 'USD')`,
           [tenant.tenantId],
         );
@@ -195,6 +201,7 @@ describe('behavioural guarantees', () => {
     'brand_brain.brands',
     'brand_brain.document_chunks',
     'brand_brain.documents',
+    'brand_brain.profile_extractions',
     'brand_brain.profiles',
     'core.approval_requests',
     'core.cost_entries',
@@ -332,6 +339,7 @@ describe('behavioural guarantees', () => {
     // Erasure covers documents only (migration 0011); brands and profiles are offboarding.
     ['DELETE FROM brand_brain.brands'],
     ['DELETE FROM brand_brain.profiles'],
+    ['DELETE FROM brand_brain.profile_extractions'],
   ])('denies the application role privileges it was never granted: %s', async (statement) => {
     const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
       await sql.raw(statement).execute(trx);

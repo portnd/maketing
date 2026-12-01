@@ -12,6 +12,7 @@ import type {
   BrandBrainPort,
   BrandDocumentView,
   BrandView,
+  ProfileExtractionView,
   ProfileView,
   MembershipView,
   TenantView,
@@ -119,6 +120,15 @@ export const profileView = (version = 1): ProfileView => ({
   },
 });
 
+export const EXTRACTION_1 = '00000000-0000-7000-8000-0000000000f1';
+
+export const extractionView = (): ProfileExtractionView => ({
+  id: EXTRACTION_1,
+  status: 'pending',
+  requestedBy: { type: 'user', id: ALICE },
+  createdAt: '2026-12-01T03:00:00.000Z',
+});
+
 export interface BrandBrainCall {
   method: keyof BrandBrainPort;
   args: unknown[];
@@ -172,6 +182,15 @@ export function fakeBrandBrain(): BrandBrainPort & {
         ...profileView(),
         status: 'approved' as const,
         approval: { by: ALICE, at: '2026-12-01T04:00:00.000Z' },
+      }),
+    requestProfileExtraction: (...args) =>
+      answer('requestProfileExtraction', args, { extraction: extractionView(), created: true }),
+    getProfileExtraction: (...args) =>
+      answer('getProfileExtraction', args, {
+        ...extractionView(),
+        status: 'succeeded' as const,
+        profileVersion: 2,
+        completedAt: '2026-12-01T03:02:00.000Z',
       }),
     approveProfile: (...args) =>
       answer('approveProfile', args, {
@@ -272,7 +291,15 @@ export async function createTestApi(
     approvals: approvalsPort,
     brandBrain: brandBrainPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
-    rateLimit: overrides.rateLimit ?? { max: 1_000, timeWindowMs: 60_000 },
+    rateLimit: overrides.rateLimit ?? {
+      max: 1_000,
+      timeWindowMs: 60_000,
+      brandBrain: {
+        documentsPerMinute: 1_000,
+        searchesPerMinute: 1_000,
+        extractionsPerMinute: 1_000,
+      },
+    },
     trustProxy: false,
   });
 

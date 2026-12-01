@@ -1,6 +1,6 @@
 # 0007. Valkey on Amazon ElastiCache for cache, rate limiting and short-lived locks
 
-- **Status:** Accepted
+- **Status:** Accepted; hosting superseded for stage 1 by [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md)
 - **Date:** 2026-12-01
 - **Deciders:** Founder, Claude
 - **Related:** ACTION_PLAN §2.2 A7; ENGINEERING_STANDARDS §5, §7; ADR [0003](0003-fastify-zod-rest-openapi-3-1.md), [0004](0004-aurora-postgresql-with-pgvector-and-rls.md), [0006](0006-temporal-cloud-for-durable-workflows.md)

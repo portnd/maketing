@@ -14,8 +14,10 @@ import {
   approveProfileVersion,
   parseBrandProfile,
   supersedeProfileVersion,
+  type BrandProfile,
   type BrandProfileVersion,
 } from '../domain/brand-profile.js';
+import type { ProfileExtraction, ProfileExtractionId } from '../domain/profile-extraction.js';
 import {
   prepareDocument,
   validateBrandName,
@@ -132,6 +134,12 @@ export interface EraseDocumentCommand {
   readonly reason: ErasureReason;
 }
 
+export interface ExtractionRef {
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+  readonly extractionId: ProfileExtractionId;
+}
+
 export interface BrandBrainService {
   createBrand(command: CreateBrandCommand): Promise<Result<BrandRecord, AppError>>;
   /**
@@ -170,9 +178,87 @@ export interface BrandBrainService {
   getProfile(
     ref: BrandRef & { readonly version: number },
   ): Promise<Result<BrandProfileVersion, AppError>>;
+  /**
+   * Asks the worker to draft a profile from the brand's documents. Idempotent: while a job is
+   * pending for the brand, the same job is returned (`created: false`).
+   */
+  requestProfileExtraction(
+    command: BrandRef & { readonly actor: Actor },
+  ): Promise<
+    Result<{ readonly extraction: ProfileExtraction; readonly created: boolean }, AppError>
+  >;
+  getProfileExtraction(ref: ExtractionRef): Promise<Result<ProfileExtraction, AppError>>;
 }
 
 const notFound = (what: string) => new AppError('NOT_FOUND', `${what} not found`);
+
+/** Audits a new extraction job and hands it to the worker through the outbox. */
+async function announceExtraction(
+  tx: BrandBrainTransaction,
+  extraction: ProfileExtraction,
+  actor: Actor,
+  now: Date,
+): Promise<void> {
+  expectOk(
+    await tx.effects.audit({
+      occurredAt: now,
+      actor,
+      action: 'brand_profile.extraction_requested',
+      target: { type: 'profile_extraction', id: extraction.id },
+      metadata: { brandId: extraction.brandId },
+    }),
+  );
+  expectOk(
+    await tx.effects.publish({
+      aggregateType: 'profile_extraction',
+      aggregateId: extraction.id,
+      eventType: 'brand_profile.extraction_requested',
+      payload: { extractionId: extraction.id, brandId: extraction.brandId },
+      occurredAt: now,
+    }),
+  );
+}
+
+/**
+ * Stores the next draft version of a brand's profile and audits it, inside the caller's
+ * transaction. Locking the brand serialises version numbering. Undefined if the brand is gone.
+ * Shared by people saving drafts and by the AI extraction job.
+ */
+export async function insertProfileDraft(
+  tx: BrandBrainTransaction,
+  deps: { readonly ids: IdGenerator; readonly clock: Clock },
+  draft: {
+    readonly tenantId: TenantId;
+    readonly brandId: BrandId;
+    readonly actor: Actor;
+    readonly profile: BrandProfile;
+    readonly auditMetadata?: Readonly<Record<string, string | number | null>>;
+  },
+): Promise<BrandProfileVersion | undefined> {
+  if (!(await tx.store.lockBrand(draft.brandId))) return undefined;
+  const now = deps.clock.now();
+  const version: BrandProfileVersion = {
+    id: deps.ids.next<'BrandProfileId'>(),
+    tenantId: draft.tenantId,
+    brandId: draft.brandId,
+    version: (await tx.store.latestProfileVersion(draft.brandId)) + 1,
+    status: 'draft',
+    profile: draft.profile,
+    createdBy: draft.actor,
+    createdAt: now,
+  };
+  await tx.store.insertProfile(version);
+  expectOk(
+    await tx.effects.audit({
+      occurredAt: now,
+      actor: draft.actor,
+      action: 'brand_profile.drafted',
+      target: { type: 'brand_profile', id: version.id },
+      metadata: { brandId: version.brandId, version: version.version, ...draft.auditMetadata },
+    }),
+  );
+  return version;
+}
 
 function pageLimit(query: PageQuery): Result<number, AppError> {
   const limit = query.limit ?? DEFAULT_PAGE_SIZE;
@@ -271,7 +357,7 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
         if (existing) return ok({ document: existing, created: false });
 
         const now = deps.clock.now();
-        const { chunks, ...fields } = prepared.value;
+        const { chunks, redactedItems, ...fields } = prepared.value;
         const document: DocumentRecord = {
           ...fields,
           id: deps.ids.next<'BrandDocumentId'>(),
@@ -296,6 +382,7 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
               kind: document.kind,
               charCount: document.charCount,
               chunkCount: document.chunkCount,
+              redactedItems,
             },
           }),
         );
@@ -408,30 +495,8 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
       deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
         const profile = parseBrandProfile(command.profile);
         if (!profile.ok) return profile;
-        // Locking the brand serialises version numbering for this brand.
-        if (!(await tx.store.lockBrand(command.brandId))) return err(notFound('Brand'));
-        const now = deps.clock.now();
-        const draft: BrandProfileVersion = {
-          id: deps.ids.next<'BrandProfileId'>(),
-          tenantId: command.tenantId,
-          brandId: command.brandId,
-          version: (await tx.store.latestProfileVersion(command.brandId)) + 1,
-          status: 'draft',
-          profile: profile.value,
-          createdBy: command.actor,
-          createdAt: now,
-        };
-        await tx.store.insertProfile(draft);
-        expectOk(
-          await tx.effects.audit({
-            occurredAt: now,
-            actor: command.actor,
-            action: 'brand_profile.drafted',
-            target: { type: 'brand_profile', id: draft.id },
-            metadata: { brandId: draft.brandId, version: draft.version },
-          }),
-        );
-        return ok(draft);
+        const draft = await insertProfileDraft(tx, deps, { ...command, profile: profile.value });
+        return draft ? ok(draft) : err(notFound('Brand'));
       }),
 
     approveProfile: (command) =>
@@ -554,6 +619,39 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
       deps.uow.run({ tenantId: ref.tenantId }, async (tx) => {
         if (!(await tx.store.brandExists(ref.brandId))) return err(notFound('Brand'));
         return ok(await tx.store.listProfiles(ref.brandId, MAX_PROFILE_VERSIONS_LISTED));
+      }),
+
+    requestProfileExtraction: (command) =>
+      deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
+        if (!(await tx.store.brandExists(command.brandId))) return err(notFound('Brand'));
+        const now = deps.clock.now();
+        const extraction: ProfileExtraction = {
+          id: deps.ids.next<'ProfileExtractionId'>(),
+          tenantId: command.tenantId,
+          brandId: command.brandId,
+          status: 'pending',
+          requestedBy: command.actor,
+          createdAt: now,
+        };
+        // A conflicting pending job can complete between our insert and our read; the next
+        // insert then succeeds. Two rounds always settle it; needing a third would be a bug.
+        for (let round = 1; round <= 2; round += 1) {
+          if ((await tx.store.insertExtraction(extraction)) === 'inserted') {
+            await announceExtraction(tx, extraction, command.actor, now);
+            return ok({ extraction, created: true });
+          }
+          const pending = await tx.store.findPendingExtraction(command.brandId);
+          if (pending) return ok({ extraction: pending, created: false });
+        }
+        throw new Error('Could not record or find a pending profile extraction');
+      }),
+
+    getProfileExtraction: (ref) =>
+      deps.uow.run({ tenantId: ref.tenantId }, async (tx) => {
+        const extraction = await tx.store.findExtraction(ref.extractionId);
+        return extraction?.brandId === ref.brandId
+          ? ok(extraction)
+          : err(notFound('Profile extraction'));
       }),
 
     getProfile: (ref) =>

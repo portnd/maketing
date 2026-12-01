@@ -25,9 +25,11 @@ them (**TO VERIFY**, Founder, before the first client data is ingested). Cross-b
 ## Rules
 
 - Audit metadata and outbox payloads carry identifiers, never free text or names.
-- Model and embedding calls receive only what the task needs: redact customer names from
-  testimonials before ingestion when the name adds nothing (follow-up: a redaction step in
-  ingestion).
+- Model and embedding calls receive only what the task needs. Testimonials are redacted at
+  ingestion, before hashing, storage, embedding or any model call: e-mails, Thai phone numbers,
+  national IDs, card numbers and LINE handles become placeholders such as `[redacted-phone]`
+  (ADR 0025). Names are not redacted by rule: testimonials keep customers' initials only, and
+  people check this when adding them. Other document kinds keep the brand's own contact details.
 - Deleting a document (PDPA erasure request) removes its chunks and embeddings:
   `DELETE /v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}?reason=…` (permission
   `brand.erase`: `client_admin`, or `agency_owner` on the client's written instruction). The

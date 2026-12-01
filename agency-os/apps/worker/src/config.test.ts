@@ -47,6 +47,7 @@ describe('workerConfigSchema', () => {
 
   it('requires TLS everywhere in production', () => {
     expect(issuePaths({ ...minimal, NODE_ENV: 'production' })).toEqual([
+      'ANTHROPIC_API_KEY',
       'DATABASE_TLS_CA',
       'TEMPORAL_TLS',
       'VOYAGE_API_KEY',
@@ -62,6 +63,7 @@ describe('workerConfigSchema', () => {
       TEMPORAL_TLS: 'true',
       TEMPORAL_API_KEY: 'key',
       VOYAGE_API_KEY: 'voyage-key',
+      ANTHROPIC_API_KEY: 'anthropic-key',
     });
     expect(result.ok).toBe(true);
   });

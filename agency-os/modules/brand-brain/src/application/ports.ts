@@ -2,6 +2,7 @@ import type { AuditEventInput, RecordedAuditEvent } from '@agency-os/audit';
 import type { AppError, Result, TenantId, UserId } from '@agency-os/kernel';
 import type { OutboxEventId, OutboxEventInput } from '@agency-os/outbox';
 import type { BrandProfileVersion } from '../domain/brand-profile.js';
+import type { ProfileExtraction, ProfileExtractionId } from '../domain/profile-extraction.js';
 import type {
   BrandDocumentId,
   BrandId,
@@ -118,6 +119,26 @@ export interface BrandBrainStore {
   updateProfileStatus(profile: BrandProfileVersion): Promise<void>;
   /** The brand's newest profile versions first, at most `limit`. */
   listProfiles(brandId: BrandId, limit: number): Promise<BrandProfileVersion[]>;
+
+  /** `pending_exists` when the brand already has a job in flight (one pending per brand). */
+  insertExtraction(extraction: ProfileExtraction): Promise<'inserted' | 'pending_exists'>;
+  findPendingExtraction(brandId: BrandId): Promise<ProfileExtraction | undefined>;
+  findExtraction(
+    extractionId: ProfileExtractionId,
+    options?: { readonly forUpdate: boolean },
+  ): Promise<ProfileExtraction | undefined>;
+  completeExtraction(extractionId: ProfileExtractionId, version: number, at: Date): Promise<void>;
+  failExtraction(extractionId: ProfileExtractionId, reason: string, at: Date): Promise<void>;
+  /** Size of a brand's corpus, read before any text is loaded. */
+  documentTotals(brandId: BrandId): Promise<{ readonly documents: number; readonly chars: number }>;
+  /** Every document of the brand with its chunks in reading order, oldest document first. */
+  listDocumentSources(brandId: BrandId): Promise<DocumentSource[]>;
+}
+
+export interface DocumentSource {
+  readonly kind: DocumentKind;
+  readonly title: string;
+  readonly chunks: readonly string[];
 }
 
 /** Side effects that must commit atomically with the Brand Brain change. */

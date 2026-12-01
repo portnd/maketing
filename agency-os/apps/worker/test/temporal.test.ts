@@ -35,6 +35,7 @@ import { workflowBundlerOptions, workflowsPath } from '../src/bundler.js';
 import {
   approvalGateWorkflowId,
   brandDocumentEmbeddingWorkflowId,
+  brandProfileExtractionWorkflowId,
   createTemporalEventPublisher,
 } from '../src/publishing/temporal-publisher.js';
 import {
@@ -43,6 +44,7 @@ import {
   approvalStatusQuery,
 } from '../src/workflows/approval-gate.js';
 import { brandDocumentEmbedding } from '../src/workflows/embed-brand-document.js';
+import { brandProfileExtraction } from '../src/workflows/extract-brand-profile.js';
 
 const NAMESPACE = 'agency-os';
 const { adminUrl, appUrl, relayUrl } = inject('postgres');
@@ -117,6 +119,59 @@ const fakeBrandActivities = (script: (() => Promise<string>)[], failStatus = 'fa
     failBrandDocument,
   };
 };
+
+describe('brandProfileExtraction workflow', () => {
+  const run = async (script: (() => Promise<string>)[]) => {
+    const taskQueue = `extract-${randomBytes(4).toString('hex')}`;
+    const runProfileExtraction = vi.fn(() =>
+      (script.shift() ?? (() => Promise.resolve('succeeded')))(),
+    );
+    const failProfileExtraction = vi.fn(() => Promise.resolve('failed'));
+    const worker = await startWorker(taskQueue, { runProfileExtraction, failProfileExtraction });
+    try {
+      const handle = await client.workflow.start(brandProfileExtraction, {
+        taskQueue,
+        workflowId: `extract-test-${randomUUID()}`,
+        args: [{ tenantId: randomUUID(), extractionId: randomUUID() }],
+      });
+      return { outcome: await handle.result(), runProfileExtraction, failProfileExtraction };
+    } finally {
+      await worker.stop();
+    }
+  };
+
+  it('completes when the draft is stored', async () => {
+    const { outcome, failProfileExtraction } = await run([() => Promise.resolve('succeeded')]);
+    expect(outcome).toBe('succeeded');
+    expect(failProfileExtraction).not.toHaveBeenCalled();
+  });
+
+  it('retries a provider outage, then succeeds', async () => {
+    const { outcome, runProfileExtraction } = await run([
+      () => Promise.reject(ApplicationFailure.retryable('overloaded', 'DEPENDENCY_UNAVAILABLE')),
+      () => Promise.resolve('succeeded'),
+    ]);
+    expect(outcome).toBe('succeeded');
+    expect(runProfileExtraction).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails the job with the reason on a permanent error, without retrying', async () => {
+    const { outcome, runProfileExtraction, failProfileExtraction } = await run([
+      () => Promise.reject(ApplicationFailure.nonRetryable('no budget', 'BUDGET_EXCEEDED')),
+    ]);
+    expect(outcome).toBe('failed');
+    expect(runProfileExtraction).toHaveBeenCalledTimes(1);
+    expect(failProfileExtraction).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'extraction_failed: BUDGET_EXCEEDED' }),
+    );
+  });
+
+  it('reports a job the runner already failed (empty corpus) without failing it again', async () => {
+    const { outcome, failProfileExtraction } = await run([() => Promise.resolve('failed')]);
+    expect(outcome).toBe('failed');
+    expect(failProfileExtraction).not.toHaveBeenCalled();
+  });
+});
 
 describe('brandDocumentEmbedding workflow', () => {
   const run = async (script: (() => Promise<string>)[], failStatus?: string) => {
@@ -353,6 +408,21 @@ describe('createTemporalEventPublisher', () => {
     expect(description.workflowId).toBe(`brand-document-embedding-${documentId}`);
   });
 
+  it('starts one extraction per request, even when the event is delivered twice', async () => {
+    const extractionId = randomUUID();
+    const requested = event('brand_profile.extraction_requested', {
+      extractionId,
+      brandId: randomUUID(),
+    });
+    await publisher().publish(requested);
+    await publisher().publish(requested);
+    const description = await client.workflow
+      .getHandle(brandProfileExtractionWorkflowId(extractionId))
+      .describe();
+    expect(description.workflowId).toBe(`brand-profile-extraction-${extractionId}`);
+    expect(description.type).toBe('brandProfileExtraction');
+  });
+
   it('acknowledges events nobody here subscribes to', async () => {
     await expect(
       publisher().publish(event('booking.created', { approvalId: 'n/a' })),
@@ -363,6 +433,7 @@ describe('createTemporalEventPublisher', () => {
     ['approval.requested', { approvalId: 'not-a-uuid', expiresAt: null }],
     ['approval.decided', { approvalId: randomUUID(), decision: 'maybe', decidedBy: randomUUID() }],
     ['brand_document.added', { documentId: 'not-a-uuid', brandId: randomUUID() }],
+    ['brand_profile.extraction_requested', { extractionId: 'not-a-uuid', brandId: randomUUID() }],
   ])(
     'rejects a malformed %s payload so the relay retries and dead-letters it',
     async (type, payload) => {

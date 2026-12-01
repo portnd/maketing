@@ -1,11 +1,13 @@
 import type { TenantId } from '@agency-os/kernel';
-import { AppError, err } from '@agency-os/kernel';
+import { AppError, err, ok } from '@agency-os/kernel';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeRuntime } from '../../test/fake-runtime.js';
 import { validProfile } from '../../test/fixtures.js';
 import { brandProfileSchema, type BrandProfile } from '../domain/brand-profile.js';
 import {
   createProfileExtractor,
+  isHollow,
+  MAX_EXTRACT_ATTEMPTS,
   MAX_EXTRACT_CHARS,
   MAX_EXTRACT_DOCUMENTS,
   PROFILE_EXTRACT_INSTRUCTIONS,
@@ -73,6 +75,52 @@ describe('createProfileExtractor', () => {
       documents: [doc()],
     });
     expect(runtime.calls[0]?.tier).toBe('standard');
+  });
+
+  describe('hollow profiles', () => {
+    const hollow: BrandProfile = { ...validProfile, offers: [], audiences: [], serviceAreas: [] };
+    const call = (value: BrandProfile, callId: string, costMicros: bigint) =>
+      ok({ callId, model: 'claude-test', costMicros, usage: [], value });
+    const extract = () =>
+      extractor.extract({ tenantId: TENANT, brandName: 'Sonora', documents: [doc()] });
+
+    it('recognises a profile that says nothing about the business', () => {
+      expect(isHollow(hollow)).toBe(true);
+      expect(isHollow(validProfile)).toBe(false);
+      expect(isHollow({ ...hollow, offers: validProfile.offers })).toBe(false);
+      expect(isHollow({ ...hollow, audiences: validProfile.audiences })).toBe(false);
+      expect(isHollow({ ...hollow, serviceAreas: ['กรุงเทพมหานคร'] })).toBe(false);
+    });
+
+    it('regenerates a hollow profile once, adding up the cost', async () => {
+      runtime.script = [call(hollow, 'call-a', 400n), call(validProfile, 'call-b', 600n)];
+      expect(await extract()).toEqual({
+        ok: true,
+        value: {
+          profile: validProfile,
+          callId: 'call-b',
+          model: 'claude-test',
+          costMicros: 1_000n,
+        },
+      });
+      expect(runtime.calls).toHaveLength(2);
+    });
+
+    it('refuses after the last attempt is still hollow', async () => {
+      runtime.next = call(hollow, 'call-x', 1n);
+      const result = await extract();
+      expect(runtime.calls).toHaveLength(MAX_EXTRACT_ATTEMPTS);
+      expect(result.ok ? undefined : result.error).toMatchObject({
+        code: 'MODEL_OUTPUT_INVALID',
+        details: { reason: 'empty_profile', attempts: 2 },
+      });
+    });
+
+    it('stops at a model failure on the retry', async () => {
+      runtime.script = [call(hollow, 'call-a', 1n), err(new AppError('BUDGET_EXCEEDED', 'cap'))];
+      const result = await extract();
+      expect(result.ok ? undefined : result.error.code).toBe('BUDGET_EXCEEDED');
+    });
   });
 
   it('passes runtime failures through', async () => {

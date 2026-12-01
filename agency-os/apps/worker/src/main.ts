@@ -1,12 +1,20 @@
 // Composition root and process entry point. Logic lives in tested modules.
 import {
   createEmbedder,
+  createAgentRuntime,
+  createAnthropicGatewayFromOptions,
   createLedgerSpendGuard,
   createUnconfiguredEmbeddingGateway,
+  createUnconfiguredModelGateway,
   createVoyageGateway,
 } from '@agency-os/agent-runtime';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
-import { createBrandBrainService, createKyselyBrandBrainUnitOfWork } from '@agency-os/brand-brain';
+import {
+  createBrandBrainService,
+  createKyselyBrandBrainUnitOfWork,
+  createProfileExtractionRunner,
+  createProfileExtractor,
+} from '@agency-os/brand-brain';
 import { loadConfig, readProcessEnvironment } from '@agency-os/config';
 import { createDatabase, type DatabaseOptions } from '@agency-os/db';
 import { systemClock, uuidV7Generator } from '@agency-os/kernel';
@@ -18,6 +26,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createApprovalActivities } from './activities/approval-activities.js';
 import { createBrandBrainActivities } from './activities/brand-brain-activities.js';
+import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
 import { workflowBundlerOptions, workflowsPath } from './bundler.js';
 import { workerConfigSchema } from './config.js';
 import { createTemporalEventPublisher } from './publishing/temporal-publisher.js';
@@ -102,6 +111,26 @@ const brandBrain = createBrandBrainService({
   clock: systemClock,
 });
 
+if (config.ANTHROPIC_API_KEY === undefined) {
+  logger.warn('ANTHROPIC_API_KEY is not set: AI profile extraction jobs will fail');
+}
+const profileExtractionRunner = createProfileExtractionRunner({
+  uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),
+  extractor: createProfileExtractor({
+    runtime: createAgentRuntime({
+      gateway:
+        config.ANTHROPIC_API_KEY === undefined
+          ? createUnconfiguredModelGateway()
+          : createAnthropicGatewayFromOptions({ apiKey: config.ANTHROPIC_API_KEY.reveal() }),
+      spend: createLedgerSpendGuard(db, uuidV7Generator, systemClock),
+      clock: systemClock,
+      ids: uuidV7Generator,
+    }),
+  }),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+
 const bundlePath = fileURLToPath(new URL('./workflow-bundle.js', import.meta.url));
 const worker = await Worker.create({
   connection: nativeConnection,
@@ -110,6 +139,7 @@ const worker = await Worker.create({
   activities: {
     ...createApprovalActivities({ approvals }),
     ...createBrandBrainActivities({ brandBrain }),
+    ...createProfileExtractionActivities({ runner: profileExtractionRunner }),
   },
   ...(existsSync(bundlePath)
     ? { workflowBundle: { codePath: bundlePath } }

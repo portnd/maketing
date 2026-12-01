@@ -94,7 +94,7 @@ jobs:
   llm-evals:
     name: LLM evals
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     # Real model calls cost money and need the API key, so forks (no secrets) skip this job.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
@@ -112,15 +112,26 @@ jobs:
           # Each run costs real money (about USD 0.75), so pull requests run the evals only when
           # prompts, agents, the runtime, the harness, the datasets or dependencies changed.
           # Pushes to main always run them.
+          # The profile suite (fifty reasoning calls, about USD 1.70) runs only when the extractor,
+          # the profile schema, its dataset, the runtime or the harness changed.
           if [ "$EVENT" != "pull_request" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "profile=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git diff --name-only "$BASE_SHA"...HEAD | grep -qE '^(agency-os/(modules/brand-brain|platform/agent-runtime|platform/evals)/|agency-os/pnpm-lock\.yaml$|\.github/workflows/ci\.yml$)'; then
+          changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
+          shared='agency-os/(platform/agent-runtime|platform/evals)/|agency-os/pnpm-lock\.yaml$|\.github/workflows/ci\.yml$'
+          if echo "$changed" | grep -qE "^(agency-os/modules/brand-brain/|$shared)"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice title=LLM evals skipped::No agent, prompt, dataset or dependency change in this pull request."
             echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+          profile_files='agency-os/modules/brand-brain/(src/application/profile-extractor\.ts|src/domain/brand-profile\.ts|evals/profile-extract|scripts/eval-profile-extract\.ts)'
+          if echo "$changed" | grep -qE "^($profile_files|$shared)"; then
+            echo "profile=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "profile=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.scope.outputs.run == 'true'
@@ -130,7 +141,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
       - run: pnpm install --frozen-lockfile
         if: steps.scope.outputs.run == 'true'
-      - name: Golden evals (≥ 50 cases per agent, thresholds in each suite)
+      - name: Golden evals — claims checker and answer agent (≥ 50 cases each)
         if: steps.scope.outputs.run == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -141,7 +152,18 @@ jobs:
             echo "::warning title=LLM eval gate not enforced::Add the ANTHROPIC_API_KEY repository secret to run the golden evals."
             exit 0
           fi
-          pnpm evals
+          pnpm --filter @agency-os/brand-brain run "/^eval:(claims|answer)$/"
+      - name: Golden eval — profile extractor (50 cases)
+        if: steps.scope.outputs.run == 'true' && steps.scope.outputs.profile == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_PROFILE_MAX_USD: '4'
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::warning title=LLM eval gate not enforced::Add the ANTHROPIC_API_KEY repository secret to run the golden evals."
+            exit 0
+          fi
+          pnpm --filter @agency-os/brand-brain eval:profile
 
   security:
     name: Secrets, dependencies, SAST, IaC

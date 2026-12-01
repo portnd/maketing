@@ -30,6 +30,8 @@ export const workerConfigSchema = z
 
     /** Voyage AI key for Brand Brain embeddings (ADR 0023). Optional only outside production. */
     VOYAGE_API_KEY: secretString.optional(),
+    /** AI profile extraction (ADR 0025). Required in production. */
+    ANTHROPIC_API_KEY: secretString.optional(),
 
     OUTBOX_BATCH_SIZE: positiveInteger.prefault('50'),
     OUTBOX_IDLE_INTERVAL_MS: positiveInteger.prefault('1000'),
@@ -56,6 +58,13 @@ export const workerConfigSchema = z
       context.addIssue({
         code: 'custom',
         path: ['VOYAGE_API_KEY'],
+        message: 'required in production',
+      });
+    }
+    if (config.ANTHROPIC_API_KEY === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['ANTHROPIC_API_KEY'],
         message: 'required in production',
       });
     }

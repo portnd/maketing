@@ -71,20 +71,20 @@ v1.1 ปรับจาก v1.0 เพื่อให้เป็น stack ร�
 | A1 | ภาษา | **TypeScript (Node.js 24 LTS)** ทั้งระบบ + **Python** เฉพาะ ML service | ภาษาเดียวทั้ง frontend, backend และ agent ทำให้ดูแลและย้ายคนข้ามส่วนได้ |
 | A2 | สถาปัตยกรรม | **Modular monolith + hexagonal + bounded contexts** | Deploy และดีบักง่ายกว่า microservices แต่ขอบเขตชัดพอจะแยก service ได้เมื่อจำเป็น |
 | A3 | API | **Fastify + Zod**, REST + **OpenAPI 3.1**, มีเวอร์ชัน (`/v1`) | Fastify เร็วและเบา, domain ไม่ผูกกับ framework, Zod เป็นแหล่งเดียวของ validation และเอกสาร API |
-| A4 | ฐานข้อมูล | **PostgreSQL (Amazon Aurora PostgreSQL, Multi-AZ)** + **pgvector** + **RLS** | Postgres คือฐานข้อมูลที่ปลอดภัยที่สุดสำหรับระยะยาว, pgvector ทำให้ไม่ต้องแยก vector DB, RLS แยกข้อมูลลูกค้าที่ระดับฐานข้อมูล |
+| A4 | ฐานข้อมูล | **PostgreSQL** + **pgvector** + **RLS** — ระยะที่ 1: DigitalOcean Managed PostgreSQL 17 (ADR 0026); ระยะถัดไป: Amazon Aurora | Postgres คือฐานข้อมูลที่ปลอดภัยที่สุดสำหรับระยะยาว, pgvector ทำให้ไม่ต้องแยก vector DB, RLS แยกข้อมูลลูกค้าที่ระดับฐานข้อมูล |
 | A5 | Data access | **SQL-first migrations + Kysely** (type generate จาก schema จริง) | คุม SQL และ performance ได้เต็มที่ ไม่มี ORM magic และ type ตรงกับ DB เสมอ |
 | A6 | Workflow | **Temporal (Temporal Cloud)** | มาตรฐานสำหรับงานยาว, retry, รออนุมัติจากคน (signal) และ saga; รองรับ agent ที่ทำงานหลายขั้นได้อย่างทนทาน |
-| A7 | Cache / Rate limit | **Valkey (Amazon ElastiCache)** | Rate limit ต่อ tenant, cache และ distributed lock |
-| A8 | Cloud | **AWS** ภูมิภาคไทย (`ap-southeast-7`) ถ้าบริการที่ต้องใช้พร้อม ไม่เช่นนั้นใช้สิงคโปร์ (`ap-southeast-1`) **ตรวจสอบใน W0** | ข้อมูลอยู่ใกล้ผู้ใช้และสอดคล้องกับ PDPA, มีบริการ security ครบที่สุด |
-| A9 | Account structure | **AWS Organizations / Control Tower**: แยก account `security`, `log-archive`, `dev`, `staging`, `prod` + IAM Identity Center (MFA) | แยก blast radius, audit log กลางที่แก้ไขไม่ได้ และพร้อมสำหรับ SOC 2 / ISO 27001 |
-| A10 | Compute | **ECS Fargate** (API, workers, web) + **CloudFront + AWS WAF** | ไม่ต้องดูแล server หรือ Kubernetes cluster และขยายได้ตามโหลด |
+| A7 | Cache / Rate limit | **Valkey** — ระยะที่ 1: managed caching ของ DigitalOcean (ตรวจใน Sprint 7); ระยะถัดไป: Amazon ElastiCache | Rate limit ต่อ tenant, cache และ distributed lock |
+| A8 | Cloud | **ระยะที่ 1: DigitalOcean region สิงคโปร์ (SGP1)** ทั้งระบบ (ADR 0026, ตัดสินโดย Founder 2026-12-01); ย้ายไป **AWS** (ภูมิภาคไทยถ้าพร้อม) เมื่อถึง revisit trigger ใน ADR 0026 | ข้อมูลอยู่ใกล้ผู้ใช้และสอดคล้องกับ PDPA, มีบริการ security ครบที่สุด |
+| A9 | Account structure | **ระยะที่ 1:** DigitalOcean team บังคับ MFA, project/VPC/DB cluster แยก `staging` และ `prod`, `dev` ในเครื่อง; **ระยะถัดไป:** AWS Organizations / Control Tower | แยก blast radius, audit log กลางที่แก้ไขไม่ได้ และพร้อมสำหรับ SOC 2 / ISO 27001 |
+| A10 | Compute | **ระยะที่ 1:** DigitalOcean App Platform (API, worker, Keycloak, web) ใน VPC + **Cloudflare** (DNS, TLS, WAF, DDoS); **ระยะถัดไป:** ECS Fargate + CloudFront + AWS WAF | ไม่ต้องดูแล server หรือ Kubernetes cluster และขยายได้ตามโหลด |
 | A11 | IaC | **Terraform** (เข้ากันได้กับ OpenTofu) | Infra ทุกชิ้นอยู่ในโค้ด ผ่าน review และทำซ้ำได้ |
-| A12 | Storage | **Amazon S3 + CloudFront**, เข้ารหัสด้วย KMS | อยู่ใน security perimeter เดียวกับระบบทั้งหมด |
-| A13 | Identity | **Managed OIDC IdP** รองรับ SSO/SAML/SCIM + บังคับ MFA (ค่าเริ่มต้น WorkOS, ADR เทียบกับ Auth0) | ลูกค้าองค์กรต้องการ SSO และการจัดการผู้ใช้แบบองค์กร ไม่ควรสร้างระบบ auth เอง |
-| A14 | Secrets | **AWS Secrets Manager + KMS envelope encryption** | Rotation อัตโนมัติ และ OAuth token ของลูกค้าถูกเข้ารหัสแยก |
+| A12 | Storage | **ระยะที่ 1:** DigitalOcean Spaces (S3-compatible, private, signed URL); **ระยะถัดไป:** Amazon S3 + KMS | อยู่ใน security perimeter เดียวกับระบบทั้งหมด |
+| A13 | Identity | **Keycloak ติดตั้งเอง** (OIDC, MFA, passkey, SSO ให้ลูกค้าองค์กร, OAuth สำหรับ MCP) ตาม ADR 0026 แทน WorkOS | ข้อมูลผู้ใช้อยู่กับระบบของเรา ไม่มีค่าใช้จ่ายต่อผู้ใช้ และไม่ต้องเขียนส่วนเข้ารหัสเอง ระบบสิทธิ์ยังเป็นของ Agency OS |
+| A14 | Secrets | **ระยะที่ 1:** App Platform encrypted variables (ต้นทางเป็นไฟล์ SOPS + age) และ envelope encryption ใน PostgreSQL สำหรับ secret ที่ระบบเขียนเอง (ADR 0026); **ระยะถัดไป:** AWS Secrets Manager + KMS | Rotation อัตโนมัติ และ OAuth token ของลูกค้าถูกเข้ารหัสแยก |
 | A15 | LLM | **Claude ผ่าน Anthropic API** + model routing: **Opus 5.5** (กลยุทธ์และงานซับซ้อน), **Sonnet 5.5** (agent ทั่วไป), **Haiku 5.5** (งานปริมาณมาก) และ **Amazon Bedrock** เป็นช่องทางสำรอง | คุณภาพภาษาไทยดี คุมต้นทุนตามงาน และมีช่องทางสำรองเมื่อ API หลักมีปัญหา |
 | A16 | Creative generation | Provider abstraction สำหรับภาพ วิดีโอ และเสียง เลือกผู้ให้บริการจาก bake-off | โมเดลเปลี่ยนเร็ว ต้องเปลี่ยนได้โดยไม่แก้ทั้งระบบ |
-| A17 | Frontend | **Next.js + React + TypeScript + Tailwind + shadcn/ui** รันเป็น container บน AWS | มาตรฐานอุตสาหกรรม และอยู่ใน perimeter เดียวกับระบบ |
+| A17 | Frontend | **Next.js + React + TypeScript + Tailwind + shadcn/ui** รันเป็น container บน DigitalOcean App Platform (ระยะที่ 1) | มาตรฐานอุตสาหกรรม และอยู่ใน perimeter เดียวกับระบบ |
 | A18 | Observability | **OpenTelemetry** (ไม่ผูก vendor) → backend ตาม ADR (Datadog หรือ Grafana Cloud) + **Sentry** + **Langfuse** (self-host) | เปลี่ยน vendor ได้โดยไม่แก้โค้ด และเห็นทุก LLM call |
 | A19 | Testing | Vitest, Testcontainers, Playwright, fast-check, Stryker, k6 และ eval harness | ครบทุกชั้นตาม ENGINEERING_STANDARDS ข้อ 6 |
 | A20 | Quality & security tooling | typescript-eslint (strict), Prettier, dependency-cruiser, Squawk, gitleaks, Semgrep, CodeQL, osv-scanner, Trivy, Checkov, Renovate | บังคับมาตรฐานด้วยเครื่องมือ ไม่พึ่งความจำของคน |
@@ -245,8 +245,8 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 | # | รายการ | ใช้ทำอะไร | ผู้รับผิดชอบ | ทางสำรองระหว่างรอ |
 |---|---|---|---|---|
-| C1 | AWS Organization + billing + Control Tower | Infra ทั้งหมด | Founder (billing) + Claude (Terraform) | พัฒนาในเครื่องด้วย container |
-| C2 | Temporal Cloud, IdP, Anthropic API (org), GitHub org, observability vendor | แพลตฟอร์มหลัก | Founder (billing) + Claude | Temporal dev server ในเครื่อง |
+| C1 | DigitalOcean team (MFA) + Cloudflare (ระยะที่ 1, ADR 0026) | Infra ทั้งหมด | Founder (billing) + Claude (Terraform) | พัฒนาในเครื่องด้วย container |
+| C2 | Temporal Cloud, Anthropic API (org), GitHub org, observability vendor (IdP ติดตั้งเองตาม ADR 0026) | แพลตฟอร์มหลัก | Founder (billing) + Claude | Temporal dev server ในเครื่อง |
 | C3 | LINE Official Account ของลูกค้า #1 + Messaging API | Conversation + Booking | Founder ประสานลูกค้า + Claude | LINE OA ทดสอบของเอเจนซี่ |
 | C4 | Meta Business verification + Meta App (Marketing API, Conversions API) | โฆษณาและวัดผล FB/IG | Founder (เอกสาร) + Claude | Export CSV |
 | C5 | Google Ads API developer token + Google Business Profile API | โฆษณา Google และ Local Search | Founder + Claude | CSV, จัดการ profile ด้วยมือ |
@@ -427,18 +427,24 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **เป้าหมาย:** ไม่ต้องมีคนเขียนรายงานอีก และลูกค้าเห็นคุณค่าทุกสัปดาห์
 - **Autonomy:** L3 หลังผ่านการตรวจ 4 รอบแรก
 - **DoD v1:** ตัวเลขคลาดเคลื่อน ≤ 1%, ส่งตรงเวลา 100% และ sync แบบ idempotent
+- **ฐานข้อมูล:** ใช้ Data Foundation ข้อ 8.10 (sync ทุกชั่วโมงเข้า `analytics`) ถามข้อมูลข้ามแพลตฟอร์มได้ในคำถามเดียว และมี dashboard ที่ลูกค้าเปิดผ่านลิงก์ที่ต้อง login
 - **KPI:** ชั่วโมงทำรายงานต่อลูกค้า (เป้า 0) และอัตราการเปิดอ่าน
 
 ### 8.3 Conversation Engine
 - **เป้าหมาย:** เปลี่ยนแชตเป็นการจองตลอด 24 ชั่วโมงโดยไม่เพิ่มแอดมิน
 - **Autonomy:** L2 แล้วขึ้น L3 สำหรับคำถามทั่วไป
 - **DoD v1:** ความถูกต้อง ≥ 95%, ข้อมูลแต่งขึ้นและคำกล่าวอ้างทางการแพทย์ = 0, handoff 100%, p95 < 6 วินาที
-- **KPI:** อัตราแชตที่เป็นการจอง, เวลาตอบ, อัตรา handoff และความพึงพอใจ
+- **LINE lifecycle (ดึงขึ้นมาจาก CRM / Retention ข้อ 8.9 เพราะรายได้ของลูกค้า #1 มาจากการจองซ้ำและแพ็กเกจ):**
+  - **แบ่งกลุ่ม:** tag จากพฤติกรรมจริงใน Booking Engine (จองแล้ว, มาครบ N ครั้ง, ลูกค้าองค์กร)
+  - **ข้อความตามลำดับ:** ต้อนรับวันที่ 1/3/7, ชวนกลับเมื่อหายไป N วัน, เตือนก่อนแพ็กเกจหรือ voucher หมดอายุ, rich menu แยกตามกลุ่ม
+  - **กติกา:** เพดานความถี่ต่อคน, ส่งเฉพาะคนที่ยินยอมรับข้อความ, ทุกข้อความผ่าน claims checker
+- **KPI:** อัตราแชตที่เป็นการจอง, เวลาตอบ, อัตรา handoff, ความพึงพอใจ, อัตราจองซ้ำจากข้อความ lifecycle และอัตรา block
 
 ### 8.4 Booking Engine
 - **เป้าหมาย:** จองได้ถูกต้อง ไม่ซ้อน และเตือนนัดอัตโนมัติ
 - **ขอบเขต v1:** บริการ, ผู้ให้บริการ, วันว่าง, พื้นที่และเวลาเดินทาง, การจอง เลื่อน และยกเลิก, มัดจำผ่าน hosted payment page (เมื่อ C9 พร้อม) และนโยบายยกเลิก
 - **DoD v1:** การจองซ้อน = 0 (บังคับด้วย exclusion constraint ใน DB และ property-based test), ที่อยู่ลูกค้าเข้ารหัส และเข้าถึงได้เฉพาะผู้ที่ได้รับมอบหมาย
+- **Event ที่ engine อื่นใช้ (ผ่าน outbox):** จอง, จ่ายมัดจำ, มาใช้บริการ, ยกเลิก → ส่ง conversion กลับไปแพลตฟอร์มโฆษณา (ข้อ 8.10), กระตุ้นการขอรีวิว (ข้อ 8.6) และ LINE lifecycle (ข้อ 8.3)
 - **KPI:** อัตราการเข้าใช้บริการตามนัด, อัตราจองซ้ำ และอัตราการใช้ความจุ
 
 ### 8.5 Content Engine
@@ -450,6 +456,9 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ### 8.6 Local Search Engine (SEO / GEO)
 - **เป้าหมาย:** ให้ลูกค้าค้นเจอทั้งบน Google Maps, Google Search และในคำตอบของ AI
 - **ขอบเขต v1:** Google Business Profile, flow ขอรีวิว, ร่างคำตอบรีวิว, หน้าบริการตามพื้นที่และ GEO baseline
+- **รีวิว:** ขอรีวิวเมื่อ session จบจริงตาม event จาก Booking Engine, มีเพดานความถี่ (ไม่ยิงรวด เพราะ Google เข้มงวดกับการขอรีวิวแบบสแปม), AI ร่างคำตอบตามน้ำเสียงแบรนด์แล้วคนอนุมัติก่อนโพสต์ และรีวิวลบส่งต่อทีมกู้สถานการณ์ทันที
+- **GEO fact-check:** นอกจากวัดว่าแบรนด์ถูกพูดถึงไหม ให้ตรวจคำตอบของ AI search เทียบกับ Brand Profile ที่อนุมัติ (ราคา, บริการ, คำกล่าวอ้าง) ถ้าผิดให้เสนอเนื้อหาไปแก้ที่ต้นทาง
+- **Quick win:** รายงาน keyword ที่ติดหน้า 2 (อันดับ 11–20) จาก Search Console จัดอันดับตามโอกาส แล้วส่งเป็น content brief เข้า Content Engine (เผยแพร่หลังคนอนุมัติเท่านั้น)
 - **KPI:** การแสดงผลและการกดบน Maps, จำนวนและคะแนนรีวิว, อันดับคำค้นหลัก และ share of voice ในคำตอบของ AI
 
 ### 8.7 B2B Pipeline Engine
@@ -461,14 +470,121 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ### 8.8 Media Engine
 - **เป้าหมาย:** ทุกบาทของงบโฆษณาไปอยู่ที่ให้ผลตอบแทนสูงสุด
 - **Guardrails:** เพดานต่อวัน, ห้ามเกินงบรวมที่ลูกค้าอนุมัติ, kill switch และ audit ทุกคำสั่ง
+- **Sentinel (ต้องมีก่อนเปิดให้ระบบสั่งงานโฆษณา):**
+  - **ตรวจทุกชั่วโมงจาก `analytics`:** งบใช้เร็วผิดปกติ, CPA กระโดด, Pixel/CAPI หยุดส่ง event, โฆษณาถูก reject และครีเอทีฟล้า (frequency สูง CTR ลดลง)
+  - **เมื่อเจอ:** แจ้งเตือนทาง LINE พร้อมข้อเสนอว่าควรทำอะไร ทุกการแก้ผ่าน approval ยกเว้น kill switch ตามเพดานที่ลูกค้าอนุมัติไว้ล่วงหน้า
+- **การสั่งงานแพลตฟอร์ม:** อ่านจาก `analytics` เขียนผ่าน API ตามข้อ 8.10 ใช้ token ตามนโยบาย credential ข้อ 8.10 และครีเอทีฟทุกชิ้นมาจาก creative registry ที่ผ่าน claims checker และอนุมัติแล้ว
 - **KPI:** ต้นทุนต่อการจองหรือ lead เทียบ baseline และเวลาที่ใช้ดูแลบัญชีต่อสัปดาห์
 
 ### 8.9 Engines ช่วงเดือนที่ 4–12
-- **CRM / Retention:** membership, การจองซ้ำ และ voucher — KPI: อัตราจองซ้ำและ LTV
-- **Experiment:** backlog ด้วย ICE score และการวิเคราะห์เชิงสถิติ — KPI: จำนวนการทดลองและ win rate
+- **CRM / Retention:** membership, การจองซ้ำ และ voucher (flow ข้อความบน LINE ย้ายไปข้อ 8.3 แล้ว) — KPI: อัตราจองซ้ำและ LTV
+- **Experiment:** backlog ด้วย ICE score และการวิเคราะห์เชิงสถิติ รวมการทดสอบแบบหยุดโฆษณาบางพื้นที่หรือบางช่วงเวลา (holdout) เพื่อวัดผลที่แท้จริง — KPI: จำนวนการทดลองและ win rate
+  - **ยังไม่ทำ MMM:** พิจารณา Meridian เมื่อมีข้อมูลข้ามช่องทางอย่างน้อย 1 ปี และงบรวมของลูกค้าถึงระดับที่ผลมีนัยสำคัญ ก่อนหน้านั้นได้ตัวเลขที่ดูน่าเชื่อแต่ไม่น่าเชื่อจริง
 - **Insight:** social listening และติดตามคู่แข่ง — KPI: insight ที่ถูกนำไปใช้จริง
 - **Commerce:** listing optimizer และแคมเปญวันเลขเบิ้ล สำหรับลูกค้า e-commerce
 - **Creator:** ค้นหา, คัดกรอง และวัดยอดขายของ KOC
+
+### 8.10 Data Foundation และเครื่องมือของ agent (จากการทบทวนแนวทาง Marketing Engineering, 2026-12-01)
+ที่มา: ทบทวนคลิป "Marketing Engineering Crash Course with Claude Code" (Cody Schneider) แล้วรับเฉพาะหลักที่เข้ากับมาตรฐานของเรา
+
+- **หลักข้อ 1: อ่านจาก warehouse เขียนผ่าน API** agent ไม่เรียก API ของแพลตฟอร์มเพื่อดึงข้อมูลเอง worker (Temporal schedule) sync ข้อมูลจาก Meta Ads, Google Ads, GA4, Search Console, LINE OA และ Google Business Profile เข้า schema `analytics` ของแต่ละ tenant (RLS) แบบ incremental + idempotent แล้ว agent อ่านจากที่นี่เท่านั้น
+  - **เหตุผล:** ไม่ชน rate limit, ไม่เสี่ยงผิด ToS ของแพลตฟอร์ม, join ข้ามแหล่งด้วย SQL แทนให้โมเดลคิด (ลดตัวเลขที่แต่งขึ้น), ไม่เปลือง context และโยงไปถึงการจองหรือรายได้จริงได้
+- **หลักข้อ 2: agent อ่านข้อมูลผ่านทางที่ปลอดภัย** ใช้ view ที่ออกแบบไว้ + login role แบบอ่านอย่างเดียว, statement timeout, จำกัดจำนวนแถว และ RLS เดิม SQL ที่โมเดลเขียนต้องรันภายใต้ role นี้เท่านั้น
+- **หลักข้อ 3: ทุกคำสั่งที่เขียนออกไปข้างนอกต้องผ่านด่าน** อัปโหลดครีเอทีฟ, เปิด/ปิดโฆษณา, เปลี่ยนงบ และโพสต์คอนเทนต์ ต้องผ่าน claims checker → approval gate → activity ที่มี idempotency key → audit การเปลี่ยนงบต้องมีคนอนุมัติเสมอ (ตาม guardrails ข้อ 8.8)
+- **หลักข้อ 4: credential ของแพลตฟอร์มโฆษณา** (ADR ใน Sprint 7)
+  - ลูกค้าเป็นเจ้าของ Business Manager และบัญชีโฆษณาของตัวเอง แล้วให้สิทธิ์ partner กับ Business Manager ของเรา ลูกค้าถอนสิทธิ์เองได้ทุกเมื่อ
+  - ใช้ Meta System User (ไม่ผูกกับคนใดคนหนึ่ง) แยก token สำหรับอ่าน (`ads_read`) กับเขียน (`ads_management`) และกำหนด asset ให้ token เฉพาะบัญชีของลูกค้ารายนั้น
+  - เก็บด้วย envelope encryption ใน PostgreSQL แยกตาม tenant (ADR 0026; บน AWS ใช้ Secrets Manager), ถอดรหัสได้เฉพาะใน worker, rotate ทุก 90 วันและทันทีเมื่อสงสัยว่ารั่ว, มี runbook เพิกถอน, ไม่เคยอยู่ใน log, ใน prompt ของโมเดล หรือในระบบของผู้ให้บริการภายนอก
+- **ส่งผลลัพธ์จริงกลับแพลตฟอร์มโฆษณา (offline / server-side conversions):**
+  - **กลไก:** event การจอง จ่ายมัดจำ และมาใช้บริการจาก Booking Engine ถูกส่งฝั่ง server ไป Meta Conversions API และ Google Ads offline conversions พร้อม `event_id` กันนับซ้ำกับ Pixel
+  - **ประโยชน์:** แพลตฟอร์มเรียนรู้จากคนที่จองจริง ไม่ใช่คนที่กดลิงก์ และ Reporting พิสูจน์ยอดจองได้
+  - **PDPA:** ส่งเฉพาะ identifier ที่ hash แล้ว ตามความยินยอมใน consent banner และบันทึกใน data catalog
+  - **งานรัน:** เป็น activity บน Temporal ที่ retry ได้และ idempotent
+- **Creative registry:** ทุกภาพ/วิดีโอที่สร้างเก็บใน S3 + ตารางใน Postgres พร้อม prompt, โมเดล, ต้นทุน, สถานะอนุมัติ และผลลัพธ์เมื่อเผยแพร่ เพื่อย้อนดูได้และเรียนรู้ว่าครีเอทีฟแบบไหนได้ผล
+- **Pain-point mining:** ดึง pain point และผลลัพธ์ที่ลูกค้าอยากได้จากรีวิว Google Maps, กระทู้ (เช่น Pantip) และคอมเมนต์ในช่องทางของลูกค้าเอง เท่าที่เงื่อนไขของแต่ละแพลตฟอร์มอนุญาต ไปเป็นมุมโฆษณา, hook และสคริปต์ UGC ทุกชิ้นผ่าน claims checker
+- **ไม่เพิ่มเป็นงานแยก:** creative testing ต่อเนื่อง เพราะครอบคลุมแล้วด้วย creative registry + Experiment engine + Learning log + การจับครีเอทีฟล้าใน Sentinel
+- **ไม่รับมาใช้:**
+  - scrape คนที่มีส่วนร่วมกับโพสต์ LinkedIn แล้วเดาอีเมลไปส่ง cold email (ผิดเงื่อนไขแพลตฟอร์มและเสี่ยง PDPA ตามข้อ 8.7)
+  - โพสต์บล็อกหรืออัปโหลดโฆษณาโดยไม่มีคนตรวจ
+  - ฝากข้อมูลหรือ token ของลูกค้าไว้กับแพลตฟอร์มรวมเครื่องมือภายนอก (ความเสี่ยง R11 และผูกติดกับผู้ให้บริการรายเดียว)
+
+### 8.11 สั่งงานผ่าน Claude chat (MCP connector)
+- **เป้าหมาย:** สั่งงานและถามข้อมูลของ Agency OS จาก Claude chat (เว็บ, เดสก์ท็อป, มือถือ) และ Claude Code ได้ทันที โดยยังไม่ต้องมีหน้าจอของระบบเอง ค่าโมเดลระหว่างแชตอยู่ในแพ็กเกจ Claude ของผู้ใช้ ไม่ใช้เครดิต API ของระบบ
+- **วิธี:** `apps/mcp` เป็น remote MCP server (TypeScript MCP SDK, Streamable HTTP) เพิ่มใน Claude เป็น custom connector และเรียก service เดิมผ่าน port ชุดเดียวกับ API ไม่มี business logic ซ้ำสองที่
+- **ยืนยันตัวตนและสิทธิ์:**
+  - OAuth 2.1 ผ่าน IdP ตัวเดียวกับระบบ ได้สิทธิ์ตาม role ของผู้ใช้คนนั้นเท่านั้น (ตารางสิทธิ์เดียวกับ API, deny by default)
+  - ต้องระบุ tenant ทุกครั้ง และ RLS ยังกันข้อมูลข้ามลูกค้า
+  - เป็นอีกช่องทางเข้าระบบ จึงต้องมี rate limit และบันทึก audit ทุกครั้งที่เรียกเครื่องมือ (actor + ช่องทาง `claude_chat`)
+- **เครื่องมือระยะที่ 1 (อ่านอย่างเดียว):** ค้นความรู้ของแบรนด์, ดู Brand Profile และเอกสาร, ถามตัวเลขจาก `analytics` ผ่านทางอ่านของ agent (ข้อ 8.10: view + role อ่านอย่างเดียว + timeout + จำกัดแถว), ตรวจคำกล่าวอ้างในแคปชัน และดูสถานะงานเบื้องหลัง
+- **เครื่องมือระยะที่ 2 (เขียน ต้องผ่านด่าน):**
+  - ทุกคำสั่งที่มีผลข้างนอก (โฆษณา, งบ, โพสต์, ร่าง profile) จะสร้าง approval request หรืองานบน Temporal เท่านั้น แล้วคืนเลขงานกลับมา ไม่มีเครื่องมือไหนสั่งแพลตฟอร์มภายนอกตรง ๆ
+  - คนอนุมัติในระบบ ไม่ใช่ยืนยันในแชต
+- **ความปลอดภัย:**
+  - ข้อมูลที่ส่งกลับให้ Claude (รีวิว เอกสาร คอมเมนต์) ถือเป็นข้อมูลไม่น่าเชื่อถือที่อาจมีคำสั่งแฝง เพราะเครื่องมือเขียนต้องผ่าน approval คำสั่งแฝงจึงทำได้อย่างมากแค่ขออนุมัติ
+  - ส่งเฉพาะข้อมูลที่จำเป็น (testimonial ที่ตัดข้อมูลส่วนตัวแล้ว) ไม่ส่ง secret หรือ token ออกไปเด็ดขาด
+- **PDPA:** ข้อมูลที่ Claude อ่านไปถึง Anthropic ผ่านแชตของผู้ใช้ (ความเสี่ยง R11) บัญชี Claude ที่เชื่อมต้องปิดการนำข้อมูลไปเทรนโมเดล และต้องระบุช่องทางนี้ใน data catalog
+- **ขอบเขตที่ไม่ใช่:** งานตามรอบเวลา (sync, รายงานรายสัปดาห์, เฝ้างบ) ยังอยู่ใน Temporal เพราะแชตทำงานเฉพาะตอนมีคนสั่ง
+- **DoD ระยะที่ 1:**
+  - เทสต์สิทธิ์ครบทุก role × ทุกเครื่องมือ
+  - golden eval อย่างน้อย 50 เคส ว่า Claude เลือกเครื่องมือถูก และตัวเลขที่ตอบตรงกับ SQL อ้างอิง
+  - p95 ของเครื่องมืออ่าน < 2 วินาที
+  - ไม่มีเครื่องมือไหนคืน secret หรือข้อมูลข้าม tenant
+- **KPI:** จำนวนงานที่สั่งผ่านแชตต่อสัปดาห์ และเวลาที่ประหยัดได้เทียบกับทำเอง
+
+### 8.12 Feedback Loop: จากเสียงของตลาดสู่คอนเทนต์และแนวทางแบรนด์
+- **เป้าหมาย:** นำ feedback ออนไลน์และข้อมูลจากอินเทอร์เน็ตกลับมาปรับคอนเทนต์และแนวทางแบรนด์อย่างเป็นระบบ วงจรคือ เก็บ → กลั่นเป็น insight ที่มีหลักฐาน → คนตัดสินใจ → ทำคอนเทนต์ → วัดผล → ผลย้อนกลับไปสอนระบบ โดยต่อชิ้นที่มีอยู่แล้วเข้าด้วยกัน (Learning log ข้อ 8.1, Insight และ Experiment ข้อ 8.9, pain-point mining ข้อ 8.10)
+- **แหล่งข้อมูล (เรียงตามความน่าเชื่อถือ):**
+  - **ของเราเอง (ใช้ก่อน):** แชต LINE OA, คำถามที่ agent ตอบไม่ได้และ `handoffReason`, แบบสอบถามหลัง session, รีวิว Google ของร้าน, คอมเมนต์และ DM ในเพจของลูกค้า, ผลคอนเทนต์และยอดจองจาก `analytics`
+  - **สาธารณะ:** รีวิว Google Maps ของคู่แข่ง, กระทู้ Pantip, คอมเมนต์ TikTok/YouTube ในหมวดเดียวกัน, คำค้นจาก Search Console และการถูกพูดถึงในคำตอบของ AI search (GEO)
+  - **ไม่เก็บ:** กลุ่ม Facebook ปิด และแพลตฟอร์มที่ห้าม scrape
+- **วงจรทำงาน:**
+  1. **เก็บ:** connector บน Temporal, ใช้ API อย่างเป็นทางการก่อน, ตัดข้อมูลส่วนตัวด้วย redaction ก่อนเก็บ
+  2. **จัดประเภทด้วย AI:** หัวข้อ, ความรู้สึก, pain point, ผลลัพธ์ที่อยากได้, ข้อโต้แย้ง, ภาษา และความเสี่ยงด้านคำกล่าวอ้าง พร้อม golden eval อย่างน้อย 50 เคส
+  3. **รวมเป็น insight:** ทุกชิ้นมีจำนวนครั้ง, แหล่งที่มา, ช่วงเวลา และตัวอย่างคำพูดแบบไม่ระบุตัวตน
+  4. **คนตัดสินใจ:** insight ไปได้ 3 ทาง คือ ความรู้ใหม่ใน Brand Brain, สมมติฐานใน Experiment backlog (ICE) หรือข้อเสนอต่อบริการของลูกค้า
+  5. **ทำคอนเทนต์:** ผ่าน claims checker และการอนุมัติ
+  6. **วัดผล:** เทียบกลุ่มควบคุมหรือ baseline แล้วบันทึกผลเข้า Learning log
+- **วงจรแรกที่ต้องทำ:** คำถามที่ agent ตอบไม่ได้ จัดกลุ่มรายสัปดาห์ → รายการเรื่องที่เอกสารของแบรนด์ขาด → AI ร่างเอกสารเพิ่ม → คนอนุมัติ → เข้า Brand Brain
+- **กติกา:**
+  - ห้ามแก้ตัวตนแบรนด์อัตโนมัติ การเปลี่ยนน้ำเสียง, positioning หรือคำต้องห้าม ทำได้แค่เสนอ Brand Profile เวอร์ชันใหม่ให้คนอนุมัติ
+  - ยึดสิ่งที่ลูกค้าทำ (ยอดจอง, CTR) มากกว่าสิ่งที่ลูกค้าพูด คอมเมนต์ใช้ตั้งสมมติฐาน การขยายผลต้องอิงตัวเลขพฤติกรรม
+  - ภาษาของลูกค้าอาจเป็นคำต้องห้ามสำหรับแบรนด์ wellness (เช่น "หายนอนไม่หลับ") ระบบต้องจับแล้วเสนอคำที่ใช้ได้แทน ห้ามนำคำพูดลูกค้าไปใช้ตรง ๆ
+  - ข้อมูลจากภายนอกเป็นข้อมูลไม่น่าเชื่อถือ ใช้แนวป้องกัน prompt injection แบบเดียวกับ agent ตัวอื่น
+  - PDPA: เก็บเฉพาะข้อมูลที่รวมยอดแล้วหรือคำพูดที่ไม่ระบุตัวตน, ลบข้อมูลดิบตามระยะเวลาที่กำหนดใน data catalog, บันทึกฐาน legitimate interest และระบุทุกแหล่งใน data catalog
+- **DoD v1 (วงจรแรก):** จัดกลุ่มคำถามที่ตอบไม่ได้ทุกสัปดาห์อัตโนมัติ, ร่างเอกสารที่ขาดพร้อมอ้างอิงคำถามต้นทาง และไม่มีอะไรเข้า Brand Brain โดยไม่ผ่านการอนุมัติ
+- **KPI:** อัตราคำถามที่ agent ตอบไม่ได้ (ต้องลดลงทุกเดือน), สัดส่วนคอนเทนต์ที่มาจาก insight และ win rate เทียบกับคอนเทนต์ทั่วไป
+
+### 8.13 Client Onboarding & Data Readiness
+- **เป้าหมาย:** onboard ลูกค้าได้เร็ว แม้เป็นแบรนด์ใหม่หรือไม่เคยเก็บข้อมูลเพื่อเอเจนซี ระบบหาเองจากข้อมูลสาธารณะ รู้ว่าแต่ละ engine ต้องใช้ข้อมูลอะไร และถามลูกค้าเฉพาะสิ่งที่ยังขาด
+- **ขอบเขตที่ชัด:** ระบบหาเองได้เฉพาะข้อมูลสาธารณะ ข้อมูลภายใน (บัญชีโฆษณา, GA4, แชต LINE) ลูกค้าต้องให้สิทธิ์เอง ไม่ขอรหัสผ่านและไม่ login แทนลูกค้าเด็ดขาด
+- **ขั้นตอน:**
+  1. **สแกนข้อมูลสาธารณะ (เมื่อลูกค้าอนุญาต):**
+     - **แหล่ง:** เว็บไซต์ของแบรนด์ (นำเข้าเป็นเอกสาร Brand Brain), Google Business Profile, เพจ Facebook/Instagram/TikTok, รีวิว, โฆษณาที่ลงอยู่ใน Meta Ad Library, ตำแหน่งในผลค้นหา และการถูกพูดถึงใน AI search
+     - **วิธีดึง:** ใช้ API อย่างเป็นทางการก่อน และเนื้อหาที่ดึงมาถือเป็นข้อมูลไม่น่าเชื่อถือ
+  2. **ร่างข้อมูลแบรนด์ให้ก่อน:** ใช้ตัวร่าง profile (ข้อ 8.1) ร่าง Brand Profile จากข้อมูลสาธารณะ ติดป้าย "จากข้อมูลสาธารณะ ต้องยืนยัน" ลูกค้าแค่ตรวจแก้ ไม่ต้องกรอกจากศูนย์
+  3. **ทะเบียนข้อมูลที่ต้องใช้ (Data Requirement Registry):** ระบุของแต่ละ engine พร้อมระดับ (blocker / สำคัญ / มีก็ดี), วิธีได้มา, ผู้รับผิดชอบ และฐานทางกฎหมาย
+     - **Brand Brain:** บริการ ราคา นโยบาย FAQ และรีวิวที่ได้รับความยินยอม
+     - **Conversation:** สิทธิ์ LINE OA Messaging API
+     - **Reporting:** สิทธิ์ GA4 และ Search Console, Meta Pixel/CAPI ที่ยิงถูกต้อง
+     - **Media:** สิทธิ์ partner ใน Business Manager ของลูกค้า, วิธีชำระเงินของบัญชีโฆษณา และงบที่อนุมัติ
+     - **Local Search:** สิทธิ์ manager ของ Google Business Profile
+     - **Booking:** บริการ ผู้ให้บริการ วันว่าง และพื้นที่
+     - **Compliance:** privacy notice, consent banner, ความยินยอมใช้รีวิว และคำกล่าวอ้างต้องห้าม
+  4. **Data Readiness Report:** เทียบทะเบียนกับสิ่งที่สแกนพบและสิ่งที่ลูกค้าให้มาแล้ว แสดงว่ามีอะไร ขาดอะไร และอะไรต้องยืนยัน
+  5. **ถามเฉพาะสิ่งที่ขาด:**
+     - ระบบสร้างแบบฟอร์มภาษาไทย ส่งทาง LINE หรือเปิดผ่านลิงก์
+     - การให้สิทธิ์ทุกอย่างมีคู่มือทีละขั้นผ่านช่องทางทางการ (partner access, เชิญเป็น manager)
+     - ระบบตรวจเองว่าได้สิทธิ์แล้ว (ทดสอบอ่านด้วย token อ่านอย่างเดียว)
+  6. **ชุดตั้งต้นวันแรกสำหรับแบรนด์ที่ยังไม่มีข้อมูล:**
+     - **ติดตั้งให้:** GA4, Meta Pixel + CAPI, Search Console, Google Business Profile, LINE OA, แบบแผน UTM และ template privacy notice + consent banner
+     - **เก็บ baseline:** 2–4 สัปดาห์ เพื่อใช้พิสูจน์ผลงานภายหลัง
+  7. **Readiness score คุมการเปิด engine:** engine เปิดได้เมื่อ blocker ของมันครบ (เช่น Media Engine ยิงโฆษณาไม่ได้จนกว่าจะมีสิทธิ์ partner, Pixel ยิงถูก และมีงบที่อนุมัติ) ลูกค้าเห็นความคืบหน้าเป็นตัวเลข
+- **PDPA:** ข้อมูลธุรกิจสาธารณะใช้ได้ ส่วนรีวิวที่มีข้อมูลส่วนบุคคลใช้แบบรวมยอดหรือไม่ระบุตัวตน ทุกแหล่งบันทึกใน data catalog
+- **DoD v1:**
+  - onboard ลูกค้า #1 ด้วย checklist นี้ได้ครบ
+  - ทุก blocker มีสถานะ ผู้รับผิดชอบ และหลักฐาน
+  - ไม่มีข้อมูลจากการสแกนไหนเข้า Brand Brain โดยไม่ผ่านการยืนยันของลูกค้า
+- **KPI:** จำนวนวันตั้งแต่เซ็นสัญญาถึง engine แรกเปิดใช้งาน, จำนวนคำถามที่ต้องถามลูกค้า (ต้องลดลง) และ readiness score เฉลี่ยในสัปดาห์แรก
 
 ---
 
@@ -721,9 +837,59 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - กระทบยอดค่าใช้จ่ายรายเดือนกับใบแจ้งหนี้ผู้ให้บริการ, IdP, AWS (ยกมา)
 - ลบข้อยกเว้น `cross-spawn` ใน `pnpm-workspace.yaml`
 
+## 17. Sprint 6: สถานะ (เสร็จ 2026-12-01, branch `sprint-6/profile-extraction`)
+
+**ผลลัพธ์:** `pnpm verify` ผ่านทุก gate — เทสต์ 1,517 รายการใน 16 package, Semgrep 0 finding, mutation brand-brain 89.41% / agent-runtime 94.07%, eval ทั้งสามชุดผ่านกับ Claude จริง
+
+| # | งาน | สถานะ | หลักฐาน |
+|---|---|---|---|
+| 1 | ADR 0025: AI ร่าง Brand Profile เป็นงานเบื้องหลัง + ตัดข้อมูลส่วนตัวออกจาก testimonial | ✅ | `docs/adr/0025-…` |
+| 2 | Migration 0012 `profile_extractions` (RLS, หนึ่งงานค้างต่อแบรนด์, constraint ผูกสถานะกับผลลัพธ์) | ✅ | db เทสต์ 168 รายการ |
+| 3 | `POST …/profile-extractions` (202 / 200 ถ้ามีงานค้าง) + `GET …/{id}`; worker รัน workflow `brandProfileExtraction` บน Temporal (retry เฉพาะ error ชั่วคราว, ไม่มีงานค้างตลอดไป) | ✅ | API 433, worker 71 เทสต์ |
+| 4 | ประกอบเอกสารคืนจาก chunk (`joinChunks`) แทนการเก็บข้อความซ้ำ | ✅ | property test |
+| 5 | ตัดอีเมล, เบอร์โทรไทย, เลขบัตรประชาชน, เลขบัตรเครดิต และ LINE ID ออกจาก testimonial ก่อนเก็บ/embed/ส่งให้ AI (เฉพาะ testimonial; เอกสารอื่นของแบรนด์คงช่องทางติดต่อไว้) | ✅ | redaction เทสต์ 51 รายการ |
+| 6 | Golden eval ของ `profile_extract` 50 เคส (เกณฑ์ 90%, privacy และห้ามแต่งราคา 100%) | ✅ | ผ่าน 100% (USD 1.71) |
+| 7 | CI แยก step: claims + answer ทุก PR ที่แตะ agent, profile เฉพาะ PR ที่แตะตัวร่าง profile/schema/dataset | ✅ | actionlint ผ่าน |
+
+**ข้อบกพร่องที่เทสต์จับได้ระหว่างทาง (แก้แล้ว)**
+- ส่วนซ้อนระหว่าง chunk อาจคร่อมหลายย่อหน้า ทำให้ประกอบเอกสารแล้วคำซ้ำ (property test)
+- ตัดข้อมูลซ้ำบนข้อความที่ตัดแล้วไปจับคำว่า "line" ใน placeholder → hash ไม่ตรง การนำเข้าซ้ำตรวจไม่เจอ (property test)
+- ตัวสแกนเลขกินตัวเลขจาก LINE handle แล้วทำให้เลขบัตรที่ตามมาไม่ถูกตัด (property test)
+- Rate limit ราย route เป็นค่าคงที่ → ย้ายเป็น config มีค่าเริ่มต้นสำหรับ production
+
+**ข้อสังเกต**
+- ชื่อลูกค้าใน testimonial ยังไม่ถูกตัดอัตโนมัติ (ภาษาไทยไม่มีขอบคำ แยก "คุณ+ชื่อ" จาก "คุณภาพ" ด้วยกฎไม่ได้) ใช้นโยบายเก็บแค่อักษรย่อ + คนตรวจ
+- ชุดทดสอบ profile สร้างจากแม่แบบ ผ่าน 100% ตั้งแต่รอบแรก น่าจะง่ายเกินจริง ควรเพิ่มเคสจากเอกสารลูกค้าจริง (ปิดชื่อ)
+- worker ต้องมี `ANTHROPIC_API_KEY` ใน production
+
+**แผน Sprint 7: Data Foundation (ข้อ 8.10) + งานที่ยกมา**
+1. ADR: data foundation (schema `analytics`, การ sync, ทางอ่านของ agent) และนโยบาย credential ของแพลตฟอร์มโฆษณา
+2. Schema `analytics` + connector แรก 3 ตัว: Meta Ads insights, GA4, Search Console (Temporal schedule, incremental, idempotent, backfill, เคารพ rate limit)
+3. Credential store: Secrets Manager แยกตาม tenant, แยก token อ่าน/เขียน, rotation และ runbook เพิกถอน (local dev ใช้ fake)
+4. ทางอ่านของ agent: view + role อ่านอย่างเดียว + timeout + จำกัดแถว และ golden eval สำหรับคำถามข้ามแพลตฟอร์ม (ตัวเลขต้องตรงกับ SQL อ้างอิง)
+5. Quick win SEO: รายงาน keyword หน้า 2 จาก Search Console
+6. MCP connector ระยะที่ 1 (ข้อ 8.11): `apps/mcp` + OAuth (ผ่าน Keycloak) + เครื่องมืออ่านอย่างเดียว + เทสต์สิทธิ์ + eval (ADR แยก) เริ่มได้เมื่อข้อ 2, 4 และ spike ของ Keycloak ในข้อ 9 ผ่าน
+7. Feedback Loop วงจรแรก (ข้อ 8.12): บันทึกคำถามที่ agent ตอบไม่ได้, จัดกลุ่มรายสัปดาห์ และร่างเอกสารที่ขาดให้คนอนุมัติ
+8. Onboarding ระยะที่ 1 (ข้อ 8.13): ทะเบียนข้อมูลที่ต้องใช้, Data Readiness checklist และนำเข้าเว็บไซต์ของแบรนด์เป็นเอกสาร Brand Brain ใช้ onboard ลูกค้า #1
+9. Platform ระยะที่ 1 (ADR 0026): Terraform root ของ DigitalOcean (VPC, Managed PostgreSQL + pgvector, caching, Spaces, App Platform), Cloudflare, ไฟล์ secret แบบ SOPS, backup รายวันข้าม region + restore drill และ spike ของ Keycloak (MCP OAuth, passkey, ขนาดเครื่อง) แล้วเชื่อม Keycloak กับ API
+10. ยกมา: offboarding (ลบแบรนด์ทั้งหมดตาม PDPA), กระทบยอดค่าใช้จ่ายรายเดือน, ลบข้อยกเว้น `cross-spawn` (ทำได้ตั้งแต่ 2026-12-02), เพิ่มเคสยากในชุดทดสอบจากข้อมูลจริงของลูกค้า #1
+
+**Sprint 8:** ส่ง conversion จริงกลับแพลตฟอร์มโฆษณา (ข้อ 8.10, เริ่มจาก event ที่มีแล้ว และต่อกับ Booking Engine เมื่อพร้อม) และ Sentinel (ข้อ 8.8) ก่อนเปิด Media Engine ฝั่งเขียน; Onboarding ระยะที่ 2 (ข้อ 8.13): สแกนข้อมูลสาธารณะอัตโนมัติ, แบบฟอร์มถามเฉพาะสิ่งที่ขาด, ตรวจสิทธิ์อัตโนมัติ, ชุดตั้งต้นวันแรก และ readiness score ที่คุมการเปิด engine; creative registry + Media Engine ฝั่งเขียน (อัปโหลด/เปิด-ปิดโฆษณาผ่าน approval) พร้อม MCP connector ระยะที่ 2 (เครื่องมือเขียนที่สร้าง approval request), dashboard ที่ลูกค้าเปิดได้, connector Google Ads / LINE OA / Google Business Profile และแบบสอบถามหลัง session (ข้อ 8.12)
+
+**Sprint 9:** Feedback Loop ระยะที่ 2 (ข้อ 8.12): รีวิว Google และคอมเมนต์ในเพจลูกค้า → ตัวจัดประเภทพร้อม golden eval → insight board → Experiment backlog ที่ผูกกับผลจาก `analytics` รวม pain-point mining → มุมโฆษณาและสคริปต์ UGC
+
+**ภายหลัง:** ข้อมูลสาธารณะ (Pantip, คู่แข่ง, AI search/GEO) และการเสนอ Brand Profile เวอร์ชันใหม่จากหลักฐานที่สะสม
+
 ---
 
 ### Changelog
+- **2026-12-01** — v1.14 Founder ตัดสินใช้ DigitalOcean ทั้งระบบเป็นระยะที่ 1 และติดตั้ง Keycloak เองแทน WorkOS (ADR 0026 แทน ADR 0008–0010, 0012–0014 และส่วน hosting ของ 0004, 0007; AWS เป็นทางย้ายในอนาคต); ปรับ A4–A17, C1–C2, นโยบาย credential ข้อ 8.10 และเพิ่ม Sprint 7 ข้อ 9 (platform ระยะที่ 1)
+- **2026-12-01** — v1.13 จากการค้นแนวคิด marketing automation: เพิ่มการส่ง conversion จริงกลับแพลตฟอร์มโฆษณา (8.10), LINE lifecycle (8.3), Sentinel (8.8), event จาก Booking (8.4), ระบบรีวิวที่เริ่มจากการจองจริงและ GEO fact-check (8.6), holdout test และเงื่อนไขการทำ MMM (8.9); ไม่เพิ่ม creative testing เป็นงานแยก
+- **2026-12-01** — v1.12 เพิ่มข้อ 8.13 Client Onboarding & Data Readiness (สแกนข้อมูลสาธารณะ, ทะเบียนข้อมูลที่ต้องใช้, readiness report, ถามเฉพาะสิ่งที่ขาด, ชุดตั้งต้นวันแรก, readiness score) และจัดลง Sprint 7–8
+- **2026-12-01** — v1.11 เพิ่มข้อ 8.12 Feedback Loop (เสียงของตลาด → insight → คนตัดสินใจ → คอนเทนต์ → วัดผล → Learning log) และจัดลง Sprint 7–9
+- **2026-12-01** — v1.10 เพิ่มข้อ 8.11 สั่งงานผ่าน Claude chat (MCP connector): อ่านอย่างเดียวใน Sprint 7, เครื่องมือเขียนผ่าน approval ใน Sprint 8
+- **2026-12-01** — v1.9 เพิ่มข้อ 8.10 Data Foundation และเครื่องมือของ agent (จากการทบทวนแนวทาง Marketing Engineering): อ่านจาก warehouse เขียนผ่าน API, นโยบาย credential ของแพลตฟอร์มโฆษณา, creative registry, pain-point mining และสิ่งที่ไม่รับมาใช้; ปรับข้อ 8.2, 8.6, 8.8 และวางแผน Sprint 7
+- **2026-12-01** — v1.8 Sprint 6 เสร็จ: AI ร่าง Brand Profile เป็นงานเบื้องหลังบน Temporal ผ่าน API, ตัดข้อมูลส่วนตัวออกจาก testimonial ก่อนนำเข้า, golden eval ของตัวร่าง profile 50 เคส (ผ่าน 100%); เพิ่มข้อ 17 และ backlog Sprint 7
 - **2026-12-01** — v1.7 Sprint 5 เสร็จ: Brand Brain HTTP API + สิทธิ์ + เทสต์ทุก role × endpoint, ลบเอกสารตาม PDPA, golden eval ของ agent ตอบลูกค้า (ผ่าน 100%), Claims Checker อธิบายเป็นภาษาไทย, แก้ gateway ไม่บันทึกค่าใช้จ่ายเมื่อ output ไม่ตรง schema; เพิ่มข้อ 16 และ backlog Sprint 6
 - **2026-12-01** — v1.6 demo end-to-end (`pnpm demo`), agent ร่าง profile และตอบลูกค้า, embedder offline สำหรับ dev, ตัวตรวจข้อความวนซ้ำใน agent-runtime; ผลรันกับ Claude จริงครั้งแรกอยู่ในข้อ 15
 - **2026-12-01** — v1.5 Sprint 4 เสร็จ: Brand Brain foundation (schema + RLS, ingest/chunk ภาษาไทย, Voyage embeddings, filtered HNSW search, versioned BrandProfile), Voice & Claims Checker, eval harness + golden set 60 เคส + CI gate, data catalog; เพิ่มข้อ 15 และ backlog Sprint 5

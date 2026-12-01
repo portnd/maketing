@@ -4,6 +4,11 @@ export interface Grade {
   readonly pass: boolean;
   /** Short, content-free explanation for the report, e.g. `expected fail, got pass`. */
   readonly detail: string;
+  /**
+   * Named hard rules this output broke (e.g. `privacy`), whatever the case's tags. A threshold
+   * can forbid them outright, so one leak fails the gate even when the score is high.
+   */
+  readonly violations?: readonly string[];
 }
 
 export interface CaseResult {
@@ -11,6 +16,7 @@ export interface CaseResult {
   readonly tags: readonly string[];
   readonly pass: boolean;
   readonly detail: string;
+  readonly violations?: readonly string[];
   /** Set when the target threw or returned an error; such a case counts as failed. */
   readonly error?: string;
 }
@@ -95,6 +101,8 @@ export interface Threshold {
   readonly minCases?: number;
   /** Optional per-tag minimum scores, e.g. never miss a medical claim. */
   readonly minTagScores?: Readonly<Record<string, number>>;
+  /** Violations no case may report at all, e.g. `privacy`. */
+  readonly forbiddenViolations?: readonly string[];
 }
 
 export interface GateDecision {
@@ -119,6 +127,14 @@ export function checkThreshold(report: EvalReport, threshold: Threshold): GateDe
     const score = slice === undefined || slice.total === 0 ? 0 : slice.passed / slice.total;
     if (score < minimum) {
       reasons.push(`tag ${tag} scored ${percent(score)}; at least ${percent(minimum)} required`);
+    }
+  }
+  for (const violation of threshold.forbiddenViolations ?? []) {
+    const cases = report.results
+      .filter((result) => result.violations?.includes(violation) === true)
+      .map((result) => result.id);
+    if (cases.length > 0) {
+      reasons.push(`${violation} violated in ${String(cases.length)} case(s): ${cases.join(', ')}`);
     }
   }
   return { pass: reasons.length === 0, reasons };

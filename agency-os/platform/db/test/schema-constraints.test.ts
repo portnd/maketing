@@ -454,4 +454,95 @@ describe('brand_brain', () => {
       new Date(),
     ]);
   });
+
+  describe('profile_extractions', () => {
+    const insertExtraction = `INSERT INTO brand_brain.profile_extractions
+      (id, tenant_id, brand_id, status, requested_by_type, requested_by_id, profile_version, failure_reason, completed_at)
+      VALUES ($1, $2, $3, $4, 'user', 'u-1', $5, $6, $7)`;
+    /** Each test gets its own brand: the one-pending rule is per brand and order is random. */
+    const ownBrand = async () => {
+      const id = uuidV7Generator.next();
+      await insertBrand(id, tenant.tenantId, `Brand ${id}`);
+      return id;
+    };
+    const extraction = (
+      brand: string,
+      status: string,
+      version: number | null,
+      reason: string | null,
+      completedAt: Date | null,
+    ) => [uuidV7Generator.next(), tenant.tenantId, brand, status, version, reason, completedAt];
+
+    it('accepts each consistent outcome', async () => {
+      const brand = await ownBrand();
+      await asAdmin((client) =>
+        client.query(insertProfile, [
+          uuidV7Generator.next(),
+          tenant.tenantId,
+          brand,
+          1,
+          'draft',
+          null,
+          null,
+        ]),
+      );
+      for (const values of [
+        extraction(brand, 'pending', null, null, null),
+        extraction(brand, 'succeeded', 1, null, new Date()),
+        extraction(brand, 'failed', null, 'extraction_failed: BUDGET_EXCEEDED', new Date()),
+      ]) {
+        await expect(
+          asAdmin((client) => client.query(insertExtraction, values)),
+        ).resolves.toBeDefined();
+      }
+    });
+
+    it.each([
+      ['succeeded without a version', 'succeeded', null, null, true],
+      ['failed without a reason', 'failed', null, null, true],
+      ['pending with a completion time', 'pending', null, null, true],
+      ['completed without a completion time', 'failed', null, 'x', false],
+      ['pending with a reason', 'pending', null, 'x', false],
+      ['an unknown status', 'running', null, null, false],
+    ])('rejects %s', async (_label, status, version, reason, completed) => {
+      const brand = await ownBrand();
+      await expectInsertFails(
+        insertExtraction,
+        extraction(brand, status, version, reason, completed ? new Date() : null),
+      );
+    });
+
+    it('allows one pending job per brand', async () => {
+      const brand = await ownBrand();
+      await asAdmin((client) =>
+        client.query(insertExtraction, extraction(brand, 'pending', null, null, null)),
+      );
+      await expect(
+        asAdmin((client) =>
+          client.query(insertExtraction, extraction(brand, 'pending', null, null, null)),
+        ),
+      ).rejects.toThrow(/violates unique constraint/);
+    });
+
+    it('references a profile version of the same brand only', async () => {
+      const brand = await ownBrand();
+      const otherBrand = await ownBrand();
+      await asAdmin((client) =>
+        client.query(insertProfile, [
+          uuidV7Generator.next(),
+          tenant.tenantId,
+          otherBrand,
+          1,
+          'draft',
+          null,
+          null,
+        ]),
+      );
+      await expect(
+        asAdmin((client) =>
+          client.query(insertExtraction, extraction(brand, 'succeeded', 1, null, new Date())),
+        ),
+      ).rejects.toThrow(/violates foreign key constraint/);
+    });
+  });
 });

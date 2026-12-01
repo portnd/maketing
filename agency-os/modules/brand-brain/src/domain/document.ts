@@ -1,5 +1,6 @@
 import { AppError, err, ok, type Id, type Result } from '@agency-os/kernel';
 import { createHash } from 'node:crypto';
+import { redactPersonalData } from './redaction.js';
 import { chunkText, DEFAULT_CHUNK_OPTIONS, normalizeText, type ChunkOptions } from './text.js';
 
 export type BrandId = Id<'BrandId'>;
@@ -41,6 +42,8 @@ export interface PreparedDocument {
   readonly contentSha256: string;
   readonly charCount: number;
   readonly chunks: readonly string[];
+  /** Contact and identity numbers removed from a testimonial before storage (count only). */
+  readonly redactedItems: number;
 }
 
 function invalid(field: string, message: string): AppError {
@@ -77,8 +80,9 @@ function validSourceUri(value: string): boolean {
 }
 
 /**
- * Validates and prepares a document for ingestion. The hash is over the normalised text, so
- * re-ingesting the same content (even with different whitespace) is detected as a duplicate.
+ * Validates and prepares a document for ingestion. The hash is over the normalised (and, for
+ * testimonials, redacted) text, so re-ingesting the same content, even with different
+ * whitespace, is detected as a duplicate.
  */
 export function prepareDocument(
   input: DocumentInput,
@@ -98,7 +102,15 @@ export function prepareDocument(
     // Checked before normalising so a huge payload is not processed at all.
     return err(invalid('text', `text must be at most ${String(MAX_DOCUMENT_CHARS)} characters`));
   }
-  const text = normalizeText(input.text);
+  const normalized = normalizeText(input.text);
+  // Testimonials come from customers, so their contact and identity numbers never reach
+  // storage, embeddings or a model. Other kinds are the brand's own material, whose phone
+  // number and LINE account must stay answerable.
+  const redaction = input.kind === 'testimonial' ? redactPersonalData(normalized) : undefined;
+  const text = redaction?.text ?? normalized;
+  const redactedItems = redaction
+    ? Object.values(redaction.counts).reduce((sum, count) => sum + count, 0)
+    : 0;
   if (text.length === 0) return err(invalid('text', 'text must not be blank'));
   if (text.length > MAX_DOCUMENT_CHARS) {
     return err(invalid('text', `text must be at most ${String(MAX_DOCUMENT_CHARS)} characters`));
@@ -110,5 +122,6 @@ export function prepareDocument(
     contentSha256: createHash('sha256').update(text, 'utf8').digest('hex'),
     charCount: text.length,
     chunks: chunkText(text, options),
+    redactedItems,
   });
 }

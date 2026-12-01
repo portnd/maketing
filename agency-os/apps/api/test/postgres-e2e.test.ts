@@ -4,7 +4,7 @@
  */
 import { appendAuditEvent } from '@agency-os/audit';
 import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
-import { uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
+import { ok, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
 import { createLogger } from '@agency-os/observability';
 import { withClient } from '@agency-os/testing';
 import { randomBytes } from 'node:crypto';
@@ -18,8 +18,11 @@ import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency
 import {
   createBrandBrainService,
   createKyselyBrandBrainUnitOfWork,
+  createProfileExtractionRunner,
   type BrandBrainService,
   type BrandDocumentId,
+  type BrandProfile,
+  type ProfileExtractionId,
 } from '@agency-os/brand-brain';
 import { createApprovalsAdapter } from '../src/adapters/approvals.js';
 import { createBrandBrainAdapter } from '../src/adapters/brand-brain.js';
@@ -440,6 +443,89 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       expect(actions.find((row) => row.action === 'brand_document.erased')?.actor_id).toBe(
         seeded.userId,
       );
+    });
+
+    it('runs an AI profile extraction from request to a draft a human approves', async () => {
+      const seeded = await seed('client_admin');
+      const base = `/v1/tenants/${seeded.tenantId}/brands`;
+      const created = await call(seeded.subject, 'POST', base, { name: 'Hush Sound Studio' });
+      const brandId = created.json<{ id: string }>().id;
+      await call(seeded.subject, 'POST', `${base}/${brandId}/documents`, {
+        kind: 'service_doc',
+        title: 'Private Session',
+        text: 'session ส่วนตัว 90 นาที ราคา 3,800 บาท',
+      });
+
+      const requested = await call(
+        seeded.subject,
+        'POST',
+        `${base}/${brandId}/profile-extractions`,
+      );
+      expect(requested.statusCode).toBe(202);
+      const extractionId = requested.json<{ id: string }>().id;
+      const repeated = await call(seeded.subject, 'POST', `${base}/${brandId}/profile-extractions`);
+      expect(repeated.statusCode).toBe(200);
+      expect(repeated.json<{ id: string }>().id).toBe(extractionId);
+
+      // What the worker does when it receives brand_profile.extraction_requested, with a
+      // scripted extractor in place of the model.
+      const profile: BrandProfile = {
+        identity: { name: 'Hush Sound Studio', positioning: 'Sound baths at home in Bangkok.' },
+        voice: {
+          traits: ['สงบ'],
+          formality: 'friendly',
+          preferredTerms: [],
+          avoidTerms: [],
+          languages: ['th'],
+        },
+        offers: [
+          {
+            name: 'Private Session',
+            audience: 'b2c',
+            description: '90 นาที',
+            price: { amountMinor: 380_000, currency: 'THB', unit: 'session' },
+          },
+        ],
+        audiences: [],
+        serviceAreas: ['กรุงเทพมหานคร'],
+        guardrails: { prohibitedClaims: ['รักษาโรค'], requiredDisclaimers: [] },
+      };
+      const runner = createProfileExtractionRunner({
+        uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),
+        extractor: {
+          extract: (request) => {
+            expect(request.documents[0]?.text).toBe('session ส่วนตัว 90 นาที ราคา 3,800 บาท');
+            return Promise.resolve(
+              ok({ profile, callId: 'call-1', model: 'claude-opus-5-5', costMicros: 1n }),
+            );
+          },
+        },
+        ids: uuidV7Generator,
+        clock: { now: () => NOW },
+      });
+      const outcome = await runner.run({
+        tenantId: seeded.tenantId,
+        extractionId: extractionId as ProfileExtractionId,
+      });
+      expect(outcome).toEqual(ok('succeeded'));
+
+      const status = await call(
+        seeded.subject,
+        'GET',
+        `${base}/${brandId}/profile-extractions/${extractionId}`,
+      );
+      expect(status.json()).toMatchObject({ status: 'succeeded', profileVersion: 1 });
+      const draft = await call(seeded.subject, 'GET', `${base}/${brandId}/profiles/1`);
+      expect(draft.json()).toMatchObject({
+        status: 'draft',
+        createdBy: { type: 'agent', id: 'brand_brain.profile_extract' },
+        profile,
+      });
+      const approved = await call(seeded.subject, 'POST', `${base}/${brandId}/profiles/1/approval`);
+      expect(approved.json()).toMatchObject({
+        status: 'approved',
+        approval: { by: seeded.userId },
+      });
     });
 
     it("never reaches another tenant's brand, even with its id", async () => {
