@@ -1,3 +1,4 @@
+import { parseServiceAccountKey } from '@agency-os/analytics';
 import {
   booleanFlag,
   logLevel,
@@ -32,6 +33,19 @@ export const workerConfigSchema = z
     VOYAGE_API_KEY: secretString.optional(),
     /** AI profile extraction (ADR 0025). Required in production. */
     ANTHROPIC_API_KEY: secretString.optional(),
+
+    /**
+     * The agency's Google service account key file (JSON), for Search Console and GA4 syncs
+     * (ADR 0028 §3). Without it, Google connections fail closed with CONFIG_INVALID.
+     */
+    GOOGLE_SERVICE_ACCOUNT_KEY: secretString
+      .refine(
+        (key) => parseServiceAccountKey(key.reveal()).ok,
+        'must be a service account key file (JSON)',
+      )
+      .optional(),
+    /** The hourly analytics sync schedule; turn off where no syncs should run (e.g. tests). */
+    ANALYTICS_SCHEDULE_ENABLED: booleanFlag.prefault('true'),
 
     OUTBOX_BATCH_SIZE: positiveInteger.prefault('50'),
     OUTBOX_IDLE_INTERVAL_MS: positiveInteger.prefault('1000'),

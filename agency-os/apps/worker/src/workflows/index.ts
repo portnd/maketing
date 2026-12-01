@@ -3,3 +3,4 @@
 export { approvalGate } from './approval-gate.js';
 export { brandDocumentEmbedding } from './embed-brand-document.js';
 export { brandProfileExtraction } from './extract-brand-profile.js';
+export { analyticsConnectionSync, analyticsDueConnectionsSync } from './analytics-sync.js';
