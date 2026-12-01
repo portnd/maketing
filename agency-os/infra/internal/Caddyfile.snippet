@@ -16,3 +16,11 @@ api.agency.how.co.th {
 	reverse_proxy agency-os-api:8080
 	header -Server
 }
+
+app.agency.how.co.th {
+	reverse_proxy agency-os-console:3000
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		-Server
+	}
+}

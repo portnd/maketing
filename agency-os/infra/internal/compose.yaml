@@ -1,7 +1,7 @@
 # Agency OS — stage 0 internal test deployment (ADR 0026 amendment).
 # Runs on a shared server next to other systems, so:
-#   - no service publishes a port to the internet; the shared Caddy reaches `api` and
-#     `keycloak` over the external `edge` network, and the Keycloak admin console listens on
+#   - no service publishes a port to the internet; the shared Caddy reaches `api`, `keycloak`
+#     and `console` over the external `edge` network, and the Keycloak admin console listens on
 #     127.0.0.1 only (reach it through an SSH tunnel);
 #   - services address each other only by `agency-os-*` aliases, never by bare service
 #     names: `api` and `keycloak` also sit on the shared `edge` network, where other
@@ -44,10 +44,18 @@ services:
     <<: *small
     image: valkey/valkey:8.1-alpine
     mem_limit: 128m
+    # The default user (API rate limits) needs the password; the console's own ACL user may only
+    # read and write `console:*` keys with GET/SET/DEL (ADR 0027 §3).
     command:
-      ['sh', '-c', 'exec valkey-server --save "" --appendonly no --requirepass "$$VALKEY_PASSWORD"']
+      - sh
+      - -c
+      - >-
+        exec valkey-server --save "" --appendonly no --requirepass "$$VALKEY_PASSWORD"
+        --user console on ">$$CONSOLE_VALKEY_PASSWORD" "~console:*" resetchannels
+        -@all +@connection +get +set +del +info
     environment:
       VALKEY_PASSWORD: ${VALKEY_PASSWORD:?}
+      CONSOLE_VALKEY_PASSWORD: ${CONSOLE_VALKEY_PASSWORD:?}
     networks:
       internal: { aliases: [agency-os-valkey] }
     healthcheck:
@@ -209,9 +217,30 @@ services:
       temporal: { condition: service_healthy }
     networks: [internal]
 
+  # Ops Console (ADR 0027): server-side sessions in Valkey, API calls over the internal network.
+  console:
+    <<: *small
+    image: agency-os-console:${AGENCY_OS_VERSION}
+    mem_limit: 384m
+    environment:
+      APP_URL: https://app.agency.how.co.th
+      # Public issuer: the console's server reaches it through the edge, like a browser does.
+      OIDC_ISSUER: https://login.agency.how.co.th/realms/agency-os
+      OIDC_CLIENT_ID: agency-os-console
+      OIDC_CLIENT_SECRET: ${CONSOLE_CLIENT_SECRET:?}
+      API_URL: http://agency-os-api:8080
+      VALKEY_URL: redis://console:${CONSOLE_VALKEY_PASSWORD}@agency-os-valkey:6379
+      LOGIN_STATE_KEY: ${CONSOLE_LOGIN_STATE_KEY:?}
+    depends_on:
+      api: { condition: service_started }
+      valkey: { condition: service_healthy }
+    networks:
+      internal: {}
+      edge: { aliases: [agency-os-console] }
+
 networks:
   internal: {}
-  # The shared Caddy's network on this server; only `api` and `keycloak` join it.
+  # The shared Caddy's network on this server; only `api`, `keycloak` and `console` join it.
   edge:
     external: true
     name: ${EDGE_NETWORK:-sentinel-staging_sentinel_net}

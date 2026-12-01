@@ -20,7 +20,9 @@ if ! kc get realms/agency-os >/dev/null 2>&1; then
 fi
 
 # Security baseline (ASVS-aligned): no self sign-up, brute-force lockout, strong passwords,
-# short tokens and sessions.
+# short tokens and sessions. An 8-character minimum is the founder's choice and is acceptable
+# only because TOTP is required for every account (NIST SP 800-63B: 8 minimum for a password
+# used with a second factor). If the OTP requirement is ever relaxed, raise it to 15.
 kc update realms/agency-os \
   -s registrationAllowed=false \
   -s resetPasswordAllowed=false \
@@ -32,7 +34,7 @@ kc update realms/agency-os \
   -s failureFactor=5 \
   -s maxFailureWaitSeconds=900 \
   -s waitIncrementSeconds=60 \
-  -s 'passwordPolicy=length(12) and notUsername and notEmail and passwordHistory(3)' \
+  -s 'passwordPolicy=length(8) and maxLength(128) and notUsername and notEmail and passwordHistory(3)' \
   -s accessTokenLifespan=300 \
   -s ssoSessionIdleTimeout=1800 \
   -s ssoSessionMaxLifespan=36000 \
@@ -45,26 +47,54 @@ kc update realms/agency-os \
 kc update authentication/required-actions/CONFIGURE_TOTP -r agency-os \
   -s enabled=true -s defaultAction=true >/dev/null
 
-# The web client: public, authorization code + PKCE only.
-if [ -z "$(kc get clients -r agency-os -q clientId=agency-os-web --fields id --format csv --noquotes)" ]; then
-  kc create clients -r agency-os \
-    -s clientId=agency-os-web \
-    -s publicClient=true \
-    -s standardFlowEnabled=true \
-    -s directAccessGrantsEnabled=false \
-    -s implicitFlowEnabled=false \
-    -s serviceAccountsEnabled=false \
-    -s 'redirectUris=["https://app.agency.how.co.th/*","http://localhost:3000/*"]' \
-    -s 'webOrigins=["https://app.agency.how.co.th","http://localhost:3000"]' \
-    -s 'attributes."pkce.code.challenge.method"=S256' \
-    -s 'attributes."post.logout.redirect.uris"=https://app.agency.how.co.th/*##http://localhost:3000/*' >/dev/null
-  echo "created client agency-os-web"
+# The public `agency-os-web` client was replaced by the console's confidential client (ADR 0027).
+OLD_ID=$(kc get clients -r agency-os -q clientId=agency-os-web --fields id --format csv --noquotes)
+if [ -n "$OLD_ID" ]; then
+  kc delete "clients/$OLD_ID" -r agency-os
+  echo "deleted client agency-os-web"
 fi
-WEB_ID=$(kc get clients -r agency-os -q clientId=agency-os-web --fields id --format csv --noquotes)
 
-# Tokens for the web client carry the API as audience (the API checks `aud`).
-if ! kc get "clients/$WEB_ID/protocol-mappers/models" -r agency-os --fields name --format csv --noquotes | grep -qx 'agency-os-api audience'; then
-  kc create "clients/$WEB_ID/protocol-mappers/models" -r agency-os \
+# The Ops Console: confidential client (secret from .env), authorization code + PKCE S256 only,
+# exact redirect URIs. The JSON goes in on stdin so the secret never appears in a process list.
+CONSOLE_CLIENT_SECRET=$(grep '^CONSOLE_CLIENT_SECRET=' .env | cut -d= -f2-)
+[ -n "$CONSOLE_CLIENT_SECRET" ] || { echo "CONSOLE_CLIENT_SECRET missing from .env (run ./generate-env.sh)" >&2; exit 1; }
+console_client() {
+  cat <<JSON
+{
+  "clientId": "agency-os-console",
+  "name": "Agency OS Ops Console",
+  "enabled": true,
+  "publicClient": false,
+  "clientAuthenticatorType": "client-secret",
+  "secret": "$CONSOLE_CLIENT_SECRET",
+  "standardFlowEnabled": true,
+  "directAccessGrantsEnabled": false,
+  "implicitFlowEnabled": false,
+  "serviceAccountsEnabled": false,
+  "frontchannelLogout": true,
+  "redirectUris": ["https://app.agency.how.co.th/auth/callback"],
+  "webOrigins": ["https://app.agency.how.co.th"],
+  "attributes": {
+    "pkce.code.challenge.method": "S256",
+    "post.logout.redirect.uris": "https://app.agency.how.co.th/auth/signed-out"
+  }
+}
+JSON
+}
+CONSOLE_ID=$(kc get clients -r agency-os -q clientId=agency-os-console --fields id --format csv --noquotes)
+if [ -z "$CONSOLE_ID" ]; then
+  console_client | kc create clients -r agency-os -f - >/dev/null
+  CONSOLE_ID=$(kc get clients -r agency-os -q clientId=agency-os-console --fields id --format csv --noquotes)
+  echo "created client agency-os-console"
+else
+  # Re-apply the settings (and the secret from .env) on every run.
+  console_client | kc update "clients/$CONSOLE_ID" -r agency-os -f - >/dev/null
+fi
+unset CONSOLE_CLIENT_SECRET
+
+# Access tokens for the console carry the API as audience (the API checks `aud`).
+if ! kc get "clients/$CONSOLE_ID/protocol-mappers/models" -r agency-os --fields name --format csv --noquotes | grep -qx 'agency-os-api audience'; then
+  kc create "clients/$CONSOLE_ID/protocol-mappers/models" -r agency-os \
     -s 'name=agency-os-api audience' \
     -s protocol=openid-connect \
     -s protocolMapper=oidc-audience-mapper \

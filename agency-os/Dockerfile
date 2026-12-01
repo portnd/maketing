@@ -2,6 +2,8 @@
 #
 # Agency OS images, built from one stage so they always share a commit and a lockfile.
 #   --target worker   Temporal worker + outbox relay
+#   --target console  Ops Console (Next.js standalone server, ADR 0027)
+#   --target dev      Local development only (compose profile `app`): Node + pnpm, source mounted
 #   --target api      HTTP API (default target). Also runs the migrator:
 #                     ["node_modules/@agency-os/db/dist/cli/migrate-main.js"]
 #
@@ -42,6 +44,21 @@ RUN find /out/worker/node_modules/.pnpm -path '*/@temporalio/core-bridge' -type 
              "$bridge/releases/x86_64-pc-windows-msvc"; \
     done
 
+# Local development only: the source is bind-mounted and dependencies live in volumes
+# (compose.yaml, profile `app`). Never deployed.
+FROM ${BUILD_IMAGE} AS dev
+ENV PNPM_HOME=/pnpm \
+    npm_config_store_dir=/pnpm/store \
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    NEXT_TELEMETRY_DISABLED=1
+RUN corepack enable pnpm
+WORKDIR /repo
+
+# The console builds in its own stage, so the API and worker images do not wait for it.
+FROM build AS console-build
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN pnpm turbo run build --filter=@agency-os/console...
+
 FROM ${RUNTIME_IMAGE} AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
@@ -53,6 +70,15 @@ FROM runtime AS worker
 COPY --from=build --chown=65532:65532 /out/worker ./
 # Loads the pre-built workflow bundle (dist/workflow-bundle.js). No inbound ports.
 CMD ["--import", "@opentelemetry/instrumentation/hook.mjs", "dist/main.js"]
+
+FROM runtime AS console
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000
+# The standalone build carries only the files the server traced, plus the client assets.
+COPY --from=console-build --chown=65532:65532 /repo/apps/console/.next/standalone ./
+EXPOSE 3000
+CMD ["apps/console/server.js"]
 
 FROM runtime AS api
 COPY --from=build --chown=65532:65532 /out/api ./
