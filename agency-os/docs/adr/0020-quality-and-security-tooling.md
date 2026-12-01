@@ -112,3 +112,23 @@ LLM SDK imports outside `platform/agent-runtime`).
 - Community-rule false positives in tests (fixture IDs, fake secrets whose redaction is under
   test) are suppressed line by line with `nosemgrep: <rule-id> -- <reason>`, never by excluding a
   rule or path globally.
+
+## Amendment — 2026-12-01: exceptions to the release wait for security fixes
+
+A critical advisory can land while its only fix is younger than the 3-day wait. That happened
+with GHSA-ghv9-86vm-4v8m (`cross-spawn` < 7.1.0, command injection on Windows through batch
+files): OSV-Scanner failed CI, and every fixed version had been published less than 3 days earlier.
+
+- A security fix may skip the wait through `minimumReleaseAgeExclude`, **pinned to the exact
+  version** (`name@x.y.z`), never a bare package name, so a later release of the same package still
+  waits.
+- Before adding an entry we diff the new version against the one it replaces. We look for new or
+  changed runtime dependencies, install or lifecycle scripts, and new network, file system, `eval`
+  or child-process use outside the fix. We also check that the lockfile integrity hash matches the
+  tarball we reviewed. `trustPolicy: no-downgrade` still applies.
+- Each entry carries the advisory, the publish date, the date it leaves the wait, and the review
+  date. Remove it once the version is past the wait.
+- First use: `cross-spawn@7.1.2`, forced through `overrides` for ESLint and Stryker's execa,
+  both dev only. The change is limited to Windows batch-file escaping and keeps the same three
+  runtime dependencies. 7.1.2 was chosen over 7.1.0 because it adds further hardening of the same
+  code path. Its `prepare` script does not run for registry installs.
