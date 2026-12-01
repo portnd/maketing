@@ -21,6 +21,11 @@ defaults:
   run:
     working-directory: agency-os
 
+env:
+  # Trivy's database: fall back to GitHub's registry when Google's mirror fails or throttles.
+  TRIVY_DB_REPOSITORY: mirror.gcr.io/aquasec/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2
+  TRIVY_JAVA_DB_REPOSITORY: mirror.gcr.io/aquasec/trivy-java-db:1,ghcr.io/aquasecurity/trivy-java-db:1
+
 jobs:
   quality:
     name: Lint, types, tests, build
@@ -103,6 +108,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Stage 0 compose renders and the deploy health check can reach its hosts
+        run: infra/internal/verify-compose.sh
       - name: Dockerfile lint (hadolint)
         run: docker run --rm -i hadolint/hadolint@sha256:9a3944b7fddcb947d1ffd90829ac1a6e5c30479223358f249d8b96c7d0019e27 < Dockerfile
       - name: Build API image

@@ -92,6 +92,9 @@ async function startWorker(taskQueue: string, activities: object) {
     namespace: NAMESPACE,
     taskQueue,
     workflowBundle: await testWorkflowBundle(),
+    // A stopping worker must not wait out a server long poll (up to a minute on CI).
+    shutdownGraceTime: '1s',
+    shutdownForceTime: '5s',
     activities,
   });
   const running = worker.run();
