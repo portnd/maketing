@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { REPORT_PERIODS, parseReportPeriod } from '../../../../../../server/reports/period';
+import { REPORT_PERIODS, parseReportPeriod } from '../../../../../../server/seo/period';
 import { load, requireApi } from '../../../../../../server/request';
 import { buttonClass, Card, EmptyState } from '../../../../../../ui/components';
 import { PageTwoTable } from '../../../../../../ui/page-two-table';

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ApiProblem } from '../../../../../../../server/api/problem';
-import { pageTwoCsv, pageTwoFileName } from '../../../../../../../server/reports/page-two-csv';
-import { parseReportPeriod } from '../../../../../../../server/reports/period';
+import { pageTwoCsv, pageTwoFileName } from '../../../../../../../server/seo/page-two-csv';
+import { parseReportPeriod } from '../../../../../../../server/seo/period';
 import { requireApi, runtime } from '../../../../../../../server/request';
 
 export const dynamic = 'force-dynamic';
