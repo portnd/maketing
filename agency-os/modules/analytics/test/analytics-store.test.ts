@@ -123,6 +123,7 @@ describe('analytics store (PostgreSQL)', () => {
       status: 'active',
       historyStart: '2026-11-01',
       syncedThrough: null,
+      hasData: false,
     });
   });
 
@@ -188,6 +189,76 @@ describe('analytics store (PostgreSQL)', () => {
       facts: [],
     });
     expect(await store.loadConnection(ref)).toMatchObject({ syncedThrough: '2026-11-07' });
+  });
+
+  it('marks a connection as having data at its first window with rows, and keeps it so', async () => {
+    const ref = await newConnection();
+    await store.commitSearchConsoleWindow(ref, {
+      ...outcome('2026-11-01', '2026-11-07'),
+      facts: [],
+    });
+    expect(await store.loadConnection(ref)).toMatchObject({ hasData: false });
+
+    await store.commitSearchConsoleWindow(ref, {
+      ...outcome('2026-11-08', '2026-11-14'),
+      facts: [fact('2026-11-09', 'https://example.com/a')],
+    });
+    const seenAt = async () =>
+      (
+        await withClient(adminUrl, (client) =>
+          client.query<{ seen: string | null }>(
+            'SELECT data_seen_at::text AS seen FROM analytics.connections WHERE id = $1',
+            [ref.connectionId],
+          ),
+        )
+      ).rows[0]?.seen;
+    const first = await seenAt();
+    expect(first).not.toBeNull();
+    expect(await store.loadConnection(ref)).toMatchObject({ hasData: true });
+
+    // Later windows, empty or not, never move the first-data time.
+    await store.commitSearchConsoleWindow(ref, {
+      ...outcome('2026-11-15', '2026-11-21'),
+      facts: [],
+    });
+    await store.commitSearchConsoleWindow(ref, {
+      ...outcome('2026-11-22', '2026-11-28'),
+      facts: [fact('2026-11-23', 'https://example.com/b')],
+    });
+    expect(await seenAt()).toBe(first);
+    expect(await store.loadConnection(ref)).toMatchObject({ hasData: true });
+  });
+
+  it('restarts the backfill of a connection that has only had empty windows', async () => {
+    const ref = await newConnection();
+    await store.commitSearchConsoleWindow(ref, {
+      ...outcome('2026-11-01', '2026-11-07'),
+      facts: [],
+    });
+    expect(await store.restartBackfill(ref)).toBe(true);
+    expect(await store.loadConnection(ref)).toMatchObject({ syncedThrough: null, hasData: false });
+    // Nothing left to restart.
+    expect(await store.restartBackfill(ref)).toBe(false);
+  });
+
+  it('never restarts a connection that has data, or one in another tenant', async () => {
+    const ref = await newConnection();
+    await store.commitSearchConsoleWindow(ref, {
+      ...outcome('2026-11-01', '2026-11-07'),
+      facts: [fact('2026-11-02', 'https://example.com/a')],
+    });
+    expect(await store.restartBackfill(ref)).toBe(false);
+    expect(await store.loadConnection(ref)).toMatchObject({ syncedThrough: '2026-11-07' });
+
+    const empty = await newConnection();
+    await store.commitSearchConsoleWindow(empty, {
+      ...outcome('2026-11-01', '2026-11-07'),
+      facts: [],
+    });
+    expect(
+      await store.restartBackfill({ tenantId: ref.tenantId, connectionId: empty.connectionId }),
+    ).toBe(false);
+    expect(await store.loadConnection(empty)).toMatchObject({ syncedThrough: '2026-11-07' });
   });
 
   it('stores a large window in batches', async () => {

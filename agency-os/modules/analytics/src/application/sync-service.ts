@@ -68,6 +68,8 @@ interface ProviderSync {
     window: DateWindow,
     outcome: Omit<WindowOutcome, 'finishedAt'>,
   ): Promise<Result<number, AppError>>;
+  /** Whether the provider has any row in the window: one request for a single row. */
+  hasRows(connection: Connection, window: DateWindow): Promise<Result<boolean, AppError>>;
 }
 
 const notConfigured = (): AppError =>
@@ -160,6 +162,16 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
         );
         return ok(facts.value.length);
       },
+      async hasRows(connection, window) {
+        if (deps.searchConsole === undefined) return err(notConfigured());
+        const rows = await deps.searchConsole.query({
+          property: connection.externalAccount,
+          window,
+          startRow: 0,
+          rowLimit: 1,
+        });
+        return rows.ok ? ok(rows.value.length > 0) : rows;
+      },
     },
     ga4: {
       policy: GA4_POLICY,
@@ -173,6 +185,20 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
         );
         return ok(facts.value.length);
       },
+      async hasRows(connection, window) {
+        if (deps.ga4 === undefined) return err(notConfigured());
+        const body = await deps.ga4.runReport({
+          property: connection.externalAccount,
+          window,
+          offset: 0,
+          limit: 1,
+        });
+        if (!body.ok) return body;
+        const parsed = parseGa4Report(body.value);
+        return parsed.ok
+          ? ok(parsed.page.facts.length > 0)
+          : err(contractBreak('GA4', parsed.reason));
+      },
     },
   };
 
@@ -183,6 +209,28 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       : ok(provider);
   }
 
+  /**
+   * A connection that has synced days but never received a row: does the provider have rows for
+   * those days now? Then the history was filled in after we synced it (a newly verified Search
+   * Console property is empty for about a day), and the backfill starts again from the history
+   * start. One single-row request per run, and only until the first row arrives.
+   *
+   * A failed check changes nothing: the windows themselves report any real problem.
+   */
+  async function historyFilledIn(connection: Connection, provider: ProviderSync): Promise<boolean> {
+    if (connection.hasData || connection.syncedThrough === null) return false;
+    if (connection.syncedThrough < connection.historyStart) return false;
+    const found = await provider.hasRows(connection, {
+      start: connection.historyStart,
+      end: connection.syncedThrough,
+    });
+    if (!found.ok || !found.value) return false;
+    return deps.store.restartBackfill({
+      tenantId: connection.tenantId,
+      connectionId: connection.id,
+    });
+  }
+
   return {
     async planSync(ref) {
       const connection = await deps.store.loadConnection(ref);
@@ -190,12 +238,15 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       if (!isSyncable(connection)) return ok([]);
       const provider = providerFor(connection);
       if (!provider.ok) return provider;
+      const syncedThrough = (await historyFilledIn(connection, provider.value))
+        ? null
+        : connection.syncedThrough;
       return ok(
         planWindows({
           policy: provider.value.policy,
           now: deps.clock.now(),
           historyStart: connection.historyStart,
-          syncedThrough: connection.syncedThrough,
+          syncedThrough,
           maxWindows: deps.maxWindowsPerRun,
         }),
       );

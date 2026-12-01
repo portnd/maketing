@@ -32,6 +32,10 @@ export interface AnalyticsConnections {
   brand_id: string;
   created_at: Generated<Timestamp>;
   credential_id: string | null;
+  /**
+   * When a sync first wrote rows for this connection; NULL while every window so far was empty.
+   */
+  data_seen_at: Timestamp | null;
   external_account: string;
   history_start: Timestamp;
   id: string;

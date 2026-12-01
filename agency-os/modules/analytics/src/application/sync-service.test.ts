@@ -31,6 +31,7 @@ const connection = (overrides: Partial<Connection> = {}): Connection => ({
   status: 'active',
   historyStart: '2026-11-01' as LocalDate,
   syncedThrough: null,
+  hasData: false,
   ...overrides,
 });
 
@@ -68,6 +69,15 @@ class MemoryStore implements AnalyticsStore {
   ) {
     this.failures.push(outcome);
     return Promise.resolve();
+  }
+  restarts = 0;
+  restartBackfill() {
+    this.restarts += 1;
+    if (this.current?.syncedThrough === null || this.current?.hasData !== false) {
+      return Promise.resolve(false);
+    }
+    this.current = { ...this.current, syncedThrough: null };
+    return Promise.resolve(true);
   }
   listDueConnections(input: { syncedBefore: Date; limit: number }) {
     this.dueQueries.push(input);
@@ -151,6 +161,81 @@ describe('sync service', () => {
         ok: false,
         error: { code: 'CONFIG_INVALID' },
       });
+    });
+  });
+
+  describe('planSync for a connection whose history was empty (provider filled it in later)', () => {
+    // Synced through 2026-11-14 with no row at all, as for a newly verified property.
+    const emptySoFar = (overrides: Partial<Connection> = {}) =>
+      connection({ syncedThrough: '2026-11-14' as LocalDate, ...overrides });
+
+    it('starts the backfill again when the synced days now have rows', async () => {
+      store.current = emptySoFar();
+      const source = new ScriptedSource([ok([gscRow('2026-11-03', 'https://example.com/')])]);
+      const plan = await service(source).planSync(REF);
+      expect(source.requests).toEqual([
+        {
+          property: 'sc-domain:example.com',
+          window: { start: '2026-11-01', end: '2026-11-14' },
+          startRow: 0,
+          rowLimit: 1,
+        },
+      ]);
+      expect(store.restarts).toBe(1);
+      expect(plan.ok && plan.value[0]).toEqual({ start: '2026-11-01', end: '2026-11-07' });
+    });
+
+    it('carries on from where it was while the synced days are still empty', async () => {
+      store.current = emptySoFar();
+      const source = new ScriptedSource([ok([])]);
+      const plan = await service(source).planSync(REF);
+      expect(source.requests).toHaveLength(1);
+      expect(store.restarts).toBe(0);
+      // syncedThrough 2026-11-14 minus the 4 re-pull days.
+      expect(plan.ok && plan.value[0]).toEqual({ start: '2026-11-11', end: '2026-11-17' });
+    });
+
+    it('does not check once the connection has data', async () => {
+      store.current = emptySoFar({ hasData: true });
+      const source = new ScriptedSource([]);
+      const plan = await service(source).planSync(REF);
+      expect(source.requests).toEqual([]);
+      expect(plan.ok && plan.value[0]).toEqual({ start: '2026-11-11', end: '2026-11-17' });
+    });
+
+    it('does not check before the first sync (the backfill covers everything anyway)', async () => {
+      const source = new ScriptedSource([]);
+      await service(source).planSync(REF);
+      expect(source.requests).toEqual([]);
+    });
+
+    it('does not check a connection synced through the day before its history starts', async () => {
+      store.current = emptySoFar({ syncedThrough: '2026-10-31' as LocalDate });
+      const source = new ScriptedSource([]);
+      await service(source).planSync(REF);
+      expect(source.requests).toEqual([]);
+    });
+
+    it('plans as usual when the check fails: the windows report any real problem', async () => {
+      store.current = emptySoFar();
+      const source = new ScriptedSource([err(new AppError('FORBIDDEN', 'no access'))]);
+      const plan = await service(source).planSync(REF);
+      expect(store.restarts).toBe(0);
+      expect(plan.ok && plan.value[0]).toEqual({ start: '2026-11-11', end: '2026-11-17' });
+    });
+
+    it('plans as usual without the Google service account', async () => {
+      store.current = emptySoFar();
+      const plan = await service(undefined).planSync(REF);
+      expect(plan.ok && plan.value[0]).toEqual({ start: '2026-11-11', end: '2026-11-17' });
+    });
+
+    it('keeps the plan when the store declines to restart (data arrived meanwhile)', async () => {
+      store.current = emptySoFar();
+      store.restartBackfill = () => Promise.resolve(false);
+      const source = new ScriptedSource([ok([gscRow('2026-11-03', 'https://example.com/')])]);
+      const plan = await service(source).planSync(REF);
+      expect(plan.ok && plan.value[0]).toEqual({ start: '2026-11-11', end: '2026-11-17' });
     });
   });
 
@@ -364,6 +449,54 @@ describe('sync service', () => {
         error: { message: expect.stringContaining('More than 40 pages') as string },
       });
     }, 120_000);
+
+    describe('planSync when the history was empty', () => {
+      beforeEach(() => {
+        store.current = connection({
+          provider: 'ga4',
+          externalAccount: 'properties/42',
+          syncedThrough: '2026-11-14' as LocalDate,
+        });
+      });
+
+      it('asks GA4 for one row over the synced days and restarts when there is one', async () => {
+        const ga4 = new ScriptedGa4([ok(report(1, 40))]);
+        await service(undefined, ga4).planSync(REF);
+        expect(ga4.requests).toEqual([
+          {
+            property: 'properties/42',
+            window: { start: '2026-11-01', end: '2026-11-14' },
+            offset: 0,
+            limit: 1,
+          },
+        ]);
+        expect(store.restarts).toBe(1);
+      });
+
+      it('carries on while GA4 still has nothing', async () => {
+        await service(undefined, new ScriptedGa4([ok(report(0, 0))])).planSync(REF);
+        expect(store.restarts).toBe(0);
+      });
+
+      it('ignores a report outside the contract and plans as usual', async () => {
+        const plan = await service(undefined, new ScriptedGa4([ok({ rows: 'nope' })])).planSync(
+          REF,
+        );
+        expect(store.restarts).toBe(0);
+        expect(plan.ok).toBe(true);
+      });
+
+      it('ignores a failed request and plans as usual', async () => {
+        const ga4 = new ScriptedGa4([err(new AppError('RATE_LIMITED', 'slow down'))]);
+        expect((await service(undefined, ga4).planSync(REF)).ok).toBe(true);
+        expect(store.restarts).toBe(0);
+      });
+
+      it('plans as usual without the Google service account', async () => {
+        expect((await service(undefined, undefined).planSync(REF)).ok).toBe(true);
+        expect(store.restarts).toBe(0);
+      });
+    });
   });
 
   it('lists connections not synced within the interval', async () => {
