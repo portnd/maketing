@@ -19,6 +19,7 @@ export default async function BrandLayout({
     { href: `${base}/search`, label: 'ค้นหา' },
     { href: `${base}/profiles`, label: 'โปรไฟล์แบรนด์' },
     { href: `${base}/data`, label: 'ข้อมูลการตลาด' },
+    { href: `${base}/seo`, label: 'โอกาส SEO' },
   ];
   return (
     <>
@@ -29,12 +30,15 @@ export default async function BrandLayout({
         <span className="text-slate-400"> / </span>
       </p>
       <h1 className="mb-4 text-2xl font-semibold">{brand.name}</h1>
-      <nav aria-label="ส่วนของแบรนด์" className="mb-6 flex gap-1 border-b border-slate-200">
+      <nav
+        aria-label="ส่วนของแบรนด์"
+        className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200"
+      >
         {tabs.map((tab) => (
           <Link
             key={tab.href}
             href={tab.href}
-            className="-mb-px border-b-2 border-transparent px-4 py-2 text-sm text-slate-600 hover:border-slate-300 hover:text-slate-900"
+            className="-mb-px shrink-0 border-b-2 border-transparent px-4 py-2 text-sm whitespace-nowrap text-slate-600 hover:border-slate-300 hover:text-slate-900"
           >
             {tab.label}
           </Link>

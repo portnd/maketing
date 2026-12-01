@@ -88,8 +88,14 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # GHCR sometimes rejects a blob mid-push ("unknown blob"); a push is idempotent, so retry.
           for target in api worker console; do
-            docker push "$REGISTRY/agency-os-$target:$SHA"
+            for attempt in 1 2 3; do
+              if docker push "$REGISTRY/agency-os-$target:$SHA"; then break; fi
+              if [ "$attempt" -eq 3 ]; then exit 1; fi
+              echo "::warning::push of agency-os-$target failed (attempt $attempt), retrying"
+              sleep $((attempt * 15))
+            done
           done
           docker logout ghcr.io
 

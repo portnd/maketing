@@ -41,6 +41,7 @@ const app = await buildApp({
     listConnections: unused,
     addConnection: unused,
     setConnectionStatus: unused,
+    pageTwoKeywords: unused,
   },
   readiness: { isReady: () => Promise.resolve(true) },
   rateLimit: { max: 1, timeWindowMs: 1 },

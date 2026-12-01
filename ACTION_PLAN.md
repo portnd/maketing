@@ -868,7 +868,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 2. Schema `analytics` + connector แรก 3 ตัว: Meta Ads insights, GA4, Search Console (Temporal schedule, incremental, idempotent, backfill, เคารพ rate limit)
 3. Credential store: Secrets Manager แยกตาม tenant, แยก token อ่าน/เขียน, rotation และ runbook เพิกถอน (local dev ใช้ fake)
 4. ทางอ่านของ agent: view + role อ่านอย่างเดียว + timeout + จำกัดแถว และ golden eval สำหรับคำถามข้ามแพลตฟอร์ม (ตัวเลขต้องตรงกับ SQL อ้างอิง)
-5. Quick win SEO: รายงาน keyword หน้า 2 จาก Search Console
+5. ✅ (2026-12-02) Quick win SEO: รายงาน keyword หน้า 2 จาก Search Console — แท็บ "โอกาส SEO" ใน Console (ช่วง 28/56/90 วัน, ประมาณคลิกที่อาจได้เพิ่มถ้าขึ้นอันดับ 5, ดาวน์โหลด CSV) และ API `GET …/reports/seo-page-two`
 6. MCP connector ระยะที่ 1 (ข้อ 8.11): `apps/mcp` + OAuth (ผ่าน Keycloak) + เครื่องมืออ่านอย่างเดียว + เทสต์สิทธิ์ + eval (ADR แยก) เริ่มได้เมื่อข้อ 2, 4 และ spike ของ Keycloak ในข้อ 9 ผ่าน
 7. Feedback Loop วงจรแรก (ข้อ 8.12): บันทึกคำถามที่ agent ตอบไม่ได้, จัดกลุ่มรายสัปดาห์ และร่างเอกสารที่ขาดให้คนอนุมัติ
 8. Onboarding ระยะที่ 1 (ข้อ 8.13): ทะเบียนข้อมูลที่ต้องใช้, Data Readiness checklist และนำเข้าเว็บไซต์ของแบรนด์เป็นเอกสาร Brand Brain ใช้ onboard ลูกค้า #1

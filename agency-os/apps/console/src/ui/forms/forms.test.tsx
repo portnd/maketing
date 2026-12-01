@@ -40,7 +40,10 @@ describe('CreateBrandForm', () => {
     await user.click(screen.getByRole('button', { name: 'สร้างแบรนด์' }));
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'สร้างแล้ว');
     expect(seen).toEqual([{ name: 'Sound' }]);
-    expect(screen.getByLabelText<HTMLInputElement>('ชื่อแบรนด์').value).toBe('');
+    // The form clears in an effect after the success render; wait for it, as a user would.
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>('ชื่อแบรนด์').value).toBe('');
+    });
   });
 
   it('marks the field invalid with its message', async () => {
@@ -81,7 +84,10 @@ describe('AddDocumentForm', () => {
     await user.type(screen.getByLabelText('เนื้อหา'), 'x');
     await user.click(screen.getByRole('button', { name: 'เพิ่มเอกสาร' }));
     await screen.findByRole('status');
-    expect(screen.getByLabelText<HTMLInputElement>('ชื่อเอกสาร').value).toBe('');
+    // The form clears in an effect after the success render; wait for it, as a user would.
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>('ชื่อเอกสาร').value).toBe('');
+    });
   });
 
   it('shows a message under each invalid field', async () => {
@@ -117,7 +123,10 @@ describe('AddConnectionForm', () => {
     await user.click(screen.getByRole('button', { name: 'เชื่อม Search Console' }));
     await screen.findByRole('status');
     expect(seen).toEqual([{ property: 'sc-domain:example.com' }]);
-    expect(screen.getByLabelText<HTMLInputElement>('Property ของ Search Console').value).toBe('');
+    // The form clears in an effect after the success render; wait for it, as a user would.
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>('Property ของ Search Console').value).toBe('');
+    });
   });
 
   it('marks an invalid property', async () => {

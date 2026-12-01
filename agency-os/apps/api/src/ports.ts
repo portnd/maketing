@@ -229,6 +229,24 @@ export interface ConnectionViewDto {
   readonly createdAt: string;
 }
 
+/** One page-two search term in the SEO report (Sprint 7 item 5). */
+export interface PageTwoKeywordDto {
+  readonly query: string;
+  readonly page: string;
+  readonly clicks: number;
+  readonly impressions: number;
+  readonly ctr: number;
+  readonly position: number;
+  readonly potentialClicks: number;
+}
+
+export interface PageTwoReportDto {
+  /** Absent when the brand has no synced Search Console data yet. */
+  readonly window?: { readonly start: string; readonly end: string };
+  readonly targetPosition: number;
+  readonly items: readonly PageTwoKeywordDto[];
+}
+
 export interface AnalyticsPort {
   listConnections(
     scope: TenantAccessScope,
@@ -245,4 +263,9 @@ export interface AnalyticsPort {
     connectionId: string,
     status: 'active' | 'paused',
   ): Promise<Result<ConnectionViewDto, AppError>>;
+  pageTwoKeywords(
+    scope: TenantAccessScope,
+    brandId: string,
+    options: { readonly days: number; readonly minImpressions: number; readonly limit: number },
+  ): Promise<Result<PageTwoReportDto, AppError>>;
 }
