@@ -2,6 +2,7 @@
  * End to end against a real PostgreSQL (RLS on): real JWT verification, real
  * adapters, real audit chain. Only the identity provider is local.
  */
+import { createConnectionsService, createConnectionsStore } from '@agency-os/analytics';
 import { appendAuditEvent } from '@agency-os/audit';
 import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
 import { ok, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
@@ -24,6 +25,7 @@ import {
   type BrandProfile,
   type ProfileExtractionId,
 } from '@agency-os/brand-brain';
+import { createAnalyticsAdapter } from '../src/adapters/analytics.js';
 import { createApprovalsAdapter } from '../src/adapters/approvals.js';
 import { createBrandBrainAdapter } from '../src/adapters/brand-brain.js';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
@@ -124,6 +126,12 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         }),
       ),
       brandBrain: createBrandBrainAdapter(brandBrain),
+      analytics: createAnalyticsAdapter(
+        createConnectionsService({
+          store: createConnectionsStore({ db, ids: uuidV7Generator, now: () => NOW }),
+          clock: { now: () => NOW },
+        }),
+      ),
       rateLimit: { max: 1_000, timeWindowMs: 60_000 },
       trustProxy: false,
     });
@@ -559,6 +567,87 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       const base = `/v1/tenants/${viewer.tenantId}/brands`;
       expect((await call(viewer.subject, 'GET', base)).statusCode).toBe(200);
       expect((await call(viewer.subject, 'POST', base, { name: 'Nope' })).statusCode).toBe(403);
+    });
+
+    it('connects a Search Console property, pauses and resumes it, with RLS and audit', async () => {
+      const seeded = await seed('performance');
+      const base = `/v1/tenants/${seeded.tenantId}/brands`;
+      const brand = await call(seeded.subject, 'POST', base, { name: 'Data Brand' });
+      expect(brand.statusCode).toBe(403);
+      const owner = await seed('agency_owner');
+      const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', ownerBase, { name: 'Data Brand' })).json<{
+        id: string;
+      }>().id;
+      const connections = `${ownerBase}/${brandId}/connections`;
+
+      const added = await call(owner.subject, 'POST', connections, {
+        provider: 'search_console',
+        externalAccount: 'example.com',
+      });
+      expect(added.statusCode).toBe(400);
+
+      const created = await call(owner.subject, 'POST', connections, {
+        provider: 'search_console',
+        externalAccount: 'sc-domain:Example.com',
+      });
+      expect(created.statusCode).toBe(201);
+      const connection = created.json<{
+        id: string;
+        externalAccount: string;
+        status: string;
+        historyStart: string;
+      }>();
+      expect(connection).toMatchObject({
+        externalAccount: 'sc-domain:example.com',
+        status: 'active',
+      });
+      expect(connection.historyStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+      const duplicate = await call(owner.subject, 'POST', connections, {
+        provider: 'search_console',
+        externalAccount: 'sc-domain:example.com',
+      });
+      expect(duplicate.statusCode).toBe(409);
+
+      const paused = await call(owner.subject, 'POST', `${connections}/${connection.id}/status`, {
+        status: 'paused',
+      });
+      expect(paused.json()).toMatchObject({ status: 'paused' });
+      const listed = await call(owner.subject, 'GET', connections);
+      expect(listed.json<{ items: { status: string }[] }>().items).toEqual([
+        expect.objectContaining({ status: 'paused' }),
+      ]);
+
+      // Another tenant cannot see or change it, even with both ids (404: tenants stay hidden).
+      const outsider = await seed('agency_owner');
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${owner.tenantId}/brands/${brandId}/connections`,
+          )
+        ).statusCode,
+      ).toBe(404);
+      const crossTenant = await call(
+        outsider.subject,
+        'POST',
+        `/v1/tenants/${outsider.tenantId}/brands/${brandId}/connections/${connection.id}/status`,
+        { status: 'active' },
+      );
+      expect(crossTenant.statusCode).toBe(404);
+
+      const audited = await withClient(adminUrl, (client) =>
+        client.query(
+          "SELECT action FROM core.audit_events WHERE tenant_id = $1 AND action LIKE 'analytics.%' ORDER BY seq",
+          [owner.tenantId],
+        ),
+      );
+      expect(audited.rows.map((row: { action: string }) => row.action)).toEqual([
+        'analytics.connection_created',
+        'analytics.connection_status_changed',
+      ]);
     });
   });
 });

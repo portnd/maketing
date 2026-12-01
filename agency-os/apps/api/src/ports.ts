@@ -214,3 +214,35 @@ export interface BrandBrainPort {
     extractionId: string,
   ): Promise<Result<ProfileExtractionView, AppError>>;
 }
+
+/** A data connection as the API shows it (ADR 0028). No credentials, no provider data. */
+export interface ConnectionViewDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly provider: 'search_console' | 'ga4' | 'meta_ads';
+  readonly externalAccount: string;
+  readonly status: 'active' | 'paused' | 'needs_attention' | 'revoked';
+  readonly historyStart: string;
+  readonly syncedThrough?: string;
+  readonly lastSyncedAt?: string;
+  readonly lastError?: string;
+  readonly createdAt: string;
+}
+
+export interface AnalyticsPort {
+  listConnections(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<readonly ConnectionViewDto[], AppError>>;
+  addConnection(
+    scope: TenantAccessScope,
+    brandId: string,
+    connection: { readonly provider: 'search_console' | 'ga4'; readonly externalAccount: string },
+  ): Promise<Result<ConnectionViewDto, AppError>>;
+  setConnectionStatus(
+    scope: TenantAccessScope,
+    brandId: string,
+    connectionId: string,
+    status: 'active' | 'paused',
+  ): Promise<Result<ConnectionViewDto, AppError>>;
+}

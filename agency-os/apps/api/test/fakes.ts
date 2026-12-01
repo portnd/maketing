@@ -9,7 +9,9 @@ import type {
   ApprovalsPort,
   ApprovalView,
   AuditChainStatus,
+  AnalyticsPort,
   BrandBrainPort,
+  ConnectionViewDto,
   BrandDocumentView,
   BrandView,
   ProfileExtractionView,
@@ -233,8 +235,53 @@ export function defaultWorld(): FakeWorld {
   };
 }
 
+interface AnalyticsCall {
+  method: keyof AnalyticsPort;
+  args: unknown[];
+}
+
+export const CONNECTION_1 = '01938f3e-0000-7000-8000-0000000000c1';
+
+export function connectionDto(overrides: Partial<ConnectionViewDto> = {}): ConnectionViewDto {
+  return {
+    id: CONNECTION_1,
+    brandId: BRAND_1,
+    provider: 'search_console',
+    externalAccount: 'sc-domain:example.com',
+    status: 'active',
+    historyStart: '2025-08-08',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A scripted analytics port that records its calls; `next` fails the next call once. */
+export function fakeAnalytics(): AnalyticsPort & {
+  calls: AnalyticsCall[];
+  next: { ok: false; error: AppError } | undefined;
+} {
+  const port = {
+    calls: [] as AnalyticsCall[],
+    next: undefined as { ok: false; error: AppError } | undefined,
+  };
+  const answer = <T>(method: keyof AnalyticsPort, args: unknown[], value: T) => {
+    port.calls.push({ method, args });
+    const failure = port.next;
+    port.next = undefined;
+    return Promise.resolve(failure ?? ok(value));
+  };
+  const methods: AnalyticsPort = {
+    listConnections: (...args) => answer('listConnections', args, [connectionDto()]),
+    addConnection: (...args) => answer('addConnection', args, connectionDto()),
+    setConnectionStatus: (...args) =>
+      answer('setConnectionStatus', args, connectionDto({ status: 'paused' })),
+  };
+  return Object.assign(port, methods);
+}
+
 export interface TestApi {
   app: ApiServer;
+  analyticsPort: ReturnType<typeof fakeAnalytics>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
   issuer: TestIssuer;
@@ -263,6 +310,7 @@ export async function createTestApi(
 
   const approvalsPort = fakeApprovals(world);
   const brandBrainPort = fakeBrandBrain();
+  const analyticsPort = fakeAnalytics();
   const app = await buildApp({
     logger,
     version: '1.0.0-test',
@@ -290,6 +338,7 @@ export async function createTestApi(
     audit: { verify: () => Promise.resolve(world.audit) },
     approvals: approvalsPort,
     brandBrain: brandBrainPort,
+    analytics: analyticsPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
       max: 1_000,
@@ -305,6 +354,7 @@ export async function createTestApi(
 
   return {
     app,
+    analyticsPort,
     approvalsPort,
     brandBrainPort,
     issuer,

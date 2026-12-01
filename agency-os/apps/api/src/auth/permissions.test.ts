@@ -23,22 +23,34 @@ describe('roleGrants', () => {
   const F = false;
   // The full matrix, written out so any grant change shows up in review.
   // tenant.read, audit.verify, approval.read, approval.decide,
-  // brand.read, brand.write, brand.profile.approve, brand.erase
-  type Row = [boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean];
+  // brand.read, brand.write, brand.profile.approve, brand.erase,
+  // analytics.read, analytics.manage
+  type Row = [
+    boolean,
+    boolean,
+    boolean,
+    boolean,
+    boolean,
+    boolean,
+    boolean,
+    boolean,
+    boolean,
+    boolean,
+  ];
   const rows: Record<Role, Row> = {
-    agency_owner: [T, T, T, T, T, T, T, T],
-    strategist: [T, F, T, T, T, T, F, F],
-    creative: [T, F, T, T, T, T, T, F],
-    engineer: [T, T, T, F, T, F, F, F],
-    performance: [T, F, T, T, T, F, F, F],
-    ops: [T, F, T, T, T, F, F, F],
-    client_admin: [T, T, T, T, T, T, T, T],
-    client_approver: [T, F, T, T, T, F, T, F],
-    client_viewer: [T, F, T, F, T, F, F, F],
+    agency_owner: [T, T, T, T, T, T, T, T, T, T],
+    strategist: [T, F, T, T, T, T, F, F, T, T],
+    creative: [T, F, T, T, T, T, T, F, T, F],
+    engineer: [T, T, T, F, T, F, F, F, T, F],
+    performance: [T, F, T, T, T, F, F, F, T, T],
+    ops: [T, F, T, T, T, F, F, F, T, F],
+    client_admin: [T, T, T, T, T, T, T, T, T, T],
+    client_approver: [T, F, T, T, T, F, T, F, T, F],
+    client_viewer: [T, F, T, F, T, F, F, F, T, F],
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(8);
+    expect(PERMISSIONS).toHaveLength(10);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [

@@ -86,3 +86,34 @@ export function parseSearchForm(form: FormData): ReturnType<typeof searchForm.sa
 export function parseDecisionForm(form: FormData): ReturnType<typeof decisionForm.safeParse> {
   return decisionForm.safeParse({ decision: field(form, 'decision'), note: field(form, 'note') });
 }
+
+const searchConsoleForm = z.object({
+  property: z
+    .string()
+    .trim()
+    .min(1, 'กรุณากรอก property ของ Search Console')
+    .max(500, 'property ยาวได้ไม่เกิน 500 ตัวอักษร')
+    .refine(
+      (value) => /^(https?:\/\/\S+|sc-domain:\S+)$/i.test(value),
+      'ใช้รูปแบบ https://example.com/ หรือ sc-domain:example.com',
+    ),
+});
+
+const ga4Form = z.object({
+  property: z
+    .string()
+    .trim()
+    .min(1, 'กรุณากรอก Property ID ของ GA4')
+    .refine(
+      (value) => /^(properties\/)?\d{1,20}$/.test(value),
+      'ใช้ Property ID ที่เป็นตัวเลข เช่น 123456789 (ไม่ใช่ Measurement ID ที่ขึ้นต้นด้วย G-)',
+    ),
+});
+
+export function parseConnectionForm(
+  provider: 'search_console' | 'ga4',
+  form: FormData,
+): ReturnType<typeof searchConsoleForm.safeParse> {
+  const schema = provider === 'ga4' ? ga4Form : searchConsoleForm;
+  return schema.safeParse({ property: field(form, 'property') });
+}

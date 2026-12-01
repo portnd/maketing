@@ -18,6 +18,7 @@ export default async function BrandLayout({
     { href: base, label: 'เอกสาร' },
     { href: `${base}/search`, label: 'ค้นหา' },
     { href: `${base}/profiles`, label: 'โปรไฟล์แบรนด์' },
+    { href: `${base}/data`, label: 'ข้อมูลการตลาด' },
   ];
   return (
     <>

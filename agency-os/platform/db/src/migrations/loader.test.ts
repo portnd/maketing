@@ -56,6 +56,9 @@ describe('loadMigrations', () => {
       'brand_brain_foundation',
       'brand_brain_document_erasure',
       'brand_brain_profile_extractions',
+      'vault_credentials',
+      'analytics_foundation',
+      'analytics_ga4',
     ]);
   });
 });

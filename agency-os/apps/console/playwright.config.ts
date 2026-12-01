@@ -60,6 +60,7 @@ export default defineConfig({
         API_URL: E2E.apiUrl,
         VALKEY_URL: E2E.valkeyUrl,
         LOGIN_STATE_KEY: E2E.loginStateKey,
+        GOOGLE_SERVICE_ACCOUNT_EMAIL: 'sync@agency-os-e2e.iam.gserviceaccount.com',
       },
     },
   ],

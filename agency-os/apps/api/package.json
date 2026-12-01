@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@agency-os/agent-runtime": "workspace:*",
+    "@agency-os/analytics": "workspace:*",
     "@agency-os/approvals": "workspace:*",
     "@agency-os/audit": "workspace:*",
     "@agency-os/brand-brain": "workspace:*",

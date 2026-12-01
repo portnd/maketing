@@ -22,6 +22,8 @@ export const PERMISSIONS = [
   'brand.write',
   'brand.profile.approve',
   'brand.erase',
+  'analytics.read',
+  'analytics.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -38,6 +40,12 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   (agency_owner, creative) and the client side (client_admin, client_approver).
  * - brand.erase: PDPA erasure. The client is the data controller, so its admin can erase; the
  *   agency owner can act on a client's written instruction.
+ *
+ * Analytics (ADR 0028):
+ * - analytics.read: everyone who reads the brand sees its data connections and their sync state.
+ * - analytics.manage: connecting, pausing and resuming data sources: the people who run the
+ *   account's marketing (agency_owner, strategist, performance) and the client's admin, whose
+ *   accounts they are.
  */
 const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
   agency_owner: [
@@ -49,8 +57,18 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'brand.write',
     'brand.profile.approve',
     'brand.erase',
+    'analytics.read',
+    'analytics.manage',
   ],
-  strategist: ['tenant.read', 'approval.read', 'approval.decide', 'brand.read', 'brand.write'],
+  strategist: [
+    'tenant.read',
+    'approval.read',
+    'approval.decide',
+    'brand.read',
+    'brand.write',
+    'analytics.read',
+    'analytics.manage',
+  ],
   creative: [
     'tenant.read',
     'approval.read',
@@ -58,11 +76,19 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'brand.read',
     'brand.write',
     'brand.profile.approve',
+    'analytics.read',
   ],
   // Engineers operate the platform; they do not approve or author client-facing material.
-  engineer: ['tenant.read', 'audit.verify', 'approval.read', 'brand.read'],
-  performance: ['tenant.read', 'approval.read', 'approval.decide', 'brand.read'],
-  ops: ['tenant.read', 'approval.read', 'approval.decide', 'brand.read'],
+  engineer: ['tenant.read', 'audit.verify', 'approval.read', 'brand.read', 'analytics.read'],
+  performance: [
+    'tenant.read',
+    'approval.read',
+    'approval.decide',
+    'brand.read',
+    'analytics.read',
+    'analytics.manage',
+  ],
+  ops: ['tenant.read', 'approval.read', 'approval.decide', 'brand.read', 'analytics.read'],
   client_admin: [
     'tenant.read',
     'audit.verify',
@@ -72,6 +98,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'brand.write',
     'brand.profile.approve',
     'brand.erase',
+    'analytics.read',
+    'analytics.manage',
   ],
   client_approver: [
     'tenant.read',
@@ -79,8 +107,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'approval.decide',
     'brand.read',
     'brand.profile.approve',
+    'analytics.read',
   ],
-  client_viewer: ['tenant.read', 'approval.read', 'brand.read'],
+  client_viewer: ['tenant.read', 'approval.read', 'brand.read', 'analytics.read'],
 };
 
 export function isRole(value: string): value is Role {

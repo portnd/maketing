@@ -1,0 +1,39 @@
+{
+  "name": "@agency-os/analytics",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Analytics warehouse (ADR 0028): provider connections, scheduled syncs into the tenant-scoped analytics schema, and the agents' read-only query path.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run"
+  },
+  "dependencies": {
+    "@agency-os/audit": "workspace:*",
+    "@agency-os/config": "workspace:*",
+    "@agency-os/db": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "jose": "6.2.18",
+    "kysely": "0.29.9",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@agency-os/testing": "workspace:*",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.2"
+  }
+}

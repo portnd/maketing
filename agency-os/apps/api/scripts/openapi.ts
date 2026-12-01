@@ -37,6 +37,11 @@ const app = await buildApp({
     requestProfileExtraction: unused,
     getProfileExtraction: unused,
   },
+  analytics: {
+    listConnections: unused,
+    addConnection: unused,
+    setConnectionStatus: unused,
+  },
   readiness: { isReady: () => Promise.resolve(true) },
   rateLimit: { max: 1, timeWindowMs: 1 },
   trustProxy: false,

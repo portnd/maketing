@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   actorLabel,
   approvalStatusLabel,
+  connectionStatusLabel,
   documentKindLabel,
   documentStatusLabel,
   erasureReasonLabel,
   extractionStatusLabel,
   profileStatusLabel,
+  providerLabel,
   roleLabel,
 } from './labels';
 
@@ -20,6 +22,8 @@ describe('Thai labels', () => {
     [approvalStatusLabel, 'pending', 'รออนุมัติ'],
     [roleLabel, 'agency_owner', 'เจ้าของเอเจนซี่'],
     [actorLabel, 'agent', 'AI'],
+    [providerLabel, 'search_console', 'Google Search Console'],
+    [connectionStatusLabel, 'needs_attention', 'ต้องแก้สิทธิ์การเข้าถึง'],
   ])('%o translates %s', (label, value, expected) => {
     expect(label(value)).toBe(expected);
   });

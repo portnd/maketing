@@ -41,6 +41,33 @@ describe('workerConfigSchema', () => {
     expect(result.ok && result.value.VOYAGE_API_KEY).toBeUndefined();
   });
 
+  it('turns the analytics schedule on by default and accepts no Google key', () => {
+    const result = loadConfig(workerConfigSchema, minimal);
+    expect(result.ok && result.value.ANALYTICS_SCHEDULE_ENABLED).toBe(true);
+    expect(result.ok && result.value.GOOGLE_SERVICE_ACCOUNT_KEY).toBeUndefined();
+  });
+
+  it('accepts a service account key file and keeps it secret', () => {
+    const key = JSON.stringify({
+      type: 'service_account',
+      client_email: 'sync@agency-os.iam.gserviceaccount.com',
+      private_key: '-----BEGIN PRIVATE KEY-----\nMII\n-----END PRIVATE KEY-----\n',
+    });
+    const result = loadConfig(workerConfigSchema, { ...minimal, GOOGLE_SERVICE_ACCOUNT_KEY: key });
+    expect(result.ok && String(result.value.GOOGLE_SERVICE_ACCOUNT_KEY)).toBe('[REDACTED]');
+  });
+
+  it('rejects a Google key that is not a service account key file, without echoing it', () => {
+    const result = loadConfig(workerConfigSchema, {
+      ...minimal,
+      GOOGLE_SERVICE_ACCOUNT_KEY: '{"type":"authorized_user","refresh_token":"1//secret"}',
+    });
+    expect(issuePaths({ ...minimal, GOOGLE_SERVICE_ACCOUNT_KEY: 'not json' })).toEqual([
+      'GOOGLE_SERVICE_ACCOUNT_KEY',
+    ]);
+    expect(JSON.stringify(result)).not.toContain('1//secret');
+  });
+
   it('refuses to send a Temporal API key without TLS', () => {
     expect(issuePaths({ ...minimal, TEMPORAL_API_KEY: 'secret' })).toEqual(['TEMPORAL_TLS']);
   });

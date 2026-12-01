@@ -7,6 +7,7 @@ import {
   parseDecisionForm,
   parseDocumentForm,
   parseErasureForm,
+  parseConnectionForm,
   parseSearchForm,
   profileVersion,
 } from './inputs';
@@ -177,4 +178,54 @@ export async function decideApproval(
     input.data.decision === 'approve' ? 'อนุมัติแล้ว' : 'ไม่อนุมัติแล้ว',
   );
   return { state, revalidate: `/t/${tenantId}/approvals` };
+}
+
+function dataPath(tenantId: string, brandId: string): string {
+  return `${brandPath(tenantId, brandId)}/data`;
+}
+
+const CONNECTED: Readonly<Record<'search_console' | 'ga4', string>> = {
+  search_console: 'เชื่อม Search Console แล้ว ระบบจะเริ่มดึงข้อมูลย้อนหลังในรอบถัดไป (ภายใน 1 ชั่วโมง)',
+  ga4: 'เชื่อม Google Analytics 4 แล้ว ระบบจะเริ่มดึงข้อมูลย้อนหลังในรอบถัดไป (ภายใน 1 ชั่วโมง)',
+};
+
+export async function addConnection(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  rawProvider: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId);
+  if (checked === undefined || (rawProvider !== 'search_console' && rawProvider !== 'ga4')) {
+    return BAD_REFERENCE;
+  }
+  const [tenantId = '', brandId = ''] = checked;
+  const input = parseConnectionForm(rawProvider, form);
+  if (!input.success) return { state: invalidForm(input.error) };
+  const state = await attempt(async () => {
+    await api.addConnection(tenantId, brandId, rawProvider, input.data.property);
+  }, CONNECTED[rawProvider]);
+  return { state, revalidate: dataPath(tenantId, brandId) };
+}
+
+export async function setConnectionStatus(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  rawConnectionId: unknown,
+  rawStatus: unknown,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId, rawConnectionId);
+  if (checked === undefined || (rawStatus !== 'active' && rawStatus !== 'paused')) {
+    return BAD_REFERENCE;
+  }
+  const [tenantId = '', brandId = '', connectionId = ''] = checked;
+  const state = await attempt(
+    async () => {
+      await api.setConnectionStatus(tenantId, brandId, connectionId, rawStatus);
+    },
+    rawStatus === 'paused' ? 'หยุดดึงข้อมูลแล้ว' : 'กลับมาดึงข้อมูลแล้ว ระบบจะซิงก์ในรอบถัดไป',
+  );
+  return { state, revalidate: dataPath(tenantId, brandId) };
 }

@@ -28,6 +28,121 @@ export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AnalyticsConnections {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  credential_id: string | null;
+  external_account: string;
+  history_start: Timestamp;
+  id: string;
+  last_error: string | null;
+  last_synced_at: Timestamp | null;
+  provider: string;
+  status: Generated<string>;
+  synced_through: Timestamp | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface AnalyticsGa4Daily {
+  campaign: string;
+  channel_group: string;
+  connection_id: string;
+  currency: string;
+  date: Timestamp;
+  device: string;
+  dimensions_digest: Generated<Buffer>;
+  engaged_sessions: Int8;
+  key_events: Int8;
+  landing_page: string;
+  medium: string;
+  new_users: Int8;
+  revenue_minor: Int8;
+  sessions: Int8;
+  source: string;
+  sync_run_id: string;
+  tenant_id: string;
+  total_users: Int8;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface AnalyticsReadGa4Daily {
+  brand_id: string | null;
+  campaign: string | null;
+  channel_group: string | null;
+  connection_id: string | null;
+  currency: string | null;
+  date: Timestamp | null;
+  device: string | null;
+  engaged_sessions: Int8 | null;
+  key_events: Int8 | null;
+  landing_page: string | null;
+  medium: string | null;
+  new_users: Int8 | null;
+  property: string | null;
+  revenue_minor: Int8 | null;
+  sessions: Int8 | null;
+  source: string | null;
+  total_users: Int8 | null;
+}
+
+export interface AnalyticsReadMarketingDaily {
+  brand_id: string | null;
+  currency: string | null;
+  date: Timestamp | null;
+  engaged_sessions: Numeric | null;
+  key_events: Numeric | null;
+  revenue_minor: Numeric | null;
+  search_clicks: Numeric | null;
+  search_impressions: Numeric | null;
+  sessions: Numeric | null;
+}
+
+export interface AnalyticsReadSearchConsoleDaily {
+  brand_id: string | null;
+  clicks: Int8 | null;
+  connection_id: string | null;
+  country: string | null;
+  ctr: number | null;
+  date: Timestamp | null;
+  device: string | null;
+  impressions: Int8 | null;
+  page: string | null;
+  position: number | null;
+  property: string | null;
+  query: string | null;
+}
+
+export interface AnalyticsSearchConsoleDaily {
+  clicks: Int8;
+  connection_id: string;
+  country: string;
+  date: Timestamp;
+  device: string;
+  dimensions_digest: Generated<Buffer>;
+  impressions: Int8;
+  page: string;
+  position: number;
+  query: string;
+  sync_run_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface AnalyticsSyncRuns {
+  connection_id: string;
+  error: string | null;
+  finished_at: Timestamp;
+  id: string;
+  rows_written: Generated<Int8>;
+  started_at: Timestamp;
+  status: string;
+  tenant_id: string;
+  window_end: Timestamp;
+  window_start: Timestamp;
+  workflow_id: string;
+}
+
 export interface BrandBrainBrands {
   created_at: Generated<Timestamp>;
   id: string;
@@ -210,7 +325,34 @@ export interface CoreUsers {
   updated_at: Generated<Timestamp>;
 }
 
+export interface VaultCredentials {
+  auth_tag: Buffer;
+  ciphertext: Buffer;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  iv: Buffer;
+  key_id: string;
+  label: string;
+  provider: string;
+  purpose: string;
+  revoked_at: Timestamp | null;
+  revoked_reason: string | null;
+  rotate_after: Timestamp;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  wrapped_key: Buffer;
+}
+
 export interface DB {
+  'analytics_read.ga4_daily': AnalyticsReadGa4Daily;
+  'analytics_read.marketing_daily': AnalyticsReadMarketingDaily;
+  'analytics_read.search_console_daily': AnalyticsReadSearchConsoleDaily;
+  'analytics.connections': AnalyticsConnections;
+  'analytics.ga4_daily': AnalyticsGa4Daily;
+  'analytics.search_console_daily': AnalyticsSearchConsoleDaily;
+  'analytics.sync_runs': AnalyticsSyncRuns;
   'brand_brain.brands': BrandBrainBrands;
   'brand_brain.document_chunks': BrandBrainDocumentChunks;
   'brand_brain.documents': BrandBrainDocuments;
@@ -225,4 +367,5 @@ export interface DB {
   'core.tenant_budgets': CoreTenantBudgets;
   'core.tenants': CoreTenants;
   'core.users': CoreUsers;
+  'vault.credentials': VaultCredentials;
 }

@@ -425,6 +425,182 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/connections': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Data connections of a brand, oldest first, with their sync progress */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                externalAccount: string;
+                /** Format: date */
+                historyStart: string;
+                /** Format: uuid */
+                id: string;
+                lastError?: string;
+                /** Format: date-time */
+                lastSyncedAt?: string;
+                /** @enum {string} */
+                provider: 'search_console' | 'ga4' | 'meta_ads';
+                /** @enum {string} */
+                status: 'active' | 'paused' | 'needs_attention' | 'revoked';
+                /** Format: date */
+                syncedThrough?: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Connect a Search Console or GA4 property; its backfill starts on the next hourly sync */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            externalAccount: string;
+            /** @enum {string} */
+            provider: 'search_console' | 'ga4';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              externalAccount: string;
+              /** Format: date */
+              historyStart: string;
+              /** Format: uuid */
+              id: string;
+              lastError?: string;
+              /** Format: date-time */
+              lastSyncedAt?: string;
+              /** @enum {string} */
+              provider: 'search_console' | 'ga4' | 'meta_ads';
+              /** @enum {string} */
+              status: 'active' | 'paused' | 'needs_attention' | 'revoked';
+              /** Format: date */
+              syncedThrough?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/connections/{connectionId}/status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Pause or resume a connection (resuming clears the last error) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          connectionId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            status: 'active' | 'paused';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              externalAccount: string;
+              /** Format: date */
+              historyStart: string;
+              /** Format: uuid */
+              id: string;
+              lastError?: string;
+              /** Format: date-time */
+              lastSyncedAt?: string;
+              /** @enum {string} */
+              provider: 'search_console' | 'ga4' | 'meta_ads';
+              /** @enum {string} */
+              status: 'active' | 'paused' | 'needs_attention' | 'revoked';
+              /** Format: date */
+              syncedThrough?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/documents': {
     parameters: {
       query?: never;

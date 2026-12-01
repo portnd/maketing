@@ -8,6 +8,15 @@ import {
   createUnconfiguredModelGateway,
   createVoyageGateway,
 } from '@agency-os/agent-runtime';
+import {
+  createAnalyticsStore,
+  createGa4Client,
+  createGoogleTokenProvider,
+  createSearchConsoleClient,
+  createSyncService,
+  parseServiceAccountKey,
+  SCOPES,
+} from '@agency-os/analytics';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
 import {
   createBrandBrainService,
@@ -24,12 +33,14 @@ import { Client, Connection } from '@temporalio/client';
 import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createAnalyticsActivities } from './activities/analytics-activities.js';
 import { createApprovalActivities } from './activities/approval-activities.js';
 import { createBrandBrainActivities } from './activities/brand-brain-activities.js';
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
 import { workflowBundlerOptions, workflowsPath } from './bundler.js';
 import { workerConfigSchema } from './config.js';
 import { createTemporalEventPublisher } from './publishing/temporal-publisher.js';
+import { ensureAnalyticsSchedule } from './scheduling/analytics-schedule.js';
 
 const loaded = loadConfig(workerConfigSchema, readProcessEnvironment());
 if (!loaded.ok) {
@@ -131,6 +142,36 @@ const profileExtractionRunner = createProfileExtractionRunner({
   clock: systemClock,
 });
 
+// The config schema already checked the key file; parsing cannot fail here.
+const googleKey =
+  config.GOOGLE_SERVICE_ACCOUNT_KEY === undefined
+    ? undefined
+    : parseServiceAccountKey(config.GOOGLE_SERVICE_ACCOUNT_KEY.reveal());
+if (googleKey === undefined) {
+  logger.warn(
+    'GOOGLE_SERVICE_ACCOUNT_KEY is not set: Search Console and GA4 syncs will fail closed',
+  );
+}
+// One token provider for both Google APIs (the service account holds both read-only scopes).
+const googleTokens =
+  googleKey?.ok === true
+    ? createGoogleTokenProvider({
+        key: googleKey.value,
+        scopes: [SCOPES.searchConsole, SCOPES.analytics],
+        clock: systemClock,
+      })
+    : undefined;
+const analyticsSync = createSyncService({
+  store: createAnalyticsStore({ app: db, scheduler: relayDb, ids: uuidV7Generator }),
+  searchConsole:
+    googleTokens === undefined ? undefined : createSearchConsoleClient({ tokens: googleTokens }),
+  ga4: googleTokens === undefined ? undefined : createGa4Client({ tokens: googleTokens }),
+  clock: systemClock,
+  // Twelve 7-day windows: a new connection's 16-month backfill finishes in about six hours.
+  maxWindowsPerRun: 12,
+  syncIntervalMs: 55 * 60_000,
+});
+
 const bundlePath = fileURLToPath(new URL('./workflow-bundle.js', import.meta.url));
 const worker = await Worker.create({
   connection: nativeConnection,
@@ -140,6 +181,7 @@ const worker = await Worker.create({
     ...createApprovalActivities({ approvals }),
     ...createBrandBrainActivities({ brandBrain }),
     ...createProfileExtractionActivities({ runner: profileExtractionRunner }),
+    ...createAnalyticsActivities({ sync: analyticsSync, dueBatchSize: 200 }),
   },
   ...(existsSync(bundlePath)
     ? { workflowBundle: { codePath: bundlePath } }
@@ -166,6 +208,10 @@ const relayLoop = runRelayLoop(relay, {
   signal: stop.signal,
   logger,
 });
+if (config.ANALYTICS_SCHEDULE_ENABLED) {
+  const schedule = await ensureAnalyticsSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
+  logger.info({ schedule }, 'analytics sync schedule ready');
+}
 const workerRun = worker.run();
 logger.info({ taskQueue: config.TEMPORAL_TASK_QUEUE }, 'worker started');
 

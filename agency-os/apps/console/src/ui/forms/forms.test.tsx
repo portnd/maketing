@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FormState } from '../../server/actions/form-state';
 import type { SearchState } from '../../server/actions/handlers';
 import { ActionButton } from './action-button';
+import { AddConnectionForm } from './add-connection-form';
 import { AddDocumentForm } from './add-document-form';
 import { AutoRefresh } from './auto-refresh';
 import { CreateBrandForm } from './create-brand-form';
@@ -96,6 +97,52 @@ describe('AddDocumentForm', () => {
     expect(screen.getByLabelText('ชื่อเอกสาร').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText('ลิงก์ต้นทาง (ถ้ามี)').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText('เนื้อหา').getAttribute('aria-invalid')).toBe('false');
+  });
+});
+
+describe('AddConnectionForm', () => {
+  it('sends the property and clears after success', async () => {
+    const user = userEvent.setup();
+    const { action, seen } = actionReturning<FormState>({ status: 'success', message: 'เชื่อมแล้ว' });
+    render(
+      <AddConnectionForm
+        action={action}
+        id="search-console-property"
+        label="Property ของ Search Console"
+        hint="เช่น sc-domain:example.com"
+        submitLabel="เชื่อม Search Console"
+      />,
+    );
+    await user.type(screen.getByLabelText('Property ของ Search Console'), 'sc-domain:example.com');
+    await user.click(screen.getByRole('button', { name: 'เชื่อม Search Console' }));
+    await screen.findByRole('status');
+    expect(seen).toEqual([{ property: 'sc-domain:example.com' }]);
+    expect(screen.getByLabelText<HTMLInputElement>('Property ของ Search Console').value).toBe('');
+  });
+
+  it('marks an invalid property', async () => {
+    const user = userEvent.setup();
+    const { action } = actionReturning<FormState>({
+      status: 'error',
+      message: 'กรุณาตรวจสอบข้อมูลที่กรอก',
+      fieldErrors: { property: 'ใช้รูปแบบ https://example.com/ หรือ sc-domain:example.com' },
+    });
+    render(
+      <AddConnectionForm
+        action={action}
+        id="search-console-property"
+        label="Property ของ Search Console"
+        hint="เช่น sc-domain:example.com"
+        submitLabel="เชื่อม Search Console"
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'เชื่อม Search Console' }));
+    expect(
+      await screen.findByText('ใช้รูปแบบ https://example.com/ หรือ sc-domain:example.com'),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('Property ของ Search Console').getAttribute('aria-invalid')).toBe(
+      'true',
+    );
   });
 });
 

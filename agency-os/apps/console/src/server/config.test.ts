@@ -79,6 +79,15 @@ describe('console configuration', () => {
     ).toEqual(['SESSION_IDLE_SECONDS']);
   });
 
+  it('takes an optional service account email to show, and checks it', () => {
+    expect(
+      issues({ ...VALID, GOOGLE_SERVICE_ACCOUNT_EMAIL: 'sync@agency-os.iam.gserviceaccount.com' }),
+    ).toEqual([]);
+    expect(issues({ ...VALID, GOOGLE_SERVICE_ACCOUNT_EMAIL: 'not an email' })).toEqual([
+      'GOOGLE_SERVICE_ACCOUNT_EMAIL',
+    ]);
+  });
+
   it('rejects URLs with other schemes', () => {
     expect(issues({ ...VALID, API_URL: 'ftp://api' })).toEqual(['API_URL']);
   });
