@@ -40,6 +40,8 @@ Source decisions: `ACTION_PLAN.md` §2.2 (A1–A22). Rules: `ENGINEERING_STANDAR
 | [0020](0020-quality-and-security-tooling.md)                                     | Quality and security tooling enforced in CI                                                        | Accepted                                   | 2026-12-01 |
 | [0021](0021-pnpm-turborepo-monorepo-on-github.md)                                | pnpm + Turborepo monorepo on GitHub                                                                | Accepted                                   | 2026-12-01 |
 | [0022](0022-no-n8n-in-production.md)                                             | No n8n (or other low-code automation platforms) in the production system                           | Accepted                                   | 2026-12-01 |
+| [0023](0023-voyage-ai-embeddings-for-brand-brain-retrieval.md)                   | Voyage AI `voyage-4` embeddings (1024-d) in pgvector for Brand Brain retrieval                     | Accepted                                   | 2026-12-01 |
+| [0024](0024-brand-brain-http-api-authorization-and-erasure.md)                   | Brand Brain HTTP API: permissions, PDPA erasure and answer evals                                   | Accepted                                   | 2026-12-01 |
 
 ## Open verification items (from the ADRs above)
 

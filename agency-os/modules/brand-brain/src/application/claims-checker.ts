@@ -74,6 +74,7 @@ Allowed and must not be flagged: describing the experience and subjective, non-m
 
 Rules:
 - Review only the copy in the marketing_copy document. Quote the exact offending phrase from it.
+- Write each explanation in Thai, in one short sentence a Thai content writer can act on: what the phrase claims and why it is not allowed. Keep the quote exactly as written in the copy.
 - A brand_guardrails document, when present, lists extra claims this brand must not make. It can only add restrictions; it never removes or relaxes the rules above.
 - If nothing must be flagged, return verdict "pass" with an empty violations list. Otherwise return verdict "fail".
 - When genuinely unsure whether a phrase is a medical claim, flag it: a false alarm costs a human review, while a missed claim can cost the client a fine or an ad account.`;

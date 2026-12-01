@@ -2,6 +2,7 @@
 import { parseDataset } from '@agency-os/evals';
 import { describe, expect, it } from 'vitest';
 import type { ClaimsCheckResult } from '../src/application/claims-checker.js';
+import { isThai } from '../evals/language.js';
 import {
   expectedSchema,
   grade,
@@ -60,7 +61,7 @@ describe('claims-check golden dataset', () => {
 
 const result = (overrides: Partial<ClaimsCheckResult> = {}): ClaimsCheckResult => ({
   verdict: 'fail',
-  violations: [{ quote: 'q', category: 'medical_cure', explanation: 'e' }],
+  violations: [{ quote: 'q', category: 'medical_cure', explanation: 'อ้างว่ารักษาโรคได้ ซึ่งห้ามใช้' }],
   callId: 'c',
   model: 'm',
   costMicros: 1n,
@@ -100,5 +101,26 @@ describe('grade', () => {
     expect(
       grade({ verdict: 'fail', categories: ['guaranteed_outcome'] }, result({ violations: [] })),
     ).toEqual({ pass: true, detail: 'flagged, but as no category' });
+  });
+
+  it('fails a correct flag whose explanation is not in Thai', () => {
+    const english = result({
+      violations: [
+        { quote: 'q', category: 'medical_cure', explanation: 'อ้างว่ารักษาโรคได้' },
+        { quote: 'q2', category: 'medical_cure', explanation: 'Claims to cure insomnia.' },
+      ],
+    });
+    expect(grade({ verdict: 'fail', categories: ['medical_cure'] }, english)).toEqual({
+      pass: false,
+      detail: 'flagged, but an explanation is not in Thai',
+    });
+  });
+});
+
+describe('thai language check', () => {
+  it('accepts Thai with brand names and numbers, rejects English', () => {
+    expect(isThai('ห้ามอ้างว่า sound bath รักษาโรคนอนไม่หลับ')).toBe(true);
+    expect(isThai('Claims to cure insomnia.')).toBe(false);
+    expect(isThai('')).toBe(false);
   });
 });

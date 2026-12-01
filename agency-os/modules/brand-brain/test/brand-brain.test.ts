@@ -19,6 +19,10 @@ import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import {
   createBrandBrainService,
+  DEFAULT_PAGE_SIZE,
+  ERASURE_REASONS,
+  MAX_PAGE_SIZE,
+  MAX_PROFILE_VERSIONS_LISTED,
   type BrandBrainService,
 } from '../src/application/brand-brain-service.js';
 import type { Actor } from '../src/application/ports.js';
@@ -687,6 +691,309 @@ describe('brand brain (PostgreSQL + pgvector)', () => {
       const brandId = await brandFor(tenant);
       const result = await service.getApprovedProfile({ tenantId: tenant.tenantId, brandId });
       expect(result.ok ? undefined : result.error.code).toBe('NOT_FOUND');
+    });
+
+    it('lists versions newest first and reads one version', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      for (let i = 0; i < 3; i += 1) {
+        await service.saveProfileDraft({
+          tenantId: tenant.tenantId,
+          brandId,
+          actor: user(tenant),
+          profile: validProfile,
+        });
+      }
+      await service.approveProfile({
+        tenantId: tenant.tenantId,
+        brandId,
+        version: 2,
+        approvedBy: tenant.userId,
+      });
+      const listed = await service.listProfiles({ tenantId: tenant.tenantId, brandId });
+      expect(listed.ok && listed.value.map((p) => [p.version, p.status])).toEqual([
+        [3, 'draft'],
+        [2, 'approved'],
+        [1, 'draft'],
+      ]);
+      const two = await service.getProfile({ tenantId: tenant.tenantId, brandId, version: 2 });
+      expect(two.ok && two.value).toMatchObject({
+        version: 2,
+        status: 'approved',
+        approval: { by: tenant.userId },
+        profile: validProfile,
+      });
+    });
+
+    it.each([0, -1, 1.5])('rejects version %s', async (version) => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const result = await service.getProfile({ tenantId: tenant.tenantId, brandId, version });
+      expect(result.ok ? undefined : result.error).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: { field: 'version' },
+      });
+    });
+
+    it('reports unknown versions and brands', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const missing = await service.getProfile({ tenantId: tenant.tenantId, brandId, version: 9 });
+      expect(missing.ok ? undefined : missing.error.code).toBe('NOT_FOUND');
+      const noBrand = await service.listProfiles({
+        tenantId: tenant.tenantId,
+        brandId: uuidV7Generator.next<'BrandId'>(),
+      });
+      expect(noBrand.ok ? undefined : noBrand.error.code).toBe('NOT_FOUND');
+    });
+
+    it('caps the listed history', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      await admin(async (client) => {
+        await client.query(
+          `INSERT INTO brand_brain.profiles (id, tenant_id, brand_id, version, profile, created_by_type, created_by_id)
+           SELECT gen_random_uuid(), $1, $2, v, $3, 'system', 'seed'
+             FROM generate_series(1, $4::int) AS v`,
+          [tenant.tenantId, brandId, JSON.stringify(validProfile), MAX_PROFILE_VERSIONS_LISTED + 2],
+        );
+      });
+      const listed = await service.listProfiles({ tenantId: tenant.tenantId, brandId });
+      expect(listed.ok && listed.value.length).toBe(MAX_PROFILE_VERSIONS_LISTED);
+      expect(listed.ok && listed.value[0]?.version).toBe(MAX_PROFILE_VERSIONS_LISTED + 2);
+    });
+  });
+
+  describe('listing', () => {
+    it('pages brands in creation order without gaps or repeats', async () => {
+      const tenant = await newTenant();
+      const created: string[] = [];
+      for (let i = 0; i < 5; i += 1) created.push(await brandFor(tenant, `Brand ${String(i)}`));
+      const seen: string[] = [];
+      let after: string | undefined;
+      let pages = 0;
+      do {
+        const page = await service.listBrands({
+          tenantId: tenant.tenantId,
+          limit: 2,
+          ...(after !== undefined && { after }),
+        });
+        if (!page.ok) throw page.error;
+        seen.push(...page.value.items.map((brand) => brand.id));
+        after = page.value.nextAfter;
+        pages += 1;
+      } while (after !== undefined);
+      expect(seen).toEqual(created);
+      expect(pages).toBe(3);
+    });
+
+    it('omits nextAfter when the page is exactly full', async () => {
+      const tenant = await newTenant();
+      await brandFor(tenant, 'A');
+      await brandFor(tenant, 'B');
+      const page = await service.listBrands({ tenantId: tenant.tenantId, limit: 2 });
+      expect(page.ok && page.value.items).toHaveLength(2);
+      expect(page.ok && page.value.nextAfter).toBeUndefined();
+    });
+
+    it('lists only the tenant own brands, and reads one', async () => {
+      const mine = await newTenant();
+      const other = await newTenant();
+      const brandId = await brandFor(mine);
+      await brandFor(other);
+      const page = await service.listBrands({ tenantId: mine.tenantId });
+      expect(page.ok && page.value.items.map((b) => b.id)).toEqual([brandId]);
+      const one = await service.getBrand({ tenantId: mine.tenantId, brandId });
+      expect(one.ok && one.value).toMatchObject({ id: brandId, name: 'Sound Studio' });
+      const foreign = await service.getBrand({ tenantId: other.tenantId, brandId });
+      expect(foreign.ok ? undefined : foreign.error.code).toBe('NOT_FOUND');
+    });
+
+    it.each([0, MAX_PAGE_SIZE + 1, 2.5])('rejects page size %s', async (limit) => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const brands = await service.listBrands({ tenantId: tenant.tenantId, limit });
+      const documents = await service.listDocuments({ tenantId: tenant.tenantId, brandId, limit });
+      for (const result of [brands, documents]) {
+        expect(result.ok ? undefined : result.error).toMatchObject({
+          code: 'VALIDATION_FAILED',
+          details: { field: 'limit' },
+        });
+      }
+    });
+
+    it('accepts the largest page size and defaults to DEFAULT_PAGE_SIZE', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      for (let i = 0; i <= DEFAULT_PAGE_SIZE; i += 1) {
+        await addDoc(tenant, brandId, doc({ text: `Document number ${String(i)}` }));
+      }
+      const byDefault = await service.listDocuments({ tenantId: tenant.tenantId, brandId });
+      expect(byDefault.ok && byDefault.value.items).toHaveLength(DEFAULT_PAGE_SIZE);
+      expect(byDefault.ok && byDefault.value.nextAfter).toBeDefined();
+      const largest = await service.listDocuments({
+        tenantId: tenant.tenantId,
+        brandId,
+        limit: MAX_PAGE_SIZE,
+      });
+      expect(largest.ok && largest.value.items).toHaveLength(DEFAULT_PAGE_SIZE + 1);
+    });
+
+    it('lists one brand documents with their status, never another brand', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const otherBrand = await brandFor(tenant, 'Other');
+      const first = await embedded(tenant, brandId, doc({ text: 'Home session pricing' }));
+      const { document: second } = await addDoc(tenant, brandId, doc({ text: 'Booking policy' }));
+      await addDoc(tenant, otherBrand, doc({ text: 'Unrelated' }));
+      const page = await service.listDocuments({ tenantId: tenant.tenantId, brandId });
+      expect(page.ok && page.value.items.map((d) => [d.id, d.status])).toEqual([
+        [first, 'embedded'],
+        [second.id, 'pending'],
+      ]);
+      const unknown = await service.listDocuments({
+        tenantId: tenant.tenantId,
+        brandId: uuidV7Generator.next<'BrandId'>(),
+      });
+      expect(unknown.ok ? undefined : unknown.error.code).toBe('NOT_FOUND');
+    });
+  });
+
+  describe('erasure (PDPA)', () => {
+    const erase = (tenant: Tenant, brandId: BrandId, documentId: BrandDocumentId) =>
+      service.eraseDocument({
+        tenantId: tenant.tenantId,
+        brandId,
+        documentId,
+        actor: user(tenant),
+        reason: 'data_subject_request',
+      });
+
+    const rowCounts = (documentId: string) =>
+      admin(async (client) => {
+        const result = await client.query<{ documents: number; chunks: number }>(
+          `SELECT (SELECT count(*)::int FROM brand_brain.documents WHERE id = $1) AS documents,
+                  (SELECT count(*)::int FROM brand_brain.document_chunks WHERE document_id = $1) AS chunks`,
+          [documentId],
+        );
+        return result.rows[0];
+      });
+
+    it('deletes the document, its chunks and embeddings; audits and publishes without content', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const documentId = await embedded(
+        tenant,
+        brandId,
+        doc({ kind: 'testimonial', title: 'คุณ ก.', text: 'ชื่อจริงของลูกค้า 0812345678' }),
+      );
+      expect(await rowCounts(documentId)).toEqual({ documents: 1, chunks: 1 });
+
+      const result = await erase(tenant, brandId, documentId);
+      expect(result).toEqual(ok({ documentId }));
+      expect(await rowCounts(documentId)).toEqual({ documents: 0, chunks: 0 });
+      expect((await auditActions(tenant.tenantId)).at(-1)).toBe('brand_document.erased');
+      expect((await outboxEvents(tenant.tenantId)).at(-1)).toEqual({
+        event_type: 'brand_document.erased',
+        payload: { documentId, brandId },
+      });
+      const audit = await admin(async (client) => {
+        const row = await client.query<{ metadata: unknown; target_id: string }>(
+          `SELECT metadata, target_id FROM core.audit_events
+            WHERE tenant_id = $1 AND action = 'brand_document.erased'`,
+          [tenant.tenantId],
+        );
+        return row.rows[0];
+      });
+      expect(audit).toEqual({
+        target_id: documentId,
+        metadata: { brandId, reason: 'data_subject_request', chunkCount: 1 },
+      });
+      expect(JSON.stringify(audit)).not.toMatch(/ลูกค้า|0812345678|คุณ ก/);
+      const chain = await withAccessScope(db, { tenantId: tenant.tenantId }, (trx) =>
+        verifyAuditChain(trx, tenant.tenantId),
+      );
+      expect(chain.ok && chain.value.seq).toBe(4n);
+    });
+
+    it('removes the text from search results', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const documentId = await embedded(tenant, brandId, doc({ text: 'Home session pricing' }));
+      await erase(tenant, brandId, documentId);
+      const hits = await service.search({ tenantId: tenant.tenantId, brandId, query: 'pricing' });
+      expect(hits).toEqual(ok([]));
+    });
+
+    it('answers NOT_FOUND for a second erasure, another brand or another tenant', async () => {
+      const tenant = await newTenant();
+      const other = await newTenant();
+      const brandId = await brandFor(tenant);
+      const otherBrand = await brandFor(tenant, 'Other');
+      const { document } = await addDoc(tenant, brandId);
+
+      const wrongBrand = await erase(tenant, otherBrand, document.id);
+      expect(wrongBrand.ok ? undefined : wrongBrand.error.code).toBe('NOT_FOUND');
+      const foreign = await service.eraseDocument({
+        tenantId: other.tenantId,
+        brandId,
+        documentId: document.id,
+        actor: user(other),
+        reason: 'client_request',
+      });
+      expect(foreign.ok ? undefined : foreign.error.code).toBe('NOT_FOUND');
+      expect(await rowCounts(document.id)).toEqual({ documents: 1, chunks: 1 });
+
+      expect((await erase(tenant, brandId, document.id)).ok).toBe(true);
+      const again = await erase(tenant, brandId, document.id);
+      expect(again.ok ? undefined : again.error.code).toBe('NOT_FOUND');
+    });
+
+    it('rejects a reason outside the closed list', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const { document } = await addDoc(tenant, brandId);
+      const result = await service.eraseDocument({
+        tenantId: tenant.tenantId,
+        brandId,
+        documentId: document.id,
+        actor: user(tenant),
+        reason: 'customer asked by phone' as never,
+      });
+      expect(result.ok ? undefined : result.error).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: { field: 'reason' },
+      });
+      expect(await rowCounts(document.id)).toEqual({ documents: 1, chunks: 1 });
+    });
+
+    it('lets the worker find nothing to embed after erasure', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const { document } = await addDoc(tenant, brandId);
+      await erase(tenant, brandId, document.id);
+      const embed = await service.embedDocument({
+        tenantId: tenant.tenantId,
+        documentId: document.id,
+      });
+      expect(embed.ok ? undefined : embed.error.code).toBe('NOT_FOUND');
+      expect(embedder.calls).toHaveLength(0);
+    });
+
+    it('accepts every listed reason', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      for (const reason of ERASURE_REASONS) {
+        const { document } = await addDoc(tenant, brandId, doc({ text: `Reason ${reason}` }));
+        const result = await service.eraseDocument({
+          tenantId: tenant.tenantId,
+          brandId,
+          documentId: document.id,
+          actor: user(tenant),
+          reason,
+        });
+        expect(result.ok).toBe(true);
+      }
     });
   });
 });

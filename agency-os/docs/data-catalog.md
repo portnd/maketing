@@ -28,5 +28,9 @@ them (**TO VERIFY**, Founder, before the first client data is ingested). Cross-b
 - Model and embedding calls receive only what the task needs: redact customer names from
   testimonials before ingestion when the name adds nothing (follow-up: a redaction step in
   ingestion).
-- Deleting a document (PDPA erasure request) must remove its chunks and embeddings. The DELETE
-  use case is not built yet; until it is, erasure is a manual, audited operation by an engineer.
+- Deleting a document (PDPA erasure request) removes its chunks and embeddings:
+  `DELETE /v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}?reason=…` (permission
+  `brand.erase`: `client_admin`, or `agency_owner` on the client's written instruction). The
+  audit event records only the document id, the closed-list reason and the chunk count (ADR 0024).
+  A profile that relied on the erased text is re-extracted and re-approved by hand; backups age
+  out with their retention window.

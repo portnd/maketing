@@ -9,6 +9,10 @@ import type {
   ApprovalsPort,
   ApprovalView,
   AuditChainStatus,
+  BrandBrainPort,
+  BrandDocumentView,
+  BrandView,
+  ProfileView,
   MembershipView,
   TenantView,
   UserRecord,
@@ -73,6 +77,112 @@ export function fakeApprovals(world: { approvals: Map<string, ApprovalView> }): 
   return port;
 }
 
+export const BRAND_1 = '00000000-0000-7000-8000-0000000000b1';
+export const DOCUMENT_1 = '00000000-0000-7000-8000-0000000000c1';
+
+export const brandView = (id = BRAND_1): BrandView => ({
+  id,
+  name: 'Sonora Sound Studio',
+  createdAt: '2026-12-01T03:00:00.000Z',
+});
+
+export const documentView = (id = DOCUMENT_1): BrandDocumentView => ({
+  id,
+  kind: 'service_doc',
+  title: 'Private Session ที่บ้าน',
+  charCount: 295,
+  chunkCount: 1,
+  status: 'embedded',
+  embeddingModel: 'voyage-4',
+  embeddedAt: '2026-12-01T03:01:00.000Z',
+  createdAt: '2026-12-01T03:00:00.000Z',
+});
+
+export const profileView = (version = 1): ProfileView => ({
+  version,
+  status: 'draft',
+  createdBy: { type: 'agent', id: 'brand_brain.profile_extract' },
+  createdAt: '2026-12-01T03:00:00.000Z',
+  profile: {
+    identity: { name: 'Sonora', positioning: 'Sound baths in Bangkok' },
+    voice: {
+      traits: ['อบอุ่น'],
+      formality: 'friendly',
+      preferredTerms: [],
+      avoidTerms: ['รักษา'],
+      languages: ['th'],
+    },
+    offers: [],
+    audiences: [],
+    serviceAreas: ['กรุงเทพมหานคร'],
+    guardrails: { prohibitedClaims: ['รักษาโรค'], requiredDisclaimers: [] },
+  },
+});
+
+export interface BrandBrainCall {
+  method: keyof BrandBrainPort;
+  args: unknown[];
+}
+
+/**
+ * Records every call and answers with canned data; `next` replaces the answer of the next
+ * call, so a test can make the module report NOT_FOUND, CONFLICT and so on.
+ */
+export function fakeBrandBrain(): BrandBrainPort & {
+  calls: BrandBrainCall[];
+  next: { ok: false; error: AppError } | undefined;
+} {
+  const port = {
+    calls: [] as BrandBrainCall[],
+    next: undefined as { ok: false; error: AppError } | undefined,
+  };
+  const answer = <T>(method: keyof BrandBrainPort, args: unknown[], value: T) => {
+    port.calls.push({ method, args });
+    const failure = port.next;
+    port.next = undefined;
+    return Promise.resolve(failure ?? ok(value));
+  };
+  const methods: BrandBrainPort = {
+    listBrands: (...args) =>
+      answer('listBrands', args, { items: [brandView()], nextAfter: BRAND_1 }),
+    createBrand: (...args) => answer('createBrand', args, brandView()),
+    getBrand: (...args) => answer('getBrand', args, brandView()),
+    listDocuments: (...args) => answer('listDocuments', args, { items: [documentView()] }),
+    addDocument: (...args) =>
+      answer('addDocument', args, { document: documentView(), created: true }),
+    eraseDocument: (...args) => answer('eraseDocument', args, undefined),
+    search: (...args) =>
+      answer('search', args, [
+        {
+          documentId: DOCUMENT_1,
+          documentTitle: 'Private Session ที่บ้าน',
+          documentKind: 'service_doc',
+          content: 'ราคา 3,500 บาท',
+          score: 0.81,
+        },
+      ]),
+    listProfiles: (...args) => {
+      const { profile: _profile, ...summary } = profileView();
+      return answer('listProfiles', args, [summary]);
+    },
+    saveProfileDraft: (...args) => answer('saveProfileDraft', args, profileView(2)),
+    getProfile: (...args) => answer('getProfile', args, profileView()),
+    getApprovedProfile: (...args) =>
+      answer('getApprovedProfile', args, {
+        ...profileView(),
+        status: 'approved' as const,
+        approval: { by: ALICE, at: '2026-12-01T04:00:00.000Z' },
+      }),
+    approveProfile: (...args) =>
+      answer('approveProfile', args, {
+        ...profileView(),
+        status: 'approved' as const,
+        approval: { by: ALICE, at: '2026-12-01T04:00:00.000Z' },
+      }),
+  };
+  return Object.assign(port, methods);
+}
+
 export interface FakeWorld {
   users: Map<string, UserRecord>;
   roles: Map<string, Role>;
@@ -107,6 +217,7 @@ export function defaultWorld(): FakeWorld {
 export interface TestApi {
   app: ApiServer;
   approvalsPort: ReturnType<typeof fakeApprovals>;
+  brandBrainPort: ReturnType<typeof fakeBrandBrain>;
   issuer: TestIssuer;
   world: FakeWorld;
   logs: Record<string, unknown>[];
@@ -132,6 +243,7 @@ export async function createTestApi(
   });
 
   const approvalsPort = fakeApprovals(world);
+  const brandBrainPort = fakeBrandBrain();
   const app = await buildApp({
     logger,
     version: '1.0.0-test',
@@ -158,6 +270,7 @@ export async function createTestApi(
     tenants: { getTenant: ({ tenantId }) => Promise.resolve(world.tenants.get(tenantId)) },
     audit: { verify: () => Promise.resolve(world.audit) },
     approvals: approvalsPort,
+    brandBrain: brandBrainPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? { max: 1_000, timeWindowMs: 60_000 },
     trustProxy: false,
@@ -166,6 +279,7 @@ export async function createTestApi(
   return {
     app,
     approvalsPort,
+    brandBrainPort,
     issuer,
     world,
     logs,

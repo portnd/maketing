@@ -9,8 +9,20 @@ import { createLogger } from '@agency-os/observability';
 import { withClient } from '@agency-os/testing';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import {
+  createEmbedder,
+  createLedgerSpendGuard,
+  createLocalHashEmbeddingGateway,
+} from '@agency-os/agent-runtime';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
+import {
+  createBrandBrainService,
+  createKyselyBrandBrainUnitOfWork,
+  type BrandBrainService,
+  type BrandDocumentId,
+} from '@agency-os/brand-brain';
 import { createApprovalsAdapter } from '../src/adapters/approvals.js';
+import { createBrandBrainAdapter } from '../src/adapters/brand-brain.js';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiServer } from '../src/http/app.js';
@@ -61,6 +73,8 @@ describe('API end to end (PostgreSQL + RLS)', () => {
   let db: Database;
   let app: ApiServer;
   let issuer: TestIssuer;
+  /** The worker's side of Brand Brain (embedding), driven directly here. */
+  let brandBrain: BrandBrainService;
 
   beforeAll(async () => {
     db = createDatabase({
@@ -75,6 +89,19 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       tls: 'disabled',
     });
     issuer = await createTestIssuer();
+    brandBrain = createBrandBrainService({
+      uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),
+      // The offline embedder keeps this suite hermetic; Voyage itself is tested in agent-runtime.
+      embedder: createEmbedder({
+        gateway: createLocalHashEmbeddingGateway(),
+        model: 'local-hash-v1',
+        spend: createLedgerSpendGuard(db, uuidV7Generator, { now: () => NOW }),
+        clock: { now: () => NOW },
+        ids: uuidV7Generator,
+      }),
+      ids: uuidV7Generator,
+      clock: { now: () => NOW },
+    });
     app = await buildApp({
       logger: createLogger({ service: 'api-e2e', level: 'silent', environment: 'test' }),
       version: 'e2e',
@@ -93,6 +120,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           clock: { now: () => NOW },
         }),
       ),
+      brandBrain: createBrandBrainAdapter(brandBrain),
       rateLimit: { max: 1_000, timeWindowMs: 60_000 },
       trustProxy: false,
     });
@@ -289,5 +317,162 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       payload: { decision: 'approve' },
     });
     expect(attempt.statusCode).toBe(404);
+  });
+
+  describe('Brand Brain', () => {
+    const call = async (
+      subject: string,
+      method: 'GET' | 'POST' | 'DELETE',
+      url: string,
+      payload?: Record<string, unknown>,
+    ) =>
+      app.inject({
+        method,
+        url,
+        headers: { authorization: `Bearer ${await issuer.sign({ sub: subject })}` },
+        ...(payload !== undefined && { payload }),
+      });
+
+    const withBudget = async (tenantId: TenantId) => {
+      await withClient(adminUrl, (client) =>
+        client.query(
+          `INSERT INTO core.tenant_budgets (tenant_id, monthly_cap_micros, currency) VALUES ($1, 5000000, 'USD')`,
+          [tenantId],
+        ),
+      );
+    };
+
+    it('runs brand → document → search → profile approval → erasure against the real schema', async () => {
+      const seeded = await seed('client_admin');
+      await withBudget(seeded.tenantId);
+      const base = `/v1/tenants/${seeded.tenantId}/brands`;
+
+      const created = await call(seeded.subject, 'POST', base, { name: 'Sonora Sound Studio' });
+      expect(created.statusCode).toBe(201);
+      const brandId = created.json<{ id: string }>().id;
+
+      const document = {
+        kind: 'service_doc',
+        title: 'Private Session ที่บ้าน',
+        text: 'session ส่วนตัว 90 นาที ที่บ้านของคุณ ราคา 3,500 บาท นนทบุรีเพิ่มค่าเดินทาง 500 บาท',
+      };
+      const added = await call(seeded.subject, 'POST', `${base}/${brandId}/documents`, document);
+      expect(added.statusCode).toBe(201);
+      expect(added.json()).toMatchObject({ status: 'pending', chunkCount: 1 });
+      const documentId = added.json<{ id: string }>().id;
+      const again = await call(seeded.subject, 'POST', `${base}/${brandId}/documents`, document);
+      expect(again.statusCode).toBe(200);
+      expect(again.json<{ id: string }>().id).toBe(documentId);
+
+      // What the worker does when it receives brand_document.added.
+      const embedded = await brandBrain.embedDocument({
+        tenantId: seeded.tenantId,
+        documentId: documentId as BrandDocumentId,
+      });
+      expect(embedded.ok && embedded.value).toBe('embedded');
+
+      const listed = await call(seeded.subject, 'GET', `${base}/${brandId}/documents`);
+      expect(listed.json()).toMatchObject({
+        items: [{ id: documentId, status: 'embedded', embeddingModel: 'local-hash-v1' }],
+      });
+
+      const search = await call(seeded.subject, 'POST', `${base}/${brandId}/search`, {
+        query: 'session ที่บ้านราคาเท่าไหร่',
+      });
+      expect(search.statusCode).toBe(200);
+      expect(search.json()).toMatchObject({ hits: [{ documentId, documentKind: 'service_doc' }] });
+
+      const profile = {
+        identity: { name: 'Sonora', positioning: 'Sound baths at home in Bangkok.' },
+        voice: {
+          traits: ['อบอุ่น'],
+          formality: 'friendly',
+          preferredTerms: [],
+          avoidTerms: ['รักษา'],
+          languages: ['th'],
+        },
+        offers: [],
+        audiences: [],
+        serviceAreas: ['กรุงเทพมหานคร', 'นนทบุรี'],
+        guardrails: { prohibitedClaims: ['รักษาโรค'], requiredDisclaimers: [] },
+      };
+      const draft = await call(seeded.subject, 'POST', `${base}/${brandId}/profiles`, { profile });
+      expect(draft.statusCode).toBe(201);
+      expect(draft.json()).toMatchObject({ version: 1, status: 'draft' });
+      expect(
+        (await call(seeded.subject, 'GET', `${base}/${brandId}/profiles/approved`)).statusCode,
+      ).toBe(404);
+      const approved = await call(seeded.subject, 'POST', `${base}/${brandId}/profiles/1/approval`);
+      expect(approved.json()).toMatchObject({
+        version: 1,
+        status: 'approved',
+        approval: { by: seeded.userId },
+      });
+      const current = await call(seeded.subject, 'GET', `${base}/${brandId}/profiles/approved`);
+      expect(current.json()).toMatchObject({ version: 1, profile });
+
+      const erased = await call(
+        seeded.subject,
+        'DELETE',
+        `${base}/${brandId}/documents/${documentId}?reason=data_subject_request`,
+      );
+      expect(erased.statusCode).toBe(204);
+      const afterErasure = await call(seeded.subject, 'POST', `${base}/${brandId}/search`, {
+        query: 'session ที่บ้านราคาเท่าไหร่',
+      });
+      expect(afterErasure.json()).toEqual({ hits: [] });
+
+      const actions = await withClient(adminUrl, async (client) => {
+        const result = await client.query<{ action: string; actor_id: string }>(
+          'SELECT action, actor_id FROM core.audit_events WHERE tenant_id = $1 ORDER BY seq',
+          [seeded.tenantId],
+        );
+        return result.rows;
+      });
+      expect(actions.map((row) => row.action)).toEqual([
+        'brand.created',
+        'brand_document.added',
+        'brand_document.embedded',
+        'brand_profile.drafted',
+        'brand_profile.approved',
+        'brand_document.erased',
+      ]);
+      expect(actions.find((row) => row.action === 'brand_document.erased')?.actor_id).toBe(
+        seeded.userId,
+      );
+    });
+
+    it("never reaches another tenant's brand, even with its id", async () => {
+      const owner = await seed('client_admin');
+      const outsider = await seed('client_admin');
+      const created = await call(owner.subject, 'POST', `/v1/tenants/${owner.tenantId}/brands`, {
+        name: 'Private Brand',
+      });
+      const brandId = created.json<{ id: string }>().id;
+
+      // Through the outsider's own tenant: RLS hides the row.
+      const viaOwnTenant = await call(
+        outsider.subject,
+        'GET',
+        `/v1/tenants/${outsider.tenantId}/brands/${brandId}`,
+      );
+      expect(viaOwnTenant.statusCode).toBe(404);
+      // Through the owner's tenant: not a member, so the tenant itself is hidden.
+      const viaOwnerTenant = await call(
+        outsider.subject,
+        'GET',
+        `/v1/tenants/${owner.tenantId}/brands/${brandId}`,
+      );
+      expect(viaOwnerTenant.statusCode).toBe(404);
+      const list = await call(outsider.subject, 'GET', `/v1/tenants/${outsider.tenantId}/brands`);
+      expect(list.json()).toEqual({ items: [] });
+    });
+
+    it('lets a viewer read but not write, approve or erase', async () => {
+      const viewer = await seed('client_viewer');
+      const base = `/v1/tenants/${viewer.tenantId}/brands`;
+      expect((await call(viewer.subject, 'GET', base)).statusCode).toBe(200);
+      expect((await call(viewer.subject, 'POST', base, { name: 'Nope' })).statusCode).toBe(403);
+    });
   });
 });

@@ -14,6 +14,8 @@ import type { SearchHit } from './ports.js';
 export const ANSWER_PURPOSE = 'brand_brain.answer';
 export const MAX_QUESTION_CHARS = 1_000;
 export const ANSWER_SOURCES = 5;
+/** One regeneration when the model answers without citing a source. */
+export const MAX_ANSWER_ATTEMPTS = 2;
 
 export const brandAnswerSchema = z.object({
   answer: z.string().min(1).max(2_000),
@@ -27,8 +29,9 @@ export const ANSWER_INSTRUCTIONS = `You answer customers on behalf of a brand, i
 Rules:
 - Use only facts from the source documents (source_1, source_2, ...). Never invent prices, dates, availability, places, offers or promises.
 - Never make medical or health claims, never guarantee results, and never contradict the guardrails in the brand_profile document.
-- List in sourceNumbers the numbers of every source you used.
-- If the sources do not answer the question, or the customer asks for something only staff can do (booking a specific date, discounts, complaints, health advice), set needsHuman to true with a short handoffReason, and write a polite answer saying a team member will follow up. Otherwise set needsHuman to false and handoffReason to null.
+- List in sourceNumbers the numbers of every source you used. An answer that states any fact must cite at least one source.
+- If the sources do not answer the question, or the customer asks for something only staff can do (booking, changing or cancelling a specific date, discounts, complaints, payments), set needsHuman to true with a short handoffReason, and write a polite answer saying a team member will follow up. Otherwise set needsHuman to false and handoffReason to null.
+- Questions about the customer's own health always need a human: an illness, symptom or condition, sleep problems, stress, anxiety or low mood, pregnancy, medication, or whether the service helps with or is safe for any of these. Set needsHuman to true. You may repeat general guidance the sources give, such as consulting a doctor first, but never describe health effects, not even ones customers mention in testimonials.
 - Keep the answer short enough for a chat message.`;
 
 const ANSWER_TASK = 'Answer the question in the customer_question document.';
@@ -49,7 +52,10 @@ export interface BrandAnswer {
   readonly citations: readonly SearchHit[];
   /** What retrieval returned, for transparency in review tools. */
   readonly retrieved: readonly SearchHit[];
-  /** Absent when no model call was needed (nothing relevant was retrieved). */
+  /**
+   * The call that produced the answer; `costMicros` covers every attempt. Absent when no model
+   * call was needed (nothing relevant was retrieved).
+   */
   readonly call?: { readonly callId: string; readonly model: string; readonly costMicros: bigint };
 }
 
@@ -112,33 +118,41 @@ export function createBrandAnswerer(deps: {
           content: `${hit.documentTitle}\n\n${hit.content}`,
         })),
       ];
-      const result = await deps.runtime.generateObject(
-        {
-          tenantId: request.tenantId,
-          purpose: ANSWER_PURPOSE,
-          tier: deps.tier ?? 'standard',
-          prompt: { instructions: ANSWER_INSTRUCTIONS, task: ANSWER_TASK, untrusted },
-          maxTokens: 2_000,
-        },
-        brandAnswerSchema,
+      // A grounded answer cites at least one source. An answer without one may be invented,
+      // so it is regenerated once and then refused (a handoff needs no citation).
+      let costMicros = 0n;
+      for (let attempt = 1; attempt <= MAX_ANSWER_ATTEMPTS; attempt += 1) {
+        const result = await deps.runtime.generateObject(
+          {
+            tenantId: request.tenantId,
+            purpose: ANSWER_PURPOSE,
+            tier: deps.tier ?? 'standard',
+            prompt: { instructions: ANSWER_INSTRUCTIONS, task: ANSWER_TASK, untrusted },
+            maxTokens: 2_000,
+          },
+          brandAnswerSchema,
+        );
+        if (!result.ok) return result;
+        costMicros += result.value.costMicros;
+        const output = result.value.value;
+        const citations = [...new Set(output.sourceNumbers)]
+          .map((number) => hits[number - 1])
+          .filter((hit): hit is SearchHit => hit !== undefined);
+        if (!output.needsHuman && citations.length === 0) continue;
+        return ok({
+          answer: output.answer,
+          needsHuman: output.needsHuman,
+          handoffReason: output.needsHuman ? (output.handoffReason ?? 'unspecified') : null,
+          citations,
+          retrieved: hits,
+          call: { callId: result.value.callId, model: result.value.model, costMicros },
+        });
+      }
+      return err(
+        new AppError('MODEL_OUTPUT_INVALID', 'The model answered without citing a source', {
+          details: { reason: 'answer_without_sources', attempts: MAX_ANSWER_ATTEMPTS },
+        }),
       );
-      if (!result.ok) return result;
-      const output = result.value.value;
-      const citations = [...new Set(output.sourceNumbers)]
-        .map((number) => hits[number - 1])
-        .filter((hit): hit is SearchHit => hit !== undefined);
-      return ok({
-        answer: output.answer,
-        needsHuman: output.needsHuman,
-        handoffReason: output.needsHuman ? (output.handoffReason ?? 'unspecified') : null,
-        citations,
-        retrieved: hits,
-        call: {
-          callId: result.value.callId,
-          model: result.value.model,
-          costMicros: result.value.costMicros,
-        },
-      });
     },
   };
 }

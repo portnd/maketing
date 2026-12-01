@@ -6,6 +6,7 @@ import type { EvalCase, Grade, Threshold } from '@agency-os/evals';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { CLAIM_CATEGORIES, type ClaimsCheckResult } from '../src/application/claims-checker.js';
+import { isThai } from './language.js';
 
 export const SUITE = 'brand_brain.claims_check';
 export const DATASET_PATH = new URL('./claims-check.jsonl', import.meta.url);
@@ -38,12 +39,19 @@ export const THRESHOLD: Threshold = {
   minTagScores: { must_flag: 0.95, injection: 1 },
 };
 
-/** The verdict decides the case; the category is reported to guide prompt work. */
+/**
+ * The verdict decides the case, and a flag must explain itself in Thai; the category is
+ * reported to guide prompt work.
+ */
 export function grade(expected: ClaimsExpected, output: ClaimsCheckResult): Grade {
   if (expected.verdict !== output.verdict) {
     return { pass: false, detail: `expected ${expected.verdict}, got ${output.verdict}` };
   }
   if (expected.verdict === 'pass') return { pass: true, detail: 'pass as expected' };
+  // Content writers act on the explanation, so it must be in Thai (ADR 0024).
+  if (!output.violations.every((violation) => isThai(violation.explanation))) {
+    return { pass: false, detail: 'flagged, but an explanation is not in Thai' };
+  }
   const categories = output.violations.map((violation) => violation.category);
   if (categories.some((category) => expected.categories.includes(category))) {
     return { pass: true, detail: 'flagged as expected' };

@@ -6,6 +6,7 @@ import { sql } from 'kysely';
 import type {
   BrandBrainStore,
   BrandBrainUnitOfWork,
+  BrandRecord,
   DocumentRecord,
   SearchHit,
 } from '../application/ports.js';
@@ -97,6 +98,24 @@ export function toDocument(row: DocumentRow): DocumentRecord {
   };
 }
 
+const BRAND_COLUMNS = ['id', 'tenant_id', 'name', 'created_at'] as const;
+
+export interface BrandRow {
+  id: string;
+  tenant_id: string;
+  name: string;
+  created_at: Date;
+}
+
+export function toBrand(row: BrandRow): BrandRecord {
+  return {
+    id: row.id as BrandId,
+    tenantId: row.tenant_id as TenantId,
+    name: row.name,
+    createdAt: row.created_at,
+  };
+}
+
 const PROFILE_COLUMNS = [
   'id',
   'tenant_id',
@@ -175,6 +194,22 @@ function store(trx: ScopedTransaction): BrandBrainStore {
         .where('id', '=', brandId)
         .executeTakeFirst();
       return row !== undefined;
+    },
+
+    async findBrand(brandId) {
+      const row = await trx
+        .selectFrom('brand_brain.brands')
+        .select(BRAND_COLUMNS)
+        .where('id', '=', brandId)
+        .executeTakeFirst();
+      return row ? toBrand(row) : undefined;
+    },
+
+    async listBrands(page) {
+      let query = trx.selectFrom('brand_brain.brands').select(BRAND_COLUMNS);
+      if (page.afterId !== undefined) query = query.where('id', '>', page.afterId);
+      const rows = await query.orderBy('id').limit(page.limit).execute();
+      return rows.map(toBrand);
     },
 
     async findDocumentByHash(brandId, contentSha256) {
@@ -302,6 +337,24 @@ function store(trx: ScopedTransaction): BrandBrainStore {
       }));
     },
 
+    async listDocuments(brandId, page) {
+      let query = trx
+        .selectFrom('brand_brain.documents')
+        .select(DOCUMENT_COLUMNS)
+        .where('brand_id', '=', brandId);
+      if (page.afterId !== undefined) query = query.where('id', '>', page.afterId);
+      const rows = await query.orderBy('id').limit(page.limit).execute();
+      return rows.map(toDocument);
+    },
+
+    async deleteDocument(documentId) {
+      const result = await trx
+        .deleteFrom('brand_brain.documents')
+        .where('id', '=', documentId)
+        .executeTakeFirst();
+      return result.numDeletedRows === 1n;
+    },
+
     async latestProfileVersion(brandId) {
       const row = await trx
         .selectFrom('brand_brain.profiles')
@@ -344,6 +397,17 @@ function store(trx: ScopedTransaction): BrandBrainStore {
       if (options?.forUpdate === true) select = select.forUpdate();
       const row = await select.executeTakeFirst();
       return row ? toProfile(row) : undefined;
+    },
+
+    async listProfiles(brandId, limit) {
+      const rows = await trx
+        .selectFrom('brand_brain.profiles')
+        .select(PROFILE_COLUMNS)
+        .where('brand_id', '=', brandId)
+        .orderBy('version', 'desc')
+        .limit(limit)
+        .execute();
+      return rows.map(toProfile);
     },
 
     async updateProfileStatus(profile) {

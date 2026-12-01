@@ -108,9 +108,9 @@ const fakeActivities = (status: ApprovalStatus = 'expired') => {
 };
 
 /** Brand Brain activities whose embed step follows a script, one entry per attempt. */
-const fakeBrandActivities = (script: (() => Promise<string>)[]) => {
+const fakeBrandActivities = (script: (() => Promise<string>)[], failStatus = 'failed') => {
   const embedBrandDocument = vi.fn(() => (script.shift() ?? (() => Promise.resolve('embedded')))());
-  const failBrandDocument = vi.fn(() => Promise.resolve('failed'));
+  const failBrandDocument = vi.fn(() => Promise.resolve(failStatus));
   return {
     activities: { embedBrandDocument, failBrandDocument },
     embedBrandDocument,
@@ -119,9 +119,9 @@ const fakeBrandActivities = (script: (() => Promise<string>)[]) => {
 };
 
 describe('brandDocumentEmbedding workflow', () => {
-  const run = async (script: (() => Promise<string>)[]) => {
+  const run = async (script: (() => Promise<string>)[], failStatus?: string) => {
     const taskQueue = `embed-${randomBytes(4).toString('hex')}`;
-    const fake = fakeBrandActivities(script);
+    const fake = fakeBrandActivities(script, failStatus);
     const worker = await startWorker(taskQueue, fake.activities);
     try {
       const handle = await client.workflow.start(brandDocumentEmbedding, {
@@ -159,6 +159,20 @@ describe('brandDocumentEmbedding workflow', () => {
     expect(failBrandDocument).toHaveBeenCalledWith(
       expect.objectContaining({ reason: 'embedding_failed: BUDGET_EXCEEDED' }),
     );
+  });
+
+  it('ends quietly when the document was erased before embedding', async () => {
+    const { outcome, failBrandDocument } = await run([() => Promise.resolve('erased')]);
+    expect(outcome).toBe('erased');
+    expect(failBrandDocument).not.toHaveBeenCalled();
+  });
+
+  it('ends quietly when the document was erased before it could be marked failed', async () => {
+    const { outcome } = await run(
+      [() => Promise.reject(ApplicationFailure.nonRetryable('no budget', 'BUDGET_EXCEEDED'))],
+      'erased',
+    );
+    expect(outcome).toBe('erased');
   });
 
   it('reports a document that had already failed without failing it again', async () => {

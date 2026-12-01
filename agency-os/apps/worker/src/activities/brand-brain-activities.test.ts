@@ -54,7 +54,14 @@ describe('embedBrandDocument activity', () => {
     },
   );
 
-  it.each(['BUDGET_EXCEEDED', 'CONFIG_INVALID', 'NOT_FOUND', 'INTERNAL'] as const)(
+  it('reports an erased document instead of failing', async () => {
+    const { activities } = activitiesWith(err(new AppError('NOT_FOUND', 'Document not found')));
+    await expect(
+      activities.embedBrandDocument({ tenantId: TENANT, documentId: DOCUMENT }),
+    ).resolves.toBe('erased');
+  });
+
+  it.each(['BUDGET_EXCEEDED', 'CONFIG_INVALID', 'INTERNAL'] as const)(
     'does not retry %s',
     async (code) => {
       const { activities } = activitiesWith(err(new AppError(code, 'permanent')));
@@ -84,10 +91,17 @@ describe('failBrandDocument activity', () => {
   });
 
   it('surfaces service errors as failures', async () => {
-    const { activities } = activitiesWith(ok('embedded'), err(new AppError('NOT_FOUND', 'gone')));
+    const { activities } = activitiesWith(ok('embedded'), err(new AppError('INTERNAL', 'bug')));
     const failure = await failureOf(
       activities.failBrandDocument({ tenantId: TENANT, documentId: DOCUMENT, reason: 'x' }),
     );
-    expect(failure).toMatchObject({ nonRetryable: true, type: 'NOT_FOUND' });
+    expect(failure).toMatchObject({ nonRetryable: true, type: 'INTERNAL' });
+  });
+
+  it('reports a document erased before it could be marked failed', async () => {
+    const { activities } = activitiesWith(ok('embedded'), err(new AppError('NOT_FOUND', 'gone')));
+    await expect(
+      activities.failBrandDocument({ tenantId: TENANT, documentId: DOCUMENT, reason: 'x' }),
+    ).resolves.toBe('erased');
   });
 });

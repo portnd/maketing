@@ -1,7 +1,11 @@
 export {
   createBrandBrainService,
+  DEFAULT_PAGE_SIZE,
   DEFAULT_SEARCH_LIMIT,
   EMBED_PURPOSE,
+  ERASURE_REASONS,
+  MAX_PAGE_SIZE,
+  MAX_PROFILE_VERSIONS_LISTED,
   MAX_FAILURE_REASON_LENGTH,
   MAX_QUERY_CHARS,
   MAX_SEARCH_LIMIT,
@@ -13,6 +17,10 @@ export {
   type BrandRef,
   type CreateBrandCommand,
   type DocumentRef,
+  type EraseDocumentCommand,
+  type ErasureReason,
+  type Page,
+  type PageQuery,
   type SaveProfileDraftCommand,
   type SearchQuery,
 } from './application/brand-brain-service.js';
@@ -20,6 +28,7 @@ export {
   ANSWER_INSTRUCTIONS,
   ANSWER_PURPOSE,
   ANSWER_SOURCES,
+  MAX_ANSWER_ATTEMPTS,
   brandAnswerSchema,
   createBrandAnswerer,
   MAX_QUESTION_CHARS,
@@ -64,6 +73,7 @@ export type {
   ChunkEmbedding,
   ChunkToEmbed,
   DocumentRecord,
+  IdPage,
   NewChunk,
   SearchHit,
 } from './application/ports.js';

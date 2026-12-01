@@ -100,15 +100,41 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Full history, so a pull request can be compared with its base below.
+          fetch-depth: 0
           persist-credentials: false
+      - name: Decide whether agent behaviour can have changed
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Each run costs real money (about USD 0.75), so pull requests run the evals only when
+          # prompts, agents, the runtime, the harness, the datasets or dependencies changed.
+          # Pushes to main always run them.
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE_SHA"...HEAD | grep -qE '^(agency-os/(modules/brand-brain|platform/agent-runtime|platform/evals)/|agency-os/pnpm-lock\.yaml$|\.github/workflows/ci\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=LLM evals skipped::No agent, prompt, dataset or dependency change in this pull request."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.scope.outputs.run == 'true'
         with:
           node-version-file: agency-os/.nvmrc
       - run: corepack enable pnpm
+        if: steps.scope.outputs.run == 'true'
       - run: pnpm install --frozen-lockfile
+        if: steps.scope.outputs.run == 'true'
       - name: Golden evals (≥ 50 cases per agent, thresholds in each suite)
+        if: steps.scope.outputs.run == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Per suite; the suites run in parallel.
           EVAL_MAX_USD: '2'
         run: |
           if [ -z "$ANTHROPIC_API_KEY" ]; then

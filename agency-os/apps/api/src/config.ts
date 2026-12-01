@@ -4,6 +4,7 @@ import {
   nodeEnvironment,
   port,
   positiveInteger,
+  secretString,
   secretUrl,
   url,
 } from '@agency-os/config';
@@ -28,6 +29,9 @@ export const apiConfigSchema = z
     OIDC_ISSUER: z.url({ protocol: /^https?$/ }),
     OIDC_AUDIENCE: z.string().min(1),
     OIDC_JWKS_URL: url(['https:', 'http:']),
+
+    /** Query embeddings for Brand Brain search (ADR 0023). Required in production. */
+    VOYAGE_API_KEY: secretString.optional(),
 
     RATE_LIMIT_PER_MINUTE: positiveInteger.prefault('300'),
     /** Shared rate-limit store. Required (with TLS) in production. */
@@ -55,6 +59,13 @@ export const apiConfigSchema = z
         code: 'custom',
         path: ['VALKEY_URL'],
         message: 'a rediss:// (TLS) URL is required in production',
+      });
+    }
+    if (config.VOYAGE_API_KEY === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['VOYAGE_API_KEY'],
+        message: 'required in production',
       });
     }
     if (config.OIDC_JWKS_URL.protocol !== 'https:') {

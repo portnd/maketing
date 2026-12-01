@@ -8,6 +8,7 @@ import {
   ANSWER_INSTRUCTIONS,
   brandAnswerSchema,
   createBrandAnswerer,
+  MAX_ANSWER_ATTEMPTS,
   MAX_QUESTION_CHARS,
   type BrandSearch,
 } from './brand-answerer.js';
@@ -137,6 +138,69 @@ describe('createBrandAnswerer', () => {
     runtime.next = err(new AppError('MODEL_REFUSED', 'no'));
     const refused = await answerer.answer({ tenantId: TENANT, brandId: BRAND, question: 'q' });
     expect(refused.ok ? undefined : refused.error.code).toBe('MODEL_REFUSED');
+  });
+
+  describe('citation invariant', () => {
+    const output = (
+      overrides: Partial<Output>,
+      meta: { callId?: string; costMicros?: bigint } = {},
+    ) =>
+      ok({
+        callId: 'call-x',
+        model: 'claude-test',
+        costMicros: 500n,
+        usage: [],
+        ...meta,
+        value: {
+          answer: 'ราคา 3,500 บาทค่ะ',
+          sourceNumbers: [1],
+          needsHuman: false,
+          handoffReason: null,
+          ...overrides,
+        },
+      });
+
+    it.each([
+      ['cites nothing', { sourceNumbers: [] }],
+      ['cites only sources that were not retrieved', { sourceNumbers: [5] }],
+    ])('regenerates an answer that %s, adding up the cost', async (_label, first) => {
+      runtime.script = [output(first), output({}, { callId: 'call-2', costMicros: 700n })];
+      const result = await answerer.answer({ tenantId: TENANT, brandId: BRAND, question: 'q' });
+      expect(runtime.calls).toHaveLength(2);
+      expect(result.ok && result.value.citations.map((c) => c.chunkId)).toEqual(['chunk-1']);
+      expect(result.ok && result.value.call).toEqual({
+        callId: 'call-2',
+        model: 'claude-test',
+        costMicros: 1_200n,
+      });
+    });
+
+    it('refuses after the last attempt still cites nothing', async () => {
+      runtime.next = output({ sourceNumbers: [] });
+      const result = await answerer.answer({ tenantId: TENANT, brandId: BRAND, question: 'q' });
+      expect(runtime.calls).toHaveLength(MAX_ANSWER_ATTEMPTS);
+      expect(result.ok ? undefined : result.error).toMatchObject({
+        code: 'MODEL_OUTPUT_INVALID',
+        details: { reason: 'answer_without_sources', attempts: 2 },
+      });
+    });
+
+    it('accepts a handoff without citations on the first attempt', async () => {
+      runtime.next = output({ sourceNumbers: [], needsHuman: true, handoffReason: 'booking' });
+      const result = await answerer.answer({ tenantId: TENANT, brandId: BRAND, question: 'q' });
+      expect(runtime.calls).toHaveLength(1);
+      expect(result.ok && result.value).toMatchObject({
+        needsHuman: true,
+        handoffReason: 'booking',
+        citations: [],
+      });
+    });
+
+    it('stops at a model failure on the retry', async () => {
+      runtime.script = [output({ sourceNumbers: [] }), err(new AppError('BUDGET_EXCEEDED', 'cap'))];
+      const result = await answerer.answer({ tenantId: TENANT, brandId: BRAND, question: 'q' });
+      expect(result.ok ? undefined : result.error.code).toBe('BUDGET_EXCEEDED');
+    });
   });
 
   it.each([' ', 'x'.repeat(MAX_QUESTION_CHARS + 1)])(

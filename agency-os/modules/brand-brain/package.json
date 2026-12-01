@@ -20,7 +20,9 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:mutation": "stryker run",
-    "eval": "tsx --conditions=@agency-os/source scripts/eval-claims-check.ts"
+    "eval": "pnpm run \"/^eval:/\"",
+    "eval:claims": "tsx --conditions=@agency-os/source scripts/eval-claims-check.ts",
+    "eval:answer": "tsx --conditions=@agency-os/source scripts/eval-answer.ts"
   },
   "dependencies": {
     "@agency-os/agent-runtime": "workspace:*",

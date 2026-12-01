@@ -1,0 +1,378 @@
+import {
+  brandProfileSchema,
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_SEARCH_LIMIT,
+  DOCUMENT_KINDS,
+  ERASURE_REASONS,
+  MAX_BRAND_NAME_LENGTH,
+  MAX_DOCUMENT_CHARS,
+  MAX_PAGE_SIZE,
+  MAX_QUERY_CHARS,
+  MAX_SEARCH_LIMIT,
+  MAX_SOURCE_URI_LENGTH,
+  MAX_TITLE_LENGTH,
+  PROFILE_STATUSES,
+} from '@agency-os/brand-brain';
+import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { access, requireTenantScope } from '../http/access.js';
+import { decodeIdCursor, encodeIdCursor } from '../http/cursor.js';
+import type { BrandBrainPort, IdPage, PageRequest } from '../ports.js';
+
+const brandView = z.object({ id: z.uuid(), name: z.string(), createdAt: z.iso.datetime() });
+
+const documentView = z.object({
+  id: z.uuid(),
+  kind: z.enum(DOCUMENT_KINDS),
+  title: z.string(),
+  sourceUri: z.string().optional(),
+  charCount: z.number().int(),
+  chunkCount: z.number().int(),
+  status: z.enum(['pending', 'embedded', 'failed']),
+  embeddingModel: z.string().optional(),
+  embeddedAt: z.iso.datetime().optional(),
+  failureReason: z.string().optional(),
+  createdAt: z.iso.datetime(),
+});
+
+const searchHitView = z.object({
+  documentId: z.uuid(),
+  documentTitle: z.string(),
+  documentKind: z.enum(DOCUMENT_KINDS),
+  content: z.string(),
+  score: z.number(),
+});
+
+const profileSummaryView = z.object({
+  version: z.number().int(),
+  status: z.enum(PROFILE_STATUSES),
+  createdBy: z.object({ type: z.enum(['user', 'agent', 'system']), id: z.string() }),
+  approval: z.object({ by: z.uuid(), at: z.iso.datetime() }).optional(),
+  createdAt: z.iso.datetime(),
+});
+
+const profileView = profileSummaryView.extend({ profile: brandProfileSchema });
+
+const page = <T extends z.ZodType>(item: T) =>
+  z.object({ items: z.array(item), nextCursor: z.string().optional() });
+
+const pageQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
+  cursor: z.string().max(256).optional(),
+});
+
+const tenantParams = z.object({ tenantId: z.uuid() });
+const brandParams = tenantParams.extend({ brandId: z.uuid() });
+const documentParams = brandParams.extend({ documentId: z.uuid() });
+const versionParams = brandParams.extend({
+  version: z.coerce.number().int().min(1).max(1_000_000),
+});
+
+/** Room for the largest document (1M characters, up to 3 UTF-8 bytes each) plus JSON. */
+const DOCUMENT_BODY_LIMIT = 4 * 1_048_576;
+
+function pageRequest(query: { limit: number; cursor?: string | undefined }): PageRequest {
+  if (query.cursor === undefined) return { limit: query.limit };
+  const after = decodeIdCursor(query.cursor);
+  if (!after.ok) throw after.error;
+  return { limit: query.limit, after: after.value };
+}
+
+function pageResponse<T>(result: IdPage<T>) {
+  return {
+    items: [...result.items],
+    ...(result.nextAfter !== undefined && { nextCursor: encodeIdCursor(result.nextAfter) }),
+  };
+}
+
+/**
+ * Brand Brain over HTTP (ADR 0024). Every route is tenant-scoped and declares the permission
+ * it needs; row-level security still isolates tenants underneath. Document text and search
+ * queries travel only in request bodies, never in URLs, so they stay out of access logs.
+ */
+export const brandBrainRoutes: FastifyPluginCallbackZod<{ brandBrain: BrandBrainPort }> = (
+  app,
+  options,
+  done,
+) => {
+  const brandBrain = options.brandBrain;
+  const unwrap = <T>(result: { ok: true; value: T } | { ok: false; error: Error }): T => {
+    if (!result.ok) throw result.error;
+    return result.value;
+  };
+
+  app.get(
+    '/v1/tenants/:tenantId/brands',
+    {
+      config: { access: access.tenant('brand.read') },
+      schema: {
+        summary: 'Brands of the tenant, oldest first',
+        tags: ['brand-brain'],
+        params: tenantParams,
+        querystring: pageQuery,
+        response: { 200: page(brandView) },
+      },
+    },
+    async (request) => {
+      const scope = requireTenantScope(request.principal);
+      return pageResponse(unwrap(await brandBrain.listBrands(scope, pageRequest(request.query))));
+    },
+  );
+
+  app.post(
+    '/v1/tenants/:tenantId/brands',
+    {
+      config: { access: access.tenant('brand.write') },
+      schema: {
+        summary: 'Create a brand (names are unique per tenant, ignoring case)',
+        tags: ['brand-brain'],
+        params: tenantParams,
+        body: z.strictObject({ name: z.string().min(1).max(MAX_BRAND_NAME_LENGTH) }),
+        response: { 201: brandView },
+      },
+    },
+    async (request, reply) => {
+      const scope = requireTenantScope(request.principal);
+      const brand = unwrap(await brandBrain.createBrand(scope, request.body.name));
+      return reply.code(201).send(brand);
+    },
+  );
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId',
+    {
+      config: { access: access.tenant('brand.read') },
+      schema: {
+        summary: 'One brand',
+        tags: ['brand-brain'],
+        params: brandParams,
+        response: { 200: brandView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await brandBrain.getBrand(requireTenantScope(request.principal), request.params.brandId),
+      ),
+  );
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/documents',
+    {
+      config: { access: access.tenant('brand.read') },
+      schema: {
+        summary: 'Documents of a brand with their embedding status (metadata only)',
+        tags: ['brand-brain'],
+        params: brandParams,
+        querystring: pageQuery,
+        response: { 200: page(documentView) },
+      },
+    },
+    async (request) => {
+      const scope = requireTenantScope(request.principal);
+      const result = await brandBrain.listDocuments(
+        scope,
+        request.params.brandId,
+        pageRequest(request.query),
+      );
+      return pageResponse(unwrap(result));
+    },
+  );
+
+  app.post(
+    '/v1/tenants/:tenantId/brands/:brandId/documents',
+    {
+      bodyLimit: DOCUMENT_BODY_LIMIT,
+      config: {
+        access: access.tenant('brand.write'),
+        rateLimit: { max: 60, timeWindow: 60_000 },
+      },
+      schema: {
+        summary:
+          'Add a document; it is embedded in the background. The same content returns the existing document (200).',
+        tags: ['brand-brain'],
+        params: brandParams,
+        body: z.strictObject({
+          kind: z.enum(DOCUMENT_KINDS),
+          title: z.string().min(1).max(MAX_TITLE_LENGTH),
+          sourceUri: z
+            .url({ protocol: /^https$/ })
+            .max(MAX_SOURCE_URI_LENGTH)
+            .optional(),
+          text: z.string().min(1).max(MAX_DOCUMENT_CHARS),
+        }),
+        response: { 200: documentView, 201: documentView },
+      },
+    },
+    async (request, reply) => {
+      const scope = requireTenantScope(request.principal);
+      const { sourceUri, ...fields } = request.body;
+      const { document, created } = unwrap(
+        await brandBrain.addDocument(scope, request.params.brandId, {
+          ...fields,
+          ...(sourceUri !== undefined && { sourceUri }),
+        }),
+      );
+      return reply.code(created ? 201 : 200).send(document);
+    },
+  );
+
+  app.delete(
+    '/v1/tenants/:tenantId/brands/:brandId/documents/:documentId',
+    {
+      config: { access: access.tenant('brand.erase') },
+      schema: {
+        summary: 'Erase a document with its chunks and embeddings (PDPA); audited',
+        tags: ['brand-brain'],
+        params: documentParams,
+        querystring: z.strictObject({ reason: z.enum(ERASURE_REASONS) }),
+        response: { 204: z.null() },
+      },
+    },
+    async (request, reply) => {
+      const scope = requireTenantScope(request.principal);
+      unwrap(
+        await brandBrain.eraseDocument(
+          scope,
+          request.params.brandId,
+          request.params.documentId,
+          request.query.reason,
+        ),
+      );
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.post(
+    '/v1/tenants/:tenantId/brands/:brandId/search',
+    {
+      config: {
+        access: access.tenant('brand.read'),
+        // Each search pays for a query embedding; the tenant budget is the hard stop.
+        rateLimit: { max: 120, timeWindow: 60_000 },
+      },
+      schema: {
+        summary: "Semantic search over one brand's embedded documents, closest first",
+        tags: ['brand-brain'],
+        params: brandParams,
+        body: z.strictObject({
+          query: z.string().min(1).max(MAX_QUERY_CHARS),
+          limit: z.number().int().min(1).max(MAX_SEARCH_LIMIT).default(DEFAULT_SEARCH_LIMIT),
+        }),
+        response: { 200: z.object({ hits: z.array(searchHitView) }) },
+      },
+    },
+    async (request) => {
+      const scope = requireTenantScope(request.principal);
+      const hits = unwrap(
+        await brandBrain.search(scope, request.params.brandId, {
+          text: request.body.query,
+          limit: request.body.limit,
+        }),
+      );
+      return { hits: [...hits] };
+    },
+  );
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/profiles',
+    {
+      config: { access: access.tenant('brand.read') },
+      schema: {
+        summary: 'Profile versions of a brand, newest first (without bodies)',
+        tags: ['brand-brain'],
+        params: brandParams,
+        response: { 200: z.object({ items: z.array(profileSummaryView) }) },
+      },
+    },
+    async (request) => {
+      const scope = requireTenantScope(request.principal);
+      const versions = unwrap(await brandBrain.listProfiles(scope, request.params.brandId));
+      return { items: [...versions] };
+    },
+  );
+
+  app.post(
+    '/v1/tenants/:tenantId/brands/:brandId/profiles',
+    {
+      config: { access: access.tenant('brand.write') },
+      schema: {
+        summary: 'Save a profile draft as the next version; a human approves it separately',
+        tags: ['brand-brain'],
+        params: brandParams,
+        body: z.strictObject({ profile: brandProfileSchema }),
+        response: { 201: profileView },
+      },
+    },
+    async (request, reply) => {
+      const scope = requireTenantScope(request.principal);
+      const draft = unwrap(
+        await brandBrain.saveProfileDraft(scope, request.params.brandId, request.body.profile),
+      );
+      return reply.code(201).send(draft);
+    },
+  );
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/profiles/approved',
+    {
+      config: { access: access.tenant('brand.read') },
+      schema: {
+        summary: 'The approved profile agents work from',
+        tags: ['brand-brain'],
+        params: brandParams,
+        response: { 200: profileView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await brandBrain.getApprovedProfile(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+        ),
+      ),
+  );
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/profiles/:version',
+    {
+      config: { access: access.tenant('brand.read') },
+      schema: {
+        summary: 'One profile version, with its body',
+        tags: ['brand-brain'],
+        params: versionParams,
+        response: { 200: profileView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await brandBrain.getProfile(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.version,
+        ),
+      ),
+  );
+
+  app.post(
+    '/v1/tenants/:tenantId/brands/:brandId/profiles/:version/approval',
+    {
+      config: { access: access.tenant('brand.profile.approve') },
+      schema: {
+        summary: 'Approve a draft; the previously approved version becomes superseded',
+        tags: ['brand-brain'],
+        params: versionParams,
+        response: { 200: profileView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await brandBrain.approveProfile(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.version,
+        ),
+      ),
+  );
+
+  done();
+};

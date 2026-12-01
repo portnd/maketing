@@ -102,8 +102,24 @@ export function mapAnthropicError(error: unknown): AppError {
 }
 
 /**
+ * The JSON the model returned for a structured-output request, or undefined when it is not
+ * JSON at all. Validation against the schema is the runtime's job, deliberately: the SDK's
+ * `messages.parse` throws on a mismatch, which would lose the usage of a call that was
+ * already billed and turn a retryable bad answer into an internal error.
+ */
+export function parseJsonText(message: Anthropic.Beta.BetaMessage): unknown {
+  const text = message.content.find((block) => block.type === 'text')?.text;
+  if (text === undefined) return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Anthropic adapter. Uses the beta Messages endpoint for server-side refusal
- * fallback; structured output goes through `messages.parse` with a Zod format.
+ * fallback; structured output sends a JSON schema built from the Zod schema.
  * Thinking is left to the model's adaptive default (it cannot be disabled on
  * Opus 5.5); depth is controlled with `output_config.effort`.
  */
@@ -119,21 +135,13 @@ export function createAnthropicGateway(client: Anthropic): ModelGateway {
         fallbacks: 'default' as const,
       };
       try {
-        if (request.outputSchema) {
-          const message = await client.beta.messages.parse({
-            ...base,
-            output_config: {
-              effort: request.effort,
-              format: betaZodOutputFormat(request.outputSchema),
-            },
-          });
-          return ok(toResponse(message, message.parsed_output));
-        }
         const message = await client.beta.messages.create({
           ...base,
-          output_config: { effort: request.effort },
+          output_config: request.outputSchema
+            ? { effort: request.effort, format: betaZodOutputFormat(request.outputSchema) }
+            : { effort: request.effort },
         });
-        return ok(toResponse(message, undefined));
+        return ok(toResponse(message, request.outputSchema ? parseJsonText(message) : undefined));
       } catch (error) {
         return err(mapAnthropicError(error));
       }
