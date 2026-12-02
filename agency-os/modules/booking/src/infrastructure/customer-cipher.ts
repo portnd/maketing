@@ -34,9 +34,11 @@ function invalid(message: string): AppError {
 }
 
 function secretKey(encoded: string, name: string): Result<KeyObject, AppError> {
-  // 32 bytes are 43 base64 characters and one `=` of padding.
+  // 32 bytes are 43 base64 characters and one `=` of padding. Decoding is lenient, so the input
+  // must equal the canonical encoding of what it decodes to (with or without the padding).
   const bytes = Buffer.from(encoded, 'base64');
-  if (!/^[A-Za-z0-9+/]{43}=?$/.test(encoded) || bytes.length !== KEY_BYTES) {
+  const canonical = bytes.toString('base64');
+  if (bytes.length !== KEY_BYTES || (encoded !== canonical && encoded !== canonical.slice(0, -1))) {
     return err(invalid(`${name} must be ${String(KEY_BYTES)} bytes, base64`));
   }
   return ok(createSecretKey(bytes));

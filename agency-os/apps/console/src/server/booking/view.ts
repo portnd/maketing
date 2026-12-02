@@ -1,5 +1,9 @@
+import { z } from 'zod';
 import type { Booking } from '../api/client';
 import { addDays, bangkokDate, daysRange, mondayOf, parseDate } from './time';
+
+const uuidSchema = z.uuid();
+const isUuid = (value: string): boolean => uuidSchema.safeParse(value).success;
 
 export type CalendarView = 'day' | 'week';
 
@@ -56,12 +60,11 @@ export function newBookingQuery(
   query: Readonly<Record<string, string | string[] | undefined>>,
   now: Date,
 ): { readonly serviceId?: string; readonly areaId?: string; readonly date: string } {
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const serviceId = single(query['serviceId']);
   const areaId = single(query['areaId']);
   return {
-    ...(uuid.test(serviceId) && { serviceId: serviceId.toLowerCase() }),
-    ...(uuid.test(areaId) && { areaId: areaId.toLowerCase() }),
+    ...(isUuid(serviceId) && { serviceId: serviceId.toLowerCase() }),
+    ...(isUuid(areaId) && { areaId: areaId.toLowerCase() }),
     date: parseDate(single(query['date'])) ?? bangkokDate(now),
   };
 }
