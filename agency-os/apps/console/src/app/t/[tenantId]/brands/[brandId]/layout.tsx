@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { portalBrandPath } from '../../../../../server/portal/access';
 import { load, requireApi } from '../../../../../server/request';
 
 /** One brand: its name and its sections (Brand Brain, data, SEO, readiness, B2B pipeline). */
@@ -35,7 +36,15 @@ export default async function BrandLayout({
         </Link>
         <span className="text-slate-400"> / </span>
       </p>
-      <h1 className="mb-4 text-2xl font-semibold">{brand.name}</h1>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-semibold">{brand.name}</h1>
+        <Link
+          href={portalBrandPath(tenantId, brandId)}
+          className="text-sm text-slate-600 underline hover:text-slate-900"
+        >
+          ดูแบรนด์นี้ในมุมมองลูกค้า
+        </Link>
+      </div>
       <nav
         aria-label="ส่วนของแบรนด์"
         className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200"

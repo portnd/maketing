@@ -89,6 +89,18 @@
       "credentials": [
         { "type": "password", "value": "e2e-password-local-only", "temporary": false }
       ]
+    },
+    {
+      "id": "e2e00000-0000-4000-8000-000000000002",
+      "username": "e2e-client",
+      "email": "e2e-client@agency-os.test",
+      "emailVerified": true,
+      "firstName": "E2E",
+      "lastName": "Client",
+      "enabled": true,
+      "credentials": [
+        { "type": "password", "value": "e2e-password-local-only", "temporary": false }
+      ]
     }
   ]
 }

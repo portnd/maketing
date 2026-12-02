@@ -20,6 +20,9 @@ export const E2E = {
   ports,
   userSubject: 'e2e00000-0000-4000-8000-000000000001',
   username: 'e2e-owner',
+  // The client's approver (client_approver in the e2e tenant): signs in to the Client Portal.
+  clientSubject: 'e2e00000-0000-4000-8000-000000000002',
+  clientUsername: 'e2e-client',
   password: 'e2e-password-local-only',
   clientSecret: 'console-dev-secret-local-only',
   // 32 fixed bytes, base64url: the login-state key for local runs only.

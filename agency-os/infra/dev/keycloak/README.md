@@ -10,6 +10,12 @@ in this repository, and are never used anywhere else.
 | Console client  | `agency-os-console` / `console-dev-secret-local-only` |
 | User            | `e2e-owner` / `e2e-password-local-only`               |
 | User id (`sub`) | `e2e00000-0000-4000-8000-000000000001`                |
+| Client user     | `e2e-client` / `e2e-password-local-only`              |
+| Client `sub`    | `e2e00000-0000-4000-8000-000000000002`                |
+
+`apps/console/e2e/prepare.ts` makes `e2e-owner` the agency owner of the `e2e` tenant and
+`e2e-client` its `client_approver`, so the end-to-end tests cover both the console and the Client
+Portal (ADR 0039).
 
 It differs from the stage 0 realm (`infra/internal/keycloak-setup.sh`) on purpose: no OTP and a
 lenient lockout, so tests can sign in unattended. The admin console is at

@@ -263,8 +263,55 @@ describe('GET /v1/me', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       userId: ALICE,
-      memberships: [{ tenantId: TENANT_A, tenantName: 'Sound Healing', role: 'strategist' }],
+      memberships: [
+        {
+          tenantId: TENANT_A,
+          tenantName: 'Sound Healing',
+          role: 'strategist',
+          permissions: [
+            'tenant.read',
+            'approval.read',
+            'approval.decide',
+            'brand.read',
+            'brand.write',
+            'analytics.read',
+            'analytics.manage',
+            'booking.read',
+            'pipeline.read',
+            'pipeline.write',
+            'pipeline.approve',
+            'content.read',
+            'content.write',
+            'feedback.read',
+            'feedback.write',
+          ],
+        },
+      ],
     });
+  });
+
+  it('lists a client viewer read-only permissions, so the portal hides every decision', async () => {
+    api.world.memberships = [
+      { tenantId: TENANT_A, tenantName: 'Sound Healing', role: 'client_viewer' },
+    ];
+    const response = await api.app.inject({
+      method: 'GET',
+      url: '/v1/me',
+      headers: await bearer(),
+    });
+    expect(response.statusCode).toBe(200);
+    expect(
+      response.json<{ memberships: { permissions: string[] }[] }>().memberships[0]?.permissions,
+    ).toEqual([
+      'tenant.read',
+      'approval.read',
+      'brand.read',
+      'analytics.read',
+      'booking.read',
+      'pipeline.read',
+      'content.read',
+      'feedback.read',
+    ]);
   });
 
   it('fails closed with a generic 500 when the response would violate its schema', async () => {

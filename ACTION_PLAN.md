@@ -175,8 +175,7 @@ agency-os/
 ├── apps/
 │   ├── api/               # Fastify HTTP + webhook receivers (composition root)
 │   ├── worker/            # Temporal workers (composition root)
-│   ├── console/           # Ops Console (Next.js)
-│   └── portal/            # Client Portal (Next.js)
+│   ├── console/           # Ops Console (Next.js) + Client Portal ที่ /portal (ADR 0039)
 ├── modules/               # bounded contexts — แต่ละตัวมี domain/ application/ infrastructure/ interface/
 │   ├── identity-access/
 │   ├── tenancy/
@@ -389,7 +388,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 - [ ] **External penetration test** และแก้ไขช่องโหว่ระดับ critical/high ทั้งหมด
 - [ ] DR drill: กู้คืนฐานข้อมูลจาก PITR และวัด RTO/RPO จริง
-- [ ] Client Portal v1: dashboard, อนุมัติงาน, ดู pipeline และการจอง และดาวน์โหลดรายงาน
+- [x] Client Portal v1: dashboard, อนุมัติงาน, ดู pipeline และการจอง และดาวน์โหลดรายงาน (2026-12-02, ADR 0039: อยู่ใน `apps/console` ที่ `/portal` ใช้ BFF, Keycloak และ session เดิม; ลูกค้าที่มีแต่ role ฝั่งลูกค้าเข้าพอร์ทัลทันทีหลัง login และทีมเอเจนซี่ดูได้จากลิงก์ "มุมมองลูกค้า"; ไม่เพิ่มสิทธิ์ใด ๆ เพราะ role ลูกค้ามีสิทธิ์ที่พอร์ทัลใช้อยู่แล้ว และ `GET /v1/me` ส่ง permissions ของแต่ละ membership ให้หน้าเว็บซ่อนสิ่งที่ API จะปฏิเสธ)
 - [ ] Case study #1 พร้อมตัวเลขเทียบ baseline
 - [ ] Retrospective 90 วัน และปรับแผนเดือนที่ 4–6
 
@@ -450,7 +449,8 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - **ตัวเลข:** API `GET …/reports/weekly` สรุป 8 ตัวชี้วัด (คลิก/การแสดงผลจาก Search Console, เซสชัน/key events/รายได้จาก GA4, ค่าโฆษณา/ลีด/การซื้อจาก Meta) เทียบสัปดาห์ก่อนและค่าเฉลี่ย 4 สัปดาห์ พร้อมช่องทางและแคมเปญที่เปลี่ยนมากที่สุด และบอกว่าแหล่งไหนข้อมูลยังไม่ครบ
   - **ความผิดปกติ:** Temporal schedule 09:00 (เวลาไทย) ตรวจ 7 วันล่าสุดที่ข้อมูลนิ่งแล้ว เทียบกับ median ของวันเดียวกันใน 8 สัปดาห์ก่อน ต้องผ่านทั้ง robust z-score และ % ที่เปลี่ยน (info ≥ 3σ และ 25%, warning ≥ 4σ และ 40%, critical ≥ 6σ และ 60%) ตัวเลขน้อยกว่าเกณฑ์ขั้นต่ำไม่แจ้ง เก็บใน `analytics.anomalies` แบบ idempotent พร้อม outbox event และทีมกด "รับทราบ" ได้ (audit)
   - **ร่างรายงาน:** MCP `get_weekly_summary`, `list_anomalies` และ prompt `weekly_report` ให้ Claude chat เขียนภาษาไทย 3 หัวข้อจากตัวเลขในเครื่องมือเท่านั้น
-  - **ยังขาด:** ส่งรายงานอัตโนมัติตรงเวลา (DoD "ส่งตรงเวลา 100%"), แจ้งเตือนไป LINE/อีเมล, ปฏิทินวันหยุด และ dashboard ที่ลูกค้าเปิดเอง
+  - **Dashboard ของลูกค้า (2026-12-02, ADR 0039):** Client Portal แสดงตัวเลขสำคัญของสัปดาห์เทียบสัปดาห์ก่อน ความผิดปกติที่ยังเปิดอยู่ (อ่านอย่างเดียว) และดาวน์โหลด CSV ของสรุปรายสัปดาห์และตัวเลขรายวัน
+  - **ยังขาด:** ส่งรายงานอัตโนมัติตรงเวลา (DoD "ส่งตรงเวลา 100%"), แจ้งเตือนไป LINE/อีเมล และปฏิทินวันหยุด
 
 ### 8.3 Conversation Engine
 - **เป้าหมาย:** เปลี่ยนแชตเป็นการจองตลอด 24 ชั่วโมงโดยไม่เพิ่มแอดมิน
@@ -1161,11 +1161,15 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
-- **2026-12-02** — v1.28 Feedback Loop วงจรแรก (ข้อ 8.12, Sprint 7 ข้อ 7, ADR 0038):
+- **2026-12-02** — v1.30 Feedback Loop วงจรแรก (ข้อ 8.12, Sprint 7 ข้อ 7, ADR 0038):
   - schema `feedback` (migration 0023): คำถามที่ตอบไม่ได้ (ไม่ระบุตัวตนก่อนเก็บด้วย redaction ของ Brand Brain), เรื่องที่เอกสารขาด, เอกสารที่ร่างพร้อมคำถามอ้างอิง; FORCE RLS และ constraint ทุก invariant (อนุมัติแล้วต้องมีการตัดสินของคนและเอกสารใน Brand Brain)
   - จัดกลุ่มรายสัปดาห์แบบ deterministic (normalise ภาษาไทย ตัดคำลงท้าย/คำถาม + Jaccard ของคำและ trigram, property test); แชตหรือคนตั้งชื่อและรวมกลุ่ม
   - อนุมัติผ่าน approvals (`feedback.gap_document`, ตัดสินได้ที่หน้าเอกสารเท่านั้น) และเพิ่มเอกสารเข้า Brand Brain ใน transaction เดียวกันผ่าน `createScopedBrandBrainUnitOfWork` ที่ผูกใน composition root ของ API — ล้มขั้นใดขั้นหนึ่ง ย้อนทั้งหมด
   - สิทธิ์ใหม่ `feedback.read`, `feedback.write`, `feedback.approve`; API 17 route, Console แท็บ "ช่องว่างความรู้", MCP 5 เครื่องมือ + 2 prompt และ prompt/เครื่องมือ Brand Brain เดิมสั่งให้บันทึกคำถามเมื่อหาคำตอบไม่เจอ
+- **2026-12-02** — v1.28 Client Portal v1 (W12, ADR 0039) เสร็จก่อนกำหนด:
+  - อยู่ใน `apps/console` ที่ `/portal/t/{tenant}/brands/{brand}` (ไม่แยก `apps/portal`) ใช้ BFF, Keycloak client, session ใน Valkey และ CSP เดิม; ลูกค้าเข้าพอร์ทัลทันทีหลัง login, คอนโซลส่ง role ฝั่งลูกค้ากลับไปที่พอร์ทัล และทีมเอเจนซี่ดูตัวอย่างได้ด้วยสิทธิ์ของตัวเอง
+  - หน้า: ภาพรวม (ตัวเลขสำคัญเทียบสัปดาห์ก่อน, งานรออนุมัติ, การจอง 7 วันข้างหน้า, ความผิดปกติ, มูลค่าไปป์ไลน์และที่ปิดได้ปีนี้), รออนุมัติ (คอนเทนต์ผ่าน `content.approve`, ข้อความติดต่อและใบเสนอราคาผ่าน `pipeline.approve` ไม่ใช้ route อนุมัติทั่วไป; ขอให้แก้ไขต้องมีความเห็น), การจอง (ไม่มีข้อมูลส่วนบุคคล; ผู้ดูแลฝั่งลูกค้ายืนยัน/ยกเลิกได้) และรายงาน (CSV สร้างใน BFF: UTF-8 + BOM, กัน formula injection)
+  - ไม่เปลี่ยนสิทธิ์; `GET /v1/me` ส่ง `permissions` ต่อ membership และเทสต์ "client portal capabilities" ล็อกสิทธิ์ที่พอร์ทัลใช้; Playwright เพิ่มเส้นทางของผู้อนุมัติฝั่งลูกค้า (ผู้ใช้ `e2e-client` ใน realm สำหรับ dev)
 - **2026-12-02** — v1.27 Founder อนุมัติ D9 (ADR 0033 Web Engine และลำดับงาน), D13 (แหล่งข้อมูลวิจัยและกติกาการเก็บตามตารางข้อ 8.15.4) และ D14 (เป้าหมายเว็บลูกค้า #1: B2C เพิ่มเพื่อน LINE + ขอจอง, B2B ขอใบเสนอราคา, วัดที่ 30/90 วัน) ตามค่าที่แนะนำ; ADR 0033 เปลี่ยนเป็น Accepted; Web 0 เริ่มได้เมื่อ ADR 0035 เขียนเสร็จ
 - **2026-12-02** — v1.26 Content Engine v1 (ข้อ 8.5, ADR 0037) เสร็จก่อนกำหนด W8–W9:
   - schema `content` (migration 0022): ชิ้นงาน วงจรสถานะ (state machine + property test) และผลลัพธ์ต่อชิ้น; FORCE RLS และ constraint ทุก invariant (งานที่อนุมัติ/ตั้งเวลา/เผยแพร่ต้องมีการอนุมัติของคน)
