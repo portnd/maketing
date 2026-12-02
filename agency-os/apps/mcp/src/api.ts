@@ -1,5 +1,6 @@
 import { brandProfileSchema, type BrandProfile } from '@agency-os/brand-brain/contract';
 import { z } from 'zod';
+import { createFeedbackApi, type FeedbackApi } from './feedback-api.js';
 import { createPipelineApi, type PipelineApi } from './pipeline-api.js';
 
 /**
@@ -457,7 +458,7 @@ export class ApiError extends Error {
 }
 
 /** The API as the MCP tools use it; the B2B pipeline part lives in pipeline-api.ts. */
-export interface AgencyApi extends PipelineApi {
+export interface AgencyApi extends PipelineApi, FeedbackApi {
   workspaces(token: string): Promise<Workspaces>;
   brands(token: string, tenantId: string): Promise<Brands>;
   dataConnections(token: string, tenantId: string, brandId: string): Promise<DataConnections>;
@@ -717,6 +718,7 @@ export function createAgencyApi(deps: {
 
   return {
     ...createPipelineApi(call),
+    ...createFeedbackApi(call),
 
     async workspaces(token) {
       return (await get(token, '/v1/me', {}, meSchema)).memberships;

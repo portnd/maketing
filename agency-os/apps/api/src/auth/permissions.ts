@@ -34,6 +34,9 @@ export const PERMISSIONS = [
   'content.read',
   'content.write',
   'content.approve',
+  'feedback.read',
+  'feedback.write',
+  'feedback.approve',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -92,6 +95,19 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   Brand Profile (brand.profile.approve): the Creative Director side (agency_owner, creative)
  *   and the client side (client_admin, client_approver).
  *
+ * Feedback Loop (ADR 0038). Questions are stored de-identified; an approved gap document becomes
+ * knowledge Brand Brain answers customers from:
+ * - feedback.read: everyone who reads the brand sees the weekly groups, topics and drafts.
+ * - feedback.write: records unanswered questions, names and merges topics, drafts and submits gap
+ *   documents: the people who author brand material (as brand.write) and ops, who answer
+ *   customers on LINE and at the booking desk and so hear what the documents lack.
+ * - feedback.approve: lets a drafted document into Brand Brain. A new permission rather than
+ *   brand.write: brand.write is the authors' permission (strategist and client_admin draft with
+ *   it), while this is a sign-off on facts and claims the agent will repeat to customers. It
+ *   mirrors brand.profile.approve and content.approve: the Creative Director side (agency_owner,
+ *   creative) and the client side (client_admin, client_approver), whose business it describes.
+ *   client_approver signs off without being able to write, as for the Brand Profile.
+ *
  * Client Portal (ADR 0039) adds no grant: every portal page and action maps to a permission the
  * client roles already hold for the reasons above, and the portal hides what a role lacks.
  * - Home and reports (weekly summary, open anomalies read-only, marketing-daily CSV):
@@ -127,6 +143,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'feedback.read',
+    'feedback.write',
+    'feedback.approve',
   ],
   strategist: [
     'tenant.read',
@@ -142,6 +161,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.approve',
     'content.read',
     'content.write',
+    'feedback.read',
+    'feedback.write',
   ],
   creative: [
     'tenant.read',
@@ -155,6 +176,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'feedback.read',
+    'feedback.write',
+    'feedback.approve',
   ],
   // Engineers operate the platform; they do not approve or author client-facing material.
   engineer: [
@@ -165,6 +189,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'analytics.read',
     'booking.read',
     'content.read',
+    'feedback.read',
   ],
   performance: [
     'tenant.read',
@@ -175,6 +200,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'analytics.manage',
     'booking.read',
     'content.read',
+    'feedback.read',
   ],
   // Ops runs the booking desk (the schedule, the catalogue, contacting customers) and keeps the
   // B2B pipeline's records; it does not approve outreach or proposals.
@@ -191,6 +217,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.read',
     'pipeline.write',
     'content.read',
+    'feedback.read',
+    'feedback.write',
   ],
   client_admin: [
     'tenant.read',
@@ -213,6 +241,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'feedback.read',
+    'feedback.write',
+    'feedback.approve',
   ],
   client_approver: [
     'tenant.read',
@@ -226,6 +257,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.approve',
     'content.read',
     'content.approve',
+    'feedback.read',
+    'feedback.approve',
   ],
   client_viewer: [
     'tenant.read',
@@ -235,6 +268,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'booking.read',
     'pipeline.read',
     'content.read',
+    'feedback.read',
   ],
 };
 

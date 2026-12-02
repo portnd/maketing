@@ -11,10 +11,12 @@ const meResponse = z.object({
       tenantId: z.uuid(),
       tenantName: z.string(),
       role: z.enum(ROLES),
+      // A permission list grows with every module, so the contract declares it extensible:
+      // clients must ignore values they do not know (oasdiff treats `enum` additions as breaking).
       permissions: z
-        .array(z.enum(PERMISSIONS))
+        .array(z.string().meta({ 'x-extensible-enum': [...PERMISSIONS] }))
         .describe(
-          'What the role may do in this tenant (ADR 0039). Clients use it only to hide what the API would refuse; the API checks every call.',
+          'What the role may do in this tenant (ADR 0039). Clients use it only to hide what the API would refuse; the API checks every call. New values may appear: ignore unknown ones.',
         ),
     }),
   ),

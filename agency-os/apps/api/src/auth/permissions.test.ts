@@ -28,8 +28,12 @@ describe('roleGrants', () => {
   // analytics.read, analytics.manage,
   // booking.read, booking.write, booking.manage, booking.customer.read,
   // pipeline.read, pipeline.write, pipeline.approve,
-  // content.read, content.write, content.approve
+  // content.read, content.write, content.approve,
+  // feedback.read, feedback.write, feedback.approve
   type Row = [
+    boolean,
+    boolean,
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -52,19 +56,19 @@ describe('roleGrants', () => {
     boolean,
   ];
   const rows: Record<Role, Row> = {
-    agency_owner: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
-    strategist: [T, F, T, T, T, T, F, F, T, T, T, F, F, F, T, T, T, T, T, F],
-    creative: [T, F, T, T, T, T, T, F, T, F, F, F, F, F, T, F, F, T, T, T],
-    engineer: [T, T, T, F, T, F, F, F, T, F, T, F, F, F, F, F, F, T, F, F],
-    performance: [T, F, T, T, T, F, F, F, T, T, T, F, F, F, F, F, F, T, F, F],
-    ops: [T, F, T, T, T, F, F, F, T, F, T, T, T, T, T, T, F, T, F, F],
-    client_admin: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
-    client_approver: [T, F, T, T, T, F, T, F, T, F, T, F, F, F, T, F, T, T, F, T],
-    client_viewer: [T, F, T, F, T, F, F, F, T, F, T, F, F, F, T, F, F, T, F, F],
+    agency_owner: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
+    strategist: [T, F, T, T, T, T, F, F, T, T, T, F, F, F, T, T, T, T, T, F, T, T, F],
+    creative: [T, F, T, T, T, T, T, F, T, F, F, F, F, F, T, F, F, T, T, T, T, T, T],
+    engineer: [T, T, T, F, T, F, F, F, T, F, T, F, F, F, F, F, F, T, F, F, T, F, F],
+    performance: [T, F, T, T, T, F, F, F, T, T, T, F, F, F, F, F, F, T, F, F, T, F, F],
+    ops: [T, F, T, T, T, F, F, F, T, F, T, T, T, T, T, T, F, T, F, F, T, T, F],
+    client_admin: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
+    client_approver: [T, F, T, T, T, F, T, F, T, F, T, F, F, F, T, F, T, T, F, T, T, F, T],
+    client_viewer: [T, F, T, F, T, F, F, F, T, F, T, F, F, F, T, F, F, T, F, F, T, F, F],
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(20);
+    expect(PERMISSIONS).toHaveLength(23);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [
@@ -98,6 +102,7 @@ describe('grantedPermissions', () => {
       'booking.read',
       'pipeline.read',
       'content.read',
+      'feedback.read',
     ]);
   });
 });

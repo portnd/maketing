@@ -4,6 +4,8 @@ import type { IdGenerator, TenantId, UserId } from '@agency-os/kernel';
 import { enqueueOutboxEvent } from '@agency-os/outbox';
 import { sql } from 'kysely';
 import type {
+  BrandBrainEffects,
+  BrandBrainScope,
   BrandBrainStore,
   BrandBrainUnitOfWork,
   BrandRecord,
@@ -594,21 +596,48 @@ function store(trx: ScopedTransaction): BrandBrainStore {
 }
 
 /** One transaction per unit of work: Brand Brain rows, audit event and outbox event commit together. */
+function transaction(trx: ScopedTransaction, tenantId: TenantId, ids: IdGenerator) {
+  return {
+    store: store(trx),
+    effects: {
+      audit: (event: Parameters<BrandBrainEffects['audit']>[0]) =>
+        appendAuditEvent(trx, { ...event, tenantId }, ids),
+      publish: (event: Parameters<BrandBrainEffects['publish']>[0]) =>
+        enqueueOutboxEvent(trx, { ...event, tenantId }, ids),
+    },
+  };
+}
+
 export function createKyselyBrandBrainUnitOfWork(
   db: Database,
   ids: IdGenerator,
 ): BrandBrainUnitOfWork {
   return {
     run: (scope, work) =>
-      withAccessScope(db, scope, (trx) =>
-        work({
-          store: store(trx),
-          effects: {
-            audit: (event) => appendAuditEvent(trx, { ...event, tenantId: scope.tenantId }, ids),
-            publish: (event) =>
-              enqueueOutboxEvent(trx, { ...event, tenantId: scope.tenantId }, ids),
-          },
-        }),
-      ),
+      withAccessScope(db, scope, (trx) => work(transaction(trx, scope.tenantId, ids))),
+  };
+}
+
+/**
+ * Brand Brain bound to another module's open transaction (mirrors approvals'
+ * `createScopedApprovalsUnitOfWork`): a document a person approved elsewhere (a Feedback Loop gap
+ * document, ADR 0038) is added through this module's own rules, audit and outbox, and commits or
+ * rolls back with the approval that let it in. Only the bound tenant (and user) may run in it.
+ */
+export function createScopedBrandBrainUnitOfWork(
+  trx: ScopedTransaction,
+  bound: BrandBrainScope,
+  ids: IdGenerator,
+): BrandBrainUnitOfWork {
+  return {
+    run: (scope, work) => {
+      if (
+        scope.tenantId !== bound.tenantId ||
+        (scope.userId !== undefined && scope.userId !== bound.userId)
+      ) {
+        throw new Error('Brand Brain scope differs from the enclosing transaction');
+      }
+      return work(transaction(trx, bound.tenantId, ids));
+    },
   };
 }

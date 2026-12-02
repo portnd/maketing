@@ -15,7 +15,15 @@ import {
   type SeededTenant,
 } from './support.js';
 
-const APPLICATION_SCHEMAS = ['booking', 'brand_brain', 'content', 'core', 'onboarding', 'pipeline'];
+const APPLICATION_SCHEMAS = [
+  'booking',
+  'brand_brain',
+  'content',
+  'core',
+  'feedback',
+  'onboarding',
+  'pipeline',
+];
 
 type AdminClient = Parameters<Parameters<typeof asAdmin>[0]>[0];
 
@@ -129,6 +137,10 @@ describe('structural guarantees (every table)', () => {
       'core.tenant_budgets',
       'core.tenants',
       'core.users',
+      'feedback.gap_document_sources',
+      'feedback.gap_documents',
+      'feedback.gap_topics',
+      'feedback.questions',
       'onboarding.requirement_statuses',
       'pipeline.accounts',
       'pipeline.brand_settings',
@@ -328,6 +340,28 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, 10, 1, 0, 0, 'system', 'seed')`,
           [tenant.tenantId, itemId],
         );
+        const topicId = uuidV7Generator.next();
+        const questionId = uuidV7Generator.next();
+        const gapDocumentId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO feedback.gap_topics (id, tenant_id, brand_id, name, status, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, 'Parking', 'drafting', 'system', 'seed')`,
+          [topicId, tenant.tenantId, brandId],
+        );
+        await client.query(
+          `INSERT INTO feedback.questions (id, tenant_id, brand_id, channel, text, occurred_at, topic_id, recorded_by_type, recorded_by_id)
+           VALUES ($1, $2, $3, 'line', 'Where can I park?', now(), $4, 'system', 'seed')`,
+          [questionId, tenant.tenantId, brandId, topicId],
+        );
+        await client.query(
+          `INSERT INTO feedback.gap_documents (id, tenant_id, brand_id, topic_id, title, kind, body, status, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, $4, 'Parking', 'faq', 'Floor B1', 'draft', 'system', 'seed')`,
+          [gapDocumentId, tenant.tenantId, brandId, topicId],
+        );
+        await client.query(
+          `INSERT INTO feedback.gap_document_sources (tenant_id, document_id, question_id) VALUES ($1, $2, $3)`,
+          [tenant.tenantId, gapDocumentId, questionId],
+        );
       }
     });
   });
@@ -358,6 +392,10 @@ describe('behavioural guarantees', () => {
     'core.cost_entries',
     'core.outbox_events',
     'core.tenant_budgets',
+    'feedback.gap_document_sources',
+    'feedback.gap_documents',
+    'feedback.gap_topics',
+    'feedback.questions',
     'onboarding.requirement_statuses',
     'pipeline.accounts',
     'pipeline.brand_settings',
@@ -518,6 +556,12 @@ describe('behavioural guarantees', () => {
     // Content is archived, never deleted (migration 0022).
     ['DELETE FROM content.items'],
     ['DELETE FROM content.item_metrics'],
+    // Topics are dismissed and drafts discarded, never deleted; questions wait for the paused
+    // PDPA retention work (migration 0023). Citations are added or removed, never changed.
+    ['DELETE FROM feedback.questions'],
+    ['DELETE FROM feedback.gap_topics'],
+    ['DELETE FROM feedback.gap_documents'],
+    ['UPDATE feedback.gap_document_sources SET question_id = question_id'],
   ])('denies the application role privileges it was never granted: %s', async (statement) => {
     const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
       await sql.raw(statement).execute(trx);
