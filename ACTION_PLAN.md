@@ -543,6 +543,18 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **ลำดับงาน:** Growth Content Loop (ข้อ 8.5.1, สร้างแล้ว รอ merge) → ระดับ 1 (retrieval + bandit) → ADR ของ ML service → ระดับ 2 เมื่อข้อมูลถึงเกณฑ์
 - **KPI:** lead ต่อโพสต์ (ต้องขึ้นทุกเดือน), อัตราผ่านรอบแรก, จำนวนรอบแก้ต่อชิ้น และสัดส่วนบทเรียนที่ยังใช้ได้
 
+#### 8.5.3 วิจัยกลุ่มลูกค้าและคอนเทนต์ตามกลุ่ม (2026-12-02)
+- **เป้าหมาย:** รู้ว่าลูกค้าแต่ละกลุ่มเป็นใคร มีปัญหาอะไร พูดด้วยคำแบบไหน แล้วผลิตคอนเทนต์ให้ตรงกลุ่ม และวัดว่ากลุ่มไหนให้ lead จริง
+- **หลักฐานที่ใช้ (ตามกติกา D13):**
+  - **ของแบรนด์เอง:** คำค้น Search Console, GA4 แยกอายุ/เพศ/ภูมิภาค/อุปกรณ์ (ถ้าเปิด Google signals), Meta Ads แยกอายุ/เพศ/พื้นที่ (สิทธิ์อ่านที่มีอยู่), ข้อมูลการจอง และ ICP ฝั่ง B2B
+  - **สาธารณะ:** รีวิว Google ของแบรนด์และคู่แข่ง, Pantip, คอมเมนต์ YouTube และ TikTok ในหมวดเดียวกัน และโฆษณาคู่แข่งใน Meta Ad Library โดย chat อ่านทีละหน้าและบันทึกแหล่งที่มา
+- **Persona ที่มีหลักฐาน:** แต่ละกลุ่มมี pain point, สิ่งที่อยากได้, ข้อกังวล, คำที่ใช้จริง, ช่องทาง และจังหวะตัดสินใจ พร้อมลิงก์หลักฐานทุกข้อ และต้องมีคนยืนยันก่อนใช้
+- **คอนเทนต์ตามกลุ่ม:** ชิ้นงานติดป้าย persona และ Claude เขียนด้วยภาษา, pain point และ CTA ของกลุ่มนั้น ลิงก์ติดตามแยกผลตามกลุ่ม scorecard แสดง lead ต่อกลุ่ม และ persona มีกติกาความสดของความรู้เหมือนบทเรียน (ADR 0041)
+- **กติกา:**
+  - สร้างจากข้อมูลรวมยอดหรือข้อความที่ไม่ระบุตัวตนเท่านั้น ไม่เก็บข้อมูลรายบุคคล
+  - ห้ามแบ่งกลุ่มหรือยิงโฆษณาตามภาวะสุขภาพ (ข้อมูลอ่อนไหวตาม PDPA และขัดนโยบายโฆษณาของ Meta) ให้ใช้ความเครียดหรือการพักผ่อนแทนชื่อโรค สอดคล้องกับคำต้องห้ามข้อ 3.3
+- **ลำดับ:** เป็นส่วนเดียวกับ Web 0 (โมดูล `insight` และด่าน `personas_confirmed` ข้อ 8.15) สร้างครั้งเดียวใช้ร่วมกันทั้งคอนเทนต์, Growth Loop และเว็บไซต์ เขียน ADR 0035 ก่อนเริ่มโค้ด แล้วทำต่อจาก Growth Content Loop
+
 ### 8.6 Local Search Engine (SEO / GEO)
 - **เป้าหมาย:** ให้ลูกค้าค้นเจอทั้งบน Google Maps, Google Search และในคำตอบของ AI
 - **ขอบเขต v1:** Google Business Profile, flow ขอรีวิว, ร่างคำตอบรีวิว, หน้าบริการตามพื้นที่และ GEO baseline
@@ -1219,6 +1231,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - ลิงก์ UTM ต่อชิ้น (https, ไม่ redirect, `ct-<12 hex>`) และ lead อัตโนมัติจาก GA4 + Meta แยกจากตัวเลขที่คนกรอก
   - Playbook: บทเรียนที่เซิร์ฟเวอร์ตรวจกับข้อมูลและคนอนุมัติผ่าน `growth.lesson`, ตรวจซ้ำรายสัปดาห์ → `stale` + คำขอปลด, half-life 6 สัปดาห์, fatigue, scorecard และ A/B ในช่วงเวลาเดียวกัน
   - สิทธิ์ `growth.read`/`growth.write`; API 11 route; problem document มี `details.reason` สำหรับ error ฝั่ง client; Console แท็บ "เติบโต"; MCP 6 เครื่องมือ (คำอธิบายอ้างเกณฑ์จากค่าคงที่ของเซิร์ฟเวอร์) + prompt `trend_research`, `content_creator`, `review_growth` และปรับ `content_plan_week`, `write_post`
+- **2026-12-02** — v1.32 เพิ่มข้อ 8.5.3 วิจัยกลุ่มลูกค้าและคอนเทนต์ตามกลุ่ม (persona ที่มีหลักฐานและคนยืนยัน, วัด lead ต่อกลุ่ม, ห้ามแบ่งกลุ่มตามภาวะสุขภาพ; สร้างร่วมกับ Web 0 หลังเขียน ADR 0035)
 - **2026-12-02** — v1.31 Tenant isolation suite ครอบคลุม schema `analytics` และ `vault` แล้ว และปิดช่องโหว่ที่เทสต์เจอ:
   - เทสต์ใหม่: agency_app อ่าน/เพิ่ม/แก้/ลบแถวของ tenant อื่นไม่ได้ (รวม WITH CHECK) ทุกตาราง analytics + vault; ตารางสิทธิ์ของ `agency_agent_reader`, relay (scheduler + reminder scan) และ agency_app ถูกล็อกจาก catalog; มีแค่ agency_app ที่เข้าถึง `vault.credentials` ได้ (ADR 0028 §4); guard ใน catalog ว่าทุกตารางที่มี `tenant_id` ในทุก schema ต้อง ENABLE + FORCE RLS และทุก view ต้องเป็น `security_invoker`
   - ช่องโหว่: SQL ที่ agent เขียนเรียก `set_config('app.tenant_id', …)` ใน SELECT เดียวแล้วอ่านข้อมูล tenant อื่นได้ แก้ด้วย migration 0024 (sealed agent scope ผูกกับ transaction id, `analytics.enter_agent_scope`) และ `runAgentQuery` เรียกก่อน READ ONLY; ADR 0028 §5 เพิ่ม amendment
