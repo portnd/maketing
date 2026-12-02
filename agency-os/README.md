@@ -156,7 +156,7 @@ Both are distroless and run as UID 65532.
 boundaries (dependency-cruiser), migration lint (Squawk), typecheck, all tests with coverage
 thresholds, generated-types and API-contract drift checks and build. CI (`../.github/workflows/`)
 adds hadolint + Trivy image scan, gitleaks, OSV, Semgrep (community + `.semgrep/` project rules),
-Checkov, CodeQL, OpenAPI breaking-change detection on PRs (oasdiff) and nightly mutation testing
+Checkov, CodeQL, OpenAPI breaking-change detection on PRs (oasdiff) (an intentional break is listed, one oasdiff message per line, in `apps/api/openapi-breaking-allowlist.txt` and reviewed in its PR) and nightly mutation testing
 (`pnpm test:mutation`, Stryker, break threshold 80).
 
 Integration tests start their own PostgreSQL container — no local stack needed for `pnpm test`.
