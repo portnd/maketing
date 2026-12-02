@@ -69,6 +69,7 @@ async function connectWithRetry(address: string): Promise<void> {
 }
 
 beforeAll(async () => {
+  const bundling = testWorkflowBundle();
   Runtime.install({ shutdownSignals: [] });
   container = await new GenericContainer('temporalio/temporal:1.5.1')
     .withCommand(['server', 'start-dev', '--ip', '0.0.0.0', '--namespace', NAMESPACE])
@@ -77,7 +78,9 @@ beforeAll(async () => {
     .start();
   await connectWithRetry(`${container.getHost()}:${String(container.getMappedPort(7233))}`);
   client = new Client({ connection, namespace: NAMESPACE });
-});
+  // Bundled once here, so no test pays for webpack (slow under coverage on CI) in its own budget.
+  await bundling;
+}, 180_000);
 
 afterAll(async () => {
   await native.close();

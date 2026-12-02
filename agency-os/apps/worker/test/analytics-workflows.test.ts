@@ -55,6 +55,7 @@ function database(connectionString: string, applicationName: string): Database {
 }
 
 beforeAll(async () => {
+  const bundling = testWorkflowBundle();
   Runtime.install({ shutdownSignals: [] });
   container = await new GenericContainer('temporalio/temporal:1.5.1')
     .withCommand(['server', 'start-dev', '--ip', '0.0.0.0', '--namespace', NAMESPACE])
@@ -76,7 +77,9 @@ beforeAll(async () => {
   client = new Client({ connection, namespace: NAMESPACE });
   app = database(appUrl, 'analytics-workflow-tests');
   scheduler = database(relayUrl, 'analytics-scheduler-workflow-tests');
-}, 120_000);
+  // Bundled once here, so no test pays for webpack (slow under coverage on CI) in its own budget.
+  await bundling;
+}, 180_000);
 
 afterAll(async () => {
   await app.destroy();

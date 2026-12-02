@@ -174,11 +174,17 @@ describe('redactPersonalData', () => {
       });
       return Math.min(...samples);
     };
-    time(2_000); // warm up the JIT
-    const ratio = time(40_000) / time(10_000);
-    expect(ratio).toBeLessThan(10);
+    time(1_000); // warm up the JIT
+    // Alternating rounds, lowest ratio: a busy CI runner (other packages' tests in parallel) can
+    // stall one round by seconds, but a quadratic scanner scales about 16x in every round. The
+    // sizes stay small because coverage instrumentation makes this loop ~10x slower on CI.
+    const ratios = [0, 1, 2, 3, 4].map(() => {
+      const small = time(2_500);
+      return time(10_000) / small;
+    });
+    expect(Math.min(...ratios)).toBeLessThan(10);
     // Mutation testing instruments every statement, which slows this test several times over.
-  }, 30_000);
+  }, 60_000);
 });
 
 describe('checksums', () => {
