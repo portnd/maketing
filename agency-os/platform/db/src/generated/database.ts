@@ -28,6 +28,12 @@ export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AnalyticsAgentScopes {
+  created_at: Generated<Timestamp>;
+  tenant_id: string;
+  xact_id: string;
+}
+
 export interface AnalyticsAnomalies {
   acknowledged_at: Timestamp | null;
   acknowledged_by: string | null;
@@ -907,6 +913,7 @@ export interface DB {
   'analytics_read.marketing_daily': AnalyticsReadMarketingDaily;
   'analytics_read.meta_ads_daily': AnalyticsReadMetaAdsDaily;
   'analytics_read.search_console_daily': AnalyticsReadSearchConsoleDaily;
+  'analytics.agent_scopes': AnalyticsAgentScopes;
   'analytics.anomalies': AnalyticsAnomalies;
   'analytics.connections': AnalyticsConnections;
   'analytics.ga4_daily': AnalyticsGa4Daily;

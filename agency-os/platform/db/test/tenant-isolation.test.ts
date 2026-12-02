@@ -2,20 +2,23 @@
  * Tenant isolation suite (ENGINEERING_STANDARDS §4.3). Structural checks run over
  * EVERY table, so a new table without RLS fails CI automatically.
  */
-import { uuidV7Generator } from '@agency-os/kernel';
-import { sql } from 'kysely';
+import { uuidV7Generator, type TenantId } from '@agency-os/kernel';
+import { sql, type RawBuilder } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withAccessScope } from '../src/access-scope.js';
-import { createDatabase, type Database } from '../src/database.js';
+import { withAccessScope, type ScopedTransaction } from '../src/access-scope.js';
+import type { Database } from '../src/database.js';
 import {
   appDatabase,
   asAdmin,
+  databaseAs,
   postgres,
   seedTenantWithMember,
   type SeededTenant,
 } from './support.js';
 
+/** Every schema that holds tenant tables. The catalog guard below fails when a new one appears. */
 const APPLICATION_SCHEMAS = [
+  'analytics',
   'booking',
   'brand_brain',
   'content',
@@ -24,9 +27,138 @@ const APPLICATION_SCHEMAS = [
   'media',
   'onboarding',
   'pipeline',
+  'vault',
 ];
 
+/**
+ * A pg_policies row that limits rows to one tenant: the request scope for agency_app, or the
+ * sealed agent scope (migration 0024) for agency_agent_reader's read-only policies. The reader's
+ * policies must never go back to current_tenant_id(): agent SQL can rewrite that setting.
+ */
+const TENANT_SCOPED_POLICY = `(
+  (coalesce(qual, '') LIKE '%core.current_tenant_id()%'
+    AND (with_check IS NULL OR with_check LIKE '%core.current_tenant_id()%')
+    AND NOT (roles @> ARRAY['agency_agent_reader']::name[]))
+  OR (roles = ARRAY['agency_agent_reader']::name[] AND cmd = 'SELECT'
+    AND qual LIKE '%analytics.agent_tenant_id()%'))`;
+
+/** Schemas PostgreSQL itself owns; everything else is ours and is checked. */
+const SYSTEM_SCHEMA_FILTER = `n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'`;
+
 type AdminClient = Parameters<Parameters<typeof asAdmin>[0]>[0];
+
+/** What `seedAnalytics` created for one tenant, so tests can aim at exactly those rows. */
+interface AnalyticsSeed {
+  readonly tenantId: TenantId;
+  readonly brandId: string;
+  readonly credentialId: string;
+  readonly searchConsoleId: string;
+  readonly ga4Id: string;
+  readonly metaAdsId: string;
+  readonly syncRunId: string;
+}
+
+/**
+ * One row in every analytics and vault table for a tenant's brand (migrations 0013–0020): a
+ * sealed Meta token, one connection per provider, a sync run, a fact row per source and an
+ * anomaly. The vault bytes only have to satisfy the length checks; nothing here decrypts.
+ */
+async function seedAnalytics(
+  client: AdminClient,
+  tenantId: TenantId,
+  brandId: string,
+): Promise<AnalyticsSeed> {
+  const credentialId = uuidV7Generator.next();
+  const searchConsoleId = uuidV7Generator.next();
+  const ga4Id = uuidV7Generator.next();
+  const metaAdsId = uuidV7Generator.next();
+  const syncRunId = uuidV7Generator.next();
+  await client.query(
+    `INSERT INTO vault.credentials (id, tenant_id, provider, purpose, label, key_id, wrapped_key, iv,
+       ciphertext, auth_tag, rotate_after, created_by_type, created_by_id)
+     VALUES ($1, $2, 'meta_ads', 'read', 'Meta read token', 'seed-key', decode(repeat('01', 384), 'hex'),
+       decode(repeat('02', 12), 'hex'), decode(repeat('03', 32), 'hex'), decode(repeat('04', 16), 'hex'),
+       now() + interval '90 days', 'system', 'seed')`,
+    [credentialId, tenantId],
+  );
+  await client.query(
+    `INSERT INTO analytics.connections (id, tenant_id, brand_id, provider, external_account, credential_id, history_start)
+     VALUES ($1, $4, $5, 'search_console', 'sc-domain:example.com', NULL, '2026-01-01'),
+            ($2, $4, $5, 'ga4', 'properties/1', NULL, '2026-01-01'),
+            ($3, $4, $5, 'meta_ads', 'act_1', $6, '2026-01-01')`,
+    [searchConsoleId, ga4Id, metaAdsId, tenantId, brandId, credentialId],
+  );
+  await client.query(
+    `INSERT INTO analytics.sync_runs (id, tenant_id, connection_id, window_start, window_end, status,
+       rows_written, workflow_id, started_at, finished_at)
+     VALUES ($1, $2, $3, '2026-11-01', '2026-11-07', 'succeeded', 3, 'analytics-sync-seed', now(), now())`,
+    [syncRunId, tenantId, searchConsoleId],
+  );
+  await client.query(
+    `INSERT INTO analytics.search_console_daily (tenant_id, connection_id, date, page, query, country,
+       device, clicks, impressions, position, sync_run_id)
+     VALUES ($1, $2, '2026-11-01', 'https://example.com/', 'sound bath', 'tha', 'MOBILE', 5, 100, 3.5, $3)`,
+    [tenantId, searchConsoleId, syncRunId],
+  );
+  await client.query(
+    `INSERT INTO analytics.ga4_daily (tenant_id, connection_id, date, channel_group, source, medium,
+       campaign, landing_page, device, sessions, total_users, new_users, engaged_sessions, key_events,
+       revenue_minor, currency, sync_run_id)
+     VALUES ($1, $2, '2026-11-01', 'Organic Search', 'google', 'organic', '(not set)', '/', 'mobile',
+       10, 8, 4, 6, 1, 250000, 'THB', $3)`,
+    [tenantId, ga4Id, syncRunId],
+  );
+  await client.query(
+    `INSERT INTO analytics.meta_ads_daily (tenant_id, connection_id, date, campaign_id, campaign_name,
+       impressions, clicks, spend_minor, currency, leads, purchases, purchase_value_minor, sync_run_id)
+     VALUES ($1, $2, '2026-11-01', '1200', 'Campaign', 1000, 20, 50000, 'THB', 2, 1, 250000, $3)`,
+    [tenantId, metaAdsId, syncRunId],
+  );
+  await client.query(
+    `INSERT INTO analytics.anomalies (id, tenant_id, brand_id, metric, date, value, expected,
+       deviation_pct, z_score, baseline_size, direction, severity, detected_by)
+     VALUES ($1, $2, $3, 'sessions', '2026-11-01', 10, 20, -50, -3.5, 4, 'down', 'warning', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId],
+  );
+  return { tenantId, brandId, credentialId, searchConsoleId, ga4Id, metaAdsId, syncRunId };
+}
+
+/**
+ * Every privilege granted explicitly to `role`, as sorted lines such as
+ * `SELECT analytics.connections(id, status)` (a column grant) or `USAGE SCHEMA vault`. It reads
+ * the ACLs rather than has_*_privilege, so a new grant shows up even where an existing grant
+ * already covers it.
+ */
+async function grantsTo(role: string, schemas?: readonly string[]): Promise<string[]> {
+  return asAdmin(async (client) => {
+    const result = await client.query<{ line: string }>(
+      `WITH objects AS (
+         SELECT a.privilege_type || ' SCHEMA ' || n.nspname AS line, n.nspname AS schema
+           FROM pg_namespace n, aclexplode(n.nspacl) a
+          WHERE a.grantee = $1::regrole
+         UNION ALL
+         SELECT a.privilege_type || ' ' || n.nspname || '.' || c.relname, n.nspname
+           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace, aclexplode(c.relacl) a
+          WHERE a.grantee = $1::regrole
+         UNION ALL
+         SELECT a.privilege_type || ' ' || n.nspname || '.' || c.relname
+                  || '(' || string_agg(att.attname, ', ' ORDER BY att.attname) || ')', n.nspname
+           FROM pg_attribute att
+           JOIN pg_class c ON c.oid = att.attrelid
+           JOIN pg_namespace n ON n.oid = c.relnamespace, aclexplode(att.attacl) a
+          WHERE a.grantee = $1::regrole AND NOT att.attisdropped
+          GROUP BY a.privilege_type, n.nspname, c.relname
+         UNION ALL
+         SELECT a.privilege_type || ' ' || p.oid::regprocedure::text, n.nspname
+           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace, aclexplode(p.proacl) a
+          WHERE a.grantee = $1::regrole
+       )
+       SELECT line FROM objects WHERE $2::text[] IS NULL OR schema = ANY($2) ORDER BY line COLLATE "C"`,
+      [role, schemas ?? null],
+    );
+    return result.rows.map((row) => row.line);
+  });
+}
 
 /** One row in every booking table for a tenant's brand (migration 0019). */
 async function seedBooking(client: AdminClient, tenantId: string, brandId: string): Promise<void> {
@@ -102,7 +234,7 @@ async function tableSecurity(): Promise<TableSecurity[]> {
                        WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped) AS "hasTenantId"
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE c.relkind IN ('r', 'p') AND n.nspname = ANY($1)
-        ORDER BY 1`,
+        ORDER BY (n.nspname || '.' || c.relname) COLLATE "C"`,
       [APPLICATION_SCHEMAS],
     );
     return result.rows;
@@ -112,6 +244,13 @@ async function tableSecurity(): Promise<TableSecurity[]> {
 describe('structural guarantees (every table)', () => {
   it('finds the application tables', async () => {
     expect((await tableSecurity()).map((t) => t.table)).toEqual([
+      'analytics.agent_scopes',
+      'analytics.anomalies',
+      'analytics.connections',
+      'analytics.ga4_daily',
+      'analytics.meta_ads_daily',
+      'analytics.search_console_daily',
+      'analytics.sync_runs',
       'booking.areas',
       'booking.bookings',
       'booking.customers',
@@ -154,6 +293,7 @@ describe('structural guarantees (every table)', () => {
       'pipeline.outreach_drafts',
       'pipeline.proposal_lines',
       'pipeline.proposals',
+      'vault.credentials',
     ]);
   });
 
@@ -168,32 +308,104 @@ describe('structural guarantees (every table)', () => {
       const result = await client.query<{ table: string }>(
         `SELECT DISTINCT schemaname || '.' || tablename AS table FROM pg_policies
           WHERE schemaname || '.' || tablename = ANY($1)
-            AND coalesce(qual, '') NOT LIKE '%current_tenant_id()%'
-            AND NOT (roles @> ARRAY['agency_outbox_relay']::name[])`,
+            AND NOT ${TENANT_SCOPED_POLICY}
+            AND NOT (roles @> ARRAY['agency_outbox_relay']::name[])
+            AND schemaname || '.' || tablename <> 'analytics.agent_scopes'`,
         [tenantTables],
       );
       return result.rows.map((row) => row.table);
     });
     // memberships also lets users see their own rows; every other tenant table is tenant-only.
+    // The relay's policies and analytics.agent_scopes are the listed exceptions in the next test.
     expect(unscoped).toEqual([]);
   });
 
-  it('allows cross-tenant access only to the outbox relay: outbox events and confirmed bookings', async () => {
+  // Catalog guard over EVERY schema, not only the list above: a table with a tenant_id column in
+  // a schema this suite has never heard of still needs RLS enabled AND forced, or CI fails.
+  it('enables and FORCES row-level security on every tenant_id table in every schema', async () => {
+    const tables = await asAdmin(async (client) => {
+      const result = await client.query<{ table: string; schema: string; secure: boolean }>(
+        `SELECT n.nspname || '.' || c.relname AS table, n.nspname AS schema,
+                c.relrowsecurity AND c.relforcerowsecurity AS secure
+           FROM pg_class c
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+           JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+          WHERE c.relkind IN ('r', 'p') AND ${SYSTEM_SCHEMA_FILTER}
+          ORDER BY (n.nspname || '.' || c.relname) COLLATE "C"`,
+      );
+      return result.rows;
+    });
+    // A justified exception would be listed here with its reason. There is none today.
+    const allowedWithoutForcedRls: readonly string[] = [];
+    expect(tables.filter((t) => !t.secure && !allowedWithoutForcedRls.includes(t.table))).toEqual(
+      [],
+    );
+    // The guard is not vacuous, and a new schema with tenant data must join APPLICATION_SCHEMAS
+    // so the behavioural checks reach it too.
+    expect([...new Set(tables.map((t) => t.schema))]).toEqual(APPLICATION_SCHEMAS);
+  });
+
+  // A view runs with its owner's rights unless it is security_invoker, and the migration owner is
+  // not bound by the readers' policies: such a view would show every tenant's rows.
+  it("makes every view security_invoker, so the caller's own RLS applies through it", async () => {
+    const views = await asAdmin(async (client) => {
+      const result = await client.query<{ view: string; invoker: boolean }>(
+        `SELECT n.nspname || '.' || c.relname AS view,
+                coalesce(c.reloptions @> ARRAY['security_invoker=true'], false) AS invoker
+           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE c.relkind IN ('v', 'm') AND ${SYSTEM_SCHEMA_FILTER}
+          ORDER BY (n.nspname || '.' || c.relname) COLLATE "C"`,
+      );
+      return result.rows;
+    });
+    expect(views).toEqual([
+      { view: 'analytics_read.ga4_daily', invoker: true },
+      { view: 'analytics_read.marketing_daily', invoker: true },
+      { view: 'analytics_read.meta_ads_daily', invoker: true },
+      { view: 'analytics_read.search_console_daily', invoker: true },
+    ]);
+  });
+
+  it('allows cross-tenant access only to the outbox relay: outbox events, confirmed bookings and due connections', async () => {
     const crossTenant = await asAdmin(async (client) => {
       const result = await client.query<{ table: string; policy: string; roles: string[] }>(
         `SELECT schemaname || '.' || tablename AS table, policyname AS policy, roles::text[] AS roles
            FROM pg_policies
-          WHERE schemaname = ANY($1) AND coalesce(qual, '') NOT LIKE '%current_tenant_id()%'
+          WHERE schemaname = ANY($1) AND NOT ${TENANT_SCOPED_POLICY}
           ORDER BY policyname`,
         [APPLICATION_SCHEMAS],
       );
       return result.rows;
     });
+    // The intended exceptions. Each is also pinned to its columns by the relay's privilege test.
     expect(crossTenant).toEqual([
+      // The sealed agent scope (migration 0024): keyed by the caller's own transaction id, and no
+      // role holds a privilege on the table, so only its SECURITY DEFINER functions reach it.
+      {
+        table: 'analytics.agent_scopes',
+        policy: 'agent_scopes_expired_delete',
+        roles: ['public'],
+      },
+      {
+        table: 'analytics.agent_scopes',
+        policy: 'agent_scopes_own_transaction_insert',
+        roles: ['public'],
+      },
+      {
+        table: 'analytics.agent_scopes',
+        policy: 'agent_scopes_own_transaction_read',
+        roles: ['public'],
+      },
       // The reminder scan (migration 0019): four columns of confirmed bookings, nothing else.
       {
         table: 'booking.bookings',
         policy: 'bookings_reminder_scan',
+        roles: ['agency_outbox_relay'],
+      },
+      // The sync scheduler (migration 0014): four columns of active connections, nothing else.
+      {
+        table: 'analytics.connections',
+        policy: 'connections_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
       {
@@ -209,7 +421,7 @@ describe('structural guarantees (every table)', () => {
     ]);
   });
 
-  it.each(['agency_app', 'agency_outbox_relay'])(
+  it.each(['agency_app', 'agency_outbox_relay', 'agency_agent_reader'])(
     'gives the %s role no superuser, BYPASSRLS, login or table ownership',
     async (roleName) => {
       const facts = await asAdmin(async (client) => {
@@ -231,6 +443,134 @@ describe('structural guarantees (every table)', () => {
       expect(facts.owned).toBe(0);
     },
   );
+
+  // ADR 0028 §5: the reader may read the analytics_read views, the fact tables behind them and
+  // the non-secret columns of connections they join, and enter its sealed tenant scope. Nothing
+  // else: no writes, no vault, no sync_runs, no anomalies, no core, no other module.
+  it('grants agency_agent_reader exactly the read path of ADR 0028 §5, in every schema', async () => {
+    expect(await grantsTo('agency_agent_reader')).toEqual([
+      'EXECUTE analytics.agent_tenant_id()',
+      'EXECUTE analytics.enter_agent_scope(uuid)',
+      'SELECT analytics.connections(brand_id, external_account, id, provider, status, synced_through, tenant_id)',
+      'SELECT analytics.ga4_daily',
+      'SELECT analytics.meta_ads_daily',
+      'SELECT analytics.search_console_daily',
+      'SELECT analytics_read.ga4_daily',
+      'SELECT analytics_read.marketing_daily',
+      'SELECT analytics_read.meta_ads_daily',
+      'SELECT analytics_read.search_console_daily',
+      'USAGE SCHEMA analytics',
+      'USAGE SCHEMA analytics_read',
+    ]);
+  });
+
+  it('grants nobody anything on analytics.agent_scopes: only its SECURITY DEFINER functions reach it', async () => {
+    const grantees = await asAdmin(async (client) => {
+      const result = await client.query<{ grantee: string }>(
+        `SELECT DISTINCT a.grantee::regrole::text AS grantee
+           FROM pg_class c, aclexplode(c.relacl) a
+          WHERE c.oid = 'analytics.agent_scopes'::regclass AND a.grantee <> c.relowner`,
+      );
+      return result.rows.map((row) => row.grantee);
+    });
+    expect(grantees).toEqual([]);
+  });
+
+  // The relay is also the worker's system role (the sync scheduler and the reminder scan). Its
+  // cross-tenant policies are safe only because its grants stop at these columns.
+  it('grants the outbox relay exactly its outbox, reminder-scan and scheduler columns', async () => {
+    expect(await grantsTo('agency_outbox_relay')).toEqual([
+      // Scheduler (migration 0014): which connections are due, and nothing that identifies them.
+      'SELECT analytics.connections(id, last_synced_at, status, tenant_id)',
+      // Reminder scan (migration 0019): no customer, price or provider.
+      'SELECT booking.bookings(id, starts_at, status, tenant_id)',
+      // Outbox delivery (migration 0005): reads events, writes only delivery bookkeeping.
+      'SELECT core.outbox_events',
+      'UPDATE core.outbox_events(attempts, dead_lettered_at, last_error, locked_until, next_attempt_at, published_at)',
+      'USAGE SCHEMA analytics',
+      'USAGE SCHEMA booking',
+      'USAGE SCHEMA core',
+    ]);
+  });
+
+  // Facts are upserted and deleted with their connection; sync runs are append-only; anomalies
+  // are acknowledged, never deleted; credentials are revoked, re-wrapped or removed at offboarding.
+  it('grants agency_app the analytics and vault privileges the migrations intend', async () => {
+    expect(await grantsTo('agency_app', ['analytics', 'analytics_read', 'vault'])).toEqual([
+      'DELETE analytics.connections',
+      'DELETE analytics.ga4_daily',
+      'DELETE analytics.meta_ads_daily',
+      'DELETE analytics.search_console_daily',
+      'DELETE vault.credentials',
+      'EXECUTE analytics.dimensions_digest(text[])',
+      'INSERT analytics.anomalies',
+      'INSERT analytics.connections',
+      'INSERT analytics.ga4_daily',
+      'INSERT analytics.meta_ads_daily',
+      'INSERT analytics.search_console_daily',
+      'INSERT analytics.sync_runs',
+      'INSERT vault.credentials',
+      'SELECT analytics.anomalies',
+      'SELECT analytics.connections',
+      'SELECT analytics.ga4_daily',
+      'SELECT analytics.meta_ads_daily',
+      'SELECT analytics.search_console_daily',
+      'SELECT analytics.sync_runs',
+      'SELECT analytics_read.ga4_daily',
+      'SELECT analytics_read.marketing_daily',
+      'SELECT analytics_read.meta_ads_daily',
+      'SELECT analytics_read.search_console_daily',
+      'SELECT vault.credentials',
+      'UPDATE analytics.anomalies',
+      'UPDATE analytics.connections',
+      'UPDATE analytics.ga4_daily',
+      'UPDATE analytics.meta_ads_daily',
+      'UPDATE analytics.search_console_daily',
+      'UPDATE vault.credentials',
+      'USAGE SCHEMA analytics',
+      'USAGE SCHEMA analytics_read',
+      'USAGE SCHEMA vault',
+    ]);
+  });
+
+  // ADR 0028 §4: the API stores a credential, only the worker decrypts. Both connect as
+  // agency_app (one tenant at a time, under RLS), so the database boundary is "agency_app and
+  // its logins only"; the API/worker split is key custody: the API holds the vault's public keys
+  // only, so the ciphertext it can read back is useless to it (proved in platform/vault).
+  it('lets no role but agency_app (and its logins) reach vault.credentials or its ciphertext', async () => {
+    const roles = await asAdmin(async (client) => {
+      const result = await client.query<{ role: string }>(
+        `SELECT r.rolname AS role
+           FROM pg_roles r
+          WHERE NOT r.rolsuper
+            AND r.rolname NOT LIKE 'pg\\_%'
+            AND (has_schema_privilege(r.oid, 'vault', 'USAGE')
+                 OR has_table_privilege(r.oid, 'vault.credentials',
+                      'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+                 OR has_column_privilege(r.oid, 'vault.credentials', 'ciphertext', 'SELECT'))
+          ORDER BY r.rolname COLLATE "C"`,
+      );
+      return result.rows.map((row) => row.role);
+    });
+    expect(roles).toEqual(['agency_app', 'agency_app_login']);
+  });
+
+  // The predefined pg_read_all_data / pg_write_all_data roles carry privileges on every table,
+  // vault.credentials included. Nobody but a superuser may hold them.
+  it('gives no ordinary role the predefined read-all or write-all data roles', async () => {
+    const holders = await asAdmin(async (client) => {
+      const result = await client.query<{ role: string }>(
+        `SELECT r.rolname AS role
+           FROM pg_roles r
+          WHERE NOT r.rolsuper
+            AND r.rolname NOT IN ('pg_read_all_data', 'pg_write_all_data')
+            AND (pg_has_role(r.oid, 'pg_read_all_data', 'USAGE')
+                 OR pg_has_role(r.oid, 'pg_write_all_data', 'USAGE'))`,
+      );
+      return result.rows.map((row) => row.role);
+    });
+    expect(holders).toEqual([]);
+  });
 });
 
 describe('behavioural guarantees', () => {
@@ -295,6 +635,7 @@ describe('behavioural guarantees', () => {
           [tenant.tenantId, brandId],
         );
         await seedBooking(client, tenant.tenantId, brandId);
+        await seedAnalytics(client, tenant.tenantId, brandId);
         const accountId = uuidV7Generator.next();
         const contactId = uuidV7Generator.next();
         const dealId = uuidV7Generator.next();
@@ -397,6 +738,12 @@ describe('behavioural guarantees', () => {
   });
 
   const TENANT_TABLES = [
+    'analytics.anomalies',
+    'analytics.connections',
+    'analytics.ga4_daily',
+    'analytics.meta_ads_daily',
+    'analytics.search_console_daily',
+    'analytics.sync_runs',
     'booking.areas',
     'booking.bookings',
     'booking.customers',
@@ -434,6 +781,7 @@ describe('behavioural guarantees', () => {
     'pipeline.outreach_drafts',
     'pipeline.proposal_lines',
     'pipeline.proposals',
+    'vault.credentials',
   ] as const;
 
   it.each(TENANT_TABLES)('%s: a tenant sees only its own rows', async (table) => {
@@ -611,17 +959,7 @@ describe('outbox relay role', () => {
   const ids = { a: uuidV7Generator.next(), b: uuidV7Generator.next() };
 
   beforeAll(async () => {
-    relay = createDatabase({
-      connectionString: postgres().relayUrl,
-      applicationName: 'relay-tests',
-      maxConnections: 2,
-      connectionTimeoutMs: 5_000,
-      idleTimeoutMs: 1_000,
-      statementTimeoutMs: 10_000,
-      lockTimeoutMs: 2_000,
-      idleInTransactionTimeoutMs: 10_000,
-      tls: 'disabled',
-    });
+    relay = databaseAs(postgres().relayUrl, 'relay-tests');
     [a, b] = await Promise.all([seedTenantWithMember(), seedTenantWithMember()]);
     await asAdmin(async (client) => {
       for (const [id, tenant] of [
@@ -671,5 +1009,509 @@ describe('outbox relay role', () => {
     ['SELECT count(*) FROM core.audit_events'],
   ])('is denied: %s', async (statement) => {
     await expect(sql.raw(statement).execute(relay)).rejects.toThrow(/permission denied/);
+  });
+});
+
+/**
+ * agency_app's write privileges on every analytics and vault table (migrations 0013–0020), and a
+ * statement that inserts one row for the tenant `t`. The grant test above pins the same matrix.
+ */
+const WAREHOUSE_TABLES: readonly {
+  readonly table: string;
+  readonly update: boolean;
+  readonly delete: boolean;
+  readonly insertFor: (t: AnalyticsSeed) => RawBuilder<unknown>;
+}[] = [
+  {
+    table: 'vault.credentials',
+    update: true,
+    delete: true,
+    insertFor: (t) =>
+      sql`INSERT INTO vault.credentials (id, tenant_id, provider, purpose, label, key_id, wrapped_key,
+            iv, ciphertext, auth_tag, rotate_after, created_by_type, created_by_id)
+          VALUES (${uuidV7Generator.next()}, ${t.tenantId}, 'meta_ads', 'write', 'Planted', 'seed-key',
+            decode(repeat('01', 384), 'hex'), decode(repeat('02', 12), 'hex'),
+            decode(repeat('03', 32), 'hex'), decode(repeat('04', 16), 'hex'),
+            now() + interval '90 days', 'system', 'test')`,
+  },
+  {
+    table: 'analytics.connections',
+    update: true,
+    delete: true,
+    insertFor: (t) =>
+      sql`INSERT INTO analytics.connections (id, tenant_id, brand_id, provider, external_account, history_start)
+          VALUES (${uuidV7Generator.next()}, ${t.tenantId}, ${t.brandId}, 'search_console',
+            'sc-domain:planted.example', '2026-01-01')`,
+  },
+  {
+    table: 'analytics.sync_runs',
+    update: false,
+    delete: false,
+    insertFor: (t) =>
+      sql`INSERT INTO analytics.sync_runs (id, tenant_id, connection_id, window_start, window_end,
+            status, workflow_id, started_at, finished_at)
+          VALUES (${uuidV7Generator.next()}, ${t.tenantId}, ${t.searchConsoleId}, '2026-11-08',
+            '2026-11-08', 'succeeded', 'planted', now(), now())`,
+  },
+  {
+    table: 'analytics.search_console_daily',
+    update: true,
+    delete: true,
+    insertFor: (t) =>
+      sql`INSERT INTO analytics.search_console_daily (tenant_id, connection_id, date, page, query,
+            country, device, clicks, impressions, position, sync_run_id)
+          VALUES (${t.tenantId}, ${t.searchConsoleId}, '2026-11-02', 'https://example.com/planted',
+            'planted', 'tha', 'DESKTOP', 1, 1, 1, ${t.syncRunId})`,
+  },
+  {
+    table: 'analytics.ga4_daily',
+    update: true,
+    delete: true,
+    insertFor: (t) =>
+      sql`INSERT INTO analytics.ga4_daily (tenant_id, connection_id, date, channel_group, source,
+            medium, campaign, landing_page, device, sessions, total_users, new_users,
+            engaged_sessions, key_events, revenue_minor, currency, sync_run_id)
+          VALUES (${t.tenantId}, ${t.ga4Id}, '2026-11-02', 'Direct', '(direct)', '(none)',
+            '(not set)', '/planted', 'desktop', 1, 1, 1, 1, 0, 0, 'THB', ${t.syncRunId})`,
+  },
+  {
+    table: 'analytics.meta_ads_daily',
+    update: true,
+    delete: true,
+    insertFor: (t) =>
+      sql`INSERT INTO analytics.meta_ads_daily (tenant_id, connection_id, date, campaign_id,
+            campaign_name, impressions, clicks, spend_minor, currency, leads, purchases,
+            purchase_value_minor, sync_run_id)
+          VALUES (${t.tenantId}, ${t.metaAdsId}, '2026-11-02', '1201', 'Planted', 1, 0, 0, 'THB',
+            0, 0, 0, ${t.syncRunId})`,
+  },
+  {
+    table: 'analytics.anomalies',
+    update: true,
+    delete: false,
+    insertFor: (t) =>
+      sql`INSERT INTO analytics.anomalies (id, tenant_id, brand_id, metric, date, value, expected,
+            deviation_pct, z_score, baseline_size, direction, severity, detected_by)
+          VALUES (${uuidV7Generator.next()}, ${t.tenantId}, ${t.brandId}, 'key_events',
+            '2026-11-02', 5, 1, 400, 4, 4, 'up', 'info', 'planted')`,
+  },
+];
+
+const AGENT_VIEWS = [
+  'analytics_read.ga4_daily',
+  'analytics_read.marketing_daily',
+  'analytics_read.meta_ads_daily',
+  'analytics_read.search_console_daily',
+] as const;
+
+const AGENT_FACT_TABLES = [
+  'analytics.ga4_daily',
+  'analytics.meta_ads_daily',
+  'analytics.search_console_daily',
+] as const;
+
+describe('analytics warehouse and credential vault (ADR 0028)', () => {
+  let app: Database;
+  let relay: Database;
+  let reader: Database;
+  let a: AnalyticsSeed;
+  let b: AnalyticsSeed;
+  const pausedConnectionId = uuidV7Generator.next();
+
+  beforeAll(async () => {
+    app = appDatabase();
+    relay = databaseAs(postgres().relayUrl, 'relay-warehouse-tests');
+    reader = databaseAs(postgres().readerUrl, 'agent-reader-tests');
+    const [tenantA, tenantB] = await Promise.all([seedTenantWithMember(), seedTenantWithMember()]);
+    [a, b] = await asAdmin(async (client) => {
+      const seeds: AnalyticsSeed[] = [];
+      for (const tenant of [tenantA, tenantB]) {
+        const brandId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO brand_brain.brands (id, tenant_id, name) VALUES ($1, $2, 'Brand')`,
+          [brandId, tenant.tenantId],
+        );
+        await seedBooking(client, tenant.tenantId, brandId);
+        seeds.push(await seedAnalytics(client, tenant.tenantId, brandId));
+      }
+      const [seedA, seedB] = seeds;
+      if (seedA === undefined || seedB === undefined) throw new Error('seeding failed');
+      // Rows the system role's cross-tenant policies must NOT show: a paused connection and a
+      // booking that is no longer confirmed, both in tenant B.
+      await client.query(
+        `INSERT INTO analytics.connections (id, tenant_id, brand_id, provider, external_account, status, history_start)
+         VALUES ($1, $2, $3, 'search_console', 'sc-domain:paused.example', 'paused', '2026-01-01')`,
+        [pausedConnectionId, seedB.tenantId, seedB.brandId],
+      );
+      await client.query(`UPDATE booking.bookings SET status = 'completed' WHERE tenant_id = $1`, [
+        seedB.tenantId,
+      ]);
+      return [seedA, seedB] as const;
+    });
+  });
+
+  afterAll(async () => {
+    await Promise.all([app.destroy(), relay.destroy(), reader.destroy()]);
+  });
+
+  /** Runs `work` on `db` inside tenant A's access scope. */
+  function asTenantA<T>(db: Database, work: (trx: ScopedTransaction) => Promise<T>): Promise<T> {
+    return withAccessScope(db, { tenantId: a.tenantId }, work);
+  }
+
+  /**
+   * Runs `work` as the agent reader sealed to `tenantId`, the way runAgentQuery starts
+   * (migration 0024). `readOnly` adds the runner's READ ONLY step; it is off by default so that
+   * a denied write reports the missing privilege rather than the read-only transaction.
+   */
+  function asAgentOf<T>(
+    tenantId: TenantId,
+    work: (trx: ScopedTransaction) => Promise<T>,
+    { readOnly = false } = {},
+  ): Promise<T> {
+    return reader.transaction().execute(async (trx) => {
+      await sql`SELECT analytics.enter_agent_scope(${tenantId})`.execute(trx);
+      if (readOnly) await sql`SET TRANSACTION READ ONLY`.execute(trx);
+      return work(trx);
+    });
+  }
+
+  describe('agency_app scoped to tenant A', () => {
+    it.each(WAREHOUSE_TABLES)(
+      "$table: rejects a row carrying tenant B's tenant_id (WITH CHECK)",
+      async ({ insertFor }) => {
+        const attempt = asTenantA(app, async (trx) => {
+          await insertFor(b).execute(trx);
+        });
+        await expect(attempt).rejects.toThrow(/violates row-level security policy/);
+      },
+    );
+
+    it.each(WAREHOUSE_TABLES)(
+      "$table: cannot SELECT tenant B's rows even by naming them",
+      async ({ table }) => {
+        const count = await asTenantA(app, async (trx) => {
+          const result = await sql<{
+            count: number;
+          }>`SELECT count(*)::int AS count FROM ${sql.table(table)} WHERE tenant_id = ${b.tenantId}`.execute(
+            trx,
+          );
+          return result.rows[0]?.count;
+        });
+        expect(count).toBe(0);
+      },
+    );
+
+    /** UPDATE every tenant B row of `table` from tenant A's scope; resolves to rows changed. */
+    const updateTenantB = (table: string) =>
+      asTenantA(app, async (trx) => {
+        const result =
+          await sql`UPDATE ${sql.table(table)} SET tenant_id = tenant_id WHERE tenant_id = ${b.tenantId}`.execute(
+            trx,
+          );
+        return result.numAffectedRows;
+      });
+
+    /** DELETE every tenant B row of `table` from tenant A's scope; resolves to rows removed. */
+    const deleteTenantB = (table: string) =>
+      asTenantA(app, async (trx) => {
+        const result =
+          await sql`DELETE FROM ${sql.table(table)} WHERE tenant_id = ${b.tenantId}`.execute(trx);
+        return result.numAffectedRows;
+      });
+
+    const tenantBRowCount = (table: string) =>
+      withAccessScope(app, { tenantId: b.tenantId }, async (trx) => {
+        const result = await sql<{
+          count: number;
+        }>`SELECT count(*)::int AS count FROM ${sql.table(table)}`.execute(trx);
+        return result.rows[0]?.count;
+      });
+
+    it.each(WAREHOUSE_TABLES.filter((t) => t.update))(
+      "$table: an UPDATE of tenant B's rows changes nothing",
+      async ({ table }) => {
+        await expect(updateTenantB(table)).resolves.toBe(0n);
+      },
+    );
+
+    it.each(WAREHOUSE_TABLES.filter((t) => !t.update))(
+      '$table: UPDATE is not granted at all',
+      async ({ table }) => {
+        await expect(updateTenantB(table)).rejects.toThrow(/permission denied/);
+      },
+    );
+
+    it.each(WAREHOUSE_TABLES.filter((t) => t.delete))(
+      "$table: a DELETE of tenant B's rows removes nothing",
+      async ({ table }) => {
+        await expect(deleteTenantB(table)).resolves.toBe(0n);
+        expect(await tenantBRowCount(table)).toBeGreaterThan(0);
+      },
+    );
+
+    it.each(WAREHOUSE_TABLES.filter((t) => !t.delete))(
+      '$table: DELETE is not granted at all',
+      async ({ table }) => {
+        await expect(deleteTenantB(table)).rejects.toThrow(/permission denied/);
+        expect(await tenantBRowCount(table)).toBeGreaterThan(0);
+      },
+    );
+
+    it.each(AGENT_VIEWS)('%s: shows tenant A only its own brand', async (view) => {
+      const brands = await asTenantA(app, async (trx) => {
+        const result = await sql<{
+          brand_id: string;
+        }>`SELECT DISTINCT brand_id FROM ${sql.table(view)}`.execute(trx);
+        return result.rows.map((row) => row.brand_id);
+      });
+      expect(brands).toEqual([a.brandId]);
+    });
+  });
+
+  // ADR 0028 §4: the API seals, the worker opens; both are agency_app inside one tenant's scope.
+  // Only agency_app may touch the table at all (pinned by the catalog test above).
+  describe('vault.credentials access matrix', () => {
+    it("lets agency_app store a credential for its own tenant and read back only that tenant's ciphertext", async () => {
+      const storedId = uuidV7Generator.next();
+      const visible = await asTenantA(app, async (trx) => {
+        await sql`INSERT INTO vault.credentials (id, tenant_id, provider, purpose, label, key_id,
+                    wrapped_key, iv, ciphertext, auth_tag, rotate_after, created_by_type, created_by_id)
+                  VALUES (${storedId}, ${a.tenantId}, 'meta_ads', 'write', 'Meta write token',
+                    'seed-key', decode(repeat('01', 384), 'hex'), decode(repeat('02', 12), 'hex'),
+                    decode(repeat('05', 32), 'hex'), decode(repeat('04', 16), 'hex'),
+                    now() + interval '90 days', 'user', 'test')`.execute(trx);
+        const result = await sql<{
+          id: string;
+        }>`SELECT id FROM vault.credentials
+            WHERE id IN (${storedId}, ${a.credentialId}, ${b.credentialId}) AND octet_length(ciphertext) > 0
+            ORDER BY id`.execute(trx);
+        return result.rows.map((row) => row.id);
+      });
+      expect(visible).toEqual([a.credentialId, storedId].sort());
+    });
+
+    it("lets agency_app revoke its own tenant's credential, never another's", async () => {
+      const revoked = await asTenantA(app, async (trx) => {
+        const own =
+          await sql`UPDATE vault.credentials SET revoked_at = now(), revoked_reason = 'test'
+                               WHERE id = ${a.credentialId}`.execute(trx);
+        const foreign =
+          await sql`UPDATE vault.credentials SET revoked_at = now(), revoked_reason = 'test'
+                     WHERE id = ${b.credentialId}`.execute(trx);
+        return [own.numAffectedRows, foreign.numAffectedRows];
+      });
+      expect(revoked).toEqual([1n, 0n]);
+    });
+
+    const VAULT_STATEMENTS = [
+      'SELECT ciphertext, wrapped_key FROM vault.credentials',
+      'SELECT count(*) FROM vault.credentials',
+      "UPDATE vault.credentials SET label = 'x'",
+      'DELETE FROM vault.credentials',
+    ];
+
+    it.each(VAULT_STATEMENTS)(
+      'the agent reader cannot even look into the vault: %s',
+      async (statement) => {
+        const attempt = asAgentOf(a.tenantId, async (trx) => {
+          await sql.raw(statement).execute(trx);
+        });
+        await expect(attempt).rejects.toThrow(/permission denied for schema vault/);
+      },
+    );
+
+    it.each(VAULT_STATEMENTS)(
+      'the outbox relay cannot even look into the vault: %s',
+      async (statement) => {
+        const attempt = asTenantA(relay, async (trx) => {
+          await sql.raw(statement).execute(trx);
+        });
+        await expect(attempt).rejects.toThrow(/permission denied for schema vault/);
+      },
+    );
+  });
+
+  describe('agency_agent_reader (the agents read path, ADR 0028 §5)', () => {
+    it.each(AGENT_VIEWS)("%s: shows only the scoped tenant's brand", async (view) => {
+      const brands = await asAgentOf(a.tenantId, async (trx) => {
+        const result = await sql<{
+          brand_id: string;
+        }>`SELECT DISTINCT brand_id FROM ${sql.table(view)}`.execute(trx);
+        return result.rows.map((row) => row.brand_id);
+      });
+      expect(brands).toEqual([a.brandId]);
+    });
+
+    it.each(AGENT_VIEWS)(
+      '%s: ignores app.tenant_id, which agent SQL could rewrite (migration 0024)',
+      async (view) => {
+        const count = await asTenantA(reader, async (trx) => {
+          const result = await sql<{
+            count: number;
+          }>`SELECT count(*)::int AS count FROM ${sql.table(view)}`.execute(trx);
+          return result.rows[0]?.count;
+        });
+        expect(count).toBe(0);
+      },
+    );
+
+    // The gap migration 0024 closes: set_config is callable by every role, so a single SELECT
+    // could point app.tenant_id at another tenant and read its facts in the same statement.
+    it('cannot move itself to another tenant with set_config', async () => {
+      const seen = await asAgentOf(
+        a.tenantId,
+        async (trx) => {
+          const sameStatement = await sql<{ tenant_id: string }>`
+            WITH moved AS MATERIALIZED (SELECT set_config('app.tenant_id', ${b.tenantId}, true) AS t)
+            SELECT DISTINCT f.tenant_id FROM moved
+              CROSS JOIN LATERAL (SELECT tenant_id FROM analytics.search_console_daily WHERE moved.t IS NOT NULL) f`.execute(
+            trx,
+          );
+          const nextStatement = await sql<{
+            tenant_id: string;
+          }>`SELECT DISTINCT tenant_id FROM analytics.ga4_daily`.execute(trx);
+          return [...sameStatement.rows, ...nextStatement.rows].map((row) => row.tenant_id);
+        },
+        { readOnly: true },
+      );
+      expect(seen).toEqual([a.tenantId, a.tenantId]);
+    });
+
+    it.each([
+      ['inside the read-only transaction', true],
+      ['even before it is read-only', false],
+    ] as const)('cannot enter a second scope for another tenant %s', async (_when, readOnly) => {
+      const attempt = asAgentOf(
+        a.tenantId,
+        async (trx) => {
+          await sql`SELECT analytics.enter_agent_scope(${b.tenantId})`.execute(trx);
+        },
+        { readOnly },
+      );
+      await expect(attempt).rejects.toThrow(/already set/);
+    });
+
+    it('loses its scope when the transaction ends', async () => {
+      await asAgentOf(a.tenantId, () => Promise.resolve());
+      const count = await reader.transaction().execute(async (trx) => {
+        const result = await sql<{
+          count: number;
+        }>`SELECT count(*)::int AS count FROM analytics_read.ga4_daily`.execute(trx);
+        return result.rows[0]?.count;
+      });
+      expect(count).toBe(0);
+    });
+
+    it.each([
+      ['the agent reader', 'SELECT count(*) FROM analytics.agent_scopes'],
+      ['the agent reader', 'DELETE FROM analytics.agent_scopes'],
+      ['agency_app', 'SELECT count(*) FROM analytics.agent_scopes'],
+      ['agency_app', 'SELECT analytics.enter_agent_scope(gen_random_uuid())'],
+    ] as const)('cannot touch the scope table directly: %s runs %s', async (who, statement) => {
+      const run = async (trx: ScopedTransaction) => {
+        await sql.raw(statement).execute(trx);
+      };
+      const attempt = who === 'agency_app' ? asTenantA(app, run) : asAgentOf(a.tenantId, run);
+      await expect(attempt).rejects.toThrow(/permission denied/);
+    });
+
+    it.each(AGENT_VIEWS)('%s: shows nothing without a tenant scope', async (view) => {
+      const count = await withAccessScope(reader, {}, async (trx) => {
+        const result = await sql<{
+          count: number;
+        }>`SELECT count(*)::int AS count FROM ${sql.table(view)}`.execute(trx);
+        return result.rows[0]?.count;
+      });
+      expect(count).toBe(0);
+    });
+
+    it.each(AGENT_FACT_TABLES)(
+      "%s: direct reads see only the scoped tenant's rows",
+      async (table) => {
+        const tenants = await asAgentOf(a.tenantId, async (trx) => {
+          const result = await sql<{
+            tenant_id: string;
+          }>`SELECT DISTINCT tenant_id FROM ${sql.table(table)}`.execute(trx);
+          return result.rows.map((row) => row.tenant_id);
+        });
+        expect(tenants).toEqual([a.tenantId]);
+      },
+    );
+
+    it.each([
+      // Secret or operational columns of connections stay out of reach.
+      ['SELECT credential_id FROM analytics.connections'],
+      ['SELECT last_error FROM analytics.connections'],
+      ['SELECT last_synced_at, data_seen_at FROM analytics.connections'],
+      // Tables outside the read path.
+      ['SELECT count(*) FROM analytics.sync_runs'],
+      ['SELECT count(*) FROM analytics.anomalies'],
+      ['SELECT count(*) FROM core.tenants'],
+      ['SELECT count(*) FROM core.audit_events'],
+      ['SELECT count(*) FROM booking.customers'],
+      ['SELECT count(*) FROM brand_brain.documents'],
+      ['SELECT count(*) FROM pipeline.contacts'],
+      // No writes of any kind.
+      ['UPDATE analytics.search_console_daily SET clicks = clicks'],
+      ['DELETE FROM analytics.ga4_daily'],
+      ['TRUNCATE analytics.meta_ads_daily'],
+      ["UPDATE analytics.connections SET status = 'paused'"],
+    ])('is denied: %s', async (statement) => {
+      const attempt = asAgentOf(a.tenantId, async (trx) => {
+        await sql.raw(statement).execute(trx);
+      });
+      await expect(attempt).rejects.toThrow(/permission denied/);
+    });
+  });
+
+  // The worker's system role (agency_outbox_relay) reads across tenants on purpose. These are the
+  // two intended exceptions next to the warehouse; anything wider must fail here.
+  describe('the system role: sync scheduler and reminder scan', () => {
+    it('lets the scheduler see active connections of every tenant, never a paused one', async () => {
+      const seen = await relay
+        .selectFrom('analytics.connections')
+        .select(['tenant_id', 'id', 'status', 'last_synced_at'])
+        .where('tenant_id', 'in', [a.tenantId, b.tenantId])
+        .execute();
+      const expected = [a, b].flatMap((t) => [t.searchConsoleId, t.ga4Id, t.metaAdsId]);
+      expect(seen.map((row) => row.id).sort()).toEqual(expected.sort());
+      expect(seen.every((row) => row.status === 'active')).toBe(true);
+      expect(seen.map((row) => row.id)).not.toContain(pausedConnectionId);
+    });
+
+    it('lets the reminder scan see confirmed bookings of every tenant, nothing else', async () => {
+      const seen = await relay
+        .selectFrom('booking.bookings')
+        .select(['tenant_id', 'status'])
+        .where('tenant_id', 'in', [a.tenantId, b.tenantId])
+        .execute();
+      // Tenant B's only booking is completed, so only tenant A's confirmed one shows.
+      expect(seen).toEqual([{ tenant_id: a.tenantId, status: 'confirmed' }]);
+    });
+
+    it.each([
+      // Which client, which account and which credential stay hidden from the scheduler.
+      ['SELECT brand_id FROM analytics.connections'],
+      ['SELECT external_account FROM analytics.connections'],
+      ['SELECT credential_id FROM analytics.connections'],
+      ['SELECT last_error FROM analytics.connections'],
+      ["UPDATE analytics.connections SET status = 'paused'"],
+      ['DELETE FROM analytics.connections'],
+      // Facts are read and written inside a tenant scope as agency_app instead.
+      ['SELECT count(*) FROM analytics.search_console_daily'],
+      ['SELECT count(*) FROM analytics.ga4_daily'],
+      ['SELECT count(*) FROM analytics.meta_ads_daily'],
+      ['SELECT count(*) FROM analytics.sync_runs'],
+      ['SELECT count(*) FROM analytics.anomalies'],
+      ['SELECT count(*) FROM analytics_read.marketing_daily'],
+      // The reminder scan never sees who the customer is or what they paid.
+      ['SELECT customer_id FROM booking.bookings'],
+      ['SELECT price_minor FROM booking.bookings'],
+      ['SELECT count(*) FROM booking.customers'],
+      ["UPDATE booking.bookings SET status = 'cancelled'"],
+    ])('is denied: %s', async (statement) => {
+      await expect(sql.raw(statement).execute(relay)).rejects.toThrow(/permission denied/);
+    });
   });
 });
