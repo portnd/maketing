@@ -42,7 +42,9 @@ export function KillSwitchStatus({ killSwitch }: { readonly killSwitch: KillSwit
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={stopped ? 'danger' : 'success'}>{killSwitchStateLabel(killSwitch.state)}</Badge>
+        <Badge tone={stopped ? 'danger' : 'success'}>
+          {killSwitchStateLabel(killSwitch.state)}
+        </Badge>
         {killSwitch.reason === undefined ? null : (
           <span className="text-sm text-slate-600">
             {`เหตุผล: ${killSwitchReasonLabel(killSwitch.reason)}`}
@@ -124,7 +126,9 @@ export function PerformanceTable({ view }: { readonly view: MediaPerformance }):
                     {campaign.automationAllowed ? ' · อยู่ในรายการที่อนุญาต' : ''}
                   </div>
                 </td>
-                <td className={NUM}>{formatAmount(campaign.current.spendMinor, campaign.currency)}</td>
+                <td className={NUM}>
+                  {formatAmount(campaign.current.spendMinor, campaign.currency)}
+                </td>
                 <TrendCell trend={campaign.trend} field="spendBp" />
                 <td className={NUM}>{formatNumber(campaign.current.leads)}</td>
                 <td className={NUM}>{formatNumber(campaign.current.purchases)}</td>

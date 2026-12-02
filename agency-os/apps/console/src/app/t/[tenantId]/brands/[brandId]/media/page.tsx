@@ -5,7 +5,11 @@ import { setMediaKillSwitchAction, updateMediaGuardrailsAction } from '../../../
 import { parseWindowQuery } from '../../../../../../server/actions/media-inputs';
 import { load, requireApi } from '../../../../../../server/request';
 import { buttonClass, Card } from '../../../../../../ui/components';
-import { GuardrailsForm, KillSwitchForm, type CampaignChoice } from '../../../../../../ui/forms/media-forms';
+import {
+  GuardrailsForm,
+  KillSwitchForm,
+  type CampaignChoice,
+} from '../../../../../../ui/forms/media-forms';
 import { KillSwitchStatus, PerformanceTable, ProposalList } from '../../../../../../ui/media-view';
 
 export const metadata: Metadata = { title: 'โฆษณา' };

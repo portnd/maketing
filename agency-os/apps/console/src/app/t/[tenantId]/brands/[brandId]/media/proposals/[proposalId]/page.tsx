@@ -8,7 +8,10 @@ import {
 import { load, requireApi } from '../../../../../../../../server/request';
 import { Badge, Card } from '../../../../../../../../ui/components';
 import { formatDate, formatDateTime } from '../../../../../../../../ui/format';
-import { MarkAppliedForm, ProposalDecisionForm } from '../../../../../../../../ui/forms/media-forms';
+import {
+  MarkAppliedForm,
+  ProposalDecisionForm,
+} from '../../../../../../../../ui/forms/media-forms';
 import { actorLabel } from '../../../../../../../../ui/labels';
 import { PROPOSAL_TONE, proposalStatusLabel } from '../../../../../../../../ui/media-labels';
 import {

@@ -28,8 +28,15 @@ export const STOP_REASONS = [
 export const RESUME_REASONS = ['issue_resolved', 'client_request', 'other'] as const;
 export type KillSwitchReason = (typeof STOP_REASONS)[number] | (typeof RESUME_REASONS)[number];
 
-const isDigits = (value: string): boolean =>
-  value.length > 0 && [...value].every((char) => char >= '0' && char <= '9');
+/** ASCII letters and digits only, compared by UTF-16 code unit (input is plain form text). */
+const allCodes = (value: string, from: number, to: number): boolean => {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < from || code > to) return false;
+  }
+  return true;
+};
+const isDigits = (value: string): boolean => value.length > 0 && allCodes(value, 48, 57);
 
 /**
  * A decimal as typed (`3,500.50`) scaled by `10 ** digits` without floating point; undefined when
@@ -40,20 +47,20 @@ export function scaleDecimal(raw: string, digits: number): number | undefined {
   const [whole = '', fraction = '', ...rest] = text.split('.');
   if (rest.length > 0 || !isDigits(whole) || whole.length > 15) return undefined;
   if (text.includes('.') && (!isDigits(fraction) || fraction.length > digits)) return undefined;
-  const scaled = BigInt(whole) * 10n ** BigInt(digits) + BigInt(fraction.padEnd(digits, '0') || '0');
+  const scaled =
+    BigInt(whole) * 10n ** BigInt(digits) +
+    BigInt(digits === 0 ? '0' : fraction.padEnd(digits, '0'));
   return scaled > BigInt(Number.MAX_SAFE_INTEGER) ? undefined : Number(scaled);
 }
 
-const percentToBasisPoints = z
-  .string()
-  .transform((value, context) => {
-    const bp = scaleDecimal(value, 2);
-    if (bp === undefined || bp < 1 || bp > 10_000) {
-      context.addIssue({ code: 'custom', message: 'เปลี่ยนได้ 0.01–100% ทศนิยมไม่เกิน 2 ตำแหน่ง' });
-      return z.NEVER;
-    }
-    return bp;
-  });
+const percentToBasisPoints = z.string().transform((value, context) => {
+  const bp = scaleDecimal(value, 2);
+  if (bp === undefined || bp < 1 || bp > 10_000) {
+    context.addIssue({ code: 'custom', message: 'เปลี่ยนได้ 0.01–100% ทศนิยมไม่เกิน 2 ตำแหน่ง' });
+    return z.NEVER;
+  }
+  return bp;
+});
 
 const validityDays = z.coerce
   .number({ error: 'อายุข้อเสนอต้องเป็นตัวเลข' })
@@ -95,7 +102,7 @@ function parseSpendCaps(form: FormData, context: z.RefinementCtx): SpendCapInput
     if (rawCurrency === '' && dailyText === '' && monthlyText === '') return;
     const currency = rawCurrency.toUpperCase();
     const path = [`spendCaps.${String(index)}`];
-    if (currency.length !== 3 || [...currency].some((char) => char < 'A' || char > 'Z')) {
+    if (currency.length !== 3 || !allCodes(currency, 65, 90)) {
       context.addIssue({ code: 'custom', path, message: 'สกุลเงินต้องเป็นรหัส 3 ตัวอักษร เช่น THB' });
       return;
     }
@@ -242,6 +249,8 @@ export function parseAppliedForm(form: FormData): ReturnType<typeof appliedForm.
 }
 
 /** `?window=28` shows 28 days; anything else the default 7. */
-export function parseWindowQuery(query: Readonly<Record<string, string | string[] | undefined>>): 7 | 28 {
+export function parseWindowQuery(
+  query: Readonly<Record<string, string | string[] | undefined>>,
+): 7 | 28 {
   return query['window'] === '28' ? 28 : 7;
 }

@@ -74,7 +74,10 @@ describe('media handlers', () => {
   it('shows field errors without calling the API', async () => {
     const { api, media } = stubApi();
     const outcome = await updateGuardrails(api, T, B, form({ maxChangePercent: '0' }));
-    expect(outcome.state).toMatchObject({ status: 'error', fieldErrors: { maxChangeBp: expect.any(String) as string } });
+    expect(outcome.state).toMatchObject({
+      status: 'error',
+      fieldErrors: { maxChangeBp: expect.any(String) as string },
+    });
     expect(media.updateGuardrails).not.toHaveBeenCalled();
   });
 
@@ -86,9 +89,15 @@ describe('media handlers', () => {
       B,
       form({ state: 'stopped', reason: 'overspend', confirm: 'yes' }),
     );
-    expect(outcome).toEqual({ state: { status: 'success', message: STOPPED_MESSAGE }, revalidate: BASE });
+    expect(outcome).toEqual({
+      state: { status: 'success', message: STOPPED_MESSAGE },
+      revalidate: BASE,
+    });
     expect(STOPPED_MESSAGE).toContain('Ads Manager');
-    expect(media.setKillSwitch).toHaveBeenCalledWith(T, B, { state: 'stopped', reason: 'overspend' });
+    expect(media.setKillSwitch).toHaveBeenCalledWith(T, B, {
+      state: 'stopped',
+      reason: 'overspend',
+    });
   });
 
   it('resumes, refreshing the page the caller names', async () => {
@@ -110,8 +119,9 @@ describe('media handlers', () => {
     const { api, media } = stubApi({
       setKillSwitch: vi.fn(() => Promise.reject(new ApiProblem(409, 'CONFLICT', 'req-1'))),
     });
-    expect((await setKillSwitch(api, T, B, form({ state: 'stopped', reason: 'overspend' }))).state)
-      .toMatchObject({ status: 'error', fieldErrors: { confirm: expect.any(String) as string } });
+    expect(
+      (await setKillSwitch(api, T, B, form({ state: 'stopped', reason: 'overspend' }))).state,
+    ).toMatchObject({ status: 'error', fieldErrors: { confirm: expect.any(String) as string } });
     expect(media.setKillSwitch).not.toHaveBeenCalled();
     expect(
       (await setKillSwitch(api, T, B, form({ state: 'stopped', reason: 'other', confirm: 'yes' })))

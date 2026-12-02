@@ -470,7 +470,7 @@ describe('guardrail properties', () => {
           expect(change.deltaMinor).toBe(
             change.proposedDailyBudgetMinor - change.currentDailyBudgetMinor,
           );
-          expect(Math.sign(change.changeBp)).toBe(Math.sign(change.deltaMinor) || 0);
+          expect(Math.sign(change.changeBp)).toBe(Math.sign(change.deltaMinor));
         }
       }),
     );

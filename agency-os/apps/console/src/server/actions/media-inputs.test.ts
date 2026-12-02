@@ -58,11 +58,9 @@ describe('scaleDecimal', () => {
   it('never returns a negative or unsafe number', () => {
     fc.assert(
       fc.property(fc.string(), fc.integer({ min: 0, max: 3 }), (raw, digits) => {
-        const scaled = scaleDecimal(raw, digits);
-        if (scaled !== undefined) {
-          expect(scaled).toBeGreaterThanOrEqual(0);
-          expect(Number.isSafeInteger(scaled)).toBe(true);
-        }
+        const scaled = scaleDecimal(raw, digits) ?? 0;
+        expect(scaled).toBeGreaterThanOrEqual(0);
+        expect(Number.isSafeInteger(scaled)).toBe(true);
       }),
     );
   });
@@ -100,7 +98,12 @@ describe('guardrails form', () => {
   it('accepts no caps and no campaigns (the API then refuses every proposal)', () => {
     expect(
       parseGuardrailsForm(form({ maxChangePercent: '20', proposalValidityDays: '3' })).data,
-    ).toEqual({ maxChangeBp: 2_000, proposalValidityDays: 3, spendCaps: [], allowedCampaignIds: [] });
+    ).toEqual({
+      maxChangeBp: 2_000,
+      proposalValidityDays: 3,
+      spendCaps: [],
+      allowedCampaignIds: [],
+    });
   });
 
   it.each<[string, Record<string, string | readonly string[]>, string]>([
@@ -163,7 +166,10 @@ describe('kill switch form', () => {
 
   it.each<[string, Record<string, string>]>([
     ['without the confirmation', { state: 'stopped', reason: 'overspend' }],
-    ['with a resume reason to stop', { state: 'stopped', reason: 'issue_resolved', confirm: 'yes' }],
+    [
+      'with a resume reason to stop',
+      { state: 'stopped', reason: 'issue_resolved', confirm: 'yes' },
+    ],
     ['with a stop reason to resume', { state: 'active', reason: 'overspend', confirm: 'yes' }],
     ['with an unknown state', { state: 'paused', reason: 'other', confirm: 'yes' }],
     ['with free text as the reason', { state: 'stopped', reason: 'ลูกค้าโทรมา', confirm: 'yes' }],
@@ -179,9 +185,9 @@ describe('proposal decision and applied forms', () => {
       note: undefined,
     });
     expect(firstPath(parseProposalDecisionForm(form({ decision: 'reject' })))).toBe('note');
-    expect(
-      parseProposalDecisionForm(form({ decision: 'reject', note: 'CPL สูงเกิน' })).data,
-    ).toEqual({ decision: 'reject', note: 'CPL สูงเกิน' });
+    expect(parseProposalDecisionForm(form({ decision: 'reject', note: 'CPL สูงเกิน' })).data).toEqual(
+      { decision: 'reject', note: 'CPL สูงเกิน' },
+    );
     expect(parseProposalDecisionForm(form({ decision: 'apply' })).success).toBe(false);
     expect(
       parseProposalDecisionForm(form({ decision: 'approve', note: 'ก'.repeat(2_001) })).success,

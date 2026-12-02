@@ -300,12 +300,13 @@ export function buildPerformanceView(input: {
       trend: trend(campaign.current, campaign.previous),
       averageDailySpendMinor: toSafeNumber(divideCeil(campaign.current.spend, days)),
     }))
-    .sort(
-      (a, b) =>
-        b.current.spendMinor - a.current.spendMinor ||
-        compare(a.campaignId, b.campaignId) ||
-        compare(a.currency, b.currency),
-    );
+    .sort((a, b) => {
+      if (b.current.spendMinor !== a.current.spendMinor) {
+        return b.current.spendMinor - a.current.spendMinor;
+      }
+      const byCampaign = compare(a.campaignId, b.campaignId);
+      return byCampaign !== 0 ? byCampaign : compare(a.currency, b.currency);
+    });
   const currencyViews = [...currencies.entries()]
     .map(([code, sums]): CurrencyPerformance => ({
       currency: code,

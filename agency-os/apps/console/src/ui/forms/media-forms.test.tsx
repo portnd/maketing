@@ -150,12 +150,16 @@ describe('KillSwitchForm', () => {
     render(
       <KillSwitchForm
         action={action}
-        killSwitch={{ state: 'stopped', reason: 'overspend', changedAt: '2026-12-01T03:00:00.000Z' }}
+        killSwitch={{
+          state: 'stopped',
+          reason: 'overspend',
+          changedAt: '2026-12-01T03:00:00.000Z',
+        }}
       />,
     );
     await user.click(screen.getByRole('button', { name: 'เปิดรับข้อเสนองบอีกครั้ง' }));
     const options = Array.from(
-      (screen.getByLabelText('เหตุผลที่เปิดอีกครั้ง') as HTMLSelectElement).options,
+      screen.getByLabelText<HTMLSelectElement>('เหตุผลที่เปิดอีกครั้ง').options,
     ).map((option) => option.value);
     expect(options).toEqual(['', 'issue_resolved', 'client_request', 'other']);
     await user.selectOptions(screen.getByLabelText('เหตุผลที่เปิดอีกครั้ง'), 'issue_resolved');

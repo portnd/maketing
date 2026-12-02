@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { FormState } from '../../server/actions/form-state';
 import {
   MAX_NOTE_CHARS,
@@ -109,7 +109,8 @@ export function GuardrailsForm({
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-slate-800">เพดานงบต่อสกุลเงิน</legend>
         <p className="text-xs text-slate-500">
-          จำนวนเงินเป็นหน่วยหลัก (บาท) เว้นว่างทั้งแถวเพื่อลบเพดานนั้น ไม่มีเพดานของสกุลเงินใด ระบบจะไม่รับข้อเสนอในสกุลนั้น
+          จำนวนเงินเป็นหน่วยหลัก (บาท) เว้นว่างทั้งแถวเพื่อลบเพดานนั้น ไม่มีเพดานของสกุลเงินใด
+          ระบบจะไม่รับข้อเสนอในสกุลนั้น
         </p>
         {capRows.map((cap, index) => (
           <div key={cap?.currency ?? `new-${String(index)}`} className="grid grid-cols-3 gap-2">
@@ -133,9 +134,7 @@ export function GuardrailsForm({
               aria-label={`เพดานรายเดือน แถว ${String(index + 1)}`}
               name="capMonthly"
               inputMode="decimal"
-              defaultValue={
-                cap === undefined ? '' : toMajorText(cap.monthlyCapMinor, cap.currency)
-              }
+              defaultValue={cap === undefined ? '' : toMajorText(cap.monthlyCapMinor, cap.currency)}
               placeholder="รายเดือน"
               className={INPUT_CLASS}
             />
@@ -207,11 +206,11 @@ export function KillSwitchForm({
   readonly killSwitch: KillSwitch;
 }): ReactNode {
   const { state, pending, formRef, onSubmit } = useActionForm(action);
-  const [confirming, setConfirming] = useState(false);
-  // After a recorded change the page re-renders with the new state: close the panel.
-  useEffect(() => {
-    if (state.status === 'success') setConfirming(false);
-  }, [state]);
+  // The panel stays open until a change is recorded: a success that arrives after it was opened
+  // closes it (the page then re-renders with the new state); an error keeps it open.
+  const [openedWith, setOpenedWith] = useState<FormState | undefined>(undefined);
+  const confirming =
+    openedWith !== undefined && !(state.status === 'success' && state !== openedWith);
   const stopping = killSwitch.state === 'active';
   const reasons = stopping ? STOP_REASONS : RESUME_REASONS;
   const reasonError = fieldError(state, 'reason') ?? fieldError(state, 'confirm');
@@ -222,7 +221,7 @@ export function KillSwitchForm({
           type="button"
           variant={stopping ? 'danger' : 'secondary'}
           onClick={() => {
-            setConfirming(true);
+            setOpenedWith(state);
           }}
         >
           {stopping ? 'หยุดโฆษณาทั้งหมด' : 'เปิดรับข้อเสนองบอีกครั้ง'}
@@ -283,7 +282,7 @@ export function KillSwitchForm({
           variant="ghost"
           disabled={pending}
           onClick={() => {
-            setConfirming(false);
+            setOpenedWith(undefined);
           }}
         >
           ยกเลิก
@@ -310,12 +309,7 @@ export function ProposalDecisionForm({
       aria-label="ตัดสินข้อเสนอปรับงบ"
       noValidate
     >
-      <Field
-        id="proposal-decision-note"
-        label="หมายเหตุ"
-        hint="จำเป็นเมื่อไม่อนุมัติ"
-        error={error}
-      >
+      <Field id="proposal-decision-note" label="หมายเหตุ" hint="จำเป็นเมื่อไม่อนุมัติ" error={error}>
         <textarea
           id="proposal-decision-note"
           name="note"
@@ -329,13 +323,7 @@ export function ProposalDecisionForm({
         <Button type="submit" name="decision" value="approve" disabled={pending}>
           อนุมัติ
         </Button>
-        <Button
-          type="submit"
-          name="decision"
-          value="reject"
-          variant="secondary"
-          disabled={pending}
-        >
+        <Button type="submit" name="decision" value="reject" variant="secondary" disabled={pending}>
           ไม่อนุมัติ
         </Button>
       </div>
@@ -345,11 +333,7 @@ export function ProposalDecisionForm({
 }
 
 /** Records that a person changed the budgets in Ads Manager, and what they changed. */
-export function MarkAppliedForm({
-  action,
-}: {
-  readonly action: FormAction<FormState>;
-}): ReactNode {
+export function MarkAppliedForm({ action }: { readonly action: FormAction<FormState> }): ReactNode {
   const { state, pending, formRef, onSubmit } = useActionForm(action);
   const error = fieldError(state, 'note');
   return (
