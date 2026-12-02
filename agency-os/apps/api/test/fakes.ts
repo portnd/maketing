@@ -27,6 +27,7 @@ import type {
   TenantView,
   UserRecord,
 } from '../src/ports.js';
+import { fakeBooking } from './booking-fakes.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
 
 export const TENANT_A = '00000000-0000-7000-8000-00000000000a' as TenantId;
@@ -435,6 +436,7 @@ export interface TestApi {
   app: ApiServer;
   analyticsPort: ReturnType<typeof fakeAnalytics>;
   onboardingPort: ReturnType<typeof fakeOnboarding>;
+  bookingPort: ReturnType<typeof fakeBooking>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
   issuer: TestIssuer;
@@ -465,6 +467,7 @@ export async function createTestApi(
   const brandBrainPort = fakeBrandBrain();
   const analyticsPort = fakeAnalytics();
   const onboardingPort = fakeOnboarding();
+  const bookingPort = fakeBooking();
   const app = await buildApp({
     logger,
     version: '1.0.0-test',
@@ -494,6 +497,7 @@ export async function createTestApi(
     brandBrain: brandBrainPort,
     analytics: analyticsPort,
     onboarding: onboardingPort,
+    booking: bookingPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
       max: 1_000,
@@ -503,6 +507,7 @@ export async function createTestApi(
         searchesPerMinute: 1_000,
         extractionsPerMinute: 1_000,
       },
+      booking: { customerReadsPerMinute: 1_000 },
     },
     trustProxy: false,
   });
@@ -511,6 +516,7 @@ export async function createTestApi(
     app,
     analyticsPort,
     onboardingPort,
+    bookingPort,
     approvalsPort,
     brandBrainPort,
     issuer,

@@ -102,6 +102,28 @@ export async function testIssuer(): Promise<{
   };
 }
 
+export const SERVICE = '01938f3e-0000-7000-8000-0000000005e1';
+export const AREA = '01938f3e-0000-7000-8000-0000000000a2';
+export const PROVIDER = '01938f3e-0000-7000-8000-0000000000a6';
+export const BOOKING = '01938f3e-0000-7000-8000-0000000000a4';
+export const CUSTOMER = '01938f3e-0000-7000-8000-0000000000a5';
+
+export const BOOKING_ROW = {
+  id: BOOKING,
+  serviceId: SERVICE,
+  providerId: PROVIDER,
+  areaId: AREA,
+  customerId: CUSTOMER,
+  startsAt: '2026-12-07T03:00:00.000Z',
+  endsAt: '2026-12-07T04:00:00.000Z',
+  status: 'cancelled' as const,
+  channel: 'chat',
+  notes: 'group of 4',
+  priceMinor: 350000,
+  currency: 'THB',
+  cancellation: { reason: 'customer_request', late: true },
+};
+
 /** Records calls; answers with fixed data. */
 export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[] }[] } {
   const calls: { method: string; args: unknown[] }[] = [];
@@ -240,6 +262,51 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         status: 'provided',
         evidenceUrl: 'https://example.com/privacy',
         updatedAt: '2026-12-02T03:00:00.000Z',
+      }),
+    bookingCatalogue: (...args) =>
+      record('bookingCatalogue', args, {
+        services: [
+          {
+            id: SERVICE,
+            name: 'Sound bath at home',
+            durationMinutes: 60,
+            bufferMinutes: 15,
+            priceMinor: 350000,
+            currency: 'THB',
+            audience: 'b2c' as const,
+            active: true,
+          },
+        ],
+        areas: [{ id: AREA, name: 'Sathorn', travelMinutes: 30, active: true }],
+        providers: [{ id: PROVIDER, displayName: 'Ploy', active: true, serviceIds: [SERVICE] }],
+      }),
+    freeSlots: (...args) =>
+      record('freeSlots', args, [
+        {
+          providerId: PROVIDER,
+          startsAt: '2026-12-07T02:30:00.000Z',
+          endsAt: '2026-12-07T03:30:00.000Z',
+        },
+      ]),
+    bookings: (...args) =>
+      record('bookings', args, {
+        items: [
+          BOOKING_ROW,
+          {
+            ...BOOKING_ROW,
+            customerId: undefined,
+            notes: undefined,
+            cancellation: undefined,
+            status: 'requested' as const,
+          },
+        ],
+        truncated: false,
+      }),
+    requestBooking: (...args) =>
+      record('requestBooking', args, {
+        ...BOOKING_ROW,
+        status: 'requested' as const,
+        customerId: undefined,
       }),
     saveProfileDraft: (...args) =>
       record('saveProfileDraft', args, {

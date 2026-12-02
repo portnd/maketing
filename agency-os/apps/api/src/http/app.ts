@@ -29,6 +29,7 @@ import type {
   ApprovalsPort,
   AnalyticsPort,
   AuditVerifier,
+  BookingPort,
   BrandBrainPort,
   IdentityDirectory,
   OnboardingPort,
@@ -37,6 +38,11 @@ import type {
 } from '../ports.js';
 import { analyticsRoutes } from '../routes/analytics.js';
 import { approvalRoutes } from '../routes/approvals.js';
+import {
+  bookingRoutes,
+  DEFAULT_BOOKING_LIMITS,
+  type BookingRouteLimits,
+} from '../routes/booking.js';
 import {
   brandBrainRoutes,
   DEFAULT_BRAND_BRAIN_LIMITS,
@@ -63,6 +69,7 @@ export interface ApiDependencies {
   readonly brandBrain: BrandBrainPort;
   readonly analytics: AnalyticsPort;
   readonly onboarding: OnboardingPort;
+  readonly booking: BookingPort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
     readonly max: number;
@@ -71,6 +78,8 @@ export interface ApiDependencies {
     readonly store?: ValkeyClient;
     /** Tighter limits on costly Brand Brain routes; defaults to DEFAULT_BRAND_BRAIN_LIMITS. */
     readonly brandBrain?: BrandBrainRouteLimits;
+    /** Tighter limits on routes that open customers' personal data; DEFAULT_BOOKING_LIMITS. */
+    readonly booking?: BookingRouteLimits;
   };
   readonly trustProxy: boolean;
 }
@@ -263,6 +272,10 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   });
   await app.register(analyticsRoutes, { analytics: deps.analytics });
   await app.register(onboardingRoutes, { onboarding: deps.onboarding });
+  await app.register(bookingRoutes, {
+    booking: deps.booking,
+    limits: deps.rateLimit.booking ?? DEFAULT_BOOKING_LIMITS,
+  });
 
   return app;
 }

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   actorLabel,
   approvalStatusLabel,
+  audienceLabel,
+  bookingStatusLabel,
+  cancellationReasonLabel,
+  channelLabel,
   connectionStatusLabel,
   documentKindLabel,
   documentStatusLabel,
@@ -14,6 +18,7 @@ import {
   providerLabel,
   requirementStatusLabel,
   roleLabel,
+  weekdayLabel,
 } from './labels';
 
 describe('Thai labels', () => {
@@ -32,8 +37,17 @@ describe('Thai labels', () => {
     [levelLabel, 'blocker', 'จำเป็น'],
     [requirementStatusLabel, 'not_applicable', 'ไม่เกี่ยวกับแบรนด์นี้'],
     [ownerLabel, 'client', 'ลูกค้า'],
+    [bookingStatusLabel, 'requested', 'รอยืนยัน'],
+    [bookingStatusLabel, 'no_show', 'ลูกค้าไม่มา'],
+    [cancellationReasonLabel, 'customer_unreachable', 'ติดต่อลูกค้าไม่ได้'],
+    [audienceLabel, 'b2b', 'องค์กร (B2B)'],
+    [channelLabel, 'chat', 'AI แชต'],
   ])('%o translates %s', (label, value, expected) => {
     expect(label(value)).toBe(expected);
+  });
+
+  it('names ISO weekdays in Thai, Monday first', () => {
+    expect([1, 7].map(weekdayLabel)).toEqual(['จันทร์', 'อาทิตย์']);
   });
 
   it('shows a value from a newer API as-is instead of failing', () => {

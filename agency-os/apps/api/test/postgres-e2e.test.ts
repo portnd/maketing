@@ -35,7 +35,19 @@ import {
   type BrandProfile,
   type ProfileExtractionId,
 } from '@agency-os/brand-brain';
+import {
+  BOOKING_TIME_ZONE,
+  createBookingService,
+  createCatalogueService,
+  createCustomerCipher,
+  createCustomerService,
+  createKyselyBookingUnitOfWork,
+  generateBookingKey,
+  parseDataKeys,
+  parseLookupKey,
+} from '@agency-os/booking';
 import { createAnalyticsAdapter } from '../src/adapters/analytics.js';
+import { createBookingAdapter } from '../src/adapters/booking.js';
 import { createApprovalsAdapter } from '../src/adapters/approvals.js';
 import { createBrandBrainAdapter } from '../src/adapters/brand-brain.js';
 import {
@@ -50,6 +62,17 @@ import { buildApp, type ApiServer } from '../src/http/app.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
 
 const { adminUrl, appUrl } = inject('postgres');
+
+function bookingCipher() {
+  const dataKeys = parseDataKeys(`e2e-1:${generateBookingKey()}`);
+  const lookupKey = parseLookupKey(generateBookingKey());
+  if (!dataKeys.ok || !lookupKey.ok) throw new Error('booking test keys');
+  return createCustomerCipher({
+    dataKeys: dataKeys.value,
+    activeKeyId: 'e2e-1',
+    lookupKey: lookupKey.value,
+  });
+}
 const VAULT = generateVaultKey('e2e-1');
 const VAULT_KEY = {
   keyId: VAULT.keyId,
@@ -173,6 +196,26 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           connectionFacts: createAnalyticsFacts(connections),
         }),
       ),
+      booking: (() => {
+        const uow = createKyselyBookingUnitOfWork(db, uuidV7Generator);
+        const clock = { now: () => NOW };
+        return createBookingAdapter({
+          catalogue: createCatalogueService({ uow, ids: uuidV7Generator, clock }),
+          bookings: createBookingService({
+            uow,
+            ids: uuidV7Generator,
+            clock,
+            timeZone: BOOKING_TIME_ZONE,
+            slotStepMinutes: 15,
+          }),
+          customers: createCustomerService({
+            uow,
+            cipher: bookingCipher(),
+            ids: uuidV7Generator,
+            clock,
+          }),
+        });
+      })(),
       rateLimit: { max: 1_000, timeWindowMs: 60_000 },
       trustProxy: false,
     });
@@ -943,6 +986,161 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       expect(audited.rows).toEqual([
         { metadata: { key: 'media.approved_budget', status: 'verified' } },
       ]);
+    });
+  });
+
+  describe('Booking', () => {
+    const call = async (
+      subject: string,
+      method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+      url: string,
+      payload?: Record<string, unknown>,
+    ) =>
+      app.inject({
+        method,
+        url,
+        headers: { authorization: `Bearer ${await issuer.sign({ sub: subject })}` },
+        ...(payload !== undefined && { payload }),
+      });
+
+    it('runs catalogue → free slots → request → confirm with an encrypted customer, and refuses a double booking', async () => {
+      const owner = await seed('agency_owner');
+      const brandId = (
+        await call(owner.subject, 'POST', `/v1/tenants/${owner.tenantId}/brands`, {
+          name: 'Sound Healing',
+        })
+      ).json<{ id: string }>().id;
+      const base = `/v1/tenants/${owner.tenantId}/brands/${brandId}/booking`;
+
+      const service = (
+        await call(owner.subject, 'POST', `${base}/services`, {
+          name: 'Sound bath at home',
+          durationMinutes: 60,
+          bufferMinutes: 15,
+          priceMinor: 350_000,
+          currency: 'THB',
+          audience: 'b2c',
+          active: true,
+        })
+      ).json<{ id: string }>();
+      const area = (
+        await call(owner.subject, 'POST', `${base}/areas`, {
+          name: 'Sathorn',
+          travelMinutes: 30,
+          active: true,
+        })
+      ).json<{ id: string }>();
+      const provider = (
+        await call(owner.subject, 'POST', `${base}/providers`, {
+          displayName: 'Ploy',
+          active: true,
+          serviceIds: [service.id],
+        })
+      ).json<{ id: string }>();
+      const week = await call(
+        owner.subject,
+        'PUT',
+        `${base}/providers/${provider.id}/weekly-hours`,
+        {
+          windows: [{ weekday: 1, startMinute: 540, endMinute: 1080 }],
+        },
+      );
+      expect(week.statusCode).toBe(200);
+
+      const slots = await call(
+        owner.subject,
+        'GET',
+        `${base}/availability?serviceId=${service.id}&areaId=${area.id}&from=2026-12-07&to=2026-12-07`,
+      );
+      const first = slots.json<{ items: { providerId: string; startsAt: string }[] }>().items[0];
+      expect(first).toEqual({
+        providerId: provider.id,
+        startsAt: '2026-12-07T02:30:00.000Z',
+        endsAt: '2026-12-07T03:30:00.000Z',
+      });
+
+      const customer = await call(owner.subject, 'POST', `${base}/customers`, {
+        name: 'สมชาย ใจดี',
+        phone: '081-234-5678',
+        address: '99 ซอยสาทร 11',
+      });
+      expect(customer.statusCode).toBe(201);
+      const customerId = customer.json<{ id: string }>().id;
+      const stored = await withClient(adminUrl, async (client) => {
+        const row = await client.query<{ everything: string }>(
+          'SELECT row_to_json(c)::text AS everything FROM booking.customers c WHERE id = $1',
+          [customerId],
+        );
+        return row.rows[0]?.everything ?? '';
+      });
+      expect(stored).not.toContain('สมชาย');
+      expect(stored).not.toContain('66812345678');
+
+      const request = {
+        serviceId: service.id,
+        areaId: area.id,
+        providerId: provider.id,
+        startsAt: first?.startsAt ?? '',
+        channel: 'console',
+      };
+      const booked = await call(owner.subject, 'POST', `${base}/bookings`, request);
+      expect(booked.statusCode).toBe(201);
+      const bookingId = booked.json<{ id: string }>().id;
+      expect(booked.json()).toMatchObject({ status: 'requested', priceMinor: 350_000 });
+      const clash = await call(owner.subject, 'POST', `${base}/bookings`, {
+        ...request,
+        startsAt: '2026-12-07T03:00:00.000Z',
+      });
+      expect(clash.statusCode).toBe(409);
+
+      const confirmed = await call(owner.subject, 'POST', `${base}/bookings/${bookingId}/confirm`, {
+        customerId,
+      });
+      expect(confirmed.json()).toMatchObject({ status: 'confirmed', customerId });
+      const read = await call(owner.subject, 'GET', `${base}/customers/${customerId}`);
+      expect(read.json()).toMatchObject({ name: 'สมชาย ใจดี', phone: '+66812345678' });
+
+      const facts = await withClient(adminUrl, async (client) => {
+        const events = await client.query<{ event_type: string }>(
+          'SELECT event_type FROM core.outbox_events WHERE tenant_id = $1 ORDER BY id',
+          [owner.tenantId],
+        );
+        const reads = await client.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM core.audit_events WHERE tenant_id = $1 AND action = 'booking.customer_read'",
+          [owner.tenantId],
+        );
+        return { events: events.rows.map((row) => row.event_type), reads: reads.rows[0]?.n };
+      });
+      expect(facts.events).toEqual(['booking.requested', 'booking.confirmed']);
+      expect(facts.reads).toBe(1);
+
+      // Another tenant's member sees nothing, even with every id.
+      const outsider = await seed('agency_owner');
+      const foreign = `/v1/tenants/${outsider.tenantId}/brands/${brandId}/booking`;
+      expect(
+        (await call(outsider.subject, 'GET', `${foreign}/bookings/${bookingId}`)).statusCode,
+      ).toBe(404);
+      expect(
+        (await call(outsider.subject, 'GET', `${foreign}/customers/${customerId}`)).statusCode,
+      ).toBe(404);
+    });
+
+    it('lets a strategist read the schedule but not customers, and not change bookings', async () => {
+      const strategist = await seed('strategist');
+      const base = `/v1/tenants/${strategist.tenantId}/brands/${uuidV7Generator.next()}/booking`;
+      expect((await call(strategist.subject, 'GET', `${base}/services`)).statusCode).toBe(200);
+      expect(
+        (await call(strategist.subject, 'GET', `${base}/customers/${uuidV7Generator.next()}`))
+          .statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await call(strategist.subject, 'POST', `${base}/customers`, {
+            name: 'A',
+            phone: '0812345678',
+          })
+        ).statusCode,
+      ).toBe(403);
     });
   });
 });

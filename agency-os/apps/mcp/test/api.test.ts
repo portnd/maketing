@@ -296,6 +296,107 @@ describe('Agency OS API client', () => {
     });
   });
 
+  it('reads the booking catalogue, slots and bookings, and requests a booking as chat', async () => {
+    const booking = {
+      id: BRAND,
+      serviceId: BRAND,
+      providerId: BRAND,
+      areaId: BRAND,
+      startsAt: '2026-12-07T03:00:00.000Z',
+      endsAt: '2026-12-07T04:00:00.000Z',
+      blockedFrom: '2026-12-07T02:30:00.000Z',
+      blockedUntil: '2026-12-07T04:45:00.000Z',
+      status: 'requested',
+      channel: 'chat',
+      priceMinor: 100,
+      currency: 'THB',
+      createdBy: { type: 'user', id: 'u' },
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    };
+    const { requests, client } = api((url, init) => {
+      if (url.pathname.endsWith('/booking/services'))
+        return Response.json({
+          items: [
+            {
+              id: BRAND,
+              name: 'S',
+              durationMinutes: 60,
+              bufferMinutes: 0,
+              priceMinor: 100,
+              currency: 'THB',
+              audience: 'b2c',
+              active: true,
+              createdAt: '2026-12-01T00:00:00.000Z',
+            },
+          ],
+        });
+      if (url.pathname.endsWith('/booking/areas'))
+        return Response.json({
+          items: [{ id: BRAND, name: 'A', travelMinutes: 30, active: true }],
+        });
+      if (url.pathname.endsWith('/booking/providers'))
+        return Response.json({
+          items: [{ id: BRAND, displayName: 'P', active: true, serviceIds: [BRAND] }],
+        });
+      if (url.pathname.endsWith('/booking/availability')) return Response.json({ items: [] });
+      if (init?.method === 'POST') return Response.json(booking, { status: 201 });
+      return Response.json({ items: [booking], nextCursor: 'abc' });
+    });
+    const catalogue = await client.bookingCatalogue('t1', TENANT, BRAND);
+    expect(catalogue.services).toHaveLength(1);
+    expect(catalogue.areas[0]?.travelMinutes).toBe(30);
+    expect(catalogue.providers[0]?.serviceIds).toEqual([BRAND]);
+    expect(
+      await client.freeSlots('t1', TENANT, BRAND, {
+        serviceId: BRAND,
+        areaId: BRAND,
+        from: '2026-12-07',
+        to: '2026-12-08',
+        providerId: BRAND,
+      }),
+    ).toEqual([]);
+    const page = await client.bookings('t1', TENANT, BRAND, {
+      from: '2026-12-07T00:00:00+07:00',
+      to: '2026-12-08T00:00:00+07:00',
+      statuses: ['requested', 'confirmed'],
+      limit: 50,
+    });
+    expect(page).toMatchObject({ truncated: true, items: [{ id: BRAND, status: 'requested' }] });
+    expect(page.items[0]).not.toHaveProperty('blockedFrom');
+    await client.bookings('t1', TENANT, BRAND, {
+      from: '2026-12-07T00:00:00+07:00',
+      to: '2026-12-08T00:00:00+07:00',
+      limit: 50,
+    });
+    expect(
+      await client.requestBooking('t1', TENANT, BRAND, {
+        serviceId: BRAND,
+        areaId: BRAND,
+        providerId: BRAND,
+        startsAt: '2026-12-07T03:00:00.000Z',
+      }),
+    ).toMatchObject({ status: 'requested' });
+
+    const base = `/v1/tenants/${TENANT}/brands/${BRAND}/booking`;
+    expect(requests.map((r) => `${r.method} ${r.url.pathname}${r.url.search}`)).toEqual([
+      `GET ${base}/services`,
+      `GET ${base}/areas`,
+      `GET ${base}/providers`,
+      `GET ${base}/availability?serviceId=${BRAND}&areaId=${BRAND}&from=2026-12-07&to=2026-12-08&providerId=${BRAND}`,
+      `GET ${base}/bookings?from=2026-12-07T00%3A00%3A00%2B07%3A00&to=2026-12-08T00%3A00%3A00%2B07%3A00&limit=50&status=requested%2Cconfirmed`,
+      `GET ${base}/bookings?from=2026-12-07T00%3A00%3A00%2B07%3A00&to=2026-12-08T00%3A00%3A00%2B07%3A00&limit=50`,
+      `POST ${base}/bookings`,
+    ]);
+    expect(requests.at(-1)?.body).toEqual({
+      serviceId: BRAND,
+      areaId: BRAND,
+      providerId: BRAND,
+      startsAt: '2026-12-07T03:00:00.000Z',
+      channel: 'chat',
+    });
+  });
+
   it('never builds a path from an id that is not a UUID', async () => {
     const { requests, client } = api(() => Response.json({ items: [] }));
     await expect(client.brands('t', '../../admin')).rejects.toThrow();
