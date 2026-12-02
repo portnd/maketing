@@ -874,7 +874,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 7. Feedback Loop วงจรแรก (ข้อ 8.12): บันทึกคำถามที่ agent ตอบไม่ได้, จัดกลุ่มรายสัปดาห์ และร่างเอกสารที่ขาดให้คนอนุมัติ
 8. Onboarding ระยะที่ 1 (ข้อ 8.13): ทะเบียนข้อมูลที่ต้องใช้, Data Readiness checklist และนำเข้าเว็บไซต์ของแบรนด์เป็นเอกสาร Brand Brain ใช้ onboard ลูกค้า #1
 9. Platform ระยะที่ 1 (ADR 0026): Terraform root ของ DigitalOcean (VPC, Managed PostgreSQL + pgvector, caching, Spaces, App Platform), Cloudflare, ไฟล์ secret แบบ SOPS, backup รายวันข้าม region + restore drill และ spike ของ Keycloak (MCP OAuth, passkey, ขนาดเครื่อง) แล้วเชื่อม Keycloak กับ API
-10. ยกมา: offboarding (ลบแบรนด์ทั้งหมดตาม PDPA), กระทบยอดค่าใช้จ่ายรายเดือน, ลบข้อยกเว้น `cross-spawn` (ทำได้ตั้งแต่ 2026-12-02), เพิ่มเคสยากในชุดทดสอบจากข้อมูลจริงของลูกค้า #1
+10. ยกมา: offboarding (ลบแบรนด์ทั้งหมดตาม PDPA), กระทบยอดค่าใช้จ่ายรายเดือน, ลบข้อยกเว้น `cross-spawn` (✅ 2026-12-02), เพิ่มเคสยากในชุดทดสอบจากข้อมูลจริงของลูกค้า #1
 
 **Sprint 8:** ส่ง conversion จริงกลับแพลตฟอร์มโฆษณา (ข้อ 8.10, เริ่มจาก event ที่มีแล้ว และต่อกับ Booking Engine เมื่อพร้อม) และ Sentinel (ข้อ 8.8) ก่อนเปิด Media Engine ฝั่งเขียน; Onboarding ระยะที่ 2 (ข้อ 8.13): สแกนข้อมูลสาธารณะอัตโนมัติ, แบบฟอร์มถามเฉพาะสิ่งที่ขาด, ตรวจสิทธิ์อัตโนมัติ, ชุดตั้งต้นวันแรก และ readiness score ที่คุมการเปิด engine; creative registry + Media Engine ฝั่งเขียน (อัปโหลด/เปิด-ปิดโฆษณาผ่าน approval) พร้อม MCP connector ระยะที่ 2 (เครื่องมือเขียนที่สร้าง approval request), dashboard ที่ลูกค้าเปิดได้, connector Google Ads / LINE OA / Google Business Profile และแบบสอบถามหลัง session (ข้อ 8.12)
 

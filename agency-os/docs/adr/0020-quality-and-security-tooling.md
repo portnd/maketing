@@ -132,3 +132,5 @@ files): OSV-Scanner failed CI, and every fixed version had been published less t
   both dev only. The change is limited to Windows batch-file escaping and keeps the same three
   runtime dependencies. 7.1.2 was chosen over 7.1.0 because it adds further hardening of the same
   code path. Its `prepare` script does not run for registry installs.
+- Removed on 2026-12-02 after 04:05 UTC, once `cross-spawn@7.1.2` was past the wait. The
+  `overrides` pin stays until ESLint and execa resolve to ≥ 7.1.0 without it.
