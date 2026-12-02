@@ -19,6 +19,41 @@ describe('mapError', () => {
     expect(logAsError).toBe(false);
   });
 
+  it('passes on the reason code of a client error, and nothing else from its details', () => {
+    const { problem } = mapError(
+      new AppError('CONFLICT', 'not supported', {
+        details: { reason: 'insufficient_evidence', scopeItems: 2, constraint: 'x_key' },
+      }),
+      'r',
+    );
+    expect(problem).toEqual({
+      type: 'urn:agency-os:problem:conflict',
+      title: 'The request conflicts with the current state.',
+      status: 409,
+      code: 'CONFLICT',
+      requestId: 'r',
+      details: { reason: 'insufficient_evidence' },
+    });
+  });
+
+  it.each([
+    ['free text', 'Contains Personal Data'],
+    ['an empty reason', ''],
+    ['a reason over 64 characters', 'a'.repeat(65)],
+    ['a non-string reason', 42],
+  ])('leaves out %s', (_case, reason) => {
+    const { problem } = mapError(new AppError('CONFLICT', 'x', { details: { reason } }), 'r');
+    expect(problem).not.toHaveProperty('details');
+  });
+
+  it('never passes on the reason of a server-side error', () => {
+    const { problem } = mapError(
+      new AppError('DEPENDENCY_UNAVAILABLE', 'x', { details: { reason: 'malformed_vectors' } }),
+      'r',
+    );
+    expect(problem).not.toHaveProperty('details');
+  });
+
   it('logs server-side AppErrors as errors', () => {
     expect(mapError(new AppError('DEPENDENCY_UNAVAILABLE', 'x'), 'r').logAsError).toBe(true);
   });

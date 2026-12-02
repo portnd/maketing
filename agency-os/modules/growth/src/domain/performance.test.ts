@@ -304,7 +304,7 @@ describe('A/B winner rule', () => {
     expect(
       judgeVariantGroup(
         'g',
-        [pair({ sessions: 1, leads: 1 }, { sessions: 1, leads: 1 })[0] as ItemPerformance],
+        pair({ sessions: 1, leads: 1 }, { sessions: 1, leads: 1 }).slice(0, 1),
         TODAY,
       ),
     ).toMatchObject({
@@ -348,9 +348,9 @@ describe('A/B winner rule', () => {
           const outcome = judgeVariantGroup('g', items, TODAY);
           const reversed = judgeVariantGroup('g', [...items].reverse(), TODAY);
           expect(reversed.winner).toBe(outcome.winner);
-          if (sa * 10 < AB_RULE.minSessionsPerVariant || sb * 10 < AB_RULE.minSessionsPerVariant) {
-            expect(outcome.winner).toBeNull();
-          }
+          const tooFewSessions =
+            sa * 10 < AB_RULE.minSessionsPerVariant || sb * 10 < AB_RULE.minSessionsPerVariant;
+          expect(tooFewSessions ? outcome.winner : null).toBeNull();
         },
       ),
     );
@@ -386,7 +386,7 @@ describe('what works now', () => {
             performed(item({ format: 'caption', publishedOn: addDays(TODAY, -newer - 7) }), leads),
           ];
           const ranked = rankWhatWorks(items, 'format', NOW, halfLife);
-          if (older !== newer) expect(ranked[0]?.value).toBe('caption');
+          expect(older === newer || ranked[0]?.value === 'caption').toBe(true);
         },
       ),
       { numRuns: 60 },
@@ -538,7 +538,7 @@ describe('quality signals', () => {
 
   it('weighs older reviews less in the decayed summary', () => {
     const old = { ...rounds[1], decidedAt: at('2026-06-01T00:00:00Z') } as RoundFacts;
-    const summary = decayedQuality([rounds[0] as RoundFacts, old], NOW, 6);
+    const summary = decayedQuality([...rounds.slice(0, 1), old], NOW, 6);
     expect(summary.firstPassRate).toBeGreaterThan(0.9);
   });
 

@@ -491,6 +491,28 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - API 17 route, Console แท็บ "คอนเทนต์" (บอร์ดตามสถานะ, ปฏิทินสัปดาห์/เดือน, หน้าแก้ไขพร้อมไฮไลต์คำต้องห้าม, ตรวจ/อนุมัติ, ตั้งเวลา, บันทึกการเผยแพร่และผลลัพธ์) และ MCP 8 เครื่องมือ + prompt `content_plan_week`, `write_post` (อนุมัติและบันทึกการเผยแพร่ทำใน Console เท่านั้น)
   - ยังไม่ทำ: โพสต์อัตโนมัติ (รอสิทธิ์เพจ/บัญชี), ตัดต่อ footage, ดึงผลลัพธ์อัตโนมัติจากแพลตฟอร์ม และการบังคับให้ผู้อนุมัติเป็นคนละคนกับผู้ส่ง
 
+#### 8.5.1 Growth Content Loop: เทรนด์ → คอนเทนต์ที่วัด lead ได้ → บทเรียนที่ตรวจด้วยข้อมูล (ADR 0040, สร้างแล้ว 2026-12-02)
+- **เป้าหมาย:** ให้ Claude เป็น content creator ที่ดึง lead ตาม D14 (`line_add`, `booking_request`, `b2b_quote`) จากเทรนด์ที่กำลังขึ้นและผลงานจริงของแบรนด์ โดยนโยบายการเรียนรู้และความสดของความรู้ยึด ADR 0041 (ข้อ 8.5.2)
+- **โครงสร้าง:** `modules/growth` + schema `growth` (migration 0024): `settings`, `trend_signals`, `trend_observations`, `trend_state_changes` (append-only), `lessons`; และเพิ่มใน `content.items` ฟิลด์ brief (`goal`, `hook`, `hook_type`, `trend_signal_ids` ≤ 5, `variant_group`/`variant_label`) กับตาราง `content.item_reviews` (รอบการตรวจ) ทุกตาราง FORCE RLS ไม่มีสิทธิ์ DELETE
+- **Trend radar:**
+  - สัญญาณต่อแบรนด์: หัวข้อ, สรุปด้วยคำของเรา, ประเภทแหล่งจากรายการปิด, URL https ที่อ้างอิง, ตัวเลขสั้น (≤ 200 ตัวอักษร), วันที่เห็น, offer/กลุ่มเป้าหมายที่ต้องมีอยู่ในโปรไฟล์ที่อนุมัติ และสถานะ (`new`/`used`/`dismissed`); ข้อความที่มีข้อมูลส่วนบุคคลถูกปฏิเสธ
+  - บันทึกหัวข้อเดิมซ้ำ = เพิ่มการพบเห็น (วันละครั้ง) ไม่สร้างซ้ำ
+  - งาน Temporal ทุกวัน 09:30 คำนวณคำค้น Search Console ที่กำลังขึ้น: 7 วันล่าสุดเทียบค่าเฉลี่ยรายสัปดาห์ของ 28 วันก่อนหน้า ต้องมี ≥ 30 impressions และเป็นคำใหม่ หรือโต ≥ 50% และ ≥ 15 impressions; เขียนแบบ idempotent
+  - momentum 0–100 และสถานะ ขึ้น → พีค → ขาลง → หมดกระแส พร้อมประวัติ เกณฑ์เขียนเป็นค่าคงที่ (`MOMENTUM_RULE`, `TREND_STATE_RULE`, `RISING_RULE`)
+- **Brief และการวัด lead:**
+  - ลิงก์ UTM ต่อชิ้นจากหน้า landing ที่แบรนด์ตั้งต่อเป้าหมาย: https เท่านั้น สร้างลิงก์ตรงไม่ redirect (ไม่มี open redirect), `utm_campaign=ct-<12 hex>`; ชิ้นงานบนเว็บของแบรนด์ไม่ใส่ UTM
+  - lead อัตโนมัติจาก GA4 (แคมเปญตรงรหัส) + Meta (ชื่อแคมเปญมีรหัส) นับ 30 วันจากวันเผยแพร่ คำนวณตอนอ่าน และแสดงแยกจากตัวเลขที่คนกรอก
+- **Learning loop:**
+  - บทเรียน: ประโยคเดียว, หลักฐาน (id ชิ้นงาน + ตัวเลข), ขอบเขต, ช่วงหลักฐาน และ `last_confirmed_at`; สถานะ `proposed → approved / rejected / stale / retired`
+  - เซิร์ฟเวอร์ตรวจทุกข้อเสนอกับผลจริง (ถ่วงน้ำหนักตามความใหม่, ≥ 3 ชิ้นต่อฝั่ง, ต่างกัน ≥ 20%) ข้อมูลไม่พอหรือไม่สนับสนุนจะถูกปฏิเสธ; ห้ามเปลี่ยนตัวตนแบรนด์
+  - อนุมัติผ่าน approvals ชนิด `growth.lesson` (อยู่ใน `moduleDecidedKinds`) ด้วยสิทธิ์ `content.approve`
+  - ตรวจซ้ำทุกวันจันทร์ 10:00 ย้อนหลัง 8 สัปดาห์: ไม่จริงแล้วหรือไม่มีหลักฐานใหม่ 8 สัปดาห์ → `stale` และเปิดคำขอปลดทันที
+  - half-life 6 สัปดาห์ (ตั้งได้ต่อแบรนด์ 1–52) และ fatigue ของ hook/รูปแบบ/หัวข้อ (4 สัปดาห์ล่าสุด ≤ ครึ่งหนึ่งของ baseline 12 สัปดาห์ ขั้นต่ำ 3 ชิ้นต่อฝั่ง)
+  - Scorecard: อัตราผ่านรอบแรก, รอบแก้ต่อชิ้น, เวลาจนอนุมัติ, lead ต่อชิ้น/รูปแบบ/ช่องทาง/hook, ผู้ชนะ A/B ในช่วงเวลาเดียวกัน (≥ 100 sessions ต่อ variant, ≥ 10 lead, z ≥ 1.96) และแนวโน้มรายสัปดาห์
+- **API, สิทธิ์ และหน้าจอ:** สิทธิ์ใหม่ `growth.read` (ทุก role ที่อ่านคอนเทนต์ได้) และ `growth.write` (ผู้เขียนคอนเทนต์ + performance); API 11 route ใต้ `/v1/tenants/:t/brands/:b/growth/...`; problem document ส่ง `details.reason` สำหรับ error ฝั่ง client เพื่อให้ chat อธิบายเหตุผลได้; Console แท็บ "เติบโต" (บอร์ดเทรนด์, scorecard, อนุมัติ playbook, ตั้งค่า) และลิงก์ติดตามในหน้าชิ้นงาน
+- **MCP:** เครื่องมือ `list_trends`, `record_trend_signal`, `get_growth_scorecard` (รายการ "ได้ผลตอนนี้" และ "หยุดได้ผลแล้ว" พร้อมวันที่), `list_playbook` (แยกบทเรียนที่ใช้ได้กับที่ stale), `propose_lesson`, `propose_lesson_retirement`; เครื่องมือคอนเทนต์รับ/คืน brief และลิงก์ติดตาม; prompt ใหม่ `trend_research` (กติกา D13), `content_creator`, `review_growth` และปรับ `content_plan_week`, `write_post` ให้เริ่มจากบทบาท content creator ที่ต้องเพิ่ม lead
+- **ยังไม่ทำ (ระยะ B):** YouTube Data API key และ quota (C12), Meta Ad Library (API ในไทยครอบคลุมเฉพาะโฆษณาการเมือง **TO VERIFY**), TikTok (ไม่มี research API สำหรับเอเจนซี่ ใช้หน้าสาธารณะของ Creative Center); ระดับ 1 ของข้อ 8.5.2 (retrieval โพสต์ที่ชนะ + bandit) ต่อยอดจาก attribution และ decay ของโมดูลนี้
+
 #### 8.5.2 Content creator ที่เก่งขึ้นเรื่อยๆ (ADR 0041, ตกลงกับ Founder 2026-12-02)
 - **เป้าหมาย:** ให้ Claude ที่ทำงานผ่าน Agency OS เป็น content creator ของแบรนด์ที่ดึง lead (เพิ่มเพื่อน LINE, ขอจอง, ขอใบเสนอราคา ตาม D14) ได้มากขึ้นทุกสัปดาห์ จากผลงานจริง ไม่เดา
 - **หลัก:** ไม่ fine-tune Claude (ทำไม่ได้และข้อมูลน้อยเกินไป) ให้ระบบรอบตัว Claude เป็นตัวเรียนรู้ คือสิ่งที่ Claude อ่านก่อนเขียนดีขึ้นทุกสัปดาห์ และมีโมเดลสถิติของเราเองช่วยคัดเลือก ส่วนการเขียนเป็นของ Claude และการอนุมัติเป็นของคน
@@ -1186,6 +1208,12 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — v1.31 Growth Content Loop (ข้อ 8.5.1, ADR 0040; นโยบายตาม ADR 0041):
+  - `modules/growth` + schema `growth` (migration 0024) และ brief ใน `content.items` + `content.item_reviews`; FORCE RLS ทุกตาราง, ไม่มี DELETE, ชุดทดสอบ tenant isolation ครอบคลุมตารางใหม่
+  - Trend radar: สัญญาณพร้อมแหล่งอ้างอิง, คำค้น Search Console ที่กำลังขึ้นรายวัน (Temporal, idempotent), momentum และสถานะ ขึ้น → พีค → ขาลง → หมดกระแส พร้อมประวัติ
+  - ลิงก์ UTM ต่อชิ้น (https, ไม่ redirect, `ct-<12 hex>`) และ lead อัตโนมัติจาก GA4 + Meta แยกจากตัวเลขที่คนกรอก
+  - Playbook: บทเรียนที่เซิร์ฟเวอร์ตรวจกับข้อมูลและคนอนุมัติผ่าน `growth.lesson`, ตรวจซ้ำรายสัปดาห์ → `stale` + คำขอปลด, half-life 6 สัปดาห์, fatigue, scorecard และ A/B ในช่วงเวลาเดียวกัน
+  - สิทธิ์ `growth.read`/`growth.write`; API 11 route; problem document มี `details.reason` สำหรับ error ฝั่ง client; Console แท็บ "เติบโต"; MCP 6 เครื่องมือ + prompt `trend_research`, `content_creator`, `review_growth` และปรับ `content_plan_week`, `write_post`
 - **2026-12-02** — v1.30 Feedback Loop วงจรแรก (ข้อ 8.12, Sprint 7 ข้อ 7, ADR 0038):
   - schema `feedback` (migration 0023): คำถามที่ตอบไม่ได้ (ไม่ระบุตัวตนก่อนเก็บด้วย redaction ของ Brand Brain), เรื่องที่เอกสารขาด, เอกสารที่ร่างพร้อมคำถามอ้างอิง; FORCE RLS และ constraint ทุก invariant (อนุมัติแล้วต้องมีการตัดสินของคนและเอกสารใน Brand Brain)
   - จัดกลุ่มรายสัปดาห์แบบ deterministic (normalise ภาษาไทย ตัดคำลงท้าย/คำถาม + Jaccard ของคำและ trigram, property test); แชตหรือคนตั้งชื่อและรวมกลุ่ม

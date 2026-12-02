@@ -188,7 +188,7 @@ describe('growth (PostgreSQL)', () => {
       return Promise.resolve(
         query.queries === undefined
           ? rows.filter((row) => row.recentImpressions >= query.minRecentImpressions)
-          : rows.filter((row) => query.queries?.includes(row.query)),
+          : rows.filter((row) => query.queries?.includes(row.query) === true),
       );
     },
     contentCampaignDays: (ref) => Promise.resolve((warehouse.ga4.get(ref.brandId) ?? []) as never),

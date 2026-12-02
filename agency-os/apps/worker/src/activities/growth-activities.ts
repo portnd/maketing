@@ -53,10 +53,15 @@ export function createGrowthActivities(deps: {
     async listTrendScanTenants(input) {
       return pageOf(await deps.growth.listTrendScanTenants(after(input)));
     },
-    scanTenantTrends: (input) => deps.growth.scanTenant(tenantOf(input.tenantId)),
+    // Async so a bad input rejects (a Temporal failure) instead of throwing synchronously.
+    async scanTenantTrends(input) {
+      return deps.growth.scanTenant(tenantOf(input.tenantId));
+    },
     async listLessonRecheckTenants(input) {
       return pageOf(await deps.growth.listRecheckTenants(after(input)));
     },
-    recheckTenantLessons: (input) => deps.growth.recheckTenant(tenantOf(input.tenantId)),
+    async recheckTenantLessons(input) {
+      return deps.growth.recheckTenant(tenantOf(input.tenantId));
+    },
   };
 }

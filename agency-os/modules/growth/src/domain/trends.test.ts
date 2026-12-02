@@ -380,7 +380,7 @@ describe('trend lifecycle', () => {
             daysSinceObserved: days,
           });
           expect(outcome.peak).toBeGreaterThanOrEqual(value);
-          if (value < TREND_STATE_RULE.fadedBelow) expect(outcome.state).toBe('faded');
+          expect(value >= TREND_STATE_RULE.fadedBelow || outcome.state === 'faded').toBe(true);
         },
       ),
     );
