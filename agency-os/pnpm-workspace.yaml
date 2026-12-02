@@ -13,13 +13,10 @@ packages:
 minimumReleaseAge: 4320 # nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age -- 3 days per ADR 0020
 trustPolicy: no-downgrade
 blockExoticSubdeps: true
-# Exact-version exceptions to the 3-day wait, for security fixes only. Each one is reviewed
-# (diff against the previous version: no new dependencies, install scripts or network/file
-# access) and recorded in ADR 0020. Remove an entry once the version is older than 3 days.
-minimumReleaseAgeExclude:
-  # GHSA-ghv9-86vm-4v8m (critical, cross-spawn < 7.1.0): published 2026-11-28, past the wait on
-  # 2026-12-02. Reviewed 7.0.6 → 7.1.2 on 2026-12-01.
-  - cross-spawn@7.1.2
+# Exact-version exceptions to the 3-day wait go in `minimumReleaseAgeExclude`, for security fixes
+# only. Each one is reviewed (diff against the previous version: no new dependencies, install
+# scripts or network/file access) and recorded in ADR 0020. Remove an entry once the version is
+# older than 3 days. None are open.
 
 saveExact: true
 engineStrict: true
