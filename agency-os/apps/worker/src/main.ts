@@ -10,6 +10,8 @@ import {
 } from '@agency-os/agent-runtime';
 import {
   createAnalyticsStore,
+  createAnomalyService,
+  createAnomalyStore,
   createGa4Client,
   createGoogleTokenProvider,
   createSearchConsoleClient,
@@ -44,12 +46,14 @@ import { createApprovalActivities } from './activities/approval-activities.js';
 import { createBookingActivities } from './activities/booking-activities.js';
 import { createBrandBrainActivities } from './activities/brand-brain-activities.js';
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
+import { createReportingActivities } from './activities/reporting-activities.js';
 import { workflowBundlerOptions, workflowsPath } from './bundler.js';
 import { workerConfigSchema } from './config.js';
 import { loadGoogleServiceAccountKey } from './google-key.js';
 import { createTemporalEventPublisher } from './publishing/temporal-publisher.js';
 import { ensureAnalyticsSchedule } from './scheduling/analytics-schedule.js';
 import { ensureBookingReminderSchedule } from './scheduling/booking-reminder-schedule.js';
+import { ensureReportingSchedule } from './scheduling/reporting-schedule.js';
 
 const loaded = loadConfig(workerConfigSchema, readProcessEnvironment());
 if (!loaded.ok) {
@@ -209,6 +213,13 @@ const bookingReminders = createReminderService({
   clock: systemClock,
 });
 
+// The daily anomaly scan (ADR 0033): lists tenants as the scheduler role, then reads and writes
+// each tenant's data in its own scope.
+const anomalies = createAnomalyService({
+  store: createAnomalyStore({ db, scheduler: relayDb, ids: uuidV7Generator }),
+  clock: systemClock,
+});
+
 const bundlePath = fileURLToPath(new URL('./workflow-bundle.js', import.meta.url));
 const worker = await Worker.create({
   connection: nativeConnection,
@@ -220,6 +231,7 @@ const worker = await Worker.create({
     ...createProfileExtractionActivities({ runner: profileExtractionRunner }),
     ...createAnalyticsActivities({ sync: analyticsSync, dueBatchSize: 200 }),
     ...createBookingActivities({ reminders: bookingReminders, batchSize: 500 }),
+    ...createReportingActivities({ anomalies }),
   },
   ...(existsSync(bundlePath)
     ? { workflowBundle: { codePath: bundlePath } }
@@ -249,6 +261,8 @@ const relayLoop = runRelayLoop(relay, {
 if (config.ANALYTICS_SCHEDULE_ENABLED) {
   const schedule = await ensureAnalyticsSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
   logger.info({ schedule }, 'analytics sync schedule ready');
+  const reporting = await ensureReportingSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
+  logger.info({ schedule: reporting }, 'anomaly scan schedule ready');
 }
 if (config.BOOKING_REMINDER_SCHEDULE_ENABLED) {
   const schedule = await ensureBookingReminderSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);

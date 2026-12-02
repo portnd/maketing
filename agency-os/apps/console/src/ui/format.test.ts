@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatAmount,
+  formatChange,
+  formatDate,
   formatDateTime,
   formatDay,
   formatMoney,
@@ -49,5 +52,31 @@ describe('formatting', () => {
 
   it('formats money from minor units', () => {
     expect(formatMoney(350_050, 'THB')).toBe('3,500.50 THB');
+  });
+
+  it.each([
+    [1234, undefined, '1,234'],
+    [125050, 'THB', '1,250.50 THB'],
+    [-5000, 'USD', '-50.00 USD'],
+    [1500, 'JPY', '1,500 JPY'],
+    [1500, 'XXQ', '15.00 XXQ'],
+    [1500, 'X', '15.00 X'],
+  ])('shows %d (%s) as %s', (value, currency, expected) => {
+    expect(formatAmount(value, currency)).toBe(expected);
+  });
+
+  it.each([
+    [12.5, '+12.5%'],
+    [-40, '-40%'],
+    [0, '0%'],
+    [1234.56, '+1,234.6%'],
+    [undefined, '-'],
+  ])('shows a change of %s as %s', (pct, expected) => {
+    expect(formatChange(pct)).toBe(expected);
+  });
+
+  it('shows a calendar date in Thai without shifting the day', () => {
+    expect(formatDate('2026-11-23')).toBe('23 พ.ย. 2569');
+    expect(formatDate('not a date')).toBe('not a date');
   });
 });

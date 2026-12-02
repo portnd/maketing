@@ -4,6 +4,7 @@ import type {
   DocumentKind,
   ErasureReason,
 } from '@agency-os/brand-brain';
+import type { MarketingMetric } from '@agency-os/analytics';
 import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
 import type {
   Engine,
@@ -299,6 +300,75 @@ export interface MetaAdsCampaignDayDto {
   readonly purchaseValueMinor: number;
 }
 
+/** One measure this week and last week. */
+export interface WeekPairDto {
+  readonly thisWeek: number;
+  readonly lastWeek: number;
+  /** Absent when last week was 0. */
+  readonly changePct?: number;
+}
+
+/** The deterministic weekly summary of one brand (ADR 0033 §3); arrays as Fastify serialises. */
+export interface WeeklySummaryDto {
+  readonly week: { readonly start: string; readonly end: string };
+  readonly previousWeek: { readonly start: string; readonly end: string };
+  readonly averageWeeks: { readonly start: string; readonly end: string };
+  readonly complete: boolean;
+  metrics: {
+    readonly metric: MarketingMetric;
+    readonly currency?: string;
+    readonly thisWeek: number;
+    readonly lastWeek: number;
+    readonly fourWeekAverage: number;
+    readonly changeVsLastWeekPct?: number;
+    readonly changeVsAveragePct?: number;
+  }[];
+  channels: {
+    readonly channel: string;
+    readonly currency: string;
+    readonly sessions: WeekPairDto;
+    readonly keyEvents: WeekPairDto;
+    readonly revenueMinor: WeekPairDto;
+  }[];
+  campaigns: {
+    readonly adAccount: string;
+    readonly campaignId: string;
+    readonly campaignName: string;
+    readonly currency: string;
+    readonly spendMinor: WeekPairDto;
+    readonly leads: WeekPairDto;
+    readonly purchases: WeekPairDto;
+  }[];
+  freshness: {
+    readonly provider: 'search_console' | 'ga4' | 'meta_ads';
+    readonly account: string;
+    readonly status: 'active' | 'paused' | 'needs_attention' | 'revoked';
+    readonly syncedThrough?: string;
+    readonly lastSyncedAt?: string;
+    readonly lagging: boolean;
+  }[];
+}
+
+/** A day on which a brand metric broke from its baseline. */
+export interface AnomalyDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly metric: MarketingMetric;
+  readonly date: string;
+  readonly value: number;
+  readonly expected: number;
+  readonly deviationPct?: number;
+  readonly zScore?: number;
+  readonly baselineSize: number;
+  readonly direction: 'up' | 'down';
+  readonly severity: 'info' | 'warning' | 'critical';
+  readonly currency?: string;
+  readonly status: 'open' | 'acknowledged';
+  readonly acknowledgedBy?: string;
+  readonly acknowledgedAt?: string;
+  readonly detectedAt: string;
+}
+
 export interface AnalyticsPort {
   listConnections(
     scope: TenantAccessScope,
@@ -335,6 +405,25 @@ export interface AnalyticsPort {
     brandId: string,
     range: { readonly from: string; readonly to: string },
   ): Promise<Result<readonly MetaAdsCampaignDayDto[], AppError>>;
+  weeklySummary(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: { readonly weekStart?: string | undefined },
+  ): Promise<Result<WeeklySummaryDto, AppError>>;
+  listAnomalies(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: {
+      readonly status?: 'open' | 'acknowledged' | undefined;
+      readonly limit: number;
+      readonly after?: string;
+    },
+  ): Promise<Result<IdPage<AnomalyDto>, AppError>>;
+  acknowledgeAnomaly(
+    scope: TenantAccessScope,
+    brandId: string,
+    anomalyId: string,
+  ): Promise<Result<AnomalyDto, AppError>>;
 }
 
 /** One data requirement in a brand's readiness report (ADR 0031). */

@@ -318,6 +318,8 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - [ ] Connector: GA4, Meta (read), LINE statistics และ Google Business Profile (เมื่อได้สิทธิ์) + CSV import
 - [ ] Data sync รายวันแบบ idempotent และ backfill ได้ → ตาราง performance แบบ partition
 - [ ] รายงานรายสัปดาห์ภาษาไทยอัตโนมัติ (อะไรเกิดขึ้น, ทำไม และควรทำอะไรต่อ) + anomaly alert
+  - ✅ (2026-12-02, ADR 0033) Reporting Engine v1 ฝั่งตัวเลข: สรุปรายสัปดาห์แบบ deterministic (เทียบสัปดาห์ก่อนและค่าเฉลี่ย 4 สัปดาห์, ช่องทาง/แคมเปญที่เปลี่ยนมากที่สุด, ความสดของข้อมูล) + ตรวจความผิดปกติทุกเช้า 09:00 (วันเดียวกันของ 8 สัปดาห์ก่อน, median + MAD) แสดงในแท็บ "รายงาน" ของ Console และร่างรายงานภาษาไทยใน Claude chat ด้วย prompt `weekly_report`
+  - ยังไม่ทำ: ส่งรายงานให้ลูกค้าอัตโนมัติตามเวลา (ตอนนี้ทีมตรวจร่างแล้วส่งเอง) และแจ้งเตือนความผิดปกติไป LINE/อีเมล (ต่อจาก outbox event `reporting.anomaly_detected`)
 
 **Exit criteria:** ตัวเลขตรงกับแพลตฟอร์มต้นทาง (คลาดเคลื่อน ≤ 1%) และลูกค้า #1 ได้รับรายงานอัตโนมัติฉบับแรก
 
@@ -429,6 +431,11 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **DoD v1:** ตัวเลขคลาดเคลื่อน ≤ 1%, ส่งตรงเวลา 100% และ sync แบบ idempotent
 - **ฐานข้อมูล:** ใช้ Data Foundation ข้อ 8.10 (sync ทุกชั่วโมงเข้า `analytics`) ถามข้อมูลข้ามแพลตฟอร์มได้ในคำถามเดียว และมี dashboard ที่ลูกค้าเปิดผ่านลิงก์ที่ต้อง login
 - **KPI:** ชั่วโมงทำรายงานต่อลูกค้า (เป้า 0) และอัตราการเปิดอ่าน
+- **ความคืบหน้า (2026-12-02, ADR 0033):** v1 อยู่ใน `modules/analytics` เพราะทุกตัวเลขมาจาก warehouse เดียวกัน (แยกเป็น module เมื่อต้องใช้ข้อมูลจาก engine อื่น เช่น Booking)
+  - **ตัวเลข:** API `GET …/reports/weekly` สรุป 8 ตัวชี้วัด (คลิก/การแสดงผลจาก Search Console, เซสชัน/key events/รายได้จาก GA4, ค่าโฆษณา/ลีด/การซื้อจาก Meta) เทียบสัปดาห์ก่อนและค่าเฉลี่ย 4 สัปดาห์ พร้อมช่องทางและแคมเปญที่เปลี่ยนมากที่สุด และบอกว่าแหล่งไหนข้อมูลยังไม่ครบ
+  - **ความผิดปกติ:** Temporal schedule 09:00 (เวลาไทย) ตรวจ 7 วันล่าสุดที่ข้อมูลนิ่งแล้ว เทียบกับ median ของวันเดียวกันใน 8 สัปดาห์ก่อน ต้องผ่านทั้ง robust z-score และ % ที่เปลี่ยน (info ≥ 3σ และ 25%, warning ≥ 4σ และ 40%, critical ≥ 6σ และ 60%) ตัวเลขน้อยกว่าเกณฑ์ขั้นต่ำไม่แจ้ง เก็บใน `analytics.anomalies` แบบ idempotent พร้อม outbox event และทีมกด "รับทราบ" ได้ (audit)
+  - **ร่างรายงาน:** MCP `get_weekly_summary`, `list_anomalies` และ prompt `weekly_report` ให้ Claude chat เขียนภาษาไทย 3 หัวข้อจากตัวเลขในเครื่องมือเท่านั้น
+  - **ยังขาด:** ส่งรายงานอัตโนมัติตรงเวลา (DoD "ส่งตรงเวลา 100%"), แจ้งเตือนไป LINE/อีเมล, ปฏิทินวันหยุด และ dashboard ที่ลูกค้าเปิดเอง
 
 ### 8.3 Conversation Engine
 - **เป้าหมาย:** เปลี่ยนแชตเป็นการจองตลอด 24 ชั่วโมงโดยไม่เพิ่มแอดมิน
@@ -893,6 +900,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — v1.22 Reporting Engine v1 (W5, ADR 0033): สรุปรายสัปดาห์แบบ deterministic และตรวจความผิดปกติทุกเช้า (median + MAD ของวันเดียวกัน 8 สัปดาห์, migration 0020 `analytics.anomalies`), แท็บ "รายงาน" ใน Console, MCP `get_weekly_summary`, `list_anomalies` และ prompt `weekly_report`
 - **2026-12-02** — v1.21 Booking Engine v1 (ข้อ 8.4, ADR 0032) เสร็จก่อนกำหนด W6–W7:
   - schema `booking` (migration 0019): การจองซ้อนเป็นไปไม่ได้ในระดับ DB (exclusion constraint + btree_gist) และ property-based test ทั้งตัวคำนวณเวลาว่างและคำขอที่แย่งกัน
   - ข้อมูลลูกค้าเข้ารหัสใน API, อ่านได้เฉพาะสิทธิ์ใหม่ `booking.customer.read` และทุกการอ่านเข้า audit; สิทธิ์ใหม่ `booking.read`, `booking.write`, `booking.manage`

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../api/client';
 import { ApiProblem } from '../api/problem';
 import {
+  acknowledgeAnomaly,
   addDocument,
   addConnection,
   setConnectionStatus,
@@ -33,6 +34,7 @@ function stubApi(overrides: Partial<Record<keyof ApiClient, unknown>> = {}): Api
     addConnection: vi.fn(ok),
     setConnectionStatus: vi.fn(ok),
     setRequirementStatus: vi.fn(ok),
+    acknowledgeAnomaly: vi.fn(ok),
     ...overrides,
   } as unknown as ApiClient;
 }
@@ -532,5 +534,29 @@ describe('setRequirementStatus', () => {
     );
     expect(outcome.state.status).toBe('error');
     expect(api.setRequirementStatus).not.toHaveBeenCalled();
+  });
+});
+
+describe('acknowledgeAnomaly', () => {
+  it('acknowledges the anomaly and refreshes the report page', async () => {
+    const api = stubApi();
+    const outcome = await acknowledgeAnomaly(api, T, B, D);
+    expect(api.acknowledgeAnomaly).toHaveBeenCalledWith(T, B, D);
+    expect(outcome).toEqual({
+      state: { status: 'success', message: 'รับทราบแล้ว' },
+      revalidate: `/t/${T}/brands/${B}/reports`,
+    });
+  });
+
+  it('explains a refusal in Thai', async () => {
+    const api = stubApi({ acknowledgeAnomaly: vi.fn(forbidden) });
+    const outcome = await acknowledgeAnomaly(api, T, B, D);
+    expect(outcome.state.status).toBe('error');
+  });
+
+  it('rejects a tampered anomaly id', async () => {
+    const api = stubApi();
+    expect((await acknowledgeAnomaly(api, T, B, '../x')).state.status).toBe('error');
+    expect(api.acknowledgeAnomaly).not.toHaveBeenCalled();
   });
 });

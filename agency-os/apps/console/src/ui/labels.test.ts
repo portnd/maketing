@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   actorLabel,
+  anomalyStatusLabel,
   approvalStatusLabel,
   audienceLabel,
   bookingStatusLabel,
   cancellationReasonLabel,
   channelLabel,
   connectionStatusLabel,
+  directionLabel,
   documentKindLabel,
   documentStatusLabel,
   engineLabel,
@@ -14,10 +16,12 @@ import {
   extractionStatusLabel,
   levelLabel,
   ownerLabel,
+  metricLabel,
   profileStatusLabel,
   providerLabel,
   requirementStatusLabel,
   roleLabel,
+  severityLabel,
   weekdayLabel,
 } from './labels';
 
@@ -42,6 +46,10 @@ describe('Thai labels', () => {
     [cancellationReasonLabel, 'customer_unreachable', 'ติดต่อลูกค้าไม่ได้'],
     [audienceLabel, 'b2b', 'องค์กร (B2B)'],
     [channelLabel, 'chat', 'AI แชต'],
+    [metricLabel, 'meta_spend', 'ค่าโฆษณา Meta'],
+    [severityLabel, 'critical', 'ด่วน'],
+    [anomalyStatusLabel, 'acknowledged', 'รับทราบแล้ว'],
+    [directionLabel, 'down', 'ต่ำกว่าปกติ'],
   ])('%o translates %s', (label, value, expected) => {
     expect(label(value)).toBe(expected);
   });

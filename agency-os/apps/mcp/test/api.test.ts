@@ -65,6 +65,40 @@ describe('Agency OS API client', () => {
     expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
   });
 
+  it('reads the weekly summary and the anomalies, validating both', async () => {
+    const summary = {
+      week: { start: '2026-11-23', end: '2026-11-29' },
+      previousWeek: { start: '2026-11-16', end: '2026-11-22' },
+      averageWeeks: { start: '2026-10-26', end: '2026-11-22' },
+      complete: true,
+      metrics: [],
+      channels: [],
+      campaigns: [],
+      freshness: [],
+    };
+    const { requests, client } = api((url) =>
+      url.pathname.endsWith('/anomalies') ? Response.json({ items: [] }) : Response.json(summary),
+    );
+    expect(await client.weeklySummary('t1', TENANT, BRAND, '2026-11-23')).toEqual(summary);
+    await client.weeklySummary('t1', TENANT, BRAND, undefined);
+    expect(await client.anomalies('t1', TENANT, BRAND, 'open')).toEqual([]);
+    await client.anomalies('t1', TENANT, BRAND, undefined);
+    expect(requests.map((r) => `${r.url.pathname}${r.url.search}`)).toEqual([
+      `/v1/tenants/${TENANT}/brands/${BRAND}/reports/weekly?weekStart=2026-11-23`,
+      `/v1/tenants/${TENANT}/brands/${BRAND}/reports/weekly`,
+      `/v1/tenants/${TENANT}/brands/${BRAND}/anomalies?limit=100&status=open`,
+      `/v1/tenants/${TENANT}/brands/${BRAND}/anomalies?limit=100`,
+    ]);
+    expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
+  });
+
+  it('refuses a weekly summary that breaks the contract', async () => {
+    const { client } = api(() => Response.json({ week: { start: 'x' } }));
+    await expect(client.weeklySummary('t', TENANT, BRAND, undefined)).rejects.toMatchObject({
+      code: 'UNEXPECTED_RESPONSE',
+    });
+  });
+
   it('reads and writes Brand Brain with the caller token', async () => {
     const version = {
       version: 3,

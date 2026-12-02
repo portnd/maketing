@@ -71,3 +71,43 @@ export function formatMoney(amountMinor: number, currency: string): string {
   }).format(amountMinor / 100);
   return `${amount} ${currency}`;
 }
+
+/** The digits after the decimal point in a currency's minor unit (2 for THB, 0 for JPY). */
+function minorDigits(currency: string): number {
+  try {
+    return (
+      new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
+        .maximumFractionDigits ?? 2
+    );
+  } catch {
+    return 2;
+  }
+}
+
+/** A report figure: money in minor units as e.g. "1,500.00 THB", counts grouped. */
+export function formatAmount(value: number, currency?: string): string {
+  if (currency === undefined) return formatNumber(value);
+  const digits = minorDigits(currency);
+  const amount = new Intl.NumberFormat('th-TH', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value / 10 ** digits);
+  return `${amount} ${currency}`;
+}
+
+/** A percent change with its sign ("+12.5%", "-40%"); "-" when there is nothing to compare. */
+export function formatChange(pct: number | undefined): string {
+  if (pct === undefined) return '-';
+  const formatted = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 1 }).format(
+    Math.abs(pct),
+  );
+  return pct > 0 ? `+${formatted}%` : pct < 0 ? `-${formatted}%` : '0%';
+}
+
+/** A calendar date from the API (YYYY-MM-DD) as a short Thai date, e.g. "23 พ.ย. 2569". */
+export function formatDate(date: string): string {
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime())
+    ? date
+    : new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
+}

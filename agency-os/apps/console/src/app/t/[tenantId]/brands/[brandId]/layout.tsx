@@ -22,6 +22,7 @@ export default async function BrandLayout({
     { href: `${base}/seo`, label: 'โอกาส SEO' },
     { href: `${base}/readiness`, label: 'ความพร้อมของข้อมูล' },
     { href: `${base}/booking`, label: 'การจอง' },
+    { href: `${base}/reports`, label: 'รายงาน' },
   ];
   return (
     <>

@@ -9,6 +9,8 @@ import {
 } from '../src/auth/permissions.js';
 import {
   ALICE,
+  ANOMALY_1,
+  anomalyDto,
   BRAND_1,
   CONNECTION_1,
   connectionDto,
@@ -17,6 +19,7 @@ import {
   metaAdsCampaignDayDto,
   pageTwoReportDto,
   TENANT_A,
+  weeklySummaryDto,
   type TestApi,
 } from './fakes.js';
 
@@ -80,6 +83,29 @@ const META_ADS_DAILY: RouteCase = {
   status: 200,
 };
 
+const BRAND_PATH = `/v1/tenants/${TENANT_A}/brands/${BRAND_1}`;
+const WEEKLY: RouteCase = {
+  name: 'weekly summary',
+  method: 'GET',
+  url: `${BRAND_PATH}/reports/weekly`,
+  permission: 'analytics.read',
+  status: 200,
+};
+const ANOMALIES: RouteCase = {
+  name: 'list anomalies',
+  method: 'GET',
+  url: `${BRAND_PATH}/anomalies`,
+  permission: 'analytics.read',
+  status: 200,
+};
+const ACKNOWLEDGE: RouteCase = {
+  name: 'acknowledge anomaly',
+  method: 'POST',
+  url: `${BRAND_PATH}/anomalies/${ANOMALY_1}/acknowledge`,
+  permission: 'analytics.manage',
+  status: 200,
+};
+
 /** Every analytics route with a valid request and the permission it must require. */
 const ROUTES: readonly RouteCase[] = [
   LIST,
@@ -88,6 +114,9 @@ const ROUTES: readonly RouteCase[] = [
   PAGE_TWO,
   MARKETING_DAILY,
   META_ADS_DAILY,
+  WEEKLY,
+  ANOMALIES,
+  ACKNOWLEDGE,
 ];
 
 describe('analytics routes', () => {
@@ -381,5 +410,98 @@ describe('analytics routes', () => {
     const response = await send(ADD);
     expect(response.statusCode).toBe(status);
     expect(response.json()).toMatchObject({ code });
+  });
+  describe('weekly summary', () => {
+    it('passes the week through and returns the summary as is', async () => {
+      const response = await send({ ...WEEKLY, url: `${WEEKLY.url}?weekStart=2026-11-23` });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual(weeklySummaryDto());
+      expect(api.analyticsPort.calls[0]).toEqual({
+        method: 'weeklySummary',
+        args: [{ tenantId: TENANT_A, userId: ALICE }, BRAND_1, { weekStart: '2026-11-23' }],
+      });
+    });
+
+    it('leaves the week to the module when none is given', async () => {
+      await send(WEEKLY);
+      expect(api.analyticsPort.calls[0]?.args[2]).toEqual({ weekStart: undefined });
+    });
+
+    it.each([['30/11/2026'], ['2026-11-31'], ['x']])(
+      'rejects weekStart=%s before the module is called',
+      async (weekStart) => {
+        const response = await send({ ...WEEKLY, url: `${WEEKLY.url}?weekStart=${weekStart}` });
+        expect(response.statusCode).toBe(400);
+        expect(api.analyticsPort.calls).toHaveLength(0);
+      },
+    );
+
+    it('rejects unknown parameters', async () => {
+      const response = await send({ ...WEEKLY, url: `${WEEKLY.url}?days=7` });
+      expect(response.statusCode).toBe(400);
+    });
+
+    it('passes a module refusal through as a problem', async () => {
+      api.analyticsPort.next = err(new AppError('VALIDATION_FAILED', 'weekStart must be a Monday'));
+      const response = await send(WEEKLY);
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
+    });
+  });
+
+  describe('anomalies', () => {
+    it('lists a page with an opaque cursor to the next', async () => {
+      const response = await send(ANOMALIES);
+      const body = response.json<{ items: unknown[]; nextCursor: string }>();
+      expect(body.items).toEqual([anomalyDto()]);
+      expect(api.analyticsPort.calls[0]).toEqual({
+        method: 'listAnomalies',
+        args: [{ tenantId: TENANT_A, userId: ALICE }, BRAND_1, { status: undefined, limit: 50 }],
+      });
+
+      api.analyticsPort.calls.length = 0;
+      await send({
+        ...ANOMALIES,
+        url: `${ANOMALIES.url}?status=open&limit=10&cursor=${body.nextCursor}`,
+      });
+      expect(api.analyticsPort.calls[0]?.args[2]).toEqual({
+        status: 'open',
+        limit: 10,
+        after: ANOMALY_1,
+      });
+    });
+
+    it.each([
+      ['an unknown status', '?status=closed'],
+      ['a page too large', '?limit=101'],
+      ['an empty page', '?limit=0'],
+      ['a forged cursor', '?cursor=not-a-cursor!'],
+      ['an unknown parameter', '?severity=critical'],
+    ])('rejects %s before the module is called', async (_case, query) => {
+      const response = await send({ ...ANOMALIES, url: `${ANOMALIES.url}${query}` });
+      expect(response.statusCode).toBe(400);
+      expect(api.analyticsPort.calls).toHaveLength(0);
+    });
+
+    it('acknowledges as the caller', async () => {
+      const response = await send(ACKNOWLEDGE);
+      expect(response.json()).toMatchObject({ status: 'acknowledged', acknowledgedBy: ALICE });
+      expect(api.analyticsPort.calls[0]).toEqual({
+        method: 'acknowledgeAnomaly',
+        args: [{ tenantId: TENANT_A, userId: ALICE }, BRAND_1, ANOMALY_1],
+      });
+    });
+
+    it('rejects a malformed anomaly id and reports an unknown one as 404', async () => {
+      const malformed = await send({
+        ...ACKNOWLEDGE,
+        url: `${BRAND_PATH}/anomalies/x/acknowledge`,
+      });
+      expect(malformed.statusCode).toBe(400);
+      expect(api.analyticsPort.calls).toHaveLength(0);
+      api.analyticsPort.next = err(new AppError('NOT_FOUND', 'Anomaly not found'));
+      const unknown = await send(ACKNOWLEDGE);
+      expect(unknown.statusCode).toBe(404);
+    });
   });
 });

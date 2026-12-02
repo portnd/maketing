@@ -45,11 +45,12 @@ export type Permission = (typeof PERMISSIONS)[number];
  * - brand.erase: PDPA erasure. The client is the data controller, so its admin can erase; the
  *   agency owner can act on a client's written instruction.
  *
- * Analytics (ADR 0028):
- * - analytics.read: everyone who reads the brand sees its data connections and their sync state.
- * - analytics.manage: connecting, pausing and resuming data sources: the people who run the
- *   account's marketing (agency_owner, strategist, performance) and the client's admin, whose
- *   accounts they are.
+ * Analytics (ADR 0028, 0033):
+ * - analytics.read: everyone who reads the brand sees its data connections and their sync state,
+ *   its reports (daily, SEO, weekly summary) and the anomalies found on its metrics.
+ * - analytics.manage: connecting, pausing and resuming data sources and acknowledging anomalies:
+ *   the people who run the account's marketing (agency_owner, strategist, performance) and the
+ *   client's admin, whose accounts they are.
  *
  * Booking (ADR 0032):
  * - booking.read: the schedule, catalogue and free slots, without personal data (a booking shows a
