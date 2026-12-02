@@ -18,8 +18,18 @@ import {
   createMetaAdsClient,
   createSyncService,
   createVaultCredentialReader,
+  createGrowthDataStore,
   SCOPES,
 } from '@agency-os/analytics';
+import { createContentInsightsReader } from '@agency-os/content';
+import {
+  createBrandFacts,
+  createContentFacts,
+  createGrowthService,
+  createGrowthTenantDirectory,
+  createKyselyGrowthUnitOfWork,
+  createOwnedData,
+} from '@agency-os/growth';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
 import {
   createKyselyBookingUnitOfWork,
@@ -31,6 +41,7 @@ import {
   createKyselyBrandBrainUnitOfWork,
   createProfileExtractionRunner,
   createProfileExtractor,
+  redactPersonalData,
 } from '@agency-os/brand-brain';
 import { loadConfig, readProcessEnvironment } from '@agency-os/config';
 import { createDatabase, type DatabaseOptions } from '@agency-os/db';
@@ -46,6 +57,7 @@ import { createApprovalActivities } from './activities/approval-activities.js';
 import { createBookingActivities } from './activities/booking-activities.js';
 import { createBrandBrainActivities } from './activities/brand-brain-activities.js';
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
+import { createGrowthActivities } from './activities/growth-activities.js';
 import { createReportingActivities } from './activities/reporting-activities.js';
 import { workflowBundlerOptions, workflowsPath } from './bundler.js';
 import { workerConfigSchema } from './config.js';
@@ -53,6 +65,7 @@ import { loadGoogleServiceAccountKey } from './google-key.js';
 import { createTemporalEventPublisher } from './publishing/temporal-publisher.js';
 import { ensureAnalyticsSchedule } from './scheduling/analytics-schedule.js';
 import { ensureBookingReminderSchedule } from './scheduling/booking-reminder-schedule.js';
+import { ensureGrowthSchedules } from './scheduling/growth-schedule.js';
 import { ensureReportingSchedule } from './scheduling/reporting-schedule.js';
 
 const loaded = loadConfig(workerConfigSchema, readProcessEnvironment());
@@ -220,6 +233,25 @@ const anomalies = createAnomalyService({
   clock: systemClock,
 });
 
+// The Growth Content Loop's scheduled work (ADR 0040): tenants are listed as the scheduler role
+// (analytics for owned data, growth for live trends and approved lessons), the work runs in each
+// tenant's own scope. Search queries holding personal identifiers are never stored.
+const growth = createGrowthService({
+  uow: createKyselyGrowthUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+  brands: createBrandFacts(brandBrain),
+  content: createContentFacts(createContentInsightsReader({ db })),
+  owned: createOwnedData(createGrowthDataStore({ db })),
+  containsPersonalData: (text) =>
+    Object.values(redactPersonalData(text).counts).some((count) => count > 0),
+  tenants: createGrowthTenantDirectory({
+    scheduler: relayDb,
+    ownedDataTenants: async (page) =>
+      (await anomalies.listScanTenants(page.after)).tenantIds.slice(0, page.limit),
+  }),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+
 const bundlePath = fileURLToPath(new URL('./workflow-bundle.js', import.meta.url));
 const worker = await Worker.create({
   connection: nativeConnection,
@@ -232,6 +264,7 @@ const worker = await Worker.create({
     ...createAnalyticsActivities({ sync: analyticsSync, dueBatchSize: 200 }),
     ...createBookingActivities({ reminders: bookingReminders, batchSize: 500 }),
     ...createReportingActivities({ anomalies }),
+    ...createGrowthActivities({ growth }),
   },
   ...(existsSync(bundlePath)
     ? { workflowBundle: { codePath: bundlePath } }
@@ -263,6 +296,8 @@ if (config.ANALYTICS_SCHEDULE_ENABLED) {
   logger.info({ schedule }, 'analytics sync schedule ready');
   const reporting = await ensureReportingSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
   logger.info({ schedule: reporting }, 'anomaly scan schedule ready');
+  const growthSchedules = await ensureGrowthSchedules(client.schedule, config.TEMPORAL_TASK_QUEUE);
+  logger.info({ schedules: growthSchedules }, 'growth schedules ready');
 }
 if (config.BOOKING_REMINDER_SCHEDULE_ENABLED) {
   const schedule = await ensureBookingReminderSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);

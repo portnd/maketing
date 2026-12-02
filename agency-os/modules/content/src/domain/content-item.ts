@@ -96,6 +96,36 @@ export const MAX_MEDIA_LINKS = 10;
 export const MAX_URL_LENGTH = 2_048;
 export const MAX_COMMENT_CHARS = 2_000;
 
+/**
+ * The lead action an item is made to drive (ADR 0040; D14 for client #1: B2C adds the LINE
+ * account and requests a booking, B2B requests a quote). `awareness` is for reach-only posts.
+ */
+export const CONTENT_GOALS = ['line_add', 'booking_request', 'b2b_quote', 'awareness'] as const;
+export type ContentGoal = (typeof CONTENT_GOALS)[number];
+
+/** How the opening line grabs attention; the scorecard compares leads per hook type. */
+export const HOOK_TYPES = [
+  'question',
+  'number',
+  'story',
+  'myth',
+  'how_to',
+  'trend',
+  'offer',
+  'social_proof',
+  'other',
+] as const;
+export type HookType = (typeof HOOK_TYPES)[number];
+
+export const MAX_HOOK_CHARS = 300;
+/** Trend signals one item may build on. */
+export const MAX_TREND_SIGNALS = 5;
+/** A/B variant group: lower-case letters, digits and hyphens, e.g. `dec-sleep-hook`. */
+export const VARIANT_GROUP_PATTERN = /^[a-z0-9][a-z0-9-]{0,59}$/;
+/** A/B variant label inside its group, e.g. `a` or `b`. */
+export const VARIANT_LABEL_PATTERN = /^[a-z0-9]{1,20}$/;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 export type ActorType = 'user' | 'agent' | 'system';
 
 export interface Actor {
@@ -119,6 +149,15 @@ export interface ContentFields {
   readonly mediaLinks: readonly string[];
   /** Planned publish time; the calendar shows items by it. */
   readonly plannedAt: Date | null;
+  /** The creator brief (ADR 0040): the lead goal, the hook and the trends it builds on. */
+  readonly goal: ContentGoal | null;
+  readonly hook: string | null;
+  readonly hookType: HookType | null;
+  /** growth trend signal ids, lower-case, unique, at most {@link MAX_TREND_SIGNALS}. */
+  readonly trendSignalIds: readonly string[];
+  /** A/B test: items sharing a group are variants; the label names this one. */
+  readonly variantGroup: string | null;
+  readonly variantLabel: string | null;
 }
 
 export interface ReviewRecord {
@@ -166,6 +205,14 @@ export interface ContentFieldsInput {
   readonly mediaLinks?: readonly string[] | undefined;
   /** null clears the plan. */
   readonly plannedAt?: Date | null | undefined;
+  /** null clears the brief field. */
+  readonly goal?: string | null | undefined;
+  readonly hook?: string | null | undefined;
+  readonly hookType?: string | null | undefined;
+  readonly trendSignalIds?: readonly string[] | undefined;
+  /** null leaves the A/B test (and drops the label). */
+  readonly variantGroup?: string | null | undefined;
+  readonly variantLabel?: string | null | undefined;
 }
 
 function invalid(field: string, message: string): AppError {
@@ -239,6 +286,76 @@ function normalizeLinks(raw: readonly string[]): Result<string[], AppError> {
   return ok(links);
 }
 
+function normalizeTrendIds(raw: readonly string[]): Result<string[], AppError> {
+  const ids: string[] = [];
+  for (const value of raw) {
+    const id = value.trim().toLowerCase();
+    if (!UUID_PATTERN.test(id)) return err(invalid('trendSignalIds', 'trend signal ids are UUIDs'));
+    if (!ids.includes(id)) ids.push(id);
+  }
+  if (ids.length > MAX_TREND_SIGNALS) {
+    return err(invalid('trendSignalIds', `at most ${String(MAX_TREND_SIGNALS)} trend signals`));
+  }
+  return ok(ids);
+}
+
+/** Picks the input when it says something (null included), else the base. */
+function pick<T>(input: T | null | undefined, base: T | null | undefined): T | null {
+  return input === undefined ? (base ?? null) : input;
+}
+
+/** null stays null; a listed value is kept; anything else is undefined (refused). */
+function closedOrNull<T extends string>(
+  values: readonly T[],
+  value: string | null,
+): T | null | undefined {
+  if (value === null) return null;
+  return oneOf(values, value) ? value : undefined;
+}
+
+interface Brief {
+  readonly goal: ContentGoal | null;
+  readonly hook: string | null;
+  readonly hookType: HookType | null;
+  readonly trendSignalIds: readonly string[];
+  readonly variantGroup: string | null;
+  readonly variantLabel: string | null;
+}
+
+function validateBrief(input: ContentFieldsInput, base?: ContentFields): Result<Brief, AppError> {
+  const goal = closedOrNull(CONTENT_GOALS, pick<string>(input.goal, base?.goal));
+  if (goal === undefined) return err(invalid('goal', 'unknown goal'));
+  const hook = (pick(input.hook, base?.hook) ?? '').replace(/\s+/g, ' ').trim();
+  if (charLength(hook) > MAX_HOOK_CHARS) {
+    return err(invalid('hook', `a hook is at most ${String(MAX_HOOK_CHARS)} characters`));
+  }
+  const hookType = closedOrNull(HOOK_TYPES, pick<string>(input.hookType, base?.hookType));
+  if (hookType === undefined) return err(invalid('hookType', 'unknown hook type'));
+  const trends = normalizeTrendIds(input.trendSignalIds ?? base?.trendSignalIds ?? []);
+  if (!trends.ok) return trends;
+  const group = pick(input.variantGroup, base?.variantGroup)?.trim().toLowerCase() ?? null;
+  if (group !== null && !VARIANT_GROUP_PATTERN.test(group)) {
+    return err(invalid('variantGroup', 'a variant group is 1–60 lower-case letters, digits or -'));
+  }
+  // Leaving the group drops the label with it.
+  const rawLabel =
+    input.variantGroup === null ? null : pick(input.variantLabel, base?.variantLabel);
+  const label = rawLabel?.trim().toLowerCase() ?? null;
+  if (label !== null && (group === null || !VARIANT_LABEL_PATTERN.test(label))) {
+    return err(
+      invalid('variantLabel', 'a variant label is 1–20 lower-case letters or digits, in a group'),
+    );
+  }
+  return ok({
+    goal,
+    hook: hook === '' ? null : hook,
+    hookType,
+    trendSignalIds: trends.value,
+    variantGroup: group,
+    variantLabel: label,
+  });
+}
+
 /**
  * Validates and normalises an item's fields, `base` filled in where the input leaves a field
  * out. Titles are one line; bodies keep their Markdown with LF line endings; blank notes mean
@@ -287,7 +404,10 @@ export function validateContentFields(
   if (plannedAt !== null && Number.isNaN(plannedAt.getTime())) {
     return err(invalid('plannedAt', 'planned time is not a valid time'));
   }
+  const brief = validateBrief(input, base);
+  if (!brief.ok) return brief;
   return ok({
+    ...brief.value,
     format,
     channel,
     audience,

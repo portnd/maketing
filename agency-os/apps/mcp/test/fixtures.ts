@@ -144,6 +144,10 @@ export const CONTENT_ITEM = {
   status: 'draft',
   plannedAt: '2026-12-06T12:00:00.000Z',
   allowedActions: ['submit', 'archive'],
+  trendSignalIds: [] as string[],
+  campaign: 'ct-0000000000e1',
+  trackingLink:
+    'https://sonora.example/book?utm_source=instagram&utm_medium=social&utm_campaign=ct-0000000000e1',
   createdAt: '2026-12-02T03:00:00.000Z',
   updatedAt: '2026-12-02T03:00:00.000Z',
 };
@@ -162,6 +166,150 @@ export const GUARDRAIL_CHECK = {
   ],
   missingDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
   truncated: false,
+};
+
+export const SIGNAL = '01938f3e-0000-7000-8000-0000000000b7';
+export const LESSON = '01938f3e-0000-7000-8000-0000000000b8';
+
+/** A trend signal as the API returns it: a chat-recorded YouTube sighting, rising. */
+export const TREND_SIGNAL = {
+  id: SIGNAL,
+  brandId: BRAND,
+  sourceType: 'youtube',
+  topic: 'Sound bath ช่วงปีใหม่',
+  summary: 'คลิปซาวด์บาธช่วงปีใหม่ยอดวิวสูงขึ้น',
+  sourceUrl: 'https://www.youtube.com/results?search_query=sound+bath',
+  relatedOffer: 'Sound bath at home',
+  status: 'new',
+  state: 'rising',
+  momentum: 47,
+  peakMomentum: 47,
+  stateChangedAt: '2026-12-02T03:00:00.000Z',
+  firstObservedOn: '2026-12-01',
+  lastObservedOn: '2026-12-01',
+  observationCount: 1,
+  createdBy: { type: 'user', id: 'user-1' },
+  createdAt: '2026-12-02T03:00:00.000Z',
+  updatedAt: '2026-12-02T03:00:00.000Z',
+};
+
+const EVALUATION = {
+  outcome: 'holds',
+  from: '2026-11-01',
+  to: '2026-11-30',
+  scopeItems: 3,
+  otherItems: 3,
+  scopeValue: 7,
+  otherValue: 1.7,
+};
+
+/** A lesson as the API returns it. */
+export function lessonRecord(overrides: Record<string, unknown> = {}) {
+  return {
+    id: LESSON,
+    brandId: BRAND,
+    statement: 'Reels ที่เปิดด้วยคำถามได้ลีดมากกว่า',
+    area: 'hook',
+    metric: 'leads_per_item',
+    direction: 'higher',
+    scope: { format: 'reel_script', hookType: 'question' },
+    evidence: { itemIds: [ITEM], metricDeltas: [], reviewerComments: 0 },
+    evidenceFrom: '2026-11-01',
+    evidenceTo: '2026-11-30',
+    evaluation: EVALUATION,
+    status: 'proposed',
+    pendingAction: 'adopt',
+    openApprovalId: APPROVAL,
+    createdBy: { type: 'user', id: 'user-1' },
+    createdAt: '2026-12-02T03:00:00.000Z',
+    updatedAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export const SCORECARD = {
+  generatedAt: '2026-12-02T03:00:00.000Z',
+  today: '2026-12-02',
+  halfLifeWeeks: 6,
+  attributionDays: 30,
+  weeks: [
+    {
+      week: '2026-11-30',
+      published: 2,
+      sessions: 400,
+      leads: 9,
+      leadsPerPublished: 4.5,
+      firstDecisions: 2,
+      firstPassRate: 0.5,
+      firstApprovals: 2,
+      revisionsPerItem: 0.5,
+      submissions: 3,
+    },
+  ],
+  topItems: [
+    {
+      itemId: ITEM,
+      title: 'Sound bath วันอาทิตย์',
+      format: 'reel_script',
+      channel: 'instagram',
+      hookType: 'question',
+      goal: 'booking_request',
+      publishedOn: '2026-11-20',
+      sessions: 200,
+      keyEvents: 6,
+      metaLeads: 1,
+      leads: 7,
+      revenue: [],
+      score: 5.6,
+    },
+  ],
+  workingNow: [
+    {
+      dimension: 'hookType',
+      value: 'question',
+      items: 3,
+      leads: 21,
+      score: 5.1,
+      latestPublishedOn: '2026-11-20',
+    },
+  ],
+  stoppedWorking: {
+    fatigued: [
+      {
+        dimension: 'format',
+        value: 'carousel',
+        recentItems: 3,
+        baselineItems: 4,
+        recentLeadsPerItem: 0.3,
+        baselineLeadsPerItem: 2,
+        since: '2026-10-29',
+      },
+    ],
+    fadingTrends: [
+      {
+        signalId: SIGNAL,
+        topic: 'ฮีลใจหลังปีใหม่',
+        state: 'faded',
+        since: '2026-11-25T02:30:00.000Z',
+        lastObservedOn: '2026-10-20',
+      },
+    ],
+  },
+  abTests: [
+    {
+      variantGroup: 'dec-sleep',
+      window: { from: '2026-11-10', to: '2026-12-01' },
+      variants: [
+        { label: 'a', itemId: ITEM, sessions: 500, leads: 50, rate: 0.1 },
+        { label: 'b', itemId: APPROVAL, sessions: 500, leads: 10, rate: 0.02 },
+      ],
+      status: 'winner',
+      winner: 'a',
+      reason: 'clear_winner',
+    },
+  ],
+  itemsOnFadingTrends: [],
+  quality: { firstDecisions: 2, firstPassRate: 0.5, firstApprovals: 2, submissions: 3 },
 };
 
 /** A signing key and its JWKS, like a Keycloak realm's. */
@@ -772,6 +920,46 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         status: 'in_review',
         review: { approvalId: '01938f3e-0000-7000-8000-00000000fa01' },
         allowedActions: ['approve', 'request_changes'],
+      }),
+    trends: (...args) => record('trends', args, [TREND_SIGNAL]),
+    recordTrendSignal: (...args) =>
+      record('recordTrendSignal', args, { signal: TREND_SIGNAL, created: true }),
+    growthScorecard: (...args) => record('growthScorecard', args, SCORECARD),
+    lessons: (...args) =>
+      record('lessons', args, [
+        lessonRecord({
+          status: 'approved',
+          pendingAction: undefined,
+          lastConfirmedAt: '2026-11-30T03:00:00.000Z',
+        }),
+        lessonRecord({
+          id: APPROVAL,
+          status: 'stale',
+          pendingAction: 'retire',
+          staleReason: 'effect_gone',
+          staleSince: '2026-11-30T03:00:00.000Z',
+          lastConfirmedAt: '2026-10-01T03:00:00.000Z',
+        }),
+        lessonRecord({ id: ITEM }),
+        lessonRecord({ id: SIGNAL, status: 'retired', pendingAction: undefined }),
+      ]),
+    proposeLesson: (...args) => record('proposeLesson', args, lessonRecord()),
+    proposeLessonRetirement: (...args) =>
+      record(
+        'proposeLessonRetirement',
+        args,
+        lessonRecord({ status: 'approved', pendingAction: 'retire' }),
+      ),
+    growthSettings: (...args) =>
+      record('growthSettings', args, {
+        landingPages: {
+          default: null,
+          line_add: null,
+          booking_request: 'https://sonora.example/book',
+          b2b_quote: null,
+        },
+        halfLifeWeeks: 6,
+        staleAfterWeeks: 8,
       }),
     mediaPerformance: (...args) => record('mediaPerformance', args, MEDIA_PERFORMANCE),
     mediaGuardrails: (...args) => record('mediaGuardrails', args, MEDIA_GUARDRAILS),

@@ -417,6 +417,21 @@ export interface ContentItemMetrics {
   updated_at: Generated<Timestamp>;
 }
 
+export interface ContentItemReviews {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
+  findings: Int8;
+  id: string;
+  item_id: string;
+  missing_disclaimers: Int8;
+  outcome: string | null;
+  round: Int8;
+  submitted_at: Timestamp;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ContentItems {
   audience: string;
   body: Generated<string>;
@@ -433,11 +448,14 @@ export interface ContentItems {
    */
   decision_comment: string | null;
   format: string;
+  goal: string | null;
   /**
    * Last deterministic check against the approved profile: findings (term, field, offsets), missing disclaimers.
    */
   guardrail_check: Json | null;
   hashtags: Generated<string[]>;
+  hook: string | null;
+  hook_type: string | null;
   id: string;
   language: string;
   live_url: string | null;
@@ -452,7 +470,13 @@ export interface ContentItems {
   submitted_by_type: string | null;
   tenant_id: string;
   title: string;
+  /**
+   * growth.trend_signals ids the item builds on (no foreign key across the array; checked by the API).
+   */
+  trend_signal_ids: Generated<string[]>;
   updated_at: Generated<Timestamp>;
+  variant_group: string | null;
+  variant_label: string | null;
 }
 
 export interface CoreApprovalRequests {
@@ -644,6 +668,107 @@ export interface FeedbackQuestions {
    */
   text: string;
   topic_id: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface GrowthLessons {
+  area: string;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  direction: string;
+  evaluation: Json;
+  evidence: Json;
+  evidence_from: Timestamp;
+  evidence_to: Timestamp;
+  id: string;
+  last_check: Json | null;
+  last_checked_at: Timestamp | null;
+  last_confirmed_at: Timestamp | null;
+  metric: string;
+  open_approval_id: string | null;
+  pending_action: string | null;
+  scope_audience: string | null;
+  scope_channel: string | null;
+  scope_format: string | null;
+  scope_goal: string | null;
+  scope_hook_type: string | null;
+  stale_reason: string | null;
+  stale_since: Timestamp | null;
+  statement: string;
+  status: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface GrowthSettings {
+  b2b_quote_landing_url: string | null;
+  booking_landing_url: string | null;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  default_landing_url: string | null;
+  half_life_weeks: Generated<Int8>;
+  line_add_landing_url: string | null;
+  stale_after_weeks: Generated<Int8>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  updated_by_id: string;
+  updated_by_type: string;
+}
+
+export interface GrowthTrendObservations {
+  baseline_impressions: Int8 | null;
+  created_at: Generated<Timestamp>;
+  growth_pct: Int8 | null;
+  id: string;
+  metric_text: string;
+  observed_on: Timestamp;
+  recent_impressions: Int8 | null;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  signal_id: string;
+  source_url: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface GrowthTrendSignals {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  first_observed_on: Timestamp;
+  id: string;
+  last_observed_on: Timestamp;
+  momentum: Int8;
+  observation_count: Generated<Int8>;
+  peak_momentum: Int8;
+  related_audience: string | null;
+  related_offer: string | null;
+  source_type: string;
+  source_url: string | null;
+  state: string;
+  state_changed_at: Timestamp;
+  status: Generated<string>;
+  summary: string;
+  tenant_id: string;
+  topic: string;
+  topic_key: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface GrowthTrendStateChanges {
+  changed_at: Timestamp;
+  created_at: Generated<Timestamp>;
+  from_state: string | null;
+  id: string;
+  momentum: Int8;
+  signal_id: string;
+  tenant_id: string;
+  to_state: string;
   updated_at: Generated<Timestamp>;
 }
 
@@ -936,6 +1061,7 @@ export interface DB {
   'brand_brain.profile_extractions': BrandBrainProfileExtractions;
   'brand_brain.profiles': BrandBrainProfiles;
   'content.item_metrics': ContentItemMetrics;
+  'content.item_reviews': ContentItemReviews;
   'content.items': ContentItems;
   'core.approval_requests': CoreApprovalRequests;
   'core.audit_chain_heads': CoreAuditChainHeads;
@@ -950,6 +1076,11 @@ export interface DB {
   'feedback.gap_documents': FeedbackGapDocuments;
   'feedback.gap_topics': FeedbackGapTopics;
   'feedback.questions': FeedbackQuestions;
+  'growth.lessons': GrowthLessons;
+  'growth.settings': GrowthSettings;
+  'growth.trend_observations': GrowthTrendObservations;
+  'growth.trend_signals': GrowthTrendSignals;
+  'growth.trend_state_changes': GrowthTrendStateChanges;
   'media.budget_proposal_changes': MediaBudgetProposalChanges;
   'media.budget_proposals': MediaBudgetProposals;
   'media.guardrails': MediaGuardrails;

@@ -21,7 +21,11 @@ import {
   contentStatusLabel,
   STATUS_TONE,
 } from '../../../../../../../ui/content-labels';
-import { ContentPreview, GuardrailFindings } from '../../../../../../../ui/content-view';
+import {
+  ContentBrief,
+  ContentPreview,
+  GuardrailFindings,
+} from '../../../../../../../ui/content-view';
 import { formatDateTime } from '../../../../../../../ui/format';
 import { ActionButton } from '../../../../../../../ui/forms/action-button';
 import {
@@ -102,6 +106,10 @@ export default async function ContentItemPage({
           ) : null}
         </Card>
       </div>
+
+      <Card title="บรีฟและลิงก์ติดตาม">
+        <ContentBrief item={item} />
+      </Card>
 
       {can('approve') ? (
         <Card title="ตรวจและอนุมัติ">

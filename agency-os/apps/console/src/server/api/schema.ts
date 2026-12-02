@@ -2542,6 +2542,8 @@ export type paths = {
                 body: string;
                 /** Format: uuid */
                 brandId: string;
+                /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+                campaign: string;
                 /** @enum {string} */
                 channel:
                   | 'instagram'
@@ -2576,6 +2578,8 @@ export type paths = {
                   | 'blog_post'
                   | 'linkedin_post'
                   | 'gbp_post';
+                /** @enum {string} */
+                goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
                 guardrailCheck?: {
                   /** Format: date-time */
                   checkedAt: string;
@@ -2594,6 +2598,18 @@ export type paths = {
                   truncated: boolean;
                 };
                 hashtags: string[];
+                hook?: string;
+                /** @enum {string} */
+                hookType?:
+                  | 'question'
+                  | 'number'
+                  | 'story'
+                  | 'myth'
+                  | 'how_to'
+                  | 'trend'
+                  | 'offer'
+                  | 'social_proof'
+                  | 'other';
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
@@ -2627,8 +2643,13 @@ export type paths = {
                   | 'published'
                   | 'archived';
                 title: string;
+                /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+                trackingLink?: string;
+                trendSignalIds: string[];
                 /** Format: date-time */
                 updatedAt: string;
+                variantGroup?: string;
+                variantLabel?: string;
               }[];
               /** @enum {string} */
               period: 'week' | 'month';
@@ -2706,6 +2727,8 @@ export type paths = {
                 body: string;
                 /** Format: uuid */
                 brandId: string;
+                /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+                campaign: string;
                 /** @enum {string} */
                 channel:
                   | 'instagram'
@@ -2740,6 +2763,8 @@ export type paths = {
                   | 'blog_post'
                   | 'linkedin_post'
                   | 'gbp_post';
+                /** @enum {string} */
+                goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
                 guardrailCheck?: {
                   /** Format: date-time */
                   checkedAt: string;
@@ -2758,6 +2783,18 @@ export type paths = {
                   truncated: boolean;
                 };
                 hashtags: string[];
+                hook?: string;
+                /** @enum {string} */
+                hookType?:
+                  | 'question'
+                  | 'number'
+                  | 'story'
+                  | 'myth'
+                  | 'how_to'
+                  | 'trend'
+                  | 'offer'
+                  | 'social_proof'
+                  | 'other';
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
@@ -2791,8 +2828,13 @@ export type paths = {
                   | 'published'
                   | 'archived';
                 title: string;
+                /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+                trackingLink?: string;
+                trendSignalIds: string[];
                 /** Format: date-time */
                 updatedAt: string;
+                variantGroup?: string;
+                variantLabel?: string;
               }[];
               nextCursor?: string;
             };
@@ -2803,7 +2845,7 @@ export type paths = {
     put?: never;
     /**
      * Create a content item (an idea or a draft)
-     * @description Credited to the caller and audited as `content.item_created`. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https.
+     * @description Credited to the caller and audited as `content.item_created`. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https. The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case letters, digits and hyphens) with a label.
      */
     post: {
       parameters: {
@@ -2839,7 +2881,22 @@ export type paths = {
               | 'blog_post'
               | 'linkedin_post'
               | 'gbp_post';
+            goal?: ('line_add' | 'booking_request' | 'b2b_quote' | 'awareness') | null;
             hashtags?: string[];
+            hook?: string | null;
+            hookType?:
+              | (
+                  | 'question'
+                  | 'number'
+                  | 'story'
+                  | 'myth'
+                  | 'how_to'
+                  | 'trend'
+                  | 'offer'
+                  | 'social_proof'
+                  | 'other'
+                )
+              | null;
             /** @enum {string} */
             language: 'th' | 'en';
             mediaLinks?: string[];
@@ -2851,6 +2908,9 @@ export type paths = {
              */
             status?: 'idea' | 'draft';
             title: string;
+            trendSignalIds?: string[];
+            variantGroup?: string | null;
+            variantLabel?: string | null;
           };
         };
       };
@@ -2878,6 +2938,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -2912,6 +2974,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -2930,6 +2994,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -2963,8 +3039,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -3020,6 +3101,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -3054,6 +3137,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3072,6 +3157,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -3118,8 +3215,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -3132,7 +3234,7 @@ export type paths = {
     head?: never;
     /**
      * Change the words or the plan of an item that is still being written
-     * @description Only for idea, draft and changes_requested items (409 otherwise). Fields left out stay; null clears mediaNotes or plannedAt. Drops the last guardrail check. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https.
+     * @description Only for idea, draft and changes_requested items (409 otherwise). Fields left out stay; null clears mediaNotes or plannedAt. Drops the last guardrail check. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https. The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case letters, digits and hyphens) with a label.
      */
     patch: {
       parameters: {
@@ -3169,13 +3271,31 @@ export type paths = {
               | 'blog_post'
               | 'linkedin_post'
               | 'gbp_post';
+            goal?: ('line_add' | 'booking_request' | 'b2b_quote' | 'awareness') | null;
             hashtags?: string[];
+            hook?: string | null;
+            hookType?:
+              | (
+                  | 'question'
+                  | 'number'
+                  | 'story'
+                  | 'myth'
+                  | 'how_to'
+                  | 'trend'
+                  | 'offer'
+                  | 'social_proof'
+                  | 'other'
+                )
+              | null;
             /** @enum {string} */
             language?: 'th' | 'en';
             mediaLinks?: string[];
             mediaNotes?: string | null;
             plannedAt?: string | null;
             title?: string;
+            trendSignalIds?: string[];
+            variantGroup?: string | null;
+            variantLabel?: string | null;
           };
         };
       };
@@ -3203,6 +3323,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -3237,6 +3359,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3255,6 +3379,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -3288,8 +3424,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -3352,6 +3493,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -3386,6 +3529,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3404,6 +3549,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -3437,8 +3594,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -3499,6 +3661,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -3533,6 +3697,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3551,6 +3717,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -3584,8 +3762,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -3646,6 +3829,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -3680,6 +3865,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3698,6 +3885,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -3731,8 +3930,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -3925,6 +4129,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -3959,6 +4165,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3977,6 +4185,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -4010,8 +4230,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -4078,6 +4303,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -4112,6 +4339,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4130,6 +4359,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -4163,8 +4404,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -4225,6 +4471,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -4259,6 +4507,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4277,6 +4527,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -4310,8 +4572,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -4379,6 +4646,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -4413,6 +4682,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4431,6 +4702,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -4464,8 +4747,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -4526,6 +4814,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -4560,6 +4850,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4578,6 +4870,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -4611,8 +4915,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -4673,6 +4982,8 @@ export type paths = {
               body: string;
               /** Format: uuid */
               brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
               /** @enum {string} */
               channel:
                 | 'instagram'
@@ -4707,6 +5018,8 @@ export type paths = {
                 | 'blog_post'
                 | 'linkedin_post'
                 | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4725,6 +5038,18 @@ export type paths = {
                 truncated: boolean;
               };
               hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
               /** Format: uuid */
               id: string;
               /** @enum {string} */
@@ -4758,8 +5083,13 @@ export type paths = {
                 | 'published'
                 | 'archived';
               title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
               /** Format: date-time */
               updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
             };
           };
         };
@@ -6471,6 +6801,1314 @@ export type paths = {
               resolvedDocumentId?: string;
               /** @enum {string} */
               status: 'open' | 'drafting' | 'in_review' | 'resolved' | 'dismissed';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The brand playbook's lessons, newest first
+     * @description Every status, including stale (still listed, labelled) and retired: lessons never disappear.
+     */
+    get: {
+      parameters: {
+        query?: {
+          limit?: number;
+          status?: 'proposed' | 'approved' | 'rejected' | 'stale' | 'retired';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** @enum {string} */
+                area:
+                  | 'hook'
+                  | 'format'
+                  | 'channel'
+                  | 'timing'
+                  | 'cta'
+                  | 'topic'
+                  | 'structure'
+                  | 'visual';
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** Format: date-time */
+                decidedAt?: string;
+                /** Format: uuid */
+                decidedBy?: string;
+                /** @enum {string} */
+                direction: 'higher' | 'lower';
+                evaluation: {
+                  /** Format: date */
+                  from: string;
+                  otherItems: number;
+                  otherValue?: number;
+                  /** @enum {string} */
+                  outcome: 'holds' | 'does_not_hold' | 'insufficient';
+                  scopeItems: number;
+                  scopeValue?: number;
+                  /** Format: date */
+                  to: string;
+                };
+                evidence: {
+                  itemIds: string[];
+                  metricDeltas: {
+                    from: number;
+                    label: string;
+                    to: number;
+                  }[];
+                  reviewerComments: number;
+                };
+                /** Format: date */
+                evidenceFrom: string;
+                /** Format: date */
+                evidenceTo: string;
+                /** Format: uuid */
+                id: string;
+                lastCheck?: {
+                  /** Format: date */
+                  from: string;
+                  otherItems: number;
+                  otherValue?: number;
+                  /** @enum {string} */
+                  outcome: 'holds' | 'does_not_hold' | 'insufficient';
+                  scopeItems: number;
+                  scopeValue?: number;
+                  /** Format: date */
+                  to: string;
+                };
+                /** Format: date-time */
+                lastCheckedAt?: string;
+                /** Format: date-time */
+                lastConfirmedAt?: string;
+                /** @enum {string} */
+                metric: 'leads_per_item' | 'first_pass_rate';
+                /** Format: uuid */
+                openApprovalId?: string;
+                /** @enum {string} */
+                pendingAction?: 'adopt' | 'retire';
+                scope: {
+                  audience?: string;
+                  channel?: string;
+                  format?: string;
+                  goal?: string;
+                  hookType?: string;
+                };
+                /** @enum {string} */
+                staleReason?: 'effect_gone' | 'no_recent_evidence';
+                /** Format: date-time */
+                staleSince?: string;
+                statement: string;
+                /** @enum {string} */
+                status: 'proposed' | 'approved' | 'rejected' | 'stale' | 'retired';
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Propose an evidence-backed lesson for the playbook
+     * @description The server evaluates the claim (leads per item or first-pass rate, higher or lower, for the scope against the brand’s other items over the evidence window, recency-weighted, at least 3 items each side and a 20% difference) and refuses it with 409 when the data does not support it. Brand identity (`area: brand_identity`) is refused: draft a new Brand Profile version instead. Opens a `growth.lesson` approval.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            area:
+              | 'hook'
+              | 'format'
+              | 'channel'
+              | 'timing'
+              | 'cta'
+              | 'topic'
+              | 'structure'
+              | 'visual'
+              | 'brand_identity';
+            /** @enum {string} */
+            direction: 'higher' | 'lower';
+            evidence: {
+              itemIds?: string[];
+              metricDeltas?: {
+                from: number;
+                label: string;
+                to: number;
+              }[];
+              reviewerComments?: number;
+            };
+            /** Format: date */
+            evidenceFrom: string;
+            /** Format: date */
+            evidenceTo: string;
+            /** @enum {string} */
+            metric: 'leads_per_item' | 'first_pass_rate';
+            scope: {
+              /** @enum {string} */
+              audience?: 'b2c' | 'b2b';
+              /** @enum {string} */
+              channel?:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** @enum {string} */
+              format?:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              /** @enum {string} */
+              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
+            };
+            statement: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @enum {string} */
+              area:
+                'hook' | 'format' | 'channel' | 'timing' | 'cta' | 'topic' | 'structure' | 'visual';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              /** @enum {string} */
+              direction: 'higher' | 'lower';
+              evaluation: {
+                /** Format: date */
+                from: string;
+                otherItems: number;
+                otherValue?: number;
+                /** @enum {string} */
+                outcome: 'holds' | 'does_not_hold' | 'insufficient';
+                scopeItems: number;
+                scopeValue?: number;
+                /** Format: date */
+                to: string;
+              };
+              evidence: {
+                itemIds: string[];
+                metricDeltas: {
+                  from: number;
+                  label: string;
+                  to: number;
+                }[];
+                reviewerComments: number;
+              };
+              /** Format: date */
+              evidenceFrom: string;
+              /** Format: date */
+              evidenceTo: string;
+              /** Format: uuid */
+              id: string;
+              lastCheck?: {
+                /** Format: date */
+                from: string;
+                otherItems: number;
+                otherValue?: number;
+                /** @enum {string} */
+                outcome: 'holds' | 'does_not_hold' | 'insufficient';
+                scopeItems: number;
+                scopeValue?: number;
+                /** Format: date */
+                to: string;
+              };
+              /** Format: date-time */
+              lastCheckedAt?: string;
+              /** Format: date-time */
+              lastConfirmedAt?: string;
+              /** @enum {string} */
+              metric: 'leads_per_item' | 'first_pass_rate';
+              /** Format: uuid */
+              openApprovalId?: string;
+              /** @enum {string} */
+              pendingAction?: 'adopt' | 'retire';
+              scope: {
+                audience?: string;
+                channel?: string;
+                format?: string;
+                goal?: string;
+                hookType?: string;
+              };
+              /** @enum {string} */
+              staleReason?: 'effect_gone' | 'no_recent_evidence';
+              /** Format: date-time */
+              staleSince?: string;
+              statement: string;
+              /** @enum {string} */
+              status: 'proposed' | 'approved' | 'rejected' | 'stale' | 'retired';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons/{lessonId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve what is pending on a lesson (adopt it, or retire it)
+     * @description Decides the lesson’s open `growth.lesson` approval in the same transaction: adopting a proposal, or retiring a lesson (rejecting a retirement keeps the lesson, confirmed now). 409 when nothing is pending.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          lessonId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @enum {string} */
+              area:
+                'hook' | 'format' | 'channel' | 'timing' | 'cta' | 'topic' | 'structure' | 'visual';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              /** @enum {string} */
+              direction: 'higher' | 'lower';
+              evaluation: {
+                /** Format: date */
+                from: string;
+                otherItems: number;
+                otherValue?: number;
+                /** @enum {string} */
+                outcome: 'holds' | 'does_not_hold' | 'insufficient';
+                scopeItems: number;
+                scopeValue?: number;
+                /** Format: date */
+                to: string;
+              };
+              evidence: {
+                itemIds: string[];
+                metricDeltas: {
+                  from: number;
+                  label: string;
+                  to: number;
+                }[];
+                reviewerComments: number;
+              };
+              /** Format: date */
+              evidenceFrom: string;
+              /** Format: date */
+              evidenceTo: string;
+              /** Format: uuid */
+              id: string;
+              lastCheck?: {
+                /** Format: date */
+                from: string;
+                otherItems: number;
+                otherValue?: number;
+                /** @enum {string} */
+                outcome: 'holds' | 'does_not_hold' | 'insufficient';
+                scopeItems: number;
+                scopeValue?: number;
+                /** Format: date */
+                to: string;
+              };
+              /** Format: date-time */
+              lastCheckedAt?: string;
+              /** Format: date-time */
+              lastConfirmedAt?: string;
+              /** @enum {string} */
+              metric: 'leads_per_item' | 'first_pass_rate';
+              /** Format: uuid */
+              openApprovalId?: string;
+              /** @enum {string} */
+              pendingAction?: 'adopt' | 'retire';
+              scope: {
+                audience?: string;
+                channel?: string;
+                format?: string;
+                goal?: string;
+                hookType?: string;
+              };
+              /** @enum {string} */
+              staleReason?: 'effect_gone' | 'no_recent_evidence';
+              /** Format: date-time */
+              staleSince?: string;
+              statement: string;
+              /** @enum {string} */
+              status: 'proposed' | 'approved' | 'rejected' | 'stale' | 'retired';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons/{lessonId}/propose-retirement': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Put an approved or stale lesson up for retirement
+     * @description Opens a `growth.lesson` approval with the action retire.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          lessonId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @enum {string} */
+              area:
+                'hook' | 'format' | 'channel' | 'timing' | 'cta' | 'topic' | 'structure' | 'visual';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              /** @enum {string} */
+              direction: 'higher' | 'lower';
+              evaluation: {
+                /** Format: date */
+                from: string;
+                otherItems: number;
+                otherValue?: number;
+                /** @enum {string} */
+                outcome: 'holds' | 'does_not_hold' | 'insufficient';
+                scopeItems: number;
+                scopeValue?: number;
+                /** Format: date */
+                to: string;
+              };
+              evidence: {
+                itemIds: string[];
+                metricDeltas: {
+                  from: number;
+                  label: string;
+                  to: number;
+                }[];
+                reviewerComments: number;
+              };
+              /** Format: date */
+              evidenceFrom: string;
+              /** Format: date */
+              evidenceTo: string;
+              /** Format: uuid */
+              id: string;
+              lastCheck?: {
+                /** Format: date */
+                from: string;
+                otherItems: number;
+                otherValue?: number;
+                /** @enum {string} */
+                outcome: 'holds' | 'does_not_hold' | 'insufficient';
+                scopeItems: number;
+                scopeValue?: number;
+                /** Format: date */
+                to: string;
+              };
+              /** Format: date-time */
+              lastCheckedAt?: string;
+              /** Format: date-time */
+              lastConfirmedAt?: string;
+              /** @enum {string} */
+              metric: 'leads_per_item' | 'first_pass_rate';
+              /** Format: uuid */
+              openApprovalId?: string;
+              /** @enum {string} */
+              pendingAction?: 'adopt' | 'retire';
+              scope: {
+                audience?: string;
+                channel?: string;
+                format?: string;
+                goal?: string;
+                hookType?: string;
+              };
+              /** @enum {string} */
+              staleReason?: 'effect_gone' | 'no_recent_evidence';
+              /** Format: date-time */
+              staleSince?: string;
+              statement: string;
+              /** @enum {string} */
+              status: 'proposed' | 'approved' | 'rejected' | 'stale' | 'retired';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons/{lessonId}/reject': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reject what is pending on a lesson (do not adopt, or keep it)
+     * @description Decides the lesson’s open `growth.lesson` approval in the same transaction: adopting a proposal, or retiring a lesson (rejecting a retirement keeps the lesson, confirmed now). 409 when nothing is pending.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          lessonId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @enum {string} */
+              area:
+                'hook' | 'format' | 'channel' | 'timing' | 'cta' | 'topic' | 'structure' | 'visual';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              /** @enum {string} */
+              direction: 'higher' | 'lower';
+              evaluation: {
+                /** Format: date */
+                from: string;
+                otherItems: number;
+                otherValue?: number;
+                /** @enum {string} */
+                outcome: 'holds' | 'does_not_hold' | 'insufficient';
+                scopeItems: number;
+                scopeValue?: number;
+                /** Format: date */
+                to: string;
+              };
+              evidence: {
+                itemIds: string[];
+                metricDeltas: {
+                  from: number;
+                  label: string;
+                  to: number;
+                }[];
+                reviewerComments: number;
+              };
+              /** Format: date */
+              evidenceFrom: string;
+              /** Format: date */
+              evidenceTo: string;
+              /** Format: uuid */
+              id: string;
+              lastCheck?: {
+                /** Format: date */
+                from: string;
+                otherItems: number;
+                otherValue?: number;
+                /** @enum {string} */
+                outcome: 'holds' | 'does_not_hold' | 'insufficient';
+                scopeItems: number;
+                scopeValue?: number;
+                /** Format: date */
+                to: string;
+              };
+              /** Format: date-time */
+              lastCheckedAt?: string;
+              /** Format: date-time */
+              lastConfirmedAt?: string;
+              /** @enum {string} */
+              metric: 'leads_per_item' | 'first_pass_rate';
+              /** Format: uuid */
+              openApprovalId?: string;
+              /** @enum {string} */
+              pendingAction?: 'adopt' | 'retire';
+              scope: {
+                audience?: string;
+                channel?: string;
+                format?: string;
+                goal?: string;
+                hookType?: string;
+              };
+              /** @enum {string} */
+              staleReason?: 'effect_gone' | 'no_recent_evidence';
+              /** Format: date-time */
+              staleSince?: string;
+              statement: string;
+              /** @enum {string} */
+              status: 'proposed' | 'approved' | 'rejected' | 'stale' | 'retired';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/scorecard': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The lead scorecard: weekly trend, what works now, what stopped working, A/B tests
+     * @description Attributed results (GA4 sessions, key events and revenue for UTM campaign ct-<id>, Meta leads for campaigns naming it) over 30 days from publication: a separate source from results people typed. Rankings weight each item by recency (the brand half-life, 6 weeks by default); fatigue compares the last 4 weeks with the 12 before; A/B variants are compared over the same days only. Quality: first-pass approval, revisions, findings, time to approve.
+     */
+    get: {
+      parameters: {
+        query?: {
+          weeks?: number;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              abTests: {
+                reason: string;
+                /** @enum {string} */
+                status: 'winner' | 'inconclusive' | 'insufficient';
+                variantGroup: string;
+                variants: {
+                  /** Format: uuid */
+                  itemId: string;
+                  label: string;
+                  leads: number;
+                  rate: number;
+                  sessions: number;
+                }[];
+                window?: {
+                  /** Format: date */
+                  from: string;
+                  /** Format: date */
+                  to: string;
+                };
+                winner?: string;
+              }[];
+              attributionDays: number;
+              /** Format: date-time */
+              generatedAt: string;
+              halfLifeWeeks: number;
+              itemsOnFadingTrends: {
+                /** Format: uuid */
+                itemId: string;
+                status: string;
+                title: string;
+                trends: {
+                  /** Format: date */
+                  lastObservedOn: string;
+                  /** Format: uuid */
+                  signalId: string;
+                  /** Format: date-time */
+                  since: string;
+                  /** @enum {string} */
+                  state: 'rising' | 'peak' | 'declining' | 'faded';
+                  topic: string;
+                }[];
+              }[];
+              quality: {
+                findingsPerSubmission?: number;
+                firstApprovals: number;
+                firstDecisions: number;
+                firstPassRate?: number;
+                medianHoursToApprove?: number;
+                revisionsPerItem?: number;
+                submissions: number;
+              };
+              stoppedWorking: {
+                fadingTrends: {
+                  /** Format: date */
+                  lastObservedOn: string;
+                  /** Format: uuid */
+                  signalId: string;
+                  /** Format: date-time */
+                  since: string;
+                  /** @enum {string} */
+                  state: 'rising' | 'peak' | 'declining' | 'faded';
+                  topic: string;
+                }[];
+                fatigued: {
+                  baselineItems: number;
+                  baselineLeadsPerItem: number;
+                  /** @enum {string} */
+                  dimension: 'hookType' | 'format' | 'topic';
+                  recentItems: number;
+                  recentLeadsPerItem: number;
+                  /** Format: date */
+                  since: string;
+                  value: string;
+                }[];
+              };
+              /** Format: date */
+              today: string;
+              topItems: {
+                channel: string;
+                format: string;
+                goal?: string;
+                hookType?: string;
+                /** Format: uuid */
+                itemId: string;
+                keyEvents: number;
+                leads: number;
+                metaLeads: number;
+                /** Format: date */
+                publishedOn: string;
+                revenue: {
+                  currency: string;
+                  minor: number;
+                }[];
+                score: number;
+                sessions: number;
+                title: string;
+                variantGroup?: string;
+                variantLabel?: string;
+              }[];
+              weeks: {
+                findingsPerSubmission?: number;
+                firstApprovals: number;
+                firstDecisions: number;
+                firstPassRate?: number;
+                leads: number;
+                leadsPerPublished?: number;
+                medianHoursToApprove?: number;
+                published: number;
+                revisionsPerItem?: number;
+                sessions: number;
+                submissions: number;
+                /** Format: date */
+                week: string;
+              }[];
+              workingNow: {
+                /** @enum {string} */
+                dimension: 'format' | 'channel' | 'hookType';
+                items: number;
+                /** Format: date */
+                latestPublishedOn: string;
+                leads: number;
+                score: number;
+                value: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The brand's landing pages and freshness settings */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              halfLifeWeeks: number;
+              landingPages: {
+                b2b_quote: string | null;
+                booking_request: string | null;
+                default: string | null;
+                line_add: string | null;
+              };
+              staleAfterWeeks: number;
+            };
+          };
+        };
+      };
+    };
+    /**
+     * Change the brand's landing pages and freshness settings
+     * @description Landing pages (https) per lead goal, with a default, are where tracking links point: utm_ parameters in them are dropped. halfLifeWeeks (1–52) weights results by recency; staleAfterWeeks (2–52) is how long a lesson may go without fresh evidence. Fields left out stay; null clears a landing page.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            halfLifeWeeks?: number;
+            landingPages?: {
+              b2b_quote?: string | null;
+              booking_request?: string | null;
+              default?: string | null;
+              line_add?: string | null;
+            };
+            staleAfterWeeks?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              halfLifeWeeks: number;
+              landingPages: {
+                b2b_quote: string | null;
+                booking_request: string | null;
+                default: string | null;
+                line_add: string | null;
+              };
+              staleAfterWeeks: number;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/trends': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The brand's trend board, highest momentum first
+     * @description Momentum (0–100) weighs growth, freshness (half-life 7 days) and repeated sightings; state is rising, peak, declining or faded. Without `status`, dismissed signals are left out.
+     */
+    get: {
+      parameters: {
+        query?: {
+          limit?: number;
+          state?: 'rising' | 'peak' | 'declining' | 'faded';
+          status?: 'new' | 'used' | 'dismissed';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** Format: date */
+                firstObservedOn: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: date */
+                lastObservedOn: string;
+                momentum: number;
+                observationCount: number;
+                peakMomentum: number;
+                relatedAudience?: string;
+                relatedOffer?: string;
+                /** @enum {string} */
+                sourceType:
+                  | 'search_console_rising'
+                  | 'youtube'
+                  | 'tiktok_public_page'
+                  | 'meta_ad_library'
+                  | 'news'
+                  | 'pantip'
+                  | 'google_trends_page'
+                  | 'competitor_site'
+                  | 'other';
+                sourceUrl?: string;
+                /** @enum {string} */
+                state: 'rising' | 'peak' | 'declining' | 'faded';
+                /** Format: date-time */
+                stateChangedAt: string;
+                /** @enum {string} */
+                status: 'new' | 'used' | 'dismissed';
+                summary: string;
+                topic: string;
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Record a trend signal seen on a public page (or a new sighting of a known one)
+     * @description D13: official sources and public pages read one at a time, cited with an https URL; no crawling and no personal data (text holding an email, phone, ID or LINE ID is refused). Link it to an offer or audience of the approved profile (409 without one). The same topic from the same kind of source adds an observation (200) instead of a new signal (201). Search Console signals are collected by the server, not recorded.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            growthPct?: number;
+            metricText: string;
+            /** Format: date */
+            observedOn: string;
+            relatedAudience?: string;
+            relatedOffer?: string;
+            /** @enum {string} */
+            sourceType:
+              | 'youtube'
+              | 'tiktok_public_page'
+              | 'meta_ad_library'
+              | 'news'
+              | 'pantip'
+              | 'google_trends_page'
+              | 'competitor_site'
+              | 'other';
+            /** Format: uri */
+            sourceUrl: string;
+            summary: string;
+            topic: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              created: boolean;
+              signal: {
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** Format: date */
+                firstObservedOn: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: date */
+                lastObservedOn: string;
+                momentum: number;
+                observationCount: number;
+                peakMomentum: number;
+                relatedAudience?: string;
+                relatedOffer?: string;
+                /** @enum {string} */
+                sourceType:
+                  | 'search_console_rising'
+                  | 'youtube'
+                  | 'tiktok_public_page'
+                  | 'meta_ad_library'
+                  | 'news'
+                  | 'pantip'
+                  | 'google_trends_page'
+                  | 'competitor_site'
+                  | 'other';
+                sourceUrl?: string;
+                /** @enum {string} */
+                state: 'rising' | 'peak' | 'declining' | 'faded';
+                /** Format: date-time */
+                stateChangedAt: string;
+                /** @enum {string} */
+                status: 'new' | 'used' | 'dismissed';
+                summary: string;
+                topic: string;
+                /** Format: date-time */
+                updatedAt: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              created: boolean;
+              signal: {
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** Format: date */
+                firstObservedOn: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: date */
+                lastObservedOn: string;
+                momentum: number;
+                observationCount: number;
+                peakMomentum: number;
+                relatedAudience?: string;
+                relatedOffer?: string;
+                /** @enum {string} */
+                sourceType:
+                  | 'search_console_rising'
+                  | 'youtube'
+                  | 'tiktok_public_page'
+                  | 'meta_ad_library'
+                  | 'news'
+                  | 'pantip'
+                  | 'google_trends_page'
+                  | 'competitor_site'
+                  | 'other';
+                sourceUrl?: string;
+                /** @enum {string} */
+                state: 'rising' | 'peak' | 'declining' | 'faded';
+                /** Format: date-time */
+                stateChangedAt: string;
+                /** @enum {string} */
+                status: 'new' | 'used' | 'dismissed';
+                summary: string;
+                topic: string;
+                /** Format: date-time */
+                updatedAt: string;
+              };
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/trends/{signalId}/status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark a trend signal new, used or dismissed */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          signalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            status: 'new' | 'used' | 'dismissed';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: date */
+              firstObservedOn: string;
+              /** Format: uuid */
+              id: string;
+              /** Format: date */
+              lastObservedOn: string;
+              momentum: number;
+              observationCount: number;
+              peakMomentum: number;
+              relatedAudience?: string;
+              relatedOffer?: string;
+              /** @enum {string} */
+              sourceType:
+                | 'search_console_rising'
+                | 'youtube'
+                | 'tiktok_public_page'
+                | 'meta_ad_library'
+                | 'news'
+                | 'pantip'
+                | 'google_trends_page'
+                | 'competitor_site'
+                | 'other';
+              sourceUrl?: string;
+              /** @enum {string} */
+              state: 'rising' | 'peak' | 'declining' | 'faded';
+              /** Format: date-time */
+              stateChangedAt: string;
+              /** @enum {string} */
+              status: 'new' | 'used' | 'dismissed';
+              summary: string;
+              topic: string;
               /** Format: date-time */
               updatedAt: string;
             };

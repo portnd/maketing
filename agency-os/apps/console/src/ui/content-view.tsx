@@ -7,13 +7,15 @@ import type {
   ContentSummaryRow,
   GuardrailFinding,
 } from '../server/api/client';
-import { Badge, Card, EmptyState } from './components';
+import { Badge, Card, EmptyState, INPUT_CLASS } from './components';
 import {
   contentChannelLabel,
   contentFormatLabel,
+  contentGoalLabel,
   contentStatusLabel,
   findingFieldLabel,
   findingKindLabel,
+  hookTypeLabel,
   STATUS_TONE,
 } from './content-labels';
 import { formatDateTime, formatNumber } from './format';
@@ -331,6 +333,57 @@ export function ContentPreview({ item }: { readonly item: ContentItem }): ReactN
           ))}
         </ul>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The creator brief and how results come back (ADR 0040): the lead goal, the hook, the trends it
+ * builds on, the A/B variant, and the tagged link to post so GA4 attributes visits to the item.
+ */
+export function ContentBrief({ item }: { readonly item: ContentItem }): ReactNode {
+  const rows: readonly (readonly [string, string])[] = [
+    ['เป้าหมายลีด', item.goal === undefined ? '—' : contentGoalLabel(item.goal)],
+    ['ฮุก', item.hook ?? '—'],
+    ['ประเภทฮุก', item.hookType === undefined ? '—' : hookTypeLabel(item.hookType)],
+    ['เทรนด์ที่ใช้', item.trendSignalIds.length === 0 ? '—' : item.trendSignalIds.join(', ')],
+    [
+      'ทดสอบ A/B',
+      item.variantGroup === undefined
+        ? '—'
+        : `${item.variantGroup}${item.variantLabel === undefined ? '' : ` · เวอร์ชัน ${item.variantLabel}`}`,
+    ],
+    ['แคมเปญ UTM', item.campaign],
+  ];
+  return (
+    <div className="space-y-3 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-slate-500">{label}</dt>
+            <dd className="break-all text-slate-800">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {item.trackingLink === undefined ? (
+        <p className="text-slate-500">
+          {item.channel === 'website'
+            ? 'คอนเทนต์บนเว็บไซต์ของแบรนด์ไม่ใส่ UTM (จะทับแหล่งที่มาจริงของผู้เข้าชม)'
+            : 'ยังไม่มีลิงก์ติดตาม: ตั้งหน้า landing ของแบรนด์ในแท็บเติบโต'}
+        </p>
+      ) : (
+        <div>
+          <label htmlFor={`link-${item.id}`} className="mb-1 block text-slate-500">
+            ลิงก์ติดตาม (ใช้ลิงก์นี้ในโพสต์ เพื่อให้นับลีดกลับมาที่ชิ้นงานนี้)
+          </label>
+          <input
+            id={`link-${item.id}`}
+            readOnly
+            value={item.trackingLink}
+            className={`${INPUT_CLASS} font-mono text-xs`}
+          />
+        </div>
+      )}
     </div>
   );
 }

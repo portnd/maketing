@@ -198,3 +198,14 @@ export {
   createAnomalyStore,
   createWeeklyReportStore,
 } from './infrastructure/kysely-reporting-store.js';
+export {
+  BASELINE_QUERY_DAYS,
+  CONTENT_CAMPAIGN_PREFIX,
+  RECENT_QUERY_DAYS,
+  type CampaignDayTotals,
+  type GrowthDataStore,
+  type MetaCampaignDayTotals,
+  type QueryWindowTotals,
+  type SearchConsoleBrand,
+} from './application/growth-data.js';
+export { createGrowthDataStore } from './infrastructure/kysely-growth-data-store.js';

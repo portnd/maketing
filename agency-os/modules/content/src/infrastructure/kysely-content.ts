@@ -21,13 +21,16 @@ import type {
   MetricsStore,
   RecordedMetrics,
   ReviewGate,
+  ReviewRoundStore,
 } from '../application/ports.js';
 import {
   CONTENT_AUDIENCES,
   CONTENT_CHANNELS,
   CONTENT_FORMATS,
+  CONTENT_GOALS,
   CONTENT_LANGUAGES,
   CONTENT_REVIEW_KIND,
+  HOOK_TYPES,
   CONTENT_STATUSES,
   type Actor,
   type ActorType,
@@ -70,6 +73,12 @@ const COLUMNS = [
   'decided_by',
   'decided_at',
   'decision_comment',
+  'goal',
+  'hook',
+  'hook_type',
+  'trend_signal_ids',
+  'variant_group',
+  'variant_label',
   'created_by_type',
   'created_by_id',
   'created_at',
@@ -79,14 +88,14 @@ const COLUMNS = [
 const ACTOR_TYPES: readonly ActorType[] = ['user', 'agent', 'system'];
 
 /** The database constrains these values with CHECKs; a mismatch is a bug, so it throws. */
-function narrow<T extends string>(allowed: readonly T[], value: unknown, what: string): T {
+export function narrow<T extends string>(allowed: readonly T[], value: unknown, what: string): T {
   if (typeof value !== 'string' || !(allowed as readonly string[]).includes(value)) {
     throw new Error(`Unexpected ${what} value from database`);
   }
   return value as T;
 }
 
-const actor = (type: string, id: string): Actor => ({
+export const actor = (type: string, id: string): Actor => ({
   type: narrow(ACTOR_TYPES, type, 'actor type'),
   id,
 });
@@ -179,6 +188,12 @@ export function toContentItem(row: Row): ContentItem {
     mediaLinks: row.media_links,
     status: narrow(CONTENT_STATUSES, row.status, 'status'),
     plannedAt: row.planned_at,
+    goal: row.goal === null ? null : narrow(CONTENT_GOALS, row.goal, 'goal'),
+    hook: row.hook,
+    hookType: row.hook_type === null ? null : narrow(HOOK_TYPES, row.hook_type, 'hook type'),
+    trendSignalIds: row.trend_signal_ids,
+    variantGroup: row.variant_group,
+    variantLabel: row.variant_label,
     liveUrl: row.live_url,
     publishedAt: row.published_at,
     guardrailCheck: row.guardrail_check === null ? null : toGuardrailCheck(row.guardrail_check),
@@ -204,6 +219,12 @@ function mutableColumns(item: ContentItem) {
     media_links: [...item.mediaLinks],
     status: item.status,
     planned_at: item.plannedAt,
+    goal: item.goal,
+    hook: item.hook,
+    hook_type: item.hookType,
+    trend_signal_ids: [...item.trendSignalIds],
+    variant_group: item.variantGroup,
+    variant_label: item.variantLabel,
     live_url: item.liveUrl,
     published_at: item.publishedAt,
     guardrail_check: item.guardrailCheck === null ? null : toStoredCheck(item.guardrailCheck),
@@ -393,6 +414,47 @@ function metricsStore(trx: ScopedTransaction, tenantId: TenantId): MetricsStore 
   };
 }
 
+function roundStore(trx: ScopedTransaction, tenantId: TenantId): ReviewRoundStore {
+  return {
+    async count(itemId) {
+      const row = await trx
+        .selectFrom('content.item_reviews')
+        .select(sql<number>`count(*)::int`.as('rounds'))
+        .where('tenant_id', '=', tenantId)
+        .where('item_id', '=', itemId)
+        .executeTakeFirstOrThrow();
+      return row.rounds;
+    },
+
+    async insert(round) {
+      await trx
+        .insertInto('content.item_reviews')
+        .values({
+          id: round.approvalId,
+          tenant_id: tenantId,
+          brand_id: round.brandId,
+          item_id: round.itemId,
+          round: round.round,
+          submitted_at: round.submittedAt,
+          findings: round.findings,
+          missing_disclaimers: round.missingDisclaimers,
+          outcome: round.outcome,
+          decided_at: round.decidedAt,
+        })
+        .execute();
+    },
+
+    async decide(approvalId, outcome, decidedAt) {
+      await trx
+        .updateTable('content.item_reviews')
+        .set({ outcome, decided_at: decidedAt })
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', approvalId)
+        .execute();
+    },
+  };
+}
+
 /**
  * Content reviews as `content.review` approvals, through the approvals service bound to the
  * item's own transaction. The kind is decided only here (the generic decision route refuses it),
@@ -450,6 +512,7 @@ export function createKyselyContentUnitOfWork(deps: {
           items: itemStore(trx, scope.tenantId),
           metrics: metricsStore(trx, scope.tenantId),
           reviews: reviewGate(trx, scope, deps.ids, deps.clock),
+          rounds: roundStore(trx, scope.tenantId),
           effects: {
             audit: (event) =>
               appendAuditEvent(trx, { ...event, tenantId: scope.tenantId }, deps.ids),

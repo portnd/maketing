@@ -12,6 +12,7 @@ export type {
   BrandRef,
   BrandSource,
   ContentEffects,
+  ContentInsights,
   ContentItemStore,
   ContentScope,
   ContentTransaction,
@@ -19,8 +20,14 @@ export type {
   ItemListQuery,
   ItemRef,
   MetricsStore,
+  PlannedTrendUse,
+  PublishedItemFacts,
   RecordedMetrics,
   ReviewGate,
+  ReviewRound,
+  ReviewRoundFacts,
+  ReviewRoundStore,
+  TrendSignalCheck,
 } from './application/ports.js';
 export {
   bangkokDate,
@@ -36,12 +43,18 @@ export {
   CONTENT_AUDIENCES,
   CONTENT_CHANNELS,
   CONTENT_FORMATS,
+  CONTENT_GOALS,
   CONTENT_LANGUAGES,
   CONTENT_REVIEW_KIND,
   CONTENT_STATUSES,
   EDITABLE_STATUSES,
   FORMAT_CHANNELS,
+  HOOK_TYPES,
   MAX_COMMENT_CHARS,
+  MAX_HOOK_CHARS,
+  MAX_TREND_SIGNALS,
+  VARIANT_GROUP_PATTERN,
+  VARIANT_LABEL_PATTERN,
   MAX_HASHTAG_CHARS,
   MAX_HASHTAGS,
   MAX_MEDIA_LINKS,
@@ -57,11 +70,13 @@ export {
   type ContentChannel,
   type ContentFieldsInput,
   type ContentFormat,
+  type ContentGoal,
   type ContentItem,
   type ContentItemId,
   type ContentLanguage,
   type ContentStatus,
   type DecisionRecord,
+  type HookType,
   type ReviewRecord,
 } from './domain/content-item.js';
 export {
@@ -84,3 +99,4 @@ export {
   type MetricsSummaryRow,
 } from './domain/metrics.js';
 export { createKyselyContentUnitOfWork } from './infrastructure/kysely-content.js';
+export { createContentInsightsReader } from './infrastructure/kysely-content-insights.js';

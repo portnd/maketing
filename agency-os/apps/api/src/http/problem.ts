@@ -13,6 +13,8 @@ export const problemSchema = z.object({
   code: z.string(),
   requestId: z.string(),
   issues: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
+  /** A machine reason for a client error a caller can act on, e.g. `insufficient_evidence`. */
+  details: z.object({ reason: z.string() }).optional(),
 });
 
 export type Problem = z.infer<typeof problemSchema>;
@@ -50,6 +52,21 @@ function codeForStatus(status: number): ErrorCode {
   }
 }
 
+const MAX_REASON_CHARS = 64;
+const isReasonChar = (char: string) => (char >= 'a' && char <= 'z') || char === '_';
+
+/**
+ * The reason code of a client error, when it is one: AppError details are safe to expose by
+ * contract, and only a short snake_case code is passed on (never free text, ids or other fields),
+ * so a caller such as the MCP server can explain a refusal (ADR 0040).
+ */
+function publicReason(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_REASON_CHARS) {
+    return undefined;
+  }
+  return Array.from(value).every(isReasonChar) ? value : undefined;
+}
+
 /**
  * Maps any thrown value to a safe problem document. Internal messages, stack
  * traces and causes never reach the client.
@@ -78,7 +95,14 @@ export function mapError(error: unknown, requestId: string): MappedError {
     return { problem: problemFor('INTERNAL', requestId), logAsError: true };
   }
   if (isAppError(error)) {
-    return { problem: problemFor(error.code, requestId), logAsError: error.httpStatus >= 500 };
+    const reason = error.httpStatus < 500 ? publicReason(error.details?.['reason']) : undefined;
+    return {
+      problem: {
+        ...problemFor(error.code, requestId),
+        ...(reason !== undefined && { details: { reason } }),
+      },
+      logAsError: error.httpStatus >= 500,
+    };
   }
   const status = (error as { statusCode?: unknown }).statusCode;
   if (typeof status === 'number' && status >= 400 && status < 500) {

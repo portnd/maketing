@@ -6,7 +6,9 @@ import {
   CONTENT_AUDIENCES,
   CONTENT_CHANNELS,
   CONTENT_FORMATS,
+  CONTENT_GOALS,
   CONTENT_LANGUAGES,
+  HOOK_TYPES,
   isoToBangkokLocal,
 } from '../../server/actions/content-inputs';
 import type { ContentItem } from '../../server/api/client';
@@ -15,7 +17,9 @@ import {
   contentAudienceLabel,
   contentChannelLabel,
   contentFormatLabel,
+  contentGoalLabel,
   contentLanguageLabel,
+  hookTypeLabel,
 } from '../content-labels';
 import { FormNotice } from './form-notice';
 import { fieldError, useActionForm, type FormAction } from './use-action-form';
@@ -38,7 +42,17 @@ type Editable = Pick<
   | 'mediaNotes'
   | 'mediaLinks'
   | 'plannedAt'
->;
+> &
+  Partial<
+    Pick<
+      ContentItem,
+      'goal' | 'hook' | 'hookType' | 'trendSignalIds' | 'variantGroup' | 'variantLabel'
+    >
+  >;
+
+const NONE = '';
+const orNone = (labelOf: (value: string) => string) => (value: string) =>
+  value === NONE ? '— ไม่ระบุ —' : labelOf(value);
 
 function Select({
   id,
@@ -232,6 +246,87 @@ export function ContentEditorForm({
           {...describedBy(id('mediaLinks'), error('mediaLinks'))}
         />
       </Field>
+      <fieldset className="space-y-3 rounded-md border border-slate-200 p-3">
+        <legend className="px-1 text-sm font-medium text-slate-700">
+          บรีฟสำหรับการเติบโต (เป้าหมายลีด ฮุก เทรนด์ และการทดสอบ A/B)
+        </legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Select
+            id={id('goal')}
+            name="goal"
+            label="เป้าหมายลีด"
+            options={[NONE, ...CONTENT_GOALS]}
+            defaultValue={item?.goal ?? NONE}
+            labelOf={orNone(contentGoalLabel)}
+            error={error('goal')}
+          />
+          <Select
+            id={id('hookType')}
+            name="hookType"
+            label="ประเภทฮุก"
+            options={[NONE, ...HOOK_TYPES]}
+            defaultValue={item?.hookType ?? NONE}
+            labelOf={orNone(hookTypeLabel)}
+            error={error('hookType')}
+          />
+        </div>
+        <Field id={id('hook')} label="ฮุก (ประโยคเปิด)" hint="ไม่เกิน 300 ตัวอักษร" error={error('hook')}>
+          <input
+            id={id('hook')}
+            name="hook"
+            maxLength={300}
+            defaultValue={item?.hook ?? ''}
+            className={INPUT_CLASS}
+            {...describedBy(id('hook'), error('hook'))}
+          />
+        </Field>
+        <Field
+          id={id('trendSignalIds')}
+          label="รหัสเทรนด์ที่ใช้"
+          hint="คัดลอกจากแท็บเติบโต คั่นด้วยช่องว่างหรือจุลภาค ไม่เกิน 5 รายการ"
+          error={error('trendSignalIds')}
+        >
+          <input
+            id={id('trendSignalIds')}
+            name="trendSignalIds"
+            defaultValue={(item?.trendSignalIds ?? []).join(' ')}
+            className={INPUT_CLASS}
+            {...describedBy(id('trendSignalIds'), error('trendSignalIds'))}
+          />
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
+            id={id('variantGroup')}
+            label="กลุ่มทดสอบ A/B"
+            hint="เช่น ny-hook ใช้ชื่อเดียวกันกับทุกเวอร์ชัน"
+            error={error('variantGroup')}
+          >
+            <input
+              id={id('variantGroup')}
+              name="variantGroup"
+              maxLength={60}
+              defaultValue={item?.variantGroup ?? ''}
+              className={INPUT_CLASS}
+              {...describedBy(id('variantGroup'), error('variantGroup'))}
+            />
+          </Field>
+          <Field
+            id={id('variantLabel')}
+            label="เวอร์ชัน"
+            hint="เช่น a หรือ b"
+            error={error('variantLabel')}
+          >
+            <input
+              id={id('variantLabel')}
+              name="variantLabel"
+              maxLength={20}
+              defaultValue={item?.variantLabel ?? ''}
+              className={INPUT_CLASS}
+              {...describedBy(id('variantLabel'), error('variantLabel'))}
+            />
+          </Field>
+        </div>
+      </fieldset>
       <FormNotice state={state} />
       <Button type="submit" disabled={pending}>
         {pending ? 'กำลังบันทึก…' : submitLabel}

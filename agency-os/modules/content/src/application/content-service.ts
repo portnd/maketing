@@ -33,6 +33,7 @@ import {
 import type {
   BrandRef,
   BrandSource,
+  TrendSignalCheck,
   ContentTransaction,
   ContentUnitOfWork,
   ItemListQuery,
@@ -47,6 +48,8 @@ export const MAX_CALENDAR_ITEMS = 500;
 export interface ContentServiceDependencies {
   readonly uow: ContentUnitOfWork;
   readonly brands: BrandSource;
+  /** Checks trend signal ids against modules/growth; without it any well-formed id is kept. */
+  readonly trendSignals?: TrendSignalCheck;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }
@@ -130,6 +133,12 @@ const CHANGED_FIELDS = [
   'mediaNotes',
   'mediaLinks',
   'plannedAt',
+  'goal',
+  'hook',
+  'hookType',
+  'trendSignalIds',
+  'variantGroup',
+  'variantLabel',
 ] as const;
 
 function changedFields(before: ContentItem, after: ContentItem): string[] {
@@ -258,6 +267,11 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
           note: moved.value.decision?.comment ?? undefined,
         });
         if (!decided.ok) return decided;
+        await tx.rounds.decide(
+          item.review.approvalId,
+          action.action === 'approve' ? 'approved' : 'changes_requested',
+          now,
+        );
         return ok(await persistMove(tx, item, moved.value, action, actor, now));
       },
     );
@@ -265,6 +279,27 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
 
   async function brandMissing(ref: BrandRef): Promise<boolean> {
     return !(await deps.brands.brandExists(ref));
+  }
+
+  /** VALIDATION_FAILED when the input names trend signals the brand does not have. */
+  async function unknownTrends(
+    ref: BrandRef,
+    ids: readonly string[] | undefined,
+  ): Promise<Result<void, AppError>> {
+    if (deps.trendSignals === undefined || ids === undefined || ids.length === 0) {
+      return ok(undefined);
+    }
+    const unknown = await deps.trendSignals.unknownSignals(
+      ref,
+      ids.map((id) => id.trim().toLowerCase()),
+    );
+    return unknown.length === 0
+      ? ok(undefined)
+      : err(
+          new AppError('VALIDATION_FAILED', 'Invalid content item: unknown trend signal', {
+            details: { field: 'trendSignalIds' },
+          }),
+        );
   }
 
   return {
@@ -280,6 +315,8 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
       });
       if (!created.ok) return created;
       if (await brandMissing(command)) return err(notFound('Brand'));
+      const trends = await unknownTrends(command, created.value.trendSignalIds);
+      if (!trends.ok) return trends;
       const item = created.value;
       return deps.uow.run(scopeOf(command), async (tx) => {
         await tx.items.insert(item);
@@ -323,8 +360,10 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
       );
     },
 
-    updateItem: (command) =>
-      deps.uow.run(scopeOf(command), async (tx): Promise<Result<ContentItem, AppError>> => {
+    async updateItem(command) {
+      const trends = await unknownTrends(command, command.input.trendSignalIds);
+      if (!trends.ok) return trends;
+      return deps.uow.run(scopeOf(command), async (tx): Promise<Result<ContentItem, AppError>> => {
         const item = await tx.items.findForUpdate(command.brandId, command.itemId);
         if (!item) return err(notFound('Content item'));
         const now = deps.clock.now();
@@ -343,7 +382,8 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
           }),
         );
         return ok(stored);
-      }),
+      });
+    },
 
     async checkGuardrails(command) {
       const rules = await deps.brands.approvedGuardrails(command);
@@ -406,6 +446,17 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
             },
           }),
         );
+        await tx.rounds.insert({
+          approvalId,
+          itemId: item.id,
+          brandId: item.brandId,
+          round: (await tx.rounds.count(item.id)) + 1,
+          submittedAt: now,
+          findings: check.findings.length,
+          missingDisclaimers: check.missingDisclaimers.length,
+          outcome: null,
+          decidedAt: null,
+        });
         return ok(await persistMove(tx, item, moved.value, action, command.actor, now));
       });
     },

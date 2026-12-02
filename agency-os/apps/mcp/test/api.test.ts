@@ -6,8 +6,13 @@ import {
   DOCUMENT,
   GUARDRAIL_CHECK,
   ITEM,
+  LESSON,
+  lessonRecord,
   PROFILE,
+  SCORECARD,
+  SIGNAL,
   TENANT,
+  TREND_SIGNAL,
 } from './fixtures.js';
 
 function api(respond: (url: URL, init?: RequestInit) => Response) {
@@ -390,6 +395,120 @@ describe('Agency OS API client', () => {
     await expect(client.brands('t', TENANT)).rejects.toMatchObject({
       status: 403,
       code: 'FORBIDDEN',
+    });
+  });
+
+  it('keeps the reason a refusal names, and only a short one', async () => {
+    const { client } = api(() =>
+      Response.json(
+        { code: 'CONFLICT', title: 'no', details: { reason: 'insufficient_evidence' } },
+        { status: 409 },
+      ),
+    );
+    await expect(client.growthSettings('t', TENANT, BRAND)).rejects.toMatchObject({
+      status: 409,
+      reason: 'insufficient_evidence',
+    });
+    const { client: plain } = api(() => Response.json({ code: 'CONFLICT' }, { status: 409 }));
+    await expect(plain.growthSettings('t', TENANT, BRAND)).rejects.toMatchObject({
+      reason: undefined,
+    });
+  });
+
+  it('reads and writes the growth loop with the caller token, sending only the fields given', async () => {
+    const settings = {
+      landingPages: { default: null, line_add: null, booking_request: null, b2b_quote: null },
+      halfLifeWeeks: 6,
+      staleAfterWeeks: 8,
+    };
+    const { requests, client } = api((url, init) => {
+      if (url.pathname.endsWith('/trends') && init?.method === 'POST')
+        return Response.json({ signal: TREND_SIGNAL, created: false });
+      if (url.pathname.endsWith('/trends')) return Response.json({ items: [TREND_SIGNAL] });
+      if (url.pathname.endsWith('/scorecard')) return Response.json(SCORECARD);
+      if (url.pathname.endsWith('/settings')) return Response.json(settings);
+      if (url.pathname.endsWith('/lessons') && init?.method === 'GET')
+        return Response.json({ items: [lessonRecord()] });
+      return Response.json(lessonRecord(), { status: 201 });
+    });
+    expect(await client.trends('t1', TENANT, BRAND, { limit: 50 })).toMatchObject([
+      { id: SIGNAL, state: 'rising' },
+    ]);
+    await client.trends('t1', TENANT, BRAND, { status: 'new', state: 'faded', limit: 5 });
+    expect(
+      await client.recordTrendSignal('t1', TENANT, BRAND, {
+        topic: 't',
+        summary: 's',
+        sourceType: 'news',
+        sourceUrl: 'https://news.example/a',
+        metricText: 'm',
+        observedOn: '2026-12-01',
+        relatedOffer: undefined,
+        relatedAudience: 'HR teams',
+      }),
+    ).toMatchObject({ created: false, signal: { id: SIGNAL } });
+    expect(await client.growthScorecard('t1', TENANT, BRAND, 8)).toMatchObject({
+      halfLifeWeeks: 6,
+      abTests: [{ winner: 'a' }],
+    });
+    await client.lessons('t1', TENANT, BRAND, { limit: 200 });
+    await client.lessons('t1', TENANT, BRAND, { status: 'stale', limit: 10 });
+    expect(
+      await client.proposeLesson('t1', TENANT, BRAND, {
+        statement: 's',
+        area: 'hook',
+        metric: 'leads_per_item',
+        direction: 'higher',
+        scope: { hookType: 'question', format: undefined },
+        evidence: { itemIds: [ITEM], reviewerComments: undefined },
+        evidenceFrom: '2026-11-01',
+        evidenceTo: '2026-11-30',
+      }),
+    ).toMatchObject({ id: LESSON, status: 'proposed' });
+    await client.proposeLessonRetirement('t1', TENANT, BRAND, LESSON);
+    expect(await client.growthSettings('t1', TENANT, BRAND)).toEqual(settings);
+
+    const growth = `/v1/tenants/${TENANT}/brands/${BRAND}/growth`;
+    expect(requests.map((r) => [r.method, `${r.url.pathname}${r.url.search}`])).toEqual([
+      ['GET', `${growth}/trends?limit=50`],
+      ['GET', `${growth}/trends?limit=5&status=new&state=faded`],
+      ['POST', `${growth}/trends`],
+      ['GET', `${growth}/scorecard?weeks=8`],
+      ['GET', `${growth}/lessons?limit=200`],
+      ['GET', `${growth}/lessons?limit=10&status=stale`],
+      ['POST', `${growth}/lessons`],
+      ['POST', `${growth}/lessons/${LESSON}/propose-retirement`],
+      ['GET', `${growth}/settings`],
+    ]);
+    expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
+    expect(requests[2]?.body).toEqual({
+      topic: 't',
+      summary: 's',
+      sourceType: 'news',
+      sourceUrl: 'https://news.example/a',
+      metricText: 'm',
+      observedOn: '2026-12-01',
+      relatedAudience: 'HR teams',
+    });
+    expect(requests[6]?.body).toEqual({
+      statement: 's',
+      area: 'hook',
+      metric: 'leads_per_item',
+      direction: 'higher',
+      scope: { hookType: 'question' },
+      evidence: { itemIds: [ITEM] },
+      evidenceFrom: '2026-11-01',
+      evidenceTo: '2026-11-30',
+    });
+  });
+
+  it('never builds a growth path from an id that is not a UUID, and refuses a scorecard off contract', async () => {
+    const { requests, client } = api(() => Response.json({ today: 'x' }));
+    await expect(client.proposeLessonRetirement('t', TENANT, BRAND, '../x')).rejects.toThrow();
+    await expect(client.trends('t', '../x', BRAND, { limit: 1 })).rejects.toThrow();
+    expect(requests).toEqual([]);
+    await expect(client.growthScorecard('t', TENANT, BRAND, 12)).rejects.toMatchObject({
+      code: 'UNEXPECTED_RESPONSE',
     });
   });
 

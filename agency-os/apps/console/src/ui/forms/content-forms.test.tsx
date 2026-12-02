@@ -37,6 +37,47 @@ const SAVED = {
   plannedAt: '2026-12-06T12:00:00.000Z',
 };
 
+describe('ContentEditorForm: the creator brief', () => {
+  it('fills the brief from the saved item and posts it', async () => {
+    const user = userEvent.setup();
+    const { action, seen } = actionReturning({ status: 'success', message: 'บันทึกแล้ว' });
+    render(
+      <ContentEditorForm
+        action={action}
+        item={{
+          ...SAVED,
+          goal: 'b2b_quote',
+          hook: 'HR ต้องรู้',
+          hookType: 'how_to',
+          trendSignalIds: ['01938f3e-0000-7000-8000-0000000000f1'],
+          variantGroup: 'g1',
+          variantLabel: 'a',
+        }}
+        submitLabel="บันทึกการแก้ไข"
+      />,
+    );
+    expect(screen.getByLabelText<HTMLSelectElement>('เป้าหมายลีด').value).toBe('b2b_quote');
+    await user.selectOptions(screen.getByLabelText('ประเภทฮุก'), 'question');
+    await user.click(screen.getByRole('button', { name: 'บันทึกการแก้ไข' }));
+    await screen.findByRole('status');
+    expect(seen[0]).toMatchObject({
+      goal: 'b2b_quote',
+      hook: 'HR ต้องรู้',
+      hookType: 'question',
+      trendSignalIds: '01938f3e-0000-7000-8000-0000000000f1',
+      variantGroup: 'g1',
+      variantLabel: 'a',
+    });
+  });
+
+  it('offers no goal by default on a new item', () => {
+    const { action } = actionReturning({ status: 'idle' });
+    render(<ContentEditorForm action={action} submitLabel="บันทึก" />);
+    expect(screen.getByLabelText<HTMLSelectElement>('เป้าหมายลีด').value).toBe('');
+    expect(screen.getAllByRole('option', { name: '— ไม่ระบุ —' })).toHaveLength(2);
+  });
+});
+
 describe('ContentEditorForm', () => {
   it('starts a new item with sensible choices and clears after saving', async () => {
     const user = userEvent.setup();

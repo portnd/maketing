@@ -37,6 +37,8 @@ export const PERMISSIONS = [
   'feedback.read',
   'feedback.write',
   'feedback.approve',
+  'growth.read',
+  'growth.write',
   'media.read',
   'media.write',
   'media.approve',
@@ -144,6 +146,15 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   sees the stopped state through media.read.
  * GET /v1/me returns each membership's permissions (from this table), so the portal decides what
  * to show from the same source the API enforces.
+ *
+ * Growth Content Loop (ADR 0040): trends, the lead scorecard and the brand playbook.
+ * - growth.read: everyone who reads the brand (as content.read) sees its trend board, scorecard and
+ *   playbook; they hold aggregates and public business information only.
+ * - growth.write: records trend signals, marks them used or dismissed, proposes lessons and their
+ *   retirement and sets the landing pages and freshness settings: the content authors
+ *   (content.write) plus performance, who read the results and propose what to learn from them.
+ * - Approving a lesson (or its retirement) needs content.approve: a lesson steers every future
+ *   post, so it is signed off by the people who sign the posts off. No new permission.
  */
 const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
   agency_owner: [
@@ -170,6 +181,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.read',
     'feedback.write',
     'feedback.approve',
+    'growth.read',
+    'growth.write',
     'media.read',
     'media.write',
     'media.approve',
@@ -191,6 +204,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.write',
     'feedback.read',
     'feedback.write',
+    'growth.read',
+    'growth.write',
     'media.read',
     'media.write',
   ],
@@ -209,6 +224,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.read',
     'feedback.write',
     'feedback.approve',
+    'growth.read',
+    'growth.write',
     'media.read',
   ],
   // Engineers operate the platform; they do not approve or author client-facing material.
@@ -221,6 +238,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'booking.read',
     'content.read',
     'feedback.read',
+    'growth.read',
     'media.read',
   ],
   performance: [
@@ -233,6 +251,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'booking.read',
     'content.read',
     'feedback.read',
+    'growth.read',
+    'growth.write',
     'media.read',
     'media.write',
     'media.approve',
@@ -255,6 +275,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'feedback.read',
     'feedback.write',
+    'growth.read',
     'media.read',
   ],
   client_admin: [
@@ -281,6 +302,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.read',
     'feedback.write',
     'feedback.approve',
+    'growth.read',
+    'growth.write',
     'media.read',
     'media.write',
     'media.approve',
@@ -300,6 +323,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.approve',
     'feedback.read',
     'feedback.approve',
+    'growth.read',
     'media.read',
   ],
   client_viewer: [
@@ -311,6 +335,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.read',
     'content.read',
     'feedback.read',
+    'growth.read',
     'media.read',
   ],
 };

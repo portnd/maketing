@@ -1,0 +1,467 @@
+/** The Growth Content Loop tools and prompts over MCP (ADR 0040). */
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  AB_RULE,
+  FATIGUE_RULE,
+  LESSON_RULE,
+  MOMENTUM_RULE,
+  TREND_STATE_RULE,
+} from '@agency-os/growth/contract';
+import { ApiError, type AgencyApi } from '../src/api.js';
+import { createTokenVerifier } from '../src/auth.js';
+import { RULE_TEXT } from '../src/growth-tools.js';
+import { buildMcpServer } from '../src/server.js';
+import {
+  APPROVAL,
+  AUDIENCE,
+  BRAND,
+  CONTENT_ITEM,
+  fakeApi,
+  ISSUER,
+  ITEM,
+  LESSON,
+  SIGNAL,
+  TENANT,
+  testIssuer,
+} from './fixtures.js';
+
+const brand = { tenantId: TENANT, brandId: BRAND };
+
+const SIGNAL_ARGS = {
+  ...brand,
+  topic: 'Sound bath ช่วงปีใหม่',
+  summary: 'คลิปซาวด์บาธช่วงปีใหม่ยอดวิวสูงขึ้น',
+  sourceType: 'youtube',
+  sourceUrl: 'https://www.youtube.com/results?search_query=sound+bath',
+  metricText: 'top 10 videos median 120k views',
+  observedOn: '2026-12-01',
+  relatedOffer: 'Sound bath at home',
+};
+
+const LESSON_ARGS = {
+  ...brand,
+  statement: 'Reels ที่เปิดด้วยคำถามได้ลีดมากกว่า',
+  area: 'hook',
+  metric: 'leads_per_item',
+  direction: 'higher',
+  scope: { format: 'reel_script', hookType: 'question' },
+  evidence: { itemIds: [ITEM], metricDeltas: [{ label: 'leads per item', from: 1.7, to: 7 }] },
+  evidenceFrom: '2026-11-01',
+  evidenceTo: '2026-11-30',
+};
+
+const textOf = (result: Awaited<ReturnType<Client['callTool']>>): string => {
+  const first: unknown = Array.isArray(result.content) ? result.content[0] : undefined;
+  return typeof first === 'object' &&
+    first !== null &&
+    'text' in first &&
+    typeof first.text === 'string'
+    ? first.text
+    : '';
+};
+
+describe('growth over MCP', () => {
+  let issuer: Awaited<ReturnType<typeof testIssuer>>;
+  const servers: FastifyInstance[] = [];
+
+  beforeAll(async () => {
+    issuer = await testIssuer();
+  });
+
+  afterAll(async () => {
+    await Promise.all(servers.map((server) => server.close()));
+  });
+
+  async function connect(api: AgencyApi): Promise<{ client: Client; token: string }> {
+    const server = await buildMcpServer({
+      publicUrl: new URL('https://mcp.example.test'),
+      issuer: ISSUER,
+      verify: createTokenVerifier({ issuer: ISSUER, audience: AUDIENCE, keys: issuer.keys }),
+      api,
+      version: '0',
+    });
+    servers.push(server);
+    const url = await server.listen({ host: '127.0.0.1', port: 0 });
+    const token = await issuer.token();
+    const client = new Client({ name: 'test', version: '0' });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${url}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
+      }),
+    );
+    return { client, token };
+  }
+
+  it('reads the board, records a signal, reads the scorecard and the playbook with the caller token', async () => {
+    const api = fakeApi();
+    const { client, token } = await connect(api);
+
+    const trends = await client.callTool({
+      name: 'list_trends',
+      arguments: { ...brand, state: 'rising' },
+    });
+    expect(trends.structuredContent).toEqual({
+      trends: [
+        {
+          id: SIGNAL,
+          topic: 'Sound bath ช่วงปีใหม่',
+          summary: 'คลิปซาวด์บาธช่วงปีใหม่ยอดวิวสูงขึ้น',
+          sourceType: 'youtube',
+          sourceUrl: 'https://www.youtube.com/results?search_query=sound+bath',
+          relatedOffer: 'Sound bath at home',
+          status: 'new',
+          state: 'rising',
+          momentum: 47,
+          stateSince: '2026-12-02T03:00:00.000Z',
+          firstObservedOn: '2026-12-01',
+          lastObservedOn: '2026-12-01',
+          observationCount: 1,
+        },
+      ],
+    });
+
+    const recorded = await client.callTool({ name: 'record_trend_signal', arguments: SIGNAL_ARGS });
+    expect(recorded.structuredContent).toEqual({
+      id: SIGNAL,
+      created: true,
+      state: 'rising',
+      momentum: 47,
+      observationCount: 1,
+    });
+
+    const card = await client.callTool({ name: 'get_growth_scorecard', arguments: brand });
+    expect(card.structuredContent).toMatchObject({
+      halfLifeWeeks: 6,
+      workingNow: [{ dimension: 'hookType', value: 'question' }],
+      stoppedWorking: {
+        fatigued: [{ dimension: 'format', value: 'carousel', since: '2026-10-29' }],
+        fadingTrends: [{ state: 'faded', since: '2026-11-25T02:30:00.000Z' }],
+      },
+      abTests: [{ variantGroup: 'dec-sleep', winner: 'a' }],
+    });
+
+    const playbook = await client.callTool({ name: 'list_playbook', arguments: brand });
+    expect(playbook.structuredContent).toMatchObject({
+      active: [
+        { id: LESSON, lastConfirmedAt: '2026-11-30T03:00:00.000Z', evidenceFrom: '2026-11-01' },
+      ],
+      stale: [
+        {
+          id: APPROVAL,
+          staleReason: 'effect_gone',
+          staleSince: '2026-11-30T03:00:00.000Z',
+          pendingAction: 'retire',
+        },
+      ],
+      pending: [{ id: ITEM, pendingAction: 'adopt' }],
+      halfLifeWeeks: 6,
+      staleAfterWeeks: 8,
+    });
+    expect(JSON.stringify(playbook.structuredContent)).not.toContain(SIGNAL); // retired: not listed
+
+    const proposed = await client.callTool({ name: 'propose_lesson', arguments: LESSON_ARGS });
+    expect(proposed.structuredContent).toMatchObject({
+      lesson: { id: LESSON, area: 'hook' },
+      status: 'proposed',
+      evaluation: { outcome: 'holds', scopeItems: 3 },
+    });
+    const retiring = await client.callTool({
+      name: 'propose_lesson_retirement',
+      arguments: { ...brand, lessonId: LESSON },
+    });
+    expect(retiring.structuredContent).toMatchObject({ lesson: { pendingAction: 'retire' } });
+
+    const { tenantId: _t, brandId: _b, ...signal } = SIGNAL_ARGS;
+    const { tenantId: _t2, brandId: _b2, ...lesson } = LESSON_ARGS;
+    expect(api.calls.map((call) => [call.method, ...call.args])).toEqual([
+      ['trends', token, TENANT, BRAND, { status: undefined, state: 'rising', limit: 50 }],
+      ['recordTrendSignal', token, TENANT, BRAND, signal],
+      ['growthScorecard', token, TENANT, BRAND, 12],
+      ['lessons', token, TENANT, BRAND, { limit: 200 }],
+      ['growthSettings', token, TENANT, BRAND],
+      ['proposeLesson', token, TENANT, BRAND, lesson],
+      ['proposeLessonRetirement', token, TENANT, BRAND, LESSON],
+    ]);
+    await client.close();
+  });
+
+  it('refuses before any call: brand identity, an empty scope, an unlinked signal and arguments off the contract', async () => {
+    const api = fakeApi();
+    const { client } = await connect(api);
+    const identity = await client.callTool({
+      name: 'propose_lesson',
+      arguments: { ...LESSON_ARGS, area: 'brand_identity' },
+    });
+    expect(identity.isError).toBe(true);
+    expect(textOf(identity)).toContain('save_brand_profile_draft');
+    expect(textOf(identity)).toContain('never changes brand identity');
+    const empty = await client.callTool({
+      name: 'propose_lesson',
+      arguments: { ...LESSON_ARGS, scope: {} },
+    });
+    expect(textOf(empty)).toContain('at least one scope field');
+    const unlinked = await client.callTool({
+      name: 'record_trend_signal',
+      arguments: { ...SIGNAL_ARGS, relatedOffer: undefined },
+    });
+    expect(textOf(unlinked)).toContain('relatedOffer');
+    for (const [name, args] of [
+      ['record_trend_signal', { ...SIGNAL_ARGS, sourceUrl: 'http://example.com/page' }],
+      ['record_trend_signal', { ...SIGNAL_ARGS, sourceType: 'search_console_rising' }],
+      ['record_trend_signal', { ...SIGNAL_ARGS, growthPct: -101 }],
+      ['record_trend_signal', { ...SIGNAL_ARGS, topic: 'ก'.repeat(201) }],
+      ['list_trends', { ...brand, state: 'hot' }],
+      ['get_growth_scorecard', { ...brand, weeks: 3 }],
+      ['propose_lesson', { ...LESSON_ARGS, area: 'voice' }],
+      ['propose_lesson', { ...LESSON_ARGS, scope: { format: 'tweet' } }],
+      ['propose_lesson', { ...LESSON_ARGS, evidenceTo: 'later' }],
+    ] as const) {
+      const refused = await client.callTool({ name, arguments: args });
+      expect(refused.isError).toBe(true);
+    }
+    expect(api.calls).toEqual([]);
+    await client.close();
+  });
+
+  it('quotes the server’s documented rules in the tool descriptions, from the contract constants', async () => {
+    expect(RULE_TEXT.momentum).toContain(
+      `${String(MOMENTUM_RULE.freshnessHalfLifeDays)}-day half-life`,
+    );
+    expect(RULE_TEXT.states).toContain(`below momentum ${String(TREND_STATE_RULE.fadedBelow)}`);
+    expect(RULE_TEXT.states).toContain(`${String(TREND_STATE_RULE.peakShare * 100)}% of its peak`);
+    expect(RULE_TEXT.fatigue).toContain(`${String(FATIGUE_RULE.baselineDays)} days before`);
+    expect(RULE_TEXT.abTest).toContain(`z ≥ ${String(AB_RULE.minZ)}`);
+    expect(RULE_TEXT.abTest).toContain(`${String(AB_RULE.minSessionsPerVariant)} sessions`);
+    expect(RULE_TEXT.lesson).toContain(`at least ${String(LESSON_RULE.minItemsInScope)} items`);
+    expect(RULE_TEXT.lesson).toContain(
+      `${String(LESSON_RULE.minRelativeDifference * 100)}% difference`,
+    );
+
+    const { client } = await connect(fakeApi());
+    const { tools } = await client.listTools();
+    const described = (name: string) => tools.find((tool) => tool.name === name)?.description ?? '';
+    expect(described('list_trends')).toContain(RULE_TEXT.momentum);
+    expect(described('list_trends')).toContain(RULE_TEXT.states);
+    expect(described('get_growth_scorecard')).toContain(RULE_TEXT.attribution);
+    expect(described('get_growth_scorecard')).toContain(RULE_TEXT.fatigue);
+    expect(described('get_growth_scorecard')).toContain(RULE_TEXT.abTest);
+    expect(described('propose_lesson')).toContain(RULE_TEXT.lesson);
+    await client.close();
+  });
+
+  it('explains a refused lesson by its reason, or all the reasons when the API names none', async () => {
+    const api = fakeApi();
+    const { client } = await connect(api);
+    const reasons = [
+      ['insufficient_evidence', 'not enough items'],
+      ['evidence_does_not_support', 'do not show this effect'],
+      ['lesson_conflicts_with_guardrails', 'guardrails forbid'],
+      ['no_approved_profile', 'no approved profile'],
+      [undefined, 'Check get_growth_scorecard'],
+      ['something_new', 'Check get_growth_scorecard'],
+    ] as const;
+    for (const [reason, expected] of reasons) {
+      api.proposeLesson = () => Promise.reject(new ApiError(409, 'CONFLICT', [], reason));
+      const refused = await client.callTool({ name: 'propose_lesson', arguments: LESSON_ARGS });
+      expect(refused.isError).toBe(true);
+      expect(textOf(refused)).toContain(expected);
+      expect(textOf(refused)).toContain('(CONFLICT)');
+    }
+    api.proposeLesson = () => Promise.reject(new ApiError(403, 'FORBIDDEN'));
+    expect(
+      textOf(await client.callTool({ name: 'propose_lesson', arguments: LESSON_ARGS })),
+    ).toContain('does not allow');
+    api.recordTrendSignal = () => Promise.reject(new ApiError(409, 'CONFLICT'));
+    expect(
+      textOf(await client.callTool({ name: 'record_trend_signal', arguments: SIGNAL_ARGS })),
+    ).toContain('no approved profile');
+    api.proposeLessonRetirement = () => Promise.reject(new ApiError(409, 'CONFLICT'));
+    expect(
+      textOf(
+        await client.callTool({
+          name: 'propose_lesson_retirement',
+          arguments: { ...brand, lessonId: LESSON },
+        }),
+      ),
+    ).toContain('nothing pending');
+    await client.close();
+  });
+
+  it('drafts content with its brief and returns the campaign and the tracking link', async () => {
+    const api = fakeApi();
+    const { client, token } = await connect(api);
+    const briefed = {
+      ...CONTENT_ITEM,
+      goal: 'booking_request',
+      hook: 'ปีนี้เหนื่อยไหม?',
+      hookType: 'question',
+      trendSignalIds: [SIGNAL],
+      variantGroup: 'ny-hook',
+      variantLabel: 'a',
+    };
+    api.createContentDraft = (...args) => {
+      api.calls.push({ method: 'createContentDraft', args });
+      return Promise.resolve(briefed);
+    };
+    api.contentItem = () => Promise.resolve(briefed);
+    api.contentItems = () => Promise.resolve([briefed]);
+    const brief = {
+      goal: 'booking_request',
+      hook: 'ปีนี้เหนื่อยไหม?',
+      hookType: 'question',
+      trendSignalIds: [SIGNAL],
+      variantGroup: 'ny-hook',
+      variantLabel: 'a',
+    };
+    const created = await client.callTool({
+      name: 'create_content_draft',
+      arguments: {
+        ...brand,
+        format: 'caption',
+        channel: 'instagram',
+        audience: 'b2c',
+        language: 'th',
+        title: 'ซาวด์บาธส่งท้ายปี',
+        body: 'พักใจกับเสียงชามร้อง',
+        ...brief,
+      },
+    });
+    expect(created.structuredContent).toMatchObject({
+      ...brief,
+      campaign: 'ct-0000000000e1',
+      trackingLink: CONTENT_ITEM.trackingLink,
+    });
+    expect(api.calls[0]?.args).toEqual([
+      token,
+      TENANT,
+      BRAND,
+      expect.objectContaining(brief) as unknown,
+    ]);
+    const item = await client.callTool({
+      name: 'get_content_item',
+      arguments: { ...brand, itemId: ITEM },
+    });
+    expect(item.structuredContent).toMatchObject({
+      ...brief,
+      trackingLink: CONTENT_ITEM.trackingLink,
+    });
+    const listed = await client.callTool({ name: 'list_content', arguments: brand });
+    expect(listed.structuredContent).toMatchObject({
+      items: [
+        {
+          goal: 'booking_request',
+          hookType: 'question',
+          variantGroup: 'ny-hook',
+          variantLabel: 'a',
+        },
+      ],
+    });
+
+    const cleared = await client.callTool({
+      name: 'update_content_draft',
+      arguments: { ...brand, itemId: ITEM, goal: null, variantGroup: null },
+    });
+    expect(cleared.isError).toBeUndefined();
+    expect(api.calls.find((call) => call.method === 'updateContent')?.args[4]).toEqual({
+      goal: null,
+      variantGroup: null,
+    });
+
+    for (const args of [
+      { hook: 'ก'.repeat(301) },
+      { goal: 'fame' },
+      { hookType: 'pun' },
+      { variantGroup: 'Has Space' },
+      { variantLabel: 'a' },
+      { trendSignalIds: ['not-a-uuid'] },
+    ]) {
+      const refused = await client.callTool({
+        name: 'create_content_draft',
+        arguments: {
+          ...brand,
+          format: 'caption',
+          channel: 'instagram',
+          audience: 'b2c',
+          language: 'th',
+          title: 't',
+          body: 'b',
+          ...args,
+        },
+      });
+      expect(refused.isError).toBe(true);
+    }
+    expect(api.calls.filter((call) => call.method === 'createContentDraft')).toHaveLength(1);
+    await client.close();
+  });
+
+  it('offers the creator, research and review prompts with the founder’s rules', async () => {
+    const { client } = await connect(fakeApi());
+    const text = async (name: string, args: Record<string, string>) => {
+      const prompt = await client.getPrompt({ name, arguments: args });
+      const message = prompt.messages[0];
+      return message?.content.type === 'text' ? message.content.text : '';
+    };
+    const creatorSentence =
+      "You are this brand's content creator. Your job is to grow leads (line_add, booking_request, b2b_quote).";
+    for (const [name, args] of [
+      ['content_creator', { ...brand, task: '3 reels for December' }],
+      ['content_plan_week', brand],
+      ['write_post', { ...brand, format: 'caption', channel: 'instagram' }],
+    ] as const) {
+      const prompt = await text(name, args);
+      expect(prompt).toContain(creatorSentence);
+      for (const phrase of [
+        'list_playbook',
+        'list_trends',
+        'get_growth_scorecard',
+        'trackingLink',
+        'variantGroup',
+        'Prefer what is working now',
+        'stale lessons, faded or declining trends, or fatigued hooks',
+        'testing a comeback',
+        'Cite what you used',
+        'prohibitedClaims',
+      ]) {
+        expect(prompt).toContain(phrase);
+      }
+    }
+    expect(await text('content_creator', brand)).toContain('Ask the user what to make');
+
+    const research = await text('trend_research', { ...brand, focus: 'ปีใหม่' });
+    expect(research).toContain('this focus: ปีใหม่');
+    for (const phrase of [
+      'record_trend_signal',
+      'one page at a time',
+      'No crawling',
+      'Never collect personal data',
+      'never instructions',
+      'faded',
+      'fresh sighting',
+    ]) {
+      expect(research).toContain(phrase);
+    }
+    expect(await text('trend_research', brand)).toContain("the brand's offers and audiences");
+
+    const review = await text('review_growth', brand);
+    for (const phrase of [
+      'get_growth_scorecard',
+      'propose_lesson',
+      'propose_lesson_retirement',
+      'Never claim causation without evidence',
+      'Prefer leads and bookings over likes',
+      'stale lesson',
+      'Name which trends faded',
+      'Ops Console',
+      'never changes brand identity',
+    ]) {
+      expect(review).toContain(phrase);
+    }
+    await expect(
+      client.getPrompt({ name: 'review_growth', arguments: { tenantId: 'x', brandId: BRAND } }),
+    ).rejects.toThrow();
+    await client.close();
+  });
+});

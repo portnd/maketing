@@ -15,6 +15,7 @@ import {
   createSeoReportStore,
   createWeeklyReportService,
   createWeeklyReportStore,
+  createGrowthDataStore,
   type BrandId,
   type LocalDate,
 } from '@agency-os/analytics';
@@ -75,9 +76,18 @@ import {
 } from '../src/adapters/pipeline.js';
 import {
   CONTENT_REVIEW_KIND,
+  createContentInsightsReader,
   createContentService,
   createKyselyContentUnitOfWork,
 } from '@agency-os/content';
+import {
+  createBrandFacts,
+  createContentFacts,
+  createGrowthService,
+  createKyselyGrowthUnitOfWork,
+  createOwnedData,
+  LESSON_APPROVAL_KIND,
+} from '@agency-os/growth';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
 import {
   createFeedbackAdapter,
@@ -89,6 +99,11 @@ import {
   createKyselyFeedbackUnitOfWork,
   GAP_DOCUMENT_REVIEW_KIND,
 } from '@agency-os/feedback';
+import {
+  createGrowthAdapter,
+  createLandingPageSource,
+  createTrendSignalCheck,
+} from '../src/adapters/growth.js';
 import {
   createKyselyMediaUnitOfWork,
   createMediaService,
@@ -208,6 +223,15 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       }),
       clock: { now: () => NOW },
     });
+    const growth = createGrowthService({
+      uow: createKyselyGrowthUnitOfWork({ db, ids: uuidV7Generator, clock: { now: () => NOW } }),
+      brands: createBrandFacts(brandBrain),
+      content: createContentFacts(createContentInsightsReader({ db })),
+      owned: createOwnedData(createGrowthDataStore({ db })),
+      containsPersonalData: (text) => text.includes('@'),
+      ids: uuidV7Generator,
+      clock: { now: () => NOW },
+    });
     app = await buildApp({
       logger: createLogger({ service: 'api-e2e', level: 'silent', environment: 'test' }),
       version: 'e2e',
@@ -228,6 +252,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             ...PIPELINE_APPROVAL_KINDS,
             CONTENT_REVIEW_KIND,
             GAP_DOCUMENT_REVIEW_KIND,
+            LESSON_APPROVAL_KIND,
             MEDIA_PROPOSAL_KIND,
           ],
         }),
@@ -300,9 +325,11 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             clock: { now: () => NOW },
           }),
           brands: createContentBrandSource(brandBrain),
+          trendSignals: createTrendSignalCheck(growth),
           ids: uuidV7Generator,
           clock: { now: () => NOW },
         }),
+        createLandingPageSource(growth),
       ),
       feedback: createFeedbackAdapter(
         createFeedbackService({
@@ -327,6 +354,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           clock: { now: () => NOW },
         }),
       ),
+      growth: createGrowthAdapter(growth),
       media: createMediaAdapter(
         createMediaService({
           uow: createKyselyMediaUnitOfWork({
@@ -1538,6 +1566,148 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         'content.approved',
         'content.published',
       ]);
+    });
+
+    it('runs the growth loop: landing pages, a cited trend, a briefed item with its link, the scorecard and an unsupported lesson', async () => {
+      const owner = await seed('agency_owner');
+      const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (
+        await call(owner.subject, 'POST', ownerBase, { name: 'Growth Brand' })
+      ).json<{ id: string }>().id;
+      const growthBase = `${ownerBase}/${brandId}/growth`;
+      const profile = {
+        identity: { name: 'Sonora', positioning: 'Sound baths at home in Bangkok.' },
+        voice: {
+          traits: ['อบอุ่น'],
+          formality: 'friendly',
+          preferredTerms: [],
+          avoidTerms: ['หายขาด'],
+          languages: ['th'],
+        },
+        offers: [
+          { name: 'Sound bath at home', audience: 'b2c', description: 'Private session at home.' },
+        ],
+        audiences: [{ name: 'Busy professionals', description: 'Bangkok office workers.' }],
+        serviceAreas: ['กรุงเทพมหานคร'],
+        guardrails: { prohibitedClaims: ['รักษาโรค'], requiredDisclaimers: [] },
+      };
+      expect(
+        (await call(owner.subject, 'POST', `${ownerBase}/${brandId}/profiles`, { profile }))
+          .statusCode,
+      ).toBe(201);
+      expect(
+        (await call(owner.subject, 'POST', `${ownerBase}/${brandId}/profiles/1/approval`))
+          .statusCode,
+      ).toBe(200);
+
+      const settings = await call(owner.subject, 'PUT', `${growthBase}/settings`, {
+        landingPages: { booking_request: 'https://sonora.example/book?utm_source=old' },
+      });
+      expect(settings.json()).toMatchObject({
+        landingPages: { booking_request: 'https://sonora.example/book', default: null },
+        halfLifeWeeks: 6,
+      });
+
+      const recorded = await call(owner.subject, 'POST', `${growthBase}/trends`, {
+        topic: 'Sound bath ช่วงปีใหม่',
+        summary: 'คลิปซาวด์บาธช่วงปีใหม่ยอดวิวสูงขึ้น',
+        sourceType: 'youtube',
+        sourceUrl: 'https://www.youtube.com/results?search_query=sound+bath',
+        metricText: 'top 10 videos median 120k views',
+        observedOn: '2026-12-01',
+        growthPct: 200,
+        relatedOffer: 'Sound bath at home',
+      });
+      expect(recorded.statusCode).toBe(201);
+      const signal = recorded.json<{ signal: { id: string; state: string } }>().signal;
+      expect(signal.state).toBe('rising');
+      const leaking = await call(owner.subject, 'POST', `${growthBase}/trends`, {
+        topic: 'x',
+        summary: 'ติดต่อ someone@example.com',
+        sourceType: 'news',
+        sourceUrl: 'https://news.example/a',
+        metricText: 'x',
+        observedOn: '2026-12-01',
+        relatedOffer: 'Sound bath at home',
+      });
+      expect(leaking.statusCode).toBe(400);
+
+      const content = `${ownerBase}/${brandId}/content/items`;
+      const item = await call(owner.subject, 'POST', content, {
+        format: 'caption',
+        channel: 'instagram',
+        audience: 'b2c',
+        language: 'th',
+        title: 'ซาวด์บาธส่งท้ายปี',
+        body: 'พักใจกับเสียงชามร้องที่บ้านคุณ',
+        goal: 'booking_request',
+        hook: 'ปีนี้เหนื่อยไหม?',
+        hookType: 'question',
+        trendSignalIds: [signal.id],
+        variantGroup: 'ny-hook',
+        variantLabel: 'a',
+      });
+      expect(item.statusCode).toBe(201);
+      const created = item.json<{ id: string; campaign: string; trackingLink: string }>();
+      expect(created.campaign).toBe(`ct-${created.id.replaceAll('-', '').slice(-12)}`);
+      expect(created.trackingLink).toBe(
+        `https://sonora.example/book?utm_source=instagram&utm_medium=social&utm_campaign=${created.campaign}&utm_content=a`,
+      );
+      const unknown = await call(owner.subject, 'POST', content, {
+        format: 'caption',
+        channel: 'instagram',
+        audience: 'b2c',
+        language: 'th',
+        title: 'x',
+        trendSignalIds: [uuidV7Generator.next()],
+      });
+      expect(unknown.statusCode).toBe(400);
+
+      const scorecard = await call(owner.subject, 'GET', `${growthBase}/scorecard?weeks=4`);
+      expect(scorecard.statusCode).toBe(200);
+      expect(scorecard.json()).toMatchObject({ halfLifeWeeks: 6, weeks: [{}, {}, {}, {}] });
+      const trends = await call(owner.subject, 'GET', `${growthBase}/trends`);
+      expect(trends.json()).toMatchObject({ items: [{ id: signal.id, observationCount: 1 }] });
+
+      const lesson = await call(owner.subject, 'POST', `${growthBase}/lessons`, {
+        statement: 'โพสต์ที่เปิดด้วยคำถามได้ลีดมากกว่า',
+        area: 'hook',
+        metric: 'leads_per_item',
+        direction: 'higher',
+        scope: { hookType: 'question' },
+        evidence: {},
+        evidenceFrom: '2026-11-01',
+        evidenceTo: '2026-11-30',
+      });
+      expect(lesson.statusCode).toBe(409);
+      expect(lesson.json()).toMatchObject({
+        code: 'CONFLICT',
+        details: { reason: 'insufficient_evidence' },
+      });
+      const identity = await call(owner.subject, 'POST', `${growthBase}/lessons`, {
+        statement: 'เปลี่ยนน้ำเสียงให้เป็นทางการ',
+        area: 'brand_identity',
+        metric: 'leads_per_item',
+        direction: 'higher',
+        scope: { audience: 'b2b' },
+        evidence: {},
+        evidenceFrom: '2026-11-01',
+        evidenceTo: '2026-11-30',
+      });
+      expect(identity.json()).toMatchObject({
+        details: { reason: 'brand_identity_needs_profile_version' },
+      });
+
+      const outsider = await seed('agency_owner');
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${outsider.tenantId}/brands/${brandId}/growth/trends`,
+          )
+        ).statusCode,
+      ).toBe(404);
     });
 
     it('runs a budget proposal from guardrails to a manual application, and honours the kill switch', async () => {

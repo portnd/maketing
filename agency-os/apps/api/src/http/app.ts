@@ -33,6 +33,7 @@ import type {
   BrandBrainPort,
   ContentPort,
   FeedbackPort,
+  GrowthPort,
   IdentityDirectory,
   MediaPort,
   OnboardingPort,
@@ -54,6 +55,7 @@ import {
 } from '../routes/brand-brain.js';
 import { contentRoutes } from '../routes/content.js';
 import { feedbackRoutes } from '../routes/feedback.js';
+import { growthRoutes } from '../routes/growth.js';
 import { healthRoutes } from '../routes/health.js';
 import { mediaRoutes } from '../routes/media.js';
 import { meRoutes } from '../routes/me.js';
@@ -82,6 +84,7 @@ export interface ApiDependencies {
   readonly content: ContentPort;
   readonly media: MediaPort;
   readonly feedback: FeedbackPort;
+  readonly growth: GrowthPort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
     readonly max: number;
@@ -292,6 +295,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(contentRoutes, { content: deps.content });
   await app.register(mediaRoutes, { media: deps.media });
   await app.register(feedbackRoutes, { feedback: deps.feedback });
+  await app.register(growthRoutes, { growth: deps.growth });
 
   return app;
 }

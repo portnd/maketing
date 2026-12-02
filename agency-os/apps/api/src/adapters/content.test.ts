@@ -51,6 +51,12 @@ function item(overrides: Partial<ContentItem> = {}): ContentItem {
     guardrailCheck: null,
     review: null,
     decision: null,
+    goal: null,
+    hook: null,
+    hookType: null,
+    trendSignalIds: [],
+    variantGroup: null,
+    variantLabel: null,
     createdBy: { type: 'user', id: MEMBER_ID },
     createdAt: AT,
     updatedAt: AT,
@@ -113,6 +119,8 @@ describe('toContentItemDto', () => {
       mediaLinks: [],
       status: 'draft',
       allowedActions: ['submit', 'archive'],
+      trendSignalIds: [],
+      campaign: 'ct-0000000000c1',
       createdBy: { type: 'user', id: MEMBER_ID },
       createdAt: AT.toISOString(),
       updatedAt: AT.toISOString(),
@@ -165,6 +173,64 @@ describe('toContentItemDto', () => {
       item({ decision: { outcome: 'approved', by: MEMBER_ID, at: AT, comment: null } }),
     );
     expect(silent.decision).not.toHaveProperty('comment');
+  });
+});
+
+describe('the creator brief and the tracking link (ADR 0040)', () => {
+  const pages = {
+    default: 'https://brand.example/',
+    line_add: null,
+    booking_request: 'https://brand.example/book',
+    b2b_quote: null,
+  };
+
+  it('shows the brief, the campaign and the link to the goal’s landing page', () => {
+    const dto = toContentItemDto(
+      item({
+        goal: 'booking_request',
+        hook: 'นอนดึก?',
+        hookType: 'question',
+        trendSignalIds: ['01938f3e-0000-7000-8000-0000000000f1'],
+        variantGroup: 'g1',
+        variantLabel: 'a',
+      }),
+      pages,
+    );
+    expect(dto).toMatchObject({
+      goal: 'booking_request',
+      hook: 'นอนดึก?',
+      hookType: 'question',
+      trendSignalIds: ['01938f3e-0000-7000-8000-0000000000f1'],
+      variantGroup: 'g1',
+      variantLabel: 'a',
+      campaign: 'ct-0000000000c1',
+      trackingLink:
+        'https://brand.example/book?utm_source=instagram&utm_medium=social&utm_campaign=ct-0000000000c1&utm_content=a',
+    });
+    expect(
+      toContentItemDto(item({ channel: 'website', format: 'blog_post' }), pages),
+    ).not.toHaveProperty('trackingLink');
+    expect(toContentItemDto(item(), null)).not.toHaveProperty('trackingLink');
+  });
+
+  it('passes the brief through as input', () => {
+    expect(
+      toFieldsInput({
+        goal: 'line_add',
+        hook: null,
+        hookType: 'story',
+        trendSignalIds: ['x'],
+        variantGroup: null,
+        variantLabel: 'b',
+      }),
+    ).toMatchObject({
+      goal: 'line_add',
+      hook: null,
+      hookType: 'story',
+      trendSignalIds: ['x'],
+      variantGroup: null,
+      variantLabel: 'b',
+    });
   });
 });
 
@@ -304,6 +370,23 @@ describe('createContentAdapter', () => {
     expect(
       await adapter.metricsSummary(SCOPE, BRAND, { from: '2026-12-01', to: '2026-12-02' }),
     ).toEqual({ ok: true, value: [] });
+  });
+
+  it('links every item it returns to the brand’s landing pages, read once per request', async () => {
+    const { fake } = service();
+    const landingPages = vi.fn().mockResolvedValue({
+      default: 'https://brand.example/',
+      line_add: null,
+      booking_request: null,
+      b2b_quote: null,
+    });
+    const adapter = createContentAdapter(fake, { landingPages });
+    const listed = await adapter.listItems(SCOPE, BRAND, { limit: 5 });
+    expect(listed.ok && listed.value.items[0]?.trackingLink).toBe(
+      'https://brand.example/?utm_source=instagram&utm_medium=social&utm_campaign=ct-0000000000c1',
+    );
+    expect(landingPages).toHaveBeenCalledTimes(1);
+    expect(landingPages).toHaveBeenCalledWith({ tenantId: TENANT, brandId: BRAND });
   });
 
   it('passes module failures through untouched', async () => {

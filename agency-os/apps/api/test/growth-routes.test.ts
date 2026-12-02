@@ -1,0 +1,318 @@
+import { AppError, err } from '@agency-os/kernel';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ROLES, roleGrants, type Permission, type Role } from '../src/auth/permissions.js';
+import {
+  ALICE,
+  BRAND_ID,
+  createTestApi,
+  LESSON_1,
+  lessonDto,
+  SIGNAL_1,
+  TENANT_A,
+  TENANT_B,
+  trendSignalDto,
+  type TestApi,
+} from './fakes.js';
+
+const BASE = `/v1/tenants/${TENANT_A}/brands/${BRAND_ID}/growth`;
+const SCOPE = { tenantId: TENANT_A, userId: ALICE };
+
+interface RouteCase {
+  readonly name: string;
+  readonly method: 'GET' | 'POST' | 'PUT';
+  readonly url: string;
+  readonly permission: Permission;
+  readonly payload?: Record<string, unknown>;
+  readonly status?: number;
+}
+
+const SIGNAL = {
+  topic: 'Sound bath ช่วงปีใหม่',
+  summary: 'คลิปซาวด์บาธยอดวิวสูงขึ้น',
+  sourceType: 'youtube',
+  sourceUrl: 'https://www.youtube.com/results?search_query=sound+bath',
+  metricText: 'top 10 videos median 120k views',
+  observedOn: '2026-12-01',
+  relatedOffer: 'Sound bath at home',
+};
+
+const LESSON = {
+  statement: 'Reels ที่เปิดด้วยคำถามได้ลีดมากกว่า',
+  area: 'hook',
+  metric: 'leads_per_item',
+  direction: 'higher',
+  scope: { format: 'reel_script', hookType: 'question' },
+  evidence: { metricDeltas: [{ label: 'leads per item', from: 1.7, to: 7 }] },
+  evidenceFrom: '2026-11-01',
+  evidenceTo: '2026-11-30',
+};
+
+/** Every growth route with a valid request and the permission it must require. */
+const ROUTES: readonly RouteCase[] = [
+  { name: 'list trends', method: 'GET', url: `${BASE}/trends`, permission: 'growth.read' },
+  {
+    name: 'record trend',
+    method: 'POST',
+    url: `${BASE}/trends`,
+    permission: 'growth.write',
+    payload: SIGNAL,
+    status: 201,
+  },
+  {
+    name: 'set trend status',
+    method: 'POST',
+    url: `${BASE}/trends/${SIGNAL_1}/status`,
+    permission: 'growth.write',
+    payload: { status: 'dismissed' },
+  },
+  { name: 'scorecard', method: 'GET', url: `${BASE}/scorecard`, permission: 'growth.read' },
+  { name: 'list lessons', method: 'GET', url: `${BASE}/lessons`, permission: 'growth.read' },
+  {
+    name: 'propose lesson',
+    method: 'POST',
+    url: `${BASE}/lessons`,
+    permission: 'growth.write',
+    payload: LESSON,
+    status: 201,
+  },
+  {
+    name: 'approve lesson',
+    method: 'POST',
+    url: `${BASE}/lessons/${LESSON_1}/approve`,
+    permission: 'content.approve',
+    payload: {},
+  },
+  {
+    name: 'reject lesson',
+    method: 'POST',
+    url: `${BASE}/lessons/${LESSON_1}/reject`,
+    permission: 'content.approve',
+    payload: { note: 'ยังเร็วไป' },
+  },
+  {
+    name: 'propose retirement',
+    method: 'POST',
+    url: `${BASE}/lessons/${LESSON_1}/propose-retirement`,
+    permission: 'growth.write',
+  },
+  { name: 'get settings', method: 'GET', url: `${BASE}/settings`, permission: 'growth.read' },
+  {
+    name: 'update settings',
+    method: 'PUT',
+    url: `${BASE}/settings`,
+    permission: 'growth.write',
+    payload: { halfLifeWeeks: 4 },
+  },
+];
+
+describe('growth routes', () => {
+  let api: TestApi;
+  let token: string;
+
+  beforeAll(async () => {
+    api = await createTestApi();
+    token = await api.tokenFor('idp|alice');
+  });
+
+  afterAll(async () => {
+    await api.app.close();
+  });
+
+  beforeEach(() => {
+    api.growthPort.calls.length = 0;
+    api.growthPort.next = undefined;
+    api.growthPort.created = true;
+    api.world.roles.set(`${ALICE}:${TENANT_A}`, 'agency_owner');
+  });
+
+  const send = (route: Pick<RouteCase, 'method' | 'url' | 'payload'>, auth = true) =>
+    api.app.inject({
+      method: route.method,
+      url: route.url,
+      ...(auth && { headers: { authorization: `Bearer ${token}` } }),
+      ...(route.payload !== undefined && { payload: route.payload }),
+    });
+
+  const asRole = (role: Role) => {
+    api.world.roles.set(`${ALICE}:${TENANT_A}`, role);
+  };
+
+  describe('authorization matrix (every role × every route)', () => {
+    const cases = ROUTES.flatMap((route) =>
+      ROLES.map((role) => ({ route, role, allowed: roleGrants(role, route.permission) })),
+    );
+    const allowed = cases
+      .filter((c) => c.allowed)
+      .map((c) => [c.route.name, c.role, c.route] as const);
+    const denied = cases
+      .filter((c) => !c.allowed)
+      .map((c) => [c.route.name, c.role, c.route] as const);
+
+    it('exercises both outcomes', () => {
+      expect(allowed.length).toBeGreaterThan(0);
+      expect(denied.length).toBeGreaterThan(0);
+    });
+
+    it.each(allowed)('%s as %s is allowed', async (_name, role, route) => {
+      asRole(role);
+      const response = await send(route);
+      expect(response.statusCode).toBe(route.status ?? 200);
+      expect(api.growthPort.calls).toHaveLength(1);
+    });
+
+    it.each(denied)(
+      '%s as %s is forbidden before the module is called',
+      async (_name, role, route) => {
+        asRole(role);
+        const response = await send(route);
+        expect(response.statusCode).toBe(403);
+        expect(response.json()).toMatchObject({ code: 'FORBIDDEN' });
+        expect(api.growthPort.calls).toHaveLength(0);
+      },
+    );
+
+    it('lets every role read, the authors and performance write, and the content approvers sign lessons off', () => {
+      expect(ROLES.filter((role) => roleGrants(role, 'growth.read'))).toEqual([...ROLES]);
+      expect(ROLES.filter((role) => roleGrants(role, 'growth.write'))).toEqual([
+        'agency_owner',
+        'strategist',
+        'creative',
+        'performance',
+        'client_admin',
+      ]);
+    });
+  });
+
+  it.each(ROUTES)('$name: anonymous callers get 401 and reach nothing', async (route) => {
+    const response = await send(route, false);
+    expect(response.statusCode).toBe(401);
+    expect(api.growthPort.calls).toHaveLength(0);
+  });
+
+  it.each(ROUTES)(
+    '$name: a non-member gets 404 for the tenant and reaches nothing',
+    async (route) => {
+      const response = await send({ ...route, url: route.url.replaceAll(TENANT_A, TENANT_B) });
+      expect(response.statusCode).toBe(404);
+      expect(api.growthPort.calls).toHaveLength(0);
+    },
+  );
+
+  it('lists the board with filters and returns signals as the API shows them', async () => {
+    const response = await send({
+      method: 'GET',
+      url: `${BASE}/trends?status=new&state=rising&limit=5`,
+    });
+    expect(response.json()).toEqual({ items: [trendSignalDto()] });
+    expect(api.growthPort.calls[0]?.args).toEqual([
+      SCOPE,
+      BRAND_ID,
+      { status: 'new', state: 'rising', limit: 5 },
+    ]);
+    expect((await send({ method: 'GET', url: `${BASE}/trends?state=hot` })).statusCode).toBe(400);
+  });
+
+  it('answers 201 for a new signal and 200 for a new sighting of a known one', async () => {
+    expect(
+      (await send({ method: 'POST', url: `${BASE}/trends`, payload: SIGNAL })).statusCode,
+    ).toBe(201);
+    api.growthPort.created = false;
+    const again = await send({ method: 'POST', url: `${BASE}/trends`, payload: SIGNAL });
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({ created: false, signal: { id: SIGNAL_1 } });
+    expect(api.growthPort.calls[0]?.args[2]).toEqual(SIGNAL);
+  });
+
+  it.each([
+    [
+      'a Search Console source (collected by the server)',
+      { ...SIGNAL, sourceType: 'search_console_rising' },
+    ],
+    ['an http source', { ...SIGNAL, sourceUrl: 'http://example.com' }],
+    ['a date that is not a date', { ...SIGNAL, observedOn: 'yesterday' }],
+    ['an unknown field', { ...SIGNAL, authorEmail: 'a@b.co' }],
+    ['a growth below -100%', { ...SIGNAL, growthPct: -101 }],
+  ])('refuses a signal with %s before the module is called', async (_name, payload) => {
+    const response = await send({ method: 'POST', url: `${BASE}/trends`, payload });
+    expect(response.statusCode).toBe(400);
+    expect(api.growthPort.calls).toHaveLength(0);
+  });
+
+  it('validates the scorecard span and passes the default', async () => {
+    await send({ method: 'GET', url: `${BASE}/scorecard` });
+    await send({ method: 'GET', url: `${BASE}/scorecard?weeks=26` });
+    expect(api.growthPort.calls.map((call) => call.args[2])).toEqual([12, 26]);
+    expect((await send({ method: 'GET', url: `${BASE}/scorecard?weeks=3` })).statusCode).toBe(400);
+    expect((await send({ method: 'GET', url: `${BASE}/scorecard?weeks=27` })).statusCode).toBe(400);
+  });
+
+  it('proposes lessons (brand identity reaches the module, which refuses it) and decides them', async () => {
+    const proposed = await send({ method: 'POST', url: `${BASE}/lessons`, payload: LESSON });
+    expect(proposed.json()).toEqual(lessonDto());
+    await send({
+      method: 'POST',
+      url: `${BASE}/lessons`,
+      payload: { ...LESSON, area: 'brand_identity' },
+    });
+    expect(api.growthPort.calls[1]?.args[2]).toMatchObject({ area: 'brand_identity' });
+    await send({ method: 'POST', url: `${BASE}/lessons/${LESSON_1}/approve`, payload: {} });
+    await send({
+      method: 'POST',
+      url: `${BASE}/lessons/${LESSON_1}/reject`,
+      payload: { note: 'ไม่' },
+    });
+    expect(api.growthPort.calls.slice(2).map((call) => call.args.slice(2))).toEqual([
+      [LESSON_1, 'approve', undefined],
+      [LESSON_1, 'reject', 'ไม่'],
+    ]);
+    for (const payload of [
+      { ...LESSON, area: 'voice' },
+      { ...LESSON, scope: { format: 'tweet' } },
+      { ...LESSON, evidence: { reviewerComments: -1 } },
+      { ...LESSON, evidenceTo: 'later' },
+    ]) {
+      expect((await send({ method: 'POST', url: `${BASE}/lessons`, payload })).statusCode).toBe(
+        400,
+      );
+    }
+    expect(api.growthPort.calls).toHaveLength(4);
+  });
+
+  it('changes settings with https landing pages only', async () => {
+    const response = await send({
+      method: 'PUT',
+      url: `${BASE}/settings`,
+      payload: {
+        landingPages: { default: 'https://brand.example/', line_add: null },
+        staleAfterWeeks: 10,
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(api.growthPort.calls[0]?.args[2]).toEqual({
+      landingPages: { default: 'https://brand.example/', line_add: null },
+      staleAfterWeeks: 10,
+    });
+    for (const payload of [
+      { landingPages: { default: 'http://brand.example/' } },
+      { landingPages: { elsewhere: 'https://x.co/' } },
+      { halfLifeWeeks: 0 },
+      { staleAfterWeeks: 1 },
+    ]) {
+      expect((await send({ method: 'PUT', url: `${BASE}/settings`, payload })).statusCode).toBe(
+        400,
+      );
+    }
+  });
+
+  it.each([
+    ['NOT_FOUND', 404],
+    ['CONFLICT', 409],
+    ['VALIDATION_FAILED', 400],
+  ] as const)('turns a module %s into %d without leaking the message', async (code, status) => {
+    api.growthPort.next = err(new AppError(code, 'secret internal detail'));
+    const response = await send({ method: 'POST', url: `${BASE}/lessons`, payload: LESSON });
+    expect(response.statusCode).toBe(status);
+    expect(response.json()).toMatchObject({ code });
+    expect(response.body).not.toContain('secret internal detail');
+  });
+});

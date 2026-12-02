@@ -90,6 +90,12 @@ describe('validateContentFields', () => {
         mediaNotes: null,
         mediaLinks: ['https://drive.example.com/a'],
         plannedAt: LATER,
+        goal: null,
+        hook: null,
+        hookType: null,
+        trendSignalIds: [],
+        variantGroup: null,
+        variantLabel: null,
       },
     });
   });
@@ -434,5 +440,97 @@ describe('transition', () => {
 
   it('allows editing exactly where no review is pending or given', () => {
     expect(CONTENT_STATUSES.filter(isEditable)).toEqual(['idea', 'draft', 'changes_requested']);
+  });
+});
+
+describe('the creator brief (ADR 0040)', () => {
+  const TREND = '01938f3e-0000-7000-8000-0000000000f1';
+  const briefOf = (item: ContentItem) => ({
+    goal: item.goal,
+    hook: item.hook,
+    hookType: item.hookType,
+    trendSignalIds: item.trendSignalIds,
+    variantGroup: item.variantGroup,
+    variantLabel: item.variantLabel,
+  });
+  const EMPTY = {
+    goal: null,
+    hook: null,
+    hookType: null,
+    trendSignalIds: [],
+    variantGroup: null,
+    variantLabel: null,
+  };
+
+  it('is empty by default and normalises what it is given', () => {
+    expect(briefOf(newItem())).toEqual(EMPTY);
+    const item = newItem('draft', {
+      goal: 'line_add',
+      hook: '  นอนดึก\n ทุกคืน?  ',
+      hookType: 'question',
+      trendSignalIds: [TREND.toUpperCase(), ` ${TREND} `],
+      variantGroup: ' Dec-Sleep ',
+      variantLabel: 'B',
+    });
+    expect(briefOf(item)).toEqual({
+      goal: 'line_add',
+      hook: 'นอนดึก ทุกคืน?',
+      hookType: 'question',
+      trendSignalIds: [TREND],
+      variantGroup: 'dec-sleep',
+      variantLabel: 'b',
+    });
+  });
+
+  it('keeps fields an edit leaves out, clears them with null and drops the label with the group', () => {
+    const item = newItem('draft', {
+      goal: 'b2b_quote',
+      hook: 'HR ต้องรู้',
+      hookType: 'how_to',
+      variantGroup: 'g1',
+      variantLabel: 'a',
+    });
+    const kept = editContentItem(item, { title: 'ใหม่' }, LATER);
+    expect(kept.ok && briefOf(kept.value)).toMatchObject({ goal: 'b2b_quote', variantLabel: 'a' });
+    const cleared = editContentItem(
+      item,
+      { goal: null, hook: null, hookType: null, variantGroup: null },
+      LATER,
+    );
+    expect(cleared.ok && briefOf(cleared.value)).toEqual(EMPTY);
+    const blankHook = editContentItem(item, { hook: '   ' }, LATER);
+    expect(blankHook.ok && blankHook.value.hook).toBeNull();
+  });
+
+  it.each([
+    [{ goal: 'fame' }, 'goal'],
+    [{ hookType: 'pun' }, 'hookType'],
+    [{ hook: 'ก'.repeat(301) }, 'hook'],
+    [{ trendSignalIds: ['not-a-uuid'] }, 'trendSignalIds'],
+    [
+      {
+        trendSignalIds: Array.from(
+          { length: 6 },
+          (_, i) => `01938f3e-0000-7000-8000-00000000000${String(i)}`,
+        ),
+      },
+      'trendSignalIds',
+    ],
+    [{ variantGroup: '-starts-with-dash' }, 'variantGroup'],
+    [{ variantGroup: 'x'.repeat(61) }, 'variantGroup'],
+    [{ variantLabel: 'a' }, 'variantLabel'],
+    [{ variantGroup: 'g1', variantLabel: 'a-b' }, 'variantLabel'],
+  ] as const)('refuses %o (%s)', (overrides, field) => {
+    const result = validateContentFields(input(overrides));
+    expect(result).toMatchObject({ ok: false, error: { details: { field } } });
+  });
+
+  it('accepts at most five distinct trend signals and a hook of exactly 300 characters', () => {
+    const five = Array.from(
+      { length: 5 },
+      (_, i) => `01938f3e-0000-7000-8000-00000000000${String(i)}`,
+    );
+    const result = validateContentFields(input({ trendSignalIds: five, hook: 'ก'.repeat(300) }));
+    expect(result.ok && result.value.trendSignalIds).toHaveLength(5);
   });
 });

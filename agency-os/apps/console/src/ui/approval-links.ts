@@ -13,6 +13,8 @@ const asId = (value: unknown): string | undefined =>
  *   findings marked, under `content.approve`;
  * - gap documents (ADR 0038): the draft's page, with the questions it answers, under
  *   `feedback.approve`;
+ * - playbook lessons (ADR 0040): the brand's growth tab, which shows the lesson with its
+ *   evidence, under `content.approve`;
  * - budget proposals (ADR 0042): the proposal's page, with the performance numbers it cites,
  *   under `media.approve`.
  * Undefined for every other kind. The payload is data from the API; only well-formed ids make
@@ -37,6 +39,10 @@ export function moduleDecisionHref(tenantId: string, approval: Approval): string
   if (approval.kind === 'feedback.gap_document') {
     const documentId = asId(approval.subject.id);
     return documentId === undefined ? undefined : `${brand}/feedback/documents/${documentId}`;
+  }
+  if (approval.kind === 'growth.lesson') {
+    const lessonId = asId(approval.subject.id);
+    return lessonId === undefined ? undefined : `${brand}/growth#lesson-${lessonId}`;
   }
   if (approval.kind === 'media.budget_proposal') {
     const proposalId = asId(approval.subject.id);

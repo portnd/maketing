@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { portalBrandPath } from '../../../../../server/portal/access';
 import { load, requireApi } from '../../../../../server/request';
 
-/** One brand: its name and its sections (Brand Brain, data, SEO, readiness, B2B pipeline). */
+/** One brand: its name and its sections (Brand Brain, content, growth, data, SEO, readiness, B2B pipeline). */
 export default async function BrandLayout({
   children,
   params,
@@ -21,6 +21,7 @@ export default async function BrandLayout({
     { href: `${base}/profiles`, label: 'โปรไฟล์แบรนด์' },
     { href: `${base}/content`, label: 'คอนเทนต์' },
     { href: `${base}/feedback`, label: 'ช่องว่างความรู้' },
+    { href: `${base}/growth`, label: 'เติบโต' },
     { href: `${base}/media`, label: 'โฆษณา' },
     { href: `${base}/data`, label: 'ข้อมูลการตลาด' },
     { href: `${base}/seo`, label: 'โอกาส SEO' },

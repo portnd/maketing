@@ -126,6 +126,7 @@ describe('MCP server over HTTP', () => {
       'get_content_results',
       'get_data_readiness',
       'get_forecast',
+      'get_growth_scorecard',
       'get_icp',
       'get_marketing_daily',
       'get_media_guardrails',
@@ -144,10 +145,15 @@ describe('MCP server over HTTP', () => {
       'list_data_connections',
       'list_deals',
       'list_knowledge_gaps',
+      'list_playbook',
+      'list_trends',
       'list_workspaces',
       'move_deal_stage',
+      'propose_lesson',
+      'propose_lesson_retirement',
       'read_brand_document',
       'record_content_metrics',
+      'record_trend_signal',
       'record_unanswered_question',
       'save_brand_profile_draft',
       'search_brand_documents',
@@ -189,6 +195,9 @@ describe('MCP server over HTTP', () => {
       'assign_gap_topic',
       'draft_gap_document',
       'submit_gap_document',
+      'record_trend_signal',
+      'propose_lesson',
+      'propose_lesson_retirement',
       'draft_budget_proposal',
       'submit_budget_proposal',
     ];
@@ -211,6 +220,10 @@ describe('MCP server over HTTP', () => {
       'get_content_item',
       'get_content_calendar',
       'list_knowledge_gaps',
+      'list_trends',
+      'record_trend_signal',
+      'get_growth_scorecard',
+      'list_playbook',
       'get_media_performance',
     ]) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain(
@@ -695,6 +708,9 @@ describe('MCP server over HTTP', () => {
       id: ITEM,
       status: 'draft',
       title: 'Sound bath วันอาทิตย์',
+      trendSignalIds: [],
+      campaign: CONTENT_ITEM.campaign,
+      trackingLink: CONTENT_ITEM.trackingLink,
       guardrails: expectedCheck,
     });
 
@@ -1068,6 +1084,7 @@ describe('MCP server over HTTP', () => {
     const client = await connect(await issuer.token());
     const { prompts } = await client.listPrompts();
     expect(prompts.map((prompt) => prompt.name).sort()).toEqual([
+      'content_creator',
       'content_plan_week',
       'draft_brand_profile',
       'draft_missing_document',
@@ -1076,7 +1093,9 @@ describe('MCP server over HTTP', () => {
       'onboard_brand',
       'propose_budget_changes',
       'research_account',
+      'review_growth',
       'review_knowledge_gaps',
+      'trend_research',
       'weekly_report',
       'write_post',
     ]);

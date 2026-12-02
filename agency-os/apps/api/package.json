@@ -35,6 +35,7 @@
     "@agency-os/content": "workspace:*",
     "@agency-os/db": "workspace:*",
     "@agency-os/feedback": "workspace:*",
+    "@agency-os/growth": "workspace:*",
     "@agency-os/kernel": "workspace:*",
     "@agency-os/media": "workspace:*",
     "@agency-os/observability": "workspace:*",

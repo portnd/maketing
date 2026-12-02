@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import type { FormState } from '../server/actions/form-state';
 import * as content from '../server/actions/content-handlers';
 import * as feedback from '../server/actions/feedback-handlers';
+import * as growth from '../server/actions/growth-handlers';
 import * as handlers from '../server/actions/handlers';
 import * as media from '../server/actions/media-handlers';
 import * as pipeline from '../server/actions/pipeline-handlers';
@@ -407,6 +408,54 @@ export async function reviewGapDocumentAction(
   return finish(
     await feedback.reviewGapDocument(await requireApi('/'), tenantId, brandId, documentId, form),
   );
+}
+
+// Growth Content Loop (ADR 0040).
+
+export async function setTrendStatusAction(
+  tenantId: string,
+  brandId: string,
+  signalId: string,
+  status: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await growth.setTrendStatus(await requireApi('/'), tenantId, brandId, signalId, status),
+  );
+}
+
+export async function decideLessonAction(
+  tenantId: string,
+  brandId: string,
+  lessonId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await growth.decideLesson(await requireApi('/'), tenantId, brandId, lessonId, form),
+  );
+}
+
+export async function proposeLessonRetirementAction(
+  tenantId: string,
+  brandId: string,
+  lessonId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await growth.proposeLessonRetirement(await requireApi('/'), tenantId, brandId, lessonId),
+  );
+}
+
+export async function saveGrowthSettingsAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await growth.saveGrowthSettings(await requireApi('/'), tenantId, brandId, form));
 }
 
 // Media Engine L1 (ADR 0042): records only; nothing here changes anything in Ads Manager.

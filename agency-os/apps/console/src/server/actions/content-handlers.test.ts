@@ -68,6 +68,7 @@ describe('createContentItem', () => {
       body: 'ผ่อนคลาย',
       hashtags: ['soundbath'],
       mediaLinks: [],
+      trendSignalIds: [],
     });
     expect(outcome).toEqual({
       state: { status: 'success', message: 'บันทึกฉบับร่างแล้ว' },
@@ -109,6 +110,57 @@ describe('createContentItem', () => {
     const invalid = await createContentItem(api, T, B, form({ ...FIELDS, title: '' }));
     expect(invalid.state).toMatchObject({ fieldErrors: { title: 'กรุณากรอกหัวข้อ' } });
     expect(api.createContent).not.toHaveBeenCalled();
+  });
+});
+
+describe('the creator brief (ADR 0040)', () => {
+  const TREND = '01938f3e-0000-7000-8000-0000000000f1';
+  const BRIEF = {
+    goal: 'booking_request',
+    hook: 'ปีนี้เหนื่อยไหม?',
+    hookType: 'question',
+    trendSignalIds: TREND,
+    variantGroup: 'NY-Hook',
+    variantLabel: 'A',
+  };
+
+  it('sends the brief on create and leaves blank boxes out', async () => {
+    const api = stubApi();
+    await createContentItem(api, T, B, form({ ...FIELDS, ...BRIEF }));
+    expect(api.createContent).toHaveBeenCalledWith(
+      T,
+      B,
+      expect.objectContaining({
+        goal: 'booking_request',
+        hook: 'ปีนี้เหนื่อยไหม?',
+        hookType: 'question',
+        trendSignalIds: [TREND],
+        variantGroup: 'ny-hook',
+        variantLabel: 'a',
+      }),
+    );
+    await createContentItem(api, T, B, form({ ...FIELDS, goal: '', hook: '' }));
+    const last = vi.mocked(api.createContent).mock.lastCall?.[2];
+    expect(last).not.toHaveProperty('goal');
+    expect(last).not.toHaveProperty('hook');
+  });
+
+  it('clears emptied brief boxes on update', async () => {
+    const api = stubApi();
+    await updateContentItem(api, T, B, I, form({ ...FIELDS, goal: '', variantGroup: '' }));
+    expect(api.updateContent).toHaveBeenCalledWith(
+      T,
+      B,
+      I,
+      expect.objectContaining({
+        goal: null,
+        hook: null,
+        hookType: null,
+        variantGroup: null,
+        variantLabel: null,
+        trendSignalIds: [],
+      }),
+    );
   });
 });
 
