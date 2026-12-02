@@ -491,7 +491,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - API 17 route, Console แท็บ "คอนเทนต์" (บอร์ดตามสถานะ, ปฏิทินสัปดาห์/เดือน, หน้าแก้ไขพร้อมไฮไลต์คำต้องห้าม, ตรวจ/อนุมัติ, ตั้งเวลา, บันทึกการเผยแพร่และผลลัพธ์) และ MCP 8 เครื่องมือ + prompt `content_plan_week`, `write_post` (อนุมัติและบันทึกการเผยแพร่ทำใน Console เท่านั้น)
   - ยังไม่ทำ: โพสต์อัตโนมัติ (รอสิทธิ์เพจ/บัญชี), ตัดต่อ footage, ดึงผลลัพธ์อัตโนมัติจากแพลตฟอร์ม และการบังคับให้ผู้อนุมัติเป็นคนละคนกับผู้ส่ง
 
-#### 8.5.1 Growth Content Loop: เทรนด์ → คอนเทนต์ที่วัด lead ได้ → บทเรียนที่ตรวจด้วยข้อมูล (ADR 0040, สร้างแล้ว 2026-12-02)
+#### 8.5.1 Growth Content Loop: เทรนด์ → คอนเทนต์ที่วัด lead ได้ → บทเรียนที่ตรวจด้วยข้อมูล (ADR 0040, สร้างแล้ว 2026-12-03)
 - **เป้าหมาย:** ให้ Claude เป็น content creator ที่ดึง lead ตาม D14 (`line_add`, `booking_request`, `b2b_quote`) จากเทรนด์ที่กำลังขึ้นและผลงานจริงของแบรนด์ โดยนโยบายการเรียนรู้และความสดของความรู้ยึด ADR 0041 (ข้อ 8.5.2)
 - **โครงสร้าง:** `modules/growth` + schema `growth` (migration 0025): `settings`, `trend_signals`, `trend_observations`, `trend_state_changes` (append-only), `lessons`; และเพิ่มใน `content.items` ฟิลด์ brief (`goal`, `hook`, `hook_type`, `trend_signal_ids` ≤ 5, `variant_group`/`variant_label`) กับตาราง `content.item_reviews` (รอบการตรวจ) ทุกตาราง FORCE RLS ไม่มีสิทธิ์ DELETE
 - **Trend radar:**
@@ -511,7 +511,12 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - Scorecard: อัตราผ่านรอบแรก, รอบแก้ต่อชิ้น, เวลาจนอนุมัติ, lead ต่อชิ้น/รูปแบบ/ช่องทาง/hook, ผู้ชนะ A/B ในช่วงเวลาเดียวกัน (≥ 100 sessions ต่อ variant, ≥ 10 lead, z ≥ 1.96) และแนวโน้มรายสัปดาห์
 - **API, สิทธิ์ และหน้าจอ:** สิทธิ์ใหม่ `growth.read` (ทุก role ที่อ่านคอนเทนต์ได้) และ `growth.write` (ผู้เขียนคอนเทนต์ + performance); API 11 route ใต้ `/v1/tenants/:t/brands/:b/growth/...`; problem document ส่ง `details.reason` สำหรับ error ฝั่ง client เพื่อให้ chat อธิบายเหตุผลได้; Console แท็บ "เติบโต" (บอร์ดเทรนด์, scorecard, อนุมัติ playbook, ตั้งค่า) และลิงก์ติดตามในหน้าชิ้นงาน
 - **MCP:** เครื่องมือ `list_trends`, `record_trend_signal`, `get_growth_scorecard` (รายการ "ได้ผลตอนนี้" และ "หยุดได้ผลแล้ว" พร้อมวันที่), `list_playbook` (แยกบทเรียนที่ใช้ได้กับที่ stale), `propose_lesson`, `propose_lesson_retirement`; เครื่องมือคอนเทนต์รับ/คืน brief และลิงก์ติดตาม; prompt ใหม่ `trend_research` (กติกา D13), `content_creator`, `review_growth` และปรับ `content_plan_week`, `write_post` ให้เริ่มจากบทบาท content creator ที่ต้องเพิ่ม lead
-- **ยังไม่ทำ (ระยะ B):** YouTube Data API key และ quota (C12), Meta Ad Library (API ในไทยครอบคลุมเฉพาะโฆษณาการเมือง **TO VERIFY**), TikTok (ไม่มี research API สำหรับเอเจนซี่ ใช้หน้าสาธารณะของ Creative Center); ระดับ 1 ของข้อ 8.5.2 (retrieval โพสต์ที่ชนะ + bandit) ต่อยอดจาก attribution และ decay ของโมดูลนี้
+- **ยังไม่ทำ (ระยะ B):**
+  - ตัวเก็บ YouTube ข้าง Search Console เมื่อได้ YouTube Data API key และ quota (C12)
+  - Meta Ad Library (API ในไทยครอบคลุมเฉพาะโฆษณาการเมือง **TO VERIFY**) ระหว่างนี้ chat อ่านหน้าสาธารณะทีละหน้า
+  - TikTok (ไม่มี research API สำหรับเอเจนซี่ ใช้หน้าสาธารณะของ Creative Center)
+  - ระดับ 1 ของข้อ 8.5.2 ที่เหลือ: retrieval โพสต์ที่ชนะเข้า prompt และ bandit เลือกรูปแบบ/hook (ต่อยอดจาก attribution และ decay ของโมดูลนี้)
+  - ระดับ 2 (โมเดลทำนาย lead ที่มี data gate) และ golden set จากชิ้นงานจริงสำหรับเทียบ prompt
 
 #### 8.5.2 Content creator ที่เก่งขึ้นเรื่อยๆ (ADR 0041, ตกลงกับ Founder 2026-12-02)
 - **เป้าหมาย:** ให้ Claude ที่ทำงานผ่าน Agency OS เป็น content creator ของแบรนด์ที่ดึง lead (เพิ่มเพื่อน LINE, ขอจอง, ขอใบเสนอราคา ตาม D14) ได้มากขึ้นทุกสัปดาห์ จากผลงานจริง ไม่เดา
@@ -535,7 +540,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - Claude ได้รายการ "ได้ผลตอนนี้" แยกจาก "เคยได้ผลแต่หมดแล้ว" พร้อมวันที่
 - **กติกา:** คนอนุมัติก่อนเผยแพร่เสมอ, ห้ามเปลี่ยนตัวตนแบรนด์อัตโนมัติ, ยึด lead และยอดจองมากกว่ายอดไลก์, ข้อความจากภายนอกเป็นข้อมูลไม่ใช่คำสั่ง
 - **เงื่อนไขที่ต้องมี:** ทุกโพสต์ต้องใช้ลิงก์ติดตาม (UTM) และบันทึกเผยแพร่ในระบบ ไม่อย่างนั้นระบบเรียนจากโพสต์นั้นไม่ได้
-- **ลำดับงาน:** Growth Content Loop (ข้อ 8.5.1) → ระดับ 1 (retrieval + bandit) → ADR ของ ML service → ระดับ 2 เมื่อข้อมูลถึงเกณฑ์
+- **ลำดับงาน:** Growth Content Loop (ข้อ 8.5.1, สร้างแล้ว รอ merge) → ระดับ 1 (retrieval + bandit) → ADR ของ ML service → ระดับ 2 เมื่อข้อมูลถึงเกณฑ์
 - **KPI:** lead ต่อโพสต์ (ต้องขึ้นทุกเดือน), อัตราผ่านรอบแรก, จำนวนรอบแก้ต่อชิ้น และสัดส่วนบทเรียนที่ยังใช้ได้
 
 ### 8.6 Local Search Engine (SEO / GEO)
@@ -1213,7 +1218,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - Trend radar: สัญญาณพร้อมแหล่งอ้างอิง, คำค้น Search Console ที่กำลังขึ้นรายวัน (Temporal, idempotent), momentum และสถานะ ขึ้น → พีค → ขาลง → หมดกระแส พร้อมประวัติ
   - ลิงก์ UTM ต่อชิ้น (https, ไม่ redirect, `ct-<12 hex>`) และ lead อัตโนมัติจาก GA4 + Meta แยกจากตัวเลขที่คนกรอก
   - Playbook: บทเรียนที่เซิร์ฟเวอร์ตรวจกับข้อมูลและคนอนุมัติผ่าน `growth.lesson`, ตรวจซ้ำรายสัปดาห์ → `stale` + คำขอปลด, half-life 6 สัปดาห์, fatigue, scorecard และ A/B ในช่วงเวลาเดียวกัน
-  - สิทธิ์ `growth.read`/`growth.write`; API 11 route; problem document มี `details.reason` สำหรับ error ฝั่ง client; Console แท็บ "เติบโต"; MCP 6 เครื่องมือ + prompt `trend_research`, `content_creator`, `review_growth` และปรับ `content_plan_week`, `write_post`
+  - สิทธิ์ `growth.read`/`growth.write`; API 11 route; problem document มี `details.reason` สำหรับ error ฝั่ง client; Console แท็บ "เติบโต"; MCP 6 เครื่องมือ (คำอธิบายอ้างเกณฑ์จากค่าคงที่ของเซิร์ฟเวอร์) + prompt `trend_research`, `content_creator`, `review_growth` และปรับ `content_plan_week`, `write_post`
 - **2026-12-02** — v1.31 Tenant isolation suite ครอบคลุม schema `analytics` และ `vault` แล้ว และปิดช่องโหว่ที่เทสต์เจอ:
   - เทสต์ใหม่: agency_app อ่าน/เพิ่ม/แก้/ลบแถวของ tenant อื่นไม่ได้ (รวม WITH CHECK) ทุกตาราง analytics + vault; ตารางสิทธิ์ของ `agency_agent_reader`, relay (scheduler + reminder scan) และ agency_app ถูกล็อกจาก catalog; มีแค่ agency_app ที่เข้าถึง `vault.credentials` ได้ (ADR 0028 §4); guard ใน catalog ว่าทุกตารางที่มี `tenant_id` ในทุก schema ต้อง ENABLE + FORCE RLS และทุก view ต้องเป็น `security_invoker`
   - ช่องโหว่: SQL ที่ agent เขียนเรียก `set_config('app.tenant_id', …)` ใน SELECT เดียวแล้วอ่านข้อมูล tenant อื่นได้ แก้ด้วย migration 0024 (sealed agent scope ผูกกับ transaction id, `analytics.enter_agent_scope`) และ `runAgentQuery` เรียกก่อน READ ONLY; ADR 0028 §5 เพิ่ม amendment

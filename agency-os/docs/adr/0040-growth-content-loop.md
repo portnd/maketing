@@ -286,12 +286,21 @@ those posts follow. A separate permission would split one responsibility in two.
 - Small brands will see "insufficient" for weeks. This is intended (ADR 0041 §2), but it may
   frustrate.
 - The trend radar collects only the brand's own Search Console data. Every other source depends
-  on the chat reading public pages (D13). Open items for phase B:
-  - the YouTube Data API key and quota (C12);
-  - Meta Ad Library (its API covers only political ads in Thailand; **TO VERIFY**);
-  - TikTok (no research API for agencies; Creative Center public pages only).
-- Level 1 retrieval of winning examples and the bandit (ADR 0041 §2) are not built yet. They
-  build on this module's attribution and decay.
+  on the chat reading public pages (D13) until phase B.
+
+### Phase B (not built yet)
+
+- A YouTube collector next to the Search Console one, once the YouTube Data API key and quota
+  arrive (C12).
+- Meta Ad Library: its API covers only political ads in Thailand (**TO VERIFY**); until then the
+  chat reads its public pages one at a time.
+- TikTok: no research API for agencies; Creative Center public pages only.
+- Level 1 of ADR 0041 §2: retrieval of the brand's winning examples into the writing prompts, and
+  the bandit that picks formats and hooks. Both build on this module's attribution and decay.
+- Level 2 of ADR 0041 §3: the gated lead model, once a brand has enough tracked items (see the
+  revisit triggers).
+- The golden set from real items (ADR 0041 §4), to compare prompt changes before they replace the
+  current prompts.
 
 ## How it is enforced
 
