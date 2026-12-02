@@ -1,10 +1,43 @@
 import { exportJWK, generateKeyPair, SignJWT, createLocalJWKSet, type JWTVerifyGetKey } from 'jose';
+import type { BrandProfile } from '@agency-os/brand-brain/contract';
 import type { AgencyApi } from '../src/api.js';
 
 export const ISSUER = 'https://login.example.test/realms/agency-os';
 export const AUDIENCE = 'agency-os-api';
 export const TENANT = '01938f3e-0000-7000-8000-000000000001';
 export const BRAND = '01938f3e-0000-7000-8000-000000000003';
+export const DOCUMENT = '01938f3e-0000-7000-8000-0000000000d1';
+
+/** A valid BrandProfile (the schema the API enforces). */
+export const PROFILE: BrandProfile = {
+  identity: { name: 'บ้านเสียงบำบัด', positioning: 'Sound healing sessions at home in Bangkok.' },
+  voice: {
+    traits: ['อบอุ่น'],
+    formality: 'friendly',
+    preferredTerms: ['sound bath'],
+    avoidTerms: [],
+    languages: ['th'],
+  },
+  offers: [
+    {
+      name: 'Home session',
+      audience: 'b2c',
+      description: 'A 60-minute session at home.',
+      price: { amountMinor: 250000, currency: 'THB', unit: 'session' },
+    },
+  ],
+  audiences: [],
+  serviceAreas: ['Bangkok'],
+  guardrails: { prohibitedClaims: ['cures illness'], requiredDisclaimers: [] },
+};
+
+const VERSION = {
+  version: 2,
+  status: 'approved',
+  createdBy: { type: 'user', id: 'user-1' },
+  approval: { by: '01938f3e-0000-7000-8000-0000000000a1', at: '2026-11-30T00:00:00.000Z' },
+  createdAt: '2026-11-29T00:00:00.000Z',
+};
 
 /** A signing key and its JWKS, like a Keycloak realm's. */
 export async function testIssuer(): Promise<{
@@ -90,6 +123,57 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
             potentialClicks: 26,
           },
         ],
+      }),
+    brandDocuments: (...args) =>
+      record('brandDocuments', args, [
+        {
+          id: DOCUMENT,
+          kind: 'service',
+          title: 'บริการ',
+          sourceUri: 'https://example.com/services',
+          charCount: 3000,
+          chunkCount: 3,
+          status: 'embedded',
+          createdAt: '2026-11-01T00:00:00.000Z',
+        },
+      ]),
+    documentText: (...args) =>
+      record('documentText', args, {
+        documentId: DOCUMENT,
+        kind: 'service',
+        title: 'บริการ',
+        totalChunks: 3,
+        chunks: [{ ordinal: 0, content: 'เซสชันที่บ้าน 2,500 บาท' }],
+        nextChunk: 1,
+      }),
+    searchBrand: (...args) =>
+      record('searchBrand', args, [
+        {
+          documentId: DOCUMENT,
+          documentTitle: 'บริการ',
+          documentKind: 'service',
+          content: 'เซสชันที่บ้าน',
+          score: 0.91,
+        },
+      ]),
+    brandProfiles: (...args) =>
+      record('brandProfiles', args, [
+        {
+          version: 3,
+          status: 'draft',
+          createdBy: { type: 'user', id: 'user-1' },
+          createdAt: '2026-12-01T00:00:00.000Z',
+        },
+        VERSION,
+      ]),
+    brandProfile: (...args) => record('brandProfile', args, { ...VERSION, profile: PROFILE }),
+    saveProfileDraft: (...args) =>
+      record('saveProfileDraft', args, {
+        version: 3,
+        status: 'draft',
+        createdBy: { type: 'user', id: 'user-1' },
+        createdAt: '2026-12-01T00:00:00.000Z',
+        profile: PROFILE,
       }),
   };
 }

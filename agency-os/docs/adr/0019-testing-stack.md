@@ -1,6 +1,6 @@
 # 0019. Testing stack: Vitest, Testcontainers, Playwright, fast-check, Stryker, k6 and an LLM eval harness
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md) (LLM evals run on demand in `llm-evals.yml`, not as a CI gate)
 - **Date:** 2026-12-01
 - **Deciders:** Founder, Claude
 - **Related:** ACTION_PLAN §2.2 A19; ENGINEERING_STANDARDS §6, §8.1, §10; ADR [0004](0004-aurora-postgresql-with-pgvector-and-rls.md), [0006](0006-temporal-cloud-for-durable-workflows.md), [0015](0015-claude-via-anthropic-api-with-model-routing-and-bedrock-fallback.md)

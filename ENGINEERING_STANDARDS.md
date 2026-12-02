@@ -123,7 +123,7 @@
 | E2E | Playwright | user journey สำคัญ เช่น จองผ่าน LINE, อนุมัติงาน และดูรายงาน |
 | Performance | k6 | endpoint และ workflow สำคัญก่อนปล่อย engine ใหม่ |
 | Mutation | Stryker | package ของ domain หลัก (รันทุกคืน) |
-| LLM eval | eval harness + golden dataset | ทุก agent มี ≥ 50 เคสพร้อม threshold ใน CI ถ้าคะแนนตกต่ำกว่าเกณฑ์จะ merge ไม่ได้ |
+| LLM eval | eval harness + golden dataset | ทุก agent มี ≥ 50 เคสพร้อม threshold ถ้าคะแนนตกต่ำกว่าเกณฑ์จะ merge ไม่ได้ (ข้อยกเว้นตาม ADR 0030: ระหว่างที่ไม่มี agent ฝั่ง server ทำงานใน production ให้รัน eval เองผ่าน `llm-evals.yml` ก่อนเปิด agent และหลังแก้ prompt, dataset หรือ runtime) |
 
 **เกณฑ์ขั้นต่ำ**
 - Coverage รวม ≥ 85% (lines และ branches) และห้ามลดลงจาก main
@@ -159,7 +159,7 @@
 - **Threat model** อัปเดตทุกครั้งที่เพิ่ม engine, connector หรือช่องทางรับข้อมูลใหม่
 
 ### 8.1 CI Gates (ทุก PR)
-`format` → `lint` → `typecheck` → `dependency-cruiser` → `unit` → `integration` → `coverage gate` → `squawk` → `gitleaks` → `Semgrep` + `CodeQL` → `osv-scanner` → `Checkov` → `build` → `Trivy` → `LLM evals` (เฉพาะ package ที่เปลี่ยน)
+`format` → `lint` → `typecheck` → `dependency-cruiser` → `unit` → `integration` → `coverage gate` → `squawk` → `gitleaks` → `Semgrep` + `CodeQL` → `osv-scanner` → `Checkov` → `build` → `Trivy` (`LLM evals` รันแยกตามสั่งผ่าน `llm-evals.yml` ตาม ADR 0030)
 
 ### 8.2 CD
 - Deploy ไป staging อัตโนมัติ → E2E + smoke → อนุมัติ → production แบบ rolling/blue-green พร้อม rollback อัตโนมัติเมื่อ health check หรือ SLO ไม่ผ่าน

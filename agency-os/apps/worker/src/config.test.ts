@@ -109,7 +109,6 @@ describe('workerConfigSchema', () => {
 
   it('requires TLS everywhere in production', () => {
     expect(issuePaths({ ...minimal, NODE_ENV: 'production' })).toEqual([
-      'ANTHROPIC_API_KEY',
       'DATABASE_TLS_CA',
       'TEMPORAL_TLS',
       'VOYAGE_API_KEY',
@@ -125,9 +124,20 @@ describe('workerConfigSchema', () => {
       TEMPORAL_TLS: 'true',
       TEMPORAL_API_KEY: 'key',
       VOYAGE_API_KEY: 'voyage-key',
-      ANTHROPIC_API_KEY: 'anthropic-key',
     });
     expect(result.ok).toBe(true);
+  });
+
+  it('runs in production without an Anthropic key: reasoning happens in agent chat (ADR 0030)', () => {
+    const result = loadConfig(workerConfigSchema, {
+      ...minimal,
+      NODE_ENV: 'production',
+      DATABASE_TLS_CA: 'ca',
+      TEMPORAL_ADDRESS: 'agency-os.abc12.tmprl.cloud:7233',
+      TEMPORAL_TLS: 'true',
+      VOYAGE_API_KEY: 'voyage-key',
+    });
+    expect(result.ok && result.value.ANTHROPIC_API_KEY).toBeUndefined();
   });
 
   it('reads the vault private keys, old and new, for opening Meta tokens', () => {

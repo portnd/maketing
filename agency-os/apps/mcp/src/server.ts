@@ -4,6 +4,7 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import type { AgencyApi } from './api.js';
 import { bearerChallenge, type VerifyResult } from './auth.js';
+import { registerPrompts } from './prompts.js';
 import { registerTools } from './tools.js';
 
 export interface McpServerDependencies {
@@ -84,6 +85,7 @@ export async function buildMcpServer(deps: McpServerDependencies): Promise<Fasti
 
     const server = new McpServer({ name: 'agency-os', version: deps.version });
     registerTools(server, deps.api, verified.caller.token);
+    registerPrompts(server);
     // No sessionIdGenerator: stateless mode. JSON responses: every tool answers in one reply.
     const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
     reply.hijack();

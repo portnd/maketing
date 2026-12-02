@@ -446,6 +446,9 @@ importers:
 
   apps/mcp:
     dependencies:
+      '@agency-os/brand-brain':
+        specifier: workspace:*
+        version: link:../../modules/brand-brain
       '@agency-os/config':
         specifier: workspace:*
         version: link:../../platform/config

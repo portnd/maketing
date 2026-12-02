@@ -135,7 +135,9 @@ Checkov, CodeQL, OpenAPI breaking-change detection on PRs (oasdiff) and nightly 
 Integration tests start their own PostgreSQL container — no local stack needed for `pnpm test`.
 
 `pnpm evals` runs the golden LLM evals against the real model and fails when a suite misses its
-threshold: the Brand Brain claims checker (60 cases), the answer agent (65 cases) and the profile
+threshold. They are not a CI gate (ADR 0030): run them, or the `llm-evals` workflow
+(`gh workflow run llm-evals.yml -f suites=all`), before turning a server-side agent on or after
+changing a prompt, a dataset or the agent runtime. The suites: the Brand Brain claims checker (60 cases), the answer agent (65 cases) and the profile
 extractor (50 cases), in parallel. It needs `ANTHROPIC_API_KEY` and costs about USD 2.50;
 `EVAL_MAX_USD` caps the claims and answer suites (default 2 each), `EVAL_PROFILE_MAX_USD` the
 profile suite (default 6).

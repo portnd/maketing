@@ -82,7 +82,7 @@ v1.1 ปรับจาก v1.0 เพื่อให้เป็น stack ร�
 | A12 | Storage | **ระยะที่ 1:** DigitalOcean Spaces (S3-compatible, private, signed URL); **ระยะถัดไป:** Amazon S3 + KMS | อยู่ใน security perimeter เดียวกับระบบทั้งหมด |
 | A13 | Identity | **Keycloak ติดตั้งเอง** (OIDC, MFA, passkey, SSO ให้ลูกค้าองค์กร, OAuth สำหรับ MCP) ตาม ADR 0026 แทน WorkOS | ข้อมูลผู้ใช้อยู่กับระบบของเรา ไม่มีค่าใช้จ่ายต่อผู้ใช้ และไม่ต้องเขียนส่วนเข้ารหัสเอง ระบบสิทธิ์ยังเป็นของ Agency OS |
 | A14 | Secrets | **ระยะที่ 1:** App Platform encrypted variables (ต้นทางเป็นไฟล์ SOPS + age) และ envelope encryption ใน PostgreSQL สำหรับ secret ที่ระบบเขียนเอง (ADR 0026); **ระยะถัดไป:** AWS Secrets Manager + KMS | Rotation อัตโนมัติ และ OAuth token ของลูกค้าถูกเข้ารหัสแยก |
-| A15 | LLM | **Claude ผ่าน Anthropic API** + model routing: **Opus 5.5** (กลยุทธ์และงานซับซ้อน), **Sonnet 5.5** (agent ทั่วไป), **Haiku 5.5** (งานปริมาณมาก) และ **Amazon Bedrock** เป็นช่องทางสำรอง | คุณภาพภาษาไทยดี คุมต้นทุนตามงาน และมีช่องทางสำรองเมื่อ API หลักมีปัญหา |
+| A15 | LLM | **งานคิดและร่างทำใน Claude chat ผ่าน MCP connector (ADR 0030)** ระบบเตรียมข้อมูล ตรวจสิทธิ์ และให้คนอนุมัติ ไม่ต้องใช้ API key; ทางสำรองสำหรับงานอัตโนมัติ: **Claude ผ่าน Anthropic API** + model routing: **Opus 5.5** (กลยุทธ์และงานซับซ้อน), **Sonnet 5.5** (agent ทั่วไป), **Haiku 5.5** (งานปริมาณมาก) และ **Amazon Bedrock** เป็นช่องทางสำรอง | คุณภาพภาษาไทยดี คุมต้นทุนตามงาน และมีช่องทางสำรองเมื่อ API หลักมีปัญหา |
 | A16 | Creative generation | Provider abstraction สำหรับภาพ วิดีโอ และเสียง เลือกผู้ให้บริการจาก bake-off | โมเดลเปลี่ยนเร็ว ต้องเปลี่ยนได้โดยไม่แก้ทั้งระบบ |
 | A17 | Frontend | **Next.js + React + TypeScript + Tailwind + shadcn/ui** รันเป็น container บน DigitalOcean App Platform (ระยะที่ 1) | มาตรฐานอุตสาหกรรม และอยู่ใน perimeter เดียวกับระบบ |
 | A18 | Observability | **OpenTelemetry** (ไม่ผูก vendor) → backend ตาม ADR (Datadog หรือ Grafana Cloud) + **Sentry** + **Langfuse** (self-host) | เปลี่ยน vendor ได้โดยไม่แก้โค้ด และเห็นทุก LLM call |
@@ -516,6 +516,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - ต้องระบุ tenant ทุกครั้ง และ RLS ยังกันข้อมูลข้ามลูกค้า
   - เป็นอีกช่องทางเข้าระบบ จึงต้องมี rate limit และบันทึก audit ทุกครั้งที่เรียกเครื่องมือ (actor + ช่องทาง `claude_chat`)
 - **เครื่องมือระยะที่ 1 (อ่านอย่างเดียว):** ค้นความรู้ของแบรนด์, ดู Brand Profile และเอกสาร, ถามตัวเลขจาก `analytics` ผ่านทางอ่านของ agent (ข้อ 8.10: view + role อ่านอย่างเดียว + timeout + จำกัดแถว), ตรวจคำกล่าวอ้างในแคปชัน และดูสถานะงานเบื้องหลัง
+- **ระยะที่ 2 เริ่มแล้ว (2026-12-02, ADR 0030):** chat เป็นตัวคิดหลักของระบบ เพิ่มเครื่องมือ Brand Brain (ดู/อ่าน/ค้นเอกสาร, ดู profile, บันทึก profile เป็นฉบับร่าง) และ prompt `draft_brand_profile` ร่างที่บันทึกต้องให้คนอนุมัติใน Console เสมอ การอ่านเอกสารทุกครั้งบันทึก audit
 - **เครื่องมือระยะที่ 2 (เขียน ต้องผ่านด่าน):**
   - ทุกคำสั่งที่มีผลข้างนอก (โฆษณา, งบ, โพสต์, ร่าง profile) จะสร้าง approval request หรืองานบน Temporal เท่านั้น แล้วคืนเลขงานกลับมา ไม่มีเครื่องมือไหนสั่งแพลตฟอร์มภายนอกตรง ๆ
   - คนอนุมัติในระบบ ไม่ใช่ยืนยันในแชต
@@ -860,7 +861,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 **ข้อสังเกต**
 - ชื่อลูกค้าใน testimonial ยังไม่ถูกตัดอัตโนมัติ (ภาษาไทยไม่มีขอบคำ แยก "คุณ+ชื่อ" จาก "คุณภาพ" ด้วยกฎไม่ได้) ใช้นโยบายเก็บแค่อักษรย่อ + คนตรวจ
 - ชุดทดสอบ profile สร้างจากแม่แบบ ผ่าน 100% ตั้งแต่รอบแรก น่าจะง่ายเกินจริง ควรเพิ่มเคสจากเอกสารลูกค้าจริง (ปิดชื่อ)
-- worker ต้องมี `ANTHROPIC_API_KEY` ใน production
+- ~~worker ต้องมี `ANTHROPIC_API_KEY` ใน production~~ ไม่ต้องแล้วตั้งแต่ ADR 0030 (ร่าง profile ใน Claude chat ผ่าน MCP)
 
 **แผน Sprint 7: Data Foundation (ข้อ 8.10) + งานที่ยกมา**
 0. **Ops Console v0 (ทำก่อน, ADR 0027) — สร้างแล้ว 2026-12-01 ขึ้นระบบที่ stage 0:** `apps/console` (Next.js) ที่ `app.agency.how.co.th` เป็น BFF เก็บ token ฝั่ง server, session ใน Valkey, login ผ่าน Keycloak client แบบ confidential + PKCE; หน้าจอสำหรับงานที่มีแล้ว: เลือก tenant, แบรนด์, เอกสาร Brand Brain (เพิ่ม/ลบ), ค้นหา, โปรไฟล์ (ดู/อนุมัติ/ให้ AI ร่าง) และคิวอนุมัติ; เทสต์ unit + component + Playwright E2E
@@ -869,7 +870,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 3. Credential store: Secrets Manager แยกตาม tenant, แยก token อ่าน/เขียน, rotation และ runbook เพิกถอน (local dev ใช้ fake)
 4. ✅ (2026-12-02) ทางอ่านของ agent: view + role อ่านอย่างเดียว + timeout + จำกัดแถว และ golden eval สำหรับคำถามข้ามแพลตฟอร์ม (ตัวเลขต้องตรงกับ SQL อ้างอิง) — Marketing Analyst (เขียน SQL → รันผ่านทางอ่านของ agent → ตอบจากผลเท่านั้น) และ golden eval 51 ข้อบนฐานข้อมูลจริง ผ่าน 100% (USD 0.40/รอบ) รันใน CI เมื่อ agent, view หรือ dataset เปลี่ยน
 5. ✅ (2026-12-02) Quick win SEO: รายงาน keyword หน้า 2 จาก Search Console — แท็บ "โอกาส SEO" ใน Console (ช่วง 28/56/90 วัน, ประมาณคลิกที่อาจได้เพิ่มถ้าขึ้นอันดับ 5, ดาวน์โหลด CSV) และ API `GET …/reports/seo-page-two`
-6. ✅ (2026-12-02, ADR 0029) MCP connector ระยะที่ 1 (ข้อ 8.11): `apps/mcp` + OAuth (ผ่าน Keycloak) + เครื่องมืออ่านอย่างเดียว + เทสต์สิทธิ์ + eval (ADR แยก) เริ่มได้เมื่อข้อ 2, 4 และ spike ของ Keycloak ในข้อ 9 ผ่าน — `apps/mcp` ที่ `mcp.agency.how.co.th/mcp`: เครื่องมืออ่านอย่างเดียว 5 ตัวผ่าน API ด้วย token ของผู้ใช้, OAuth 2.1 + PKCE ผ่าน Keycloak (client สาธารณะ `agency-os-mcp`, ปิด DCR แบบไม่ระบุตัวตน) และ API ใหม่ `reports/marketing-daily`
+6. ✅ (2026-12-02, ADR 0029) MCP connector ระยะที่ 1 (ข้อ 8.11): `apps/mcp` + OAuth (ผ่าน Keycloak) + เครื่องมืออ่านอย่างเดียว + เทสต์สิทธิ์ + eval (ADR แยก) เริ่มได้เมื่อข้อ 2, 4 และ spike ของ Keycloak ในข้อ 9 ผ่าน — `apps/mcp` ที่ `mcp.agency.how.co.th/mcp`: เครื่องมืออ่านอย่างเดียว 5 ตัวผ่าน API ด้วย token ของผู้ใช้, OAuth 2.1 + PKCE ผ่าน Keycloak (client สาธารณะ `agency-os-mcp`, ปิด DCR แบบไม่ระบุตัวตน) และ API ใหม่ `reports/marketing-daily` — ระยะที่ 2 (ADR 0030): chat เป็นตัวคิดหลัก, เครื่องมือ Brand Brain 6 ตัว (รวมบันทึกร่าง profile ที่คนอนุมัติใน Console), prompt `draft_brand_profile`, API ใหม่ `documents/{id}/text` (อ่านทีละช่วง + audit), worker ไม่ต้องใช้ `ANTHROPIC_API_KEY` และ LLM evals ย้ายไปรันตามสั่ง (`llm-evals.yml`) ไม่บล็อก merge/deploy
 7. Feedback Loop วงจรแรก (ข้อ 8.12): บันทึกคำถามที่ agent ตอบไม่ได้, จัดกลุ่มรายสัปดาห์ และร่างเอกสารที่ขาดให้คนอนุมัติ
 8. Onboarding ระยะที่ 1 (ข้อ 8.13): ทะเบียนข้อมูลที่ต้องใช้, Data Readiness checklist และนำเข้าเว็บไซต์ของแบรนด์เป็นเอกสาร Brand Brain ใช้ onboard ลูกค้า #1
 9. Platform ระยะที่ 1 (ADR 0026): Terraform root ของ DigitalOcean (VPC, Managed PostgreSQL + pgvector, caching, Spaces, App Platform), Cloudflare, ไฟล์ secret แบบ SOPS, backup รายวันข้าม region + restore drill และ spike ของ Keycloak (MCP OAuth, passkey, ขนาดเครื่อง) แล้วเชื่อม Keycloak กับ API
@@ -884,6 +885,11 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — v1.19 Founder ตัดสินให้ Claude chat (ผ่าน MCP connector) เป็นตัวคิดหลักของระบบ ระบบมีหน้าที่เตรียมข้อมูล (ADR 0030):
+  - ระบบไม่ต้องใช้ `ANTHROPIC_API_KEY`: worker เปิดได้โดยไม่มี key แม้ใน production โค้ด agent ฝั่ง server ยังอยู่เป็นทางสำรองสำหรับงานอัตโนมัติ
+  - LLM evals ออกจาก CI gate ไปเป็น workflow `llm-evals` ที่สั่งรันเอง ให้รันก่อนเปิด agent ฝั่ง server และหลังแก้ prompt, dataset หรือ runtime
+  - MCP ระยะที่ 2: เครื่องมือ Brand Brain 6 ตัว + prompt `draft_brand_profile` (ใช้กฎร่างชุดเดียวกับที่ผ่าน golden eval) + API อ่านข้อความเอกสารทีละช่วงพร้อม audit
+  - บัญชี Claude ที่เชื่อม connector ต้องเป็นแพ็กเกจหรือการตั้งค่าที่ไม่นำแชตไปเทรนโมเดล (R11)
 - **2026-12-02** — v1.18 Meta Ads connector (Sprint 7 ข้อ 2 ครบ 3 ตัว):
   - ตาราง `analytics.meta_ads_daily` + view `analytics_read.meta_ads_daily` (migration 0017)
   - ดึง insights ระดับแคมเปญรายวันผ่าน Graph API v23.0 และดึงซ้ำ 28 วันล่าสุดทุกครั้งตาม attribution window ของ Meta

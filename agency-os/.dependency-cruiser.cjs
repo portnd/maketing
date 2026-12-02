@@ -72,6 +72,8 @@ module.exports = {
           '^$1/$2/',
           // Public entry points: the package index and its `./testing` test-support subpath.
           '^(modules|platform)/[^/]+/src/(testing/)?index\\.ts$',
+          // Brand Brain's dependency-free contract subpath for AI clients (ADR 0030).
+          '^modules/brand-brain/src/contract\\.ts$',
           '^platform/testing/src/',
         ],
       },

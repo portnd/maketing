@@ -72,6 +72,13 @@ const ROUTES: readonly RouteCase[] = [
     status: 204,
   },
   {
+    name: 'read document text',
+    method: 'GET',
+    url: `${DOC_URL}/text`,
+    permission: 'brand.read',
+    status: 200,
+  },
+  {
     name: 'search',
     method: 'POST',
     url: `${BASE}/${BRAND_1}/search`,
@@ -371,6 +378,125 @@ describe('Brand Brain routes', () => {
     });
   });
 
+  describe('document text', () => {
+    const TEXT_URL = `${DOC_URL}/text`;
+
+    it('returns a page of chunks with nextChunk and defaults the window', async () => {
+      const response = await send({ method: 'GET', url: TEXT_URL });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        documentId: DOCUMENT_1,
+        kind: 'service_doc',
+        title: 'Private Session ที่บ้าน',
+        totalChunks: 3,
+        chunks: [
+          { ordinal: 0, content: 'session ส่วนตัว 90 นาที' },
+          { ordinal: 1, content: 'ราคา 3,500 บาท' },
+        ],
+        nextChunk: 2,
+      });
+      expect(api.brandBrainPort.calls.at(-1)).toEqual({
+        method: 'readDocumentText',
+        args: [
+          { tenantId: TENANT_A, userId: ALICE },
+          BRAND_1,
+          DOCUMENT_1,
+          { fromChunk: 0, maxChunks: 20 },
+        ],
+      });
+    });
+
+    it('passes the requested window on as numbers, including the bounds', async () => {
+      await send({ method: 'GET', url: `${TEXT_URL}?fromChunk=40&maxChunks=50` });
+      expect(api.brandBrainPort.calls.at(-1)?.args[3]).toEqual({ fromChunk: 40, maxChunks: 50 });
+      await send({ method: 'GET', url: `${TEXT_URL}?fromChunk=1000000&maxChunks=1` });
+      expect(api.brandBrainPort.calls.at(-1)?.args[3]).toEqual({
+        fromChunk: 1_000_000,
+        maxChunks: 1,
+      });
+    });
+
+    it('omits nextChunk and sourceUri when the module does', async () => {
+      const original = api.brandBrainPort.readDocumentText.bind(api.brandBrainPort);
+      api.brandBrainPort.readDocumentText = async (...args) => {
+        const result = await original(...args);
+        if (!result.ok) return result;
+        const { nextChunk: _next, ...last } = result.value;
+        return { ...result, value: { ...last, chunks: [] } };
+      };
+      try {
+        const response = await send({ method: 'GET', url: `${TEXT_URL}?fromChunk=99` });
+        expect(response.statusCode).toBe(200);
+        const body = response.json<Record<string, unknown>>();
+        expect(body).toMatchObject({ chunks: [], totalChunks: 3 });
+        expect(body).not.toHaveProperty('nextChunk');
+        expect(body).not.toHaveProperty('sourceUri');
+      } finally {
+        api.brandBrainPort.readDocumentText = original;
+      }
+    });
+
+    it.each([
+      '?fromChunk=-1',
+      '?fromChunk=1.5',
+      '?fromChunk=1000001',
+      '?fromChunk=abc',
+      '?maxChunks=0',
+      '?maxChunks=51',
+      '?maxChunks=2.5',
+      '?fromChunk=0&extra=1',
+    ])('rejects %s before calling the module', async (query) => {
+      const response = await send({ method: 'GET', url: `${TEXT_URL}${query}` });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
+      expect(api.brandBrainPort.calls).toHaveLength(0);
+    });
+
+    it('answers 400 for a malformed document id', async () => {
+      const response = await send({
+        method: 'GET',
+        url: `${BASE}/${BRAND_1}/documents/not-a-uuid/text`,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(api.brandBrainPort.calls).toHaveLength(0);
+    });
+
+    it('answers 404 when the document is not in this brand', async () => {
+      api.brandBrainPort.next = err(new AppError('NOT_FOUND', 'Document not found'));
+      const response = await send({ method: 'GET', url: TEXT_URL });
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toMatchObject({ code: 'NOT_FOUND' });
+    });
+
+    it('limits text reads per client and minute, separately from other routes', async () => {
+      const limited = await createTestApi({
+        rateLimit: {
+          max: 1_000,
+          timeWindowMs: 60_000,
+          brandBrain: {
+            documentsPerMinute: 2,
+            searchesPerMinute: 1_000,
+            extractionsPerMinute: 1_000,
+          },
+        },
+      });
+      try {
+        limited.world.roles.set(`${ALICE}:${TENANT_A}`, 'agency_owner');
+        const auth = { authorization: `Bearer ${await limited.tokenFor('idp|alice')}` };
+        const get = () => limited.app.inject({ method: 'GET', url: TEXT_URL, headers: auth });
+        expect((await get()).statusCode).toBe(200);
+        expect((await get()).statusCode).toBe(200);
+        const third = await get();
+        expect(third.statusCode).toBe(429);
+        expect(third.json()).toMatchObject({ code: 'RATE_LIMITED' });
+        const brands = await limited.app.inject({ method: 'GET', url: BASE, headers: auth });
+        expect(brands.statusCode).toBe(200);
+      } finally {
+        await limited.app.close();
+      }
+    });
+  });
+
   describe('search', () => {
     const search = (payload: Record<string, unknown>) =>
       send({ method: 'POST', url: `${BASE}/${BRAND_1}/search`, payload });
@@ -540,6 +666,7 @@ describe('Brand Brain routes', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}',
       '/v1/tenants/{tenantId}/brands/{brandId}/documents',
       '/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}',
+      '/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}/text',
       '/v1/tenants/{tenantId}/brands/{brandId}/search',
       '/v1/tenants/{tenantId}/brands/{brandId}/profiles',
       '/v1/tenants/{tenantId}/brands/{brandId}/profiles/approved',

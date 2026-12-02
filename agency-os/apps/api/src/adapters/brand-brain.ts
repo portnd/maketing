@@ -6,6 +6,7 @@ import type {
   BrandProfileVersion,
   BrandRecord,
   DocumentRecord,
+  DocumentTextPage,
   Page,
   ProfileExtraction,
   ProfileExtractionId,
@@ -16,6 +17,7 @@ import type {
   BrandBrainPort,
   BrandDocumentView,
   BrandView,
+  DocumentTextView,
   IdPage,
   ProfileExtractionView,
   ProfileSummaryView,
@@ -41,6 +43,18 @@ export function toDocumentView(document: DocumentRecord): BrandDocumentView {
     ...(document.embeddedAt !== undefined && { embeddedAt: document.embeddedAt.toISOString() }),
     ...(document.failureReason !== undefined && { failureReason: document.failureReason }),
     createdAt: document.createdAt.toISOString(),
+  };
+}
+
+export function toDocumentTextView(page: DocumentTextPage): DocumentTextView {
+  return {
+    documentId: page.documentId,
+    kind: page.kind,
+    title: page.title,
+    ...(page.sourceUri !== undefined && { sourceUri: page.sourceUri }),
+    totalChunks: page.totalChunks,
+    chunks: page.chunks.map((chunk) => ({ ordinal: chunk.ordinal, content: chunk.content })),
+    ...(page.nextChunk !== undefined && { nextChunk: page.nextChunk }),
   };
 }
 
@@ -152,6 +166,18 @@ export function createBrandBrainAdapter(service: BrandBrainService): BrandBrainP
         reason,
       });
       return map(result, () => undefined);
+    },
+
+    async readDocumentText(scope, brand, document, window) {
+      const result = await service.readDocumentText({
+        tenantId: scope.tenantId,
+        brandId: brandId(brand),
+        documentId: documentId(document),
+        actor: actorOf(scope),
+        fromChunk: window.fromChunk,
+        maxChunks: window.maxChunks,
+      });
+      return map(result, toDocumentTextView);
     },
 
     async search(scope, id, query) {

@@ -318,6 +318,18 @@ function store(trx: ScopedTransaction): BrandBrainStore {
       return row ? toDocument(row) : undefined;
     },
 
+    async listDocumentChunks(documentId, fromOrdinal, limit) {
+      const rows = await trx
+        .selectFrom('brand_brain.document_chunks')
+        .select(['ordinal', 'content'])
+        .where('document_id', '=', documentId)
+        .where('ordinal', '>=', String(fromOrdinal))
+        .orderBy('ordinal')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({ ordinal: Number(row.ordinal), content: row.content }));
+    },
+
     async listChunksToEmbed(documentId) {
       const rows = await trx
         .selectFrom('brand_brain.document_chunks')

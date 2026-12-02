@@ -28,7 +28,7 @@ export default async function ProfilesPage({
       <div className="lg:col-span-2">
         <Card title="เวอร์ชันของโปรไฟล์">
           {profiles.length === 0 ? (
-            <EmptyState>ยังไม่มีโปรไฟล์ ให้ AI ร่างจากเอกสารของแบรนด์ได้ทางขวา</EmptyState>
+            <EmptyState>ยังไม่มีโปรไฟล์ ร่างด้วย Claude จากเอกสารของแบรนด์ได้ (ดูวิธีทางขวา)</EmptyState>
           ) : (
             <ul className="divide-y divide-slate-100">
               {profiles.map((profile) => (
@@ -52,13 +52,29 @@ export default async function ProfilesPage({
           )}
         </Card>
       </div>
-      <Card title="ให้ AI ร่างโปรไฟล์">
-        <ActionButton
-          action={requestExtractionAction.bind(null, tenantId, brandId)}
-          label="เริ่มร่างจากเอกสาร"
-          pendingLabel="กำลังเริ่ม…"
-          explanation="AI จะอ่านเอกสารทั้งหมดของแบรนด์แล้วร่างโปรไฟล์เป็นเวอร์ชันใหม่ ใช้เวลาประมาณ 1–2 นาที ร่างที่ได้ต้องมีคนอนุมัติก่อนเอเจนต์จะนำไปใช้"
-        />
+      <Card title="ร่างโปรไฟล์ด้วย Claude">
+        <div className="space-y-3 text-sm text-slate-700">
+          <p>
+            ใน Claude (เว็บ เดสก์ท็อป หรือ Claude Code) ที่เชื่อม connector Agency OS แล้ว เลือก prompt{' '}
+            <code>draft_brand_profile</code> หรือพิมพ์ว่า “ร่างโปรไฟล์แบรนด์นี้จากเอกสาร”
+          </p>
+          <p>
+            Claude จะอ่านเอกสารทั้งหมดแล้วบันทึกเป็นฉบับร่างเวอร์ชันใหม่ในหน้านี้ ร่างต้องมีคนอนุมัติก่อนเอเจนต์จะนำไปใช้
+          </p>
+        </div>
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer text-slate-500">
+            ให้ระบบร่างเอง (ต้องตั้งค่า API key ของ Anthropic บนเซิร์ฟเวอร์)
+          </summary>
+          <div className="mt-3">
+            <ActionButton
+              action={requestExtractionAction.bind(null, tenantId, brandId)}
+              label="เริ่มร่างจากเอกสาร"
+              pendingLabel="กำลังเริ่ม…"
+              explanation="ระบบจะอ่านเอกสารทั้งหมดของแบรนด์แล้วร่างโปรไฟล์เป็นเวอร์ชันใหม่ ใช้เวลาประมาณ 1–2 นาที ถ้าเซิร์ฟเวอร์ไม่มี API key งานจะล้มเหลวโดยไม่สร้างร่าง"
+            />
+          </div>
+        </details>
       </Card>
     </div>
   );

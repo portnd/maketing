@@ -2,6 +2,7 @@ import {
   brandProfileSchema,
   DEFAULT_PAGE_SIZE,
   DEFAULT_SEARCH_LIMIT,
+  DEFAULT_TEXT_CHUNKS,
   DOCUMENT_KINDS,
   ERASURE_REASONS,
   EXTRACTION_STATUSES,
@@ -11,6 +12,8 @@ import {
   MAX_QUERY_CHARS,
   MAX_SEARCH_LIMIT,
   MAX_SOURCE_URI_LENGTH,
+  MAX_TEXT_CHUNKS,
+  MAX_TEXT_FROM_CHUNK,
   MAX_TITLE_LENGTH,
   PROFILE_STATUSES,
 } from '@agency-os/brand-brain';
@@ -34,6 +37,16 @@ const documentView = z.object({
   embeddedAt: z.iso.datetime().optional(),
   failureReason: z.string().optional(),
   createdAt: z.iso.datetime(),
+});
+
+const documentTextView = z.object({
+  documentId: z.uuid(),
+  kind: z.enum(DOCUMENT_KINDS),
+  title: z.string(),
+  sourceUri: z.string().optional(),
+  totalChunks: z.number().int(),
+  chunks: z.array(z.object({ ordinal: z.number().int(), content: z.string() })),
+  nextChunk: z.number().int().optional(),
 });
 
 const searchHitView = z.object({
@@ -70,6 +83,11 @@ const page = <T extends z.ZodType>(item: T) =>
 const pageQuery = z.object({
   limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
   cursor: z.string().max(256).optional(),
+});
+
+const textQuery = z.strictObject({
+  fromChunk: z.coerce.number().int().min(0).max(MAX_TEXT_FROM_CHUNK).default(0),
+  maxChunks: z.coerce.number().int().min(1).max(MAX_TEXT_CHUNKS).default(DEFAULT_TEXT_CHUNKS),
 });
 
 const tenantParams = z.object({ tenantId: z.uuid() });
@@ -266,6 +284,36 @@ export const brandBrainRoutes: FastifyPluginCallbackZod<{
         ),
       );
       return reply.code(204).send(null);
+    },
+  );
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/documents/:documentId/text',
+    {
+      config: {
+        access: access.tenant('brand.read'),
+        rateLimit: { max: options.limits.documentsPerMinute, timeWindow: 60_000 },
+      },
+      schema: {
+        summary:
+          "A page of a document's stored text in chunk order, for AI clients (untrusted client content); every read is audited",
+        tags: ['brand-brain'],
+        params: documentParams,
+        querystring: textQuery,
+        response: { 200: documentTextView },
+      },
+    },
+    async (request) => {
+      const scope = requireTenantScope(request.principal);
+      const text = unwrap(
+        await brandBrain.readDocumentText(
+          scope,
+          request.params.brandId,
+          request.params.documentId,
+          request.query,
+        ),
+      );
+      return { ...text, chunks: [...text.chunks] };
     },
   );
 

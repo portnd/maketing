@@ -32,7 +32,10 @@ export const workerConfigSchema = z
 
     /** Voyage AI key for Brand Brain embeddings (ADR 0023). Optional only outside production. */
     VOYAGE_API_KEY: secretString.optional(),
-    /** AI profile extraction (ADR 0025). Required in production. */
+    /**
+     * Server-side AI profile extraction (ADR 0025). Optional everywhere: the team drafts profiles
+     * in agent chat over the MCP connector (ADR 0030), and without the key the job fails closed.
+     */
     ANTHROPIC_API_KEY: secretString.optional(),
 
     /**
@@ -98,13 +101,6 @@ export const workerConfigSchema = z
       context.addIssue({
         code: 'custom',
         path: ['VOYAGE_API_KEY'],
-        message: 'required in production',
-      });
-    }
-    if (config.ANTHROPIC_API_KEY === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['ANTHROPIC_API_KEY'],
         message: 'required in production',
       });
     }

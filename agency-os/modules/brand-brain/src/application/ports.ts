@@ -46,6 +46,12 @@ export interface NewChunk {
   readonly content: string;
 }
 
+/** One chunk of a document's stored (already redacted) text, by its position in the document. */
+export interface DocumentChunkText {
+  readonly ordinal: number;
+  readonly content: string;
+}
+
 export interface ChunkToEmbed {
   readonly id: ChunkId;
   readonly content: string;
@@ -91,6 +97,15 @@ export interface BrandBrainStore {
     documentId: BrandDocumentId,
     options?: { readonly forUpdate: boolean },
   ): Promise<DocumentRecord | undefined>;
+  /**
+   * Up to `limit` chunks of one document with an ordinal of at least `fromOrdinal`, in reading
+   * order. Keyset on the (tenant_id, document_id, ordinal) unique index: no OFFSET.
+   */
+  listDocumentChunks(
+    documentId: BrandDocumentId,
+    fromOrdinal: number,
+    limit: number,
+  ): Promise<DocumentChunkText[]>;
   /** Chunks still without an embedding, in reading order. */
   listChunksToEmbed(documentId: BrandDocumentId): Promise<ChunkToEmbed[]>;
   /** Stores every vector and marks the document embedded, in one statement each. */

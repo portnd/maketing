@@ -100,6 +100,8 @@ cd ~/agency-os/deploy && docker compose up -d
 
 `temporal-init`, `migrate` and `db-roles` run once per `up` and exit. Model keys are not set by
 default: without them, search, embedding and AI profile jobs fail closed with `CONFIG_INVALID`.
+No Anthropic key is needed: the team drafts profiles and analyses data in Claude chat over the MCP
+connector (ADR 0030).
 To use real models, create `deploy/models.env` (mode 600) on the server yourself with
 `ANTHROPIC_API_KEY=…` and/or `VOYAGE_API_KEY=…` lines, then `docker compose up -d`.
 
