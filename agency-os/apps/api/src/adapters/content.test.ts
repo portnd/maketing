@@ -1,0 +1,318 @@
+import type { BrandProfile, BrandProfileVersion } from '@agency-os/brand-brain';
+import type {
+  BrandId,
+  ContentItem,
+  ContentItemId,
+  ContentService,
+  RecordedMetrics,
+} from '@agency-os/content';
+import { AppError, err, ok, type TenantId, type UserId } from '@agency-os/kernel';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  createContentAdapter,
+  createContentBrandSource,
+  toContentItemDto,
+  toFieldsInput,
+} from './content.js';
+
+const TENANT = '01938f3e-0000-7000-8000-000000000001' as TenantId;
+const BRAND = '01938f3e-0000-7000-8000-000000000003' as BrandId;
+const ITEM = '01938f3e-0000-7000-8000-0000000000c1' as ContentItemId;
+const MEMBER_ID = '01938f3e-0000-7000-8000-0000000000a1' as UserId;
+const SCOPE = { tenantId: TENANT, userId: MEMBER_ID };
+const AT = new Date('2026-12-02T03:00:00.000Z');
+
+const PROFILE = {
+  voice: { avoidTerms: ['รักษา'] },
+  guardrails: {
+    prohibitedClaims: ['รักษาโรค'],
+    requiredDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
+  },
+} as unknown as BrandProfile;
+
+function item(overrides: Partial<ContentItem> = {}): ContentItem {
+  return {
+    id: ITEM,
+    tenantId: TENANT,
+    brandId: BRAND,
+    format: 'caption',
+    channel: 'instagram',
+    audience: 'b2c',
+    language: 'th',
+    title: 'Sound bath',
+    body: 'ผ่อนคลาย',
+    hashtags: ['soundbath'],
+    mediaNotes: null,
+    mediaLinks: [],
+    status: 'draft',
+    plannedAt: null,
+    liveUrl: null,
+    publishedAt: null,
+    guardrailCheck: null,
+    review: null,
+    decision: null,
+    createdBy: { type: 'user', id: MEMBER_ID },
+    createdAt: AT,
+    updatedAt: AT,
+    ...overrides,
+  };
+}
+
+const METRICS: RecordedMetrics = {
+  reach: 10,
+  engagements: 2,
+  linkClicks: 1,
+  bookings: 0,
+  recordedAt: AT,
+  recordedBy: { type: 'user', id: MEMBER_ID },
+};
+
+describe('createContentBrandSource', () => {
+  it('reads guardrails from the approved profile and says when there is none', async () => {
+    const approved = { version: 3, profile: PROFILE } as BrandProfileVersion;
+    const getApprovedProfile = vi
+      .fn()
+      .mockResolvedValueOnce(ok(approved))
+      .mockResolvedValueOnce(err(new AppError('NOT_FOUND', 'none')));
+    const source = createContentBrandSource({ getBrand: vi.fn(), getApprovedProfile });
+    expect(await source.approvedGuardrails({ tenantId: TENANT, brandId: BRAND })).toEqual({
+      profileVersion: 3,
+      prohibitedClaims: ['รักษาโรค'],
+      avoidTerms: ['รักษา'],
+      requiredDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
+    });
+    expect(await source.approvedGuardrails({ tenantId: TENANT, brandId: BRAND })).toBeNull();
+  });
+
+  it('knows whether the brand exists, and lets any other failure through', async () => {
+    const getBrand = vi
+      .fn()
+      .mockResolvedValueOnce(ok({ id: BRAND }))
+      .mockResolvedValueOnce(err(new AppError('NOT_FOUND', 'no')))
+      .mockResolvedValueOnce(err(new AppError('DEPENDENCY_UNAVAILABLE', 'db down')));
+    const source = createContentBrandSource({ getBrand, getApprovedProfile: vi.fn() });
+    const ref = { tenantId: TENANT, brandId: BRAND };
+    expect(await source.brandExists(ref)).toBe(true);
+    expect(await source.brandExists(ref)).toBe(false);
+    await expect(source.brandExists(ref)).rejects.toThrow('db down');
+  });
+});
+
+describe('toContentItemDto', () => {
+  it('leaves out what is not there and lists the next actions', () => {
+    expect(toContentItemDto(item())).toEqual({
+      id: ITEM,
+      brandId: BRAND,
+      format: 'caption',
+      channel: 'instagram',
+      audience: 'b2c',
+      language: 'th',
+      title: 'Sound bath',
+      body: 'ผ่อนคลาย',
+      hashtags: ['soundbath'],
+      mediaLinks: [],
+      status: 'draft',
+      allowedActions: ['submit', 'archive'],
+      createdBy: { type: 'user', id: MEMBER_ID },
+      createdAt: AT.toISOString(),
+      updatedAt: AT.toISOString(),
+    });
+  });
+
+  it('carries the review, the decision, the findings and the publication as ISO times', () => {
+    const dto = toContentItemDto(
+      item({
+        status: 'published',
+        mediaNotes: 'คลิป session',
+        plannedAt: AT,
+        liveUrl: 'https://instagram.com/p/1',
+        publishedAt: AT,
+        guardrailCheck: {
+          profileVersion: 2,
+          checkedAt: AT,
+          findings: [
+            { kind: 'avoid_term', term: 'รักษา', field: 'body', index: null, start: 0, end: 5 },
+            { kind: 'avoid_term', term: 'รักษา', field: 'hashtags', index: 1, start: 0, end: 5 },
+          ],
+          missingDisclaimers: [],
+          truncated: false,
+        },
+        review: {
+          approvalId: 'a-1',
+          submittedAt: AT,
+          submittedBy: { type: 'user', id: MEMBER_ID },
+        },
+        decision: { outcome: 'approved', by: MEMBER_ID, at: AT, comment: 'ดี' },
+      }),
+    );
+    expect(dto).toMatchObject({
+      mediaNotes: 'คลิป session',
+      plannedAt: AT.toISOString(),
+      publishedAt: AT.toISOString(),
+      guardrailCheck: {
+        checkedAt: AT.toISOString(),
+        findings: [
+          { field: 'body', start: 0, end: 5 },
+          { field: 'hashtags', index: 1 },
+        ],
+      },
+      review: { approvalId: 'a-1', submittedAt: AT.toISOString() },
+      decision: { outcome: 'approved', comment: 'ดี', at: AT.toISOString() },
+      allowedActions: ['archive'],
+    });
+    expect(dto.guardrailCheck?.findings[0]).not.toHaveProperty('index');
+    const silent = toContentItemDto(
+      item({ decision: { outcome: 'approved', by: MEMBER_ID, at: AT, comment: null } }),
+    );
+    expect(silent.decision).not.toHaveProperty('comment');
+  });
+});
+
+describe('toFieldsInput', () => {
+  it('turns ISO times into instants and keeps null and absent apart', () => {
+    expect(toFieldsInput({ plannedAt: '2026-12-04T19:00:00+07:00' }).plannedAt).toEqual(
+      new Date('2026-12-04T12:00:00.000Z'),
+    );
+    expect(toFieldsInput({ plannedAt: null }).plannedAt).toBeNull();
+    expect(toFieldsInput({}).plannedAt).toBeUndefined();
+  });
+});
+
+describe('createContentAdapter', () => {
+  function service() {
+    const moved = vi.fn().mockResolvedValue(ok(item()));
+    const mocks = {
+      createItem: vi.fn().mockResolvedValue(ok(item())),
+      getItem: vi.fn().mockResolvedValue(ok({ item: item(), metrics: METRICS })),
+      listItems: vi.fn().mockResolvedValue(ok({ items: [item()], nextBefore: ITEM })),
+      updateItem: moved,
+      checkGuardrails: vi.fn().mockResolvedValue(
+        ok({
+          profileVersion: 1,
+          checkedAt: AT,
+          findings: [],
+          missingDisclaimers: [],
+          truncated: false,
+        }),
+      ),
+      startDraft: moved,
+      submit: moved,
+      approve: moved,
+      requestChanges: moved,
+      schedule: moved,
+      unschedule: moved,
+      publish: moved,
+      archive: moved,
+      revise: moved,
+      calendar: vi.fn().mockResolvedValue(
+        ok({
+          window: { period: 'week', from: '2026-11-30', to: '2026-12-07', start: AT, end: AT },
+          items: [item()],
+        }),
+      ),
+      recordMetrics: vi.fn().mockResolvedValue(ok(METRICS)),
+      metricsSummary: vi.fn().mockResolvedValue(ok([])),
+    };
+    return { mocks, fake: mocks as unknown as ContentService };
+  }
+
+  const acting = {
+    tenantId: TENANT,
+    brandId: BRAND,
+    itemId: ITEM,
+    actor: { type: 'user', id: MEMBER_ID },
+  };
+
+  it('acts as the signed-in user and routes each simple action to its use case', async () => {
+    const { mocks, fake } = service();
+    const adapter = createContentAdapter(fake);
+    for (const action of ['start_draft', 'submit', 'unschedule', 'archive', 'revise'] as const) {
+      expect((await adapter.act(SCOPE, BRAND, ITEM, action)).ok).toBe(true);
+    }
+    for (const name of ['startDraft', 'submit', 'unschedule', 'archive', 'revise'] as const) {
+      expect(mocks[name]).toHaveBeenCalledWith(acting);
+    }
+  });
+
+  it('decides as the user, with an empty comment when changes come without one', async () => {
+    const { mocks, fake } = service();
+    const adapter = createContentAdapter(fake);
+    await adapter.decide(SCOPE, BRAND, ITEM, { outcome: 'approve', comment: 'ดี' });
+    await adapter.decide(SCOPE, BRAND, ITEM, { outcome: 'request_changes' });
+    const deciding = { tenantId: TENANT, brandId: BRAND, itemId: ITEM, userId: MEMBER_ID };
+    expect(mocks.approve).toHaveBeenCalledWith({ ...deciding, comment: 'ดี' });
+    expect(mocks.requestChanges).toHaveBeenCalledWith({ ...deciding, comment: '' });
+  });
+
+  it('maps the reads, the schedule, the publication and the results', async () => {
+    const { mocks, fake } = service();
+    const adapter = createContentAdapter(fake);
+    expect(await adapter.listItems(SCOPE, BRAND, { limit: 5 })).toMatchObject({
+      ok: true,
+      value: { items: [{ id: ITEM }], nextBefore: ITEM },
+    });
+    expect(await adapter.getItem(SCOPE, BRAND, ITEM)).toMatchObject({
+      ok: true,
+      value: { id: ITEM, metrics: { reach: 10, recordedAt: AT.toISOString() } },
+    });
+    expect(
+      await adapter.calendar(SCOPE, BRAND, { period: 'week', date: '2026-12-02' }),
+    ).toMatchObject({
+      ok: true,
+      value: { period: 'week', from: '2026-11-30', to: '2026-12-07', items: [{}] },
+    });
+    expect(await adapter.checkGuardrails(SCOPE, BRAND, ITEM)).toMatchObject({
+      ok: true,
+      value: { checkedAt: AT.toISOString() },
+    });
+    await adapter.createItem(SCOPE, BRAND, { status: 'idea', title: 'x' });
+    expect(mocks.createItem).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'idea', actor: { type: 'user', id: MEMBER_ID } }),
+    );
+    await adapter.updateItem(SCOPE, BRAND, ITEM, { mediaNotes: null });
+    expect(mocks.updateItem).toHaveBeenCalledWith(
+      expect.objectContaining({ input: expect.objectContaining({ mediaNotes: null }) as unknown }),
+    );
+    await adapter.schedule(SCOPE, BRAND, ITEM, '2026-12-04T19:00:00+07:00');
+    expect(mocks.schedule).toHaveBeenCalledWith({
+      ...acting,
+      plannedAt: new Date('2026-12-04T12:00:00.000Z'),
+    });
+    await adapter.publish(SCOPE, BRAND, ITEM, { liveUrl: 'https://x.com/1' });
+    await adapter.publish(SCOPE, BRAND, ITEM, {
+      liveUrl: 'https://x.com/1',
+      publishedAt: '2026-12-02T03:00:00Z',
+    });
+    expect(mocks.publish).toHaveBeenCalledWith({
+      ...acting,
+      liveUrl: 'https://x.com/1',
+      publishedAt: undefined,
+    });
+    expect(mocks.publish).toHaveBeenCalledWith({
+      ...acting,
+      liveUrl: 'https://x.com/1',
+      publishedAt: AT,
+    });
+    expect(
+      await adapter.recordMetrics(SCOPE, BRAND, ITEM, {
+        reach: 1,
+        engagements: 1,
+        linkClicks: 1,
+        bookings: 1,
+      }),
+    ).toMatchObject({ ok: true, value: { recordedBy: { id: MEMBER_ID } } });
+    expect(
+      await adapter.metricsSummary(SCOPE, BRAND, { from: '2026-12-01', to: '2026-12-02' }),
+    ).toEqual({ ok: true, value: [] });
+  });
+
+  it('passes module failures through untouched', async () => {
+    const { mocks, fake } = service();
+    mocks.getItem.mockResolvedValueOnce(err(new AppError('NOT_FOUND', 'gone')));
+    const adapter = createContentAdapter(fake);
+    expect(await adapter.getItem(SCOPE, BRAND, ITEM)).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+  });
+});

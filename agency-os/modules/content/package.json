@@ -1,0 +1,43 @@
+{
+  "name": "@agency-os/content",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Content Engine v1 (ADR 0037): content items per brand, a deterministic guardrail check against the approved Brand Profile, review through approvals, a publishing calendar and recorded results.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./contract": {
+      "@agency-os/source": "./src/contract.ts",
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/contract.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run"
+  },
+  "dependencies": {
+    "@agency-os/approvals": "workspace:*",
+    "@agency-os/audit": "workspace:*",
+    "@agency-os/db": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "@agency-os/outbox": "workspace:*",
+    "kysely": "0.29.9"
+  },
+  "devDependencies": {
+    "@agency-os/testing": "workspace:*",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.2"
+  }
+}

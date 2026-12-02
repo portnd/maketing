@@ -76,6 +76,8 @@ module.exports = {
           '^modules/brand-brain/src/contract\\.ts$',
           // The pipeline's dependency-free contract subpath: closed lists and limits (ADR 0036).
           '^modules/pipeline/src/contract\\.ts$',
+          // The Content Engine's dependency-free contract subpath for AI clients (ADR 0037).
+          '^modules/content/src/contract\\.ts$',
           '^platform/testing/src/',
         ],
       },

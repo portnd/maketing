@@ -32,6 +32,7 @@
     "@agency-os/booking": "workspace:*",
     "@agency-os/brand-brain": "workspace:*",
     "@agency-os/config": "workspace:*",
+    "@agency-os/content": "workspace:*",
     "@agency-os/db": "workspace:*",
     "@agency-os/kernel": "workspace:*",
     "@agency-os/observability": "workspace:*",

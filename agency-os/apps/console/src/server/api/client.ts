@@ -153,6 +153,28 @@ export interface NewCustomer {
   readonly address?: string;
 }
 
+type ContentBase = '/v1/tenants/{tenantId}/brands/{brandId}/content';
+export type ContentItem = Json<`${ContentBase}/items`, 'get', 200>['items'][number];
+export type ContentItemDetails = Json<`${ContentBase}/items/{itemId}`, 'get', 200>;
+export type ContentStatus = ContentItem['status'];
+export type ContentFormat = ContentItem['format'];
+export type ContentChannel = ContentItem['channel'];
+export type ContentAction = ContentItem['allowedActions'][number];
+export type GuardrailFinding = NonNullable<ContentItem['guardrailCheck']>['findings'][number];
+export type ContentCalendar = Json<`${ContentBase}/calendar`, 'get', 200>;
+export type ContentSummaryRow = Json<`${ContentBase}/metrics/summary`, 'get', 200>['items'][number];
+export type ContentFields = NonNullable<
+  paths[`${ContentBase}/items/{itemId}`]['patch']['requestBody']
+>['content']['application/json'];
+export type NewContentItem = NonNullable<
+  paths[`${ContentBase}/items`]['post']['requestBody']
+>['content']['application/json'];
+export type ContentMetrics = NonNullable<
+  paths[`${ContentBase}/items/{itemId}/metrics`]['put']['requestBody']
+>['content']['application/json'];
+/** Transitions that take no input; the console posts to the path of the same name. */
+export type SimpleContentAction = 'draft' | 'submit' | 'unschedule' | 'archive' | 'revise';
+
 export interface NewDocument {
   readonly kind: DocumentKind;
   readonly title: string;
@@ -260,6 +282,74 @@ export interface ApiClient {
   ) => Promise<ReadinessRequirement>;
   /** The B2B pipeline (ADR 0036). */
   readonly pipeline: PipelineClient;
+  /** Content items of a brand, newest first; without a status, everything but archived. */
+  readonly listContent: (
+    tenantId: string,
+    brandId: string,
+    status?: ContentStatus,
+  ) => Promise<readonly ContentItem[]>;
+  readonly getContent: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+  ) => Promise<ContentItemDetails>;
+  readonly createContent: (
+    tenantId: string,
+    brandId: string,
+    item: NewContentItem,
+  ) => Promise<ContentItem>;
+  readonly updateContent: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    fields: ContentFields,
+  ) => Promise<ContentItem>;
+  readonly checkContent: (tenantId: string, brandId: string, itemId: string) => Promise<void>;
+  readonly moveContent: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    action: SimpleContentAction,
+  ) => Promise<ContentItem>;
+  /** Approve (comment optional) or send back with what to change (comment required). */
+  readonly reviewContent: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    decision: 'approve' | 'request_changes',
+    comment: string | undefined,
+  ) => Promise<ContentItem>;
+  readonly scheduleContent: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    plannedAt: string,
+  ) => Promise<ContentItem>;
+  readonly publishContent: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    liveUrl: string,
+    publishedAt: string | undefined,
+  ) => Promise<ContentItem>;
+  readonly recordContentMetrics: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    metrics: ContentMetrics,
+  ) => Promise<void>;
+  readonly contentCalendar: (
+    tenantId: string,
+    brandId: string,
+    period: 'week' | 'month',
+    date: string,
+  ) => Promise<ContentCalendar>;
+  readonly contentSummary: (
+    tenantId: string,
+    brandId: string,
+    from: string,
+    to: string,
+  ) => Promise<readonly ContentSummaryRow[]>;
   /** Search terms on Google page two over the last `days` synced days (7–90). */
   readonly pageTwoKeywords: (
     tenantId: string,
@@ -827,6 +917,135 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           params: { path: { tenantId, brandId, customerId } },
         }),
       );
+    },
+
+    async listContent(tenantId, brandId, status) {
+      const page = unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/content/items', {
+          params: {
+            path: { tenantId, brandId },
+            query: { limit: PAGE_SIZE, ...(status === undefined ? {} : { status }) },
+          },
+        }),
+      );
+      return page.items;
+    },
+
+    async getContent(tenantId, brandId, itemId) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}', {
+          params: { path: { tenantId, brandId, itemId } },
+        }),
+      );
+    },
+
+    async createContent(tenantId, brandId, item) {
+      return unwrap(
+        await client.POST('/v1/tenants/{tenantId}/brands/{brandId}/content/items', {
+          params: brandPath(tenantId, brandId),
+          body: item,
+        }),
+      );
+    },
+
+    async updateContent(tenantId, brandId, itemId, fields) {
+      return unwrap(
+        await client.PATCH('/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}', {
+          params: { path: { tenantId, brandId, itemId } },
+          body: fields,
+        }),
+      );
+    },
+
+    async checkContent(tenantId, brandId, itemId) {
+      unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/guardrail-check',
+          { params: { path: { tenantId, brandId, itemId } } },
+        ),
+      );
+    },
+
+    async moveContent(tenantId, brandId, itemId, action) {
+      const params = { params: { path: { tenantId, brandId, itemId } } };
+      const base = '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}';
+      switch (action) {
+        case 'draft':
+          return unwrap(await client.POST(`${base}/draft`, params));
+        case 'submit':
+          return unwrap(await client.POST(`${base}/submit`, params));
+        case 'unschedule':
+          return unwrap(await client.POST(`${base}/unschedule`, params));
+        case 'archive':
+          return unwrap(await client.POST(`${base}/archive`, params));
+        case 'revise':
+          return unwrap(await client.POST(`${base}/revise`, params));
+      }
+    },
+
+    async reviewContent(tenantId, brandId, itemId, decision, comment) {
+      const params = { params: { path: { tenantId, brandId, itemId } } };
+      if (decision === 'approve') {
+        return unwrap(
+          await client.POST(
+            '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/approve',
+            { ...params, body: comment === undefined ? {} : { comment } },
+          ),
+        );
+      }
+      return unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/request-changes',
+          { ...params, body: { comment: comment ?? '' } },
+        ),
+      );
+    },
+
+    async scheduleContent(tenantId, brandId, itemId, plannedAt) {
+      return unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/schedule',
+          { params: { path: { tenantId, brandId, itemId } }, body: { plannedAt } },
+        ),
+      );
+    },
+
+    async publishContent(tenantId, brandId, itemId, liveUrl, publishedAt) {
+      return unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish',
+          {
+            params: { path: { tenantId, brandId, itemId } },
+            body: { liveUrl, ...(publishedAt === undefined ? {} : { publishedAt }) },
+          },
+        ),
+      );
+    },
+
+    async recordContentMetrics(tenantId, brandId, itemId, metrics) {
+      unwrap(
+        await client.PUT('/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/metrics', {
+          params: { path: { tenantId, brandId, itemId } },
+          body: metrics,
+        }),
+      );
+    },
+
+    async contentCalendar(tenantId, brandId, period, date) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/content/calendar', {
+          params: { path: { tenantId, brandId }, query: { period, date } },
+        }),
+      );
+    },
+
+    async contentSummary(tenantId, brandId, from, to) {
+      const result = unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/content/metrics/summary', {
+          params: { path: { tenantId, brandId }, query: { from, to } },
+        }),
+      );
+      return result.items;
     },
 
     async pageTwoKeywords(tenantId, brandId, days) {

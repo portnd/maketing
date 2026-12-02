@@ -15,7 +15,7 @@ import {
   type SeededTenant,
 } from './support.js';
 
-const APPLICATION_SCHEMAS = ['booking', 'brand_brain', 'core', 'onboarding', 'pipeline'];
+const APPLICATION_SCHEMAS = ['booking', 'brand_brain', 'content', 'core', 'onboarding', 'pipeline'];
 
 type AdminClient = Parameters<Parameters<typeof asAdmin>[0]>[0];
 
@@ -118,6 +118,8 @@ describe('structural guarantees (every table)', () => {
       'brand_brain.documents',
       'brand_brain.profile_extractions',
       'brand_brain.profiles',
+      'content.item_metrics',
+      'content.items',
       'core.approval_requests',
       'core.audit_chain_heads',
       'core.audit_events',
@@ -315,6 +317,17 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, 0, 'Line', 1, 100, 100)`,
           [tenant.tenantId, proposalId],
         );
+        const itemId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO content.items (id, tenant_id, brand_id, format, channel, audience, language, title, status, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, 'caption', 'instagram', 'b2c', 'th', 'Post', 'draft', 'system', 'seed')`,
+          [itemId, tenant.tenantId, brandId],
+        );
+        await client.query(
+          `INSERT INTO content.item_metrics (tenant_id, item_id, reach, engagements, link_clicks, bookings, recorded_by_type, recorded_by_id)
+           VALUES ($1, $2, 10, 1, 0, 0, 'system', 'seed')`,
+          [tenant.tenantId, itemId],
+        );
       }
     });
   });
@@ -339,6 +352,8 @@ describe('behavioural guarantees', () => {
     'brand_brain.documents',
     'brand_brain.profile_extractions',
     'brand_brain.profiles',
+    'content.item_metrics',
+    'content.items',
     'core.approval_requests',
     'core.cost_entries',
     'core.outbox_events',
@@ -500,6 +515,9 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM pipeline.proposals'],
     ['DELETE FROM pipeline.proposal_lines'],
     ["UPDATE pipeline.proposal_lines SET description = 'x'"],
+    // Content is archived, never deleted (migration 0022).
+    ['DELETE FROM content.items'],
+    ['DELETE FROM content.item_metrics'],
   ])('denies the application role privileges it was never granted: %s', async (statement) => {
     const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
       await sql.raw(statement).execute(trx);

@@ -73,6 +73,12 @@ import {
   createPipelineAdapter,
   createPipelineApprovals,
 } from '../src/adapters/pipeline.js';
+import {
+  CONTENT_REVIEW_KIND,
+  createContentService,
+  createKyselyContentUnitOfWork,
+} from '@agency-os/content';
+import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiServer } from '../src/http/app.js';
@@ -197,7 +203,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
           ids: uuidV7Generator,
           clock: { now: () => NOW },
-          moduleDecidedKinds: PIPELINE_APPROVAL_KINDS,
+          moduleDecidedKinds: [...PIPELINE_APPROVAL_KINDS, CONTENT_REVIEW_KIND],
         }),
       ),
       brandBrain: createBrandBrainAdapter(brandBrain),
@@ -256,6 +262,18 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           }),
           brands: createBrandDirectory(brandBrain),
           offers: createOfferCatalog(brandBrain),
+          ids: uuidV7Generator,
+          clock: { now: () => NOW },
+        }),
+      ),
+      content: createContentAdapter(
+        createContentService({
+          uow: createKyselyContentUnitOfWork({
+            db,
+            ids: uuidV7Generator,
+            clock: { now: () => NOW },
+          }),
+          brands: createContentBrandSource(brandBrain),
           ids: uuidV7Generator,
           clock: { now: () => NOW },
         }),
@@ -461,7 +479,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
   describe('Brand Brain', () => {
     const call = async (
       subject: string,
-      method: 'GET' | 'POST' | 'DELETE',
+      method: 'GET' | 'POST' | 'DELETE' | 'PATCH' | 'PUT',
       url: string,
       payload?: Record<string, unknown>,
     ) =>
@@ -1173,6 +1191,180 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       );
       expect(audited.rows).toEqual([
         { metadata: { key: 'media.approved_budget', status: 'verified' } },
+      ]);
+    });
+    it('runs content from draft to published with a review, guardrails, results and RLS', async () => {
+      const owner = await seed('agency_owner');
+      const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (
+        await call(owner.subject, 'POST', ownerBase, { name: 'Content Brand' })
+      ).json<{
+        id: string;
+      }>().id;
+      const content = `${ownerBase}/${brandId}/content`;
+      const created = await call(owner.subject, 'POST', `${content}/items`, {
+        format: 'caption',
+        channel: 'instagram',
+        audience: 'b2c',
+        language: 'th',
+        title: 'Sound bath วันอาทิตย์',
+        body: 'ผ่อนคลายกับเสียงชามร้อง ช่วยรักษาโรคนอนไม่หลับ',
+        hashtags: ['#SoundBath'],
+      });
+      expect(created.statusCode).toBe(201);
+      const item = created.json<{ id: string; status: string; hashtags: string[] }>();
+      expect(item).toMatchObject({ status: 'draft', hashtags: ['SoundBath'] });
+      const itemUrl = `${content}/items/${item.id}`;
+
+      // No approved profile yet: nothing to check against, so no review.
+      const early = await call(owner.subject, 'POST', `${itemUrl}/submit`);
+      expect(early.statusCode).toBe(409);
+
+      const profile = {
+        identity: { name: 'Sonora', positioning: 'Sound baths at home in Bangkok.' },
+        voice: {
+          traits: ['อบอุ่น'],
+          formality: 'friendly',
+          preferredTerms: [],
+          avoidTerms: ['รักษา'],
+          languages: ['th'],
+        },
+        offers: [],
+        audiences: [],
+        serviceAreas: ['กรุงเทพมหานคร'],
+        guardrails: {
+          prohibitedClaims: ['รักษาโรค'],
+          requiredDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
+        },
+      };
+      await call(owner.subject, 'POST', `${ownerBase}/${brandId}/profiles`, { profile });
+      await call(owner.subject, 'POST', `${ownerBase}/${brandId}/profiles/1/approval`);
+
+      const submitted = await call(owner.subject, 'POST', `${itemUrl}/submit`);
+      expect(submitted.statusCode).toBe(200);
+      const inReview = submitted.json<{
+        status: string;
+        review: { approvalId: string };
+        guardrailCheck: {
+          findings: { kind: string; field: string }[];
+          missingDisclaimers: string[];
+        };
+        allowedActions: string[];
+      }>();
+      expect(inReview).toMatchObject({
+        status: 'in_review',
+        allowedActions: ['approve', 'request_changes'],
+        guardrailCheck: {
+          findings: [
+            { kind: 'avoid_term', field: 'body' },
+            { kind: 'prohibited_claim', field: 'body' },
+          ],
+          missingDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
+        },
+      });
+
+      // The review is in the approvals queue, but only the content routes decide it.
+      const queue = await call(owner.subject, 'GET', `/v1/tenants/${owner.tenantId}/approvals`);
+      expect(queue.json()).toMatchObject({
+        items: [{ id: inReview.review.approvalId, kind: 'content.review' }],
+      });
+      const generic = await call(
+        owner.subject,
+        'POST',
+        `/v1/tenants/${owner.tenantId}/approvals/${inReview.review.approvalId}/decision`,
+        { decision: 'approve' },
+      );
+      expect(generic.statusCode).toBe(409);
+
+      const viewer = await seed('client_viewer');
+      await withClient(adminUrl, (client) =>
+        client.query(
+          'INSERT INTO core.memberships (id, tenant_id, user_id, role) VALUES ($1, $2, $3, $4)',
+          [uuidV7Generator.next(), owner.tenantId, viewer.userId, 'client_viewer'],
+        ),
+      );
+      expect((await call(viewer.subject, 'GET', itemUrl)).statusCode).toBe(200);
+      expect((await call(viewer.subject, 'POST', `${itemUrl}/approve`, {})).statusCode).toBe(403);
+
+      const back = await call(owner.subject, 'POST', `${itemUrl}/request-changes`, {
+        comment: 'ตัดคำว่ารักษาโรค และใส่ข้อความว่าไม่ใช่การรักษาทางการแพทย์',
+      });
+      expect(back.json()).toMatchObject({ status: 'changes_requested' });
+      const fixed = await call(owner.subject, 'PATCH', itemUrl, {
+        body: 'ผ่อนคลายกับเสียงชามร้อง (ไม่ใช่การรักษาทางการแพทย์)',
+      });
+      expect(fixed.statusCode).toBe(200);
+      const check = await call(owner.subject, 'POST', `${itemUrl}/guardrail-check`);
+      expect(check.json()).toMatchObject({ findings: [], missingDisclaimers: [] });
+      expect((await call(owner.subject, 'POST', `${itemUrl}/submit`)).statusCode).toBe(200);
+      const approved = await call(owner.subject, 'POST', `${itemUrl}/approve`, { comment: 'ผ่าน' });
+      expect(approved.json()).toMatchObject({ status: 'approved', decision: { by: owner.userId } });
+
+      const scheduled = await call(owner.subject, 'POST', `${itemUrl}/schedule`, {
+        plannedAt: '2026-12-04T19:00:00+07:00',
+      });
+      expect(scheduled.json()).toMatchObject({
+        status: 'scheduled',
+        plannedAt: '2026-12-04T12:00:00.000Z',
+      });
+      const week = await call(
+        owner.subject,
+        'GET',
+        `${content}/calendar?period=week&date=2026-12-01`,
+      );
+      expect(week.json()).toMatchObject({ from: '2026-11-30', items: [{ id: item.id }] });
+      const published = await call(owner.subject, 'POST', `${itemUrl}/publish`, {
+        liveUrl: 'https://www.instagram.com/p/abc/',
+      });
+      expect(published.json()).toMatchObject({ status: 'published', allowedActions: ['archive'] });
+      const recorded = await call(owner.subject, 'PUT', `${itemUrl}/metrics`, {
+        reach: 1_500,
+        engagements: 120,
+        linkClicks: 14,
+        bookings: 2,
+      });
+      expect(recorded.json()).toMatchObject({ reach: 1_500, recordedBy: { type: 'user' } });
+      const summary = await call(
+        owner.subject,
+        'GET',
+        `${content}/metrics/summary?from=2026-12-01&to=2026-12-31`,
+      );
+      expect(summary.json()).toEqual({
+        items: [
+          {
+            format: 'caption',
+            channel: 'instagram',
+            published: 1,
+            measured: 1,
+            reach: 1_500,
+            engagements: 120,
+            linkClicks: 14,
+            bookings: 2,
+          },
+        ],
+      });
+
+      const outsider = await seed('agency_owner');
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${outsider.tenantId}/brands/${brandId}/content/items/${item.id}`,
+          )
+        ).statusCode,
+      ).toBe(404);
+      const events = await withClient(adminUrl, (client) =>
+        client.query<{ event_type: string }>(
+          "SELECT event_type FROM core.outbox_events WHERE tenant_id = $1 AND aggregate_type = 'content_item' ORDER BY created_at, id",
+          [owner.tenantId],
+        ),
+      );
+      expect(events.rows.map((row) => row.event_type)).toEqual([
+        'content.submitted',
+        'content.submitted',
+        'content.approved',
+        'content.published',
       ]);
     });
   });

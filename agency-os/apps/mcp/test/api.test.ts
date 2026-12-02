@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, createAgencyApi } from '../src/api.js';
-import { BRAND, DOCUMENT, PROFILE, TENANT } from './fixtures.js';
+import {
+  BRAND,
+  CONTENT_ITEM,
+  DOCUMENT,
+  GUARDRAIL_CHECK,
+  ITEM,
+  PROFILE,
+  TENANT,
+} from './fixtures.js';
 
 function api(respond: (url: URL, init?: RequestInit) => Response) {
   const requests: {
@@ -224,6 +232,107 @@ describe('Agency OS API client', () => {
     });
     expect(requests[4]?.body).toEqual({ status: 'provided' });
     expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
+  });
+
+  it('reads and writes content with the caller token, sending only the fields given', async () => {
+    const metrics = {
+      reach: 10,
+      engagements: 2,
+      linkClicks: 1,
+      bookings: 0,
+      recordedAt: '2026-12-03T03:00:00.000Z',
+    };
+    const summary = {
+      items: [
+        {
+          format: 'caption',
+          channel: 'instagram',
+          published: 1,
+          measured: 1,
+          reach: 10,
+          engagements: 2,
+          linkClicks: 1,
+          bookings: 0,
+        },
+      ],
+    };
+    const { requests, client } = api((url) => {
+      if (url.pathname.endsWith('/content/items') && url.search !== '')
+        return Response.json({ items: [CONTENT_ITEM] });
+      if (url.pathname.endsWith('/guardrail-check')) return Response.json(GUARDRAIL_CHECK);
+      if (url.pathname.endsWith('/calendar'))
+        return Response.json({ period: 'week', from: '2026-11-30', to: '2026-12-07', items: [] });
+      if (url.pathname.endsWith('/metrics')) return Response.json(metrics);
+      if (url.pathname.endsWith('/summary')) return Response.json(summary);
+      return Response.json(CONTENT_ITEM);
+    });
+    expect(await client.contentItems('t1', TENANT, BRAND, { limit: 20 })).toEqual([CONTENT_ITEM]);
+    await client.contentItems('t1', TENANT, BRAND, { status: 'draft', limit: 5 });
+    expect(await client.contentItem('t1', TENANT, BRAND, ITEM)).toEqual(CONTENT_ITEM);
+    await client.createContentDraft('t1', TENANT, BRAND, {
+      format: 'caption',
+      channel: 'instagram',
+      audience: 'b2c',
+      language: 'th',
+      title: 'T',
+      body: 'B',
+      mediaNotes: undefined,
+    });
+    await client.updateContent('t1', TENANT, BRAND, ITEM, { body: 'ใหม่', hashtags: undefined });
+    expect(await client.checkContent('t1', TENANT, BRAND, ITEM)).toEqual(GUARDRAIL_CHECK);
+    await client.submitContent('t1', TENANT, BRAND, ITEM);
+    expect(
+      await client.contentCalendar('t1', TENANT, BRAND, { period: 'month', date: '2026-12-02' }),
+    ).toMatchObject({ from: '2026-11-30' });
+    expect(
+      await client.recordContentMetrics('t1', TENANT, BRAND, ITEM, {
+        reach: 10,
+        engagements: 2,
+        linkClicks: 1,
+        bookings: 0,
+      }),
+    ).toEqual(metrics);
+    expect(
+      await client.contentSummary('t1', TENANT, BRAND, { from: '2026-12-01', to: '2026-12-31' }),
+    ).toEqual(summary.items);
+
+    const content = `/v1/tenants/${TENANT}/brands/${BRAND}/content`;
+    expect(requests.map((r) => [r.method, `${r.url.pathname}${r.url.search}`])).toEqual([
+      ['GET', `${content}/items?limit=20`],
+      ['GET', `${content}/items?limit=5&status=draft`],
+      ['GET', `${content}/items/${ITEM}`],
+      ['POST', `${content}/items`],
+      ['PATCH', `${content}/items/${ITEM}`],
+      ['POST', `${content}/items/${ITEM}/guardrail-check`],
+      ['POST', `${content}/items/${ITEM}/submit`],
+      ['GET', `${content}/calendar?period=month&date=2026-12-02`],
+      ['PUT', `${content}/items/${ITEM}/metrics`],
+      ['GET', `${content}/metrics/summary?from=2026-12-01&to=2026-12-31`],
+    ]);
+    expect(requests[3]?.body).toEqual({
+      status: 'draft',
+      format: 'caption',
+      channel: 'instagram',
+      audience: 'b2c',
+      language: 'th',
+      title: 'T',
+      body: 'B',
+    });
+    expect(requests[4]?.body).toEqual({ body: 'ใหม่' });
+    expect(requests[8]?.body).toEqual({ reach: 10, engagements: 2, linkClicks: 1, bookings: 0 });
+    expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
+  });
+
+  it('never builds a content path from an id that is not a UUID or a date that is not one', async () => {
+    const { requests, client } = api(() => Response.json({}));
+    await expect(client.contentItem('t', TENANT, BRAND, '../admin')).rejects.toThrow();
+    await expect(
+      client.contentCalendar('t', TENANT, BRAND, { period: 'week', date: 'soon' }),
+    ).rejects.toThrow();
+    await expect(
+      client.contentSummary('t', TENANT, BRAND, { from: '2026-12-01', to: 'x' }),
+    ).rejects.toThrow();
+    expect(requests).toEqual([]);
   });
 
   it('never builds a path from a requirement key outside the key format', async () => {

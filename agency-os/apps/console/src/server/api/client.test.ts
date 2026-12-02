@@ -275,6 +275,118 @@ describe('createApiClient', () => {
     );
   });
 
+  it('reads, writes and moves content items on their own paths', async () => {
+    const ITEM = '01938f3e-0000-7000-8000-0000000000c1';
+    const item = { id: ITEM, status: 'draft' };
+    const { api, calls } = fakeApi((request) => {
+      const path = request.url.pathname;
+      if (path.endsWith('/content/items') && request.method === 'GET')
+        return Response.json({ items: [item] });
+      if (path.endsWith('/calendar'))
+        return Response.json({ period: 'week', from: '2026-11-30', to: '2026-12-07', items: [] });
+      if (path.endsWith('/summary')) return Response.json({ items: [] });
+      if (path.endsWith('/guardrail-check'))
+        return Response.json({
+          profileVersion: 1,
+          checkedAt: '2026-12-02T03:00:00.000Z',
+          findings: [],
+          missingDisclaimers: [],
+          truncated: false,
+        });
+      if (path.endsWith('/metrics'))
+        return Response.json({
+          reach: 1,
+          engagements: 1,
+          linkClicks: 1,
+          bookings: 1,
+          recordedAt: '2026-12-02T03:00:00.000Z',
+          recordedBy: { type: 'user', id: 'u' },
+        });
+      return Response.json(item, {
+        status: request.method === 'POST' && path.endsWith('/items') ? 201 : 200,
+      });
+    });
+    expect(await api.listContent(TENANT, BRAND)).toEqual([item]);
+    await api.listContent(TENANT, BRAND, 'archived');
+    expect(await api.getContent(TENANT, BRAND, ITEM)).toEqual(item);
+    await api.createContent(TENANT, BRAND, {
+      status: 'idea',
+      format: 'caption',
+      channel: 'instagram',
+      audience: 'b2c',
+      language: 'th',
+      title: 'T',
+    });
+    await api.updateContent(TENANT, BRAND, ITEM, { body: 'ใหม่', plannedAt: null });
+    await api.checkContent(TENANT, BRAND, ITEM);
+    for (const action of ['draft', 'submit', 'unschedule', 'archive', 'revise'] as const) {
+      await api.moveContent(TENANT, BRAND, ITEM, action);
+    }
+    await api.reviewContent(TENANT, BRAND, ITEM, 'approve', undefined);
+    await api.reviewContent(TENANT, BRAND, ITEM, 'approve', 'ดี');
+    await api.reviewContent(TENANT, BRAND, ITEM, 'request_changes', 'แก้');
+    await api.reviewContent(TENANT, BRAND, ITEM, 'request_changes', undefined);
+    await api.scheduleContent(TENANT, BRAND, ITEM, '2026-12-06T19:00:00+07:00');
+    await api.publishContent(TENANT, BRAND, ITEM, 'https://x.com/1', undefined);
+    await api.publishContent(TENANT, BRAND, ITEM, 'https://x.com/1', '2026-12-06T19:05:00+07:00');
+    await api.recordContentMetrics(TENANT, BRAND, ITEM, {
+      reach: 1,
+      engagements: 1,
+      linkClicks: 1,
+      bookings: 1,
+    });
+    expect(await api.contentCalendar(TENANT, BRAND, 'month', '2026-12-02')).toMatchObject({
+      from: '2026-11-30',
+    });
+    expect(await api.contentSummary(TENANT, BRAND, '2026-12-01', '2026-12-31')).toEqual([]);
+
+    const content = `/v1/tenants/${TENANT}/brands/${BRAND}/content`;
+    expect(
+      calls.map((call) => [call.method, `${call.url.pathname}${call.url.search}`, call.body]),
+    ).toEqual([
+      ['GET', `${content}/items?limit=100`, undefined],
+      ['GET', `${content}/items?limit=100&status=archived`, undefined],
+      ['GET', `${content}/items/${ITEM}`, undefined],
+      [
+        'POST',
+        `${content}/items`,
+        {
+          status: 'idea',
+          format: 'caption',
+          channel: 'instagram',
+          audience: 'b2c',
+          language: 'th',
+          title: 'T',
+        },
+      ],
+      ['PATCH', `${content}/items/${ITEM}`, { body: 'ใหม่', plannedAt: null }],
+      ['POST', `${content}/items/${ITEM}/guardrail-check`, undefined],
+      ['POST', `${content}/items/${ITEM}/draft`, undefined],
+      ['POST', `${content}/items/${ITEM}/submit`, undefined],
+      ['POST', `${content}/items/${ITEM}/unschedule`, undefined],
+      ['POST', `${content}/items/${ITEM}/archive`, undefined],
+      ['POST', `${content}/items/${ITEM}/revise`, undefined],
+      ['POST', `${content}/items/${ITEM}/approve`, {}],
+      ['POST', `${content}/items/${ITEM}/approve`, { comment: 'ดี' }],
+      ['POST', `${content}/items/${ITEM}/request-changes`, { comment: 'แก้' }],
+      ['POST', `${content}/items/${ITEM}/request-changes`, { comment: '' }],
+      ['POST', `${content}/items/${ITEM}/schedule`, { plannedAt: '2026-12-06T19:00:00+07:00' }],
+      ['POST', `${content}/items/${ITEM}/publish`, { liveUrl: 'https://x.com/1' }],
+      [
+        'POST',
+        `${content}/items/${ITEM}/publish`,
+        { liveUrl: 'https://x.com/1', publishedAt: '2026-12-06T19:05:00+07:00' },
+      ],
+      [
+        'PUT',
+        `${content}/items/${ITEM}/metrics`,
+        { reach: 1, engagements: 1, linkClicks: 1, bookings: 1 },
+      ],
+      ['GET', `${content}/calendar?period=month&date=2026-12-02`, undefined],
+      ['GET', `${content}/metrics/summary?from=2026-12-01&to=2026-12-31`, undefined],
+    ]);
+  });
+
   it('turns a problem response into an ApiProblem with its code and request id', async () => {
     const { api } = fakeApi(() =>
       Response.json(

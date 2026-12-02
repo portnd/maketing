@@ -31,6 +31,7 @@ import type {
   AuditVerifier,
   BookingPort,
   BrandBrainPort,
+  ContentPort,
   IdentityDirectory,
   OnboardingPort,
   PipelinePort,
@@ -49,6 +50,7 @@ import {
   DEFAULT_BRAND_BRAIN_LIMITS,
   type BrandBrainRouteLimits,
 } from '../routes/brand-brain.js';
+import { contentRoutes } from '../routes/content.js';
 import { healthRoutes } from '../routes/health.js';
 import { meRoutes } from '../routes/me.js';
 import { onboardingRoutes } from '../routes/onboarding.js';
@@ -73,6 +75,7 @@ export interface ApiDependencies {
   readonly onboarding: OnboardingPort;
   readonly booking: BookingPort;
   readonly pipeline: PipelinePort;
+  readonly content: ContentPort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
     readonly max: number;
@@ -280,6 +283,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
     limits: deps.rateLimit.booking ?? DEFAULT_BOOKING_LIMITS,
   });
   await app.register(pipelineRoutes, { pipeline: deps.pipeline });
+  await app.register(contentRoutes, { content: deps.content });
 
   return app;
 }

@@ -10,7 +10,7 @@ export function failure(error: unknown): CallToolResult {
         : error.status === 403
           ? 'your role in this workspace does not allow this'
           : error.status === 404
-            ? 'no such workspace, brand, document, profile, booking or pipeline record for your account'
+            ? 'no such workspace, brand, document, profile, booking, pipeline record or content item for your account'
             : error.status === 400
               ? error.paths.length === 0
                 ? 'the arguments were rejected'
@@ -35,4 +35,30 @@ export function result(structured: Record<string, unknown>): CallToolResult {
     structuredContent: structured,
     content: [{ type: 'text', text: JSON.stringify(structured) }],
   };
+}
+
+/**
+ * Runs one tool's work: its structured result, or a short refusal. A tool that knows what a 409
+ * means for it passes `conflict`, its own explanation; every other refusal gets the shared one.
+ */
+export async function run<T extends Record<string, unknown>>(
+  work: () => Promise<T>,
+  conflict?: string,
+): Promise<CallToolResult> {
+  try {
+    return result(await work());
+  } catch (error) {
+    if (conflict !== undefined && error instanceof ApiError && error.status === 409) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: `Agency OS: ${conflict} (CONFLICT).` }],
+      };
+    }
+    return failure(error);
+  }
+}
+
+/** A refusal decided here, before any API call (a state guard or a limit the schema cannot say). */
+export function refusal(reason: string): CallToolResult {
+  return { isError: true, content: [{ type: 'text', text: `Agency OS: ${reason}.` }] };
 }

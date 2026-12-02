@@ -398,6 +398,57 @@ export interface BrandBrainProfiles {
   version: Int8;
 }
 
+export interface ContentItemMetrics {
+  bookings: Int8;
+  created_at: Generated<Timestamp>;
+  engagements: Int8;
+  item_id: string;
+  link_clicks: Int8;
+  reach: Int8;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ContentItems {
+  audience: string;
+  body: Generated<string>;
+  brand_id: string;
+  channel: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision: string | null;
+  /**
+   * Free text from the reviewer (may name people); never copied into audit metadata.
+   */
+  decision_comment: string | null;
+  format: string;
+  /**
+   * Last deterministic check against the approved profile: findings (term, field, offsets), missing disclaimers.
+   */
+  guardrail_check: Json | null;
+  hashtags: Generated<string[]>;
+  id: string;
+  language: string;
+  live_url: string | null;
+  media_links: Generated<string[]>;
+  media_notes: string | null;
+  planned_at: Timestamp | null;
+  published_at: Timestamp | null;
+  review_approval_id: string | null;
+  status: string;
+  submitted_at: Timestamp | null;
+  submitted_by_id: string | null;
+  submitted_by_type: string | null;
+  tenant_id: string;
+  title: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface CoreApprovalRequests {
   created_at: Generated<Timestamp>;
   decided_at: Timestamp | null;
@@ -719,6 +770,8 @@ export interface DB {
   'brand_brain.documents': BrandBrainDocuments;
   'brand_brain.profile_extractions': BrandBrainProfileExtractions;
   'brand_brain.profiles': BrandBrainProfiles;
+  'content.item_metrics': ContentItemMetrics;
+  'content.items': ContentItems;
   'core.approval_requests': CoreApprovalRequests;
   'core.audit_chain_heads': CoreAuditChainHeads;
   'core.audit_events': CoreAuditEvents;

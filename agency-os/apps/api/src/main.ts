@@ -26,6 +26,11 @@ import {
 } from '@agency-os/agent-runtime';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
 import { createBrandBrainService, createKyselyBrandBrainUnitOfWork } from '@agency-os/brand-brain';
+import {
+  CONTENT_REVIEW_KIND,
+  createContentService,
+  createKyselyContentUnitOfWork,
+} from '@agency-os/content';
 import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
 import {
   BOOKING_TIME_ZONE,
@@ -46,6 +51,7 @@ import { createApprovalsAdapter } from './adapters/approvals.js';
 import { createBookingAdapter } from './adapters/booking.js';
 import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
+import { createContentAdapter, createContentBrandSource } from './adapters/content.js';
 import {
   createAnalyticsFacts,
   createBrandBrainFacts,
@@ -180,8 +186,9 @@ const app = await buildApp({
       uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
       ids: uuidV7Generator,
       clock: systemClock,
-      // Decided in the pipeline, under pipeline.approve, with the draft or proposal (ADR 0036).
-      moduleDecidedKinds: PIPELINE_APPROVAL_KINDS,
+      // Decided with their own record, under their own permission: the pipeline's outreach and
+      // proposals (ADR 0036) and content reviews (ADR 0037).
+      moduleDecidedKinds: [...PIPELINE_APPROVAL_KINDS, CONTENT_REVIEW_KIND],
     }),
   ),
   analytics: createAnalyticsAdapter(
@@ -242,6 +249,14 @@ const app = await buildApp({
       }),
       brands: createBrandDirectory(brandBrain),
       offers: createOfferCatalog(brandBrain),
+      ids: uuidV7Generator,
+      clock: systemClock,
+    }),
+  ),
+  content: createContentAdapter(
+    createContentService({
+      uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+      brands: createContentBrandSource(brandBrain),
       ids: uuidV7Generator,
       clock: systemClock,
     }),

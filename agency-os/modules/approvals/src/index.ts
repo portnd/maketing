@@ -6,6 +6,7 @@ export {
   type DecideApprovalCommand,
   type ExpireApprovalCommand,
   type ListPendingQuery,
+  type RequestApprovalCommand,
 } from './application/approvals-service.js';
 export type {
   ApprovalEffects,

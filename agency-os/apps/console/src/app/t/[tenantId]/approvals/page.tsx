@@ -54,7 +54,9 @@ export default async function ApprovalsPage({
                     />
                   ) : (
                     <Link href={decidedElsewhere} className={buttonClass('secondary')}>
-                      อ่านและตัดสินในหน้าไปป์ไลน์ B2B
+                      {approval.kind === 'content.review'
+                        ? 'เปิดคอนเทนต์เพื่อตรวจและอนุมัติ'
+                        : 'อ่านและตัดสินในหน้าไปป์ไลน์ B2B'}
                     </Link>
                   )}
                 </Card>

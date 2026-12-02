@@ -1,0 +1,97 @@
+import type {
+  ContentAction,
+  ContentChannel,
+  ContentFormat,
+  ContentStatus,
+  GuardrailFinding,
+} from '../server/api/client';
+
+/** Thai names for the Content Engine's API enums; unknown values show as-is. */
+function lookup<K extends string>(table: Readonly<Record<K, string>>, value: string): string {
+  return (table as Readonly<Record<string, string>>)[value] ?? value;
+}
+
+const FORMAT: Readonly<Record<ContentFormat, string>> = {
+  carousel: 'Carousel (หลายภาพ)',
+  reel_script: 'สคริปต์ Reel / คลิปสั้น',
+  caption: 'แคปชัน',
+  story: 'Story',
+  blog_post: 'บทความบล็อก',
+  linkedin_post: 'โพสต์ LinkedIn',
+  gbp_post: 'โพสต์ Google Business Profile',
+};
+
+const CHANNEL: Readonly<Record<ContentChannel, string>> = {
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  tiktok: 'TikTok',
+  linkedin: 'LinkedIn',
+  google_business: 'Google Business Profile',
+  website: 'เว็บไซต์',
+  line: 'LINE OA',
+};
+
+const STATUS: Readonly<Record<ContentStatus, string>> = {
+  idea: 'ไอเดีย',
+  draft: 'ฉบับร่าง',
+  in_review: 'รอตรวจ',
+  approved: 'อนุมัติแล้ว',
+  changes_requested: 'ขอให้แก้ไข',
+  scheduled: 'ตั้งเวลาแล้ว',
+  published: 'เผยแพร่แล้ว',
+  archived: 'เก็บเข้าคลัง',
+};
+
+const AUDIENCE: Readonly<Record<'b2c' | 'b2b', string>> = {
+  b2c: 'ลูกค้าทั่วไป (B2C)',
+  b2b: 'องค์กร (B2B)',
+};
+
+const LANGUAGE: Readonly<Record<'th' | 'en', string>> = { th: 'ไทย', en: 'อังกฤษ' };
+
+const ACTION: Readonly<Record<ContentAction, string>> = {
+  start_draft: 'เริ่มเขียนฉบับร่าง',
+  submit: 'ส่งตรวจ',
+  approve: 'อนุมัติ',
+  request_changes: 'ขอให้แก้ไข',
+  schedule: 'ตั้งเวลา',
+  unschedule: 'ยกเลิกการตั้งเวลา',
+  publish: 'บันทึกว่าเผยแพร่แล้ว',
+  archive: 'เก็บเข้าคลัง',
+  revise: 'นำกลับมาแก้ไข',
+};
+
+const FINDING_KIND: Readonly<Record<GuardrailFinding['kind'], string>> = {
+  prohibited_claim: 'คำกล่าวอ้างต้องห้าม',
+  avoid_term: 'คำที่แบรนด์เลี่ยง',
+};
+
+const FIELD: Readonly<Record<GuardrailFinding['field'], string>> = {
+  title: 'หัวข้อ',
+  body: 'เนื้อหา',
+  hashtags: 'แฮชแท็ก',
+  media_notes: 'บันทึกสื่อ',
+};
+
+export const contentFormatLabel = (value: string): string => lookup(FORMAT, value);
+export const contentChannelLabel = (value: string): string => lookup(CHANNEL, value);
+export const contentStatusLabel = (value: string): string => lookup(STATUS, value);
+export const contentAudienceLabel = (value: string): string => lookup(AUDIENCE, value);
+export const contentLanguageLabel = (value: string): string => lookup(LANGUAGE, value);
+export const contentActionLabel = (value: string): string => lookup(ACTION, value);
+export const findingKindLabel = (value: string): string => lookup(FINDING_KIND, value);
+export const findingFieldLabel = (value: string): string => lookup(FIELD, value);
+
+/** Badge tone per status: what needs a person stands out. */
+export const STATUS_TONE: Readonly<
+  Record<ContentStatus, 'neutral' | 'success' | 'warning' | 'danger' | 'info'>
+> = {
+  idea: 'neutral',
+  draft: 'neutral',
+  in_review: 'warning',
+  approved: 'success',
+  changes_requested: 'danger',
+  scheduled: 'info',
+  published: 'success',
+  archived: 'neutral',
+};

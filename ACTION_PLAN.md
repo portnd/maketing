@@ -354,8 +354,8 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 **BUILD — Content**
 - [ ] นำเข้าวิดีโอและเสียงจาก session จริง → ตัดคลิปช่วงเด่นอัตโนมัติ → คำบรรยายไทย → ขนาด 9:16, 4:5, 1:1
-- [ ] สร้างโพสต์ให้ความรู้ (carousel, caption, script) จาก Brand Brain
-- [ ] Claims checker + การอนุมัติก่อนเผยแพร่ + ตารางเผยแพร่
+- [x] สร้างโพสต์ให้ความรู้ (carousel, caption, script) จาก Brand Brain: Claude chat ร่างผ่าน MCP (prompt `write_post`, `content_plan_week`) ระบบเก็บและบังคับกฎ (ADR 0037)
+- [x] Claims checker + การอนุมัติก่อนเผยแพร่ + ตารางเผยแพร่: ตรวจคำต้องห้ามแบบ deterministic ฝั่ง server, อนุมัติผ่าน `content.review` และปฏิทินเวลาไทย (ยังไม่โพสต์อัตโนมัติ)
 - [ ] คอนเทนต์ B2B: case study องค์กร, โพสต์ LinkedIn และ one-pager
 
 **BUILD — Local Search**
@@ -482,6 +482,14 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **Pipeline:** นำเข้า footage → ตัดคลิป → คำบรรยาย → ข้อความ → claims check → อนุมัติ → เผยแพร่ → ผลลัพธ์กลับเข้า Brand Brain
 - **Autonomy:** L1
 - **KPI:** จำนวนชิ้นต่อสัปดาห์, อัตราผ่านการอนุมัติ, engagement และจำนวนการจองที่มาจากคอนเทนต์
+- **สถานะ v1 (2026-12-02, ADR 0037):**
+  - `modules/content` + schema `content` (migration 0022): ชิ้นงานต่อแบรนด์ (รูปแบบ 7 แบบ, ช่องทาง 7 ช่อง, B2C/B2B, ไทย/อังกฤษ, เนื้อหา Markdown จำกัดความยาวตามรูปแบบ, แฮชแท็ก, บันทึกและลิงก์สื่อ https) และผลลัพธ์ต่อชิ้น (reach, engagement, คลิก, การจองที่มาจากโพสต์)
+  - วงจรสถานะเป็น state machine ใน domain พร้อม property test: ไอเดีย → ร่าง → รอตรวจ → อนุมัติ/ขอแก้ → ตั้งเวลา → เผยแพร่ (บันทึกเองพร้อมลิงก์จริง) → คลัง; แก้คำได้เฉพาะก่อนส่งตรวจ งานที่อนุมัติแล้วต้อง "นำกลับมาแก้ไข" และส่งตรวจใหม่
+  - **ตรวจคำต้องห้ามก่อนส่งตรวจ:** เทียบกับ `prohibitedClaims` และ `avoidTerms` ของโปรไฟล์ที่อนุมัติ ปรับรูปข้อความไทย/อังกฤษ (ตัดอักขระล่องหน, ช่องว่างระหว่างอักษรไทย, ำ ที่พิมพ์เป็น ํ+า, แ ที่พิมพ์เป็น เเ) บันทึกคำ ตำแหน่ง และข้อความกำกับที่ขาด ไม่บล็อกการส่งแต่ผู้ตรวจเห็นไฮไลต์ในเนื้อหา; คำที่อยู่ในข้อความกำกับที่แบรนด์บังคับไม่นับ; ไม่มีโปรไฟล์ที่อนุมัติ = ส่งตรวจไม่ได้
+  - **อนุมัติ:** ส่งตรวจเปิด approval request ชนิด `content.review` ใน transaction เดียวกับชิ้นงาน อนุมัติหรือขอแก้ (ต้องมีความเห็น) ที่หน้าคอนเทนต์เท่านั้น คิวอนุมัติกลางลิงก์มาที่ชิ้นงาน; audit ทุกการเปลี่ยนสถานะ (ไม่เก็บเนื้อหา) และ outbox `content.submitted`, `content.approved`, `content.published` (เฉพาะ id)
+  - สิทธิ์ใหม่ `content.read` (ทุก role), `content.write` (ผู้เขียนเนื้อหาแบรนด์), `content.approve` (ฝั่ง Creative Director และฝั่งลูกค้า เหมือนผู้อนุมัติโปรไฟล์)
+  - API 17 route, Console แท็บ "คอนเทนต์" (บอร์ดตามสถานะ, ปฏิทินสัปดาห์/เดือน, หน้าแก้ไขพร้อมไฮไลต์คำต้องห้าม, ตรวจ/อนุมัติ, ตั้งเวลา, บันทึกการเผยแพร่และผลลัพธ์) และ MCP 8 เครื่องมือ + prompt `content_plan_week`, `write_post` (อนุมัติและบันทึกการเผยแพร่ทำใน Console เท่านั้น)
+  - ยังไม่ทำ: โพสต์อัตโนมัติ (รอสิทธิ์เพจ/บัญชี), ตัดต่อ footage, ดึงผลลัพธ์อัตโนมัติจากแพลตฟอร์ม และการบังคับให้ผู้อนุมัติเป็นคนละคนกับผู้ส่ง
 
 ### 8.6 Local Search Engine (SEO / GEO)
 - **เป้าหมาย:** ให้ลูกค้าค้นเจอทั้งบน Google Maps, Google Search และในคำตอบของ AI
@@ -1153,6 +1161,11 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — v1.26 Content Engine v1 (ข้อ 8.5, ADR 0037) เสร็จก่อนกำหนด W8–W9:
+  - schema `content` (migration 0022): ชิ้นงาน วงจรสถานะ (state machine + property test) และผลลัพธ์ต่อชิ้น; FORCE RLS และ constraint ทุก invariant (งานที่อนุมัติ/ตั้งเวลา/เผยแพร่ต้องมีการอนุมัติของคน)
+  - ตรวจคำต้องห้ามแบบ deterministic จากโปรไฟล์ที่อนุมัติ (ไทย/อังกฤษ) ก่อนส่งตรวจ และอนุมัติผ่าน approvals ใน transaction เดียวกันด้วยกลไกเดียวกับ pipeline (`createScopedApprovalsUnitOfWork` + `moduleDecidedKinds`, `request` รับ id ที่ module เลือกเองได้) โดย `content.review` ตัดสินได้ที่หน้าคอนเทนต์เท่านั้น
+  - สิทธิ์ใหม่ `content.read`, `content.write`, `content.approve`; API 17 route, Console แท็บ "คอนเทนต์", MCP 8 เครื่องมือ + 2 prompt
+  - ยังไม่โพสต์ขึ้นแพลตฟอร์มอัตโนมัติ และยังไม่ตัดต่อ footage
 - **2026-12-02** — v1.25 B2B Pipeline Engine v1 (ข้อ 8.7, ADR 0036) เสร็จก่อนกำหนด W10–W11:
   - schema `pipeline` (migration 0021): ICP, องค์กร, ผู้ติดต่อ (แหล่งที่มา + เลิกรับถาวร), ดีล (state machine + trigger), ข้อความติดต่อ และใบเสนอราคา (ยอดรวมจำนวนเต็ม VAT 7%)
   - ขออนุมัติผ่าน approvals module ใน transaction เดียวกัน (`createScopedApprovalsUnitOfWork`) และ route อนุมัติทั่วไปปฏิเสธรายการของ pipeline (`moduleDecidedKinds`) ให้ตัดสินด้วยสิทธิ์ `pipeline.approve` เท่านั้น
