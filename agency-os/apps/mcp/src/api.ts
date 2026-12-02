@@ -285,6 +285,86 @@ const bookingsSchema = z.object({
   items: z.array(bookingSchema),
   nextCursor: z.string().optional(),
 });
+const actorSchema = z.object({ type: z.string(), id: z.string() });
+const guardrailCheckSchema = z.object({
+  profileVersion: z.number(),
+  checkedAt: z.string(),
+  findings: z.array(
+    z.object({
+      kind: z.string(),
+      term: z.string(),
+      field: z.string(),
+      index: z.number().optional(),
+      start: z.number(),
+      end: z.number(),
+    }),
+  ),
+  missingDisclaimers: z.array(z.string()),
+  truncated: z.boolean(),
+});
+const contentItemSchema = z.object({
+  id: uuid,
+  brandId: uuid,
+  format: z.string(),
+  channel: z.string(),
+  audience: z.string(),
+  language: z.string(),
+  title: z.string(),
+  body: z.string(),
+  hashtags: z.array(z.string()),
+  mediaNotes: z.string().optional(),
+  mediaLinks: z.array(z.string()),
+  status: z.string(),
+  plannedAt: z.string().optional(),
+  liveUrl: z.string().optional(),
+  publishedAt: z.string().optional(),
+  guardrailCheck: guardrailCheckSchema.optional(),
+  review: z
+    .object({ approvalId: uuid, submittedAt: z.string(), submittedBy: actorSchema })
+    .optional(),
+  decision: z
+    .object({
+      outcome: z.string(),
+      by: z.string(),
+      at: z.string(),
+      comment: z.string().optional(),
+    })
+    .optional(),
+  allowedActions: z.array(z.string()),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+const contentPageSchema = z.object({
+  items: z.array(contentItemSchema),
+  nextCursor: z.string().optional(),
+});
+const contentCalendarSchema = z.object({
+  period: z.string(),
+  from: isoDate,
+  to: isoDate,
+  items: z.array(contentItemSchema),
+});
+const contentMetricsSchema = z.object({
+  reach: count,
+  engagements: count,
+  linkClicks: count,
+  bookings: count,
+  recordedAt: z.string(),
+});
+const contentSummarySchema = z.object({
+  items: z.array(
+    z.object({
+      format: z.string(),
+      channel: z.string(),
+      published: count,
+      measured: count,
+      reach: count,
+      engagements: count,
+      linkClicks: count,
+      bookings: count,
+    }),
+  ),
+});
 const problemSchema = z
   .object({
     code: z.string(),
@@ -317,6 +397,32 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export type AddedDocument = z.output<typeof addedDocumentSchema>;
 export type Readiness = z.output<typeof readinessSchema>;
 export type RequirementView = z.output<typeof requirementSchema>;
+export type ContentItem = z.output<typeof contentItemSchema>;
+export type GuardrailCheck = z.output<typeof guardrailCheckSchema>;
+export type ContentCalendar = z.output<typeof contentCalendarSchema>;
+export type ContentMetrics = z.output<typeof contentMetricsSchema>;
+export type ContentSummary = z.output<typeof contentSummarySchema>['items'];
+
+/** A content item's fields as the API takes them (create needs format, channel, audience, language, title). */
+export interface ContentFields {
+  readonly format?: string | undefined;
+  readonly channel?: string | undefined;
+  readonly audience?: string | undefined;
+  readonly language?: string | undefined;
+  readonly title?: string | undefined;
+  readonly body?: string | undefined;
+  readonly hashtags?: readonly string[] | undefined;
+  readonly mediaNotes?: string | undefined;
+  readonly mediaLinks?: readonly string[] | undefined;
+  readonly plannedAt?: string | undefined;
+}
+
+export interface NewContentMetrics {
+  readonly reach: number;
+  readonly engagements: number;
+  readonly linkClicks: number;
+  readonly bookings: number;
+}
 
 /** A document to add to Brand Brain, as the API takes it. */
 export interface NewBrandDocument {
@@ -469,10 +575,67 @@ export interface AgencyApi extends PipelineApi {
     key: string,
     change: RequirementStatusChange,
   ): Promise<RequirementView>;
+  /** Content items, newest first; without a status every item except archived ones. */
+  contentItems(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    query: { readonly status?: string | undefined; readonly limit: number },
+  ): Promise<readonly ContentItem[]>;
+  contentItem(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+  ): Promise<ContentItem>;
+  createContentDraft(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    fields: ContentFields,
+  ): Promise<ContentItem>;
+  updateContent(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    fields: ContentFields,
+  ): Promise<ContentItem>;
+  checkContent(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+  ): Promise<GuardrailCheck>;
+  submitContent(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+  ): Promise<ContentItem>;
+  contentCalendar(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    query: { readonly period: 'week' | 'month'; readonly date: string },
+  ): Promise<ContentCalendar>;
+  recordContentMetrics(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    metrics: NewContentMetrics,
+  ): Promise<ContentMetrics>;
+  contentSummary(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    range: { readonly from: string; readonly to: string },
+  ): Promise<ContentSummary>;
 }
 
 interface ApiRequest {
-  readonly method: 'GET' | 'POST' | 'PUT';
+  readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH';
   readonly path: string;
   readonly query?: Record<string, string>;
   readonly body?: unknown;
@@ -543,6 +706,14 @@ export function createAgencyApi(deps: {
     encodeURIComponent(z.string().regex(REQUIREMENT_KEY).parse(value));
   const brandPath = (tenantId: string, brandId: string) =>
     `/v1/tenants/${id(tenantId)}/brands/${id(brandId)}`;
+
+  const contentPath = (tenantId: string, brandId: string) =>
+    `${brandPath(tenantId, brandId)}/content`;
+  const itemPath = (tenantId: string, brandId: string, itemId: string) =>
+    `${contentPath(tenantId, brandId)}/items/${id(itemId)}`;
+  /** Only the fields given: on update a field left out stays as it is. */
+  const contentBody = (fields: ContentFields) =>
+    Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 
   return {
     ...createPipelineApi(call),
@@ -751,6 +922,88 @@ export function createAgencyApi(deps: {
         },
         requirementSchema,
       );
+    },
+    async contentItems(token, tenantId, brandId, query) {
+      return (
+        await get(
+          token,
+          `${contentPath(tenantId, brandId)}/items`,
+          {
+            limit: String(query.limit),
+            ...(query.status !== undefined && { status: query.status }),
+          },
+          contentPageSchema,
+        )
+      ).items;
+    },
+    async contentItem(token, tenantId, brandId, itemId) {
+      return get(token, itemPath(tenantId, brandId, itemId), {}, contentItemSchema);
+    },
+    async createContentDraft(token, tenantId, brandId, fields) {
+      return call(
+        token,
+        {
+          method: 'POST',
+          path: `${contentPath(tenantId, brandId)}/items`,
+          body: { status: 'draft', ...contentBody(fields) },
+        },
+        contentItemSchema,
+      );
+    },
+    async updateContent(token, tenantId, brandId, itemId, fields) {
+      return call(
+        token,
+        { method: 'PATCH', path: itemPath(tenantId, brandId, itemId), body: contentBody(fields) },
+        contentItemSchema,
+      );
+    },
+    async checkContent(token, tenantId, brandId, itemId) {
+      return call(
+        token,
+        { method: 'POST', path: `${itemPath(tenantId, brandId, itemId)}/guardrail-check` },
+        guardrailCheckSchema,
+      );
+    },
+    async submitContent(token, tenantId, brandId, itemId) {
+      return call(
+        token,
+        { method: 'POST', path: `${itemPath(tenantId, brandId, itemId)}/submit` },
+        contentItemSchema,
+      );
+    },
+    async contentCalendar(token, tenantId, brandId, query) {
+      return get(
+        token,
+        `${contentPath(tenantId, brandId)}/calendar`,
+        { period: query.period, date: isoDate.parse(query.date) },
+        contentCalendarSchema,
+      );
+    },
+    async recordContentMetrics(token, tenantId, brandId, itemId, metrics) {
+      return call(
+        token,
+        {
+          method: 'PUT',
+          path: `${itemPath(tenantId, brandId, itemId)}/metrics`,
+          body: {
+            reach: metrics.reach,
+            engagements: metrics.engagements,
+            linkClicks: metrics.linkClicks,
+            bookings: metrics.bookings,
+          },
+        },
+        contentMetricsSchema,
+      );
+    },
+    async contentSummary(token, tenantId, brandId, range) {
+      return (
+        await get(
+          token,
+          `${contentPath(tenantId, brandId)}/metrics/summary`,
+          { from: isoDate.parse(range.from), to: isoDate.parse(range.to) },
+          contentSummarySchema,
+        )
+      ).items;
     },
   };
 }

@@ -541,5 +541,56 @@ describe('approvals (PostgreSQL)', () => {
         return Promise.resolve();
       });
     });
+
+    it('opens with the id the owning module chose and decides its kind (content review)', async () => {
+      const tenant = await newTenant();
+      const scope = { tenantId: tenant.tenantId, userId: tenant.approver };
+      const KIND = 'content.review';
+      const id = uuidV7Generator.next<'ApprovalId'>();
+      const inner = (trx: Parameters<typeof createScopedApprovalsUnitOfWork>[0]) =>
+        createApprovalsService({
+          uow: createScopedApprovalsUnitOfWork(trx, scope, uuidV7Generator),
+          ids: uuidV7Generator,
+          clock,
+          moduleDecidedKinds: [KIND],
+        });
+      const openedNow = await withAccessScope(db, scope, (trx) =>
+        inner(trx).request({ ...openInput(tenant.tenantId, { kind: KIND }), id }),
+      );
+      expect(openedNow).toMatchObject({ ok: true, value: { id, kind: KIND, status: 'pending' } });
+
+      const decided = await withAccessScope(db, scope, (trx) =>
+        inner(trx).decide({
+          tenantId: tenant.tenantId,
+          approvalId: id,
+          kind: KIND,
+          decision: 'reject',
+          decidedBy: tenant.approver,
+          note: 'แก้คำว่า "รักษา"',
+        }),
+      );
+      expect(decided).toMatchObject({ ok: true, value: { status: 'rejected' } });
+      expect(await statusOf(id)).toEqual({
+        status: 'rejected',
+        decided_by: tenant.approver,
+        decision_note: 'แก้คำว่า "รักษา"',
+      });
+      expect((await outboxEvents(tenant.tenantId)).map((event) => event.event_type)).toEqual([
+        'approval.requested',
+        'approval.decided',
+      ]);
+    });
+
+    it('refuses an invalid request with a chosen id without writing', async () => {
+      const tenant = await newTenant();
+      const id = uuidV7Generator.next<'ApprovalId'>();
+      const result = await createApprovalsService({ uow, ids: uuidV7Generator, clock }).request({
+        ...openInput(tenant.tenantId, { kind: 'Not A Kind' }),
+        id,
+      });
+      expect(result.ok ? undefined : result.error.code).toBe('VALIDATION_FAILED');
+      expect(await statusOf(id)).toBeUndefined();
+      expect(await auditActions(tenant.tenantId)).toEqual([]);
+    });
   });
 });

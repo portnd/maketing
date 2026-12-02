@@ -2488,6 +2488,2359 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/calendar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Items planned in a week (Monday to Sunday) or a month, in Bangkok time
+     * @description `from` is the first day shown and `to` the day after the last.
+     */
+    get: {
+      parameters: {
+        query: {
+          date: string;
+          period?: 'week' | 'month';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date */
+              from: string;
+              items: {
+                allowedActions: (
+                  | 'start_draft'
+                  | 'submit'
+                  | 'approve'
+                  | 'request_changes'
+                  | 'schedule'
+                  | 'unschedule'
+                  | 'publish'
+                  | 'archive'
+                  | 'revise'
+                )[];
+                /** @enum {string} */
+                audience: 'b2c' | 'b2b';
+                body: string;
+                /** Format: uuid */
+                brandId: string;
+                /** @enum {string} */
+                channel:
+                  | 'instagram'
+                  | 'facebook'
+                  | 'tiktok'
+                  | 'linkedin'
+                  | 'google_business'
+                  | 'website'
+                  | 'line';
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                decision?: {
+                  /** Format: date-time */
+                  at: string;
+                  /** Format: uuid */
+                  by: string;
+                  comment?: string;
+                  /** @enum {string} */
+                  outcome: 'approved' | 'changes_requested';
+                };
+                /** @enum {string} */
+                format:
+                  | 'carousel'
+                  | 'reel_script'
+                  | 'caption'
+                  | 'story'
+                  | 'blog_post'
+                  | 'linkedin_post'
+                  | 'gbp_post';
+                guardrailCheck?: {
+                  /** Format: date-time */
+                  checkedAt: string;
+                  findings: {
+                    end: number;
+                    /** @enum {string} */
+                    field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                    index?: number;
+                    /** @enum {string} */
+                    kind: 'prohibited_claim' | 'avoid_term';
+                    start: number;
+                    term: string;
+                  }[];
+                  missingDisclaimers: string[];
+                  profileVersion: number;
+                  truncated: boolean;
+                };
+                hashtags: string[];
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                language: 'th' | 'en';
+                liveUrl?: string;
+                mediaLinks: string[];
+                mediaNotes?: string;
+                /** Format: date-time */
+                plannedAt?: string;
+                /** Format: date-time */
+                publishedAt?: string;
+                review?: {
+                  /** Format: uuid */
+                  approvalId: string;
+                  /** Format: date-time */
+                  submittedAt: string;
+                  submittedBy: {
+                    id: string;
+                    /** @enum {string} */
+                    type: 'user' | 'agent' | 'system';
+                  };
+                };
+                /** @enum {string} */
+                status:
+                  | 'idea'
+                  | 'draft'
+                  | 'in_review'
+                  | 'approved'
+                  | 'changes_requested'
+                  | 'scheduled'
+                  | 'published'
+                  | 'archived';
+                title: string;
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+              /** @enum {string} */
+              period: 'week' | 'month';
+              /** Format: date */
+              to: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Content items of a brand, newest first
+     * @description Without `status`, every item except archived ones.
+     */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+          limit?: number;
+          status?:
+            | 'idea'
+            | 'draft'
+            | 'in_review'
+            | 'approved'
+            | 'changes_requested'
+            | 'scheduled'
+            | 'published'
+            | 'archived';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                allowedActions: (
+                  | 'start_draft'
+                  | 'submit'
+                  | 'approve'
+                  | 'request_changes'
+                  | 'schedule'
+                  | 'unschedule'
+                  | 'publish'
+                  | 'archive'
+                  | 'revise'
+                )[];
+                /** @enum {string} */
+                audience: 'b2c' | 'b2b';
+                body: string;
+                /** Format: uuid */
+                brandId: string;
+                /** @enum {string} */
+                channel:
+                  | 'instagram'
+                  | 'facebook'
+                  | 'tiktok'
+                  | 'linkedin'
+                  | 'google_business'
+                  | 'website'
+                  | 'line';
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                decision?: {
+                  /** Format: date-time */
+                  at: string;
+                  /** Format: uuid */
+                  by: string;
+                  comment?: string;
+                  /** @enum {string} */
+                  outcome: 'approved' | 'changes_requested';
+                };
+                /** @enum {string} */
+                format:
+                  | 'carousel'
+                  | 'reel_script'
+                  | 'caption'
+                  | 'story'
+                  | 'blog_post'
+                  | 'linkedin_post'
+                  | 'gbp_post';
+                guardrailCheck?: {
+                  /** Format: date-time */
+                  checkedAt: string;
+                  findings: {
+                    end: number;
+                    /** @enum {string} */
+                    field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                    index?: number;
+                    /** @enum {string} */
+                    kind: 'prohibited_claim' | 'avoid_term';
+                    start: number;
+                    term: string;
+                  }[];
+                  missingDisclaimers: string[];
+                  profileVersion: number;
+                  truncated: boolean;
+                };
+                hashtags: string[];
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                language: 'th' | 'en';
+                liveUrl?: string;
+                mediaLinks: string[];
+                mediaNotes?: string;
+                /** Format: date-time */
+                plannedAt?: string;
+                /** Format: date-time */
+                publishedAt?: string;
+                review?: {
+                  /** Format: uuid */
+                  approvalId: string;
+                  /** Format: date-time */
+                  submittedAt: string;
+                  submittedBy: {
+                    id: string;
+                    /** @enum {string} */
+                    type: 'user' | 'agent' | 'system';
+                  };
+                };
+                /** @enum {string} */
+                status:
+                  | 'idea'
+                  | 'draft'
+                  | 'in_review'
+                  | 'approved'
+                  | 'changes_requested'
+                  | 'scheduled'
+                  | 'published'
+                  | 'archived';
+                title: string;
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Create a content item (an idea or a draft)
+     * @description Credited to the caller and audited as `content.item_created`. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            audience: 'b2c' | 'b2b';
+            body?: string;
+            /** @enum {string} */
+            channel:
+              | 'instagram'
+              | 'facebook'
+              | 'tiktok'
+              | 'linkedin'
+              | 'google_business'
+              | 'website'
+              | 'line';
+            /** @enum {string} */
+            format:
+              | 'carousel'
+              | 'reel_script'
+              | 'caption'
+              | 'story'
+              | 'blog_post'
+              | 'linkedin_post'
+              | 'gbp_post';
+            hashtags?: string[];
+            /** @enum {string} */
+            language: 'th' | 'en';
+            mediaLinks?: string[];
+            mediaNotes?: string | null;
+            plannedAt?: string | null;
+            /**
+             * @default draft
+             * @enum {string}
+             */
+            status?: 'idea' | 'draft';
+            title: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One content item, with its guardrail findings, review and recorded results */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              metrics?: {
+                bookings: number;
+                engagements: number;
+                linkClicks: number;
+                reach: number;
+                /** Format: date-time */
+                recordedAt: string;
+                recordedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Change the words or the plan of an item that is still being written
+     * @description Only for idea, draft and changes_requested items (409 otherwise). Fields left out stay; null clears mediaNotes or plannedAt. Drops the last guardrail check. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            audience?: 'b2c' | 'b2b';
+            body?: string;
+            /** @enum {string} */
+            channel?:
+              | 'instagram'
+              | 'facebook'
+              | 'tiktok'
+              | 'linkedin'
+              | 'google_business'
+              | 'website'
+              | 'line';
+            /** @enum {string} */
+            format?:
+              | 'carousel'
+              | 'reel_script'
+              | 'caption'
+              | 'story'
+              | 'blog_post'
+              | 'linkedin_post'
+              | 'gbp_post';
+            hashtags?: string[];
+            /** @enum {string} */
+            language?: 'th' | 'en';
+            mediaLinks?: string[];
+            mediaNotes?: string | null;
+            plannedAt?: string | null;
+            title?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve an item in review (in_review → approved)
+     * @description Decides its `content.review` approval in the same transaction and emits `content.approved`. 409 when the item's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            comment?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/archive': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Archive an item
+     * @description From any status but in_review (decide first) and archived. 409 when the item's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start writing an idea (idea → draft)
+     * @description Audited as `content.draft_started`. 409 when the item's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/guardrail-check': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check an item against the approved profile's guardrails and store the findings
+     * @description Deterministic: finds the prohibited claims and avoided terms the approved Brand Profile lists (Thai and English, normalised) and the required disclaimers the title and body lack. A safety net under the human review, not a claims checker. 409 without an approved profile or once the item is in review.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              checkedAt: string;
+              findings: {
+                end: number;
+                /** @enum {string} */
+                field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                index?: number;
+                /** @enum {string} */
+                kind: 'prohibited_claim' | 'avoid_term';
+                start: number;
+                term: string;
+              }[];
+              missingDisclaimers: string[];
+              profileVersion: number;
+              truncated: boolean;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/metrics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Record a published item's results (replaces what was recorded)
+     * @description Whole numbers read off the platform: reach, engagements, link clicks and bookings the team attributes to the item. 409 before the item is published.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            bookings: number;
+            engagements: number;
+            linkClicks: number;
+            reach: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              bookings: number;
+              engagements: number;
+              linkClicks: number;
+              reach: number;
+              /** Format: date-time */
+              recordedAt: string;
+              recordedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mark an approved item as published, with its live URL
+     * @description publishedAt defaults to now and may not be in the future. Emits `content.published`. 409 when the item's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: uri */
+            liveUrl: string;
+            /** Format: date-time */
+            publishedAt?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/request-changes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send an item in review back with what to change (in_review → changes_requested)
+     * @description The comment is required; the `content.review` approval is rejected in the same transaction. 409 when the item's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            comment: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/revise': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Take approved words back to a draft (approved or scheduled → draft)
+     * @description The approval no longer applies: the item needs a new review. 409 when the item's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/schedule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Schedule an approved item (approved or scheduled → scheduled)
+     * @description The time must be in the future. Nothing is posted automatically: the calendar shows it. 409 when the item's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: date-time */
+            plannedAt: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Submit an item for review (draft or changes_requested → in_review)
+     * @description Runs the guardrail check, stores its findings (they never block: the reviewer sees them), opens a `content.review` approval request and emits `content.submitted`, all in one transaction. 409 without an approved profile; 400 with an empty body. 409 when the item's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/unschedule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Take an item off the schedule (scheduled → approved)
+     * @description The planned time stays as a plan. Audited as `content.unscheduled`. 409 when the item's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/metrics/summary': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Results per format and channel for items published in a period
+     * @description Bangkok days `from` to `to`, both included, at most 366 days. `published` counts the items, `measured` those with recorded results; the totals cover the measured ones.
+     */
+    get: {
+      parameters: {
+        query: {
+          from: string;
+          to: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                bookings: number;
+                /** @enum {string} */
+                channel:
+                  | 'instagram'
+                  | 'facebook'
+                  | 'tiktok'
+                  | 'linkedin'
+                  | 'google_business'
+                  | 'website'
+                  | 'line';
+                engagements: number;
+                /** @enum {string} */
+                format:
+                  | 'carousel'
+                  | 'reel_script'
+                  | 'caption'
+                  | 'story'
+                  | 'blog_post'
+                  | 'linkedin_post'
+                  | 'gbp_post';
+                linkClicks: number;
+                measured: number;
+                published: number;
+                reach: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/documents': {
     parameters: {
       query?: never;

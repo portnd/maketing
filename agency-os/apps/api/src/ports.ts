@@ -5,6 +5,16 @@ import type {
   ErasureReason,
 } from '@agency-os/brand-brain';
 import type { MarketingMetric } from '@agency-os/analytics';
+import type {
+  CheckedField,
+  ContentAction,
+  ContentAudience,
+  ContentChannel,
+  ContentFormat,
+  ContentLanguage,
+  ContentStatus,
+  FindingKind,
+} from '@agency-os/content';
 import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
 import type {
   Engine,
@@ -1067,4 +1077,191 @@ export interface PipelinePort {
     [proposalId: string, outcome: ProposalOutcome],
     ProposalDto
   >;
+}
+
+/**
+ * One guardrail finding (ADR 0037): a listed term found in a field, with its offsets. The content
+ * DTOs use mutable arrays, as the response schemas they are serialised through do.
+ */
+export interface GuardrailFindingDto {
+  readonly kind: FindingKind;
+  readonly term: string;
+  readonly field: CheckedField;
+  /** Position in the hashtag list, for `hashtags`. */
+  readonly index?: number;
+  readonly start: number;
+  readonly end: number;
+}
+
+export interface GuardrailCheckDto {
+  readonly profileVersion: number;
+  readonly checkedAt: string;
+  readonly findings: GuardrailFindingDto[];
+  readonly missingDisclaimers: string[];
+  readonly truncated: boolean;
+}
+
+export interface ActorDto {
+  readonly type: 'user' | 'agent' | 'system';
+  readonly id: string;
+}
+
+/** A content item as the API shows it, with what may happen to it next. */
+export interface ContentItemDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly format: ContentFormat;
+  readonly channel: ContentChannel;
+  readonly audience: ContentAudience;
+  readonly language: ContentLanguage;
+  readonly title: string;
+  readonly body: string;
+  readonly hashtags: string[];
+  readonly mediaNotes?: string;
+  readonly mediaLinks: string[];
+  readonly status: ContentStatus;
+  readonly plannedAt?: string;
+  readonly liveUrl?: string;
+  readonly publishedAt?: string;
+  readonly guardrailCheck?: GuardrailCheckDto;
+  readonly review?: {
+    readonly approvalId: string;
+    readonly submittedAt: string;
+    readonly submittedBy: ActorDto;
+  };
+  readonly decision?: {
+    readonly outcome: 'approved' | 'changes_requested';
+    readonly by: string;
+    readonly at: string;
+    readonly comment?: string;
+  };
+  readonly allowedActions: ContentAction[];
+  readonly createdBy: ActorDto;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface ContentMetricsDto {
+  readonly reach: number;
+  readonly engagements: number;
+  readonly linkClicks: number;
+  readonly bookings: number;
+}
+
+export interface RecordedMetricsDto extends ContentMetricsDto {
+  readonly recordedAt: string;
+  readonly recordedBy: ActorDto;
+}
+
+export interface ContentItemDetailsDto extends ContentItemDto {
+  readonly metrics?: RecordedMetricsDto;
+}
+
+export interface ContentCalendarDto {
+  readonly period: 'week' | 'month';
+  readonly from: string;
+  readonly to: string;
+  readonly items: ContentItemDto[];
+}
+
+export interface ContentSummaryRowDto extends ContentMetricsDto {
+  readonly format: ContentFormat;
+  readonly channel: ContentChannel;
+  readonly published: number;
+  readonly measured: number;
+}
+
+/** Fields of a content item as the HTTP body carries them (already schema-checked). */
+export interface ContentFieldsDto {
+  readonly format?: string | undefined;
+  readonly channel?: string | undefined;
+  readonly audience?: string | undefined;
+  readonly language?: string | undefined;
+  readonly title?: string | undefined;
+  readonly body?: string | undefined;
+  readonly hashtags?: readonly string[] | undefined;
+  readonly mediaNotes?: string | null | undefined;
+  readonly mediaLinks?: readonly string[] | undefined;
+  /** ISO 8601 with offset; null clears the plan. */
+  readonly plannedAt?: string | null | undefined;
+}
+
+/** Transitions that take no input beyond the item. */
+export type SimpleContentAction = 'start_draft' | 'submit' | 'unschedule' | 'archive' | 'revise';
+
+/** The Content Engine as the HTTP layer sees it (ADR 0037): ids validated, ISO dates out. */
+export interface ContentPort {
+  listItems(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: {
+      readonly status?: ContentStatus | undefined;
+      readonly limit: number;
+      readonly before?: string | undefined;
+    },
+  ): Promise<Result<{ readonly items: ContentItemDto[]; readonly nextBefore?: string }, AppError>>;
+  createItem(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: ContentFieldsDto & { readonly status: 'idea' | 'draft' },
+  ): Promise<Result<ContentItemDto, AppError>>;
+  getItem(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<ContentItemDetailsDto, AppError>>;
+  updateItem(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+    input: ContentFieldsDto,
+  ): Promise<Result<ContentItemDto, AppError>>;
+  checkGuardrails(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<GuardrailCheckDto, AppError>>;
+  act(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+    action: SimpleContentAction,
+  ): Promise<Result<ContentItemDto, AppError>>;
+  decide(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+    decision: {
+      readonly outcome: 'approve' | 'request_changes';
+      readonly comment?: string | undefined;
+    },
+  ): Promise<Result<ContentItemDto, AppError>>;
+  schedule(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+    plannedAt: string,
+  ): Promise<Result<ContentItemDto, AppError>>;
+  publish(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+    publication: { readonly liveUrl: string; readonly publishedAt?: string | undefined },
+  ): Promise<Result<ContentItemDto, AppError>>;
+  calendar(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: { readonly period: 'week' | 'month'; readonly date: string },
+  ): Promise<Result<ContentCalendarDto, AppError>>;
+  recordMetrics(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+    metrics: ContentMetricsDto,
+  ): Promise<Result<RecordedMetricsDto, AppError>>;
+  metricsSummary(
+    scope: TenantAccessScope,
+    brandId: string,
+    range: { readonly from: string; readonly to: string },
+  ): Promise<Result<readonly ContentSummaryRowDto[], AppError>>;
 }

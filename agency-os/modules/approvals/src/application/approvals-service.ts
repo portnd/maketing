@@ -26,11 +26,22 @@ export interface ApprovalsServiceDependencies {
   readonly ids: IdGenerator;
   readonly clock: Clock;
   /**
-   * Kinds whose requests are decided only through the module that owns them (e.g. the
-   * pipeline's outreach and proposals), because that module checks its own permission and
-   * updates its own record in the same transaction. A plain decision on one is refused.
+   * Kinds whose requests are decided only through the module that owns them (the pipeline's
+   * outreach and proposals, ADR 0036; content review, ADR 0037), because that module checks its
+   * own permission and updates its own record in the same transaction (a service bound to it
+   * with `createScopedApprovalsUnitOfWork`). A plain decision on one is refused, so the
+   * module's state can never disagree with its approval.
    */
   readonly moduleDecidedKinds?: readonly string[];
+}
+
+/**
+ * Opening a gate. A module whose own record references the request before it exists (content
+ * review: the item moves to `in_review` pointing at its approval, ADR 0037) chooses the `id`
+ * itself; everyone else lets the service generate it.
+ */
+export interface RequestApprovalCommand extends OpenApprovalInput {
+  readonly id?: ApprovalId;
 }
 
 export interface DecideApprovalCommand {
@@ -65,7 +76,7 @@ export interface ApprovalPage {
 
 export interface ApprovalsService {
   /** Opens a gate; called by engines/agents before an outward-facing action. */
-  request(input: OpenApprovalInput): Promise<Result<ApprovalRequest, AppError>>;
+  request(input: RequestApprovalCommand): Promise<Result<ApprovalRequest, AppError>>;
   /** A human approves or rejects. Exactly once; expired requests cannot be decided. */
   decide(command: DecideApprovalCommand): Promise<Result<ApprovalRequest, AppError>>;
   listPending(query: ListPendingQuery): Promise<ApprovalPage>;
@@ -115,7 +126,8 @@ export function createApprovalsService(deps: ApprovalsServiceDependencies): Appr
     request: (input) =>
       deps.uow.run({ tenantId: input.tenantId }, async (tx) => {
         const now = deps.clock.now();
-        const opened = openApprovalRequest(input, deps.ids.next<'ApprovalId'>(), now);
+        const { id = deps.ids.next<'ApprovalId'>(), ...open } = input;
+        const opened = openApprovalRequest(open, id, now);
         if (!opened.ok) return opened;
         const request = opened.value;
 

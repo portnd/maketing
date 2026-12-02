@@ -1,0 +1,882 @@
+/** The Content Engine against PostgreSQL 17: lifecycle, reviews, RLS, constraints and audit. */
+import { verifyAuditChain } from '@agency-os/audit';
+import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
+import { uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
+import { ManualClock, withClient } from '@agency-os/testing';
+import { randomBytes } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { createContentService, type ContentService } from '../src/application/content-service.js';
+import type { BrandSource } from '../src/application/ports.js';
+import type { BrandId, ContentFieldsInput, ContentItem } from '../src/domain/content-item.js';
+import type { GuardrailRules } from '../src/domain/guardrails.js';
+import {
+  createKyselyContentUnitOfWork,
+  toContentItem,
+  toGuardrailCheck,
+} from '../src/infrastructure/kysely-content.js';
+
+const { adminUrl, appUrl } = inject('postgres');
+const ids = uuidV7Generator;
+const NOW = '2026-12-02T03:00:00.000Z';
+const WRITER = { type: 'agent' as const, id: 'claude-chat:user-1' };
+
+interface Ref {
+  tenantId: TenantId;
+  brandId: BrandId;
+  reviewer: UserId;
+}
+
+const RULES: GuardrailRules = {
+  profileVersion: 4,
+  prohibitedClaims: ['รักษาโรค'],
+  avoidTerms: ['หายขาด'],
+  requiredDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
+};
+
+async function newBrand(): Promise<Ref> {
+  const tenantId = ids.next<'TenantId'>();
+  const brandId = ids.next<'BrandId'>();
+  const reviewer = ids.next<'UserId'>();
+  const suffix = randomBytes(5).toString('hex');
+  await withClient(adminUrl, async (client) => {
+    await client.query('INSERT INTO core.tenants (id, slug, name) VALUES ($1, $2, $2)', [
+      tenantId,
+      `ct-${suffix}`,
+    ]);
+    await client.query('INSERT INTO brand_brain.brands (id, tenant_id, name) VALUES ($1, $2, $3)', [
+      brandId,
+      tenantId,
+      'Brand',
+    ]);
+    await client.query(
+      'INSERT INTO core.users (id, idp_subject, email, display_name) VALUES ($1, $2, $3, $4)',
+      [reviewer, `idp|${suffix}`, `${suffix}@example.com`, 'Reviewer'],
+    );
+  });
+  return { tenantId, brandId, reviewer };
+}
+
+const draft = (overrides: ContentFieldsInput = {}): ContentFieldsInput => ({
+  format: 'caption',
+  channel: 'instagram',
+  audience: 'b2c',
+  language: 'th',
+  title: 'Sound bath วันอาทิตย์',
+  body: 'ผ่อนคลายกับเสียงชามร้อง ช่วยรักษาโรคนอนไม่หลับ หายขาด',
+  hashtags: ['soundbath'],
+  ...overrides,
+});
+
+const admin = <T>(sql: string, params: unknown[]) =>
+  withClient(adminUrl, async (client) => (await client.query<T & object>(sql, params)).rows);
+
+const auditOf = (tenantId: TenantId) =>
+  admin<{ action: string; metadata: Record<string, unknown> }>(
+    'SELECT action, metadata FROM core.audit_events WHERE tenant_id = $1 ORDER BY seq',
+    [tenantId],
+  );
+
+const outboxOf = (tenantId: TenantId) =>
+  admin<{ event_type: string; payload: Record<string, unknown> }>(
+    'SELECT event_type, payload FROM core.outbox_events WHERE tenant_id = $1 ORDER BY created_at, id',
+    [tenantId],
+  );
+
+const approvalOf = (id: string) =>
+  admin<{
+    kind: string;
+    status: string;
+    subject_id: string;
+    decided_by: string | null;
+    decision_note: string | null;
+    payload: Record<string, unknown>;
+  }>(
+    'SELECT kind, status, subject_id, decided_by, decision_note, payload FROM core.approval_requests WHERE id = $1',
+    [id],
+  ).then((rows) => rows[0]);
+
+function value<T>(result: { ok: true; value: T } | { ok: false; error: Error }): T {
+  if (!result.ok) throw result.error;
+  return result.value;
+}
+
+describe('content (PostgreSQL)', () => {
+  let db: Database;
+  let service: ContentService;
+  const clock = new ManualClock(NOW);
+  const brands = {
+    known: new Set<string>(),
+    rules: new Map<string, GuardrailRules | null>(),
+  };
+  const brandSource: BrandSource = {
+    brandExists: (ref) => Promise.resolve(brands.known.has(ref.brandId)),
+    approvedGuardrails: (ref) => Promise.resolve(brands.rules.get(ref.brandId) ?? null),
+  };
+
+  beforeAll(() => {
+    db = createDatabase({
+      connectionString: appUrl,
+      applicationName: 'content-tests',
+      maxConnections: 6,
+      connectionTimeoutMs: 5_000,
+      idleTimeoutMs: 1_000,
+      statementTimeoutMs: 10_000,
+      lockTimeoutMs: 2_000,
+      idleInTransactionTimeoutMs: 10_000,
+      tls: 'disabled',
+    });
+    service = createContentService({
+      uow: createKyselyContentUnitOfWork({ db, ids, clock }),
+      brands: brandSource,
+      ids,
+      clock,
+    });
+  });
+
+  afterAll(async () => {
+    await db.destroy();
+  });
+
+  async function brand(rules: GuardrailRules | null = RULES): Promise<Ref> {
+    const ref = await newBrand();
+    brands.known.add(ref.brandId);
+    brands.rules.set(ref.brandId, rules);
+    return ref;
+  }
+
+  async function created(
+    ref: Ref,
+    overrides: ContentFieldsInput = {},
+    status: 'idea' | 'draft' = 'draft',
+  ) {
+    return value(
+      await service.createItem({
+        tenantId: ref.tenantId,
+        brandId: ref.brandId,
+        input: draft(overrides),
+        status,
+        actor: WRITER,
+      }),
+    );
+  }
+
+  const at = (ref: Ref, item: ContentItem) => ({
+    tenantId: ref.tenantId,
+    brandId: ref.brandId,
+    itemId: item.id,
+    actor: WRITER,
+  });
+
+  it('runs an item from draft through review, schedule and publication, with audit and outbox', async () => {
+    const ref = await brand();
+    const item = await created(ref);
+    expect(item).toMatchObject({ status: 'draft', hashtags: ['soundbath'], createdBy: WRITER });
+
+    const submitted = value(await service.submit(at(ref, item)));
+    expect(submitted.status).toBe('in_review');
+    expect(submitted.guardrailCheck).toMatchObject({
+      profileVersion: 4,
+      findings: [
+        { kind: 'prohibited_claim', term: 'รักษาโรค', field: 'body' },
+        { kind: 'avoid_term', term: 'หายขาด', field: 'body' },
+      ],
+      missingDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
+    });
+    const approvalId = submitted.review?.approvalId ?? '';
+    expect(await approvalOf(approvalId)).toMatchObject({
+      kind: 'content.review',
+      status: 'pending',
+      subject_id: item.id,
+      payload: { itemId: item.id, findings: 2, missingDisclaimers: 1, format: 'caption' },
+    });
+
+    const approved = value(
+      await service.approve({ ...at(ref, item), userId: ref.reviewer, comment: 'โอเค เผยแพร่ได้' }),
+    );
+    expect(approved.decision).toMatchObject({ outcome: 'approved', by: ref.reviewer });
+    expect(await approvalOf(approvalId)).toMatchObject({
+      status: 'approved',
+      decided_by: ref.reviewer,
+      decision_note: 'โอเค เผยแพร่ได้',
+    });
+
+    const plannedAt = new Date('2026-12-04T12:00:00.000Z');
+    expect(value(await service.schedule({ ...at(ref, item), plannedAt }))).toMatchObject({
+      status: 'scheduled',
+      plannedAt,
+    });
+    const published = value(
+      await service.publish({ ...at(ref, item), liveUrl: 'https://www.instagram.com/p/abc/' }),
+    );
+    expect(published).toMatchObject({
+      status: 'published',
+      liveUrl: 'https://www.instagram.com/p/abc/',
+      publishedAt: new Date(NOW),
+    });
+    expect(value(await service.getItem({ ...ref, itemId: item.id }))).toEqual({
+      item: published,
+      metrics: null,
+    });
+
+    const audit = await auditOf(ref.tenantId);
+    expect(audit.map((event) => event.action)).toEqual([
+      'content.item_created',
+      'approval.requested',
+      'content.submitted',
+      'approval.approved',
+      'content.approved',
+      'content.scheduled',
+      'content.published',
+    ]);
+    // The words never reach the audit log; ids, statuses and counts do.
+    expect(JSON.stringify(audit)).not.toContain('ชามร้อง');
+    expect(JSON.stringify(audit)).not.toContain('โอเค');
+    expect(audit[2]?.metadata).toEqual({
+      itemId: item.id,
+      brandId: ref.brandId,
+      from: 'draft',
+      to: 'in_review',
+      approvalId,
+      profileVersion: 4,
+      findings: 2,
+      missingDisclaimers: 1,
+      truncated: false,
+    });
+    expect(await outboxOf(ref.tenantId)).toEqual([
+      {
+        event_type: 'approval.requested',
+        payload: { approvalId, kind: 'content.review', expiresAt: null },
+      },
+      {
+        event_type: 'content.submitted',
+        payload: { itemId: item.id, brandId: ref.brandId, approvalId },
+      },
+      {
+        event_type: 'approval.decided',
+        payload: {
+          approvalId,
+          kind: 'content.review',
+          subject: { type: 'content_item', id: item.id },
+          decision: 'approve',
+          decidedBy: ref.reviewer,
+        },
+      },
+      {
+        event_type: 'content.approved',
+        payload: { itemId: item.id, brandId: ref.brandId, approvalId },
+      },
+      { event_type: 'content.published', payload: { itemId: item.id, brandId: ref.brandId } },
+    ]);
+    const chain = await withAccessScope(db, { tenantId: ref.tenantId }, (trx) =>
+      verifyAuditChain(trx, ref.tenantId),
+    );
+    expect(chain).toMatchObject({ ok: true });
+  });
+
+  it('sends an item back with a comment, takes the edit and opens a new review', async () => {
+    const ref = await brand();
+    const item = await created(ref);
+    const first = value(await service.submit(at(ref, item))).review?.approvalId ?? '';
+    const back = value(
+      await service.requestChanges({
+        ...at(ref, item),
+        userId: ref.reviewer,
+        comment: 'ตัดคำว่ารักษาโรค',
+      }),
+    );
+    expect(back).toMatchObject({
+      status: 'changes_requested',
+      decision: { outcome: 'changes_requested', comment: 'ตัดคำว่ารักษาโรค' },
+    });
+    expect(await approvalOf(first)).toMatchObject({
+      status: 'rejected',
+      decision_note: 'ตัดคำว่ารักษาโรค',
+    });
+
+    const edited = value(
+      await service.updateItem({
+        ...at(ref, item),
+        input: { body: 'ผ่อนคลายกับเสียงชามร้อง ไม่ใช่การรักษาทางการแพทย์' },
+      }),
+    );
+    expect(edited).toMatchObject({ status: 'changes_requested', guardrailCheck: null });
+    const again = value(await service.submit(at(ref, item)));
+    expect(again.guardrailCheck).toMatchObject({ findings: [], missingDisclaimers: [] });
+    expect(again.review?.approvalId).not.toBe(first);
+    expect(again.decision).toBeNull();
+    const audit = await auditOf(ref.tenantId);
+    expect(audit.find((event) => event.action === 'content.item_updated')?.metadata).toEqual({
+      itemId: item.id,
+      brandId: ref.brandId,
+      fields: ['body'],
+    });
+  });
+
+  it('refuses transitions the lifecycle does not allow, and decisions on another kind', async () => {
+    const ref = await brand();
+    const idea = await created(ref, { body: '' }, 'idea');
+    expect(await service.submit(at(ref, idea))).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT', details: { status: 'idea', action: 'submit' } },
+    });
+    value(await service.startDraft(at(ref, idea)));
+    expect(await service.submit(at(ref, idea))).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED', details: { field: 'body' } },
+    });
+    expect(await service.approve({ ...at(ref, idea), userId: ref.reviewer })).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT' },
+    });
+
+    const inReview = await created(ref);
+    value(await service.submit(at(ref, inReview)));
+    expect(await service.updateItem({ ...at(ref, inReview), input: { title: 'x' } })).toMatchObject(
+      { ok: false, error: { code: 'CONFLICT', details: { action: 'edit' } } },
+    );
+    expect(await service.archive(at(ref, inReview))).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT' },
+    });
+    expect(await service.checkGuardrails(at(ref, inReview))).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT', details: { action: 'check' } },
+    });
+    // Nothing above wrote anything beyond the two creates, the draft start and the one review.
+    expect((await auditOf(ref.tenantId)).map((event) => event.action)).toEqual([
+      'content.item_created',
+      'content.draft_started',
+      'content.item_created',
+      'approval.requested',
+      'content.submitted',
+    ]);
+  });
+
+  it('refuses review without an approved profile, but still stores nothing', async () => {
+    const ref = await brand(null);
+    const item = await created(ref);
+    for (const result of [
+      await service.submit(at(ref, item)),
+      await service.checkGuardrails(at(ref, item)),
+    ]) {
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'no_approved_profile' } },
+      });
+    }
+    expect(value(await service.getItem({ ...ref, itemId: item.id })).item.status).toBe('draft');
+  });
+
+  it('stores a guardrail check on a draft and reads it back exactly', async () => {
+    const ref = await brand();
+    const item = await created(ref, { hashtags: ['รักษาโรค'], mediaNotes: 'ใช้คลิปหายขาด' });
+    const check = value(await service.checkGuardrails(at(ref, item)));
+    expect(check.findings.map((finding) => [finding.field, finding.index])).toEqual([
+      ['body', null],
+      ['body', null],
+      ['hashtags', 0],
+      ['media_notes', null],
+    ]);
+    const stored = value(await service.getItem({ ...ref, itemId: item.id })).item.guardrailCheck;
+    expect(stored).toEqual(check);
+    expect((await auditOf(ref.tenantId)).at(-1)).toMatchObject({
+      action: 'content.guardrails_checked',
+      metadata: { findings: 4, missingDisclaimers: 1 },
+    });
+  });
+
+  it('leaves the item unchanged and unaudited when an edit changes nothing', async () => {
+    const ref = await brand();
+    const item = await created(ref);
+    const same = value(
+      await service.updateItem({ ...at(ref, item), input: { title: item.title } }),
+    );
+    expect(same).toEqual(item);
+    expect((await auditOf(ref.tenantId)).map((event) => event.action)).toEqual([
+      'content.item_created',
+    ]);
+    expect(
+      await service.updateItem({ ...at(ref, item), input: { channel: 'website' } }),
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED', details: { field: 'channel' } },
+    });
+  });
+
+  it('lists a brand newest first, by status, page by page, without archived items', async () => {
+    const ref = await brand();
+    const a = await created(ref, { title: 'A' }, 'idea');
+    const b = await created(ref, { title: 'B' });
+    const c = await created(ref, { title: 'C' });
+    value(await service.archive(at(ref, a)));
+    const page = value(await service.listItems({ ...ref, limit: 1 }));
+    expect(page.items.map((item) => item.title)).toEqual(['C']);
+    expect(page.nextBefore).toBe(c.id);
+    const rest = value(await service.listItems({ ...ref, limit: 10, before: page.nextBefore }));
+    expect(rest).toEqual({ items: [expect.objectContaining({ id: b.id })] });
+    const archived = value(await service.listItems({ ...ref, limit: 10, status: 'archived' }));
+    expect(archived.items.map((item) => item.id)).toEqual([a.id]);
+    expect(await service.listItems({ ...ref, limit: 0 })).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED' },
+    });
+  });
+
+  it('shows the week and the month planned in Bangkok time, without archived items', async () => {
+    const ref = await brand();
+    // Monday 2026-11-30 00:30 in Bangkok is still Sunday in UTC.
+    const monday = await created(ref, {
+      title: 'Mon',
+      plannedAt: new Date('2026-11-29T17:30:00Z'),
+    });
+    const sunday = await created(ref, {
+      title: 'Sun',
+      plannedAt: new Date('2026-12-06T16:59:00Z'),
+    });
+    await created(ref, { title: 'Next Mon', plannedAt: new Date('2026-12-06T17:00:00Z') });
+    await created(ref, { title: 'Unplanned' });
+    const gone = await created(ref, { title: 'Gone', plannedAt: new Date('2026-12-02T05:00:00Z') });
+    value(await service.archive(at(ref, gone)));
+    const week = value(await service.calendar({ ...ref, period: 'week', date: '2026-12-02' }));
+    expect(week.window).toMatchObject({ from: '2026-11-30', to: '2026-12-07' });
+    expect(week.items.map((item) => item.id)).toEqual([monday.id, sunday.id]);
+    const month = value(await service.calendar({ ...ref, period: 'month', date: '2026-12-15' }));
+    expect(month.items.map((item) => item.title)).toEqual(['Sun', 'Next Mon']);
+    expect(await service.calendar({ ...ref, period: 'week', date: '2026-02-30' })).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED' },
+    });
+  });
+
+  it('records results for published items only and sums them per format and channel', async () => {
+    const ref = await brand();
+    async function publishedItem(overrides: ContentFieldsInput) {
+      const item = await created(ref, overrides);
+      value(await service.submit(at(ref, item)));
+      value(await service.approve({ ...at(ref, item), userId: ref.reviewer }));
+      value(await service.publish({ ...at(ref, item), liveUrl: 'https://example.com/p' }));
+      return item;
+    }
+    const reel = await publishedItem({ format: 'reel_script', channel: 'tiktok' });
+    const caption = await publishedItem({});
+    const unmeasured = await publishedItem({});
+    const notYet = await created(ref);
+
+    expect(
+      await service.recordMetrics({
+        ...at(ref, notYet),
+        metrics: { reach: 1, engagements: 0, linkClicks: 0, bookings: 0 },
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    expect(
+      await service.recordMetrics({
+        ...at(ref, reel),
+        metrics: { reach: -1, engagements: 0, linkClicks: 0, bookings: 0 },
+      }),
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED', details: { field: 'reach' } },
+    });
+
+    value(
+      await service.recordMetrics({
+        ...at(ref, reel),
+        metrics: { reach: 100, engagements: 10, linkClicks: 1, bookings: 0 },
+      }),
+    );
+    const replaced = value(
+      await service.recordMetrics({
+        ...at(ref, reel),
+        metrics: { reach: 5_000, engagements: 400, linkClicks: 30, bookings: 3 },
+      }),
+    );
+    expect(replaced).toMatchObject({ reach: 5_000, bookings: 3, recordedBy: WRITER });
+    value(
+      await service.recordMetrics({
+        ...at(ref, caption),
+        metrics: { reach: 800, engagements: 20, linkClicks: 4, bookings: 1 },
+      }),
+    );
+    expect(value(await service.getItem({ ...ref, itemId: reel.id })).metrics).toMatchObject({
+      reach: 5_000,
+      engagements: 400,
+      linkClicks: 30,
+    });
+    expect(unmeasured.id).toBeDefined();
+
+    const summary = value(
+      await service.metricsSummary({ ...ref, from: '2026-12-01', to: '2026-12-31' }),
+    );
+    expect(summary).toEqual([
+      {
+        format: 'caption',
+        channel: 'instagram',
+        published: 2,
+        measured: 1,
+        reach: 800,
+        engagements: 20,
+        linkClicks: 4,
+        bookings: 1,
+      },
+      {
+        format: 'reel_script',
+        channel: 'tiktok',
+        published: 1,
+        measured: 1,
+        reach: 5_000,
+        engagements: 400,
+        linkClicks: 30,
+        bookings: 3,
+      },
+    ]);
+    expect(
+      value(await service.metricsSummary({ ...ref, from: '2026-11-01', to: '2026-11-30' })),
+    ).toEqual([]);
+    expect(
+      await service.metricsSummary({ ...ref, from: '2026-12-31', to: '2026-12-01' }),
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED' },
+    });
+    const audit = await auditOf(ref.tenantId);
+    expect(audit.filter((event) => event.action === 'content.metrics_recorded')).toHaveLength(3);
+  });
+
+  it('revises approved words back to a draft and unschedules without a new review', async () => {
+    const ref = await brand();
+    const item = await created(ref);
+    value(await service.submit(at(ref, item)));
+    value(await service.approve({ ...at(ref, item), userId: ref.reviewer }));
+    value(
+      await service.schedule({ ...at(ref, item), plannedAt: new Date('2026-12-10T03:00:00Z') }),
+    );
+    expect(value(await service.unschedule(at(ref, item))).status).toBe('approved');
+    expect(value(await service.revise(at(ref, item)))).toMatchObject({
+      status: 'draft',
+      review: null,
+      decision: null,
+    });
+  });
+
+  it('answers NOT_FOUND for unknown brands and items, and for another tenant (RLS)', async () => {
+    const mine = await brand();
+    const theirs = await brand();
+    const item = await created(theirs);
+    const unknownBrand = { ...mine, brandId: ids.next<'BrandId'>() };
+    expect(
+      await service.createItem({ ...unknownBrand, input: draft(), status: 'idea', actor: WRITER }),
+    ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    for (const result of [
+      await service.listItems({ ...unknownBrand, limit: 10 }),
+      await service.calendar({ ...unknownBrand, period: 'week', date: '2026-12-02' }),
+      await service.metricsSummary({ ...unknownBrand, from: '2026-12-01', to: '2026-12-02' }),
+    ]) {
+      expect(result).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    }
+    // Their item id, my tenant: invisible, even with the right brand id.
+    const crossed = { tenantId: mine.tenantId, brandId: theirs.brandId, itemId: item.id };
+    expect(await service.getItem(crossed)).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    for (const result of [
+      await service.updateItem({ ...crossed, actor: WRITER, input: { title: 'x' } }),
+      await service.submit({ ...crossed, actor: WRITER }),
+      await service.checkGuardrails({ ...crossed, actor: WRITER }),
+      await service.archive({ ...crossed, actor: WRITER }),
+      await service.approve({ ...crossed, userId: mine.reviewer }),
+      await service.recordMetrics({
+        ...crossed,
+        actor: WRITER,
+        metrics: { reach: 1, engagements: 1, linkClicks: 1, bookings: 1 },
+      }),
+    ]) {
+      expect(result).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    }
+    // Nor under one of my own brands.
+    expect(await service.getItem({ ...mine, itemId: item.id })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    const visible = await withAccessScope(db, { tenantId: mine.tenantId }, async (trx) => ({
+      items: await trx
+        .selectFrom('content.items')
+        .select('tenant_id')
+        .where('tenant_id', '=', theirs.tenantId)
+        .execute(),
+      metrics: await trx
+        .selectFrom('content.item_metrics')
+        .select('tenant_id')
+        .where('tenant_id', '=', theirs.tenantId)
+        .execute(),
+    }));
+    expect(visible).toEqual({ items: [], metrics: [] });
+  });
+
+  it('cannot write or delete rows, even through the application role directly', async () => {
+    const mine = await brand();
+    const theirs = await brand();
+    const item = await created(mine);
+    await expect(
+      withAccessScope(db, { tenantId: mine.tenantId }, (trx) =>
+        trx
+          .insertInto('content.items')
+          .values({
+            id: ids.next(),
+            tenant_id: theirs.tenantId,
+            brand_id: theirs.brandId,
+            format: 'caption',
+            channel: 'instagram',
+            audience: 'b2c',
+            language: 'th',
+            title: 'x',
+            status: 'idea',
+            created_by_type: 'user',
+            created_by_id: 'u',
+          })
+          .execute(),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      withAccessScope(db, { tenantId: mine.tenantId }, (trx) =>
+        trx.deleteFrom('content.items').where('id', '=', item.id).execute(),
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      withAccessScope(db, { tenantId: mine.tenantId }, (trx) =>
+        trx.deleteFrom('content.item_metrics').execute(),
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('refuses to map a stored row the code does not understand', () => {
+    expect(() => toGuardrailCheck({ findings: 'nope' })).toThrow(/guardrail check shape/);
+    expect(() =>
+      toGuardrailCheck({
+        profileVersion: 1,
+        checkedAt: NOW,
+        findings: [{ kind: 'x', term: 't', field: 'body', index: null, start: 0, end: 1 }],
+        missingDisclaimers: [],
+        truncated: false,
+      }),
+    ).toThrow(/finding kind/);
+    expect(() =>
+      toGuardrailCheck({
+        profileVersion: 1,
+        checkedAt: NOW,
+        findings: [{}],
+        missingDisclaimers: [],
+        truncated: false,
+      }),
+    ).toThrow(/finding/);
+    expect(() =>
+      toGuardrailCheck({
+        profileVersion: 1.5,
+        checkedAt: NOW,
+        findings: [],
+        missingDisclaimers: [],
+        truncated: false,
+      }),
+    ).toThrow(/profile version/);
+    expect(() =>
+      toGuardrailCheck({
+        profileVersion: 1,
+        checkedAt: NOW,
+        findings: [],
+        missingDisclaimers: [3],
+        truncated: false,
+      }),
+    ).toThrow(/disclaimer/);
+    const row = {
+      id: ids.next(),
+      tenant_id: ids.next(),
+      brand_id: ids.next(),
+      format: 'caption',
+      channel: 'instagram',
+      audience: 'b2c',
+      language: 'th',
+      title: 't',
+      body: '',
+      hashtags: [],
+      media_notes: null,
+      media_links: [],
+      status: 'teleported',
+      planned_at: null,
+      live_url: null,
+      published_at: null,
+      guardrail_check: null,
+      review_approval_id: null,
+      submitted_at: null,
+      submitted_by_type: null,
+      submitted_by_id: null,
+      decision: null,
+      decided_by: null,
+      decided_at: null,
+      decision_comment: null,
+      created_by_type: 'user',
+      created_by_id: 'u',
+      created_at: new Date(NOW),
+      updated_at: new Date(NOW),
+    };
+    expect(() => toContentItem(row)).toThrow(/status/);
+    expect(() => toContentItem({ ...row, status: 'idea', created_by_type: 'robot' })).toThrow(
+      /actor type/,
+    );
+  });
+
+  describe('constraints', () => {
+    const base = (ref: Ref): Record<string, unknown> => ({
+      id: ids.next<'ContentItemId'>(),
+      tenant_id: ref.tenantId,
+      brand_id: ref.brandId,
+      format: 'caption',
+      channel: 'instagram',
+      audience: 'b2c',
+      language: 'th',
+      title: 'Title',
+      body: '',
+      hashtags: [],
+      media_notes: null,
+      media_links: [],
+      status: 'draft',
+      planned_at: null,
+      live_url: null,
+      published_at: null,
+      guardrail_check: null,
+      review_approval_id: null,
+      submitted_at: null,
+      submitted_by_type: null,
+      submitted_by_id: null,
+      decision: null,
+      decided_by: null,
+      decided_at: null,
+      decision_comment: null,
+      created_by_type: 'user',
+      created_by_id: 'u-1',
+    });
+
+    const insert = async (columns: Record<string, unknown>) => {
+      const names = Object.keys(columns);
+      await withClient(adminUrl, (client) =>
+        client.query(
+          `INSERT INTO content.items (${names.join(', ')}) VALUES (${names.map((_, i) => `$${String(i + 1)}`).join(', ')})`,
+          Object.values(columns),
+        ),
+      );
+    };
+
+    it.each([
+      [{ format: 'tweet' }, 'items_format_'],
+      [{ channel: 'myspace' }, 'items_channel_valid'],
+      [{ format: 'gbp_post', channel: 'instagram' }, 'items_format_fits_channel'],
+      [{ audience: 'all' }, 'items_audience_valid'],
+      [{ language: 'fr' }, 'items_language_valid'],
+      [{ title: '' }, 'items_title_length'],
+      [{ body: 'ก'.repeat(2_201) }, 'items_body_length'],
+      [
+        { format: 'gbp_post', channel: 'google_business', body: 'a'.repeat(1_501) },
+        'items_body_length',
+      ],
+      [{ hashtags: ['two words'] }, 'items_hashtags_valid'],
+      [{ hashtags: ['#tag'] }, 'items_hashtags_valid'],
+      [{ hashtags: Array.from({ length: 31 }, (_, i) => `t${String(i)}`) }, 'items_hashtags_valid'],
+      [{ media_notes: '' }, 'items_media_notes_length'],
+      [{ media_links: ['http://example.com'] }, 'items_media_links_valid'],
+      [
+        { media_links: Array.from({ length: 11 }, (_, i) => `https://e.com/${String(i)}`) },
+        'items_media_links_valid',
+      ],
+      [{ status: 'done' }, 'items_status_valid'],
+      [{ live_url: 'http://example.com', published_at: NOW }, 'items_live_url_https'],
+      [{ live_url: 'https://example.com' }, 'items_publication_pair'],
+      [{ guardrail_check: '[]' }, 'items_guardrail_check_object'],
+      [{ submitted_at: NOW }, 'items_submission_complete'],
+      [{ status: 'in_review' }, 'items_review_complete'],
+      [{ decision: 'approved' }, 'items_decision_complete'],
+      [{ decision_comment: 'x' }, 'items_comment_needs_decision'],
+      [{ status: 'approved' }, 'items_approved_by_a_person'],
+      [{ status: 'changes_requested' }, 'items_changes_explained'],
+      [{ created_by_type: 'robot' }, 'items_created_by_type_valid'],
+      [{ created_by_id: '' }, 'items_created_by_id_length'],
+    ])('rejects %o (%s)', async (columns, constraint) => {
+      const ref = await brand();
+      await expect(insert({ ...base(ref), ...columns })).rejects.toThrow(constraint);
+    });
+
+    it('refuses updates that break the review invariants of a real item', async () => {
+      const ref = await brand();
+      const item = await created(ref);
+      value(await service.submit(at(ref, item)));
+      value(await service.approve({ ...at(ref, item), userId: ref.reviewer }));
+      value(
+        await service.schedule({ ...at(ref, item), plannedAt: new Date('2026-12-10T03:00:00Z') }),
+      );
+      const update = (set: string) =>
+        withClient(adminUrl, (client) =>
+          client.query(`UPDATE content.items SET ${set} WHERE id = $1`, [item.id]),
+        );
+      await expect(update('planned_at = NULL')).rejects.toThrow('items_scheduled_has_time');
+      const plain = await created(ref);
+      await expect(
+        withClient(adminUrl, (client) =>
+          client.query(
+            "UPDATE content.items SET decision = 'maybe', decided_by = $2, decided_at = now() WHERE id = $1",
+            [plain.id, ref.reviewer],
+          ),
+        ),
+      ).rejects.toThrow('items_decision_valid');
+      await expect(update('submitted_at = NULL')).rejects.toThrow('items_submission_complete');
+      await expect(update(`review_approval_id = '${ids.next()}'`)).rejects.toThrow(
+        'items_review_approval_id_fkey',
+      );
+    });
+
+    it('refuses an item for a brand the tenant does not have', async () => {
+      const ref = await brand();
+      const other = await brand();
+      await expect(insert({ ...base(ref), brand_id: other.brandId })).rejects.toThrow(
+        'items_brand_fk',
+      );
+    });
+
+    it.each([
+      [{ reach: -1 }, 'item_metrics_values_valid'],
+      [{ bookings: 1_000_000_001 }, 'item_metrics_values_valid'],
+      [{ recorded_by_type: 'robot' }, 'item_metrics_recorded_by_type_valid'],
+      [{ recorded_by_id: '' }, 'item_metrics_recorded_by_id_length'],
+    ])('rejects metrics %o (%s)', async (columns, constraint) => {
+      const ref = await brand();
+      const item = await created(ref);
+      const values = {
+        tenant_id: ref.tenantId,
+        item_id: item.id,
+        reach: 0,
+        engagements: 0,
+        link_clicks: 0,
+        bookings: 0,
+        recorded_by_type: 'user',
+        recorded_by_id: 'u-1',
+        ...columns,
+      };
+      const names = Object.keys(values);
+      await expect(
+        withClient(adminUrl, (client) =>
+          client.query(
+            `INSERT INTO content.item_metrics (${names.join(', ')}) VALUES (${names.map((_, i) => `$${String(i + 1)}`).join(', ')})`,
+            Object.values(values),
+          ),
+        ),
+      ).rejects.toThrow(constraint);
+    });
+
+    it('refuses to delete a brand that has content', async () => {
+      const ref = await brand();
+      await created(ref);
+      await expect(
+        withClient(adminUrl, (client) =>
+          client.query('DELETE FROM brand_brain.brands WHERE id = $1', [ref.brandId]),
+        ),
+      ).rejects.toThrow('items_brand_fk');
+    });
+  });
+});

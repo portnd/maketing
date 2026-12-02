@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormState } from '../server/actions/form-state';
+import * as content from '../server/actions/content-handlers';
 import * as handlers from '../server/actions/handlers';
 import * as pipeline from '../server/actions/pipeline-handlers';
 import { requireApi } from '../server/request';
@@ -273,5 +274,101 @@ export async function recordProposalOutcomeAction(
       proposalId,
       form,
     ),
+  );
+}
+
+// Content Engine (ADR 0037).
+
+export async function createContentAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await content.createContentItem(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function updateContentAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await content.updateContentItem(await requireApi('/'), tenantId, brandId, itemId, form),
+  );
+}
+
+export async function checkContentAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await content.checkContentGuardrails(await requireApi('/'), tenantId, brandId, itemId),
+  );
+}
+
+export async function moveContentAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  action: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await content.moveContentItem(await requireApi('/'), tenantId, brandId, itemId, action),
+  );
+}
+
+export async function reviewContentAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await content.reviewContentItem(await requireApi('/'), tenantId, brandId, itemId, form),
+  );
+}
+
+export async function scheduleContentAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await content.scheduleContentItem(await requireApi('/'), tenantId, brandId, itemId, form),
+  );
+}
+
+export async function publishContentAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await content.publishContentItem(await requireApi('/'), tenantId, brandId, itemId, form),
+  );
+}
+
+export async function recordContentMetricsAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await content.recordContentMetrics(await requireApi('/'), tenantId, brandId, itemId, form),
   );
 }

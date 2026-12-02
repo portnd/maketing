@@ -126,6 +126,44 @@ export const PROPOSAL_RECORD = {
   status: 'draft',
 };
 
+export const ITEM = '01938f3e-0000-7000-8000-0000000000e1';
+export const APPROVAL = '01938f3e-0000-7000-8000-0000000000f1';
+
+/** A content draft as the API returns it, with one guardrail finding in the body. */
+export const CONTENT_ITEM = {
+  id: ITEM,
+  brandId: BRAND,
+  format: 'caption',
+  channel: 'instagram',
+  audience: 'b2c',
+  language: 'th',
+  title: 'Sound bath วันอาทิตย์',
+  body: 'มาพักกับเสียงชามร้อง ช่วยรักษาโรคนอนไม่หลับ',
+  hashtags: ['soundbath'],
+  mediaLinks: [],
+  status: 'draft',
+  plannedAt: '2026-12-06T12:00:00.000Z',
+  allowedActions: ['submit', 'archive'],
+  createdAt: '2026-12-02T03:00:00.000Z',
+  updatedAt: '2026-12-02T03:00:00.000Z',
+};
+
+export const GUARDRAIL_CHECK = {
+  profileVersion: 2,
+  checkedAt: '2026-12-02T03:00:00.000Z',
+  findings: [
+    {
+      kind: 'prohibited_claim',
+      term: 'รักษาโรค',
+      field: 'body',
+      start: CONTENT_ITEM.body.indexOf('รักษาโรค'),
+      end: CONTENT_ITEM.body.indexOf('รักษาโรค') + 'รักษาโรค'.length,
+    },
+  ],
+  missingDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
+  truncated: false,
+};
+
 /** A signing key and its JWKS, like a Keycloak realm's. */
 export async function testIssuer(): Promise<{
   keys: JWTVerifyGetKey;
@@ -501,6 +539,62 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
       }),
     submitProposal: (...args) =>
       record('submitProposal', args, { ...PROPOSAL_RECORD, status: 'pending_approval' }),
+    contentItems: (...args) => record('contentItems', args, [CONTENT_ITEM]),
+    contentItem: (...args) =>
+      record('contentItem', args, {
+        ...CONTENT_ITEM,
+        status: 'changes_requested',
+        guardrailCheck: GUARDRAIL_CHECK,
+        decision: {
+          outcome: 'changes_requested',
+          by: '01938f3e-0000-7000-8000-0000000000a1',
+          at: '2026-12-02T04:00:00.000Z',
+          comment: 'ตัดคำว่ารักษาโรค',
+        },
+      }),
+    createContentDraft: (...args) => record('createContentDraft', args, CONTENT_ITEM),
+    updateContent: (...args) => record('updateContent', args, CONTENT_ITEM),
+    checkContent: (...args) => record('checkContent', args, GUARDRAIL_CHECK),
+    submitContent: (...args) =>
+      record('submitContent', args, {
+        ...CONTENT_ITEM,
+        status: 'in_review',
+        guardrailCheck: GUARDRAIL_CHECK,
+        review: {
+          approvalId: APPROVAL,
+          submittedAt: '2026-12-02T03:00:00.000Z',
+          submittedBy: { type: 'user', id: 'user-1' },
+        },
+        allowedActions: ['approve', 'request_changes'],
+      }),
+    contentCalendar: (...args) =>
+      record('contentCalendar', args, {
+        period: 'week',
+        from: '2026-11-30',
+        to: '2026-12-07',
+        items: [CONTENT_ITEM],
+      }),
+    recordContentMetrics: (...args) =>
+      record('recordContentMetrics', args, {
+        reach: 1200,
+        engagements: 80,
+        linkClicks: 9,
+        bookings: 1,
+        recordedAt: '2026-12-03T03:00:00.000Z',
+      }),
+    contentSummary: (...args) =>
+      record('contentSummary', args, [
+        {
+          format: 'caption',
+          channel: 'instagram',
+          published: 4,
+          measured: 3,
+          reach: 5200,
+          engagements: 310,
+          linkClicks: 40,
+          bookings: 3,
+        },
+      ]),
     saveProfileDraft: (...args) =>
       record('saveProfileDraft', args, {
         version: 3,

@@ -53,6 +53,7 @@ Source decisions: `ACTION_PLAN.md` §2.2 (A1–A22). Rules: `ENGINEERING_STANDAR
 | [0033](0033-web-engine-design-directions-site-workspaces-and-hosting-targets.md) | Web Engine: design directions as data, one site workspace per brand, pluggable hosting targets               | Proposed                                        | 2026-12-02 |
 | [0034](0034-reporting-engine.md)                                                 | Reporting Engine v1: deterministic weekly summary and anomaly detection, written up in agent chat            | Accepted                                        | 2026-12-02 |
 | [0036](0036-b2b-pipeline.md)                                                     | B2B Pipeline v1: records and rules in Agency OS, drafting in chat, approval and sending by a person          | Accepted                                        | 2026-12-02 |
+| [0037](0037-content-engine.md)                                                   | Content Engine v1: content items with a review gate, a deterministic guardrail check and no auto-posting     | Accepted                                        | 2026-12-02 |
 
 ## Open verification items (from the ADRs above)
 

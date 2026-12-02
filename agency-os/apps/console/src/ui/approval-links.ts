@@ -6,22 +6,29 @@ const asId = (value: unknown): string | undefined =>
   typeof value === 'string' && UUID.test(value) ? value : undefined;
 
 /**
- * Where a request decided by its own module is decided (ADR 0036): pipeline outreach and
- * proposals are approved on their page, under `pipeline.approve`, not in the generic queue.
+ * Where a request decided by its own module is decided, so the approvals queue links there
+ * instead of deciding blind (the API refuses a generic decision on these kinds anyway):
+ * - pipeline outreach and proposals (ADR 0036): their page, under `pipeline.approve`;
+ * - content reviews (ADR 0037): the item's page, which shows the words with the guardrail
+ *   findings marked, under `content.approve`.
  * Undefined for every other kind. The payload is data from the API; only well-formed ids make
  * it into a link.
  */
 export function moduleDecisionHref(tenantId: string, approval: Approval): string | undefined {
   const brandId = asId(approval.payload['brandId']);
   if (brandId === undefined) return undefined;
-  const base = `/t/${tenantId}/brands/${brandId}/pipeline`;
+  const brand = `/t/${tenantId}/brands/${brandId}`;
   if (approval.kind === 'pipeline.outreach') {
     const draftId = asId(approval.payload['outreachDraftId']);
-    return draftId === undefined ? undefined : `${base}/outreach/${draftId}`;
+    return draftId === undefined ? undefined : `${brand}/pipeline/outreach/${draftId}`;
   }
   if (approval.kind === 'pipeline.proposal') {
     const proposalId = asId(approval.payload['proposalId']);
-    return proposalId === undefined ? undefined : `${base}/proposals/${proposalId}`;
+    return proposalId === undefined ? undefined : `${brand}/pipeline/proposals/${proposalId}`;
+  }
+  if (approval.kind === 'content.review') {
+    const itemId = asId(approval.subject.id);
+    return itemId === undefined ? undefined : `${brand}/content/${itemId}`;
   }
   return undefined;
 }

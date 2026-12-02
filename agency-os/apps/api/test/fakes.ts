@@ -16,6 +16,9 @@ import type {
   PageTwoReportDto,
   BrandBrainPort,
   ConnectionViewDto,
+  ContentItemDto,
+  ContentPort,
+  GuardrailCheckDto,
   BrandDocumentView,
   BrandView,
   DocumentTextView,
@@ -689,12 +692,133 @@ export function fakePipeline(): PipelinePort & {
   return Object.assign(port, methods);
 }
 
+export const BRAND_ID = '00000000-0000-7000-8000-0000000000b1';
+export const ITEM_1 = '00000000-0000-7000-8000-0000000000c1';
+
+export function guardrailCheckDto(): GuardrailCheckDto {
+  return {
+    profileVersion: 2,
+    checkedAt: '2026-12-02T03:00:00.000Z',
+    findings: [
+      { kind: 'avoid_term', term: 'รักษา', field: 'body', start: 0, end: 5 },
+      { kind: 'avoid_term', term: 'รักษา', field: 'hashtags', index: 0, start: 0, end: 5 },
+    ],
+    missingDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
+    truncated: false,
+  };
+}
+
+/** A content item as the API returns it (in review, with guardrail findings). */
+export function contentItemDto(overrides: Partial<ContentItemDto> = {}): ContentItemDto {
+  return {
+    id: ITEM_1,
+    brandId: BRAND_ID,
+    format: 'caption',
+    channel: 'instagram',
+    audience: 'b2c',
+    language: 'th',
+    title: 'Sound bath วันอาทิตย์',
+    body: 'ผ่อนคลายกับเสียงชามร้อง',
+    hashtags: ['soundbath'],
+    mediaLinks: [],
+    status: 'in_review',
+    guardrailCheck: guardrailCheckDto(),
+    review: {
+      approvalId: APPROVAL_1,
+      submittedAt: '2026-12-02T03:00:00.000Z',
+      submittedBy: { type: 'user', id: ALICE },
+    },
+    allowedActions: ['approve', 'request_changes'],
+    createdBy: { type: 'user', id: ALICE },
+    createdAt: '2026-12-02T02:00:00.000Z',
+    updatedAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
+interface ContentCall {
+  method: keyof ContentPort;
+  args: unknown[];
+}
+
+/** A scripted content port that records its calls; `next` fails the next call once. */
+export function fakeContent(): ContentPort & {
+  calls: ContentCall[];
+  next: { ok: false; error: AppError } | undefined;
+} {
+  const port = {
+    calls: [] as ContentCall[],
+    next: undefined as { ok: false; error: AppError } | undefined,
+  };
+  const answer = <T>(method: keyof ContentPort, args: unknown[], value: T) => {
+    port.calls.push({ method, args });
+    const failure = port.next;
+    port.next = undefined;
+    return Promise.resolve(failure ?? ok(value));
+  };
+  const methods: ContentPort = {
+    listItems: (...args) =>
+      answer('listItems', args, { items: [contentItemDto()], nextBefore: ITEM_1 }),
+    createItem: (...args) =>
+      answer('createItem', args, contentItemDto({ status: 'draft', allowedActions: ['submit'] })),
+    getItem: (...args) =>
+      answer('getItem', args, {
+        ...contentItemDto({ status: 'published', liveUrl: 'https://instagram.com/p/1' }),
+        metrics: {
+          reach: 1200,
+          engagements: 80,
+          linkClicks: 9,
+          bookings: 1,
+          recordedAt: '2026-12-03T03:00:00.000Z',
+          recordedBy: { type: 'user', id: ALICE },
+        },
+      }),
+    updateItem: (...args) => answer('updateItem', args, contentItemDto({ status: 'draft' })),
+    checkGuardrails: (...args) => answer('checkGuardrails', args, guardrailCheckDto()),
+    act: (...args) => answer('act', args, contentItemDto()),
+    decide: (...args) => answer('decide', args, contentItemDto({ status: 'approved' })),
+    schedule: (...args) => answer('schedule', args, contentItemDto({ status: 'scheduled' })),
+    publish: (...args) => answer('publish', args, contentItemDto({ status: 'published' })),
+    calendar: (...args) =>
+      answer('calendar', args, {
+        period: 'week' as const,
+        from: '2026-11-30',
+        to: '2026-12-07',
+        items: [contentItemDto({ plannedAt: '2026-12-04T12:00:00.000Z' })],
+      }),
+    recordMetrics: (...args) =>
+      answer('recordMetrics', args, {
+        reach: 1200,
+        engagements: 80,
+        linkClicks: 9,
+        bookings: 1,
+        recordedAt: '2026-12-03T03:00:00.000Z',
+        recordedBy: { type: 'user' as const, id: ALICE },
+      }),
+    metricsSummary: (...args) =>
+      answer('metricsSummary', args, [
+        {
+          format: 'caption' as const,
+          channel: 'instagram' as const,
+          published: 2,
+          measured: 1,
+          reach: 1200,
+          engagements: 80,
+          linkClicks: 9,
+          bookings: 1,
+        },
+      ]),
+  };
+  return Object.assign(port, methods);
+}
+
 export interface TestApi {
   app: ApiServer;
   analyticsPort: ReturnType<typeof fakeAnalytics>;
   onboardingPort: ReturnType<typeof fakeOnboarding>;
   pipelinePort: ReturnType<typeof fakePipeline>;
   bookingPort: ReturnType<typeof fakeBooking>;
+  contentPort: ReturnType<typeof fakeContent>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
   issuer: TestIssuer;
@@ -727,6 +851,7 @@ export async function createTestApi(
   const onboardingPort = fakeOnboarding();
   const pipelinePort = fakePipeline();
   const bookingPort = fakeBooking();
+  const contentPort = fakeContent();
   const app = await buildApp({
     logger,
     version: '1.0.0-test',
@@ -758,6 +883,7 @@ export async function createTestApi(
     onboarding: onboardingPort,
     booking: bookingPort,
     pipeline: pipelinePort,
+    content: contentPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
       max: 1_000,
@@ -778,6 +904,7 @@ export async function createTestApi(
     onboardingPort,
     pipelinePort,
     bookingPort,
+    contentPort,
     approvalsPort,
     brandBrainPort,
     issuer,

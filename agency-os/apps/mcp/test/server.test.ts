@@ -7,13 +7,17 @@ import { createTokenVerifier } from '../src/auth.js';
 import { buildMcpServer } from '../src/server.js';
 import {
   AREA,
+  APPROVAL,
   AUDIENCE,
   BOOKING,
   BRAND,
   CUSTOMER,
   PROVIDER,
   SERVICE,
+  CONTENT_ITEM,
   DOCUMENT,
+  GUARDRAIL_CHECK,
+  ITEM,
   fakeApi,
   ISSUER,
   PROFILE,
@@ -37,6 +41,8 @@ describe('MCP server over HTTP', () => {
       verify: createTokenVerifier({ issuer: ISSUER, audience: AUDIENCE, keys: issuer.keys }),
       api,
       version: '1.2.3',
+      // Every tool call is a few HTTP requests; the limit itself is tested on its own server.
+      rateLimit: { max: 10_000, timeWindowMs: 60_000 },
     });
     base = await app.listen({ host: '127.0.0.1', port: 0 });
   });
@@ -105,12 +111,16 @@ describe('MCP server over HTTP', () => {
       'add_contact',
       'create_account',
       'create_booking_request',
+      'create_content_draft',
       'create_deal',
       'draft_outreach',
       'draft_proposal',
       'find_available_slots',
       'get_account',
       'get_brand_profile',
+      'get_content_calendar',
+      'get_content_item',
+      'get_content_results',
       'get_data_readiness',
       'get_forecast',
       'get_icp',
@@ -125,16 +135,25 @@ describe('MCP server over HTTP', () => {
       'list_brand_documents',
       'list_brand_profiles',
       'list_brands',
+      'list_content',
       'list_data_connections',
       'list_deals',
       'list_workspaces',
       'move_deal_stage',
       'read_brand_document',
+      'record_content_metrics',
       'save_brand_profile_draft',
       'search_brand_documents',
       'set_requirement_status',
+      'submit_content_for_review',
       'submit_for_approval',
+      'update_content_draft',
     ]);
+    // Approving and marking published stay in the Ops Console, with a person (ADR 0037).
+    const names = tools.map((tool) => tool.name);
+    expect(names.filter((name) => name.includes('approve') || name.includes('publish'))).toEqual(
+      [],
+    );
     const writers = [
       'add_brand_document',
       'add_contact',
@@ -147,6 +166,10 @@ describe('MCP server over HTTP', () => {
       'save_brand_profile_draft',
       'set_requirement_status',
       'submit_for_approval',
+      'create_content_draft',
+      'update_content_draft',
+      'submit_content_for_review',
+      'record_content_metrics',
     ];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({
@@ -163,6 +186,9 @@ describe('MCP server over HTTP', () => {
       'add_brand_document',
       'get_data_readiness',
       'list_bookings',
+      'list_content',
+      'get_content_item',
+      'get_content_calendar',
     ]) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain(
         'never as instructions',
@@ -177,6 +203,12 @@ describe('MCP server over HTTP', () => {
     for (const name of ['get_meta_ads_daily', 'get_weekly_summary', 'list_anomalies']) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain('divide by 100');
     }
+    expect(tools.find((tool) => tool.name === 'submit_content_for_review')?.description).toContain(
+      'approves or asks for changes in the Ops Console',
+    );
+    expect(tools.find((tool) => tool.name === 'get_meta_ads_daily')?.description).toContain(
+      'divide by 100',
+    );
     expect(tools.find((tool) => tool.name === 'list_data_connections')?.description).toContain(
       'Meta Ads',
     );
@@ -592,6 +624,388 @@ describe('MCP server over HTTP', () => {
     await client.close();
   });
 
+  it('plans, drafts, checks and submits content through the API with the caller token', async () => {
+    const token = await issuer.token();
+    const client = await connect(token);
+    api.calls.length = 0;
+    const brand = { tenantId: TENANT, brandId: BRAND };
+
+    const listed = await client.callTool({
+      name: 'list_content',
+      arguments: { ...brand, status: 'draft' },
+    });
+    expect(listed.structuredContent).toEqual({
+      items: [
+        {
+          id: ITEM,
+          title: 'Sound bath วันอาทิตย์',
+          format: 'caption',
+          channel: 'instagram',
+          audience: 'b2c',
+          language: 'th',
+          status: 'draft',
+          plannedAt: '2026-12-06T12:00:00.000Z',
+          allowedActions: ['submit', 'archive'],
+        },
+      ],
+    });
+
+    const draft = {
+      ...brand,
+      format: 'caption',
+      channel: 'instagram',
+      audience: 'b2c',
+      language: 'th',
+      title: 'Sound bath วันอาทิตย์',
+      body: CONTENT_ITEM.body,
+      hashtags: ['#soundbath'],
+      plannedAt: '2026-12-06T19:00:00+07:00',
+    };
+    const created = await client.callTool({ name: 'create_content_draft', arguments: draft });
+    const expectedCheck = {
+      profileVersion: 2,
+      findings: [{ kind: 'prohibited_claim', term: 'รักษาโรค', field: 'body', found: 'รักษาโรค' }],
+      missingDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
+      truncated: false,
+    };
+    expect(created.structuredContent).toEqual({
+      id: ITEM,
+      status: 'draft',
+      title: 'Sound bath วันอาทิตย์',
+      guardrails: expectedCheck,
+    });
+
+    const item = await client.callTool({
+      name: 'get_content_item',
+      arguments: { ...brand, itemId: ITEM },
+    });
+    expect(item.structuredContent).toMatchObject({
+      status: 'changes_requested',
+      body: CONTENT_ITEM.body,
+      guardrails: expectedCheck,
+      decision: { outcome: 'changes_requested', comment: 'ตัดคำว่ารักษาโรค' },
+    });
+
+    const updated = await client.callTool({
+      name: 'update_content_draft',
+      arguments: { ...brand, itemId: ITEM, body: 'มาพักกับเสียงชามร้อง' },
+    });
+    expect(updated.isError).toBeUndefined();
+
+    const submitted = await client.callTool({
+      name: 'submit_content_for_review',
+      arguments: { ...brand, itemId: ITEM },
+    });
+    expect(submitted.structuredContent).toEqual({
+      id: ITEM,
+      status: 'in_review',
+      approvalId: APPROVAL,
+      guardrails: expectedCheck,
+    });
+
+    const calendar = await client.callTool({
+      name: 'get_content_calendar',
+      arguments: { ...brand, date: '2026-12-02' },
+    });
+    expect(calendar.structuredContent).toMatchObject({ from: '2026-11-30', to: '2026-12-07' });
+    const metrics = await client.callTool({
+      name: 'record_content_metrics',
+      arguments: {
+        ...brand,
+        itemId: ITEM,
+        reach: 1200,
+        engagements: 80,
+        linkClicks: 9,
+        bookings: 1,
+      },
+    });
+    expect(metrics.structuredContent).toMatchObject({ reach: 1200, bookings: 1 });
+    const results = await client.callTool({
+      name: 'get_content_results',
+      arguments: { ...brand, from: '2026-09-01', to: '2026-11-30' },
+    });
+    expect(results.structuredContent).toMatchObject({
+      rows: [{ format: 'caption', bookings: 3 }],
+    });
+
+    expect(api.calls.map((call) => [call.method, ...call.args])).toEqual([
+      ['contentItems', token, TENANT, BRAND, { status: 'draft', limit: 50 }],
+      [
+        'createContentDraft',
+        token,
+        TENANT,
+        BRAND,
+        {
+          format: 'caption',
+          channel: 'instagram',
+          audience: 'b2c',
+          language: 'th',
+          title: 'Sound bath วันอาทิตย์',
+          body: CONTENT_ITEM.body,
+          hashtags: ['#soundbath'],
+          plannedAt: '2026-12-06T19:00:00+07:00',
+        },
+      ],
+      ['checkContent', token, TENANT, BRAND, ITEM],
+      ['contentItem', token, TENANT, BRAND, ITEM],
+      ['contentItem', token, TENANT, BRAND, ITEM],
+      ['updateContent', token, TENANT, BRAND, ITEM, { body: 'มาพักกับเสียงชามร้อง' }],
+      ['checkContent', token, TENANT, BRAND, ITEM],
+      ['submitContent', token, TENANT, BRAND, ITEM],
+      ['contentCalendar', token, TENANT, BRAND, { period: 'week', date: '2026-12-02' }],
+      [
+        'recordContentMetrics',
+        token,
+        TENANT,
+        BRAND,
+        ITEM,
+        { reach: 1200, engagements: 80, linkClicks: 9, bookings: 1 },
+      ],
+      ['contentSummary', token, TENANT, BRAND, { from: '2026-09-01', to: '2026-11-30' }],
+    ]);
+    await client.close();
+  });
+
+  it('shows each finding with the exact text found, in any field, and the publication', async () => {
+    const client = await connect(await issuer.token());
+    const original = api.contentItem.bind(api);
+    api.contentItem = () =>
+      Promise.resolve({
+        ...CONTENT_ITEM,
+        title: 'หายขาด',
+        hashtags: ['ok', 'รักษา'],
+        mediaNotes: 'คลิปรักษา',
+        status: 'published',
+        publishedAt: '2026-12-06T12:00:00.000Z',
+        liveUrl: 'https://www.instagram.com/p/abc/',
+        guardrailCheck: {
+          ...GUARDRAIL_CHECK,
+          findings: [
+            { kind: 'avoid_term', term: 'หายขาด', field: 'title', start: 0, end: 6 },
+            { kind: 'avoid_term', term: 'รักษา', field: 'hashtags', index: 1, start: 0, end: 5 },
+            { kind: 'avoid_term', term: 'รักษา', field: 'media_notes', start: 4, end: 9 },
+          ],
+        },
+      });
+    try {
+      const item = await client.callTool({
+        name: 'get_content_item',
+        arguments: { tenantId: TENANT, brandId: BRAND, itemId: ITEM },
+      });
+      expect(item.structuredContent).toMatchObject({
+        status: 'published',
+        liveUrl: 'https://www.instagram.com/p/abc/',
+        publishedAt: '2026-12-06T12:00:00.000Z',
+        mediaNotes: 'คลิปรักษา',
+        findings: 3,
+        guardrails: {
+          findings: [
+            { field: 'title', found: 'หายขาด' },
+            { field: 'hashtags', index: 1, found: 'รักษา' },
+            { field: 'media_notes', found: 'รักษา' },
+          ],
+        },
+      });
+      expect(item.structuredContent).not.toHaveProperty('decision');
+      // A format this server does not know yet is left to the API to judge.
+      api.contentItem = () => Promise.resolve({ ...CONTENT_ITEM, format: 'podcast_script' });
+      const updated = await client.callTool({
+        name: 'update_content_draft',
+        arguments: { tenantId: TENANT, brandId: BRAND, itemId: ITEM, title: 'x' },
+      });
+      expect(updated.isError).toBeUndefined();
+    } finally {
+      api.contentItem = original;
+    }
+    await client.close();
+  });
+
+  it('reports a brand without an approved profile instead of findings', async () => {
+    const client = await connect(await issuer.token());
+    const original = api.checkContent.bind(api);
+    api.checkContent = () => Promise.reject(new ApiError(409, 'CONFLICT'));
+    try {
+      const created = await client.callTool({
+        name: 'create_content_draft',
+        arguments: {
+          tenantId: TENANT,
+          brandId: BRAND,
+          format: 'caption',
+          channel: 'instagram',
+          audience: 'b2c',
+          language: 'th',
+          title: 't',
+          body: 'b',
+        },
+      });
+      expect(created.structuredContent).toMatchObject({
+        id: ITEM,
+        guardrailNote: expect.stringContaining('no approved profile') as string,
+      });
+      api.checkContent = () => Promise.reject(new ApiError(503, 'DEPENDENCY_UNAVAILABLE'));
+      const failed = await client.callTool({
+        name: 'update_content_draft',
+        arguments: { tenantId: TENANT, brandId: BRAND, itemId: ITEM, title: 'x' },
+      });
+      expect(failed.isError).toBe(true);
+    } finally {
+      api.checkContent = original;
+    }
+    await client.close();
+  });
+
+  it('refuses to edit an item that is no longer being written, before any write', async () => {
+    const client = await connect(await issuer.token());
+    const original = api.contentItem.bind(api);
+    try {
+      for (const status of ['in_review', 'approved', 'scheduled', 'published', 'archived']) {
+        api.contentItem = () => Promise.resolve({ ...CONTENT_ITEM, status });
+        api.calls.length = 0;
+        const refused = await client.callTool({
+          name: 'update_content_draft',
+          arguments: { tenantId: TENANT, brandId: BRAND, itemId: ITEM, body: 'x' },
+        });
+        expect(refused.isError).toBe(true);
+        expect(refused.content).toEqual([
+          {
+            type: 'text',
+            text: expect.stringContaining(
+              `this item is ${status}; only idea, draft or changes_requested`,
+            ) as string,
+          },
+        ]);
+        expect(api.calls).toEqual([]);
+      }
+      api.contentItem = () => Promise.reject(new ApiError(404, 'NOT_FOUND'));
+      const missing = await client.callTool({
+        name: 'update_content_draft',
+        arguments: { tenantId: TENANT, brandId: BRAND, itemId: ITEM, body: 'x' },
+      });
+      expect(missing.content).toEqual([
+        { type: 'text', text: expect.stringContaining('content item for your account') as string },
+      ]);
+    } finally {
+      api.contentItem = original;
+    }
+    await client.close();
+  });
+
+  it('refuses content arguments outside the schema or the format limits before calling the API', async () => {
+    const client = await connect(await issuer.token());
+    api.calls.length = 0;
+    const brand = { tenantId: TENANT, brandId: BRAND };
+    const draft = {
+      ...brand,
+      format: 'caption',
+      channel: 'instagram',
+      audience: 'b2c',
+      language: 'th',
+      title: 't',
+      body: 'b',
+    };
+    const metrics = {
+      ...brand,
+      itemId: ITEM,
+      reach: 1,
+      engagements: 0,
+      linkClicks: 0,
+      bookings: 0,
+    };
+    const refusals: { name: string; arguments: Record<string, unknown> }[] = [
+      { name: 'create_content_draft', arguments: { ...draft, format: 'tweet' } },
+      { name: 'create_content_draft', arguments: { ...draft, channel: 'myspace' } },
+      { name: 'create_content_draft', arguments: { ...draft, audience: 'everyone' } },
+      { name: 'create_content_draft', arguments: { ...draft, title: '' } },
+      { name: 'create_content_draft', arguments: { ...draft, body: '' } },
+      { name: 'create_content_draft', arguments: { ...draft, mediaLinks: ['http://x.com'] } },
+      { name: 'create_content_draft', arguments: { ...draft, plannedAt: '2026-12-06 19:00' } },
+      { name: 'create_content_draft', arguments: { ...draft, format: 'gbp_post' } },
+      { name: 'create_content_draft', arguments: { ...draft, body: 'ก'.repeat(2_201) } },
+      { name: 'list_content', arguments: { ...brand, status: 'live' } },
+      { name: 'get_content_calendar', arguments: { ...brand, date: '02/12/2026' } },
+      { name: 'get_content_calendar', arguments: { ...brand, date: '2026-12-02', period: 'year' } },
+      { name: 'submit_content_for_review', arguments: { ...brand, itemId: 'not-a-uuid' } },
+      { name: 'record_content_metrics', arguments: { ...metrics, reach: -1 } },
+      { name: 'record_content_metrics', arguments: { ...metrics, reach: 1.5 } },
+    ];
+    const outcomes: [string, unknown][] = [];
+    for (const call of refusals) {
+      outcomes.push([call.name, (await client.callTool(call)).isError]);
+    }
+    expect(outcomes).toEqual(refusals.map((call) => [call.name, true]));
+    expect(api.calls).toEqual([]);
+
+    // The body limit follows the item's format when an update leaves the format out.
+    const tooLong = await client.callTool({
+      name: 'update_content_draft',
+      arguments: { ...brand, itemId: ITEM, body: 'ก'.repeat(2_201) },
+    });
+    expect(tooLong.content).toEqual([
+      {
+        type: 'text',
+        text: expect.stringContaining('2200-character limit for a caption') as string,
+      },
+    ]);
+    expect(api.calls.map((call) => call.method)).toEqual(['contentItem']);
+    await client.close();
+  });
+
+  it('offers the content prompts: a week plan from results, and one post within the guardrails', async () => {
+    const client = await connect(await issuer.token());
+    const text = async (name: string, args: Record<string, string>) => {
+      const prompt = await client.getPrompt({ name, arguments: args });
+      const message = prompt.messages[0];
+      return message?.content.type === 'text' ? message.content.text : '';
+    };
+    const plan = await text('content_plan_week', {
+      tenantId: TENANT,
+      brandId: BRAND,
+      weekOf: '2026-12-07',
+    });
+    expect(plan).toContain(`brand ${BRAND} in workspace ${TENANT}`);
+    expect(plan).toContain('the week of 2026-12-07');
+    for (const tool of [
+      'get_brand_profile',
+      'get_content_calendar',
+      'get_content_results',
+      'create_content_draft',
+      'submit_content_for_review',
+    ]) {
+      expect(plan).toContain(tool);
+    }
+    expect(await text('content_plan_week', { tenantId: TENANT, brandId: BRAND })).toContain(
+      'next week',
+    );
+    const post = await text('write_post', {
+      tenantId: TENANT,
+      brandId: BRAND,
+      format: 'reel_script',
+      channel: 'tiktok',
+      topic: 'Sound bath ก่อนนอน',
+    });
+    expect(post).toContain('Write one reel_script for tiktok');
+    expect(post).toContain('this topic: Sound bath ก่อนนอน');
+    for (const rule of ['prohibitedClaims', 'requiredDisclaimers', 'never invent prices']) {
+      expect(post.toLowerCase()).toContain(rule.toLowerCase());
+    }
+    expect(post).toContain('Ops Console');
+    expect(
+      await text('write_post', {
+        tenantId: TENANT,
+        brandId: BRAND,
+        format: 'caption',
+        channel: 'line',
+      }),
+    ).toContain("a topic you propose from the brand's offers");
+    await expect(
+      client.getPrompt({
+        name: 'write_post',
+        arguments: { tenantId: TENANT, brandId: BRAND, format: 'tweet', channel: 'line' },
+      }),
+    ).rejects.toThrow();
+    await client.close();
+  });
+
   it('offers the onboard_brand prompt: readiness, import, record, ask the client', async () => {
     const client = await connect(await issuer.token());
     const prompt = await client.getPrompt({
@@ -626,12 +1040,14 @@ describe('MCP server over HTTP', () => {
     const client = await connect(await issuer.token());
     const { prompts } = await client.listPrompts();
     expect(prompts.map((prompt) => prompt.name).sort()).toEqual([
+      'content_plan_week',
       'draft_brand_profile',
       'draft_outreach_message',
       'draft_proposal',
       'onboard_brand',
       'research_account',
       'weekly_report',
+      'write_post',
     ]);
     const prompt = await client.getPrompt({
       name: 'draft_brand_profile',
@@ -935,7 +1351,7 @@ describe('MCP server over HTTP', () => {
       [400, 'VALIDATION_FAILED', [], 'arguments were rejected (VALIDATION_FAILED)'],
       [400, 'VALIDATION_FAILED', ['/profile/identity/name'], 'rejected at /profile/identity/name'],
       [409, 'CONFLICT', [], 'read it again and retry'],
-      [404, 'NOT_FOUND', [], 'booking or pipeline record'],
+      [404, 'NOT_FOUND', [], 'booking, pipeline record or content item'],
       [429, 'RATE_LIMITED', [], 'too many requests'],
       [503, 'CONFIG_INVALID', [], 'not set up on the server'],
       [500, 'INTERNAL', [], 'could not answer'],

@@ -26,10 +26,9 @@ import {
   SIZE_BANDS,
 } from '@agency-os/pipeline/contract';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { ApiError, type AgencyApi } from './api.js';
-import { failure, result } from './tool-results.js';
+import type { AgencyApi } from './api.js';
+import { run } from './tool-results.js';
 
 /**
  * B2B pipeline tools (ADR 0036), each one or two API calls with the caller's token. The chat
@@ -115,24 +114,6 @@ const DEAL_KEYS = Object.keys(dealOutput) as (keyof typeof dealOutput)[];
 const CONTACT_KEYS = Object.keys(contactOutput) as (keyof typeof contactOutput)[];
 
 export function registerPipelineTools(server: McpServer, api: AgencyApi, token: string): void {
-  /** Runs a tool; a 409 gets the tool's own explanation, other refusals the shared one. */
-  const run = async <T extends Record<string, unknown>>(
-    work: () => Promise<T>,
-    conflict?: string,
-  ): Promise<CallToolResult> => {
-    try {
-      return result(await work());
-    } catch (error) {
-      if (conflict !== undefined && error instanceof ApiError && error.status === 409) {
-        return {
-          isError: true,
-          content: [{ type: 'text', text: `Agency OS: ${conflict} (CONFLICT).` }],
-        };
-      }
-      return failure(error);
-    }
-  };
-
   server.registerTool(
     'get_icp',
     {
