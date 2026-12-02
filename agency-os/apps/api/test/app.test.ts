@@ -100,6 +100,8 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/audit/verification',
       '/v1/tenants/{tenantId}/brands',
       '/v1/tenants/{tenantId}/brands/{brandId}',
+      '/v1/tenants/{tenantId}/brands/{brandId}/anomalies',
+      '/v1/tenants/{tenantId}/brands/{brandId}/anomalies/{anomalyId}/acknowledge',
       '/v1/tenants/{tenantId}/brands/{brandId}/connections',
       '/v1/tenants/{tenantId}/brands/{brandId}/connections/{connectionId}/status',
       '/v1/tenants/{tenantId}/brands/{brandId}/documents',
@@ -116,6 +118,7 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/reports/marketing-daily',
       '/v1/tenants/{tenantId}/brands/{brandId}/reports/meta-ads-daily',
       '/v1/tenants/{tenantId}/brands/{brandId}/reports/seo-page-two',
+      '/v1/tenants/{tenantId}/brands/{brandId}/reports/weekly',
       '/v1/tenants/{tenantId}/brands/{brandId}/search',
     ]);
   });

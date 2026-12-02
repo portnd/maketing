@@ -1,5 +1,7 @@
 // Composition root and process entry point. Business logic lives elsewhere (and is tested there).
 import {
+  createAnomalyService,
+  createAnomalyStore,
   createConnectionsService,
   createConnectionsStore,
   createMarketingDailyService,
@@ -8,6 +10,8 @@ import {
   createMetaAdsReportStore,
   createSeoReportsService,
   createSeoReportStore,
+  createWeeklyReportService,
+  createWeeklyReportStore,
 } from '@agency-os/analytics';
 import { loadConfig, readProcessEnvironment } from '@agency-os/config';
 import { createDatabase } from '@agency-os/db';
@@ -143,6 +147,17 @@ const app = await buildApp({
     createSeoReportsService({ store: createSeoReportStore({ db }) }),
     createMarketingDailyService({ store: createMarketingDailyStore({ db }) }),
     createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) }),
+    {
+      weekly: createWeeklyReportService({
+        store: createWeeklyReportStore({ db }),
+        clock: systemClock,
+      }),
+      // No scheduler connection: the API never lists tenants (the worker's scan does).
+      anomalies: createAnomalyService({
+        store: createAnomalyStore({ db, ids: uuidV7Generator }),
+        clock: systemClock,
+      }),
+    },
   ),
   brandBrain: createBrandBrainAdapter(brandBrain),
   onboarding: createOnboardingAdapter(

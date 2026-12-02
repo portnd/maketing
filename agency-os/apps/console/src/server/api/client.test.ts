@@ -245,6 +245,36 @@ describe('createApiClient', () => {
     });
   });
 
+  it('asks for the weekly summary of a chosen week, or the default one without it', async () => {
+    const summary = { complete: true };
+    const { api, calls } = fakeApi(() => Response.json(summary));
+    expect(await api.weeklySummary(TENANT, BRAND, '2026-11-23')).toEqual(summary);
+    await api.weeklySummary(TENANT, BRAND, undefined);
+    expect(calls[0]?.url.pathname).toBe(`/v1/tenants/${TENANT}/brands/${BRAND}/reports/weekly`);
+    expect(calls[0]?.url.search).toBe('?weekStart=2026-11-23');
+    expect(calls[1]?.url.search).toBe('');
+  });
+
+  it('lists the anomalies, open only or all, and acknowledges one', async () => {
+    const anomaly = { id: DOC, status: 'acknowledged' };
+    const { api, calls } = fakeApi((request) =>
+      request.method === 'POST' ? Response.json(anomaly) : Response.json({ items: [anomaly] }),
+    );
+    expect(await api.listAnomalies(TENANT, BRAND, 'open')).toEqual([anomaly]);
+    await api.listAnomalies(TENANT, BRAND, undefined);
+    expect(await api.acknowledgeAnomaly(TENANT, BRAND, DOC)).toEqual(anomaly);
+    expect(calls[0]?.url.pathname).toBe(`/v1/tenants/${TENANT}/brands/${BRAND}/anomalies`);
+    expect(Object.fromEntries(calls[0]?.url.searchParams ?? [])).toEqual({
+      limit: '100',
+      status: 'open',
+    });
+    expect(Object.fromEntries(calls[1]?.url.searchParams ?? [])).toEqual({ limit: '100' });
+    expect(calls[2]?.method).toBe('POST');
+    expect(calls[2]?.url.pathname).toBe(
+      `/v1/tenants/${TENANT}/brands/${BRAND}/anomalies/${DOC}/acknowledge`,
+    );
+  });
+
   it('turns a problem response into an ApiProblem with its code and request id', async () => {
     const { api } = fakeApi(() =>
       Response.json(

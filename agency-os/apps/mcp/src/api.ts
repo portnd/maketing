@@ -64,6 +64,80 @@ const metaAdsDailySchema = z.object({
     }),
   ),
 });
+const window = z.object({ start: isoDate, end: isoDate });
+const weekPair = z.object({
+  thisWeek: z.int(),
+  lastWeek: z.int(),
+  changePct: z.number().optional(),
+});
+const weeklySummarySchema = z.object({
+  week: window,
+  previousWeek: window,
+  averageWeeks: window,
+  complete: z.boolean(),
+  metrics: z.array(
+    z.object({
+      metric: z.string(),
+      currency: z.string().optional(),
+      thisWeek: z.int(),
+      lastWeek: z.int(),
+      fourWeekAverage: z.int(),
+      changeVsLastWeekPct: z.number().optional(),
+      changeVsAveragePct: z.number().optional(),
+    }),
+  ),
+  channels: z.array(
+    z.object({
+      channel: z.string(),
+      currency: z.string(),
+      sessions: weekPair,
+      keyEvents: weekPair,
+      revenueMinor: weekPair,
+    }),
+  ),
+  campaigns: z.array(
+    z.object({
+      adAccount: z.string(),
+      campaignId: z.string(),
+      campaignName: z.string(),
+      currency: z.string(),
+      spendMinor: weekPair,
+      leads: weekPair,
+      purchases: weekPair,
+    }),
+  ),
+  freshness: z.array(
+    z.object({
+      provider: z.string(),
+      account: z.string(),
+      status: z.string(),
+      syncedThrough: isoDate.optional(),
+      lastSyncedAt: z.string().optional(),
+      lagging: z.boolean(),
+    }),
+  ),
+});
+const anomaliesSchema = z.object({
+  items: z.array(
+    z.object({
+      id: uuid,
+      metric: z.string(),
+      date: isoDate,
+      value: z.int(),
+      expected: z.int(),
+      deviationPct: z.number().optional(),
+      zScore: z.number().optional(),
+      baselineSize: z.int(),
+      direction: z.enum(['up', 'down']),
+      severity: z.enum(['info', 'warning', 'critical']),
+      currency: z.string().optional(),
+      status: z.enum(['open', 'acknowledged']),
+      acknowledgedAt: z.string().optional(),
+      detectedAt: z.string(),
+    }),
+  ),
+  nextCursor: z.string().optional(),
+});
 const pageTwoSchema = z.object({
   window: z.object({ start: isoDate, end: isoDate }).optional(),
   targetPosition: z.number(),
@@ -171,6 +245,8 @@ export type DataConnections = z.output<typeof connectionsSchema>['items'];
 export type MarketingDays = z.output<typeof marketingDailySchema>['items'];
 export type MetaAdsCampaignDays = z.output<typeof metaAdsDailySchema>['items'];
 export type PageTwoReport = z.output<typeof pageTwoSchema>;
+export type WeeklySummary = z.output<typeof weeklySummarySchema>;
+export type Anomalies = z.output<typeof anomaliesSchema>['items'];
 export type BrandDocuments = z.output<typeof documentsSchema>['items'];
 export type DocumentText = z.output<typeof documentTextSchema>;
 export type SearchHits = z.output<typeof searchSchema>['hits'];
@@ -234,6 +310,20 @@ export interface AgencyApi {
     brandId: string,
     days: number,
   ): Promise<PageTwoReport>;
+  /** The week starting on `weekStart` (a Monday), or the last week that has ended. */
+  weeklySummary(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    weekStart: string | undefined,
+  ): Promise<WeeklySummary>;
+  /** The newest anomalies (one page), open ones only or all. */
+  anomalies(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    status: 'open' | 'acknowledged' | undefined,
+  ): Promise<Anomalies>;
   brandDocuments(token: string, tenantId: string, brandId: string): Promise<BrandDocuments>;
   documentText(
     token: string,
@@ -290,6 +380,8 @@ interface ApiRequest {
 const BRAND_PAGE = 100;
 /** Documents listed at once (the API's page maximum). */
 const DOCUMENT_PAGE = 100;
+/** Anomalies listed at once (the API's page maximum): a few months of a brand's. */
+const ANOMALY_PAGE = 100;
 const TIMEOUT_MS = 15_000;
 
 export function createAgencyApi(deps: {
@@ -395,6 +487,24 @@ export function createAgencyApi(deps: {
         { days: String(days), limit: '100' },
         pageTwoSchema,
       );
+    },
+    async weeklySummary(token, tenantId, brandId, weekStart) {
+      return get(
+        token,
+        `${brandPath(tenantId, brandId)}/reports/weekly`,
+        weekStart === undefined ? {} : { weekStart },
+        weeklySummarySchema,
+      );
+    },
+    async anomalies(token, tenantId, brandId, status) {
+      return (
+        await get(
+          token,
+          `${brandPath(tenantId, brandId)}/anomalies`,
+          { limit: String(ANOMALY_PAGE), ...(status === undefined ? {} : { status }) },
+          anomaliesSchema,
+        )
+      ).items;
     },
     async brandDocuments(token, tenantId, brandId) {
       return (

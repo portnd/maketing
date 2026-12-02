@@ -126,3 +126,15 @@ export async function setRequirementStatusAction(
     await handlers.setRequirementStatus(await requireApi('/'), tenantId, brandId, key, form),
   );
 }
+
+export async function acknowledgeAnomalyAction(
+  tenantId: string,
+  brandId: string,
+  anomalyId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await handlers.acknowledgeAnomaly(await requireApi('/'), tenantId, brandId, anomalyId),
+  );
+}

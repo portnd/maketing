@@ -49,6 +49,7 @@ Source decisions: `ACTION_PLAN.md` §2.2 (A1–A22). Rules: `ENGINEERING_STANDAR
 | [0029](0029-mcp-connector-read-only-over-the-api.md)                             | MCP connector, phase 1: read-only tools over the existing API                                                | Accepted; phase 2 in 0030                       | 2026-12-02 |
 | [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md)                       | Agent chat over MCP as the reasoning layer; server-side model calls optional                                 | Accepted; amends 0015, 0019, 0025               | 2026-12-02 |
 | [0031](0031-onboarding-data-readiness.md)                                        | Client onboarding, phase 1: a data requirement registry in code and a readiness score                        | Accepted                                        | 2026-12-02 |
+| [0032](0032-reporting-engine.md)                                                 | Reporting Engine v1: deterministic weekly summary and anomaly detection, written up in agent chat            | Accepted                                        | 2026-12-02 |
 
 ## Open verification items (from the ADRs above)
 

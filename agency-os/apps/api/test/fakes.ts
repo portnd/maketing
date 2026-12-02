@@ -10,6 +10,7 @@ import type {
   ApprovalView,
   AuditChainStatus,
   AnalyticsPort,
+  AnomalyDto,
   MarketingDayDto,
   MetaAdsCampaignDayDto,
   PageTwoReportDto,
@@ -26,6 +27,7 @@ import type {
   ReadinessRequirementDto,
   TenantView,
   UserRecord,
+  WeeklySummaryDto,
 } from '../src/ports.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
 
@@ -304,6 +306,77 @@ export function metaAdsCampaignDayDto(): MetaAdsCampaignDayDto {
   };
 }
 
+export const ANOMALY_1 = '01938f3e-0000-7000-8000-0000000000e1';
+
+export function anomalyDto(overrides: Partial<AnomalyDto> = {}): AnomalyDto {
+  return {
+    id: ANOMALY_1,
+    brandId: BRAND_1,
+    metric: 'sessions',
+    date: '2026-11-30',
+    value: 0,
+    expected: 100,
+    deviationPct: -100,
+    zScore: -20,
+    baselineSize: 8,
+    direction: 'down',
+    severity: 'critical',
+    status: 'open',
+    detectedAt: '2026-12-01T02:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function weeklySummaryDto(): WeeklySummaryDto {
+  return {
+    week: { start: '2026-11-23', end: '2026-11-29' },
+    previousWeek: { start: '2026-11-16', end: '2026-11-22' },
+    averageWeeks: { start: '2026-10-26', end: '2026-11-22' },
+    complete: false,
+    metrics: [
+      {
+        metric: 'sessions',
+        thisWeek: 120,
+        lastWeek: 100,
+        fourWeekAverage: 90,
+        changeVsLastWeekPct: 20,
+        changeVsAveragePct: 33.3,
+      },
+      { metric: 'revenue', currency: 'THB', thisWeek: 0, lastWeek: 0, fourWeekAverage: 0 },
+    ],
+    channels: [
+      {
+        channel: 'Organic Search',
+        currency: 'THB',
+        sessions: { thisWeek: 80, lastWeek: 60, changePct: 33.3 },
+        keyEvents: { thisWeek: 2, lastWeek: 0 },
+        revenueMinor: { thisWeek: 0, lastWeek: 0 },
+      },
+    ],
+    campaigns: [
+      {
+        adAccount: 'act_42',
+        campaignId: '120200000000001',
+        campaignName: 'Sound bath — Bangkok',
+        currency: 'THB',
+        spendMinor: { thisWeek: 0, lastWeek: 125050, changePct: -100 },
+        leads: { thisWeek: 0, lastWeek: 9, changePct: -100 },
+        purchases: { thisWeek: 0, lastWeek: 2, changePct: -100 },
+      },
+    ],
+    freshness: [
+      {
+        provider: 'meta_ads',
+        account: 'act_42',
+        status: 'active',
+        syncedThrough: '2026-11-27',
+        lastSyncedAt: '2026-11-28T00:00:00.000Z',
+        lagging: true,
+      },
+    ],
+  };
+}
+
 export function pageTwoReportDto(): PageTwoReportDto {
   return {
     window: { start: '2026-11-01', end: '2026-11-28' },
@@ -347,6 +420,19 @@ export function fakeAnalytics(): AnalyticsPort & {
       answer('setConnectionStatus', args, connectionDto({ status: 'paused' })),
     marketingDaily: (...args) => answer('marketingDaily', args, [marketingDayDto()]),
     metaAdsDaily: (...args) => answer('metaAdsDaily', args, [metaAdsCampaignDayDto()]),
+    weeklySummary: (...args) => answer('weeklySummary', args, weeklySummaryDto()),
+    listAnomalies: (...args) =>
+      answer('listAnomalies', args, { items: [anomalyDto()], nextAfter: ANOMALY_1 }),
+    acknowledgeAnomaly: (...args) =>
+      answer(
+        'acknowledgeAnomaly',
+        args,
+        anomalyDto({
+          status: 'acknowledged',
+          acknowledgedBy: ALICE,
+          acknowledgedAt: '2026-12-01T03:00:00.000Z',
+        }),
+      ),
     pageTwoKeywords: (...args) => {
       const report = port.nextPageTwo ?? pageTwoReportDto();
       port.nextPageTwo = undefined;

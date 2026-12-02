@@ -425,6 +425,165 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/anomalies': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Anomalies found on the brand metrics, newest first
+     * @description A day is an anomaly when it breaks from the same weekday over the previous 8 weeks (median and MAD) by both a robust z-score and a relative change; tiny volumes are never flagged. `expected` is the baseline median; `deviationPct` is absent when it is 0.
+     */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+          limit?: number;
+          status?: 'open' | 'acknowledged';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: date-time */
+                acknowledgedAt?: string;
+                /** Format: uuid */
+                acknowledgedBy?: string;
+                baselineSize: number;
+                /** Format: uuid */
+                brandId: string;
+                currency?: string;
+                /** Format: date */
+                date: string;
+                /** Format: date-time */
+                detectedAt: string;
+                deviationPct?: number;
+                /** @enum {string} */
+                direction: 'up' | 'down';
+                expected: number;
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                metric:
+                  | 'search_clicks'
+                  | 'search_impressions'
+                  | 'sessions'
+                  | 'key_events'
+                  | 'revenue'
+                  | 'meta_spend'
+                  | 'meta_leads'
+                  | 'meta_purchases';
+                /** @enum {string} */
+                severity: 'info' | 'warning' | 'critical';
+                /** @enum {string} */
+                status: 'open' | 'acknowledged';
+                value: number;
+                zScore?: number;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/anomalies/{anomalyId}/acknowledge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Acknowledge an anomaly (audited); acknowledging it again changes nothing */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          anomalyId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              acknowledgedAt?: string;
+              /** Format: uuid */
+              acknowledgedBy?: string;
+              baselineSize: number;
+              /** Format: uuid */
+              brandId: string;
+              currency?: string;
+              /** Format: date */
+              date: string;
+              /** Format: date-time */
+              detectedAt: string;
+              deviationPct?: number;
+              /** @enum {string} */
+              direction: 'up' | 'down';
+              expected: number;
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              metric:
+                | 'search_clicks'
+                | 'search_impressions'
+                | 'sessions'
+                | 'key_events'
+                | 'revenue'
+                | 'meta_spend'
+                | 'meta_leads'
+                | 'meta_purchases';
+              /** @enum {string} */
+              severity: 'info' | 'warning' | 'critical';
+              /** @enum {string} */
+              status: 'open' | 'acknowledged';
+              value: number;
+              zScore?: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/connections': {
     parameters: {
       query?: never;
@@ -1757,6 +1916,140 @@ export type paths = {
               }[];
               targetPosition: number;
               window?: {
+                /** Format: date */
+                end: string;
+                /** Format: date */
+                start: string;
+              };
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/reports/weekly': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Weekly summary of a brand: each metric against last week and the 4-week average, top movers and data freshness
+     * @description Weeks run Monday to Sunday. Without `weekStart`, the last week that has ended (Asia/Bangkok). `fourWeekAverage` averages the four weeks before the week. `complete` is false while any active source has not synced through the week; `freshness` says which. Money is in the minor unit of `currency` (satang, cents). Channels are GA4 channel groups ranked by the change in sessions; campaigns are Meta campaigns ranked by the change in spend, at most 5 each. Campaign names are typed by the client team.
+     */
+    get: {
+      parameters: {
+        query?: {
+          weekStart?: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              averageWeeks: {
+                /** Format: date */
+                end: string;
+                /** Format: date */
+                start: string;
+              };
+              campaigns: {
+                adAccount: string;
+                campaignId: string;
+                campaignName: string;
+                currency: string;
+                leads: {
+                  changePct?: number;
+                  lastWeek: number;
+                  thisWeek: number;
+                };
+                purchases: {
+                  changePct?: number;
+                  lastWeek: number;
+                  thisWeek: number;
+                };
+                spendMinor: {
+                  changePct?: number;
+                  lastWeek: number;
+                  thisWeek: number;
+                };
+              }[];
+              channels: {
+                channel: string;
+                currency: string;
+                keyEvents: {
+                  changePct?: number;
+                  lastWeek: number;
+                  thisWeek: number;
+                };
+                revenueMinor: {
+                  changePct?: number;
+                  lastWeek: number;
+                  thisWeek: number;
+                };
+                sessions: {
+                  changePct?: number;
+                  lastWeek: number;
+                  thisWeek: number;
+                };
+              }[];
+              complete: boolean;
+              freshness: {
+                account: string;
+                lagging: boolean;
+                /** Format: date-time */
+                lastSyncedAt?: string;
+                /** @enum {string} */
+                provider: 'search_console' | 'ga4' | 'meta_ads';
+                /** @enum {string} */
+                status: 'active' | 'paused' | 'needs_attention' | 'revoked';
+                /** Format: date */
+                syncedThrough?: string;
+              }[];
+              metrics: {
+                changeVsAveragePct?: number;
+                changeVsLastWeekPct?: number;
+                currency?: string;
+                fourWeekAverage: number;
+                lastWeek: number;
+                /** @enum {string} */
+                metric:
+                  | 'search_clicks'
+                  | 'search_impressions'
+                  | 'sessions'
+                  | 'key_events'
+                  | 'revenue'
+                  | 'meta_spend'
+                  | 'meta_leads'
+                  | 'meta_purchases';
+                thisWeek: number;
+              }[];
+              previousWeek: {
+                /** Format: date */
+                end: string;
+                /** Format: date */
+                start: string;
+              };
+              week: {
                 /** Format: date */
                 end: string;
                 /** Format: date */

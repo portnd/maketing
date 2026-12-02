@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   actorLabel,
+  anomalyStatusLabel,
   approvalStatusLabel,
   connectionStatusLabel,
+  directionLabel,
   documentKindLabel,
   documentStatusLabel,
   engineLabel,
@@ -10,10 +12,12 @@ import {
   extractionStatusLabel,
   levelLabel,
   ownerLabel,
+  metricLabel,
   profileStatusLabel,
   providerLabel,
   requirementStatusLabel,
   roleLabel,
+  severityLabel,
 } from './labels';
 
 describe('Thai labels', () => {
@@ -32,6 +36,10 @@ describe('Thai labels', () => {
     [levelLabel, 'blocker', 'จำเป็น'],
     [requirementStatusLabel, 'not_applicable', 'ไม่เกี่ยวกับแบรนด์นี้'],
     [ownerLabel, 'client', 'ลูกค้า'],
+    [metricLabel, 'meta_spend', 'ค่าโฆษณา Meta'],
+    [severityLabel, 'critical', 'ด่วน'],
+    [anomalyStatusLabel, 'acknowledged', 'รับทราบแล้ว'],
+    [directionLabel, 'down', 'ต่ำกว่าปกติ'],
   ])('%o translates %s', (label, value, expected) => {
     expect(label(value)).toBe(expected);
   });

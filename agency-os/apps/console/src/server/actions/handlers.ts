@@ -266,3 +266,18 @@ export async function setRequirementStatus(
   }, 'บันทึกสถานะแล้ว');
   return { state, revalidate: `${brandPath(tenantId, brandId)}/readiness` };
 }
+
+export async function acknowledgeAnomaly(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  rawAnomalyId: unknown,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId, rawAnomalyId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = '', anomalyId = ''] = checked;
+  const state = await attempt(async () => {
+    await api.acknowledgeAnomaly(tenantId, brandId, anomalyId);
+  }, 'รับทราบแล้ว');
+  return { state, revalidate: `${brandPath(tenantId, brandId)}/reports` };
+}

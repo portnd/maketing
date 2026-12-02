@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateTime, formatNumber, formatPrice, formatScore } from './format';
+import {
+  formatAmount,
+  formatChange,
+  formatDateTime,
+  formatDay,
+  formatNumber,
+  formatPrice,
+  formatScore,
+} from './format';
 
 describe('formatting', () => {
   it('shows API timestamps in Thai time regardless of the server time zone', () => {
@@ -29,5 +37,31 @@ describe('formatting', () => {
     [-0.2, '0%'],
   ])('shows similarity %f as %s', (score, expected) => {
     expect(formatScore(score)).toBe(expected);
+  });
+
+  it.each([
+    [1234, undefined, '1,234'],
+    [125050, 'THB', '1,250.50 THB'],
+    [-5000, 'USD', '-50.00 USD'],
+    [1500, 'JPY', '1,500 JPY'],
+    [1500, 'XXQ', '15.00 XXQ'],
+    [1500, 'X', '15.00 X'],
+  ])('shows %d (%s) as %s', (value, currency, expected) => {
+    expect(formatAmount(value, currency)).toBe(expected);
+  });
+
+  it.each([
+    [12.5, '+12.5%'],
+    [-40, '-40%'],
+    [0, '0%'],
+    [1234.56, '+1,234.6%'],
+    [undefined, '-'],
+  ])('shows a change of %s as %s', (pct, expected) => {
+    expect(formatChange(pct)).toBe(expected);
+  });
+
+  it('shows a calendar date in Thai without shifting the day', () => {
+    expect(formatDay('2026-11-23')).toBe('23 พ.ย. 2569');
+    expect(formatDay('not a date')).toBe('not a date');
   });
 });

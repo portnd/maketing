@@ -10,6 +10,8 @@ import {
 } from '@agency-os/agent-runtime';
 import {
   createAnalyticsStore,
+  createAnomalyService,
+  createAnomalyStore,
   createGa4Client,
   createGoogleTokenProvider,
   createSearchConsoleClient,
@@ -38,11 +40,13 @@ import { createAnalyticsActivities } from './activities/analytics-activities.js'
 import { createApprovalActivities } from './activities/approval-activities.js';
 import { createBrandBrainActivities } from './activities/brand-brain-activities.js';
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
+import { createReportingActivities } from './activities/reporting-activities.js';
 import { workflowBundlerOptions, workflowsPath } from './bundler.js';
 import { workerConfigSchema } from './config.js';
 import { loadGoogleServiceAccountKey } from './google-key.js';
 import { createTemporalEventPublisher } from './publishing/temporal-publisher.js';
 import { ensureAnalyticsSchedule } from './scheduling/analytics-schedule.js';
+import { ensureReportingSchedule } from './scheduling/reporting-schedule.js';
 
 const loaded = loadConfig(workerConfigSchema, readProcessEnvironment());
 if (!loaded.ok) {
@@ -193,6 +197,13 @@ const analyticsSync = createSyncService({
   syncIntervalMs: 55 * 60_000,
 });
 
+// The daily anomaly scan (ADR 0032): lists tenants as the scheduler role, then reads and writes
+// each tenant's data in its own scope.
+const anomalies = createAnomalyService({
+  store: createAnomalyStore({ db, scheduler: relayDb, ids: uuidV7Generator }),
+  clock: systemClock,
+});
+
 const bundlePath = fileURLToPath(new URL('./workflow-bundle.js', import.meta.url));
 const worker = await Worker.create({
   connection: nativeConnection,
@@ -203,6 +214,7 @@ const worker = await Worker.create({
     ...createBrandBrainActivities({ brandBrain }),
     ...createProfileExtractionActivities({ runner: profileExtractionRunner }),
     ...createAnalyticsActivities({ sync: analyticsSync, dueBatchSize: 200 }),
+    ...createReportingActivities({ anomalies }),
   },
   ...(existsSync(bundlePath)
     ? { workflowBundle: { codePath: bundlePath } }
@@ -232,6 +244,8 @@ const relayLoop = runRelayLoop(relay, {
 if (config.ANALYTICS_SCHEDULE_ENABLED) {
   const schedule = await ensureAnalyticsSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
   logger.info({ schedule }, 'analytics sync schedule ready');
+  const reporting = await ensureReportingSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
+  logger.info({ schedule: reporting }, 'anomaly scan schedule ready');
 }
 const workerRun = worker.run();
 logger.info({ taskQueue: config.TEMPORAL_TASK_QUEUE }, 'worker started');

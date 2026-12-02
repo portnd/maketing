@@ -1,10 +1,12 @@
 import type {
+  Anomaly,
   Approval,
   DataConnection,
   BrandDocument,
   DocumentKind,
   ErasureReason,
   Membership,
+  Metric,
   ProfileExtraction,
   ProfileSummary,
   ReadinessRequirement,
@@ -111,6 +113,33 @@ const OWNER: Readonly<Record<ReadinessRequirement['owner'], string>> = {
   client: 'ลูกค้า',
 };
 
+const METRIC: Readonly<Record<Metric, string>> = {
+  search_clicks: 'คลิกจาก Google Search',
+  search_impressions: 'การแสดงผลบน Google Search',
+  sessions: 'เซสชันบนเว็บไซต์',
+  key_events: 'Key events (คอนเวอร์ชัน)',
+  revenue: 'รายได้ (GA4)',
+  meta_spend: 'ค่าโฆษณา Meta',
+  meta_leads: 'ลีดจาก Meta',
+  meta_purchases: 'การซื้อจาก Meta',
+};
+
+const SEVERITY: Readonly<Record<Anomaly['severity'], string>> = {
+  info: 'ควรรู้',
+  warning: 'ควรตรวจ',
+  critical: 'ด่วน',
+};
+
+const ANOMALY_STATUS: Readonly<Record<Anomaly['status'], string>> = {
+  open: 'ยังไม่รับทราบ',
+  acknowledged: 'รับทราบแล้ว',
+};
+
+const DIRECTION: Readonly<Record<Anomaly['direction'], string>> = {
+  up: 'สูงกว่าปกติ',
+  down: 'ต่ำกว่าปกติ',
+};
+
 const ACTOR: Readonly<Record<'user' | 'agent' | 'system', string>> = {
   user: 'ผู้ใช้',
   agent: 'AI',
@@ -131,3 +160,7 @@ export const engineLabel = (value: string): string => lookup(ENGINE, value);
 export const levelLabel = (value: string): string => lookup(LEVEL, value);
 export const requirementStatusLabel = (value: string): string => lookup(REQUIREMENT_STATUS, value);
 export const ownerLabel = (value: string): string => lookup(OWNER, value);
+export const metricLabel = (value: string): string => lookup(METRIC, value);
+export const severityLabel = (value: string): string => lookup(SEVERITY, value);
+export const anomalyStatusLabel = (value: string): string => lookup(ANOMALY_STATUS, value);
+export const directionLabel = (value: string): string => lookup(DIRECTION, value);

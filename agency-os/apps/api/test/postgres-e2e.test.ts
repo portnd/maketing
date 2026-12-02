@@ -3,6 +3,8 @@
  * adapters, real audit chain. Only the identity provider is local.
  */
 import {
+  createAnomalyService,
+  createAnomalyStore,
   createConnectionsService,
   createConnectionsStore,
   createMarketingDailyService,
@@ -11,6 +13,10 @@ import {
   createMetaAdsReportStore,
   createSeoReportsService,
   createSeoReportStore,
+  createWeeklyReportService,
+  createWeeklyReportStore,
+  type BrandId,
+  type LocalDate,
 } from '@agency-os/analytics';
 import { appendAuditEvent } from '@agency-os/audit';
 import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
@@ -165,6 +171,16 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         createSeoReportsService({ store: createSeoReportStore({ db }) }),
         createMarketingDailyService({ store: createMarketingDailyStore({ db }) }),
         createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) }),
+        {
+          weekly: createWeeklyReportService({
+            store: createWeeklyReportStore({ db }),
+            clock: { now: () => NOW },
+          }),
+          anomalies: createAnomalyService({
+            store: createAnomalyStore({ db, ids: uuidV7Generator }),
+            clock: { now: () => NOW },
+          }),
+        },
       ),
       onboarding: createOnboardingAdapter(
         createOnboardingService({
@@ -718,6 +734,150 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         `/v1/tenants/${outsider.tenantId}/brands/${brandId}/reports/meta-ads-daily?from=2026-11-01&to=2026-11-30`,
       );
       expect(viaOwnTenant.json()).toEqual({ items: [] });
+    });
+
+    it('serves the weekly summary and the anomalies, and audits an acknowledgement', async () => {
+      const owner = await seed('agency_owner');
+      const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (
+        await call(owner.subject, 'POST', ownerBase, { name: 'Report Brand' })
+      ).json<{
+        id: string;
+      }>().id;
+      const brand = `${ownerBase}/${brandId}`;
+      const connectionId = (
+        await call(owner.subject, 'POST', `${brand}/connections`, {
+          provider: 'ga4',
+          externalAccount: '987654321',
+        })
+      ).json<{ id: string }>().id;
+      await withClient(adminUrl, async (client) => {
+        await client.query(
+          `INSERT INTO analytics.ga4_daily
+             (tenant_id, connection_id, date, channel_group, source, medium, campaign, landing_page,
+              device, sessions, total_users, new_users, engaged_sessions, key_events, revenue_minor,
+              currency, sync_run_id)
+           VALUES ($1, $2, '2026-11-24', 'Organic Search', 'google', 'organic', '(not set)', '/', 'mobile', 150, 1, 1, 0, 3, 450000, 'THB', $3),
+                  ($1, $2, '2026-11-17', 'Organic Search', 'google', 'organic', '(not set)', '/', 'mobile', 100, 1, 1, 0, 1, 0, 'THB', $3)`,
+          [owner.tenantId, connectionId, uuidV7Generator.next()],
+        );
+        await client.query(
+          "UPDATE analytics.connections SET synced_through = '2026-11-29' WHERE id = $1",
+          [connectionId],
+        );
+      });
+
+      // NOW is Tuesday 2026-12-01 in Bangkok: the default week is Nov 23–29.
+      const weekly = await call(owner.subject, 'GET', `${brand}/reports/weekly`);
+      expect(weekly.statusCode).toBe(200);
+      const summary = weekly.json<{
+        week: unknown;
+        complete: boolean;
+        metrics: { metric: string }[];
+        channels: unknown[];
+        freshness: unknown[];
+      }>();
+      expect(summary).toMatchObject({
+        week: { start: '2026-11-23', end: '2026-11-29' },
+        complete: true,
+        channels: [
+          {
+            channel: 'Organic Search',
+            currency: 'THB',
+            sessions: { thisWeek: 150, lastWeek: 100, changePct: 50 },
+          },
+        ],
+        freshness: [{ provider: 'ga4', account: 'properties/987654321', lagging: false }],
+      });
+      expect(summary.metrics.find((metric) => metric.metric === 'revenue')).toEqual({
+        metric: 'revenue',
+        currency: 'THB',
+        thisWeek: 450000,
+        lastWeek: 0,
+        fourWeekAverage: 0,
+      });
+      expect(
+        (await call(owner.subject, 'GET', `${brand}/reports/weekly?weekStart=2026-11-24`))
+          .statusCode,
+      ).toBe(400);
+
+      const [anomalyId] = await createAnomalyStore({ db, ids: uuidV7Generator }).recordAnomalies(
+        owner.tenantId,
+        [
+          {
+            brandId: brandId as BrandId,
+            metric: 'sessions',
+            date: '2026-11-24' as LocalDate,
+            value: 150,
+            expected: 20,
+            deviationPct: 650,
+            zScore: 130,
+            baselineSize: 8,
+            direction: 'up',
+            severity: 'critical',
+            currency: null,
+          },
+        ],
+        { workflowId: 'e2e-scan', detectedAt: NOW },
+      );
+      const open = await call(owner.subject, 'GET', `${brand}/anomalies?status=open`);
+      expect(open.json()).toEqual({
+        items: [
+          {
+            id: anomalyId,
+            brandId,
+            metric: 'sessions',
+            date: '2026-11-24',
+            value: 150,
+            expected: 20,
+            deviationPct: 650,
+            zScore: 130,
+            baselineSize: 8,
+            direction: 'up',
+            severity: 'critical',
+            status: 'open',
+            detectedAt: NOW.toISOString(),
+          },
+        ],
+      });
+
+      const viewer = await seed('client_viewer');
+      const viewerAck = await call(
+        viewer.subject,
+        'POST',
+        `/v1/tenants/${viewer.tenantId}/brands/${brandId}/anomalies/${String(anomalyId)}/acknowledge`,
+      );
+      expect(viewerAck.statusCode).toBe(403);
+      const outsider = await seed('agency_owner');
+      const crossTenant = await call(
+        outsider.subject,
+        'POST',
+        `/v1/tenants/${outsider.tenantId}/brands/${brandId}/anomalies/${String(anomalyId)}/acknowledge`,
+      );
+      expect(crossTenant.statusCode).toBe(404);
+
+      const acknowledged = await call(
+        owner.subject,
+        'POST',
+        `${brand}/anomalies/${String(anomalyId)}/acknowledge`,
+      );
+      expect(acknowledged.statusCode).toBe(200);
+      expect(acknowledged.json()).toMatchObject({
+        status: 'acknowledged',
+        acknowledgedBy: owner.userId,
+        acknowledgedAt: NOW.toISOString(),
+      });
+      const afterwards = await call(owner.subject, 'GET', `${brand}/anomalies?status=open`);
+      expect(afterwards.json()).toEqual({ items: [] });
+      const audited = await withClient(adminUrl, (client) =>
+        client.query<{ action: string; target_id: string }>(
+          "SELECT action, target_id FROM core.audit_events WHERE tenant_id = $1 AND action = 'analytics.anomaly_acknowledged'",
+          [owner.tenantId],
+        ),
+      );
+      expect(audited.rows).toEqual([
+        { action: 'analytics.anomaly_acknowledged', target_id: anomalyId },
+      ]);
     });
 
     it('connects a Search Console property, pauses and resumes it, with RLS and audit', async () => {

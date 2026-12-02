@@ -28,6 +28,28 @@ export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AnalyticsAnomalies {
+  acknowledged_at: Timestamp | null;
+  acknowledged_by: string | null;
+  baseline_size: Int8;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  currency: string | null;
+  date: Timestamp;
+  detected_by: string;
+  deviation_pct: number | null;
+  direction: string;
+  expected: Int8;
+  id: string;
+  metric: string;
+  severity: string;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  value: Int8;
+  z_score: number | null;
+}
+
 export interface AnalyticsConnections {
   brand_id: string;
   created_at: Generated<Timestamp>;
@@ -404,6 +426,7 @@ export interface DB {
   'analytics_read.marketing_daily': AnalyticsReadMarketingDaily;
   'analytics_read.meta_ads_daily': AnalyticsReadMetaAdsDaily;
   'analytics_read.search_console_daily': AnalyticsReadSearchConsoleDaily;
+  'analytics.anomalies': AnalyticsAnomalies;
   'analytics.connections': AnalyticsConnections;
   'analytics.ga4_daily': AnalyticsGa4Daily;
   'analytics.meta_ads_daily': AnalyticsMetaAdsDaily;
