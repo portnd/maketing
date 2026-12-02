@@ -277,6 +277,21 @@ export interface MarketingDayDto {
   readonly currency?: string;
 }
 
+/** One Meta Ads campaign on one day, for one of the brand's ad accounts. */
+export interface MetaAdsCampaignDayDto {
+  readonly date: string;
+  readonly adAccount: string;
+  readonly campaignId: string;
+  readonly campaignName: string;
+  readonly impressions: number;
+  readonly clicks: number;
+  readonly spendMinor: number;
+  readonly currency: string;
+  readonly leads: number;
+  readonly purchases: number;
+  readonly purchaseValueMinor: number;
+}
+
 export interface AnalyticsPort {
   listConnections(
     scope: TenantAccessScope,
@@ -308,4 +323,9 @@ export interface AnalyticsPort {
     brandId: string,
     range: { readonly from: string; readonly to: string },
   ): Promise<Result<readonly MarketingDayDto[], AppError>>;
+  metaAdsDaily(
+    scope: TenantAccessScope,
+    brandId: string,
+    range: { readonly from: string; readonly to: string },
+  ): Promise<Result<readonly MetaAdsCampaignDayDto[], AppError>>;
 }

@@ -44,6 +44,7 @@ const app = await buildApp({
     setConnectionStatus: unused,
     pageTwoKeywords: unused,
     marketingDaily: unused,
+    metaAdsDaily: unused,
   },
   readiness: { isReady: () => Promise.resolve(true) },
   rateLimit: { max: 1, timeWindowMs: 1 },

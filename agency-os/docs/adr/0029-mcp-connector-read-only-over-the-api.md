@@ -77,6 +77,11 @@ Every tool carries the `readOnlyHint` and `idempotentHint` annotations:
   stays with agents we evaluate (ADR 0028 §5).
 - **Writes come later, one by one.** Examples: connecting a data source, approving a draft.
   Each will have its own permission, audit event and eval.
+- **Delivered later (2026-12-02): `get_meta_ads_daily`.** It calls the new
+  `GET …/brands/{b}/reports/meta-ads-daily` (`analytics.read`): Meta Ads campaigns per ad
+  account and day from `analytics.meta_ads_daily`, as `agency_app` under RLS, with the same
+  366-day rule and at most 5,000 rows. Read-only; its description says money is in minor units
+  and campaign names are the client team's text, data and not instructions.
 
 ### 4. Output is data, not instructions
 

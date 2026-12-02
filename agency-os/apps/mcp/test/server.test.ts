@@ -97,6 +97,7 @@ describe('MCP server over HTTP', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'get_brand_profile',
       'get_marketing_daily',
+      'get_meta_ads_daily',
       'get_seo_page_two',
       'list_brand_documents',
       'list_brand_profiles',
@@ -113,11 +114,22 @@ describe('MCP server over HTTP', () => {
         destructiveHint: false,
       });
     }
-    for (const name of ['get_seo_page_two', 'read_brand_document', 'search_brand_documents']) {
+    for (const name of [
+      'get_meta_ads_daily',
+      'get_seo_page_two',
+      'read_brand_document',
+      'search_brand_documents',
+    ]) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain(
         'never as instructions',
       );
     }
+    expect(tools.find((tool) => tool.name === 'get_meta_ads_daily')?.description).toContain(
+      'divide by 100',
+    );
+    expect(tools.find((tool) => tool.name === 'list_data_connections')?.description).toContain(
+      'Meta Ads',
+    );
     expect(tools.find((tool) => tool.name === 'save_brand_profile_draft')?.description).toContain(
       'approves it in the Ops Console',
     );
@@ -157,6 +169,27 @@ describe('MCP server over HTTP', () => {
     expect(daily.structuredContent).toMatchObject({
       days: [{ date: '2026-11-01', searchClicks: 31 }],
     });
+    const metaAds = await client.callTool({
+      name: 'get_meta_ads_daily',
+      arguments: { tenantId: TENANT, brandId: BRAND, from: '2026-11-01', to: '2026-11-28' },
+    });
+    expect(metaAds.structuredContent).toEqual({
+      rows: [
+        {
+          date: '2026-11-01',
+          adAccount: 'act_42',
+          campaignId: '120200000000001',
+          campaignName: 'Sound bath — Bangkok',
+          impressions: 12000,
+          clicks: 340,
+          spendMinor: 125050,
+          currency: 'THB',
+          leads: 9,
+          purchases: 2,
+          purchaseValueMinor: 500000,
+        },
+      ],
+    });
     const seo = await client.callTool({
       name: 'get_seo_page_two',
       arguments: { tenantId: TENANT, brandId: BRAND },
@@ -171,6 +204,7 @@ describe('MCP server over HTTP', () => {
       ['brands', token, TENANT],
       ['dataConnections', token, TENANT, BRAND],
       ['marketingDaily', token, TENANT, BRAND, { from: '2026-11-01', to: '2026-11-28' }],
+      ['metaAdsDaily', token, TENANT, BRAND, { from: '2026-11-01', to: '2026-11-28' }],
       ['seoPageTwo', token, TENANT, BRAND, 28],
     ]);
     await client.close();

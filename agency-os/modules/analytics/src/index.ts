@@ -116,6 +116,16 @@ export {
 } from './application/marketing-daily.js';
 export { createMarketingDailyStore } from './infrastructure/kysely-marketing-daily-store.js';
 export {
+  createMetaAdsReportService,
+  MAX_META_ADS_ROWS,
+  type MetaAdsCampaignDay,
+  type MetaAdsDailyRequest,
+  type MetaAdsReportService,
+  type MetaAdsReportStore,
+} from './application/meta-ads-report.js';
+export { createMetaAdsReportStore } from './infrastructure/kysely-meta-ads-report-store.js';
+export { MAX_REPORT_DAYS, parseReportRange, type ReportRange } from './application/report-range.js';
+export {
   isMetaAdAccount,
   META_ADS_POLICY,
   parseMetaAdsPage,

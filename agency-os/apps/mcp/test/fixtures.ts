@@ -108,6 +108,22 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
           currency: 'THB',
         },
       ]),
+    metaAdsDaily: (...args) =>
+      record('metaAdsDaily', args, [
+        {
+          date: '2026-11-01',
+          adAccount: 'act_42',
+          campaignId: '120200000000001',
+          campaignName: 'Sound bath — Bangkok',
+          impressions: 12000,
+          clicks: 340,
+          spendMinor: 125050,
+          currency: 'THB',
+          leads: 9,
+          purchases: 2,
+          purchaseValueMinor: 500000,
+        },
+      ]),
     seoPageTwo: (...args) =>
       record('seoPageTwo', args, {
         window: { start: '2026-11-01', end: '2026-11-28' },

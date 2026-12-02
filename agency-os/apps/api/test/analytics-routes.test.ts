@@ -14,6 +14,7 @@ import {
   connectionDto,
   createTestApi,
   marketingDayDto,
+  metaAdsCampaignDayDto,
   pageTwoReportDto,
   TENANT_A,
   type TestApi,
@@ -70,8 +71,24 @@ const MARKETING_DAILY: RouteCase = {
   status: 200,
 };
 
+const META_ADS_PATH = `/v1/tenants/${TENANT_A}/brands/${BRAND_1}/reports/meta-ads-daily`;
+const META_ADS_DAILY: RouteCase = {
+  name: 'Meta Ads daily report',
+  method: 'GET',
+  url: `${META_ADS_PATH}?from=2026-11-01&to=2026-11-28`,
+  permission: 'analytics.read',
+  status: 200,
+};
+
 /** Every analytics route with a valid request and the permission it must require. */
-const ROUTES: readonly RouteCase[] = [LIST, ADD, SET_STATUS, PAGE_TWO, MARKETING_DAILY];
+const ROUTES: readonly RouteCase[] = [
+  LIST,
+  ADD,
+  SET_STATUS,
+  PAGE_TWO,
+  MARKETING_DAILY,
+  META_ADS_DAILY,
+];
 
 describe('analytics routes', () => {
   let api: TestApi;
@@ -283,6 +300,63 @@ describe('analytics routes', () => {
       const response = await send({
         ...MARKETING_DAILY,
         url: `/v1/tenants/${TENANT_A}/brands/${BRAND_1}/reports/marketing-daily${query}`,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(api.analyticsPort.calls).toHaveLength(0);
+    });
+  });
+
+  describe('Meta Ads daily report', () => {
+    it('passes the range through and lists the campaign days', async () => {
+      const response = await send(META_ADS_DAILY);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ items: [metaAdsCampaignDayDto()] });
+      expect(api.analyticsPort.calls[0]).toEqual({
+        method: 'metaAdsDaily',
+        args: [
+          { tenantId: TENANT_A, userId: ALICE },
+          BRAND_1,
+          { from: '2026-11-01', to: '2026-11-28' },
+        ],
+      });
+    });
+
+    it.each([
+      '',
+      '?from=2026-11-01',
+      '?from=2026-11-01&to=28-11-2026',
+      '?from=2026-11-01&to=2026-11-28&x=1',
+    ])('rejects %j before the module is called', async (query) => {
+      const response = await send({ ...META_ADS_DAILY, url: `${META_ADS_PATH}${query}` });
+      expect(response.statusCode).toBe(400);
+      expect(api.analyticsPort.calls).toHaveLength(0);
+    });
+
+    it.each([
+      ['a backwards range', 'from=2026-11-28&to=2026-11-01'],
+      ['more than 366 days', 'from=2025-11-28&to=2026-11-29'],
+    ])('answers 400 when the module refuses %s', async (_case, query) => {
+      api.analyticsPort.next = err(
+        new AppError('VALIDATION_FAILED', 'The range must run forwards', {
+          details: { fields: ['from', 'to'] },
+        }),
+      );
+      const response = await send({ ...META_ADS_DAILY, url: `${META_ADS_PATH}?${query}` });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
+    });
+
+    it('answers 404 when the module does not know the brand', async () => {
+      api.analyticsPort.next = err(new AppError('NOT_FOUND', 'Brand not found'));
+      const response = await send(META_ADS_DAILY);
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toMatchObject({ code: 'NOT_FOUND' });
+    });
+
+    it('rejects a malformed brand id before the module is called', async () => {
+      const response = await send({
+        ...META_ADS_DAILY,
+        url: `/v1/tenants/${TENANT_A}/brands/not-a-uuid/reports/meta-ads-daily?from=2026-11-01&to=2026-11-28`,
       });
       expect(response.statusCode).toBe(400);
       expect(api.analyticsPort.calls).toHaveLength(0);

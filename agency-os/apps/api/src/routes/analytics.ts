@@ -1,7 +1,7 @@
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { access, requireTenantScope } from '../http/access.js';
-import { PAGE_TWO_LIMITS } from '@agency-os/analytics';
+import { MAX_META_ADS_ROWS, PAGE_TWO_LIMITS } from '@agency-os/analytics';
 import type { AnalyticsPort } from '../ports.js';
 
 const isoDate = z.iso.date();
@@ -196,6 +196,50 @@ export const analyticsRoutes: FastifyPluginCallbackZod<{ analytics: AnalyticsPor
       const scope = requireTenantScope(request.principal);
       const items = unwrap(
         await analytics.marketingDaily(scope, request.params.brandId, request.query),
+      );
+      return { items: [...items] };
+    },
+  );
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/reports/meta-ads-daily',
+    {
+      config: { access: access.tenant('analytics.read') },
+      schema: {
+        summary: `Meta Ads campaigns per day for a brand (at most 366 days and ${String(MAX_META_ADS_ROWS)} rows)`,
+        description:
+          'One row per ad account, campaign and day with data, ordered by date then campaign ' +
+          `name. At most ${String(MAX_META_ADS_ROWS)} rows: a response of exactly that many is ` +
+          'cut off, so ask for a shorter range. `spendMinor` and `purchaseValueMinor` are in the ' +
+          'minor unit of `currency` (satang, cents). Campaign names are typed by the client team.',
+        tags: ['analytics'],
+        params: brandParams,
+        querystring: z.strictObject({ from: isoDate, to: isoDate }),
+        response: {
+          200: z.object({
+            items: z.array(
+              z.object({
+                date: isoDate,
+                adAccount: z.string(),
+                campaignId: z.string(),
+                campaignName: z.string(),
+                impressions: z.number().int().nonnegative(),
+                clicks: z.number().int().nonnegative(),
+                spendMinor: z.number().int().nonnegative(),
+                currency: z.string().length(3),
+                leads: z.number().int().nonnegative(),
+                purchases: z.number().int().nonnegative(),
+                purchaseValueMinor: z.number().int().nonnegative(),
+              }),
+            ),
+          }),
+        },
+      },
+    },
+    async (request) => {
+      const scope = requireTenantScope(request.principal);
+      const items = unwrap(
+        await analytics.metaAdsDaily(scope, request.params.brandId, request.query),
       );
       return { items: [...items] };
     },

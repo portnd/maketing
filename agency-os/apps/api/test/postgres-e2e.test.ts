@@ -7,6 +7,8 @@ import {
   createConnectionsStore,
   createMarketingDailyService,
   createMarketingDailyStore,
+  createMetaAdsReportService,
+  createMetaAdsReportStore,
   createSeoReportsService,
   createSeoReportStore,
 } from '@agency-os/analytics';
@@ -155,6 +157,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         }),
         createSeoReportsService({ store: createSeoReportStore({ db }) }),
         createMarketingDailyService({ store: createMarketingDailyStore({ db }) }),
+        createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) }),
       ),
       rateLimit: { max: 1_000, timeWindowMs: 60_000 },
       trustProxy: false,
@@ -652,6 +655,55 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         ),
       );
       expect(stored.rows).toEqual([{ key_id: 'e2e-1', sealed: true }]);
+
+      // The synced campaigns read back through the report, in the owner's tenant only.
+      const connectionId = created.json<{ id: string }>().id;
+      await withClient(adminUrl, (client) =>
+        client.query(
+          `INSERT INTO analytics.meta_ads_daily
+             (tenant_id, connection_id, date, campaign_id, campaign_name, impressions, clicks,
+              spend_minor, currency, leads, purchases, purchase_value_minor, sync_run_id)
+           VALUES ($1, $2, '2026-11-02', '22', 'Workshops', 900, 30, 80000, 'THB', 2, 0, 0, $3),
+                  ($1, $2, '2026-11-01', '11', 'Home sessions', 1200, 40, 125050, 'THB', 3, 1, 450000, $3),
+                  ($1, $2, '2026-12-01', '11', 'Home sessions', 1, 1, 1, 'THB', 0, 0, 0, $3)`,
+          [owner.tenantId, connectionId, uuidV7Generator.next()],
+        ),
+      );
+      const report = `${ownerBase}/${brandId}/reports/meta-ads-daily?from=2026-11-01&to=2026-11-30`;
+      const daily = await call(owner.subject, 'GET', report);
+      expect(daily.statusCode).toBe(200);
+      expect(daily.json()).toEqual({
+        items: [
+          {
+            date: '2026-11-01',
+            adAccount: 'act_1234567890',
+            campaignId: '11',
+            campaignName: 'Home sessions',
+            impressions: 1200,
+            clicks: 40,
+            spendMinor: 125050,
+            currency: 'THB',
+            leads: 3,
+            purchases: 1,
+            purchaseValueMinor: 450000,
+          },
+          expect.objectContaining({ date: '2026-11-02', campaignId: '22', spendMinor: 80000 }),
+        ],
+      });
+      const tooLong = await call(
+        owner.subject,
+        'GET',
+        `${ownerBase}/${brandId}/reports/meta-ads-daily?from=2025-11-01&to=2026-11-30`,
+      );
+      expect(tooLong.statusCode).toBe(400);
+      const outsider = await seed('agency_owner');
+      expect((await call(outsider.subject, 'GET', report)).statusCode).toBe(404);
+      const viaOwnTenant = await call(
+        outsider.subject,
+        'GET',
+        `/v1/tenants/${outsider.tenantId}/brands/${brandId}/reports/meta-ads-daily?from=2026-11-01&to=2026-11-30`,
+      );
+      expect(viaOwnTenant.json()).toEqual({ items: [] });
     });
 
     it('connects a Search Console property, pauses and resumes it, with RLS and audit', async () => {
