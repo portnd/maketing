@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormState } from '../server/actions/form-state';
 import * as handlers from '../server/actions/handlers';
+import * as pipeline from '../server/actions/pipeline-handlers';
 import { requireApi } from '../server/request';
 
 /**
@@ -136,5 +137,141 @@ export async function acknowledgeAnomalyAction(
 ): Promise<FormState> {
   return finish(
     await handlers.acknowledgeAnomaly(await requireApi('/'), tenantId, brandId, anomalyId),
+  );
+}
+
+// B2B pipeline (ADR 0036).
+
+export async function saveIcpAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await pipeline.saveIcp(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function createAccountAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await pipeline.createAccount(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function reviewAccountAction(
+  tenantId: string,
+  brandId: string,
+  accountId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await pipeline.reviewAccount(await requireApi('/'), tenantId, brandId, accountId, form),
+  );
+}
+
+export async function addContactAction(
+  tenantId: string,
+  brandId: string,
+  accountId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await pipeline.addContact(await requireApi('/'), tenantId, brandId, accountId, form),
+  );
+}
+
+export async function optOutContactAction(
+  tenantId: string,
+  brandId: string,
+  accountId: string,
+  contactId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await pipeline.optOutContact(await requireApi('/'), tenantId, brandId, accountId, contactId),
+  );
+}
+
+export async function createDealAction(
+  tenantId: string,
+  brandId: string,
+  accountId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await pipeline.createDeal(await requireApi('/'), tenantId, brandId, accountId, form),
+  );
+}
+
+export async function moveDealStageAction(
+  tenantId: string,
+  brandId: string,
+  dealId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await pipeline.moveDealStage(await requireApi('/'), tenantId, brandId, dealId, form),
+  );
+}
+
+export async function submitForApprovalAction(
+  kind: 'outreach' | 'proposals',
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await pipeline.submitForApproval(await requireApi('/'), kind, tenantId, brandId, itemId),
+  );
+}
+
+export async function decideReviewAction(
+  kind: 'outreach' | 'proposals',
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await pipeline.decideReview(await requireApi('/'), kind, tenantId, brandId, itemId, form),
+  );
+}
+
+export async function markSentAction(
+  kind: 'outreach' | 'proposals',
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await pipeline.markSent(await requireApi('/'), kind, tenantId, brandId, itemId));
+}
+
+export async function recordProposalOutcomeAction(
+  tenantId: string,
+  brandId: string,
+  proposalId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await pipeline.recordProposalOutcome(
+      await requireApi('/'),
+      tenantId,
+      brandId,
+      proposalId,
+      form,
+    ),
   );
 }

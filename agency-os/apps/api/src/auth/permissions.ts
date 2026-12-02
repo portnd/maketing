@@ -28,6 +28,9 @@ export const PERMISSIONS = [
   'booking.write',
   'booking.manage',
   'booking.customer.read',
+  'pipeline.read',
+  'pipeline.write',
+  'pipeline.approve',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -65,6 +68,18 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   every read audited. Only those who must contact the customer or send a provider to the home
  *   (ACTION_PLAN §3.3, §8.4 "accessible only to those assigned"): ops, the client admin and the
  *   agency owner. Strategy, performance and engineering work from bookings without it.
+ *
+ * B2B pipeline (ADR 0036). Contacts are personal data, so access follows need, not seniority:
+ * - pipeline.read: the people who run the brand's sales and its account (agency_owner,
+ *   strategist, creative, ops) and the client, whose pipeline it is (client_admin,
+ *   client_approver, client_viewer). Not engineer or performance: operating the platform and
+ *   buying media need no prospect names, emails or phone numbers.
+ * - pipeline.write: records accounts, contacts, deals, drafts and opt-outs and marks what was
+ *   sent: the people who do the selling (agency_owner, strategist, ops) and client_admin. Not
+ *   creative: copy is drafted in chat and reviewed, deals and opt-outs are sales records.
+ * - pipeline.approve: signs off outreach and proposals before a person sends them (ACTION_PLAN
+ *   §4.4, L2): agency_owner and strategist for the agency, client_admin and client_approver
+ *   for the client, whose name and prices go out. Not ops or creative: proposals commit prices.
  */
 const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
   agency_owner: [
@@ -82,6 +97,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'booking.write',
     'booking.manage',
     'booking.customer.read',
+    'pipeline.read',
+    'pipeline.write',
+    'pipeline.approve',
   ],
   strategist: [
     'tenant.read',
@@ -92,6 +110,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'analytics.read',
     'analytics.manage',
     'booking.read',
+    'pipeline.read',
+    'pipeline.write',
+    'pipeline.approve',
   ],
   creative: [
     'tenant.read',
@@ -101,6 +122,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'brand.write',
     'brand.profile.approve',
     'analytics.read',
+    'pipeline.read',
   ],
   // Engineers operate the platform; they do not approve or author client-facing material.
   engineer: [
@@ -120,7 +142,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'analytics.manage',
     'booking.read',
   ],
-  // Ops runs the booking desk: the schedule, the catalogue and contacting customers.
+  // Ops runs the booking desk (the schedule, the catalogue, contacting customers) and keeps the
+  // B2B pipeline's records; it does not approve outreach or proposals.
   ops: [
     'tenant.read',
     'approval.read',
@@ -131,6 +154,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'booking.write',
     'booking.manage',
     'booking.customer.read',
+    'pipeline.read',
+    'pipeline.write',
   ],
   client_admin: [
     'tenant.read',
@@ -147,6 +172,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'booking.write',
     'booking.manage',
     'booking.customer.read',
+    'pipeline.read',
+    'pipeline.write',
+    'pipeline.approve',
   ],
   client_approver: [
     'tenant.read',
@@ -156,8 +184,17 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'brand.profile.approve',
     'analytics.read',
     'booking.read',
+    'pipeline.read',
+    'pipeline.approve',
   ],
-  client_viewer: ['tenant.read', 'approval.read', 'brand.read', 'analytics.read', 'booking.read'],
+  client_viewer: [
+    'tenant.read',
+    'approval.read',
+    'brand.read',
+    'analytics.read',
+    'booking.read',
+    'pipeline.read',
+  ],
 };
 
 export function isRole(value: string): value is Role {

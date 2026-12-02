@@ -74,6 +74,8 @@ module.exports = {
           '^(modules|platform)/[^/]+/src/(testing/)?index\\.ts$',
           // Brand Brain's dependency-free contract subpath for AI clients (ADR 0030).
           '^modules/brand-brain/src/contract\\.ts$',
+          // The pipeline's dependency-free contract subpath: closed lists and limits (ADR 0036).
+          '^modules/pipeline/src/contract\\.ts$',
           '^platform/testing/src/',
         ],
       },

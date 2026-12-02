@@ -1,5 +1,6 @@
 import { brandProfileSchema, type BrandProfile } from '@agency-os/brand-brain/contract';
 import { z } from 'zod';
+import { createPipelineApi, type PipelineApi } from './pipeline-api.js';
 
 /**
  * The Agency OS API, called with the MCP caller's own bearer token (ADR 0029 §1): the API does
@@ -349,7 +350,8 @@ export class ApiError extends Error {
   }
 }
 
-export interface AgencyApi {
+/** The API as the MCP tools use it; the B2B pipeline part lives in pipeline-api.ts. */
+export interface AgencyApi extends PipelineApi {
   workspaces(token: string): Promise<Workspaces>;
   brands(token: string, tenantId: string): Promise<Brands>;
   dataConnections(token: string, tenantId: string, brandId: string): Promise<DataConnections>;
@@ -543,6 +545,8 @@ export function createAgencyApi(deps: {
     `/v1/tenants/${id(tenantId)}/brands/${id(brandId)}`;
 
   return {
+    ...createPipelineApi(call),
+
     async workspaces(token) {
       return (await get(token, '/v1/me', {}, meSchema)).memberships;
     },

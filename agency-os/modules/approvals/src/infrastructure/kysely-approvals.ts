@@ -8,7 +8,13 @@ import {
 import type { IdGenerator, JsonObject, TenantId, UserId } from '@agency-os/kernel';
 import { enqueueOutboxEvent } from '@agency-os/outbox';
 import type { Selectable } from 'kysely';
-import type { ApprovalStore, ApprovalsUnitOfWork, Page } from '../application/ports.js';
+import type {
+  ApprovalScope,
+  ApprovalStore,
+  ApprovalsUnitOfWork,
+  ApprovalTransaction,
+  Page,
+} from '../application/ports.js';
 import {
   APPROVAL_STATUSES,
   type ApprovalId,
@@ -121,6 +127,44 @@ function store(trx: ScopedTransaction): ApprovalStore {
   };
 }
 
+function transaction(
+  trx: ScopedTransaction,
+  tenantId: TenantId,
+  ids: IdGenerator,
+): ApprovalTransaction {
+  return {
+    approvals: store(trx),
+    effects: {
+      audit: (event) => appendAuditEvent(trx, { ...event, tenantId }, ids),
+      publish: (event) => enqueueOutboxEvent(trx, { ...event, tenantId }, ids),
+    },
+  };
+}
+
+/**
+ * A unit of work inside a transaction another module already opened (with `withAccessScope`
+ * for `bound`), so that module's record, the approval row, the audit events and the outbox
+ * events commit or roll back together. Asking for another tenant or user than the transaction
+ * was opened for is a wiring bug and throws.
+ */
+export function createScopedApprovalsUnitOfWork(
+  trx: ScopedTransaction,
+  bound: ApprovalScope,
+  ids: IdGenerator,
+): ApprovalsUnitOfWork {
+  return {
+    run: (scope, work) => {
+      if (
+        scope.tenantId !== bound.tenantId ||
+        (scope.userId !== undefined && scope.userId !== bound.userId)
+      ) {
+        throw new Error('Approvals scope differs from the enclosing transaction');
+      }
+      return work(transaction(trx, bound.tenantId, ids));
+    },
+  };
+}
+
 /** One transaction per unit of work: approval row, audit event and outbox event commit together. */
 export function createKyselyApprovalsUnitOfWork(
   db: Database,
@@ -128,15 +172,6 @@ export function createKyselyApprovalsUnitOfWork(
 ): ApprovalsUnitOfWork {
   return {
     run: (scope, work) =>
-      withAccessScope(db, scope, (trx) =>
-        work({
-          approvals: store(trx),
-          effects: {
-            audit: (event) => appendAuditEvent(trx, { ...event, tenantId: scope.tenantId }, ids),
-            publish: (event) =>
-              enqueueOutboxEvent(trx, { ...event, tenantId: scope.tenantId }, ids),
-          },
-        }),
-      ),
+      withAccessScope(db, scope, (trx) => work(transaction(trx, scope.tenantId, ids))),
   };
 }

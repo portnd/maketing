@@ -368,11 +368,11 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ### W10–W11 · 8–21 ก.พ. — B2B Pipeline Engine v1 + Media Engine v1
 
 **BUILD — B2B Pipeline**
-- [ ] ICP และรายชื่อองค์กรเป้าหมายจากแหล่งข้อมูลที่ถูกต้องตาม PDPA และข้อตกลงแพลตฟอร์ม
-- [ ] Account research agent: สรุปองค์กร, โปรแกรม wellbeing ที่มี และจังหวะงบประมาณ
-- [ ] ร่างข้อความติดต่อเฉพาะองค์กร (คนอนุมัติก่อนส่งทุกข้อความ) + sequence ติดตามผล + ช่องทางเลิกรับ
-- [ ] **Proposal & Quote Generator** จาก Brand Brain และ Offer (คนตรวจก่อนส่ง)
-- [ ] CRM pipeline: lead → คุยแล้ว → ส่ง proposal → เจรจา → ปิด และพยากรณ์รายได้
+- [x] ICP และรายชื่อองค์กรเป้าหมายจากแหล่งข้อมูลที่ถูกต้องตาม PDPA และข้อตกลงแพลตฟอร์ม (v1, ADR 0036)
+- [x] Account research agent: สรุปองค์กร, โปรแกรม wellbeing ที่มี และจังหวะงบประมาณ (prompt `research_account` ในแชต)
+- [ ] ร่างข้อความติดต่อเฉพาะองค์กร (คนอนุมัติก่อนส่งทุกข้อความ) + sequence ติดตามผล + ช่องทางเลิกรับ (ร่าง อนุมัติ และเลิกรับเสร็จแล้ว ยังเหลือ sequence ติดตามผล)
+- [x] **Proposal & Quote Generator** จาก Brand Brain และ Offer (คนตรวจก่อนส่ง)
+- [x] CRM pipeline: lead → คุยแล้ว → ส่ง proposal → เจรจา → ปิด และพยากรณ์รายได้
 
 **BUILD — Media**
 - [ ] Meta และ Google: แคมเปญ lead และแคมเปญพื้นที่ (local)
@@ -496,6 +496,13 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **ขอบเขต v1:** ICP, account research, outreach (คนอนุมัติทุกข้อความ), proposal และใบเสนอราคา, CRM และการพยากรณ์รายได้
 - **Compliance:** ฐานทางกฎหมายตาม PDPA, บันทึกแหล่งที่มา, เลิกรับได้ และไม่ scrape แพลตฟอร์มที่ไม่อนุญาต
 - **KPI:** จำนวน lead ที่ผ่านการคัดกรอง, อัตรา proposal → ปิดดีล, มูลค่าดีลเฉลี่ย และระยะเวลาปิดดีล
+- **สถานะ v1 (2026-12-02, ADR 0036):**
+  - `modules/pipeline` + schema `pipeline` (migration 0021): ICP ต่อแบรนด์พร้อมโอกาสปิดการขายต่อขั้น, องค์กร (แหล่งที่มาเป็นรายการปิด ห้าม scrape, คะแนนความเหมาะสมต้องมีเหตุผล), ผู้ติดต่อ (แหล่งที่มา + ขอเลิกรับการติดต่อแบบถาวร), ดีล, ข้อความติดต่อ และข้อเสนอ/ใบเสนอราคา
+  - ขั้นของดีลเป็น state machine บริสุทธิ์ (ปิดการขายได้ต้องผ่านขั้นส่งข้อเสนอ, ปิดแล้วเปลี่ยนไม่ได้) บังคับซ้ำด้วย trigger ใน DB; ทุกการย้ายขั้นเข้า audit และส่ง event `pipeline.deal_stage_changed` (เฉพาะ id)
+  - พยากรณ์รายได้: มูลค่า × โอกาสต่อขั้น รายเดือนแยกสกุลเงิน ปัดลงครั้งเดียวต่อเดือน + ยอดที่ปิดได้ปีนี้; ใบเสนอราคาคำนวณยอดด้วยจำนวนเต็ม ส่วนลดก่อน VAT 7% ปัดครึ่งขึ้นที่สตางค์ (property test ทั้งหมด)
+  - ระบบไม่ส่งอะไรเอง: AI ร่างผ่านแชต ส่งขออนุมัติผ่าน approvals module ใน transaction เดียวกัน ผู้มีสิทธิ์ `pipeline.approve` อนุมัติใน Console แล้วคนส่งเองและกดบันทึก; ผู้ติดต่อที่ขอเลิกรับจะร่าง อนุมัติ หรือบันทึกว่าส่งไม่ได้ (domain + use case + trigger)
+  - สิทธิ์ใหม่ `pipeline.read`, `pipeline.write`, `pipeline.approve`; API 28 route; Console แท็บ "ไปป์ไลน์ B2B"; MCP 12 เครื่องมือ (ไม่มีอีเมล/เบอร์โทรผู้ติดต่อ, ปิดดีลได้เฉพาะใน Console) และ prompt `research_account`, `draft_outreach_message`, `draft_proposal`
+  - ยังไม่ทำ: sequence ติดตามผล, ย้ายขั้นอัตโนมัติเมื่อส่งข้อเสนอ, การยินยอม/ลบข้อมูลผู้ติดต่อ (งาน PDPA ที่พักไว้)
 
 ### 8.8 Media Engine
 - **เป้าหมาย:** ทุกบาทของงบโฆษณาไปอยู่ที่ให้ผลตอบแทนสูงสุด
@@ -1146,6 +1153,10 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — v1.25 B2B Pipeline Engine v1 (ข้อ 8.7, ADR 0036) เสร็จก่อนกำหนด W10–W11:
+  - schema `pipeline` (migration 0021): ICP, องค์กร, ผู้ติดต่อ (แหล่งที่มา + เลิกรับถาวร), ดีล (state machine + trigger), ข้อความติดต่อ และใบเสนอราคา (ยอดรวมจำนวนเต็ม VAT 7%)
+  - ขออนุมัติผ่าน approvals module ใน transaction เดียวกัน (`createScopedApprovalsUnitOfWork`) และ route อนุมัติทั่วไปปฏิเสธรายการของ pipeline (`moduleDecidedKinds`) ให้ตัดสินด้วยสิทธิ์ `pipeline.approve` เท่านั้น
+  - API 28 route, Console แท็บ "ไปป์ไลน์ B2B", MCP 12 เครื่องมือ + 3 prompt; ระบบไม่ส่งข้อความหรือข้อเสนอเอง
 - **2026-12-02** — v1.24 Reporting Engine v1 (W5, ADR 0034): สรุปรายสัปดาห์แบบ deterministic และตรวจความผิดปกติทุกเช้า (median + MAD ของวันเดียวกัน 8 สัปดาห์, migration 0020 `analytics.anomalies`), แท็บ "รายงาน" ใน Console, MCP `get_weekly_summary`, `list_anomalies` และ prompt `weekly_report` (ADR เดิม 0033 เปลี่ยนเป็น 0034 เพราะ 0033 เป็น Web Engine แล้ว และ ADR วิจัยของ Website Launch Workflow ที่วางแผนไว้เลื่อนเป็น 0035)
 - **2026-12-02** — v1.23 เพิ่มข้อ 8.15 Website Launch Workflow: 8 ขั้น (intake → research → strategy → design → content → build/QA → launch → hypercare) พร้อมด่านอนุมัติใน state machine ของระบบ, ตารางแหล่งข้อมูลวิจัยและเงื่อนไขของแต่ละแหล่ง, Research Dossier ที่ทุก finding ต้องมีหลักฐาน, Site Strategy, Launch Readiness Report และลำดับสร้าง Web 0–4 สำหรับ agent ที่รับช่วงไปทำ; เพิ่ม D13–D16, C12–C14, R13 และปรับแผนงานในข้อ 8.14
 - **2026-12-02** — v1.22 เสนอ Web Engine (ข้อ 8.14, ADR 0033 สถานะ Proposed): ดีไซน์หลายแบบให้ลูกค้าเลือกผ่านหน้าเปรียบเทียบ, workspace + repo แยกต่อเว็บ, Agency OS เป็นต้นทางคอนเทนต์ และ deploy ได้ทั้ง server ของเราและของลูกค้า; เพิ่ม D9–D12, R12, ข้อ 9.5 และโครงสร้าง repo/data model

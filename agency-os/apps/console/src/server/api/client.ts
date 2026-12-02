@@ -1,4 +1,5 @@
 import createClient from 'openapi-fetch';
+import { createPipelineClient, type PipelineClient } from './pipeline-client';
 import { ApiProblem } from './problem';
 import type { paths } from './schema';
 
@@ -257,6 +258,8 @@ export interface ApiClient {
     key: string,
     change: RequirementStatusChange,
   ) => Promise<ReadinessRequirement>;
+  /** The B2B pipeline (ADR 0036). */
+  readonly pipeline: PipelineClient;
   /** Search terms on Google page two over the last `days` synced days (7–90). */
   readonly pageTwoKeywords: (
     tenantId: string,
@@ -409,6 +412,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   });
 
   return {
+    pipeline: createPipelineClient(client),
+
     async me(): Promise<Me> {
       return unwrap(await client.GET('/v1/me'));
     },

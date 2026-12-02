@@ -31,6 +31,25 @@ export function formatPrice(price: {
   return `${amount} ${price.currency} / ${price.unit}`;
 }
 
+/** A calendar date (YYYY-MM-DD) in Thai, e.g. "31 ธ.ค. 2569"; malformed input shows as is. */
+export function formatDate(date: string | undefined): string {
+  if (date === undefined) return '-';
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime())
+    ? date
+    : new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
+}
+
+/** A month (YYYY-MM) in Thai, e.g. "ม.ค. 2570". */
+export function formatMonth(month: string): string {
+  const parsed = new Date(`${month}-01T00:00:00Z`);
+  return Number.isNaN(parsed.getTime())
+    ? month
+    : new Intl.DateTimeFormat('th-TH', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
+        parsed,
+      );
+}
+
 /** Similarity score (0–1) as a percentage, for search results. */
 export function formatScore(score: number): string {
   const clamped = Math.min(1, Math.max(0, score));
@@ -102,12 +121,4 @@ export function formatChange(pct: number | undefined): string {
     Math.abs(pct),
   );
   return pct > 0 ? `+${formatted}%` : pct < 0 ? `-${formatted}%` : '0%';
-}
-
-/** A calendar date from the API (YYYY-MM-DD) as a short Thai date, e.g. "23 พ.ย. 2569". */
-export function formatDate(date: string): string {
-  const parsed = new Date(`${date}T00:00:00Z`);
-  return Number.isNaN(parsed.getTime())
-    ? date
-    : new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
 }

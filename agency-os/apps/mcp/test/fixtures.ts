@@ -78,6 +78,54 @@ export const READINESS = {
   ],
 };
 
+export const ACCOUNT = '01938f3e-0000-7000-8000-0000000000f1';
+export const CONTACT = '01938f3e-0000-7000-8000-0000000000f2';
+export const DEAL = '01938f3e-0000-7000-8000-0000000000f3';
+export const DRAFT = '01938f3e-0000-7000-8000-0000000000f4';
+export const PROPOSAL_ID = '01938f3e-0000-7000-8000-0000000000f5';
+
+export const ACCOUNT_RECORD = {
+  id: ACCOUNT,
+  name: 'Siam Tech Co., Ltd.',
+  website: 'https://siamtech.example/',
+  industry: 'Technology',
+  sizeBand: '201_500',
+  fitScore: 82,
+  fitReason: 'มีโปรแกรม wellbeing',
+  status: 'prospect',
+  source: 'public_website',
+  sourceNote: 'https://siamtech.example/careers',
+};
+
+export const DEAL_RECORD = {
+  id: DEAL,
+  accountId: ACCOUNT,
+  title: 'Wellbeing workshop',
+  offerName: 'Corporate workshop',
+  offerText: 'Sound bath 90 นาที',
+  valueMinor: 12_000_000,
+  currency: 'THB',
+  stage: 'contacted',
+  expectedCloseDate: '2027-01-31',
+};
+
+export const PROPOSAL_RECORD = {
+  id: PROPOSAL_ID,
+  dealId: DEAL,
+  title: 'Sound bath workshop',
+  currency: 'THB',
+  lines: [
+    { description: 'Workshop', quantity: 2, unitPriceMinor: 2_500_000, lineTotalMinor: 5_000_000 },
+  ],
+  subtotalMinor: 5_000_000,
+  discountMinor: 0,
+  vatRateBp: 700,
+  vatMinor: 350_000,
+  totalMinor: 5_350_000,
+  validUntil: '2026-12-31',
+  status: 'draft',
+};
+
 /** A signing key and its JWKS, like a Keycloak realm's. */
 export async function testIssuer(): Promise<{
   keys: JWTVerifyGetKey;
@@ -378,6 +426,81 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         status: 'requested' as const,
         customerId: undefined,
       }),
+    icp: (...args) =>
+      record('icp', args, {
+        configured: true,
+        icp: {
+          industries: ['Technology'],
+          sizeBands: ['201_500'],
+          regions: ['Bangkok'],
+          roles: ['HR Director'],
+          notes: 'มีโปรแกรม wellbeing',
+        },
+        stageProbabilities: { lead: 10, contacted: 20, proposal_sent: 50, negotiating: 70 },
+      }),
+    accounts: (...args) => record('accounts', args, [ACCOUNT_RECORD]),
+    account: (...args) => record('account', args, ACCOUNT_RECORD),
+    contacts: (...args) =>
+      record('contacts', args, [
+        {
+          id: CONTACT,
+          accountId: ACCOUNT,
+          fullName: 'คุณสมหญิง',
+          role: 'HR Director',
+          optedOut: false,
+        },
+      ]),
+    createAccount: (...args) => record('createAccount', args, ACCOUNT_RECORD),
+    addContact: (...args) =>
+      record('addContact', args, {
+        id: CONTACT,
+        accountId: ACCOUNT,
+        fullName: 'คุณสมหญิง',
+        role: 'HR Director',
+        optedOut: false,
+      }),
+    deals: (...args) => record('deals', args, [DEAL_RECORD]),
+    createDeal: (...args) => record('createDeal', args, { ...DEAL_RECORD, stage: 'lead' }),
+    moveDealStage: (...args) => record('moveDealStage', args, DEAL_RECORD),
+    forecast: (...args) =>
+      record('forecast', args, {
+        asOf: '2026-12-02',
+        currencies: [
+          {
+            currency: 'THB',
+            months: [
+              { month: '2027-01', weightedMinor: 2_400_000, openMinor: 12_000_000, dealCount: 1 },
+            ],
+            unscheduled: { weightedMinor: 0, openMinor: 0, dealCount: 0 },
+            weightedTotalMinor: 2_400_000,
+            openTotalMinor: 12_000_000,
+            wonToDateMinor: 0,
+            wonCount: 0,
+          },
+        ],
+      }),
+    draftOutreach: (...args) =>
+      record('draftOutreach', args, {
+        id: DRAFT,
+        accountId: ACCOUNT,
+        contactId: CONTACT,
+        channel: 'email',
+        subject: 'Sound bath สำหรับทีม',
+        body: 'เรียน คุณสมหญิง',
+        status: 'draft',
+      }),
+    draftProposal: (...args) => record('draftProposal', args, PROPOSAL_RECORD),
+    submitOutreach: (...args) =>
+      record('submitOutreach', args, {
+        id: DRAFT,
+        accountId: ACCOUNT,
+        contactId: CONTACT,
+        channel: 'email',
+        body: 'เรียน คุณสมหญิง',
+        status: 'pending_approval',
+      }),
+    submitProposal: (...args) =>
+      record('submitProposal', args, { ...PROPOSAL_RECORD, status: 'pending_approval' }),
     saveProfileDraft: (...args) =>
       record('saveProfileDraft', args, {
         version: 3,

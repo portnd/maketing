@@ -1,8 +1,10 @@
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { decideApprovalAction } from '../../../actions';
 import { load, requireApi } from '../../../../server/request';
-import { Badge, Card, EmptyState, PageHeader } from '../../../../ui/components';
+import { moduleDecisionHref } from '../../../../ui/approval-links';
+import { Badge, buttonClass, Card, EmptyState, PageHeader } from '../../../../ui/components';
 import { formatDateTime } from '../../../../ui/format';
 import { DecisionForm } from '../../../../ui/forms/decision-form';
 import { actorLabel, approvalStatusLabel } from '../../../../ui/labels';
@@ -29,27 +31,36 @@ export default async function ApprovalsPage({
         <EmptyState>ไม่มีรายการรออนุมัติ</EmptyState>
       ) : (
         <ul className="space-y-4">
-          {approvals.map((approval) => (
-            <li key={approval.id}>
-              <Card>
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{approval.kind}</span>
-                  <Badge tone="warning">{approvalStatusLabel(approval.status)}</Badge>
-                  <span className="text-xs text-slate-500">
-                    เสนอโดย {actorLabel(approval.requestedBy.type)} · หมดเวลา{' '}
-                    {formatDateTime(approval.expiresAt)}
-                  </span>
-                </div>
-                <pre className="mb-4 max-h-64 overflow-auto rounded-md bg-slate-50 p-3 text-xs whitespace-pre-wrap">
-                  {JSON.stringify(approval.payload, null, 2)}
-                </pre>
-                <DecisionForm
-                  approvalId={approval.id}
-                  action={decideApprovalAction.bind(null, tenantId, approval.id)}
-                />
-              </Card>
-            </li>
-          ))}
+          {approvals.map((approval) => {
+            const decidedElsewhere = moduleDecisionHref(tenantId, approval);
+            return (
+              <li key={approval.id}>
+                <Card>
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{approval.kind}</span>
+                    <Badge tone="warning">{approvalStatusLabel(approval.status)}</Badge>
+                    <span className="text-xs text-slate-500">
+                      เสนอโดย {actorLabel(approval.requestedBy.type)} · หมดเวลา{' '}
+                      {formatDateTime(approval.expiresAt)}
+                    </span>
+                  </div>
+                  <pre className="mb-4 max-h-64 overflow-auto rounded-md bg-slate-50 p-3 text-xs whitespace-pre-wrap">
+                    {JSON.stringify(approval.payload, null, 2)}
+                  </pre>
+                  {decidedElsewhere === undefined ? (
+                    <DecisionForm
+                      approvalId={approval.id}
+                      action={decideApprovalAction.bind(null, tenantId, approval.id)}
+                    />
+                  ) : (
+                    <Link href={decidedElsewhere} className={buttonClass('secondary')}>
+                      อ่านและตัดสินในหน้าไปป์ไลน์ B2B
+                    </Link>
+                  )}
+                </Card>
+              </li>
+            );
+          })}
         </ul>
       )}
     </>

@@ -23,6 +23,14 @@ import type {
   ProfileView,
   MembershipView,
   OnboardingPort,
+  AccountDto,
+  ContactDto,
+  DealDto,
+  ForecastDto,
+  OutreachDto,
+  PipelinePort,
+  PipelineSettingsDto,
+  ProposalDto,
   ReadinessDto,
   ReadinessRequirementDto,
   TenantView,
@@ -518,10 +526,174 @@ export function fakeOnboarding(): OnboardingPort & {
   return Object.assign(port, methods);
 }
 
+export const ACCOUNT_1 = '00000000-0000-7000-8000-0000000000f1';
+export const CONTACT_1 = '00000000-0000-7000-8000-0000000000f2';
+export const DEAL_1 = '00000000-0000-7000-8000-0000000000f3';
+export const DRAFT_1 = '00000000-0000-7000-8000-0000000000f4';
+export const PROPOSAL_1 = '00000000-0000-7000-8000-0000000000f5';
+const AT = '2026-12-02T03:00:00.000Z';
+
+export const settingsDto = (): PipelineSettingsDto => ({
+  configured: true,
+  icp: {
+    industries: ['Technology'],
+    sizeBands: ['201_500'],
+    regions: ['Bangkok'],
+    roles: ['HR Director'],
+    notes: 'มีโปรแกรม wellbeing',
+  },
+  stageProbabilities: { lead: 10, contacted: 20, proposal_sent: 50, negotiating: 70 },
+});
+
+export const accountDto = (): AccountDto => ({
+  id: ACCOUNT_1,
+  name: 'Siam Tech Co., Ltd.',
+  website: 'https://siamtech.example/',
+  status: 'prospect',
+  source: 'public_website',
+  createdAt: AT,
+  updatedAt: AT,
+});
+
+export const contactDto = (): ContactDto => ({
+  id: CONTACT_1,
+  accountId: ACCOUNT_1,
+  fullName: 'คุณสมหญิง ใจดี',
+  role: 'HR Director',
+  email: 'somying@siamtech.example',
+  source: 'event',
+  optedOut: false,
+  createdAt: AT,
+});
+
+export const dealDto = (): DealDto => ({
+  id: DEAL_1,
+  accountId: ACCOUNT_1,
+  title: 'Wellbeing workshop',
+  valueMinor: 12_000_000,
+  currency: 'THB',
+  stage: 'lead',
+  stageChangedAt: AT,
+  createdAt: AT,
+  updatedAt: AT,
+});
+
+export const forecastDto = (): ForecastDto => ({
+  asOf: '2026-12-02',
+  currencies: [
+    {
+      currency: 'THB',
+      months: [{ month: '2027-01', weightedMinor: 1_200_000, openMinor: 12_000_000, dealCount: 1 }],
+      unscheduled: { weightedMinor: 0, openMinor: 0, dealCount: 0 },
+      weightedTotalMinor: 1_200_000,
+      openTotalMinor: 12_000_000,
+      wonToDateMinor: 0,
+      wonCount: 0,
+    },
+  ],
+});
+
+export const outreachDto = (): OutreachDto => ({
+  id: DRAFT_1,
+  accountId: ACCOUNT_1,
+  contactId: CONTACT_1,
+  channel: 'email',
+  subject: 'Sound bath สำหรับทีม',
+  body: 'เรียน คุณสมหญิง',
+  status: 'draft',
+  createdBy: { type: 'user', id: ALICE },
+  createdAt: AT,
+  updatedAt: AT,
+});
+
+export const proposalDto = (): ProposalDto => ({
+  id: PROPOSAL_1,
+  dealId: DEAL_1,
+  title: 'Sound bath workshop',
+  currency: 'THB',
+  lines: [
+    { description: 'Workshop', quantity: 2, unitPriceMinor: 2_500_000, lineTotalMinor: 5_000_000 },
+  ],
+  subtotalMinor: 5_000_000,
+  discountMinor: 0,
+  vatRateBp: 700,
+  vatMinor: 350_000,
+  totalMinor: 5_350_000,
+  validUntil: '2026-12-31',
+  bodyMarkdown: '# ข้อเสนอ',
+  status: 'draft',
+  createdBy: { type: 'user', id: ALICE },
+  createdAt: AT,
+  updatedAt: AT,
+});
+
+interface PipelineCall {
+  method: keyof PipelinePort;
+  args: unknown[];
+}
+
+/** A scripted pipeline port that records its calls; `next` fails the next call once. */
+export function fakePipeline(): PipelinePort & {
+  calls: PipelineCall[];
+  next: { ok: false; error: AppError } | undefined;
+} {
+  const port = {
+    calls: [] as PipelineCall[],
+    next: undefined as { ok: false; error: AppError } | undefined,
+  };
+  const answer =
+    <T>(method: keyof PipelinePort, value: () => T) =>
+    (...args: unknown[]) => {
+      port.calls.push({ method, args });
+      const failure = port.next;
+      port.next = undefined;
+      return Promise.resolve(failure ?? ok(value()));
+    };
+  const page =
+    <T>(item: () => T) =>
+    () => ({ items: [item()] });
+  const methods: PipelinePort = {
+    getSettings: answer('getSettings', settingsDto),
+    saveSettings: answer('saveSettings', settingsDto),
+    listAccounts: answer('listAccounts', page(accountDto)),
+    createAccount: answer('createAccount', accountDto),
+    getAccount: answer('getAccount', accountDto),
+    updateAccount: answer('updateAccount', accountDto),
+    listContacts: answer('listContacts', () => [contactDto()]),
+    addContact: answer('addContact', contactDto),
+    optOutContact: answer('optOutContact', () => ({
+      ...contactDto(),
+      optedOut: true,
+      optedOutAt: AT,
+    })),
+    listDeals: answer('listDeals', () => ({ items: [dealDto()], nextAfter: DEAL_1 })),
+    createDeal: answer('createDeal', dealDto),
+    getDeal: answer('getDeal', dealDto),
+    updateDeal: answer('updateDeal', dealDto),
+    moveDealStage: answer('moveDealStage', () => ({ ...dealDto(), stage: 'contacted' as const })),
+    forecast: answer('forecast', forecastDto),
+    listOutreach: answer('listOutreach', page(outreachDto)),
+    draftOutreach: answer('draftOutreach', outreachDto),
+    getOutreach: answer('getOutreach', outreachDto),
+    submitOutreach: answer('submitOutreach', outreachDto),
+    decideOutreach: answer('decideOutreach', outreachDto),
+    markOutreachSent: answer('markOutreachSent', outreachDto),
+    listProposals: answer('listProposals', page(proposalDto)),
+    draftProposal: answer('draftProposal', proposalDto),
+    getProposal: answer('getProposal', proposalDto),
+    submitProposal: answer('submitProposal', proposalDto),
+    decideProposal: answer('decideProposal', proposalDto),
+    markProposalSent: answer('markProposalSent', proposalDto),
+    recordProposalOutcome: answer('recordProposalOutcome', proposalDto),
+  };
+  return Object.assign(port, methods);
+}
+
 export interface TestApi {
   app: ApiServer;
   analyticsPort: ReturnType<typeof fakeAnalytics>;
   onboardingPort: ReturnType<typeof fakeOnboarding>;
+  pipelinePort: ReturnType<typeof fakePipeline>;
   bookingPort: ReturnType<typeof fakeBooking>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
@@ -553,6 +725,7 @@ export async function createTestApi(
   const brandBrainPort = fakeBrandBrain();
   const analyticsPort = fakeAnalytics();
   const onboardingPort = fakeOnboarding();
+  const pipelinePort = fakePipeline();
   const bookingPort = fakeBooking();
   const app = await buildApp({
     logger,
@@ -584,6 +757,7 @@ export async function createTestApi(
     analytics: analyticsPort,
     onboarding: onboardingPort,
     booking: bookingPort,
+    pipeline: pipelinePort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
       max: 1_000,
@@ -602,6 +776,7 @@ export async function createTestApi(
     app,
     analyticsPort,
     onboardingPort,
+    pipelinePort,
     bookingPort,
     approvalsPort,
     brandBrainPort,

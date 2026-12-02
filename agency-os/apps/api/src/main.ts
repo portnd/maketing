@@ -37,6 +37,11 @@ import {
   createUnconfiguredCustomerCipher,
   DEFAULT_SLOT_STEP_MINUTES,
 } from '@agency-os/booking';
+import {
+  createKyselyPipelineUnitOfWork,
+  createPipelineService,
+  PIPELINE_APPROVAL_KINDS,
+} from '@agency-os/pipeline';
 import { createApprovalsAdapter } from './adapters/approvals.js';
 import { createBookingAdapter } from './adapters/booking.js';
 import { createAnalyticsAdapter } from './adapters/analytics.js';
@@ -46,6 +51,12 @@ import {
   createBrandBrainFacts,
   createOnboardingAdapter,
 } from './adapters/onboarding.js';
+import {
+  createBrandDirectory,
+  createOfferCatalog,
+  createPipelineAdapter,
+  createPipelineApprovals,
+} from './adapters/pipeline.js';
 import { createPostgresAdapters } from './adapters/postgres.js';
 import { createValkeyClient } from './adapters/valkey.js';
 import { activePublicKey } from '@agency-os/vault';
@@ -169,6 +180,8 @@ const app = await buildApp({
       uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
       ids: uuidV7Generator,
       clock: systemClock,
+      // Decided in the pipeline, under pipeline.approve, with the draft or proposal (ADR 0036).
+      moduleDecidedKinds: PIPELINE_APPROVAL_KINDS,
     }),
   ),
   analytics: createAnalyticsAdapter(
@@ -218,6 +231,19 @@ const app = await buildApp({
       }),
       brandFacts: createBrandBrainFacts(brandBrain),
       connectionFacts: createAnalyticsFacts(connections),
+    }),
+  ),
+  pipeline: createPipelineAdapter(
+    createPipelineService({
+      uow: createKyselyPipelineUnitOfWork({
+        db,
+        ids: uuidV7Generator,
+        approvalsIn: createPipelineApprovals({ ids: uuidV7Generator, clock: systemClock }),
+      }),
+      brands: createBrandDirectory(brandBrain),
+      offers: createOfferCatalog(brandBrain),
+      ids: uuidV7Generator,
+      clock: systemClock,
     }),
   ),
   rateLimit: {

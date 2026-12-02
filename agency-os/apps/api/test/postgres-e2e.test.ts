@@ -62,6 +62,17 @@ import {
   createOnboardingAdapter,
 } from '../src/adapters/onboarding.js';
 import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
+import {
+  createKyselyPipelineUnitOfWork,
+  createPipelineService,
+  PIPELINE_APPROVAL_KINDS,
+} from '@agency-os/pipeline';
+import {
+  createBrandDirectory,
+  createOfferCatalog,
+  createPipelineAdapter,
+  createPipelineApprovals,
+} from '../src/adapters/pipeline.js';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiServer } from '../src/http/app.js';
@@ -186,6 +197,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
           ids: uuidV7Generator,
           clock: { now: () => NOW },
+          moduleDecidedKinds: PIPELINE_APPROVAL_KINDS,
         }),
       ),
       brandBrain: createBrandBrainAdapter(brandBrain),
@@ -232,6 +244,22 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           }),
         });
       })(),
+      pipeline: createPipelineAdapter(
+        createPipelineService({
+          uow: createKyselyPipelineUnitOfWork({
+            db,
+            ids: uuidV7Generator,
+            approvalsIn: createPipelineApprovals({
+              ids: uuidV7Generator,
+              clock: { now: () => NOW },
+            }),
+          }),
+          brands: createBrandDirectory(brandBrain),
+          offers: createOfferCatalog(brandBrain),
+          ids: uuidV7Generator,
+          clock: { now: () => NOW },
+        }),
+      ),
       rateLimit: { max: 1_000, timeWindowMs: 60_000 },
       trustProxy: false,
     });
@@ -1299,6 +1327,182 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             name: 'A',
             phone: '0812345678',
           })
+        ).statusCode,
+      ).toBe(403);
+    });
+  });
+
+  describe('B2B pipeline', () => {
+    const call = async (
+      subject: string,
+      method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+      url: string,
+      payload?: Record<string, unknown>,
+    ) =>
+      app.inject({
+        method,
+        url,
+        headers: { authorization: `Bearer ${await issuer.sign({ sub: subject })}` },
+        ...(payload !== undefined && { payload }),
+      });
+
+    it('records accounts, contacts and deals, and routes outreach and proposals through approvals', async () => {
+      const owner = await seed('agency_owner');
+      const brands = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', brands, { name: 'Pipeline Brand' })).json<{
+        id: string;
+      }>().id;
+      const base = `${brands}/${brandId}/pipeline`;
+
+      const icp = await call(owner.subject, 'PUT', `${base}/icp`, {
+        industries: ['Technology'],
+        sizeBands: ['201_500'],
+        regions: ['Bangkok'],
+        roles: ['HR Director'],
+      });
+      expect(icp.json()).toMatchObject({ configured: true, stageProbabilities: { lead: 10 } });
+
+      const account = await call(owner.subject, 'POST', `${base}/accounts`, {
+        name: 'Siam Tech Co., Ltd.',
+        website: 'https://siamtech.example',
+        source: 'public_website',
+      });
+      expect(account.statusCode).toBe(201);
+      const accountId = account.json<{ id: string }>().id;
+      const contact = await call(owner.subject, 'POST', `${base}/accounts/${accountId}/contacts`, {
+        fullName: 'คุณสมหญิง ใจดี',
+        role: 'HR Director',
+        email: 'somying@siamtech.example',
+        source: 'event',
+      });
+      expect(contact.statusCode).toBe(201);
+      const contactId = contact.json<{ id: string }>().id;
+      const deal = await call(owner.subject, 'POST', `${base}/deals`, {
+        accountId,
+        title: 'Workshop Q1',
+        valueMinor: 12_000_000,
+        expectedCloseDate: '2027-01-15',
+      });
+      expect(deal.json()).toMatchObject({ stage: 'lead', currency: 'THB' });
+      const dealId = deal.json<{ id: string }>().id;
+      for (const stage of ['contacted', 'proposal_sent']) {
+        expect(
+          (await call(owner.subject, 'POST', `${base}/deals/${dealId}/stage`, { stage }))
+            .statusCode,
+        ).toBe(200);
+      }
+      expect(
+        (await call(owner.subject, 'POST', `${base}/deals/${dealId}/stage`, { stage: 'lead' }))
+          .statusCode,
+      ).toBe(409);
+      const forecast = await call(owner.subject, 'GET', `${base}/forecast`);
+      expect(forecast.json()).toMatchObject({
+        currencies: [{ currency: 'THB', weightedTotalMinor: 6_000_000 }],
+      });
+
+      const draft = await call(owner.subject, 'POST', `${base}/outreach`, {
+        contactId,
+        dealId,
+        channel: 'email',
+        subject: 'Sound bath สำหรับทีม',
+        body: 'เรียน คุณสมหญิง',
+      });
+      expect(draft.statusCode).toBe(201);
+      const draftId = draft.json<{ id: string }>().id;
+      const submitted = await call(owner.subject, 'POST', `${base}/outreach/${draftId}/submission`);
+      const approvalId = submitted.json<{ approvalId: string }>().approvalId;
+      const queue = await call(owner.subject, 'GET', `/v1/tenants/${owner.tenantId}/approvals`);
+      expect(queue.json()).toMatchObject({
+        items: [
+          { id: approvalId, kind: 'pipeline.outreach', payload: { outreachDraftId: draftId } },
+        ],
+      });
+      // The generic queue cannot decide it: pipeline.approve decides, with the draft.
+      const generic = await call(
+        owner.subject,
+        'POST',
+        `/v1/tenants/${owner.tenantId}/approvals/${approvalId}/decision`,
+        { decision: 'approve' },
+      );
+      expect(generic.statusCode).toBe(409);
+      const approved = await call(owner.subject, 'POST', `${base}/outreach/${draftId}/decision`, {
+        decision: 'approve',
+      });
+      expect(approved.json()).toMatchObject({ status: 'approved', decidedBy: owner.userId });
+      const sent = await call(owner.subject, 'POST', `${base}/outreach/${draftId}/sent`);
+      expect(sent.json()).toMatchObject({ status: 'sent', sentBy: owner.userId });
+      const approvalRow = await withClient(adminUrl, (client) =>
+        client.query<{ status: string; decided_by: string }>(
+          'SELECT status, decided_by FROM core.approval_requests WHERE id = $1',
+          [approvalId],
+        ),
+      );
+      expect(approvalRow.rows).toEqual([{ status: 'approved', decided_by: owner.userId }]);
+
+      const optedOut = await call(owner.subject, 'POST', `${base}/contacts/${contactId}/opt-out`);
+      expect(optedOut.json()).toMatchObject({ optedOut: true });
+      const refused = await call(owner.subject, 'POST', `${base}/outreach`, {
+        contactId,
+        channel: 'linkedin',
+        body: 'สวัสดีครับ',
+      });
+      expect(refused.statusCode).toBe(409);
+
+      const proposal = await call(owner.subject, 'POST', `${base}/proposals`, {
+        dealId,
+        title: 'Sound bath workshop',
+        lines: [{ description: 'Workshop 90 นาที', quantity: 2, unitPriceMinor: 2_500_000 }],
+        discountMinor: 100_000,
+        validUntil: '2026-12-31',
+        bodyMarkdown: '# ข้อเสนอ',
+      });
+      expect(proposal.json()).toMatchObject({
+        subtotalMinor: 5_000_000,
+        vatMinor: 343_000,
+        totalMinor: 5_243_000,
+        status: 'draft',
+      });
+      const proposalId = proposal.json<{ id: string }>().id;
+      await call(owner.subject, 'POST', `${base}/proposals/${proposalId}/submission`);
+      const decided = await call(
+        owner.subject,
+        'POST',
+        `${base}/proposals/${proposalId}/decision`,
+        {
+          decision: 'reject',
+          note: 'ปรับราคา',
+        },
+      );
+      expect(decided.json()).toMatchObject({ status: 'rejected', decisionNote: 'ปรับราคา' });
+
+      const audit = await withClient(adminUrl, (client) =>
+        client.query<{ action: string; metadata: unknown }>(
+          "SELECT action, metadata FROM core.audit_events WHERE tenant_id = $1 AND action LIKE 'pipeline.%' ORDER BY seq",
+          [owner.tenantId],
+        ),
+      );
+      expect(audit.rows.map((row) => row.action)).toContain('pipeline.outreach_approved');
+      const text = JSON.stringify(audit.rows);
+      for (const personal of ['somying', 'สมหญิง', 'เรียน']) expect(text).not.toContain(personal);
+
+      const outsider = await seed('agency_owner');
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${outsider.tenantId}/brands/${brandId}/pipeline/accounts`,
+          )
+        ).statusCode,
+      ).toBe(404);
+      const viewer = await seed('engineer');
+      expect(
+        (
+          await call(
+            viewer.subject,
+            'GET',
+            `/v1/tenants/${viewer.tenantId}/brands/${brandId}/pipeline/deals`,
+          )
         ).statusCode,
       ).toBe(403);
     });
