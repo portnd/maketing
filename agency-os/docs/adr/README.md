@@ -56,6 +56,7 @@ Source decisions: `ACTION_PLAN.md` §2.2 (A1–A22). Rules: `ENGINEERING_STANDAR
 | [0037](0037-content-engine.md)                                                   | Content Engine v1: content items with a review gate, a deterministic guardrail check and no auto-posting               | Accepted                                        | 2026-12-02 |
 | [0038](0038-feedback-loop-first-cycle.md)                                        | Feedback Loop, first cycle: unanswered questions grouped weekly into gaps, drafted documents approved into Brand Brain | Accepted                                        | 2026-12-02 |
 | [0039](0039-client-portal.md)                                                    | Client Portal v1: a client area in the console's BFF, permissions from the API                                         | Accepted                                        | 2026-12-02 |
+| [0041](0041-learning-content-creator.md)                                         | Content creator that improves from results: retrieval, bandits and a gated lead model; no fine-tuning                  | Accepted                                        | 2026-12-02 |
 
 ## Open verification items (from the ADRs above)
 
