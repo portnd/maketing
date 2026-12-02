@@ -21,6 +21,7 @@ export default async function BrandLayout({
     { href: `${base}/profiles`, label: 'โปรไฟล์แบรนด์' },
     { href: `${base}/content`, label: 'คอนเทนต์' },
     { href: `${base}/feedback`, label: 'ช่องว่างความรู้' },
+    { href: `${base}/media`, label: 'โฆษณา' },
     { href: `${base}/data`, label: 'ข้อมูลการตลาด' },
     { href: `${base}/seo`, label: 'โอกาส SEO' },
     { href: `${base}/readiness`, label: 'ความพร้อมของข้อมูล' },

@@ -48,6 +48,10 @@ export interface PortalAccess {
   readonly approvePipeline: boolean;
   /** Anything to show on the approvals page (decided or read-only). */
   readonly seeApprovals: boolean;
+  /** The ads kill switch's state (ADR 0042): shown on the home page when stopped. */
+  readonly seeMedia: boolean;
+  /** Stop or resume the ads kill switch from the home page (media.kill). */
+  readonly stopAds: boolean;
 }
 
 export function portalAccess(membership: Pick<Membership, 'role' | 'permissions'>): PortalAccess {
@@ -62,6 +66,8 @@ export function portalAccess(membership: Pick<Membership, 'role' | 'permissions'
     approveContent: has('content.read') && has('content.approve'),
     approvePipeline: has('pipeline.read') && has('pipeline.approve'),
     seeApprovals: has('content.read') || has('pipeline.read'),
+    seeMedia: has('media.read'),
+    stopAds: has('media.read') && has('media.kill'),
   };
 }
 

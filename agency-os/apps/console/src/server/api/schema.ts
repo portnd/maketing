@@ -6484,6 +6484,1903 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/media/guardrails': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A brand's guardrails and kill switch
+     * @description Unconfigured (no caps, no allowed campaigns) until someone saves them.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedCampaignIds: string[];
+              configured: boolean;
+              killSwitch: {
+                /** Format: date-time */
+                changedAt?: string;
+                /** Format: uuid */
+                changedBy?: string;
+                reason?: string;
+                /** @enum {string} */
+                state: 'active' | 'stopped';
+              };
+              maxChangeBp: number;
+              proposalValidityDays: number;
+              /** Format: date-time */
+              settingsUpdatedAt?: string;
+              /** Format: uuid */
+              settingsUpdatedBy?: string;
+              spendCaps: {
+                currency: string;
+                dailyCapMinor: number;
+                monthlyCapMinor: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    /**
+     * Set the guardrails: caps per currency, maximum change, validity, allowed campaigns
+     * @description Replaces the settings (the kill switch is unchanged). Audited as `media.guardrails_updated` with every value. Caps are minor units, daily ≥ 1 and monthly ≥ daily; the maximum change is in basis points of a campaign’s current daily budget (3,000 = 30%).
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            allowedCampaignIds: string[];
+            maxChangeBp: number;
+            proposalValidityDays: number;
+            spendCaps: {
+              currency: string;
+              dailyCapMinor: number;
+              monthlyCapMinor: number;
+            }[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedCampaignIds: string[];
+              configured: boolean;
+              killSwitch: {
+                /** Format: date-time */
+                changedAt?: string;
+                /** Format: uuid */
+                changedBy?: string;
+                reason?: string;
+                /** @enum {string} */
+                state: 'active' | 'stopped';
+              };
+              maxChangeBp: number;
+              proposalValidityDays: number;
+              /** Format: date-time */
+              settingsUpdatedAt?: string;
+              /** Format: uuid */
+              settingsUpdatedBy?: string;
+              spendCaps: {
+                currency: string;
+                dailyCapMinor: number;
+                monthlyCapMinor: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/media/kill-switch': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Stop or resume the kill switch
+     * @description A recorded instruction: v1 does not write to ad platforms, so a person must also pause the campaigns in Ads Manager. While stopped, no proposal can be drafted, submitted or approved. The reason is from a closed list (stop: overspend, performance_drop, tracking_broken, brand_safety, policy_or_compliance, billing_issue, client_request, other; resume: issue_resolved, client_request, other). 409 when the switch is already in that state. Audited and announced as `media.kill_switch_stopped` / `media.kill_switch_resumed`.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            reason:
+              | 'overspend'
+              | 'performance_drop'
+              | 'tracking_broken'
+              | 'brand_safety'
+              | 'policy_or_compliance'
+              | 'billing_issue'
+              | 'client_request'
+              | 'other'
+              | 'issue_resolved';
+            /** @enum {string} */
+            state: 'active' | 'stopped';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedCampaignIds: string[];
+              configured: boolean;
+              killSwitch: {
+                /** Format: date-time */
+                changedAt?: string;
+                /** Format: uuid */
+                changedBy?: string;
+                reason?: string;
+                /** @enum {string} */
+                state: 'active' | 'stopped';
+              };
+              maxChangeBp: number;
+              proposalValidityDays: number;
+              /** Format: date-time */
+              settingsUpdatedAt?: string;
+              /** Format: uuid */
+              settingsUpdatedBy?: string;
+              spendCaps: {
+                currency: string;
+                dailyCapMinor: number;
+                monthlyCapMinor: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/media/performance': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Campaign performance over the last 7 or 28 days, against the window before
+     * @description Meta Ads per campaign from the analytics warehouse, ending yesterday (Bangkok): spend, leads, purchases, CPL and ROAS with trends. Integer arithmetic, rounded half away from zero once. `complete` is false when the report hit its row cap.
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** @description Window in days: 7 or 28 */
+          window?: number;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date */
+              asOf: string;
+              budgetMonth: {
+                month: string;
+                remainingDays: number;
+              };
+              campaigns: {
+                automationAllowed: boolean;
+                averageDailySpendMinor: number;
+                campaignId: string;
+                campaignName: string;
+                currency: string;
+                current: {
+                  /** @description Spend ÷ leads in minor units; null without leads */
+                  cplMinor: number | null;
+                  leads: number;
+                  purchases: number;
+                  purchaseValueMinor: number;
+                  /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                  roasBp: number | null;
+                  spendMinor: number;
+                };
+                previous: {
+                  /** @description Spend ÷ leads in minor units; null without leads */
+                  cplMinor: number | null;
+                  leads: number;
+                  purchases: number;
+                  purchaseValueMinor: number;
+                  /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                  roasBp: number | null;
+                  spendMinor: number;
+                };
+                /** @description Change against the previous window in basis points; null without a base */
+                trend: {
+                  cplBp: number | null;
+                  leadsBp: number | null;
+                  purchasesBp: number | null;
+                  roasBp: number | null;
+                  spendBp: number | null;
+                };
+              }[];
+              complete: boolean;
+              currencies: {
+                currency: string;
+                current: {
+                  /** @description Spend ÷ leads in minor units; null without leads */
+                  cplMinor: number | null;
+                  leads: number;
+                  purchases: number;
+                  purchaseValueMinor: number;
+                  /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                  roasBp: number | null;
+                  spendMinor: number;
+                };
+                monthToDateSpendMinor: number;
+                previous: {
+                  /** @description Spend ÷ leads in minor units; null without leads */
+                  cplMinor: number | null;
+                  leads: number;
+                  purchases: number;
+                  purchaseValueMinor: number;
+                  /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                  roasBp: number | null;
+                  spendMinor: number;
+                };
+                /** @description Change against the previous window in basis points; null without a base */
+                trend: {
+                  cplBp: number | null;
+                  leadsBp: number | null;
+                  purchasesBp: number | null;
+                  roasBp: number | null;
+                  spendBp: number | null;
+                };
+              }[];
+              current: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+              };
+              guardrailsConfigured: boolean;
+              killSwitch: {
+                /** Format: date-time */
+                changedAt?: string;
+                /** Format: uuid */
+                changedBy?: string;
+                reason?: string;
+                /** @enum {string} */
+                state: 'active' | 'stopped';
+              };
+              previous: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+              };
+              windowDays: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Budget proposals of a brand, newest first
+     * @description A pending or approved proposal past its deadline is shown, and filtered, as expired.
+     */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+          limit?: number;
+          status?:
+            'draft' | 'pending_approval' | 'approved' | 'rejected' | 'applied_manually' | 'expired';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                allowedActions: (
+                  'edit' | 'delete' | 'submit' | 'approve' | 'reject' | 'mark_applied'
+                )[];
+                application?: {
+                  /** Format: date-time */
+                  at: string;
+                  /** Format: uuid */
+                  by: string;
+                  note: string;
+                };
+                /** Format: date */
+                asOf: string;
+                /** Format: uuid */
+                brandId: string;
+                changes: {
+                  campaignId: string;
+                  campaignName: string;
+                  changeBp: number;
+                  cited: {
+                    averageDailySpendMinor: number;
+                    campaignId: string;
+                    campaignName: string;
+                    currency: string;
+                    current: {
+                      /** @description Spend ÷ leads in minor units; null without leads */
+                      cplMinor: number | null;
+                      leads: number;
+                      purchases: number;
+                      purchaseValueMinor: number;
+                      /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                      roasBp: number | null;
+                      spendMinor: number;
+                    };
+                    previous: {
+                      /** @description Spend ÷ leads in minor units; null without leads */
+                      cplMinor: number | null;
+                      leads: number;
+                      purchases: number;
+                      purchaseValueMinor: number;
+                      /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                      roasBp: number | null;
+                      spendMinor: number;
+                    };
+                    /** @description Change against the previous window in basis points; null without a base */
+                    trend: {
+                      cplBp: number | null;
+                      leadsBp: number | null;
+                      purchasesBp: number | null;
+                      roasBp: number | null;
+                      spendBp: number | null;
+                    };
+                  } | null;
+                  currency: string;
+                  currentDailyBudgetMinor: number;
+                  deltaMinor: number;
+                  proposedDailyBudgetMinor: number;
+                }[];
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                decision?: {
+                  /** Format: date-time */
+                  at: string;
+                  /** Format: uuid */
+                  by: string;
+                  note?: string;
+                  /** @enum {string} */
+                  outcome: 'approved' | 'rejected';
+                };
+                /** Format: date-time */
+                expiredAt?: string;
+                /** Format: uuid */
+                id: string;
+                projections: {
+                  currency: string;
+                  dailyCapMinor: number | null;
+                  monthlyCapMinor: number | null;
+                  monthToDateSpendMinor: number;
+                  otherCampaignsDailyMinor: number;
+                  projectedDailyMinor: number;
+                  projectedMonthlyMinor: number;
+                  proposedDailyMinor: number;
+                  remainingDays: number;
+                }[];
+                rationale: string;
+                /** @enum {string} */
+                status:
+                  | 'draft'
+                  | 'pending_approval'
+                  | 'approved'
+                  | 'rejected'
+                  | 'applied_manually'
+                  | 'expired';
+                submission?: {
+                  /** Format: uuid */
+                  approvalId: string;
+                  /** Format: date-time */
+                  expiresAt: string;
+                  /** Format: date-time */
+                  submittedAt: string;
+                  submittedBy: {
+                    id: string;
+                    /** @enum {string} */
+                    type: 'user' | 'agent' | 'system';
+                  };
+                };
+                /** Format: date-time */
+                updatedAt: string;
+                windowDays: number;
+              }[];
+              killSwitch: {
+                /** Format: date-time */
+                changedAt?: string;
+                /** Format: uuid */
+                changedBy?: string;
+                reason?: string;
+                /** @enum {string} */
+                state: 'active' | 'stopped';
+              };
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Draft a budget proposal
+     * @description Stores the performance view it cites (the window ending yesterday) with it. Credited to the caller and audited as `media.proposal_drafted`. Each change names a campaign on the allow-list that appears in the performance view, its current daily budget as read in Ads Manager and the proposed one (minor units). Refused (409) while the kill switch is stopped, without guardrails, or when a change exceeds the maximum change or a currency its daily or monthly cap; `POST …/proposals/preview` lists every violation.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            changes: {
+              campaignId: string;
+              currentDailyBudgetMinor: number;
+              proposedDailyBudgetMinor: number;
+            }[];
+            rationale: string;
+            /** @default 7 */
+            windowDays?: 7 | 28;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                'edit' | 'delete' | 'submit' | 'approve' | 'reject' | 'mark_applied'
+              )[];
+              application?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note: string;
+              };
+              /** Format: date */
+              asOf: string;
+              /** Format: uuid */
+              brandId: string;
+              changes: {
+                campaignId: string;
+                campaignName: string;
+                changeBp: number;
+                cited: {
+                  averageDailySpendMinor: number;
+                  campaignId: string;
+                  campaignName: string;
+                  currency: string;
+                  current: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  previous: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  /** @description Change against the previous window in basis points; null without a base */
+                  trend: {
+                    cplBp: number | null;
+                    leadsBp: number | null;
+                    purchasesBp: number | null;
+                    roasBp: number | null;
+                    spendBp: number | null;
+                  };
+                } | null;
+                currency: string;
+                currentDailyBudgetMinor: number;
+                deltaMinor: number;
+                proposedDailyBudgetMinor: number;
+              }[];
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'rejected';
+              };
+              /** Format: date-time */
+              expiredAt?: string;
+              /** Format: uuid */
+              id: string;
+              projections: {
+                currency: string;
+                dailyCapMinor: number | null;
+                monthlyCapMinor: number | null;
+                monthToDateSpendMinor: number;
+                otherCampaignsDailyMinor: number;
+                projectedDailyMinor: number;
+                projectedMonthlyMinor: number;
+                proposedDailyMinor: number;
+                remainingDays: number;
+              }[];
+              rationale: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'applied_manually'
+                | 'expired';
+              submission?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** Format: date-time */
+              updatedAt: string;
+              windowDays: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/{proposalId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One budget proposal with the whole performance view it cites */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                'edit' | 'delete' | 'submit' | 'approve' | 'reject' | 'mark_applied'
+              )[];
+              application?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note: string;
+              };
+              /** Format: date */
+              asOf: string;
+              /** Format: uuid */
+              brandId: string;
+              changes: {
+                campaignId: string;
+                campaignName: string;
+                changeBp: number;
+                cited: {
+                  averageDailySpendMinor: number;
+                  campaignId: string;
+                  campaignName: string;
+                  currency: string;
+                  current: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  previous: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  /** @description Change against the previous window in basis points; null without a base */
+                  trend: {
+                    cplBp: number | null;
+                    leadsBp: number | null;
+                    purchasesBp: number | null;
+                    roasBp: number | null;
+                    spendBp: number | null;
+                  };
+                } | null;
+                currency: string;
+                currentDailyBudgetMinor: number;
+                deltaMinor: number;
+                proposedDailyBudgetMinor: number;
+              }[];
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'rejected';
+              };
+              /** Format: date-time */
+              expiredAt?: string;
+              /** Format: uuid */
+              id: string;
+              killSwitch: {
+                /** Format: date-time */
+                changedAt?: string;
+                /** Format: uuid */
+                changedBy?: string;
+                reason?: string;
+                /** @enum {string} */
+                state: 'active' | 'stopped';
+              };
+              projections: {
+                currency: string;
+                dailyCapMinor: number | null;
+                monthlyCapMinor: number | null;
+                monthToDateSpendMinor: number;
+                otherCampaignsDailyMinor: number;
+                projectedDailyMinor: number;
+                projectedMonthlyMinor: number;
+                proposedDailyMinor: number;
+                remainingDays: number;
+              }[];
+              rationale: string;
+              snapshot: {
+                /** Format: date */
+                asOf: string;
+                budgetMonth: {
+                  month: string;
+                  remainingDays: number;
+                };
+                campaigns: {
+                  averageDailySpendMinor: number;
+                  campaignId: string;
+                  campaignName: string;
+                  currency: string;
+                  current: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  previous: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  /** @description Change against the previous window in basis points; null without a base */
+                  trend: {
+                    cplBp: number | null;
+                    leadsBp: number | null;
+                    purchasesBp: number | null;
+                    roasBp: number | null;
+                    spendBp: number | null;
+                  };
+                }[];
+                complete: boolean;
+                currencies: {
+                  currency: string;
+                  current: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  monthToDateSpendMinor: number;
+                  previous: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  /** @description Change against the previous window in basis points; null without a base */
+                  trend: {
+                    cplBp: number | null;
+                    leadsBp: number | null;
+                    purchasesBp: number | null;
+                    roasBp: number | null;
+                    spendBp: number | null;
+                  };
+                }[];
+                current: {
+                  /** Format: date */
+                  from: string;
+                  /** Format: date */
+                  to: string;
+                };
+                previous: {
+                  /** Format: date */
+                  from: string;
+                  /** Format: date */
+                  to: string;
+                };
+                windowDays: number;
+              };
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'applied_manually'
+                | 'expired';
+              submission?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** Format: date-time */
+              updatedAt: string;
+              windowDays: number;
+            };
+          };
+        };
+      };
+    };
+    /**
+     * Rewrite a draft against a fresh performance view
+     * @description Drafts only (409 otherwise). Each change names a campaign on the allow-list that appears in the performance view, its current daily budget as read in Ads Manager and the proposed one (minor units). Refused (409) while the kill switch is stopped, without guardrails, or when a change exceeds the maximum change or a currency its daily or monthly cap; `POST …/proposals/preview` lists every violation.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            changes: {
+              campaignId: string;
+              currentDailyBudgetMinor: number;
+              proposedDailyBudgetMinor: number;
+            }[];
+            rationale: string;
+            /** @default 7 */
+            windowDays?: 7 | 28;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                'edit' | 'delete' | 'submit' | 'approve' | 'reject' | 'mark_applied'
+              )[];
+              application?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note: string;
+              };
+              /** Format: date */
+              asOf: string;
+              /** Format: uuid */
+              brandId: string;
+              changes: {
+                campaignId: string;
+                campaignName: string;
+                changeBp: number;
+                cited: {
+                  averageDailySpendMinor: number;
+                  campaignId: string;
+                  campaignName: string;
+                  currency: string;
+                  current: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  previous: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  /** @description Change against the previous window in basis points; null without a base */
+                  trend: {
+                    cplBp: number | null;
+                    leadsBp: number | null;
+                    purchasesBp: number | null;
+                    roasBp: number | null;
+                    spendBp: number | null;
+                  };
+                } | null;
+                currency: string;
+                currentDailyBudgetMinor: number;
+                deltaMinor: number;
+                proposedDailyBudgetMinor: number;
+              }[];
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'rejected';
+              };
+              /** Format: date-time */
+              expiredAt?: string;
+              /** Format: uuid */
+              id: string;
+              projections: {
+                currency: string;
+                dailyCapMinor: number | null;
+                monthlyCapMinor: number | null;
+                monthToDateSpendMinor: number;
+                otherCampaignsDailyMinor: number;
+                projectedDailyMinor: number;
+                projectedMonthlyMinor: number;
+                proposedDailyMinor: number;
+                remainingDays: number;
+              }[];
+              rationale: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'applied_manually'
+                | 'expired';
+              submission?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** Format: date-time */
+              updatedAt: string;
+              windowDays: number;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    /**
+     * Delete a draft
+     * @description Drafts only (409 otherwise): everything submitted stays as the record.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/{proposalId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve a pending proposal (pending_approval → approved)
+     * @description Re-checks the current guardrails and the kill switch (409 on a violation), decides the approval request in the same transaction and emits `media.proposal_approved`. A person then changes the budgets in Ads Manager and marks it applied.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                'edit' | 'delete' | 'submit' | 'approve' | 'reject' | 'mark_applied'
+              )[];
+              application?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note: string;
+              };
+              /** Format: date */
+              asOf: string;
+              /** Format: uuid */
+              brandId: string;
+              changes: {
+                campaignId: string;
+                campaignName: string;
+                changeBp: number;
+                cited: {
+                  averageDailySpendMinor: number;
+                  campaignId: string;
+                  campaignName: string;
+                  currency: string;
+                  current: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  previous: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  /** @description Change against the previous window in basis points; null without a base */
+                  trend: {
+                    cplBp: number | null;
+                    leadsBp: number | null;
+                    purchasesBp: number | null;
+                    roasBp: number | null;
+                    spendBp: number | null;
+                  };
+                } | null;
+                currency: string;
+                currentDailyBudgetMinor: number;
+                deltaMinor: number;
+                proposedDailyBudgetMinor: number;
+              }[];
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'rejected';
+              };
+              /** Format: date-time */
+              expiredAt?: string;
+              /** Format: uuid */
+              id: string;
+              projections: {
+                currency: string;
+                dailyCapMinor: number | null;
+                monthlyCapMinor: number | null;
+                monthToDateSpendMinor: number;
+                otherCampaignsDailyMinor: number;
+                projectedDailyMinor: number;
+                projectedMonthlyMinor: number;
+                proposedDailyMinor: number;
+                remainingDays: number;
+              }[];
+              rationale: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'applied_manually'
+                | 'expired';
+              submission?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** Format: date-time */
+              updatedAt: string;
+              windowDays: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/{proposalId}/mark-applied': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record that the budgets were changed in Ads Manager (approved → applied_manually)
+     * @description The note says what was changed. 409 unless approved and within its validity. Emits `media.proposal_applied`.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            note: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                'edit' | 'delete' | 'submit' | 'approve' | 'reject' | 'mark_applied'
+              )[];
+              application?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note: string;
+              };
+              /** Format: date */
+              asOf: string;
+              /** Format: uuid */
+              brandId: string;
+              changes: {
+                campaignId: string;
+                campaignName: string;
+                changeBp: number;
+                cited: {
+                  averageDailySpendMinor: number;
+                  campaignId: string;
+                  campaignName: string;
+                  currency: string;
+                  current: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  previous: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  /** @description Change against the previous window in basis points; null without a base */
+                  trend: {
+                    cplBp: number | null;
+                    leadsBp: number | null;
+                    purchasesBp: number | null;
+                    roasBp: number | null;
+                    spendBp: number | null;
+                  };
+                } | null;
+                currency: string;
+                currentDailyBudgetMinor: number;
+                deltaMinor: number;
+                proposedDailyBudgetMinor: number;
+              }[];
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'rejected';
+              };
+              /** Format: date-time */
+              expiredAt?: string;
+              /** Format: uuid */
+              id: string;
+              projections: {
+                currency: string;
+                dailyCapMinor: number | null;
+                monthlyCapMinor: number | null;
+                monthToDateSpendMinor: number;
+                otherCampaignsDailyMinor: number;
+                projectedDailyMinor: number;
+                projectedMonthlyMinor: number;
+                proposedDailyMinor: number;
+                remainingDays: number;
+              }[];
+              rationale: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'applied_manually'
+                | 'expired';
+              submission?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** Format: date-time */
+              updatedAt: string;
+              windowDays: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/{proposalId}/reject': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reject a pending proposal (pending_approval → rejected)
+     * @description Always possible, even while the kill switch is stopped. Emits `media.proposal_rejected`.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                'edit' | 'delete' | 'submit' | 'approve' | 'reject' | 'mark_applied'
+              )[];
+              application?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note: string;
+              };
+              /** Format: date */
+              asOf: string;
+              /** Format: uuid */
+              brandId: string;
+              changes: {
+                campaignId: string;
+                campaignName: string;
+                changeBp: number;
+                cited: {
+                  averageDailySpendMinor: number;
+                  campaignId: string;
+                  campaignName: string;
+                  currency: string;
+                  current: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  previous: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  /** @description Change against the previous window in basis points; null without a base */
+                  trend: {
+                    cplBp: number | null;
+                    leadsBp: number | null;
+                    purchasesBp: number | null;
+                    roasBp: number | null;
+                    spendBp: number | null;
+                  };
+                } | null;
+                currency: string;
+                currentDailyBudgetMinor: number;
+                deltaMinor: number;
+                proposedDailyBudgetMinor: number;
+              }[];
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'rejected';
+              };
+              /** Format: date-time */
+              expiredAt?: string;
+              /** Format: uuid */
+              id: string;
+              projections: {
+                currency: string;
+                dailyCapMinor: number | null;
+                monthlyCapMinor: number | null;
+                monthToDateSpendMinor: number;
+                otherCampaignsDailyMinor: number;
+                projectedDailyMinor: number;
+                projectedMonthlyMinor: number;
+                proposedDailyMinor: number;
+                remainingDays: number;
+              }[];
+              rationale: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'applied_manually'
+                | 'expired';
+              submission?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** Format: date-time */
+              updatedAt: string;
+              windowDays: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/{proposalId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Submit a draft for approval (draft → pending_approval)
+     * @description Re-checks the guardrails and the kill switch, opens a `media.budget_proposal` approval request that expires with the proposal (the guardrails’ validity in days) and emits `media.proposal_submitted`, in one transaction. 409 on a violation.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                'edit' | 'delete' | 'submit' | 'approve' | 'reject' | 'mark_applied'
+              )[];
+              application?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note: string;
+              };
+              /** Format: date */
+              asOf: string;
+              /** Format: uuid */
+              brandId: string;
+              changes: {
+                campaignId: string;
+                campaignName: string;
+                changeBp: number;
+                cited: {
+                  averageDailySpendMinor: number;
+                  campaignId: string;
+                  campaignName: string;
+                  currency: string;
+                  current: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  previous: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  /** @description Change against the previous window in basis points; null without a base */
+                  trend: {
+                    cplBp: number | null;
+                    leadsBp: number | null;
+                    purchasesBp: number | null;
+                    roasBp: number | null;
+                    spendBp: number | null;
+                  };
+                } | null;
+                currency: string;
+                currentDailyBudgetMinor: number;
+                deltaMinor: number;
+                proposedDailyBudgetMinor: number;
+              }[];
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                note?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'rejected';
+              };
+              /** Format: date-time */
+              expiredAt?: string;
+              /** Format: uuid */
+              id: string;
+              projections: {
+                currency: string;
+                dailyCapMinor: number | null;
+                monthlyCapMinor: number | null;
+                monthToDateSpendMinor: number;
+                otherCampaignsDailyMinor: number;
+                projectedDailyMinor: number;
+                projectedMonthlyMinor: number;
+                proposedDailyMinor: number;
+                remainingDays: number;
+              }[];
+              rationale: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'applied_manually'
+                | 'expired';
+              submission?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** Format: date-time */
+              updatedAt: string;
+              windowDays: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check a budget proposal against the guardrails without saving it
+     * @description Returns the changes with the numbers they cite, the projected daily and monthly spend per currency against its caps, and every violation. Each change names a campaign on the allow-list that appears in the performance view, its current daily budget as read in Ads Manager and the proposed one (minor units). Refused (409) while the kill switch is stopped, without guardrails, or when a change exceeds the maximum change or a currency its daily or monthly cap; `POST …/proposals/preview` lists every violation.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            changes: {
+              campaignId: string;
+              currentDailyBudgetMinor: number;
+              proposedDailyBudgetMinor: number;
+            }[];
+            rationale: string;
+            /** @default 7 */
+            windowDays?: 7 | 28;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowed: boolean;
+              /** Format: date */
+              asOf: string;
+              changes: {
+                campaignId: string;
+                campaignName: string;
+                changeBp: number;
+                cited: {
+                  averageDailySpendMinor: number;
+                  campaignId: string;
+                  campaignName: string;
+                  currency: string;
+                  current: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  previous: {
+                    /** @description Spend ÷ leads in minor units; null without leads */
+                    cplMinor: number | null;
+                    leads: number;
+                    purchases: number;
+                    purchaseValueMinor: number;
+                    /** @description Purchase value ÷ spend in basis points (10,000 = 1.00×) */
+                    roasBp: number | null;
+                    spendMinor: number;
+                  };
+                  /** @description Change against the previous window in basis points; null without a base */
+                  trend: {
+                    cplBp: number | null;
+                    leadsBp: number | null;
+                    purchasesBp: number | null;
+                    roasBp: number | null;
+                    spendBp: number | null;
+                  };
+                } | null;
+                currency: string;
+                currentDailyBudgetMinor: number;
+                deltaMinor: number;
+                proposedDailyBudgetMinor: number;
+              }[];
+              killSwitch: {
+                /** Format: date-time */
+                changedAt?: string;
+                /** Format: uuid */
+                changedBy?: string;
+                reason?: string;
+                /** @enum {string} */
+                state: 'active' | 'stopped';
+              };
+              projections: {
+                currency: string;
+                dailyCapMinor: number | null;
+                monthlyCapMinor: number | null;
+                monthToDateSpendMinor: number;
+                otherCampaignsDailyMinor: number;
+                projectedDailyMinor: number;
+                projectedMonthlyMinor: number;
+                proposedDailyMinor: number;
+                remainingDays: number;
+              }[];
+              violations: {
+                actual?: number;
+                campaignId?: string;
+                /** @enum {string} */
+                code:
+                  | 'kill_switch_stopped'
+                  | 'guardrails_not_configured'
+                  | 'performance_incomplete'
+                  | 'too_many_campaigns'
+                  | 'campaign_not_allowed'
+                  | 'campaign_not_in_view'
+                  | 'campaign_currency_ambiguous'
+                  | 'max_change_exceeded'
+                  | 'no_spend_cap'
+                  | 'daily_cap_exceeded'
+                  | 'monthly_cap_exceeded';
+                currency?: string;
+                limit?: number;
+              }[];
+              windowDays: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness': {
     parameters: {
       query?: never;

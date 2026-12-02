@@ -34,6 +34,7 @@ import type {
   ContentPort,
   FeedbackPort,
   IdentityDirectory,
+  MediaPort,
   OnboardingPort,
   PipelinePort,
   ReadinessProbe,
@@ -54,6 +55,7 @@ import {
 import { contentRoutes } from '../routes/content.js';
 import { feedbackRoutes } from '../routes/feedback.js';
 import { healthRoutes } from '../routes/health.js';
+import { mediaRoutes } from '../routes/media.js';
 import { meRoutes } from '../routes/me.js';
 import { onboardingRoutes } from '../routes/onboarding.js';
 import { openApiRoutes } from '../routes/openapi.js';
@@ -78,6 +80,7 @@ export interface ApiDependencies {
   readonly booking: BookingPort;
   readonly pipeline: PipelinePort;
   readonly content: ContentPort;
+  readonly media: MediaPort;
   readonly feedback: FeedbackPort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
@@ -287,6 +290,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   });
   await app.register(pipelineRoutes, { pipeline: deps.pipeline });
   await app.register(contentRoutes, { content: deps.content });
+  await app.register(mediaRoutes, { media: deps.media });
   await app.register(feedbackRoutes, { feedback: deps.feedback });
 
   return app;

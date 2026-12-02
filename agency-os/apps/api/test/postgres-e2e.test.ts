@@ -89,6 +89,16 @@ import {
   createKyselyFeedbackUnitOfWork,
   GAP_DOCUMENT_REVIEW_KIND,
 } from '@agency-os/feedback';
+import {
+  createKyselyMediaUnitOfWork,
+  createMediaService,
+  MEDIA_PROPOSAL_KIND,
+} from '@agency-os/media';
+import {
+  createMediaAdapter,
+  createMediaBrandSource,
+  createMediaPerformanceSource,
+} from '../src/adapters/media.js';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
 import { PERMISSIONS } from '../src/auth/permissions.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
@@ -218,6 +228,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             ...PIPELINE_APPROVAL_KINDS,
             CONTENT_REVIEW_KIND,
             GAP_DOCUMENT_REVIEW_KIND,
+            MEDIA_PROPOSAL_KIND,
           ],
         }),
       ),
@@ -312,6 +323,21 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             }),
           }),
           brands: createFeedbackBrandSource(brandBrain),
+          ids: uuidV7Generator,
+          clock: { now: () => NOW },
+        }),
+      ),
+      media: createMediaAdapter(
+        createMediaService({
+          uow: createKyselyMediaUnitOfWork({
+            db,
+            ids: uuidV7Generator,
+            clock: { now: () => NOW },
+          }),
+          brands: createMediaBrandSource(brandBrain),
+          performance: createMediaPerformanceSource(
+            createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) }),
+          ),
           ids: uuidV7Generator,
           clock: { now: () => NOW },
         }),
@@ -1512,6 +1538,189 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         'content.approved',
         'content.published',
       ]);
+    });
+
+    it('runs a budget proposal from guardrails to a manual application, and honours the kill switch', async () => {
+      const owner = await seed('agency_owner');
+      const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', ownerBase, { name: 'Media Brand' })).json<{
+        id: string;
+      }>().id;
+      const media = `${ownerBase}/${brandId}/media`;
+      const connection = await call(owner.subject, 'POST', `${ownerBase}/${brandId}/connections`, {
+        provider: 'meta_ads',
+        externalAccount: '555000111',
+        accessToken: `EAAGe2e${'m'.repeat(80)}`,
+      });
+      expect(connection.statusCode).toBe(201);
+      // NOW is 2026-12-01 in Bangkok, so the 7-day window ends 2026-11-30.
+      await withClient(adminUrl, (client) =>
+        client.query(
+          `INSERT INTO analytics.meta_ads_daily
+             (tenant_id, connection_id, date, campaign_id, campaign_name, impressions, clicks,
+              spend_minor, currency, leads, purchases, purchase_value_minor, sync_run_id)
+           VALUES ($1, $2, '2026-11-30', '11', 'Home sessions', 1000, 50, 70000, 'THB', 7, 1, 350000, $3),
+                  ($1, $2, '2026-11-20', '11', 'Home sessions', 1000, 50, 80000, 'THB', 4, 0, 0, $3),
+                  ($1, $2, '2026-11-29', '22', 'Workshops', 500, 10, 140000, 'THB', 10, 0, 0, $3)`,
+          [owner.tenantId, connection.json<{ id: string }>().id, uuidV7Generator.next()],
+        ),
+      );
+
+      const performance = await call(owner.subject, 'GET', `${media}/performance?window=7`);
+      expect(performance.statusCode).toBe(200);
+      expect(performance.json()).toMatchObject({
+        asOf: '2026-11-30',
+        guardrailsConfigured: false,
+        killSwitch: { state: 'active' },
+        campaigns: [
+          { campaignId: '22', current: { spendMinor: 140_000, cplMinor: 14_000 } },
+          {
+            campaignId: '11',
+            automationAllowed: false,
+            current: { spendMinor: 70_000, leads: 7, cplMinor: 10_000, roasBp: 50_000 },
+            trend: { cplBp: -5_000 },
+          },
+        ],
+      });
+
+      const proposal = {
+        windowDays: 7,
+        changes: [
+          { campaignId: '11', currentDailyBudgetMinor: 10_000, proposedDailyBudgetMinor: 12_000 },
+        ],
+        rationale: 'CPL ของ Home sessions ลดลงครึ่งหนึ่ง เพิ่มงบ 20%',
+      };
+      // Unconfigured: the preview says why, and drafting is refused.
+      const early = await call(owner.subject, 'POST', `${media}/proposals/preview`, proposal);
+      expect(early.json()).toMatchObject({
+        allowed: false,
+        violations: [
+          { code: 'guardrails_not_configured' },
+          { code: 'campaign_not_allowed', campaignId: '11' },
+          { code: 'no_spend_cap', currency: 'THB' },
+        ],
+      });
+      expect((await call(owner.subject, 'POST', `${media}/proposals`, proposal)).statusCode).toBe(
+        409,
+      );
+
+      const guardrails = await call(owner.subject, 'PUT', `${media}/guardrails`, {
+        maxChangeBp: 3_000,
+        proposalValidityDays: 7,
+        spendCaps: [{ currency: 'THB', dailyCapMinor: 50_000, monthlyCapMinor: 1_500_000 }],
+        allowedCampaignIds: ['11', '22'],
+      });
+      expect(guardrails.statusCode).toBe(200);
+      expect(guardrails.json()).toMatchObject({
+        configured: true,
+        settingsUpdatedBy: owner.userId,
+      });
+
+      const drafted = await call(owner.subject, 'POST', `${media}/proposals`, proposal);
+      expect(drafted.statusCode).toBe(201);
+      const draft = drafted.json<{ id: string }>();
+      expect(drafted.json()).toMatchObject({
+        status: 'draft',
+        asOf: '2026-11-30',
+        changes: [
+          {
+            campaignId: '11',
+            campaignName: 'Home sessions',
+            deltaMinor: 2_000,
+            changeBp: 2_000,
+            cited: { current: { cplMinor: 10_000 } },
+          },
+        ],
+        // 12,000 for 11 + 20,000 (22's 7-day average) a day, 31 days of December left.
+        projections: [
+          { currency: 'THB', projectedDailyMinor: 32_000, projectedMonthlyMinor: 992_000 },
+        ],
+        allowedActions: ['edit', 'delete', 'submit'],
+      });
+      const proposalUrl = `${media}/proposals/${draft.id}`;
+
+      const submitted = await call(owner.subject, 'POST', `${proposalUrl}/submit`);
+      expect(submitted.statusCode).toBe(200);
+      const approvalId = submitted.json<{ submission: { approvalId: string } }>().submission
+        .approvalId;
+      // The generic approvals route refuses a budget proposal: it is decided on its own page.
+      const generic = await call(
+        owner.subject,
+        'POST',
+        `/v1/tenants/${owner.tenantId}/approvals/${approvalId}/decision`,
+        { decision: 'approve' },
+      );
+      expect(generic.statusCode).toBe(409);
+
+      const approved = await call(owner.subject, 'POST', `${proposalUrl}/approve`, { note: 'ok' });
+      expect(approved.json()).toMatchObject({
+        status: 'approved',
+        allowedActions: ['mark_applied'],
+      });
+      const applied = await call(owner.subject, 'POST', `${proposalUrl}/mark-applied`, {
+        note: 'ปรับงบใน Ads Manager แล้ว',
+      });
+      expect(applied.json()).toMatchObject({ status: 'applied_manually' });
+      const details = await call(owner.subject, 'GET', proposalUrl);
+      expect(details.json()).toMatchObject({
+        snapshot: { asOf: '2026-11-30', campaigns: [{ campaignId: '22' }, { campaignId: '11' }] },
+        killSwitch: { state: 'active' },
+      });
+
+      // The kill switch: recorded with who and why; new proposals are refused while it is stopped.
+      const stopped = await call(owner.subject, 'PUT', `${media}/kill-switch`, {
+        state: 'stopped',
+        reason: 'overspend',
+      });
+      expect(stopped.json()).toMatchObject({
+        killSwitch: { state: 'stopped', reason: 'overspend', changedBy: owner.userId },
+      });
+      expect((await call(owner.subject, 'POST', `${media}/proposals`, proposal)).statusCode).toBe(
+        409,
+      );
+      const listed = await call(owner.subject, 'GET', `${media}/proposals`);
+      expect(listed.json()).toMatchObject({
+        items: [{ id: draft.id, status: 'applied_manually' }],
+        killSwitch: { state: 'stopped' },
+      });
+
+      const audit = await withClient(adminUrl, (client) =>
+        client.query<{ action: string }>(
+          `SELECT action FROM core.audit_events WHERE tenant_id = $1 AND action LIKE 'media.%' ORDER BY seq`,
+          [owner.tenantId],
+        ),
+      );
+      expect(audit.rows.map((row) => row.action)).toEqual([
+        'media.guardrails_updated',
+        'media.proposal_drafted',
+        'media.proposal_submitted',
+        'media.proposal_approved',
+        'media.proposal_applied',
+        'media.kill_switch_stopped',
+      ]);
+
+      // Another tenant's member reaches nothing; a viewer reads but cannot draft or stop.
+      const stranger = await seed('agency_owner');
+      expect((await call(stranger.subject, 'GET', proposalUrl)).statusCode).toBe(404);
+      const viewer = await seed('client_viewer');
+      await withClient(adminUrl, (client) =>
+        client.query(
+          'INSERT INTO core.memberships (id, tenant_id, user_id, role) VALUES ($1, $2, $3, $4)',
+          [uuidV7Generator.next(), owner.tenantId, viewer.userId, 'client_viewer'],
+        ),
+      );
+      expect((await call(viewer.subject, 'GET', `${media}/guardrails`)).statusCode).toBe(200);
+      expect(
+        (
+          await call(viewer.subject, 'PUT', `${media}/kill-switch`, {
+            state: 'active',
+            reason: 'issue_resolved',
+          })
+        ).statusCode,
+      ).toBe(403);
+      expect((await call(viewer.subject, 'POST', `${media}/proposals`, proposal)).statusCode).toBe(
+        403,
+      );
     });
   });
 

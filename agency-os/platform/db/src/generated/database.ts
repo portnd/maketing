@@ -647,6 +647,86 @@ export interface FeedbackQuestions {
   updated_at: Generated<Timestamp>;
 }
 
+export interface MediaBudgetProposalChanges {
+  campaign_id: string;
+  campaign_name: string;
+  change_bp: Int8;
+  created_at: Generated<Timestamp>;
+  currency: string;
+  current_daily_budget_minor: Int8;
+  delta_minor: Int8;
+  position: Int8;
+  proposal_id: string;
+  proposed_daily_budget_minor: Int8;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface MediaBudgetProposals {
+  applied_at: Timestamp | null;
+  applied_by: string | null;
+  /**
+   * Free text from the person who changed the budgets in Ads Manager; never copied into audit metadata.
+   */
+  applied_note: string | null;
+  approval_id: string | null;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision: string | null;
+  decision_note: string | null;
+  expired_at: Timestamp | null;
+  expires_at: Timestamp | null;
+  id: string;
+  /**
+   * The deterministic performance view as of drafting (campaign names, spend, leads, purchases, CPL, ROAS, trends); no personal data.
+   */
+  performance_snapshot: Json;
+  projections: Json;
+  /**
+   * Free text from a person or a chat; never copied into audit metadata or outbox events.
+   */
+  rationale: string;
+  status: string;
+  submitted_at: Timestamp | null;
+  submitted_by_id: string | null;
+  submitted_by_type: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  window_days: Int8;
+  window_from: Timestamp;
+  window_to: Timestamp;
+}
+
+export interface MediaGuardrails {
+  allowed_campaign_ids: Generated<string[]>;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  kill_switch_changed_at: Timestamp | null;
+  kill_switch_changed_by: string | null;
+  kill_switch_reason: string | null;
+  kill_switch_state: Generated<string>;
+  max_change_bp: Int8;
+  proposal_validity_days: Int8;
+  settings_updated_at: Timestamp | null;
+  settings_updated_by: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface MediaSpendCaps {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  currency: string;
+  daily_cap_minor: Int8;
+  monthly_cap_minor: Int8;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface OnboardingRequirementStatuses {
   brand_id: string;
   created_at: Generated<Timestamp>;
@@ -870,6 +950,10 @@ export interface DB {
   'feedback.gap_documents': FeedbackGapDocuments;
   'feedback.gap_topics': FeedbackGapTopics;
   'feedback.questions': FeedbackQuestions;
+  'media.budget_proposal_changes': MediaBudgetProposalChanges;
+  'media.budget_proposals': MediaBudgetProposals;
+  'media.guardrails': MediaGuardrails;
+  'media.spend_caps': MediaSpendCaps;
   'onboarding.requirement_statuses': OnboardingRequirementStatuses;
   'pipeline.accounts': PipelineAccounts;
   'pipeline.brand_settings': PipelineBrandSettings;

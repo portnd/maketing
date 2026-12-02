@@ -29,8 +29,13 @@ describe('roleGrants', () => {
   // booking.read, booking.write, booking.manage, booking.customer.read,
   // pipeline.read, pipeline.write, pipeline.approve,
   // content.read, content.write, content.approve,
-  // feedback.read, feedback.write, feedback.approve
+  // feedback.read, feedback.write, feedback.approve,
+  // media.read, media.write, media.approve, media.kill
   type Row = [
+    boolean,
+    boolean,
+    boolean,
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -56,19 +61,75 @@ describe('roleGrants', () => {
     boolean,
   ];
   const rows: Record<Role, Row> = {
-    agency_owner: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
-    strategist: [T, F, T, T, T, T, F, F, T, T, T, F, F, F, T, T, T, T, T, F, T, T, F],
-    creative: [T, F, T, T, T, T, T, F, T, F, F, F, F, F, T, F, F, T, T, T, T, T, T],
-    engineer: [T, T, T, F, T, F, F, F, T, F, T, F, F, F, F, F, F, T, F, F, T, F, F],
-    performance: [T, F, T, T, T, F, F, F, T, T, T, F, F, F, F, F, F, T, F, F, T, F, F],
-    ops: [T, F, T, T, T, F, F, F, T, F, T, T, T, T, T, T, F, T, F, F, T, T, F],
-    client_admin: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
-    client_approver: [T, F, T, T, T, F, T, F, T, F, T, F, F, F, T, F, T, T, F, T, T, F, T],
-    client_viewer: [T, F, T, F, T, F, F, F, T, F, T, F, F, F, T, F, F, T, F, F, T, F, F],
+    agency_owner: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
+    strategist: [T, F, T, T, T, T, F, F, T, T, T, F, F, F, T, T, T, T, T, F, T, T, F, T, T, F, F],
+    creative: [T, F, T, T, T, T, T, F, T, F, F, F, F, F, T, F, F, T, T, T, T, T, T, T, F, F, F],
+    engineer: [T, T, T, F, T, F, F, F, T, F, T, F, F, F, F, F, F, T, F, F, T, F, F, T, F, F, F],
+    performance: [T, F, T, T, T, F, F, F, T, T, T, F, F, F, F, F, F, T, F, F, T, F, F, T, T, T, T],
+    ops: [T, F, T, T, T, F, F, F, T, F, T, T, T, T, T, T, F, T, F, F, T, T, F, T, F, F, F],
+    client_admin: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
+    client_approver: [
+      T,
+      F,
+      T,
+      T,
+      T,
+      F,
+      T,
+      F,
+      T,
+      F,
+      T,
+      F,
+      F,
+      F,
+      T,
+      F,
+      T,
+      T,
+      F,
+      T,
+      T,
+      F,
+      T,
+      T,
+      F,
+      F,
+      F,
+    ],
+    client_viewer: [
+      T,
+      F,
+      T,
+      F,
+      T,
+      F,
+      F,
+      F,
+      T,
+      F,
+      T,
+      F,
+      F,
+      F,
+      T,
+      F,
+      F,
+      T,
+      F,
+      F,
+      T,
+      F,
+      F,
+      T,
+      F,
+      F,
+      F,
+    ],
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(23);
+    expect(PERMISSIONS).toHaveLength(27);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [
@@ -103,6 +164,7 @@ describe('grantedPermissions', () => {
       'pipeline.read',
       'content.read',
       'feedback.read',
+      'media.read',
     ]);
   });
 });
@@ -111,6 +173,31 @@ describe('grantedPermissions', () => {
  * The Client Portal (ADR 0039) adds no grant; it relies on these. A change here changes what a
  * client sees or may do in the portal, so it has to be a decision, not a side effect.
  */
+describe('media engine grants (ADR 0042)', () => {
+  const holders = (permission: Permission) => ROLES.filter((role) => roleGrants(role, permission));
+
+  it('lets every role read the performance view, guardrails and proposals', () => {
+    expect(holders('media.read')).toEqual([...ROLES]);
+  });
+
+  it('lets the media planners and the client admin draft proposals', () => {
+    expect(holders('media.write')).toEqual([
+      'agency_owner',
+      'strategist',
+      'performance',
+      'client_admin',
+    ]);
+  });
+
+  it('keeps approving money and setting guardrails to the narrowest set', () => {
+    expect(holders('media.approve')).toEqual(['agency_owner', 'performance', 'client_admin']);
+  });
+
+  it('lets those who run the ads, and the client, stop them', () => {
+    expect(holders('media.kill')).toEqual(['agency_owner', 'performance', 'client_admin']);
+  });
+});
+
 describe('client portal capabilities', () => {
   const clientRoles = ['client_admin', 'client_approver', 'client_viewer'] as const;
   const holders = (permission: Permission) =>
@@ -134,6 +221,13 @@ describe('client portal capabilities', () => {
     ['analytics.manage', ['client_admin']],
     // Customers' personal data is never shown in the portal; only the admin could open it.
     ['booking.customer.read', ['client_admin']],
+    // The kill switch state and the budget proposals, read-only (ADR 0042).
+    ['media.read', clientRoles],
+    // The client can always stop its own ads: its admin, on the portal home.
+    ['media.kill', ['client_admin']],
+    // Budgets are the client's money: only its admin drafts, approves or sets guardrails.
+    ['media.write', ['client_admin']],
+    ['media.approve', ['client_admin']],
   ] as const)('%s is held by %j', (permission, roles) => {
     expect(holders(permission)).toEqual(roles);
   });

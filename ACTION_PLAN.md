@@ -373,10 +373,10 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - [x] **Proposal & Quote Generator** จาก Brand Brain และ Offer (คนตรวจก่อนส่ง)
 - [x] CRM pipeline: lead → คุยแล้ว → ส่ง proposal → เจรจา → ปิด และพยากรณ์รายได้
 
-**BUILD — Media**
+**BUILD — Media** (Media Engine L1 แบบ **proposals only**, ADR 0042: ระบบเสนอ คนอนุมัติ แล้วคนปรับใน Ads Manager เอง ยังไม่มีคำสั่งใดเขียนเข้าแพลตฟอร์มโฆษณา)
 - [ ] Meta และ Google: แคมเปญ lead และแคมเปญพื้นที่ (local)
-- [ ] ข้อเสนอการปรับงบรายวันพร้อมเหตุผล (L1) และ anomaly alert
-- [ ] Guardrails: เพดานงบ, kill switch และ audit ทุกคำสั่ง
+- [x] ข้อเสนอการปรับงบรายวันพร้อมเหตุผล (L1) และ anomaly alert (ข้อเสนอที่อ้างตัวเลขจริงและเก็บ snapshot ไว้ ADR 0042; anomaly alert จาก Reporting Engine ADR 0034; proposals only)
+- [x] Guardrails: เพดานงบ, kill switch และ audit ทุกคำสั่ง (proposals only: kill switch เป็นคำสั่งที่บันทึกไว้และหยุดรับข้อเสนอ ต้องหยุดแคมเปญใน Ads Manager เองจนกว่าจะได้สิทธิ์เขียน D7)
 
 **BUSINESS**
 - [ ] ตัดสินใจ D7
@@ -557,6 +557,13 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - **เมื่อเจอ:** แจ้งเตือนทาง LINE พร้อมข้อเสนอว่าควรทำอะไร ทุกการแก้ผ่าน approval ยกเว้น kill switch ตามเพดานที่ลูกค้าอนุมัติไว้ล่วงหน้า
 - **การสั่งงานแพลตฟอร์ม:** อ่านจาก `analytics` เขียนผ่าน API ตามข้อ 8.10 ใช้ token ตามนโยบาย credential ข้อ 8.10 และครีเอทีฟทุกชิ้นมาจาก creative registry ที่ผ่าน claims checker และอนุมัติแล้ว
 - **KPI:** ต้นทุนต่อการจองหรือ lead เทียบ baseline และเวลาที่ใช้ดูแลบัญชีต่อสัปดาห์
+- **สถานะ L1 (ADR 0042, 2026-12-03) — proposals only:**
+  - **Guardrails ต่อแบรนด์:** เพดานรายวันและรายเดือนต่อสกุลเงิน (หน่วยย่อย), ปรับได้ไม่เกินกี่ % ต่อแคมเปญต่อข้อเสนอ (ค่าเริ่ม 30%), อายุข้อเสนอ, รายการแคมเปญที่อนุญาต; ยังไม่ตั้งค่าหรือสกุลเงินไม่มีเพดาน = ไม่รับข้อเสนอ
+  - **Kill switch:** หยุด/เปิดพร้อมเหตุผลจากรายการปิด ใคร เมื่อไร เข้า audit และ outbox; ระหว่างหยุด ร่าง ส่ง และอนุมัติข้อเสนอไม่ได้; **ยังไม่หยุดโฆษณาให้จริง ต้องหยุดใน Meta Ads Manager เอง** จนกว่าจะมีสิทธิ์เขียน (Console และ Client Portal บอกไว้ทุกจุด)
+  - **ผลลัพธ์ 7 และ 28 วัน:** spend, leads, purchases, CPL, ROAS และแนวโน้ม คำนวณด้วยจำนวนเต็ม ปัดครั้งเดียวแบบ half away from zero (property test)
+  - **ข้อเสนอ:** งบปัจจุบันที่คนกรอกจาก Ads Manager, งบที่เสนอ, ส่วนต่าง, เหตุผล และ snapshot ตัวเลขที่อ้าง; draft → pending_approval → approved/rejected → applied_manually หรือ expired; ปฏิเสธเมื่อเกินเพดาน เกิน % ที่อนุญาต อยู่นอกรายการ หรือ kill switch หยุดอยู่; อนุมัติผ่าน approvals (`media.budget_proposal`, ตัดสินใน module เท่านั้น)
+  - **สิทธิ์:** `media.read` ทุก role, `media.write` (agency_owner, strategist, performance, client_admin), `media.approve` และ `media.kill` (agency_owner, performance, client_admin)
+  - **ยังเหลือ:** สิทธิ์เขียน Meta (D7) และให้ kill switch หยุดแคมเปญจริง, Google Ads, อ่านงบปัจจุบันอัตโนมัติ, Sentinel (ต้องมีก่อนเปิดสิทธิ์เขียน), อนุมัติข้อเสนองบใน Client Portal
 
 ### 8.9 Engines ช่วงเดือนที่ 4–12
 - **CRM / Retention:** membership, การจองซ้ำ และ voucher (flow ข้อความบน LINE ย้ายไปข้อ 8.3 แล้ว) — KPI: อัตราจองซ้ำและ LTV
@@ -1198,6 +1205,11 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-03** — v1.33 Media Engine L1 แบบ proposals only (ข้อ 8.8, W10–W11, D7 ระดับ L1, ADR 0042):
+  - schema `media` (migration 0025): guardrails + kill switch ต่อแบรนด์, เพดานงบต่อสกุลเงิน, ข้อเสนอปรับงบพร้อม snapshot ตัวเลขที่อ้าง และรายการแคมเปญที่ปรับ; FORCE RLS และ constraint ทุก invariant
+  - ผลลัพธ์แคมเปญ 7/28 วันจาก Meta Ads ใน analytics ด้วยจำนวนเต็มและปัดครั้งเดียว; ข้อเสนอถูกปฏิเสธเมื่อผิด guardrail หรือ kill switch หยุดอยู่ (property test); อนุมัติผ่าน approvals (`media.budget_proposal`, module-decided) และ outbox ส่งแค่ id
+  - สิทธิ์ใหม่ `media.read`, `media.write`, `media.approve`, `media.kill`; API 14 route, Console แท็บ "โฆษณา", kill switch บนหน้าแรกของ Client Portal สำหรับผู้มี `media.kill`, MCP 4 เครื่องมือ + prompt `propose_budget_changes` (อนุมัติ บันทึกว่าปรับแล้ว ตั้ง guardrails และ kill switch ไม่อยู่ใน MCP)
+  - ระบบไม่เขียนเข้าแพลตฟอร์มโฆษณา: คนปรับงบและหยุดแคมเปญใน Ads Manager เอง; ยังเหลือสิทธิ์เขียน Meta (D7), Google Ads, อ่านงบอัตโนมัติ และ Sentinel
 - **2026-12-02** — v1.32 เพิ่มข้อ 8.5.3 วิจัยกลุ่มลูกค้าและคอนเทนต์ตามกลุ่ม (persona ที่มีหลักฐานและคนยืนยัน, วัด lead ต่อกลุ่ม, ห้ามแบ่งกลุ่มตามภาวะสุขภาพ; สร้างร่วมกับ Web 0 หลังเขียน ADR 0035)
 - **2026-12-02** — v1.31 Tenant isolation suite ครอบคลุม schema `analytics` และ `vault` แล้ว และปิดช่องโหว่ที่เทสต์เจอ:
   - เทสต์ใหม่: agency_app อ่าน/เพิ่ม/แก้/ลบแถวของ tenant อื่นไม่ได้ (รวม WITH CHECK) ทุกตาราง analytics + vault; ตารางสิทธิ์ของ `agency_agent_reader`, relay (scheduler + reminder scan) และ agency_app ถูกล็อกจาก catalog; มีแค่ agency_app ที่เข้าถึง `vault.credentials` ได้ (ADR 0028 §4); guard ใน catalog ว่าทุกตารางที่มี `tenant_id` ในทุก schema ต้อง ENABLE + FORCE RLS และทุก view ต้องเป็น `security_invoker`

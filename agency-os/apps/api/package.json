@@ -36,6 +36,7 @@
     "@agency-os/db": "workspace:*",
     "@agency-os/feedback": "workspace:*",
     "@agency-os/kernel": "workspace:*",
+    "@agency-os/media": "workspace:*",
     "@agency-os/observability": "workspace:*",
     "@agency-os/onboarding": "workspace:*",
     "@agency-os/pipeline": "workspace:*",

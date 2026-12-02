@@ -1,4 +1,5 @@
 import type { Anomaly, ApiClient, ContentItem, WeeklySummary } from '../api/client';
+import type { KillSwitch } from '../api/media-client';
 import type { Outreach, Proposal } from '../api/pipeline-client';
 import type { PortalAccess } from './access';
 import { goingAhead, nextDays, pipelineHeadline, type PipelineHeadline } from './view';
@@ -56,6 +57,8 @@ export interface Dashboard {
   readonly upcomingBookings?: number;
   readonly pending: PendingApprovals;
   readonly pipeline?: readonly PipelineHeadline[];
+  /** The brand's ads kill switch (ADR 0042), for a role that reads media. */
+  readonly killSwitch?: KillSwitch;
 }
 
 /** Everything the brand's home page shows, as far as the user may see it. */
@@ -66,7 +69,7 @@ export async function loadDashboard(
   access: PortalAccess,
   now: Date,
 ): Promise<Dashboard> {
-  const [summary, anomalies, bookings, pending, forecast] = await Promise.all([
+  const [summary, anomalies, bookings, pending, forecast, guardrails] = await Promise.all([
     access.seeReports ? api.weeklySummary(tenantId, brandId, undefined) : undefined,
     access.seeReports ? api.listAnomalies(tenantId, brandId, 'open') : undefined,
     access.seeBookings
@@ -74,6 +77,7 @@ export async function loadDashboard(
       : undefined,
     pendingApprovals(api, tenantId, brandId, access),
     access.seePipeline ? api.pipeline.forecast(tenantId, brandId) : undefined,
+    access.seeMedia ? api.media.getGuardrails(tenantId, brandId) : undefined,
   ]);
   return {
     ...(summary === undefined ? {} : { summary }),
@@ -81,5 +85,6 @@ export async function loadDashboard(
     ...(bookings === undefined ? {} : { upcomingBookings: goingAhead(bookings).length }),
     pending,
     ...(forecast === undefined ? {} : { pipeline: pipelineHeadline(forecast) }),
+    ...(guardrails === undefined ? {} : { killSwitch: guardrails.killSwitch }),
   };
 }

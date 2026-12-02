@@ -6,6 +6,7 @@ import type { FormState } from '../server/actions/form-state';
 import * as content from '../server/actions/content-handlers';
 import * as feedback from '../server/actions/feedback-handlers';
 import * as handlers from '../server/actions/handlers';
+import * as media from '../server/actions/media-handlers';
 import * as pipeline from '../server/actions/pipeline-handlers';
 import { requireApi } from '../server/request';
 
@@ -405,5 +406,49 @@ export async function reviewGapDocumentAction(
 ): Promise<FormState> {
   return finish(
     await feedback.reviewGapDocument(await requireApi('/'), tenantId, brandId, documentId, form),
+  );
+}
+
+// Media Engine L1 (ADR 0042): records only; nothing here changes anything in Ads Manager.
+
+export async function updateMediaGuardrailsAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await media.updateGuardrails(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function setMediaKillSwitchAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await media.setKillSwitch(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function decideBudgetProposalAction(
+  tenantId: string,
+  brandId: string,
+  proposalId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await media.decideBudgetProposal(await requireApi('/'), tenantId, brandId, proposalId, form),
+  );
+}
+
+export async function markBudgetProposalAppliedAction(
+  tenantId: string,
+  brandId: string,
+  proposalId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await media.markProposalApplied(await requireApi('/'), tenantId, brandId, proposalId, form),
   );
 }
