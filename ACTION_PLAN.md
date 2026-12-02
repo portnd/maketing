@@ -1186,6 +1186,9 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — v1.31 Tenant isolation suite ครอบคลุม schema `analytics` และ `vault` แล้ว และปิดช่องโหว่ที่เทสต์เจอ:
+  - เทสต์ใหม่: agency_app อ่าน/เพิ่ม/แก้/ลบแถวของ tenant อื่นไม่ได้ (รวม WITH CHECK) ทุกตาราง analytics + vault; ตารางสิทธิ์ของ `agency_agent_reader`, relay (scheduler + reminder scan) และ agency_app ถูกล็อกจาก catalog; มีแค่ agency_app ที่เข้าถึง `vault.credentials` ได้ (ADR 0028 §4); guard ใน catalog ว่าทุกตารางที่มี `tenant_id` ในทุก schema ต้อง ENABLE + FORCE RLS และทุก view ต้องเป็น `security_invoker`
+  - ช่องโหว่: SQL ที่ agent เขียนเรียก `set_config('app.tenant_id', …)` ใน SELECT เดียวแล้วอ่านข้อมูล tenant อื่นได้ แก้ด้วย migration 0024 (sealed agent scope ผูกกับ transaction id, `analytics.enter_agent_scope`) และ `runAgentQuery` เรียกก่อน READ ONLY; ADR 0028 §5 เพิ่ม amendment
 - **2026-12-02** — v1.30 Feedback Loop วงจรแรก (ข้อ 8.12, Sprint 7 ข้อ 7, ADR 0038):
   - schema `feedback` (migration 0023): คำถามที่ตอบไม่ได้ (ไม่ระบุตัวตนก่อนเก็บด้วย redaction ของ Brand Brain), เรื่องที่เอกสารขาด, เอกสารที่ร่างพร้อมคำถามอ้างอิง; FORCE RLS และ constraint ทุก invariant (อนุมัติแล้วต้องมีการตัดสินของคนและเอกสารใน Brand Brain)
   - จัดกลุ่มรายสัปดาห์แบบ deterministic (normalise ภาษาไทย ตัดคำลงท้าย/คำถาม + Jaccard ของคำและ trigram, property test); แชตหรือคนตั้งชื่อและรวมกลุ่ม

@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
 import { uuidV7Generator, type TenantId } from '@agency-os/kernel';
 import { createLoginRole, withClient } from '@agency-os/testing';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import type { BrandId, ConnectionRef } from '../src/domain/connection.js';
 import type { LocalDate } from '../src/domain/local-date.js';
@@ -633,8 +634,12 @@ describe('analytics store (PostgreSQL)', () => {
       await reader.destroy();
     });
 
+    /** The reader sealed to one tenant, as runAgentQuery starts (migration 0024). */
     const asReader = <T>(tenantId: TenantId, fn: Parameters<typeof withAccessScope<T>>[2]) =>
-      withAccessScope(reader, { tenantId }, fn);
+      reader.transaction().execute(async (trx) => {
+        await sql`SELECT analytics.enter_agent_scope(${tenantId})`.execute(trx);
+        return fn(trx);
+      });
 
     it("reads its own tenant's rows through the view, with CTR computed", async () => {
       const rows = await asReader(mine.tenantId, (trx) =>
@@ -789,6 +794,31 @@ describe('analytics store (PostgreSQL)', () => {
           ok: true,
           value: { rows: [{ page: 'https://mine.example/', clicks: 3 }], truncated: false },
         });
+      });
+
+      // Agent SQL may come from a planted search term. set_config is open to every role, so
+      // before migration 0024 this query read the other tenant's rows.
+      it('cannot be steered to another tenant with set_config', async () => {
+        const result = await runAgentQuery(
+          reader,
+          mine.tenantId,
+          `WITH moved AS MATERIALIZED (SELECT set_config('app.tenant_id', '${theirs.tenantId}', true) AS t)
+           SELECT DISTINCT f.page FROM moved
+             CROSS JOIN LATERAL (SELECT page FROM analytics_read.search_console_daily WHERE moved.t IS NOT NULL) f`,
+        );
+        expect(result).toEqual({
+          ok: true,
+          value: { rows: [{ page: 'https://mine.example/' }], truncated: false },
+        });
+      });
+
+      it('cannot re-enter its scope as another tenant', async () => {
+        const result = await runAgentQuery(
+          reader,
+          mine.tenantId,
+          `SELECT analytics.enter_agent_scope('${theirs.tenantId}') AS entered`,
+        );
+        expect(result).toMatchObject({ ok: false });
       });
 
       it('caps the rows and says so', async () => {
