@@ -1225,7 +1225,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
-- **2026-12-03** — v1.33 Growth Content Loop (ข้อ 8.5.1, ADR 0040; นโยบายตาม ADR 0041):
+- **2026-12-03** — v1.34 Growth Content Loop (ข้อ 8.5.1, ADR 0040; นโยบายตาม ADR 0041):
   - `modules/growth` + schema `growth` (migration 0025) และ brief ใน `content.items` + `content.item_reviews`; FORCE RLS ทุกตาราง, ไม่มี DELETE, ชุดทดสอบ tenant isolation ครอบคลุมตารางใหม่
   - Trend radar: สัญญาณพร้อมแหล่งอ้างอิง, คำค้น Search Console ที่กำลังขึ้นรายวัน (Temporal, idempotent), momentum และสถานะ ขึ้น → พีค → ขาลง → หมดกระแส พร้อมประวัติ
   - ลิงก์ UTM ต่อชิ้น (https, ไม่ redirect, `ct-<12 hex>`) และ lead อัตโนมัติจาก GA4 + Meta แยกจากตัวเลขที่คนกรอก
