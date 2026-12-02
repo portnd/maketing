@@ -25,6 +25,7 @@ const APPLICATION_SCHEMAS = [
   'core',
   'feedback',
   'growth',
+  'media',
   'onboarding',
   'pipeline',
   'vault',
@@ -287,6 +288,10 @@ describe('structural guarantees (every table)', () => {
       'growth.trend_observations',
       'growth.trend_signals',
       'growth.trend_state_changes',
+      'media.budget_proposal_changes',
+      'media.budget_proposals',
+      'media.guardrails',
+      'media.spend_caps',
       'onboarding.requirement_statuses',
       'pipeline.accounts',
       'pipeline.brand_settings',
@@ -410,7 +415,7 @@ describe('structural guarantees (every table)', () => {
         policy: 'connections_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
-      // The growth scans (migration 0025): tenant ids of live trends and approved lessons only.
+      // The growth scans (migration 0026): tenant ids of live trends and approved lessons only.
       {
         table: 'growth.lessons',
         policy: 'lessons_scheduler_read',
@@ -499,7 +504,7 @@ describe('structural guarantees (every table)', () => {
       'SELECT booking.bookings(id, starts_at, status, tenant_id)',
       // Outbox delivery (migration 0005): reads events, writes only delivery bookkeeping.
       'SELECT core.outbox_events',
-      // Growth scans (migration 0025): which tenants have live trends or approved lessons.
+      // Growth scans (migration 0026): which tenants have live trends or approved lessons.
       'SELECT growth.lessons(status, tenant_id)',
       'SELECT growth.trend_signals(state, tenant_id)',
       'UPDATE core.outbox_events(attempts, dead_lettered_at, last_error, locked_until, next_attempt_at, published_at)',
@@ -762,6 +767,27 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, $3, 'Lesson', 'hook', 'leads_per_item', 'higher', 'caption', '{}', '2026-11-01', '2026-11-30', '{}', 'rejected', 'system', 'seed')`,
           [uuidV7Generator.next(), tenant.tenantId, brandId],
         );
+        await client.query(
+          `INSERT INTO media.guardrails (tenant_id, brand_id, max_change_bp, proposal_validity_days, allowed_campaign_ids)
+           VALUES ($1, $2, 3000, 7, '{120000000001}')`,
+          [tenant.tenantId, brandId],
+        );
+        await client.query(
+          `INSERT INTO media.spend_caps (tenant_id, brand_id, currency, daily_cap_minor, monthly_cap_minor)
+           VALUES ($1, $2, 'THB', 500000, 15000000)`,
+          [tenant.tenantId, brandId],
+        );
+        const budgetProposalId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO media.budget_proposals (id, tenant_id, brand_id, status, window_days, window_from, window_to, performance_snapshot, projections, rationale, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, 'draft', 7, '2026-11-24', '2026-11-30', '{}', '[]', 'Shift budget', 'system', 'seed')`,
+          [budgetProposalId, tenant.tenantId, brandId],
+        );
+        await client.query(
+          `INSERT INTO media.budget_proposal_changes (tenant_id, proposal_id, position, campaign_id, campaign_name, currency, current_daily_budget_minor, proposed_daily_budget_minor, delta_minor, change_bp)
+           VALUES ($1, $2, 0, '120000000001', 'Leads', 'THB', 100000, 120000, 20000, 2000)`,
+          [tenant.tenantId, budgetProposalId],
+        );
       }
     });
   });
@@ -808,6 +834,10 @@ describe('behavioural guarantees', () => {
     'growth.trend_observations',
     'growth.trend_signals',
     'growth.trend_state_changes',
+    'media.budget_proposal_changes',
+    'media.budget_proposals',
+    'media.guardrails',
+    'media.spend_caps',
     'onboarding.requirement_statuses',
     'pipeline.accounts',
     'pipeline.brand_settings',
@@ -976,12 +1006,16 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM feedback.gap_documents'],
     ['UPDATE feedback.gap_document_sources SET question_id = question_id'],
     ['DELETE FROM content.item_reviews'],
-    // Signals are dismissed and lessons retired, never deleted; history is append-only (0025).
+    // Signals are dismissed and lessons retired, never deleted; history is append-only (0026).
     ['DELETE FROM growth.trend_signals'],
     ['DELETE FROM growth.trend_observations'],
     ['DELETE FROM growth.lessons'],
     ['DELETE FROM growth.settings'],
     ['UPDATE growth.trend_state_changes SET momentum = 1'],
+    // The kill switch and its history stay with the brand; a draft's changes are replaced as a
+    // set, never updated (migration 0024).
+    ['DELETE FROM media.guardrails'],
+    ["UPDATE media.budget_proposal_changes SET campaign_name = 'x'"],
   ])('denies the application role privileges it was never granted: %s', async (statement) => {
     const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
       await sql.raw(statement).execute(trx);

@@ -39,6 +39,10 @@ export const PERMISSIONS = [
   'feedback.approve',
   'growth.read',
   'growth.write',
+  'media.read',
+  'media.write',
+  'media.approve',
+  'media.kill',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -110,6 +114,24 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   creative) and the client side (client_admin, client_approver), whose business it describes.
  *   client_approver signs off without being able to write, as for the Brand Profile.
  *
+ * Media Engine L1 (ADR 0042, D7: recommend only; nothing writes to an ad platform). Budgets are the
+ * client's money, so who may move a proposal forward is narrower than who may read it:
+ * - media.read: everyone on the account sees the campaign performance view, the guardrails, the
+ *   kill switch state and the proposals: aggregated ad numbers, no personal data (as
+ *   analytics.read, which every role holds).
+ * - media.write: drafts, edits, deletes and submits budget proposals: the people who plan the
+ *   account's media (agency_owner, strategist, performance) and the client_admin. Not creative,
+ *   engineer or ops: their work needs no budget proposals.
+ * - media.approve: approves or rejects proposals, marks one applied after changing the budgets in
+ *   Ads Manager, and sets the guardrails (caps, maximum change, allowed campaigns: loosening them
+ *   is approving more spend). Money, so the narrowest set: agency_owner, performance (who runs
+ *   the ad accounts) and client_admin (whose money it is). Not strategist: drafting and approving
+ *   one's own plan would leave no second view; not client_approver: content sign-off is not budget
+ *   authority.
+ * - media.kill: stops or resumes the brand's kill switch. agency_owner, performance and
+ *   client_admin: the client must always be able to stop its own ads, and those who run them must
+ *   be able to stop them at once.
+ *
  * Client Portal (ADR 0039) adds no grant: every portal page and action maps to a permission the
  * client roles already hold for the reasons above, and the portal hides what a role lacks.
  * - Home and reports (weekly summary, open anomalies read-only, marketing-daily CSV):
@@ -120,6 +142,8 @@ export type Permission = (typeof PERMISSIONS)[number];
  * - Approvals: content.approve and pipeline.approve (client_admin, client_approver), through the
  *   modules' own decision routes. client_viewer sees what waits, read-only.
  * - Pipeline headline (open value, won this year): pipeline.read, all three client roles.
+ * - Kill switch card on the home page (ADR 0042): media.kill, client_admin only; every client role
+ *   sees the stopped state through media.read.
  * GET /v1/me returns each membership's permissions (from this table), so the portal decides what
  * to show from the same source the API enforces.
  *
@@ -159,6 +183,10 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.approve',
     'growth.read',
     'growth.write',
+    'media.read',
+    'media.write',
+    'media.approve',
+    'media.kill',
   ],
   strategist: [
     'tenant.read',
@@ -178,6 +206,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.write',
     'growth.read',
     'growth.write',
+    'media.read',
+    'media.write',
   ],
   creative: [
     'tenant.read',
@@ -196,6 +226,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.approve',
     'growth.read',
     'growth.write',
+    'media.read',
   ],
   // Engineers operate the platform; they do not approve or author client-facing material.
   engineer: [
@@ -208,6 +239,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'feedback.read',
     'growth.read',
+    'media.read',
   ],
   performance: [
     'tenant.read',
@@ -221,6 +253,10 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.read',
     'growth.read',
     'growth.write',
+    'media.read',
+    'media.write',
+    'media.approve',
+    'media.kill',
   ],
   // Ops runs the booking desk (the schedule, the catalogue, contacting customers) and keeps the
   // B2B pipeline's records; it does not approve outreach or proposals.
@@ -240,6 +276,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.read',
     'feedback.write',
     'growth.read',
+    'media.read',
   ],
   client_admin: [
     'tenant.read',
@@ -267,6 +304,10 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.approve',
     'growth.read',
     'growth.write',
+    'media.read',
+    'media.write',
+    'media.approve',
+    'media.kill',
   ],
   client_approver: [
     'tenant.read',
@@ -283,6 +324,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.read',
     'feedback.approve',
     'growth.read',
+    'media.read',
   ],
   client_viewer: [
     'tenant.read',
@@ -294,6 +336,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'feedback.read',
     'growth.read',
+    'media.read',
   ],
 };
 

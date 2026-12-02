@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch';
 import { createFeedbackClient, type FeedbackClient } from './feedback-client';
 import { createGrowthClient, type GrowthClient } from './growth-client';
+import { createMediaClient, type MediaClient } from './media-client';
 import { createPipelineClient, type PipelineClient } from './pipeline-client';
 import { ApiProblem } from './problem';
 import type { paths } from './schema';
@@ -295,6 +296,8 @@ export interface ApiClient {
   readonly feedback: FeedbackClient;
   /** The Growth Content Loop (ADR 0040): trends, the lead scorecard and the playbook. */
   readonly growth: GrowthClient;
+  /** Media Engine L1: guardrails, kill switch, performance and budget proposals (ADR 0042). */
+  readonly media: MediaClient;
   /** Content items of a brand, newest first; without a status, everything but archived. */
   readonly listContent: (
     tenantId: string,
@@ -525,6 +528,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     pipeline: createPipelineClient(client),
     feedback: createFeedbackClient(client),
     growth: createGrowthClient(client),
+    media: createMediaClient(client),
 
     async me(): Promise<Me> {
       return unwrap(await client.GET('/v1/me'));

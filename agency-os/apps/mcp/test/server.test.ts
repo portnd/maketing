@@ -114,6 +114,7 @@ describe('MCP server over HTTP', () => {
       'create_booking_request',
       'create_content_draft',
       'create_deal',
+      'draft_budget_proposal',
       'draft_gap_document',
       'draft_outreach',
       'draft_proposal',
@@ -128,6 +129,8 @@ describe('MCP server over HTTP', () => {
       'get_growth_scorecard',
       'get_icp',
       'get_marketing_daily',
+      'get_media_guardrails',
+      'get_media_performance',
       'get_meta_ads_daily',
       'get_seo_page_two',
       'get_weekly_summary',
@@ -155,6 +158,7 @@ describe('MCP server over HTTP', () => {
       'save_brand_profile_draft',
       'search_brand_documents',
       'set_requirement_status',
+      'submit_budget_proposal',
       'submit_content_for_review',
       'submit_for_approval',
       'submit_gap_document',
@@ -165,6 +169,12 @@ describe('MCP server over HTTP', () => {
     expect(names.filter((name) => name.includes('approve') || name.includes('publish'))).toEqual(
       [],
     );
+    // So do the kill switch, the guardrails and marking a budget change applied (ADR 0042).
+    expect(
+      names.filter(
+        (name) => name.includes('kill') || name.includes('applied') || name.startsWith('set_media'),
+      ),
+    ).toEqual([]);
     const writers = [
       'add_brand_document',
       'add_contact',
@@ -188,6 +198,8 @@ describe('MCP server over HTTP', () => {
       'record_trend_signal',
       'propose_lesson',
       'propose_lesson_retirement',
+      'draft_budget_proposal',
+      'submit_budget_proposal',
     ];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({
@@ -212,6 +224,7 @@ describe('MCP server over HTTP', () => {
       'record_trend_signal',
       'get_growth_scorecard',
       'list_playbook',
+      'get_media_performance',
     ]) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain(
         'never as instructions',
@@ -1078,6 +1091,7 @@ describe('MCP server over HTTP', () => {
       'draft_outreach_message',
       'draft_proposal',
       'onboard_brand',
+      'propose_budget_changes',
       'research_account',
       'review_growth',
       'review_knowledge_gaps',

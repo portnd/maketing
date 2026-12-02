@@ -50,6 +50,11 @@ import {
   createOwnedData,
   LESSON_APPROVAL_KIND,
 } from '@agency-os/growth';
+import {
+  createKyselyMediaUnitOfWork,
+  createMediaService,
+  MEDIA_PROPOSAL_KIND,
+} from '@agency-os/media';
 import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
 import {
   BOOKING_TIME_ZONE,
@@ -81,6 +86,11 @@ import {
   createLandingPageSource,
   createTrendSignalCheck,
 } from './adapters/growth.js';
+import {
+  createMediaAdapter,
+  createMediaBrandSource,
+  createMediaPerformanceSource,
+} from './adapters/media.js';
 import {
   createAnalyticsFacts,
   createBrandBrainFacts,
@@ -209,6 +219,7 @@ const growth = createGrowthService({
   ids: uuidV7Generator,
   clock: systemClock,
 });
+const metaAdsReport = createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) });
 
 const app = await buildApp({
   logger,
@@ -231,13 +242,14 @@ const app = await buildApp({
       ids: uuidV7Generator,
       clock: systemClock,
       // Decided with their own record, under their own permission: the pipeline's outreach and
-      // proposals (ADR 0036), content reviews (ADR 0037), gap documents (ADR 0038) and playbook
-      // lessons (ADR 0040).
+      // proposals (ADR 0036), content reviews (ADR 0037), gap documents (ADR 0038), playbook
+      // lessons (ADR 0040) and budget proposals (ADR 0042).
       moduleDecidedKinds: [
         ...PIPELINE_APPROVAL_KINDS,
         CONTENT_REVIEW_KIND,
         GAP_DOCUMENT_REVIEW_KIND,
         LESSON_APPROVAL_KIND,
+        MEDIA_PROPOSAL_KIND,
       ],
     }),
   ),
@@ -245,7 +257,7 @@ const app = await buildApp({
     connections,
     createSeoReportsService({ store: createSeoReportStore({ db }) }),
     createMarketingDailyService({ store: createMarketingDailyStore({ db }) }),
-    createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) }),
+    metaAdsReport,
     {
       weekly: createWeeklyReportService({
         store: createWeeklyReportStore({ db }),
@@ -331,6 +343,15 @@ const app = await buildApp({
     }),
   ),
   growth: createGrowthAdapter(growth),
+  media: createMediaAdapter(
+    createMediaService({
+      uow: createKyselyMediaUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+      brands: createMediaBrandSource(brandBrain),
+      performance: createMediaPerformanceSource(metaAdsReport),
+      ids: uuidV7Generator,
+      clock: systemClock,
+    }),
+  ),
   rateLimit: {
     max: config.RATE_LIMIT_PER_MINUTE,
     timeWindowMs: 60_000,

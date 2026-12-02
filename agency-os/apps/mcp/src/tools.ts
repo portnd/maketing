@@ -10,6 +10,7 @@ import type { AgencyApi } from './api.js';
 import { registerContentTools } from './content-tools.js';
 import { registerFeedbackTools } from './feedback-tools.js';
 import { registerGrowthTools } from './growth-tools.js';
+import { registerMediaTools } from './media-tools.js';
 import { registerPipelineTools } from './pipeline-tools.js';
 import { run } from './tool-results.js';
 
@@ -890,4 +891,5 @@ export function registerTools(server: McpServer, api: AgencyApi, token: string):
   registerContentTools(server, api, token);
   registerFeedbackTools(server, api, token);
   registerGrowthTools(server, api, token);
+  registerMediaTools(server, api, token);
 }

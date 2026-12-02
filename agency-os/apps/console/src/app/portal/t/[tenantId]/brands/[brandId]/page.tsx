@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { setPortalKillSwitchAction } from '../../../../../portal-actions';
 import { portalAccess, portalBrandPath } from '../../../../../../server/portal/access';
 import {
   loadDashboard,
@@ -11,6 +12,8 @@ import { load, membershipOf, requireApi } from '../../../../../../server/request
 import { AnomalyList } from '../../../../../../ui/anomaly-list';
 import { EmptyState } from '../../../../../../ui/components';
 import { formatDate, formatNumber } from '../../../../../../ui/format';
+import { KillSwitchForm } from '../../../../../../ui/forms/media-forms';
+import { KillSwitchStatus } from '../../../../../../ui/media-view';
 import {
   KeyNumbers,
   PipelineSummary,
@@ -23,7 +26,9 @@ export const metadata: Metadata = { title: 'ภาพรวม' };
 /**
  * The brand's home in the portal: last week's key numbers against the week before, what waits
  * for the client, upcoming bookings, open anomalies (read-only) and the pipeline headline, each
- * only when the user may see it.
+ * only when the user may see it. A holder of media.kill gets the ads kill switch at the top (ADR
+ * 0042): the client must always be able to stop its own ads; other readers see it only when the
+ * ads are stopped.
  */
 export default async function PortalHomePage({
   params,
@@ -39,8 +44,26 @@ export default async function PortalHomePage({
   );
   const waiting = pendingCount(dashboard.pending);
 
+  const killSwitch = dashboard.killSwitch;
+  const showKillSwitch =
+    killSwitch !== undefined && (access.stopAds || killSwitch.state === 'stopped');
+
   return (
     <div className="space-y-6">
+      {killSwitch === undefined || !showKillSwitch ? null : (
+        <SectionCard title="สวิตช์หยุดโฆษณา">
+          <div className="space-y-3">
+            <KillSwitchStatus killSwitch={killSwitch} />
+            {access.stopAds ? (
+              <KillSwitchForm
+                action={setPortalKillSwitchAction.bind(null, tenantId, brandId)}
+                killSwitch={killSwitch}
+              />
+            ) : null}
+          </div>
+        </SectionCard>
+      )}
+
       {dashboard.summary === undefined ? null : (
         <SectionCard
           title={`ตัวเลขสำคัญ ${formatDate(dashboard.summary.week.start)} – ${formatDate(dashboard.summary.week.end)}`}
