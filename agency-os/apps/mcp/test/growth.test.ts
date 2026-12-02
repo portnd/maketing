@@ -3,8 +3,16 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  AB_RULE,
+  FATIGUE_RULE,
+  LESSON_RULE,
+  MOMENTUM_RULE,
+  TREND_STATE_RULE,
+} from '@agency-os/growth/contract';
 import { ApiError, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
+import { RULE_TEXT } from '../src/growth-tools.js';
 import { buildMcpServer } from '../src/server.js';
 import {
   APPROVAL,
@@ -215,6 +223,32 @@ describe('growth over MCP', () => {
       expect(refused.isError).toBe(true);
     }
     expect(api.calls).toEqual([]);
+    await client.close();
+  });
+
+  it('quotes the server’s documented rules in the tool descriptions, from the contract constants', async () => {
+    expect(RULE_TEXT.momentum).toContain(
+      `${String(MOMENTUM_RULE.freshnessHalfLifeDays)}-day half-life`,
+    );
+    expect(RULE_TEXT.states).toContain(`below momentum ${String(TREND_STATE_RULE.fadedBelow)}`);
+    expect(RULE_TEXT.states).toContain(`${String(TREND_STATE_RULE.peakShare * 100)}% of its peak`);
+    expect(RULE_TEXT.fatigue).toContain(`${String(FATIGUE_RULE.baselineDays)} days before`);
+    expect(RULE_TEXT.abTest).toContain(`z ≥ ${String(AB_RULE.minZ)}`);
+    expect(RULE_TEXT.abTest).toContain(`${String(AB_RULE.minSessionsPerVariant)} sessions`);
+    expect(RULE_TEXT.lesson).toContain(`at least ${String(LESSON_RULE.minItemsInScope)} items`);
+    expect(RULE_TEXT.lesson).toContain(
+      `${String(LESSON_RULE.minRelativeDifference * 100)}% difference`,
+    );
+
+    const { client } = await connect(fakeApi());
+    const { tools } = await client.listTools();
+    const described = (name: string) => tools.find((tool) => tool.name === name)?.description ?? '';
+    expect(described('list_trends')).toContain(RULE_TEXT.momentum);
+    expect(described('list_trends')).toContain(RULE_TEXT.states);
+    expect(described('get_growth_scorecard')).toContain(RULE_TEXT.attribution);
+    expect(described('get_growth_scorecard')).toContain(RULE_TEXT.fatigue);
+    expect(described('get_growth_scorecard')).toContain(RULE_TEXT.abTest);
+    expect(described('propose_lesson')).toContain(RULE_TEXT.lesson);
     await client.close();
   });
 
