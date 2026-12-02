@@ -58,7 +58,9 @@ export default async function ApprovalsPage({
                         ? 'เปิดคอนเทนต์เพื่อตรวจและอนุมัติ'
                         : approval.kind === 'feedback.gap_document'
                           ? 'เปิดเอกสารที่ร่างเพื่อตรวจและอนุมัติ'
-                          : 'อ่านและตัดสินในหน้าไปป์ไลน์ B2B'}
+                          : approval.kind === 'media.budget_proposal'
+                            ? 'เปิดข้อเสนอปรับงบพร้อมตัวเลขที่อ้างอิง'
+                            : 'อ่านและตัดสินในหน้าไปป์ไลน์ B2B'}
                     </Link>
                   )}
                 </Card>
