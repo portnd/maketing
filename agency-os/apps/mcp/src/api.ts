@@ -8,6 +8,7 @@ import { z } from 'zod';
  */
 
 const uuid = z.uuid();
+const REQUIREMENT_KEY = /^[a-z][a-z_]{1,30}\.[a-z][a-z0-9_]{1,60}$/;
 const isoDate = z.iso.date();
 
 const meSchema = z.object({
@@ -123,6 +124,39 @@ const profileSummary = z.object({
 });
 const profilesSchema = z.object({ items: z.array(profileSummary) });
 const profileSchema = profileSummary.extend({ profile: brandProfileSchema });
+const addedDocumentSchema = z.object({
+  id: uuid,
+  kind: z.string(),
+  title: z.string(),
+  sourceUri: z.string().optional(),
+  status: z.string(),
+});
+const requirementSchema = z.object({
+  key: z.string(),
+  engine: z.string(),
+  label: z.string(),
+  howToObtain: z.string(),
+  level: z.string(),
+  source: z.string(),
+  status: z.string(),
+  owner: z.string(),
+  note: z.string().optional(),
+  evidenceUrl: z.string().optional(),
+  updatedAt: z.string().optional(),
+});
+const readinessSchema = z.object({
+  score: z.number(),
+  engines: z.array(
+    z.object({
+      engine: z.string(),
+      label: z.string(),
+      ready: z.boolean(),
+      score: z.number(),
+      openBlockers: z.array(z.string()),
+    }),
+  ),
+  requirements: z.array(requirementSchema),
+});
 const problemSchema = z
   .object({
     code: z.string(),
@@ -142,6 +176,25 @@ export type DocumentText = z.output<typeof documentTextSchema>;
 export type SearchHits = z.output<typeof searchSchema>['hits'];
 export type ProfileSummaries = z.output<typeof profilesSchema>['items'];
 export type ProfileVersion = z.output<typeof profileSchema>;
+export type AddedDocument = z.output<typeof addedDocumentSchema>;
+export type Readiness = z.output<typeof readinessSchema>;
+export type RequirementView = z.output<typeof requirementSchema>;
+
+/** A document to add to Brand Brain, as the API takes it. */
+export interface NewBrandDocument {
+  readonly kind: string;
+  readonly title: string;
+  readonly text: string;
+  readonly sourceUri?: string | undefined;
+}
+
+/** A manual requirement's new status, as the API takes it (PUT replaces what was recorded). */
+export interface RequirementStatusChange {
+  readonly status: string;
+  readonly owner?: string | undefined;
+  readonly note?: string | undefined;
+  readonly evidenceUrl?: string | undefined;
+}
 
 /** A failed API call, described without echoing the response body. */
 export class ApiError extends Error {
@@ -209,6 +262,28 @@ export interface AgencyApi {
     brandId: string,
     profile: BrandProfile,
   ): Promise<ProfileVersion>;
+  /** Adds a document; `created` is false when the same content was already stored. */
+  addBrandDocument(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    document: NewBrandDocument,
+  ): Promise<{ readonly document: AddedDocument; readonly created: boolean }>;
+  dataReadiness(token: string, tenantId: string, brandId: string): Promise<Readiness>;
+  setRequirementStatus(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    key: string,
+    change: RequirementStatusChange,
+  ): Promise<RequirementView>;
+}
+
+interface ApiRequest {
+  readonly method: 'GET' | 'POST' | 'PUT';
+  readonly path: string;
+  readonly query?: Record<string, string>;
+  readonly body?: unknown;
 }
 
 /** Brands per request; a workspace with more brands than this is not expected in phase 1. */
@@ -223,16 +298,11 @@ export function createAgencyApi(deps: {
 }): AgencyApi {
   const doFetch = deps.fetch ?? fetch;
 
-  async function call<S extends z.ZodType>(
+  async function send<S extends z.ZodType>(
     token: string,
-    request: {
-      readonly method: 'GET' | 'POST';
-      readonly path: string;
-      readonly query?: Record<string, string>;
-      readonly body?: unknown;
-    },
+    request: ApiRequest,
     schema: S,
-  ): Promise<z.output<S>> {
+  ): Promise<{ readonly status: number; readonly data: z.output<S> }> {
     const url = new URL(request.path, deps.baseUrl);
     for (const [key, value] of Object.entries(request.query ?? {})) {
       url.searchParams.set(key, value);
@@ -257,8 +327,14 @@ export function createAgencyApi(deps: {
     }
     const parsed = schema.safeParse(body);
     if (!parsed.success) throw new ApiError(response.status, 'UNEXPECTED_RESPONSE');
-    return parsed.data;
+    return { status: response.status, data: parsed.data };
   }
+
+  const call = async <S extends z.ZodType>(
+    token: string,
+    request: ApiRequest,
+    schema: S,
+  ): Promise<z.output<S>> => (await send(token, request, schema)).data;
 
   const get = <S extends z.ZodType>(
     token: string,
@@ -268,6 +344,9 @@ export function createAgencyApi(deps: {
   ) => call(token, { method: 'GET', path, query }, schema);
 
   const id = (value: string) => encodeURIComponent(uuid.parse(value));
+  /** `engine.name`, as the API checks it; never a path of the caller's choosing. */
+  const requirementKey = (value: string) =>
+    encodeURIComponent(z.string().regex(REQUIREMENT_KEY).parse(value));
   const brandPath = (tenantId: string, brandId: string) =>
     `/v1/tenants/${id(tenantId)}/brands/${id(brandId)}`;
 
@@ -365,6 +444,47 @@ export function createAgencyApi(deps: {
           body: { profile },
         },
         profileSchema,
+      );
+    },
+    async addBrandDocument(token, tenantId, brandId, document) {
+      const answer = await send(
+        token,
+        {
+          method: 'POST',
+          path: `${brandPath(tenantId, brandId)}/documents`,
+          body: {
+            kind: document.kind,
+            title: document.title,
+            text: document.text,
+            ...(document.sourceUri !== undefined && { sourceUri: document.sourceUri }),
+          },
+        },
+        addedDocumentSchema,
+      );
+      return { document: answer.data, created: answer.status === 201 };
+    },
+    async dataReadiness(token, tenantId, brandId) {
+      return get(
+        token,
+        `${brandPath(tenantId, brandId)}/onboarding/readiness`,
+        {},
+        readinessSchema,
+      );
+    },
+    async setRequirementStatus(token, tenantId, brandId, key, change) {
+      return call(
+        token,
+        {
+          method: 'PUT',
+          path: `${brandPath(tenantId, brandId)}/onboarding/requirements/${requirementKey(key)}`,
+          body: {
+            status: change.status,
+            ...(change.owner !== undefined && { owner: change.owner }),
+            ...(change.note !== undefined && { note: change.note }),
+            ...(change.evidenceUrl !== undefined && { evidenceUrl: change.evidenceUrl }),
+          },
+        },
+        requirementSchema,
       );
     },
   };

@@ -39,6 +39,45 @@ const VERSION = {
   createdAt: '2026-11-29T00:00:00.000Z',
 };
 
+const PRIVACY_NOTICE = {
+  key: 'compliance.privacy_notice',
+  engine: 'compliance',
+  label: 'ประกาศความเป็นส่วนตัว (privacy notice)',
+  howToObtain: 'เอเจนซี่ให้ template ลูกค้าตรวจแล้วเผยแพร่บนเว็บไซต์',
+  level: 'blocker',
+  source: 'manual',
+  status: 'missing',
+  owner: 'client',
+};
+
+/** A readiness report as the API returns it. */
+export const READINESS = {
+  score: 18,
+  engines: [
+    {
+      engine: 'compliance',
+      label: 'กฎหมายและคำกล่าวอ้าง',
+      ready: false,
+      score: 0,
+      openBlockers: ['compliance.privacy_notice'],
+    },
+  ],
+  requirements: [
+    PRIVACY_NOTICE,
+    {
+      key: 'reporting.ga4',
+      engine: 'reporting',
+      label: 'Google Analytics 4 (เชื่อมและดึงข้อมูลแล้ว)',
+      howToObtain: 'ลูกค้าเพิ่ม service account เป็น Viewer',
+      level: 'blocker',
+      source: 'auto',
+      status: 'verified',
+      owner: 'client',
+      note: 'เชื่อมแล้ว มีข้อมูลถึง 2026-11-28',
+    },
+  ],
+};
+
 /** A signing key and its JWKS, like a Keycloak realm's. */
 export async function testIssuer(): Promise<{
   keys: JWTVerifyGetKey;
@@ -183,6 +222,25 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         VERSION,
       ]),
     brandProfile: (...args) => record('brandProfile', args, { ...VERSION, profile: PROFILE }),
+    addBrandDocument: (...args) =>
+      record('addBrandDocument', args, {
+        document: {
+          id: DOCUMENT,
+          kind: 'website',
+          title: 'หน้าแรก',
+          sourceUri: 'https://example.com/',
+          status: 'pending',
+        },
+        created: true,
+      }),
+    dataReadiness: (...args) => record('dataReadiness', args, READINESS),
+    setRequirementStatus: (...args) =>
+      record('setRequirementStatus', args, {
+        ...PRIVACY_NOTICE,
+        status: 'provided',
+        evidenceUrl: 'https://example.com/privacy',
+        updatedAt: '2026-12-02T03:00:00.000Z',
+      }),
     saveProfileDraft: (...args) =>
       record('saveProfileDraft', args, {
         version: 3,

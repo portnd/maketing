@@ -872,7 +872,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 5. ✅ (2026-12-02) Quick win SEO: รายงาน keyword หน้า 2 จาก Search Console — แท็บ "โอกาส SEO" ใน Console (ช่วง 28/56/90 วัน, ประมาณคลิกที่อาจได้เพิ่มถ้าขึ้นอันดับ 5, ดาวน์โหลด CSV) และ API `GET …/reports/seo-page-two`
 6. ✅ (2026-12-02, ADR 0029) MCP connector ระยะที่ 1 (ข้อ 8.11): `apps/mcp` + OAuth (ผ่าน Keycloak) + เครื่องมืออ่านอย่างเดียว + เทสต์สิทธิ์ + eval (ADR แยก) เริ่มได้เมื่อข้อ 2, 4 และ spike ของ Keycloak ในข้อ 9 ผ่าน — `apps/mcp` ที่ `mcp.agency.how.co.th/mcp`: เครื่องมืออ่านอย่างเดียว 5 ตัวผ่าน API ด้วย token ของผู้ใช้, OAuth 2.1 + PKCE ผ่าน Keycloak (client สาธารณะ `agency-os-mcp`, ปิด DCR แบบไม่ระบุตัวตน) และ API ใหม่ `reports/marketing-daily` — ระยะที่ 2 (ADR 0030): chat เป็นตัวคิดหลัก, เครื่องมือ Brand Brain 6 ตัว (รวมบันทึกร่าง profile ที่คนอนุมัติใน Console), prompt `draft_brand_profile`, API ใหม่ `documents/{id}/text` (อ่านทีละช่วง + audit), worker ไม่ต้องใช้ `ANTHROPIC_API_KEY` และ LLM evals ย้ายไปรันตามสั่ง (`llm-evals.yml`) ไม่บล็อก merge/deploy
 7. Feedback Loop วงจรแรก (ข้อ 8.12): บันทึกคำถามที่ agent ตอบไม่ได้, จัดกลุ่มรายสัปดาห์ และร่างเอกสารที่ขาดให้คนอนุมัติ
-8. Onboarding ระยะที่ 1 (ข้อ 8.13): ทะเบียนข้อมูลที่ต้องใช้, Data Readiness checklist และนำเข้าเว็บไซต์ของแบรนด์เป็นเอกสาร Brand Brain ใช้ onboard ลูกค้า #1
+8. ✅ (2026-12-02, ADR 0031) Onboarding ระยะที่ 1 (ข้อ 8.13): ทะเบียนข้อมูลที่ต้องใช้, Data Readiness checklist และนำเข้าเว็บไซต์ของแบรนด์เป็นเอกสาร Brand Brain ใช้ onboard ลูกค้า #1 — `modules/onboarding`: ทะเบียน 22 รายการในโค้ด (9 รายการระบบตรวจเองจากเอกสาร Brand Brain, โปรไฟล์ที่อนุมัติ และการเชื่อมข้อมูล), readiness score 0–100 + ความพร้อมราย engine, แท็บ "ความพร้อมของข้อมูล" ใน Console, API `onboarding/readiness` และเครื่องมือ MCP `get_data_readiness`/`add_brand_document`/`set_requirement_status` พร้อม prompt `onboard_brand` ให้ chat นำเข้าหน้าเว็บของแบรนด์ (migration 0018); การ onboard ลูกค้า #1 จริงทำผ่าน prompt นี้หลัง deploy
 9. Platform ระยะที่ 1 (ADR 0026): Terraform root ของ DigitalOcean (VPC, Managed PostgreSQL + pgvector, caching, Spaces, App Platform), Cloudflare, ไฟล์ secret แบบ SOPS, backup รายวันข้าม region + restore drill และ spike ของ Keycloak (MCP OAuth, passkey, ขนาดเครื่อง) แล้วเชื่อม Keycloak กับ API
 10. ยกมา: offboarding (ลบแบรนด์ทั้งหมดตาม PDPA), กระทบยอดค่าใช้จ่ายรายเดือน, ลบข้อยกเว้น `cross-spawn` (ทำได้ตั้งแต่ 2026-12-02), เพิ่มเคสยากในชุดทดสอบจากข้อมูลจริงของลูกค้า #1
 
@@ -885,6 +885,10 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — v1.20 Onboarding ระยะที่ 1 (Sprint 7 ข้อ 8, ADR 0031):
+  - ทะเบียนข้อมูลที่ต้องใช้เป็นโค้ดใน `modules/onboarding` และตาราง `onboarding.requirement_statuses` เก็บเฉพาะสถานะที่คนบันทึก (migration 0018, FORCE RLS, audit ใน transaction เดียวกัน)
+  - คะแนน = floor(Σ น้ำหนัก × เครดิต / Σ น้ำหนัก): จำเป็น 5, สำคัญ 3, มีก็ดี 1; ตรวจแล้ว 100%, ได้รับแล้ว 80%; engine พร้อมเมื่อรายการจำเป็นครบ
+  - Console แท็บ "ความพร้อมของข้อมูล" และ MCP: `get_data_readiness`, `add_brand_document`, `set_requirement_status`, prompt `onboard_brand`
 - **2026-12-02** — v1.19 Founder ตัดสินให้ Claude chat (ผ่าน MCP connector) เป็นตัวคิดหลักของระบบ ระบบมีหน้าที่เตรียมข้อมูล (ADR 0030):
   - ระบบไม่ต้องใช้ `ANTHROPIC_API_KEY`: worker เปิดได้โดยไม่มี key แม้ใน production โค้ด agent ฝั่ง server ยังอยู่เป็นทางสำรองสำหรับงานอัตโนมัติ
   - LLM evals ออกจาก CI gate ไปเป็น workflow `llm-evals` ที่สั่งรันเอง ให้รันก่อนเปิด agent ฝั่ง server และหลังแก้ prompt, dataset หรือ runtime

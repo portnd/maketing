@@ -22,9 +22,15 @@ import {
 } from '@agency-os/agent-runtime';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
 import { createBrandBrainService, createKyselyBrandBrainUnitOfWork } from '@agency-os/brand-brain';
+import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
 import { createApprovalsAdapter } from './adapters/approvals.js';
 import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
+import {
+  createAnalyticsFacts,
+  createBrandBrainFacts,
+  createOnboardingAdapter,
+} from './adapters/onboarding.js';
 import { createPostgresAdapters } from './adapters/postgres.js';
 import { createValkeyClient } from './adapters/valkey.js';
 import { activePublicKey } from '@agency-os/vault';
@@ -84,6 +90,32 @@ const valkey =
     ? undefined
     : createValkeyClient({ url: config.VALKEY_URL.reveal().href });
 
+const connections = createConnectionsService({
+  store: createConnectionsStore({
+    db,
+    ids: uuidV7Generator,
+    now: () => systemClock.now(),
+    ...(vaultKey !== undefined && { vaultKey }),
+  }),
+  clock: systemClock,
+});
+
+const brandBrain = createBrandBrainService({
+  uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),
+  // Without a key (local dev only; production config requires it) search fails closed.
+  embedder: createEmbedder({
+    gateway:
+      config.VOYAGE_API_KEY === undefined
+        ? createUnconfiguredEmbeddingGateway()
+        : createVoyageGateway({ apiKey: config.VOYAGE_API_KEY.reveal() }),
+    spend: createLedgerSpendGuard(db, uuidV7Generator, systemClock),
+    clock: systemClock,
+    ids: uuidV7Generator,
+  }),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+
 const app = await buildApp({
   logger,
   version: config.SERVICE_VERSION,
@@ -107,34 +139,21 @@ const app = await buildApp({
     }),
   ),
   analytics: createAnalyticsAdapter(
-    createConnectionsService({
-      store: createConnectionsStore({
-        db,
-        ids: uuidV7Generator,
-        now: () => systemClock.now(),
-        ...(vaultKey !== undefined && { vaultKey }),
-      }),
-      clock: systemClock,
-    }),
+    connections,
     createSeoReportsService({ store: createSeoReportStore({ db }) }),
     createMarketingDailyService({ store: createMarketingDailyStore({ db }) }),
     createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) }),
   ),
-  brandBrain: createBrandBrainAdapter(
-    createBrandBrainService({
-      uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),
-      // Without a key (local dev only; production config requires it) search fails closed.
-      embedder: createEmbedder({
-        gateway:
-          config.VOYAGE_API_KEY === undefined
-            ? createUnconfiguredEmbeddingGateway()
-            : createVoyageGateway({ apiKey: config.VOYAGE_API_KEY.reveal() }),
-        spend: createLedgerSpendGuard(db, uuidV7Generator, systemClock),
-        clock: systemClock,
+  brandBrain: createBrandBrainAdapter(brandBrain),
+  onboarding: createOnboardingAdapter(
+    createOnboardingService({
+      store: createRequirementStatusStore({
+        db,
         ids: uuidV7Generator,
+        now: () => systemClock.now(),
       }),
-      ids: uuidV7Generator,
-      clock: systemClock,
+      brandFacts: createBrandBrainFacts(brandBrain),
+      connectionFacts: createAnalyticsFacts(connections),
     }),
   ),
   rateLimit: {

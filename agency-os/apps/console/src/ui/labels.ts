@@ -7,6 +7,7 @@ import type {
   Membership,
   ProfileExtraction,
   ProfileSummary,
+  ReadinessRequirement,
 } from '../server/api/client';
 
 /** Thai names for API enums. Unknown values (a newer API) show as-is rather than break a page. */
@@ -81,6 +82,35 @@ const CONNECTION_STATUS: Readonly<Record<DataConnection['status'], string>> = {
   revoked: 'ถูกถอนสิทธิ์',
 };
 
+const ENGINE: Readonly<Record<ReadinessRequirement['engine'], string>> = {
+  brand_brain: 'Brand Brain',
+  reporting: 'รายงานผล',
+  media: 'โฆษณา',
+  conversation: 'แชต LINE',
+  local_search: 'Google Business Profile',
+  booking: 'ระบบจอง',
+  compliance: 'กฎหมายและคำกล่าวอ้าง',
+};
+
+const LEVEL: Readonly<Record<ReadinessRequirement['level'], string>> = {
+  blocker: 'จำเป็น',
+  important: 'สำคัญ',
+  nice_to_have: 'มีก็ดี',
+};
+
+const REQUIREMENT_STATUS: Readonly<Record<ReadinessRequirement['status'], string>> = {
+  missing: 'ยังไม่มี',
+  requested: 'ขอแล้ว รอได้รับ',
+  provided: 'ได้รับแล้ว รอตรวจ',
+  verified: 'ตรวจแล้ว',
+  not_applicable: 'ไม่เกี่ยวกับแบรนด์นี้',
+};
+
+const OWNER: Readonly<Record<ReadinessRequirement['owner'], string>> = {
+  agency: 'เอเจนซี่',
+  client: 'ลูกค้า',
+};
+
 const ACTOR: Readonly<Record<'user' | 'agent' | 'system', string>> = {
   user: 'ผู้ใช้',
   agent: 'AI',
@@ -97,3 +127,7 @@ export const roleLabel = (value: string): string => lookup(ROLE, value);
 export const actorLabel = (value: string): string => lookup(ACTOR, value);
 export const providerLabel = (value: string): string => lookup(PROVIDER, value);
 export const connectionStatusLabel = (value: string): string => lookup(CONNECTION_STATUS, value);
+export const engineLabel = (value: string): string => lookup(ENGINE, value);
+export const levelLabel = (value: string): string => lookup(LEVEL, value);
+export const requirementStatusLabel = (value: string): string => lookup(REQUIREMENT_STATUS, value);
+export const ownerLabel = (value: string): string => lookup(OWNER, value);

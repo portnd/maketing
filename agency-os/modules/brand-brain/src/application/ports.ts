@@ -144,10 +144,18 @@ export interface BrandBrainStore {
   ): Promise<ProfileExtraction | undefined>;
   completeExtraction(extractionId: ProfileExtractionId, version: number, at: Date): Promise<void>;
   failExtraction(extractionId: ProfileExtractionId, reason: string, at: Date): Promise<void>;
+  /** How many of the brand's documents there are per kind and status (one grouped query). */
+  countDocuments(brandId: BrandId): Promise<DocumentCount[]>;
   /** Size of a brand's corpus, read before any text is loaded. */
   documentTotals(brandId: BrandId): Promise<{ readonly documents: number; readonly chars: number }>;
   /** Every document of the brand with its chunks in reading order, oldest document first. */
   listDocumentSources(brandId: BrandId): Promise<DocumentSource[]>;
+}
+
+export interface DocumentCount {
+  readonly kind: DocumentKind;
+  readonly status: DocumentStatus;
+  readonly count: number;
 }
 
 export interface DocumentSource {

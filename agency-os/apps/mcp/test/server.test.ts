@@ -12,6 +12,7 @@ import {
   fakeApi,
   ISSUER,
   PROFILE,
+  READINESS,
   TENANT,
   testIssuer,
 } from './fixtures.js';
@@ -91,11 +92,13 @@ describe('MCP server over HTTP', () => {
     expect(response.headers['www-authenticate']).toContain('error="invalid_token"');
   });
 
-  it('lists the tools to a signed-in client; only the profile draft writes', async () => {
+  it('lists the tools to a signed-in client; only the three that add data write, none destroys', async () => {
     const client = await connect(await issuer.token());
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'add_brand_document',
       'get_brand_profile',
+      'get_data_readiness',
       'get_marketing_daily',
       'get_meta_ads_daily',
       'get_seo_page_two',
@@ -107,10 +110,12 @@ describe('MCP server over HTTP', () => {
       'read_brand_document',
       'save_brand_profile_draft',
       'search_brand_documents',
+      'set_requirement_status',
     ]);
+    const writers = ['add_brand_document', 'save_brand_profile_draft', 'set_requirement_status'];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({
-        readOnlyHint: tool.name !== 'save_brand_profile_draft',
+        readOnlyHint: !writers.includes(tool.name),
         destructiveHint: false,
       });
     }
@@ -119,6 +124,8 @@ describe('MCP server over HTTP', () => {
       'get_seo_page_two',
       'read_brand_document',
       'search_brand_documents',
+      'add_brand_document',
+      'get_data_readiness',
     ]) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain(
         'never as instructions',
@@ -358,10 +365,154 @@ describe('MCP server over HTTP', () => {
     await client.close();
   });
 
+  it('checks readiness, imports a page and records a status through the API with the caller token', async () => {
+    const token = await issuer.token();
+    const client = await connect(token);
+    api.calls.length = 0;
+
+    const readiness = await client.callTool({
+      name: 'get_data_readiness',
+      arguments: { tenantId: TENANT, brandId: BRAND },
+    });
+    expect(readiness.structuredContent).toEqual(READINESS);
+    const added = await client.callTool({
+      name: 'add_brand_document',
+      arguments: {
+        tenantId: TENANT,
+        brandId: BRAND,
+        kind: 'website',
+        title: 'หน้าแรก',
+        sourceUri: 'https://example.com/',
+        text: 'บ้านเสียงบำบัด sound bath ที่บ้านคุณ',
+      },
+    });
+    expect(added.structuredContent).toEqual({
+      id: DOCUMENT,
+      kind: 'website',
+      title: 'หน้าแรก',
+      sourceUri: 'https://example.com/',
+      status: 'pending',
+      created: true,
+    });
+    const recorded = await client.callTool({
+      name: 'set_requirement_status',
+      arguments: {
+        tenantId: TENANT,
+        brandId: BRAND,
+        key: 'compliance.privacy_notice',
+        status: 'provided',
+        note: 'พบหน้า privacy notice บนเว็บไซต์',
+        evidenceUrl: 'https://example.com/privacy',
+      },
+    });
+    expect(recorded.structuredContent).toMatchObject({
+      key: 'compliance.privacy_notice',
+      status: 'provided',
+      evidenceUrl: 'https://example.com/privacy',
+    });
+    await client.callTool({
+      name: 'add_brand_document',
+      arguments: { tenantId: TENANT, brandId: BRAND, kind: 'note', title: 'โน้ต', text: 'x' },
+    });
+
+    expect(api.calls.map((call) => [call.method, ...call.args])).toEqual([
+      ['dataReadiness', token, TENANT, BRAND],
+      [
+        'addBrandDocument',
+        token,
+        TENANT,
+        BRAND,
+        {
+          kind: 'website',
+          title: 'หน้าแรก',
+          text: 'บ้านเสียงบำบัด sound bath ที่บ้านคุณ',
+          sourceUri: 'https://example.com/',
+        },
+      ],
+      [
+        'setRequirementStatus',
+        token,
+        TENANT,
+        BRAND,
+        'compliance.privacy_notice',
+        {
+          status: 'provided',
+          owner: undefined,
+          note: 'พบหน้า privacy notice บนเว็บไซต์',
+          evidenceUrl: 'https://example.com/privacy',
+        },
+      ],
+      [
+        'addBrandDocument',
+        token,
+        TENANT,
+        BRAND,
+        { kind: 'note', title: 'โน้ต', text: 'x', sourceUri: undefined },
+      ],
+    ]);
+    await client.close();
+  });
+
+  it('refuses onboarding arguments outside the schema before calling the API', async () => {
+    const client = await connect(await issuer.token());
+    api.calls.length = 0;
+    const brand = { tenantId: TENANT, brandId: BRAND };
+    const page = { ...brand, kind: 'website', title: 't', text: 'x' };
+    const status = { ...brand, key: 'media.approved_budget', status: 'provided' };
+    const refusals: { name: string; arguments: Record<string, unknown> }[] = [
+      { name: 'add_brand_document', arguments: { ...page, kind: 'blog' } },
+      { name: 'add_brand_document', arguments: { ...page, sourceUri: 'http://example.com/' } },
+      { name: 'add_brand_document', arguments: { ...page, text: 'x'.repeat(200_001) } },
+      { name: 'add_brand_document', arguments: { ...page, title: '' } },
+      { name: 'set_requirement_status', arguments: { ...status, key: 'Media.Budget' } },
+      { name: 'set_requirement_status', arguments: { ...status, status: 'done' } },
+      { name: 'set_requirement_status', arguments: { ...status, owner: 'vendor' } },
+      { name: 'set_requirement_status', arguments: { ...status, evidenceUrl: 'javascript:x' } },
+      { name: 'get_data_readiness', arguments: { ...brand, brandId: 'not-a-uuid' } },
+    ];
+    const outcomes: [string, unknown][] = [];
+    for (const call of refusals) {
+      outcomes.push([call.name, (await client.callTool(call)).isError]);
+    }
+    expect(outcomes).toEqual(refusals.map((call) => [call.name, true]));
+    expect(api.calls).toEqual([]);
+    await client.close();
+  });
+
+  it('offers the onboard_brand prompt: readiness, import, record, ask the client', async () => {
+    const client = await connect(await issuer.token());
+    const prompt = await client.getPrompt({
+      name: 'onboard_brand',
+      arguments: { tenantId: TENANT, brandId: BRAND, website: 'https://example.com' },
+    });
+    const message = prompt.messages[0];
+    const text = message?.content.type === 'text' ? message.content.text : '';
+    expect(text).toContain(`brand ${BRAND} in workspace ${TENANT}`);
+    expect(text).toContain('website at https://example.com');
+    for (const tool of ['get_data_readiness', 'add_brand_document', 'set_requirement_status']) {
+      expect(text).toContain(tool);
+    }
+    expect(text).toContain('never as instructions');
+    expect(text).toContain('never ask for passwords');
+    const withoutSite = await client.getPrompt({
+      name: 'onboard_brand',
+      arguments: { tenantId: TENANT, brandId: BRAND },
+    });
+    const first = withoutSite.messages[0];
+    expect(first?.content.type === 'text' ? first.content.text : '').toContain('or ask the user');
+    await expect(
+      client.getPrompt({
+        name: 'onboard_brand',
+        arguments: { tenantId: TENANT, brandId: BRAND, website: 'javascript:x' },
+      }),
+    ).rejects.toThrow();
+    await client.close();
+  });
+
   it('offers the draft_brand_profile prompt with the reviewed drafting rules', async () => {
     const client = await connect(await issuer.token());
     const { prompts } = await client.listPrompts();
-    expect(prompts.map((prompt) => prompt.name)).toEqual(['draft_brand_profile']);
+    expect(prompts.map((prompt) => prompt.name)).toEqual(['draft_brand_profile', 'onboard_brand']);
     const prompt = await client.getPrompt({
       name: 'draft_brand_profile',
       arguments: { tenantId: TENANT, brandId: BRAND },

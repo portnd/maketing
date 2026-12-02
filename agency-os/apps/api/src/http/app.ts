@@ -31,6 +31,7 @@ import type {
   AuditVerifier,
   BrandBrainPort,
   IdentityDirectory,
+  OnboardingPort,
   ReadinessProbe,
   TenantReader,
 } from '../ports.js';
@@ -43,6 +44,7 @@ import {
 } from '../routes/brand-brain.js';
 import { healthRoutes } from '../routes/health.js';
 import { meRoutes } from '../routes/me.js';
+import { onboardingRoutes } from '../routes/onboarding.js';
 import { openApiRoutes } from '../routes/openapi.js';
 import { tenantRoutes } from '../routes/tenants.js';
 import type { Principal } from './access.js';
@@ -60,6 +62,7 @@ export interface ApiDependencies {
   readonly approvals: ApprovalsPort;
   readonly brandBrain: BrandBrainPort;
   readonly analytics: AnalyticsPort;
+  readonly onboarding: OnboardingPort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
     readonly max: number;
@@ -259,6 +262,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
     limits: deps.rateLimit.brandBrain ?? DEFAULT_BRAND_BRAIN_LIMITS,
   });
   await app.register(analyticsRoutes, { analytics: deps.analytics });
+  await app.register(onboardingRoutes, { onboarding: deps.onboarding });
 
   return app;
 }

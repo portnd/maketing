@@ -21,6 +21,9 @@ import type {
   ProfileExtractionView,
   ProfileView,
   MembershipView,
+  OnboardingPort,
+  ReadinessDto,
+  ReadinessRequirementDto,
   TenantView,
   UserRecord,
 } from '../src/ports.js';
@@ -353,9 +356,85 @@ export function fakeAnalytics(): AnalyticsPort & {
   return Object.assign(port, methods);
 }
 
+export function requirementDto(
+  overrides: Partial<ReadinessRequirementDto> = {},
+): ReadinessRequirementDto {
+  return {
+    key: 'media.approved_budget',
+    engine: 'media',
+    label: 'งบโฆษณาที่ลูกค้าอนุมัติ',
+    howToObtain: 'ลูกค้ายืนยันงบรายเดือนเป็นลายลักษณ์อักษร',
+    level: 'blocker',
+    source: 'manual',
+    status: 'requested',
+    owner: 'client',
+    note: 'ถามทาง LINE แล้ว',
+    updatedAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function readinessDto(): ReadinessDto {
+  return {
+    score: 42,
+    engines: [
+      {
+        engine: 'media',
+        label: 'โฆษณา (Media)',
+        ready: false,
+        score: 0,
+        openBlockers: ['media.approved_budget'],
+      },
+    ],
+    requirements: [
+      requirementDto(),
+      {
+        key: 'reporting.ga4',
+        engine: 'reporting',
+        label: 'Google Analytics 4 (เชื่อมและดึงข้อมูลแล้ว)',
+        howToObtain: 'ลูกค้าเพิ่ม service account เป็น Viewer ใน GA4 แล้วเชื่อมในแท็บข้อมูลการตลาด',
+        level: 'blocker',
+        source: 'auto',
+        status: 'verified',
+        owner: 'client',
+        note: 'เชื่อมแล้ว มีข้อมูลถึง 2026-11-28',
+      },
+    ],
+  };
+}
+
+interface OnboardingCall {
+  method: keyof OnboardingPort;
+  args: unknown[];
+}
+
+/** A scripted onboarding port that records its calls; `next` fails the next call once. */
+export function fakeOnboarding(): OnboardingPort & {
+  calls: OnboardingCall[];
+  next: { ok: false; error: AppError } | undefined;
+} {
+  const port = {
+    calls: [] as OnboardingCall[],
+    next: undefined as { ok: false; error: AppError } | undefined,
+  };
+  const answer = <T>(method: keyof OnboardingPort, args: unknown[], value: T) => {
+    port.calls.push({ method, args });
+    const failure = port.next;
+    port.next = undefined;
+    return Promise.resolve(failure ?? ok(value));
+  };
+  const methods: OnboardingPort = {
+    getReadiness: (...args) => answer('getReadiness', args, readinessDto()),
+    setRequirementStatus: (...args) =>
+      answer('setRequirementStatus', args, requirementDto({ status: 'verified' })),
+  };
+  return Object.assign(port, methods);
+}
+
 export interface TestApi {
   app: ApiServer;
   analyticsPort: ReturnType<typeof fakeAnalytics>;
+  onboardingPort: ReturnType<typeof fakeOnboarding>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
   issuer: TestIssuer;
@@ -385,6 +464,7 @@ export async function createTestApi(
   const approvalsPort = fakeApprovals(world);
   const brandBrainPort = fakeBrandBrain();
   const analyticsPort = fakeAnalytics();
+  const onboardingPort = fakeOnboarding();
   const app = await buildApp({
     logger,
     version: '1.0.0-test',
@@ -413,6 +493,7 @@ export async function createTestApi(
     approvals: approvalsPort,
     brandBrain: brandBrainPort,
     analytics: analyticsPort,
+    onboarding: onboardingPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
       max: 1_000,
@@ -429,6 +510,7 @@ export async function createTestApi(
   return {
     app,
     analyticsPort,
+    onboardingPort,
     approvalsPort,
     brandBrainPort,
     issuer,

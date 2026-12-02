@@ -819,6 +819,61 @@ describe('brand brain (PostgreSQL + pgvector)', () => {
       });
       expect(unknown.ok ? undefined : unknown.error.code).toBe('NOT_FOUND');
     });
+
+    it('summarises documents per kind and status and the approved profile, for one brand only', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const otherBrand = await brandFor(tenant, 'Other');
+      const summarize = (id: BrandId) =>
+        service.summarizeBrand({ tenantId: tenant.tenantId, brandId: id });
+
+      expect(await summarize(brandId)).toEqual(ok({ documents: [], approvedProfileVersion: null }));
+
+      await embedded(tenant, brandId, doc({ text: 'Home session pricing' }));
+      await addDoc(tenant, brandId, doc({ text: 'Corporate workshop pricing' }));
+      await addDoc(tenant, brandId, doc({ kind: 'faq', title: 'FAQ', text: 'How long is it?' }));
+      const { document: failed } = await addDoc(
+        tenant,
+        brandId,
+        doc({ kind: 'website', title: 'Home', text: 'Welcome' }),
+      );
+      await service.failDocument({ tenantId: tenant.tenantId, documentId: failed.id, reason: 'x' });
+      await addDoc(tenant, otherBrand, doc({ kind: 'policy', title: 'Policy', text: 'Refunds' }));
+      const draft = await service.saveProfileDraft({
+        tenantId: tenant.tenantId,
+        brandId,
+        actor: user(tenant),
+        profile: validProfile,
+      });
+      if (!draft.ok) throw draft.error;
+      await service.approveProfile({
+        tenantId: tenant.tenantId,
+        brandId,
+        version: draft.value.version,
+        approvedBy: tenant.userId,
+      });
+
+      expect(await summarize(brandId)).toEqual(
+        ok({
+          documents: [
+            { kind: 'faq', status: 'pending', count: 1 },
+            { kind: 'service_doc', status: 'embedded', count: 1 },
+            { kind: 'service_doc', status: 'pending', count: 1 },
+            { kind: 'website', status: 'failed', count: 1 },
+          ],
+          approvedProfileVersion: 1,
+        }),
+      );
+      expect(await summarize(otherBrand)).toEqual(
+        ok({
+          documents: [{ kind: 'policy', status: 'pending', count: 1 }],
+          approvedProfileVersion: null,
+        }),
+      );
+      const foreign = await newTenant();
+      const hidden = await service.summarizeBrand({ tenantId: foreign.tenantId, brandId });
+      expect(hidden.ok ? undefined : hidden.error.code).toBe('NOT_FOUND');
+    });
   });
 
   describe('erasure (PDPA)', () => {

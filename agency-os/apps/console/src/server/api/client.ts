@@ -49,6 +49,21 @@ export type DataConnection = Json<
   'get',
   200
 >['items'][number];
+export type Readiness = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness',
+  'get',
+  200
+>;
+export type ReadinessEngine = Readiness['engines'][number];
+export type ReadinessRequirement = Readiness['requirements'][number];
+export type RequirementStatus = ReadinessRequirement['status'];
+export type RequirementOwner = ReadinessRequirement['owner'];
+export interface RequirementStatusChange {
+  readonly status: RequirementStatus;
+  readonly owner: RequirementOwner;
+  readonly note?: string;
+  readonly evidenceUrl?: string;
+}
 export type ErasureReason = NonNullable<
   paths['/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}']['delete']['parameters']['query']
 >['reason'];
@@ -149,6 +164,15 @@ export interface ApiClient {
     connectionId: string,
     status: 'active' | 'paused',
   ) => Promise<DataConnection>;
+  /** The brand's Data Readiness report (ADR 0031). */
+  readonly getReadiness: (tenantId: string, brandId: string) => Promise<Readiness>;
+  /** Records the status of a manual data requirement; replaces what was recorded. */
+  readonly setRequirementStatus: (
+    tenantId: string,
+    brandId: string,
+    key: string,
+    change: RequirementStatusChange,
+  ) => Promise<ReadinessRequirement>;
   /** Search terms on Google page two over the last `days` synced days (7–90). */
   readonly pageTwoKeywords: (
     tenantId: string,
@@ -352,6 +376,28 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           '/v1/tenants/{tenantId}/brands/{brandId}/connections/{connectionId}/status',
           { params: { path: { tenantId, brandId, connectionId } }, body: { status } },
         ),
+      );
+    },
+
+    async getReadiness(tenantId, brandId) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness', {
+          params: brandPath(tenantId, brandId),
+        }),
+      );
+    },
+
+    async setRequirementStatus(tenantId, brandId, key, change) {
+      return unwrap(
+        await client.PUT('/v1/tenants/{tenantId}/brands/{brandId}/onboarding/requirements/{key}', {
+          params: { path: { tenantId, brandId, key } },
+          body: {
+            status: change.status,
+            owner: change.owner,
+            ...(change.note === undefined ? {} : { note: change.note }),
+            ...(change.evidenceUrl === undefined ? {} : { evidenceUrl: change.evidenceUrl }),
+          },
+        }),
       );
     },
 

@@ -11,6 +11,7 @@ import {
   eraseDocument,
   requestProfileExtraction,
   searchBrand,
+  setRequirementStatus,
 } from './handlers';
 
 const T = '01938f3e-0000-7000-8000-000000000001';
@@ -31,6 +32,7 @@ function stubApi(overrides: Partial<Record<keyof ApiClient, unknown>> = {}): Api
     decideApproval: vi.fn(ok),
     addConnection: vi.fn(ok),
     setConnectionStatus: vi.fn(ok),
+    setRequirementStatus: vi.fn(ok),
     ...overrides,
   } as unknown as ApiClient;
 }
@@ -420,5 +422,115 @@ describe('setConnectionStatus', () => {
 
   it('rejects a tampered connection id', async () => {
     expect((await setConnectionStatus(stubApi(), T, B, 'x', 'paused')).state.status).toBe('error');
+  });
+});
+
+describe('setRequirementStatus', () => {
+  const KEY = 'media.approved_budget';
+
+  it('records the status with trimmed text and refreshes the readiness page', async () => {
+    const api = stubApi();
+    const outcome = await setRequirementStatus(
+      api,
+      T,
+      B,
+      KEY,
+      form({
+        status: 'verified',
+        owner: 'client',
+        note: '  อนุมัติทางอีเมล  ',
+        evidenceUrl: ' https://drive.example.com/budget ',
+      }),
+    );
+    expect(api.setRequirementStatus).toHaveBeenCalledWith(T, B, KEY, {
+      status: 'verified',
+      owner: 'client',
+      note: 'อนุมัติทางอีเมล',
+      evidenceUrl: 'https://drive.example.com/budget',
+    });
+    expect(outcome).toEqual({
+      state: { status: 'success', message: 'บันทึกสถานะแล้ว' },
+      revalidate: `/t/${T}/brands/${B}/readiness`,
+    });
+  });
+
+  it('leaves out empty text so the API clears it', async () => {
+    const api = stubApi();
+    await setRequirementStatus(
+      api,
+      T,
+      B,
+      KEY,
+      form({ status: 'requested', owner: 'agency', note: ' ', evidenceUrl: '' }),
+    );
+    expect(api.setRequirementStatus).toHaveBeenCalledWith(T, B, KEY, {
+      status: 'requested',
+      owner: 'agency',
+    });
+  });
+
+  it('asks for evidence before marking a requirement verified', async () => {
+    const api = stubApi();
+    const outcome = await setRequirementStatus(
+      api,
+      T,
+      B,
+      KEY,
+      form({ status: 'verified', owner: 'client', note: '', evidenceUrl: '' }),
+    );
+    expect(outcome.state).toMatchObject({
+      status: 'error',
+      fieldErrors: { evidenceUrl: 'สถานะ "ตรวจแล้ว" ต้องมีหมายเหตุหรือลิงก์หลักฐาน' },
+    });
+    expect(api.setRequirementStatus).not.toHaveBeenCalled();
+  });
+
+  it('reports every invalid field', async () => {
+    const outcome = await setRequirementStatus(
+      stubApi(),
+      T,
+      B,
+      KEY,
+      form({ status: 'done', owner: 'vendor', note: 'x'.repeat(1001), evidenceUrl: 'http://a.co' }),
+    );
+    expect(outcome.state).toMatchObject({
+      status: 'error',
+      fieldErrors: {
+        status: 'กรุณาเลือกสถานะ',
+        owner: 'กรุณาเลือกผู้รับผิดชอบ',
+        note: 'หมายเหตุยาวได้ไม่เกิน 1,000 ตัวอักษร',
+        evidenceUrl: 'ลิงก์หลักฐานต้องขึ้นต้นด้วย https://',
+      },
+    });
+  });
+
+  it('shows the API refusal in Thai', async () => {
+    const api = stubApi({ setRequirementStatus: vi.fn(forbidden) });
+    const outcome = await setRequirementStatus(
+      api,
+      T,
+      B,
+      KEY,
+      form({ status: 'requested', owner: 'client', note: '', evidenceUrl: '' }),
+    );
+    expect(outcome.state.status).toBe('error');
+  });
+
+  it.each([
+    ['tenant', 'x', B, KEY],
+    ['brand', T, 'x', KEY],
+    ['key', T, B, 'Media.Budget'],
+    ['key', T, B, undefined],
+  ])('rejects a tampered %s', async (_what, tenant, brand, key) => {
+    const api = stubApi();
+    const outcome = await setRequirementStatus(
+      api,
+      tenant,
+      brand,
+      key,
+      form({ status: 'requested', owner: 'client', note: '', evidenceUrl: '' }),
+    );
+    expect(outcome.state.status).toBe('error');
+    expect(api.setRequirementStatus).not.toHaveBeenCalled();
   });
 });

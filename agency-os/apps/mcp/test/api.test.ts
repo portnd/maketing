@@ -119,6 +119,87 @@ describe('Agency OS API client', () => {
     expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
   });
 
+  it('reads readiness, adds a document and records a requirement status with the caller token', async () => {
+    const readiness = {
+      score: 10,
+      engines: [{ engine: 'media', label: 'โฆษณา', ready: false, score: 0, openBlockers: [] }],
+      requirements: [],
+    };
+    const requirement = {
+      key: 'media.approved_budget',
+      engine: 'media',
+      label: 'งบ',
+      howToObtain: 'ถาม',
+      level: 'blocker',
+      source: 'manual',
+      status: 'requested',
+      owner: 'client',
+    };
+    const document = { id: DOCUMENT, kind: 'website', title: 'Home', status: 'pending' };
+    let documentStatus = 201;
+    const { requests, client } = api((url, init) => {
+      if (url.pathname.endsWith('/readiness')) return Response.json(readiness);
+      if (init?.method === 'PUT') return Response.json(requirement);
+      return Response.json(document, { status: documentStatus });
+    });
+    expect(await client.dataReadiness('t1', TENANT, BRAND)).toEqual(readiness);
+    expect(
+      await client.addBrandDocument('t1', TENANT, BRAND, {
+        kind: 'website',
+        title: 'Home',
+        text: 'Welcome',
+        sourceUri: 'https://example.com/',
+      }),
+    ).toEqual({ document, created: true });
+    documentStatus = 200;
+    expect(
+      await client.addBrandDocument('t1', TENANT, BRAND, { kind: 'note', title: 'N', text: 'x' }),
+    ).toEqual({ document, created: false });
+    expect(
+      await client.setRequirementStatus('t1', TENANT, BRAND, 'media.approved_budget', {
+        status: 'requested',
+        owner: 'client',
+        note: 'ถามแล้ว',
+        evidenceUrl: 'https://example.com/a',
+      }),
+    ).toEqual(requirement);
+    await client.setRequirementStatus('t1', TENANT, BRAND, 'booking.services', {
+      status: 'provided',
+    });
+
+    const brand = `/v1/tenants/${TENANT}/brands/${BRAND}`;
+    expect(requests.map((r) => [r.method, r.url.pathname])).toEqual([
+      ['GET', `${brand}/onboarding/readiness`],
+      ['POST', `${brand}/documents`],
+      ['POST', `${brand}/documents`],
+      ['PUT', `${brand}/onboarding/requirements/media.approved_budget`],
+      ['PUT', `${brand}/onboarding/requirements/booking.services`],
+    ]);
+    expect(requests[1]?.body).toEqual({
+      kind: 'website',
+      title: 'Home',
+      text: 'Welcome',
+      sourceUri: 'https://example.com/',
+    });
+    expect(requests[2]?.body).toEqual({ kind: 'note', title: 'N', text: 'x' });
+    expect(requests[3]?.body).toEqual({
+      status: 'requested',
+      owner: 'client',
+      note: 'ถามแล้ว',
+      evidenceUrl: 'https://example.com/a',
+    });
+    expect(requests[4]?.body).toEqual({ status: 'provided' });
+    expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
+  });
+
+  it('never builds a path from a requirement key outside the key format', async () => {
+    const { requests, client } = api(() => Response.json({}));
+    await expect(
+      client.setRequirementStatus('t', TENANT, BRAND, 'media/../admin', { status: 'provided' }),
+    ).rejects.toThrow();
+    expect(requests).toEqual([]);
+  });
+
   it('refuses a stored profile outside the schema and a bad version or document id', async () => {
     const { requests, client } = api(() =>
       Response.json({
