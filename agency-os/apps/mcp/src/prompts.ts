@@ -3,7 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
 /**
- * Prompts the AI client offers its user (ADR 0030 §4, ADR 0031, ADR 0033 §6). The drafting rules
+ * Prompts the AI client offers its user (ADR 0030 §4, ADR 0031, ADR 0034 §6). The drafting rules
  * come from the same source the server-side extractor uses, so a profile drafted in chat follows
  * the reviewed instructions; the weekly report has the chat write from the deterministic summary.
  */

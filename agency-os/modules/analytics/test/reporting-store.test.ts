@@ -1,4 +1,4 @@
-/** Reporting Engine stores against PostgreSQL 17 with the real migrations and RLS (ADR 0033). */
+/** Reporting Engine stores against PostgreSQL 17 with the real migrations and RLS (ADR 0034). */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createDatabase, type Database } from '@agency-os/db';
 import { uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';

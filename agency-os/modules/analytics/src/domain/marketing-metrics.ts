@@ -3,7 +3,7 @@ import { minorUnitDigits } from './ga4.js';
 import { addDays, daysBetween, maxDate, minDate, type LocalDate } from './local-date.js';
 
 /**
- * The brand-level daily metrics the Reporting Engine watches (ADR 0033): totals per brand and day
+ * The brand-level daily metrics the Reporting Engine watches (ADR 0034): totals per brand and day
  * across the brand's connections of one provider.
  */
 export const MARKETING_METRICS = [

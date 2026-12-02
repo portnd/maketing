@@ -1,4 +1,4 @@
--- Reporting Engine v1 (ADR 0033): anomalies found on a brand's settled daily metrics.
+-- Reporting Engine v1 (ADR 0034): anomalies found on a brand's settled daily metrics.
 --   anomalies  one row per brand, metric and day that broke from its same-weekday baseline;
 --              people acknowledge them in the Ops Console
 -- Rows are derived from the analytics facts (aggregates, no personal data). The daily scan

@@ -10,7 +10,7 @@ import {
 } from './marketing-metrics.js';
 
 /**
- * Anomaly detection on settled daily metrics (ADR 0033 §2), deterministic and explainable: a day
+ * Anomaly detection on settled daily metrics (ADR 0034 §2), deterministic and explainable: a day
  * is compared with the same weekday over the previous weeks (marketing traffic has a strong
  * weekly rhythm), using the median as the expected value and the median absolute deviation (MAD)
  * as the spread, both robust to the occasional odd day in the baseline itself.

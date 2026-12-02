@@ -18,7 +18,7 @@ function describeChange(anomaly: Anomaly): string {
 }
 
 /**
- * Days on which a metric broke from its usual weekday (ADR 0033 §2), newest first. Open ones get
+ * Days on which a metric broke from its usual weekday (ADR 0034 §2), newest first. Open ones get
  * an acknowledge button when `acknowledge` is given (the caller may manage analytics).
  */
 export function AnomalyList({

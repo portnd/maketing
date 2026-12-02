@@ -64,7 +64,7 @@ export const workerConfigSchema = z
      */
     VAULT_PRIVATE_KEYS: vaultPrivateKeysSchema.optional(),
     /**
-     * The hourly analytics sync and the daily anomaly scan schedules (ADR 0028, 0033); turn off
+     * The hourly analytics sync and the daily anomaly scan schedules (ADR 0028, 0034); turn off
      * where no syncs should run (e.g. tests).
      */
     ANALYTICS_SCHEDULE_ENABLED: booleanFlag.prefault('true'),

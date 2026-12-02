@@ -27,7 +27,7 @@ const FILTERS: readonly { readonly value: AnomalyFilter; readonly label: string 
 ];
 
 /**
- * The brand's weekly summary and anomalies (ADR 0033 §6): week navigation, an incomplete-week
+ * The brand's weekly summary and anomalies (ADR 0034 §6): week navigation, an incomplete-week
  * warning, freshness, the metric and mover tables, and the anomaly list with "รับทราบ". Every
  * figure is the API's own; the page formats and computes none.
  */

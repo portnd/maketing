@@ -1,4 +1,4 @@
-# 0033. Reporting Engine v1: deterministic weekly summary and anomaly detection, written up in agent chat
+# 0034. Reporting Engine v1: deterministic weekly summary and anomaly detection, written up in agent chat
 
 - **Status:** Accepted
 - **Date:** 2026-12-02

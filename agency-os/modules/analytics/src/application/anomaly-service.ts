@@ -29,7 +29,7 @@ export type AnomalyId = Id<'AnomalyId'>;
 export const ANOMALY_STATUSES = ['open', 'acknowledged'] as const;
 export type AnomalyStatus = (typeof ANOMALY_STATUSES)[number];
 
-/** The agency's day: the scan runs in the Bangkok morning (ADR 0033 §5). */
+/** The agency's day: the scan runs in the Bangkok morning (ADR 0034 §5). */
 export const REPORTING_TIME_ZONE = 'Asia/Bangkok';
 
 /** Anomalies per page in the API and the console. */

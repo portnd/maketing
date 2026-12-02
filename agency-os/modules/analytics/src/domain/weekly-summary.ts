@@ -9,7 +9,7 @@ import {
 import type { DateWindow } from './sync-plan.js';
 
 /**
- * The deterministic weekly summary behind the client's weekly report (ADR 0033 §3): each metric
+ * The deterministic weekly summary behind the client's weekly report (ADR 0034 §3): each metric
  * this week against last week and the 4-week average before it, the channels and campaigns that
  * moved most, and how fresh each source is. Weeks run Monday to Sunday, as Thai businesses plan.
  */

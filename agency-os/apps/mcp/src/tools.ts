@@ -11,7 +11,7 @@ import { ApiError, type AgencyApi } from './api.js';
 
 /**
  * Tools for AI clients, each one API call with the caller's token: the marketing reports (ADR
- * 0029 §3), the weekly summary and anomalies (ADR 0033 §6), Brand Brain (ADR 0030 §3), where the
+ * 0029 §3), the weekly summary and anomalies (ADR 0034 §6), Brand Brain (ADR 0030 §3), where the
  * chat reads a brand's documents and saves a profile draft that a person approves in the Ops
  * Console, onboarding (ADR 0031), where it checks data readiness, imports the brand's own pages
  * and records what it found, and bookings (ADR 0032 §8): slots, the schedule without customers'

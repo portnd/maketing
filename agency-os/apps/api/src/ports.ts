@@ -308,7 +308,7 @@ export interface WeekPairDto {
   readonly changePct?: number;
 }
 
-/** The deterministic weekly summary of one brand (ADR 0033 §3); arrays as Fastify serialises. */
+/** The deterministic weekly summary of one brand (ADR 0034 §3); arrays as Fastify serialises. */
 export interface WeeklySummaryDto {
   readonly week: { readonly start: string; readonly end: string };
   readonly previousWeek: { readonly start: string; readonly end: string };

@@ -29,7 +29,7 @@ export interface AnomalyScanOutcome {
 }
 
 /**
- * Started by the daily schedule (ADR 0033 §5): scans every tenant with active connections, one
+ * Started by the daily schedule (ADR 0034 §5): scans every tenant with active connections, one
  * activity per tenant. A tenant that keeps failing is counted and skipped, so it never holds up
  * the others; its days are judged again by the next run, since each run looks back a week.
  */

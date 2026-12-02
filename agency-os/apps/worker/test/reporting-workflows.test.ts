@@ -1,5 +1,5 @@
 /**
- * The daily anomaly scan on a real Temporal server and real PostgreSQL (ADR 0033 §5): the scan
+ * The daily anomaly scan on a real Temporal server and real PostgreSQL (ADR 0034 §5): the scan
  * workflow with the real activities, service and store, its idempotency (a second run records
  * nothing and emits no second event), a failing tenant that does not stop the rest, the schedule,
  * and determinism (history replay).

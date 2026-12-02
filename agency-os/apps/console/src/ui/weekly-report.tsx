@@ -11,7 +11,7 @@ import { formatAmount, formatChange, formatDate, formatDateTime } from './format
 import { connectionStatusLabel, metricLabel, providerLabel } from './labels';
 
 /**
- * The weekly summary (ADR 0033 §3) as tables. Every figure is the API's own number: the page adds
+ * The weekly summary (ADR 0034 §3) as tables. Every figure is the API's own number: the page adds
  * formatting, never arithmetic, so what the team reads is what the client report quotes.
  */
 

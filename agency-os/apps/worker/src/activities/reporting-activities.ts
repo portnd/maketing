@@ -34,7 +34,7 @@ function tenantOf(value: string): TenantId {
 }
 
 /**
- * The daily anomaly scan's activities (ADR 0033 §5): page through the tenants with active
+ * The daily anomaly scan's activities (ADR 0034 §5): page through the tenants with active
  * connections, then detect and record one tenant's anomalies per activity, inside its own scope.
  */
 export function createReportingActivities(deps: {

@@ -132,7 +132,7 @@ export function toAnomalyDto(view: AnomalyView): AnomalyDto {
 
 const actorOf = (scope: TenantAccessScope) => ({ type: 'user' as const, id: scope.userId });
 
-/** The Reporting Engine's services (ADR 0033). */
+/** The Reporting Engine's services (ADR 0034). */
 export interface ReportingServices {
   readonly weekly: WeeklyReportService;
   readonly anomalies: AnomalyService;

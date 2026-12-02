@@ -213,7 +213,7 @@ const bookingReminders = createReminderService({
   clock: systemClock,
 });
 
-// The daily anomaly scan (ADR 0033): lists tenants as the scheduler role, then reads and writes
+// The daily anomaly scan (ADR 0034): lists tenants as the scheduler role, then reads and writes
 // each tenant's data in its own scope.
 const anomalies = createAnomalyService({
   store: createAnomalyStore({ db, scheduler: relayDb, ids: uuidV7Generator }),
