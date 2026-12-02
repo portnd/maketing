@@ -1,6 +1,6 @@
 /**
  * Prepares the local stack for the end-to-end tests: migrations, the app's database role and the
- * test user's tenant. Idempotent. Needs `pnpm dev:up` (Postgres, Valkey, Keycloak) first.
+ * test users' tenant (the agency owner and the client's approver). Idempotent. Needs `pnpm dev:up` (Postgres, Valkey, Keycloak) first.
  */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -34,13 +34,25 @@ try {
      ON CONFLICT (slug) DO NOTHING`,
   );
   await client.query(
-    `INSERT INTO core.memberships (id, tenant_id, user_id, role)
-     SELECT gen_random_uuid(), t.id, u.id, 'agency_owner'
-       FROM core.tenants t, core.users u
-      WHERE t.slug = 'e2e' AND u.idp_subject = $1
-     ON CONFLICT DO NOTHING`,
-    [E2E.userSubject],
+    `INSERT INTO core.users (id, idp_subject, email, display_name)
+     VALUES (gen_random_uuid(), $1, 'e2e-client@agency-os.test', 'E2E Client')
+     ON CONFLICT (idp_subject) DO NOTHING`,
+    [E2E.clientSubject],
   );
+  const memberships = [
+    [E2E.userSubject, 'agency_owner'],
+    [E2E.clientSubject, 'client_approver'],
+  ] as const;
+  for (const [subject, role] of memberships) {
+    await client.query(
+      `INSERT INTO core.memberships (id, tenant_id, user_id, role)
+       SELECT gen_random_uuid(), t.id, u.id, $2
+         FROM core.tenants t, core.users u
+        WHERE t.slug = 'e2e' AND u.idp_subject = $1
+       ON CONFLICT DO NOTHING`,
+      [subject, role],
+    );
+  }
   await client.query('COMMIT');
 } catch (error) {
   await client.query('ROLLBACK');

@@ -91,6 +91,19 @@ export type Permission = (typeof PERMISSIONS)[number];
  * - content.approve: the sign-off before anything goes out, by the same people who approve the
  *   Brand Profile (brand.profile.approve): the Creative Director side (agency_owner, creative)
  *   and the client side (client_admin, client_approver).
+ *
+ * Client Portal (ADR 0039) adds no grant: every portal page and action maps to a permission the
+ * client roles already hold for the reasons above, and the portal hides what a role lacks.
+ * - Home and reports (weekly summary, open anomalies read-only, marketing-daily CSV):
+ *   analytics.read, all three client roles. Acknowledging an anomaly (analytics.manage) stays in
+ *   the agency's console.
+ * - Bookings: booking.read for all three, without personal data; confirm and cancel need
+ *   booking.write (client_admin only).
+ * - Approvals: content.approve and pipeline.approve (client_admin, client_approver), through the
+ *   modules' own decision routes. client_viewer sees what waits, read-only.
+ * - Pipeline headline (open value, won this year): pipeline.read, all three client roles.
+ * GET /v1/me returns each membership's permissions (from this table), so the portal decides what
+ * to show from the same source the API enforces.
  */
 const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
   agency_owner: [
@@ -231,4 +244,9 @@ export function isRole(value: string): value is Role {
 
 export function roleGrants(role: Role, permission: Permission): boolean {
   return GRANTS[role].includes(permission);
+}
+
+/** Every permission the role holds, in catalogue order (`PERMISSIONS`). */
+export function grantedPermissions(role: Role): Permission[] {
+  return PERMISSIONS.filter((permission) => roleGrants(role, permission));
 }

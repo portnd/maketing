@@ -1,13 +1,14 @@
-import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Download, type Page } from '@playwright/test';
 import { E2E } from './env';
 
 /** Signs in on the development Keycloak's own login page, as a person would. */
-async function signIn(page: Page, path = '/'): Promise<void> {
+async function signIn(page: Page, path = '/', username = E2E.username): Promise<void> {
   await page.goto(path);
   await expect(page).toHaveURL(
     /localhost:58180\/realms\/agency-os\/protocol\/openid-connect\/auth/,
   );
-  await page.locator('#username').fill(E2E.username);
+  await page.locator('#username').fill(username);
   await page.locator('#password').fill(E2E.password);
   await page.locator('#kc-login').click();
 }
@@ -174,4 +175,85 @@ test('signs out only on POST', async ({ request }) => {
 test('shows the not-found page for a tenant the user does not belong to', async ({ page }) => {
   await signIn(page, '/t/01938f3e-0000-7000-8000-00000000dead');
   await expect(page.getByRole('heading', { name: 'ไม่พบหน้านี้' })).toBeVisible();
+});
+
+/** The downloaded file's name and its text, byte-order mark included. */
+async function downloaded(page: Page, start: () => Promise<void>): Promise<[string, string]> {
+  const waiting: Promise<Download> = page.waitForEvent('download');
+  await start();
+  const download = await waiting;
+  return [download.suggestedFilename(), await readFile(await download.path(), 'utf8')];
+}
+
+test('a client approver lands in the portal, reads the brand and downloads its reports', async ({
+  page,
+}) => {
+  const violations: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) violations.push(message.text());
+  });
+
+  // The agency sets up the brand, and can preview the portal with its own permissions.
+  await signIn(page);
+  await expect(page).toHaveURL(/\/t\/[0-9a-f-]{36}$/);
+  const tenantPath = new URL(page.url()).pathname;
+  // The tenant's portal home, or its only brand there.
+  const inPortal = (url: URL) =>
+    url.pathname === `/portal${tenantPath}` ||
+    url.pathname.startsWith(`/portal${tenantPath}/brands/`);
+  const brandName = `แบรนด์ลูกค้า ${String(Date.now())}`;
+  await page.getByLabel('ชื่อแบรนด์').fill(brandName);
+  await page.getByRole('button', { name: 'สร้างแบรนด์' }).click();
+  await expect(page.getByRole('status')).toContainText(`สร้างแบรนด์ "${brandName}" แล้ว`);
+  await page.getByRole('link', { name: 'มุมมองลูกค้า', exact: true }).click();
+  await expect(page).toHaveURL(inPortal);
+  await expect(page.getByRole('note')).toContainText('ในฐานะเจ้าของเอเจนซี่');
+  await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
+  await expect(page).toHaveURL(`${E2E.consoleUrl}/auth/signed-out`);
+
+  // The client signs in and lands in the portal, not the console.
+  await signIn(page, '/', E2E.clientUsername);
+  await expect(page).toHaveURL(inPortal);
+  await expect(page.getByRole('note')).toHaveCount(0);
+  await expect(page.getByText('พอร์ทัลลูกค้า · ผู้อนุมัติฝั่งลูกค้า')).toBeVisible();
+  if (!page.url().includes('/brands/')) await page.getByRole('link', { name: brandName }).click();
+  await expect(page.getByRole('heading', { name: brandName, level: 1 })).toBeVisible();
+
+  // Home: nothing connected or booked yet, nothing waiting.
+  await expect(page.getByRole('heading', { name: /^ตัวเลขสำคัญ/ })).toBeVisible();
+  await expect(page.getByText('ยังไม่มีตัวเลขของสัปดาห์นี้', { exact: false })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'งานรออนุมัติ 0 ไม่มีงานค้าง' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^การจองใน 7 วันข้างหน้า 0 / })).toBeVisible();
+  await expect(page.getByText('ไม่มีความผิดปกติที่ต้องติดตาม')).toBeVisible();
+  await expect(page.getByText('ยังไม่มีดีลในไปป์ไลน์')).toBeVisible();
+
+  await page.getByRole('link', { name: 'รออนุมัติ', exact: true }).click();
+  await expect(page.getByText('ไม่มีงานรออนุมัติ')).toBeVisible();
+
+  // Bookings are read-only for an approver: no confirm or cancel.
+  await page.getByRole('link', { name: 'การจอง', exact: true }).click();
+  await expect(page.getByText('ไม่มีการจองใน 30 วันข้างหน้า')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'ยกเลิกการจอง' })).toHaveCount(0);
+
+  // Reports, and both downloads: UTF-8 with a byte-order mark for Excel, Thai headers.
+  await page.getByRole('link', { name: 'รายงาน', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'สรุปรายสัปดาห์' })).toBeVisible();
+  const [weeklyName, weekly] = await downloaded(page, () =>
+    page.getByRole('link', { name: 'ดาวน์โหลดสรุปสัปดาห์นี้ (CSV)' }).click(),
+  );
+  expect(weeklyName).toMatch(/^weekly-summary_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv$/);
+  expect(weekly.startsWith('\uFEFF"ตัวชี้วัด","สกุลเงิน"')).toBe(true);
+  const [dailyName, daily] = await downloaded(page, () =>
+    page.getByRole('button', { name: 'ดาวน์โหลดตัวเลขรายวัน (CSV)' }).click(),
+  );
+  expect(dailyName).toMatch(/^marketing-daily_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv$/);
+  expect(daily.startsWith('\uFEFF"วันที่","คลิกจาก Google Search"')).toBe(true);
+
+  // The agency's console sends a client back to the portal.
+  await page.goto(tenantPath);
+  await expect(page).toHaveURL(inPortal);
+
+  await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
+  await expect(page).toHaveURL(`${E2E.consoleUrl}/auth/signed-out`);
+  expect(violations).toEqual([]);
 });

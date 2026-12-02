@@ -29,6 +29,29 @@ export type paths = {
           content: {
             'application/json': {
               memberships: {
+                /** @description What the role may do in this tenant (ADR 0039). Clients use it only to hide what the API would refuse; the API checks every call. */
+                permissions: (
+                  | 'tenant.read'
+                  | 'audit.verify'
+                  | 'approval.read'
+                  | 'approval.decide'
+                  | 'brand.read'
+                  | 'brand.write'
+                  | 'brand.profile.approve'
+                  | 'brand.erase'
+                  | 'analytics.read'
+                  | 'analytics.manage'
+                  | 'booking.read'
+                  | 'booking.write'
+                  | 'booking.manage'
+                  | 'booking.customer.read'
+                  | 'pipeline.read'
+                  | 'pipeline.write'
+                  | 'pipeline.approve'
+                  | 'content.read'
+                  | 'content.write'
+                  | 'content.approve'
+                )[];
                 /** @enum {string} */
                 role:
                   | 'agency_owner'
