@@ -79,7 +79,7 @@ export interface GuardrailsInput {
   readonly allowedCampaignIds: string[];
 }
 
-type Parsed<T> = { success: true; data: T } | { success: false; error: z.ZodError };
+type Parsed<T> = z.ZodSafeParseResult<T>;
 
 /** Rows of the caps table: currency, daily and monthly cap in the main unit. Blank rows are skipped. */
 function parseSpendCaps(form: FormData, context: z.RefinementCtx): SpendCapInput[] {
@@ -203,9 +203,8 @@ export function parseKillSwitchForm(
     reason: field(form, 'reason'),
     confirm: field(form, 'confirm'),
   });
-  return parsed.success
-    ? { success: true, data: { state: parsed.data.state, reason: parsed.data.reason } }
-    : parsed;
+  if (!parsed.success) return { success: false, error: parsed.error };
+  return { success: true, data: { state: parsed.data.state, reason: parsed.data.reason } };
 }
 
 const optionalNote = z
@@ -244,5 +243,5 @@ export function parseAppliedForm(form: FormData): ReturnType<typeof appliedForm.
 
 /** `?window=28` shows 28 days; anything else the default 7. */
 export function parseWindowQuery(query: Readonly<Record<string, string | string[] | undefined>>): 7 | 28 {
-  return query.window === '28' ? 28 : 7;
+  return query['window'] === '28' ? 28 : 7;
 }
