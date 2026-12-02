@@ -37,14 +37,14 @@ function parseKeyList(
   value: string,
   load: (der: Buffer) => KeyObject,
 ): Result<ReadonlyMap<string, KeyObject>, AppError> {
+  const malformed = () => err(invalid('expected entries of the form <key id>:<base64 DER>'));
   const keys = new Map<string, KeyObject>();
   for (const entry of value.split(',')) {
     const separator = entry.indexOf(':');
-    const keyId = separator > 0 ? entry.slice(0, separator).trim() : '';
-    const encoded = separator > 0 ? entry.slice(separator + 1).trim() : '';
-    if (!KEY_ID.test(keyId) || encoded === '') {
-      return err(invalid('expected entries of the form <key id>:<base64 DER>'));
-    }
+    if (separator === -1) return malformed();
+    const keyId = entry.slice(0, separator).trim();
+    const encoded = entry.slice(separator + 1).trim();
+    if (!KEY_ID.test(keyId) || encoded === '') return malformed();
     if (keys.has(keyId)) return err(invalid(`key ${keyId} appears twice`));
     let key: KeyObject;
     try {

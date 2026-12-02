@@ -13,10 +13,7 @@ import {
 } from '@agency-os/kernel';
 import {
   associatedData,
-  CREDENTIAL_PURPOSES,
-  MAX_LABEL_LENGTH,
-  MAX_SECRET_BYTES,
-  PROVIDER_FORMAT,
+  credentialViolation,
   rotationDue,
   type CredentialPurpose,
 } from '../domain/credential.js';
@@ -83,22 +80,14 @@ function validation(field: string, message: string): AppError {
 }
 
 function validate(input: StoreCredentialInput): AppError | undefined {
-  if (!PROVIDER_FORMAT.test(input.provider))
-    return validation('provider', 'unknown provider format');
-  if (!CREDENTIAL_PURPOSES.includes(input.purpose)) return validation('purpose', 'unknown purpose');
-  const label = input.label.trim();
-  if (label.length === 0 || label.length > MAX_LABEL_LENGTH) {
-    return validation('label', `label must be 1 to ${String(MAX_LABEL_LENGTH)} characters`);
-  }
-  if (input.createdBy.id.length === 0 || input.createdBy.id.length > 200) {
-    return validation('createdBy', 'actor id must be 1 to 200 characters');
-  }
-  // Buffer.byteLength counts UTF-8 bytes.
-  const bytes = Buffer.byteLength(input.secret.reveal());
-  if (bytes === 0 || bytes > MAX_SECRET_BYTES) {
-    return validation('secret', `secret must be 1 to ${String(MAX_SECRET_BYTES)} bytes`);
-  }
-  return undefined;
+  const violation = credentialViolation({
+    provider: input.provider,
+    purpose: input.purpose,
+    label: input.label,
+    actorId: input.createdBy.id,
+    secret: input.secret.reveal(),
+  });
+  return violation === undefined ? undefined : validation(violation.field, violation.message);
 }
 
 /**
