@@ -324,7 +324,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ### W6–W7 · 11–24 ม.ค. — Conversation + Booking Engine v1
 
 **BUILD**
-- [ ] `booking`: บริการ, ผู้ให้บริการ, วันว่าง (คำนึงเวลาเดินทางและพื้นที่ให้บริการ), การจอง, การเลื่อน/ยกเลิก และกันการจองซ้อนด้วย constraint ระดับ DB
+- [x] `booking`: บริการ, ผู้ให้บริการ, วันว่าง (คำนึงเวลาเดินทางและพื้นที่ให้บริการ), การจอง, การเลื่อน/ยกเลิก และกันการจองซ้อนด้วย constraint ระดับ DB (เสร็จก่อนกำหนด 2026-12-02, ADR 0032; ยังไม่มีมัดจำจนกว่า C9 พร้อม)
 - [ ] `conversation` (LINE OA): ตอบคำถามจาก Brand Brain, แนะนำประเภท session หรือคอร์ส, คัดกรอง (พื้นที่, จำนวนคน, วันที่, องค์กรหรือบุคคล), เสนอวันว่างและสร้างคำขอจอง
 - [ ] Human handoff เมื่อเกินขอบเขต, ร้องเรียน หรือคำถามด้านสุขภาพ
 - [ ] Flow อัตโนมัติ: ยืนยันนัด, เตือนนัด, ขอ feedback หลัง session และชวนจองซ้ำ
@@ -446,6 +446,14 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **DoD v1:** การจองซ้อน = 0 (บังคับด้วย exclusion constraint ใน DB และ property-based test), ที่อยู่ลูกค้าเข้ารหัส และเข้าถึงได้เฉพาะผู้ที่ได้รับมอบหมาย
 - **Event ที่ engine อื่นใช้ (ผ่าน outbox):** จอง, จ่ายมัดจำ, มาใช้บริการ, ยกเลิก → ส่ง conversion กลับไปแพลตฟอร์มโฆษณา (ข้อ 8.10), กระตุ้นการขอรีวิว (ข้อ 8.6) และ LINE lifecycle (ข้อ 8.3)
 - **KPI:** อัตราการเข้าใช้บริการตามนัด, อัตราจองซ้ำ และอัตราการใช้ความจุ
+- **สถานะ v1 (2026-12-02, ADR 0032):**
+  - `modules/booking` + schema `booking` (migration 0019): บริการ (ราคาเป็นสตางค์), ผู้ให้บริการและบริการที่ทำได้, พื้นที่ให้บริการ (เวลาเดินทางต่อพื้นที่ กันไว้ทั้งก่อนและหลัง session), เวลาทำงานรายสัปดาห์ (เวลาไทย), วันหยุด, นโยบายยกเลิกต่อแบรนด์ (ค่าเริ่มต้น 24 ชั่วโมง)
+  - **การจองซ้อน = 0:** exclusion constraint (btree_gist) บน `(tenant_id, provider_id, ช่วงเวลาที่ผู้ให้บริการถูกจอง)` สำหรับการจองที่ยังไม่ยกเลิก + property-based test ว่าคำขอที่แย่งกันไม่ทำให้ซ้อน และตัวคำนวณเวลาว่างไม่เสนอเวลาที่ซ้อน; ชนกันได้ 409
+  - **ข้อมูลลูกค้า:** ชื่อ เบอร์ LINE ID และที่อยู่ เข้ารหัส AES-256-GCM ใน API (key `BOOKING_DATA_KEYS`), ค้นด้วยเบอร์ผ่าน HMAC, เปิดดูได้เฉพาะสิทธิ์ `booking.customer.read` (ops, client admin, agency owner) และทุกครั้งที่เปิดถูกบันทึกใน audit; MCP ไม่เห็นข้อมูลลูกค้า
+  - ยืนยันการจองต้องมีลูกค้าก่อน (บังคับใน DB), คำขอจากแชตเป็น `requested` เสมอ คนยืนยันใน Console (L2)
+  - Event ผ่าน outbox (เฉพาะ id): `booking.requested/confirmed/rescheduled/cancelled/completed/no_show` และ `booking.reminder_due` (24 ชม. และ 2 ชม. ก่อนนัด บันทึกโดย Temporal schedule ทุก 5 นาที) รอ Conversation Engine มาส่ง LINE
+  - Console แท็บ "การจอง" (รายการวัน/สัปดาห์, จัดการบริการ ผู้ให้บริการ พื้นที่ เวลาทำงาน วันหยุด และฟอร์มจองใหม่ที่แสดงเวลาว่าง) และ MCP: `list_booking_services`, `find_available_slots`, `list_bookings`, `create_booking_request`
+  - **ยังไม่ทำ:** มัดจำและค่าปรับยกเลิกช้า (รอ C9), เวลาเดินทางแบบพื้นที่ต่อพื้นที่, รวมลูกค้าซ้ำ, งานลบข้อมูลลูกค้าตาม retention, ส่งเตือนนัดผ่าน LINE (Conversation Engine)
 
 ### 8.5 Content Engine
 - **เป้าหมาย:** ผลิตคอนเทนต์ปริมาณระดับเอเจนซี่ใหญ่ จากของจริงของแบรนด์
@@ -885,6 +893,12 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — v1.21 Booking Engine v1 (ข้อ 8.4, ADR 0032) เสร็จก่อนกำหนด W6–W7:
+  - schema `booking` (migration 0019): การจองซ้อนเป็นไปไม่ได้ในระดับ DB (exclusion constraint + btree_gist) และ property-based test ทั้งตัวคำนวณเวลาว่างและคำขอที่แย่งกัน
+  - ข้อมูลลูกค้าเข้ารหัสใน API, อ่านได้เฉพาะสิทธิ์ใหม่ `booking.customer.read` และทุกการอ่านเข้า audit; สิทธิ์ใหม่ `booking.read`, `booking.write`, `booking.manage`
+  - เตือนนัด 24 ชม./2 ชม. เป็น event `booking.reminder_due` จาก Temporal schedule ทุก 5 นาที (ส่ง LINE ภายหลัง)
+  - API 28 route, Console แท็บ "การจอง", MCP 4 เครื่องมือ (สร้างได้แค่คำขอจอง คนยืนยัน)
+  - stage 0: `generate-env.sh` สร้าง key ข้อมูลลูกค้าเองตอน deploy (ยังไม่ได้ deploy)
 - **2026-12-02** — v1.20 Onboarding ระยะที่ 1 (Sprint 7 ข้อ 8, ADR 0031):
   - ทะเบียนข้อมูลที่ต้องใช้เป็นโค้ดใน `modules/onboarding` และตาราง `onboarding.requirement_statuses` เก็บเฉพาะสถานะที่คนบันทึก (migration 0018, FORCE RLS, audit ใน transaction เดียวกัน)
   - คะแนน = floor(Σ น้ำหนัก × เครดิต / Σ น้ำหนัก): จำเป็น 5, สำคัญ 3, มีก็ดี 1; ตรวจแล้ว 100%, ได้รับแล้ว 80%; engine พร้อมเมื่อรายการจำเป็นครบ
