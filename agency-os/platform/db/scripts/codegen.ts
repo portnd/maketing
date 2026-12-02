@@ -31,7 +31,7 @@ try {
       '--dialect=postgres',
       `--url=${postgres.adminUrl}`,
       `--out-file=${output}`,
-      '--include-pattern={core,brand_brain,vault,analytics,analytics_read,onboarding}.*',
+      '--include-pattern={core,brand_brain,vault,analytics,analytics_read,onboarding,booking}.*',
       '--runtime-enums=false',
     ],
     { stdio: 'inherit' },
