@@ -479,6 +479,9 @@ importers:
       '@agency-os/kernel':
         specifier: workspace:*
         version: link:../../platform/kernel
+      '@agency-os/media':
+        specifier: workspace:*
+        version: link:../../modules/media
       '@agency-os/observability':
         specifier: workspace:*
         version: link:../../platform/observability

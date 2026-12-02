@@ -3,6 +3,7 @@ import { CONTENT_CHANNELS, CONTENT_FORMATS } from '@agency-os/content/contract';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { RECORD_GAPS, registerFeedbackPrompts } from './feedback-prompts.js';
+import { registerMediaPrompts } from './media-prompts.js';
 import { registerPipelinePrompts } from './pipeline-prompts.js';
 
 /**
@@ -275,4 +276,5 @@ export function registerPrompts(server: McpServer): void {
   );
   registerPipelinePrompts(server);
   registerFeedbackPrompts(server);
+  registerMediaPrompts(server);
 }
