@@ -4,13 +4,14 @@ import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
 import { uuidV7Generator, type TenantId } from '@agency-os/kernel';
 import { createLoginRole, withClient } from '@agency-os/testing';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import type { ConnectionRef } from '../src/domain/connection.js';
+import type { BrandId, ConnectionRef } from '../src/domain/connection.js';
 import type { LocalDate } from '../src/domain/local-date.js';
 import type { Ga4Fact } from '../src/domain/ga4.js';
 import type { MetaAdsFact } from '../src/domain/meta-ads.js';
 import type { SearchConsoleFact } from '../src/domain/search-console.js';
 import { runAgentQuery } from '../src/infrastructure/agent-query-runner.js';
 import { createAnalyticsStore } from '../src/infrastructure/kysely-analytics-store.js';
+import { createMetaAdsReportStore } from '../src/infrastructure/kysely-meta-ads-report-store.js';
 
 const { adminUrl, appUrl, relayUrl } = inject('postgres');
 const ids = uuidV7Generator;
@@ -96,7 +97,7 @@ const metaFact = (date: string, campaignId: string, spendMinor = 125_050): MetaA
 });
 
 /** Turns a connection into a Meta one, with the vault row the schema requires (opaque bytes). */
-async function asMetaConnection(ref: ConnectionRef): Promise<void> {
+async function asMetaConnection(ref: ConnectionRef, account = 'act_42'): Promise<void> {
   const credentialId = ids.next<'CredentialId'>();
   await withClient(adminUrl, async (client) => {
     await client.query(
@@ -114,8 +115,8 @@ async function asMetaConnection(ref: ConnectionRef): Promise<void> {
       ],
     );
     await client.query(
-      "UPDATE analytics.connections SET provider = 'meta_ads', external_account = 'act_42', credential_id = $2 WHERE id = $1",
-      [ref.connectionId, credentialId],
+      "UPDATE analytics.connections SET provider = 'meta_ads', external_account = $3, credential_id = $2 WHERE id = $1",
+      [ref.connectionId, credentialId, account],
     );
   });
 }
@@ -463,6 +464,115 @@ describe('analytics store (PostgreSQL)', () => {
       }),
     ).rejects.toThrow(/meta_ads_daily_currency_format/);
     expect(await store.loadConnection(ref)).toMatchObject({ syncedThrough: null });
+  });
+
+  describe('Meta Ads report (agency_app, RLS)', () => {
+    async function brandOf(ref: ConnectionRef): Promise<BrandId> {
+      const found = await withClient(adminUrl, (client) =>
+        client.query<{ brand_id: string }>(
+          'SELECT brand_id FROM analytics.connections WHERE id = $1',
+          [ref.connectionId],
+        ),
+      );
+      return found.rows[0]?.brand_id as BrandId;
+    }
+
+    /** A second connection of the same brand, as another Meta ad account. */
+    async function secondAdAccount(ref: ConnectionRef, brandId: BrandId): Promise<ConnectionRef> {
+      const second = { tenantId: ref.tenantId, connectionId: ids.next<'ConnectionId'>() };
+      await withClient(adminUrl, (client) =>
+        client.query(
+          `INSERT INTO analytics.connections (id, tenant_id, brand_id, provider, external_account, history_start)
+           VALUES ($1, $2, $3, 'search_console', 'sc-domain:second.example', '2026-11-01')`,
+          [second.connectionId, ref.tenantId, brandId],
+        ),
+      );
+      await asMetaConnection(second, 'act_77');
+      return second;
+    }
+
+    const named = (date: string, campaignId: string, campaignName: string) => ({
+      ...metaFact(date, campaignId),
+      campaignName,
+    });
+
+    it('lists campaign days of the brand in the range, by date then campaign, with the ad account', async () => {
+      const ref = await newConnection();
+      await asMetaConnection(ref);
+      const brandId = await brandOf(ref);
+      const second = await secondAdAccount(ref, brandId);
+      await store.commitMetaAdsWindow(ref, {
+        ...outcome('2026-10-31', '2026-11-09'),
+        facts: [
+          named('2026-11-03', '300', 'Retargeting'),
+          named('2026-11-02', '200', 'Sound bath — Bangkok'),
+          named('2026-11-02', '100', 'Corporate workshops'),
+          named('2026-10-31', '100', 'Corporate workshops'),
+          named('2026-11-09', '100', 'Corporate workshops'),
+        ],
+      });
+      await store.commitMetaAdsWindow(second, {
+        ...outcome('2026-11-01', '2026-11-07'),
+        facts: [named('2026-11-02', '900', 'Awareness')],
+      });
+
+      const report = createMetaAdsReportStore({ db: app });
+      const rows = await report.metaAdsDaily(
+        { tenantId: ref.tenantId, brandId },
+        { from: d('2026-11-01'), to: d('2026-11-08') },
+        100,
+      );
+      expect(rows.map((row) => [row.date, row.campaignName, row.adAccount])).toEqual([
+        ['2026-11-02', 'Awareness', 'act_77'],
+        ['2026-11-02', 'Corporate workshops', 'act_42'],
+        ['2026-11-02', 'Sound bath — Bangkok', 'act_42'],
+        ['2026-11-03', 'Retargeting', 'act_42'],
+      ]);
+      expect(rows[1]).toEqual({
+        date: '2026-11-02',
+        adAccount: 'act_42',
+        campaignId: '100',
+        campaignName: 'Corporate workshops',
+        impressions: 1_200,
+        clicks: 40,
+        spendMinor: 125_050,
+        currency: 'THB',
+        leads: 3,
+        purchases: 1,
+        purchaseValueMinor: 450_000,
+      });
+
+      // The range is inclusive at both ends, and the cap keeps the first rows in order.
+      expect(
+        await report.metaAdsDaily(
+          { tenantId: ref.tenantId, brandId },
+          { from: d('2026-10-31'), to: d('2026-11-09') },
+          2,
+        ),
+      ).toMatchObject([
+        { date: '2026-10-31', campaignId: '100' },
+        { date: '2026-11-02', campaignId: '900' },
+      ]);
+    });
+
+    it("never shows a brand's campaigns to another tenant", async () => {
+      const ref = await newConnection();
+      await asMetaConnection(ref);
+      const brandId = await brandOf(ref);
+      await store.commitMetaAdsWindow(ref, {
+        ...outcome('2026-11-01', '2026-11-07'),
+        facts: [metaFact('2026-11-02', '111')],
+      });
+      const other = await newConnection();
+      const report = createMetaAdsReportStore({ db: app });
+      const range = { from: d('2026-11-01'), to: d('2026-11-07') };
+      expect(
+        await report.metaAdsDaily({ tenantId: ref.tenantId, brandId }, range, 100),
+      ).toHaveLength(1);
+      expect(await report.metaAdsDaily({ tenantId: other.tenantId, brandId }, range, 100)).toEqual(
+        [],
+      );
+    });
   });
 
   it('lists due connections across tenants for the scheduler, active ones only', async () => {

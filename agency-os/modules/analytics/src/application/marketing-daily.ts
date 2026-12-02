@@ -1,6 +1,7 @@
-import { AppError, err, ok, type Result } from '@agency-os/kernel';
+import { ok, type AppError, type Result } from '@agency-os/kernel';
 import type { BrandRef } from './connections-service.js';
-import { daysBetween, parseLocalDate, type LocalDate } from '../domain/local-date.js';
+import type { LocalDate } from '../domain/local-date.js';
+import { MAX_REPORT_DAYS, parseReportRange } from './report-range.js';
 
 /** One brand and day: Google Search and GA4 totals side by side (analytics_read.marketing_daily). */
 export interface MarketingDay {
@@ -30,7 +31,7 @@ export interface MarketingDailyRequest extends BrandRef {
 }
 
 /** A year and a day: enough for year-on-year, small enough for one response. */
-export const MAX_MARKETING_DAYS = 366;
+export const MAX_MARKETING_DAYS = MAX_REPORT_DAYS;
 
 export interface MarketingDailyService {
   marketingDaily(
@@ -43,34 +44,12 @@ export function createMarketingDailyService(deps: {
 }): MarketingDailyService {
   return {
     async marketingDaily(request) {
-      const from = parseLocalDate(request.from);
-      const to = parseLocalDate(request.to);
-      if (from === undefined || to === undefined) {
-        return err(
-          new AppError('VALIDATION_FAILED', 'Dates must be real YYYY-MM-DD calendar dates', {
-            details: {
-              fields: [
-                ...(from === undefined ? ['from'] : []),
-                ...(to === undefined ? ['to'] : []),
-              ],
-            },
-          }),
-        );
-      }
-      const days = daysBetween(from, to) + 1;
-      if (days < 1 || days > MAX_MARKETING_DAYS) {
-        return err(
-          new AppError(
-            'VALIDATION_FAILED',
-            `The range must run forwards and cover at most ${String(MAX_MARKETING_DAYS)} days`,
-            { details: { fields: ['from', 'to'] } },
-          ),
-        );
-      }
+      const range = parseReportRange(request.from, request.to);
+      if (!range.ok) return range;
       return ok(
         await deps.store.marketingDaily(
           { tenantId: request.tenantId, brandId: request.brandId },
-          { from, to },
+          range.value,
         ),
       );
     },

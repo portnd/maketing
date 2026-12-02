@@ -45,6 +45,24 @@ const marketingDailySchema = z.object({
     }),
   ),
 });
+const count = z.int().nonnegative();
+const metaAdsDailySchema = z.object({
+  items: z.array(
+    z.object({
+      date: isoDate,
+      adAccount: z.string(),
+      campaignId: z.string(),
+      campaignName: z.string(),
+      impressions: count,
+      clicks: count,
+      spendMinor: count,
+      currency: z.string().regex(/^[A-Z]{3}$/),
+      leads: count,
+      purchases: count,
+      purchaseValueMinor: count,
+    }),
+  ),
+});
 const pageTwoSchema = z.object({
   window: z.object({ start: isoDate, end: isoDate }).optional(),
   targetPosition: z.number(),
@@ -117,6 +135,7 @@ export type Workspaces = z.output<typeof meSchema>['memberships'];
 export type Brands = z.output<typeof brandsSchema>['items'];
 export type DataConnections = z.output<typeof connectionsSchema>['items'];
 export type MarketingDays = z.output<typeof marketingDailySchema>['items'];
+export type MetaAdsCampaignDays = z.output<typeof metaAdsDailySchema>['items'];
 export type PageTwoReport = z.output<typeof pageTwoSchema>;
 export type BrandDocuments = z.output<typeof documentsSchema>['items'];
 export type DocumentText = z.output<typeof documentTextSchema>;
@@ -150,6 +169,12 @@ export interface AgencyApi {
     brandId: string,
     range: { readonly from: string; readonly to: string },
   ): Promise<MarketingDays>;
+  metaAdsDaily(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    range: { readonly from: string; readonly to: string },
+  ): Promise<MetaAdsCampaignDays>;
   seoPageTwo(
     token: string,
     tenantId: string,
@@ -271,6 +296,16 @@ export function createAgencyApi(deps: {
           `${brandPath(tenantId, brandId)}/reports/marketing-daily`,
           { from: range.from, to: range.to },
           marketingDailySchema,
+        )
+      ).items;
+    },
+    async metaAdsDaily(token, tenantId, brandId, range) {
+      return (
+        await get(
+          token,
+          `${brandPath(tenantId, brandId)}/reports/meta-ads-daily`,
+          { from: range.from, to: range.to },
+          metaAdsDailySchema,
         )
       ).items;
     },

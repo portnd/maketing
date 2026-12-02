@@ -11,6 +11,7 @@ import type {
   AuditChainStatus,
   AnalyticsPort,
   MarketingDayDto,
+  MetaAdsCampaignDayDto,
   PageTwoReportDto,
   BrandBrainPort,
   ConnectionViewDto,
@@ -284,6 +285,22 @@ export function marketingDayDto(): MarketingDayDto {
   };
 }
 
+export function metaAdsCampaignDayDto(): MetaAdsCampaignDayDto {
+  return {
+    date: '2026-11-01',
+    adAccount: 'act_42',
+    campaignId: '120200000000001',
+    campaignName: 'Sound bath — Bangkok',
+    impressions: 12000,
+    clicks: 340,
+    spendMinor: 125050,
+    currency: 'THB',
+    leads: 9,
+    purchases: 2,
+    purchaseValueMinor: 500000,
+  };
+}
+
 export function pageTwoReportDto(): PageTwoReportDto {
   return {
     window: { start: '2026-11-01', end: '2026-11-28' },
@@ -326,6 +343,7 @@ export function fakeAnalytics(): AnalyticsPort & {
     setConnectionStatus: (...args) =>
       answer('setConnectionStatus', args, connectionDto({ status: 'paused' })),
     marketingDaily: (...args) => answer('marketingDaily', args, [marketingDayDto()]),
+    metaAdsDaily: (...args) => answer('metaAdsDaily', args, [metaAdsCampaignDayDto()]),
     pageTwoKeywords: (...args) => {
       const report = port.nextPageTwo ?? pageTwoReportDto();
       port.nextPageTwo = undefined;

@@ -4,6 +4,7 @@ import type {
   ConnectionsService,
   ConnectionView,
   MarketingDailyService,
+  MetaAdsReportService,
   PageTwoReport,
   SeoReportsService,
 } from '@agency-os/analytics';
@@ -13,6 +14,7 @@ import type {
   AnalyticsPort,
   ConnectionViewDto,
   MarketingDayDto,
+  MetaAdsCampaignDayDto,
   PageTwoReportDto,
   TenantAccessScope,
 } from '../ports.js';
@@ -55,6 +57,7 @@ export function createAnalyticsAdapter(
   service: ConnectionsService,
   reports: SeoReportsService,
   marketing: MarketingDailyService,
+  metaAds: MetaAdsReportService,
 ): AnalyticsPort {
   return {
     async listConnections(scope, brandId) {
@@ -111,6 +114,28 @@ export function createAnalyticsAdapter(
           keyEvents: day.keyEvents,
           revenueMinor: day.revenueMinor,
           ...(day.currency !== null && { currency: day.currency }),
+        })),
+      );
+    },
+    async metaAdsDaily(scope, brandId, range) {
+      const result = await metaAds.metaAdsDaily({
+        tenantId: scope.tenantId,
+        brandId: brandId as BrandId,
+        ...range,
+      });
+      return map(result, (rows) =>
+        rows.map((row): MetaAdsCampaignDayDto => ({
+          date: row.date,
+          adAccount: row.adAccount,
+          campaignId: row.campaignId,
+          campaignName: row.campaignName,
+          impressions: row.impressions,
+          clicks: row.clicks,
+          spendMinor: row.spendMinor,
+          currency: row.currency,
+          leads: row.leads,
+          purchases: row.purchases,
+          purchaseValueMinor: row.purchaseValueMinor,
         })),
       );
     },

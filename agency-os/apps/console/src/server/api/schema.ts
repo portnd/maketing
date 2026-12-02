@@ -1487,6 +1487,66 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/reports/meta-ads-daily': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Meta Ads campaigns per day for a brand (at most 366 days and 5000 rows)
+     * @description One row per ad account, campaign and day with data, ordered by date then campaign name. At most 5000 rows: a response of exactly that many is cut off, so ask for a shorter range. `spendMinor` and `purchaseValueMinor` are in the minor unit of `currency` (satang, cents). Campaign names are typed by the client team.
+     */
+    get: {
+      parameters: {
+        query: {
+          from: string;
+          to: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                adAccount: string;
+                campaignId: string;
+                campaignName: string;
+                clicks: number;
+                currency: string;
+                /** Format: date */
+                date: string;
+                impressions: number;
+                leads: number;
+                purchases: number;
+                purchaseValueMinor: number;
+                spendMinor: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/reports/seo-page-two': {
     parameters: {
       query?: never;

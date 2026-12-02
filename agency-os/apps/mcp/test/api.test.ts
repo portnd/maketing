@@ -42,6 +42,7 @@ describe('Agency OS API client', () => {
         });
       if (url.pathname.endsWith('/connections')) return Response.json({ items: [] });
       if (url.pathname.endsWith('/marketing-daily')) return Response.json({ items: [] });
+      if (url.pathname.endsWith('/meta-ads-daily')) return Response.json({ items: [] });
       return Response.json({ targetPosition: 5, items: [] });
     });
     expect(await client.workspaces('t1')).toEqual([
@@ -50,6 +51,7 @@ describe('Agency OS API client', () => {
     expect(await client.brands('t1', TENANT)).toEqual([{ id: BRAND, name: 'B' }]);
     await client.dataConnections('t1', TENANT, BRAND);
     await client.marketingDaily('t1', TENANT, BRAND, { from: '2026-11-01', to: '2026-11-28' });
+    await client.metaAdsDaily('t1', TENANT, BRAND, { from: '2026-11-01', to: '2026-11-28' });
     await client.seoPageTwo('t1', TENANT, BRAND, 56);
 
     expect(requests.map((r) => `${r.url.pathname}${r.url.search}`)).toEqual([
@@ -57,6 +59,7 @@ describe('Agency OS API client', () => {
       `/v1/tenants/${TENANT}/brands?limit=100`,
       `/v1/tenants/${TENANT}/brands/${BRAND}/connections`,
       `/v1/tenants/${TENANT}/brands/${BRAND}/reports/marketing-daily?from=2026-11-01&to=2026-11-28`,
+      `/v1/tenants/${TENANT}/brands/${BRAND}/reports/meta-ads-daily?from=2026-11-01&to=2026-11-28`,
       `/v1/tenants/${TENANT}/brands/${BRAND}/reports/seo-page-two?days=56&limit=100`,
     ]);
     expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
@@ -176,6 +179,40 @@ describe('Agency OS API client', () => {
     const error = await client.workspaces('t').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ code: 'UNEXPECTED_RESPONSE' });
+  });
+
+  describe('Meta Ads daily', () => {
+    const ROW = {
+      date: '2026-11-01',
+      adAccount: 'act_42',
+      campaignId: '120200000000001',
+      campaignName: 'Sound bath — Bangkok',
+      impressions: 12000,
+      clicks: 340,
+      spendMinor: 125050,
+      currency: 'THB',
+      leads: 9,
+      purchases: 2,
+      purchaseValueMinor: 500000,
+    };
+    const range = { from: '2026-11-01', to: '2026-11-28' };
+
+    it('returns the campaign days as the API sent them', async () => {
+      const { client } = api(() => Response.json({ items: [ROW] }));
+      expect(await client.metaAdsDaily('t', TENANT, BRAND, range)).toEqual([ROW]);
+    });
+
+    it.each([
+      ['a fractional spend', { spendMinor: 1250.5 }],
+      ['a negative count', { clicks: -1 }],
+      ['a lowercase currency', { currency: 'thb' }],
+      ['a missing campaign name', { campaignName: undefined }],
+    ])('refuses %s', async (_case, change) => {
+      const { client } = api(() => Response.json({ items: [{ ...ROW, ...change }] }));
+      await expect(client.metaAdsDaily('t', TENANT, BRAND, range)).rejects.toMatchObject({
+        code: 'UNEXPECTED_RESPONSE',
+      });
+    });
   });
 
   it('never builds a path from an id that is not a UUID', async () => {
