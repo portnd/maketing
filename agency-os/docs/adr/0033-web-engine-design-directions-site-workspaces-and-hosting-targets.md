@@ -1,4 +1,4 @@
-# 0032. Web Engine: design directions as data, one site workspace per brand, pluggable hosting targets
+# 0033. Web Engine: design directions as data, one site workspace per brand, pluggable hosting targets
 
 - **Status:** Proposed
 - **Date:** 2026-12-02

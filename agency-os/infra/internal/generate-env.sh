@@ -42,4 +42,14 @@ if ! grep -q '^VAULT_ACTIVE_KEY_ID=' .env; then
   add VAULT_PRIVATE_KEYS "$key_id:$private"
   add VAULT_ACTIVE_KEY_ID "$key_id"
 fi
+# Booking customer data (ADR 0032 §5): an AES-256-GCM data key and an HMAC lookup key, 32 random
+# bytes each, base64. Only the API holds them (it seals and opens customer data). Made once;
+# rotation adds a data key (BOOKING_DATA_KEYS=old,new + BOOKING_DATA_ACTIVE_KEY_ID=new) and
+# re-seals rows before the old one goes. The lookup key never rotates without re-hashing.
+if ! grep -q '^BOOKING_DATA_ACTIVE_KEY_ID=' .env; then
+  booking_key_id="bk-$(date -u +%Y%m%d)"
+  add BOOKING_DATA_KEYS "$booking_key_id:$(openssl rand -base64 32 | tr -d '\n')"
+  add BOOKING_DATA_ACTIVE_KEY_ID "$booking_key_id"
+fi
+add BOOKING_LOOKUP_KEY "$(openssl rand -base64 32 | tr -d '\n')"
 echo "$(pwd)/.env is complete (mode 600)"

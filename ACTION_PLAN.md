@@ -99,7 +99,7 @@ v1.1 ปรับจาก v1.0 เพื่อให้เป็น stack ร�
 | D6 | ชื่อแบรนด์ของเอเจนซี่และโดเมน | Founder เลือก | ชื่อ OAuth app, IdP, โดเมนของระบบ และสัญญา | W0 |
 | D7 | ระดับที่ยอมให้ AI ใช้งบโฆษณาเอง | เริ่ม L1 (แนะนำเท่านั้น) และขึ้น L3 ภายในกรอบ ±20% ต่อวันหลังพิสูจน์ 4 สัปดาห์ | Media Engine | W10 |
 | D8 | ระบบจองและรับชำระเงินที่ลูกค้า #1 ใช้อยู่ | ถ้ามีระบบอยู่แล้วให้เชื่อมต่อ ถ้าไม่มี เราสร้าง Booking Engine เอง และรับชำระผ่าน hosted payment page ของ payment provider ไทย (ไม่แตะข้อมูลบัตรเอง) | Booking Engine | W1 |
-| D9 | อนุมัติ ADR 0032 (Web Engine) และลำดับงาน | อนุมัติ แล้วเริ่ม Web 0 (research foundation, ข้อ 8.15.10) ต่อจาก Sprint 8 เพราะต้องใช้ creative registry, Keycloak และ Cloudflare ที่ขึ้นใน Sprint 7–8 | Web Engine ทั้งหมด (ข้อ 8.14) | ก่อนวางแผน Sprint 9 |
+| D9 | อนุมัติ ADR 0033 (Web Engine) และลำดับงาน | อนุมัติ แล้วเริ่ม Web 0 (research foundation, ข้อ 8.15.10) ต่อจาก Sprint 8 เพราะต้องใช้ creative registry, Keycloak และ Cloudflare ที่ขึ้นใน Sprint 7–8 | Web Engine ทั้งหมด (ข้อ 8.14) | ก่อนวางแผน Sprint 9 |
 | D10 | เว็บของลูกค้า #1 จะอยู่ที่ไหน | ถ้ายังไม่มีเว็บหรือเว็บเดิมแก้ยาก ให้เราโฮสต์ (`managed`) ถ้ามี server หรือ CMS ที่ต้องใช้ต่อ ให้เชื่อมผ่าน adapter (`client_static` / `client_git` / `client_cms`) | การเตรียม deploy target และขอ credential | Web 2 |
 | D11 | ความเป็นเจ้าของโค้ดและคอนเทนต์ของเว็บเมื่อจบสัญญา | ลูกค้าเป็นเจ้าของคอนเทนต์และ repo ของเว็บตัวเองเมื่อชำระครบ ส่วน site-kit เป็นของเอเจนซี่และให้ license ใช้ต่อ | สัญญาบริการ (ข้อ 9.5) | Web 2 |
 | D12 | จำนวนดีไซน์และรอบแก้ที่รวมในแพ็กเกจ | 3 ดีไซน์ต่อรอบ แก้ได้ 2 รอบ รอบเกินคิดเพิ่ม | ราคา (ข้อ 9.2) | Web 1 |
@@ -194,7 +194,7 @@ agency-os/
 │   ├── crm/
 │   ├── commerce/
 │   ├── creator/
-│   └── web/               # Web Engine: design directions, sites, pages, deploy targets (ADR 0032)
+│   └── web/               # Web Engine: design directions, sites, pages, deploy targets (ADR 0033)
 ├── platform/              # shared kernel ที่ไม่มี business logic
 │   ├── config/            # typed env (Zod), fail-fast
 │   ├── db/                # migrations (SQL), Kysely, RLS helpers, tenant context
@@ -207,8 +207,8 @@ agency-os/
 │   ├── connectors/        # interface กลาง + adapter ต่อแพลตฟอร์ม
 │   ├── generation/        # provider abstraction: image / video / voice
 │   └── testing/           # Testcontainers fixtures, factories, fake clock
-├── packages/site-kit/     # component library + design tokens ของเว็บลูกค้าทุกแบรนด์ (ADR 0032)
-├── templates/brand-site/  # template ของ repo เว็บแต่ละแบรนด์ (ADR 0032)
+├── packages/site-kit/     # component library + design tokens ของเว็บลูกค้าทุกแบรนด์ (ADR 0033)
+├── templates/brand-site/  # template ของ repo เว็บแต่ละแบรนด์ (ADR 0033)
 ├── services/ml/           # Python: forecasting, scoring
 ├── evals/                 # golden datasets + eval runners ต่อ agent
 ├── infra/terraform/       # landing zone, networking, data, compute, observability
@@ -339,7 +339,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ### W6–W7 · 11–24 ม.ค. — Conversation + Booking Engine v1
 
 **BUILD**
-- [ ] `booking`: บริการ, ผู้ให้บริการ, วันว่าง (คำนึงเวลาเดินทางและพื้นที่ให้บริการ), การจอง, การเลื่อน/ยกเลิก และกันการจองซ้อนด้วย constraint ระดับ DB
+- [x] `booking`: บริการ, ผู้ให้บริการ, วันว่าง (คำนึงเวลาเดินทางและพื้นที่ให้บริการ), การจอง, การเลื่อน/ยกเลิก และกันการจองซ้อนด้วย constraint ระดับ DB (เสร็จก่อนกำหนด 2026-12-02, ADR 0032; ยังไม่มีมัดจำจนกว่า C9 พร้อม)
 - [ ] `conversation` (LINE OA): ตอบคำถามจาก Brand Brain, แนะนำประเภท session หรือคอร์ส, คัดกรอง (พื้นที่, จำนวนคน, วันที่, องค์กรหรือบุคคล), เสนอวันว่างและสร้างคำขอจอง
 - [ ] Human handoff เมื่อเกินขอบเขต, ร้องเรียน หรือคำถามด้านสุขภาพ
 - [ ] Flow อัตโนมัติ: ยืนยันนัด, เตือนนัด, ขอ feedback หลัง session และชวนจองซ้ำ
@@ -461,6 +461,14 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **DoD v1:** การจองซ้อน = 0 (บังคับด้วย exclusion constraint ใน DB และ property-based test), ที่อยู่ลูกค้าเข้ารหัส และเข้าถึงได้เฉพาะผู้ที่ได้รับมอบหมาย
 - **Event ที่ engine อื่นใช้ (ผ่าน outbox):** จอง, จ่ายมัดจำ, มาใช้บริการ, ยกเลิก → ส่ง conversion กลับไปแพลตฟอร์มโฆษณา (ข้อ 8.10), กระตุ้นการขอรีวิว (ข้อ 8.6) และ LINE lifecycle (ข้อ 8.3)
 - **KPI:** อัตราการเข้าใช้บริการตามนัด, อัตราจองซ้ำ และอัตราการใช้ความจุ
+- **สถานะ v1 (2026-12-02, ADR 0032):**
+  - `modules/booking` + schema `booking` (migration 0019): บริการ (ราคาเป็นสตางค์), ผู้ให้บริการและบริการที่ทำได้, พื้นที่ให้บริการ (เวลาเดินทางต่อพื้นที่ กันไว้ทั้งก่อนและหลัง session), เวลาทำงานรายสัปดาห์ (เวลาไทย), วันหยุด, นโยบายยกเลิกต่อแบรนด์ (ค่าเริ่มต้น 24 ชั่วโมง)
+  - **การจองซ้อน = 0:** exclusion constraint (btree_gist) บน `(tenant_id, provider_id, ช่วงเวลาที่ผู้ให้บริการถูกจอง)` สำหรับการจองที่ยังไม่ยกเลิก + property-based test ว่าคำขอที่แย่งกันไม่ทำให้ซ้อน และตัวคำนวณเวลาว่างไม่เสนอเวลาที่ซ้อน; ชนกันได้ 409
+  - **ข้อมูลลูกค้า:** ชื่อ เบอร์ LINE ID และที่อยู่ เข้ารหัส AES-256-GCM ใน API (key `BOOKING_DATA_KEYS`), ค้นด้วยเบอร์ผ่าน HMAC, เปิดดูได้เฉพาะสิทธิ์ `booking.customer.read` (ops, client admin, agency owner) และทุกครั้งที่เปิดถูกบันทึกใน audit; MCP ไม่เห็นข้อมูลลูกค้า
+  - ยืนยันการจองต้องมีลูกค้าก่อน (บังคับใน DB), คำขอจากแชตเป็น `requested` เสมอ คนยืนยันใน Console (L2)
+  - Event ผ่าน outbox (เฉพาะ id): `booking.requested/confirmed/rescheduled/cancelled/completed/no_show` และ `booking.reminder_due` (24 ชม. และ 2 ชม. ก่อนนัด บันทึกโดย Temporal schedule ทุก 5 นาที) รอ Conversation Engine มาส่ง LINE
+  - Console แท็บ "การจอง" (รายการวัน/สัปดาห์, จัดการบริการ ผู้ให้บริการ พื้นที่ เวลาทำงาน วันหยุด และฟอร์มจองใหม่ที่แสดงเวลาว่าง) และ MCP: `list_booking_services`, `find_available_slots`, `list_bookings`, `create_booking_request`
+  - **ยังไม่ทำ:** มัดจำและค่าปรับยกเลิกช้า (รอ C9), เวลาเดินทางแบบพื้นที่ต่อพื้นที่, รวมลูกค้าซ้ำ, งานลบข้อมูลลูกค้าตาม retention, ส่งเตือนนัดผ่าน LINE (Conversation Engine)
 
 ### 8.5 Content Engine
 - **เป้าหมาย:** ผลิตคอนเทนต์ปริมาณระดับเอเจนซี่ใหญ่ จากของจริงของแบรนด์
@@ -602,7 +610,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - ไม่มีข้อมูลจากการสแกนไหนเข้า Brand Brain โดยไม่ผ่านการยืนยันของลูกค้า
 - **KPI:** จำนวนวันตั้งแต่เซ็นสัญญาถึง engine แรกเปิดใช้งาน, จำนวนคำถามที่ต้องถามลูกค้า (ต้องลดลง) และ readiness score เฉลี่ยในสัปดาห์แรก
 
-### 8.14 Web Engine: ออกแบบ สร้าง และดูแลเว็บของแบรนด์ (ADR 0032 — Proposed, รอ D9)
+### 8.14 Web Engine: ออกแบบ สร้าง และดูแลเว็บของแบรนด์ (ADR 0033 — Proposed, รอ D9)
 - **เป้าหมาย:** สร้างเว็บระดับ enterprise ที่สวย ใช้งานได้จริง และขายได้ จากข้อมูลใน Brand Brain ให้ลูกค้าเลือกจากหลายดีไซน์ แล้วดูแลคอนเทนต์ต่อจาก Agency OS ได้ตลอดสัญญา
 - **หลักการ: ดีไซน์คือข้อมูล ไม่ใช่โค้ดที่ AI เขียน**
   - ดีไซน์แต่ละแบบ (`DesignDirection`) ประกอบด้วยแนวคิด, design tokens (สี ตัวอักษร ระยะ มุม เงา การเคลื่อนไหว), แนวภาพ และการเรียง section ของแต่ละหน้า
@@ -635,7 +643,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 ### 8.15 Website Launch Workflow: จากการวิจัยตลาดถึงวัน launch (ต่อยอดข้อ 8.14, รอ D9)
 
-> **สำหรับ agent ที่รับช่วงไปทำ:** ข้อนี้คือสเปกที่ต้องทำตาม อ่านคู่กับข้อ 8.10–8.14, ADR 0026, 0028, 0030, 0031, 0032 และ ENGINEERING_STANDARDS ห้ามเริ่มเขียนโค้ดก่อน Founder อนุมัติ D9 และ ADR 0033 (ข้อ 8.15.9) รายการที่ติด **TO VERIFY** ต้องตรวจจากเอกสารทางการก่อนใช้ และบันทึกผลใน ADR
+> **สำหรับ agent ที่รับช่วงไปทำ:** ข้อนี้คือสเปกที่ต้องทำตาม อ่านคู่กับข้อ 8.10–8.14, ADR 0026, 0028, 0030, 0031, 0032 (Booking), 0033 และ ENGINEERING_STANDARDS ห้ามเริ่มเขียนโค้ดก่อน Founder อนุมัติ D9 และ ADR 0034 (ข้อ 8.15.9) รายการที่ติด **TO VERIFY** ต้องตรวจจากเอกสารทางการก่อนใช้ และบันทึกผลใน ADR
 
 #### 8.15.1 เป้าหมายและหลักการ
 - **ผลลัพธ์:** เว็บที่พร้อม launch เพื่อโปรโมทแบรนด์ ทุกการตัดสินใจเรื่องโครงหน้า คอนเทนต์ และดีไซน์ อธิบายได้ด้วยหลักฐานว่า **ลูกค้าของแบรนด์คือใคร ค้นหาอะไร พูดภาษาอะไร กังวลเรื่องอะไร และคอนเทนต์แบบไหนได้ผลในหมวดนี้ตอนนี้**
@@ -784,14 +792,14 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - สิ่งที่พิสูจน์แล้วกลับเข้า Brand Brain เป็น Learning (ข้อ 8.1)
 
 #### 8.15.9 สิ่งที่ต้องสร้างในระบบ
-- **ADR 0033 (เขียนก่อนเริ่มโค้ด):** แหล่งข้อมูลวิจัยและเงื่อนไขของแต่ละแหล่ง (ผลการตรวจ TO VERIFY ในตารางข้อ 8.15.4), โมเดล evidence/finding/persona, state machine ของ launch project และด่านอนุมัติ พร้อมแก้ ADR 0032 ให้อ้างถึงข้อนี้
+- **ADR 0034 (เขียนก่อนเริ่มโค้ด):** แหล่งข้อมูลวิจัยและเงื่อนไขของแต่ละแหล่ง (ผลการตรวจ TO VERIFY ในตารางข้อ 8.15.4), โมเดล evidence/finding/persona, state machine ของ launch project และด่านอนุมัติ พร้อมแก้ ADR 0033 ให้อ้างถึงข้อนี้
 - **Module `insight` (schema `insight`, FORCE RLS, `tenant_id`, UUIDv7):** ใช้ร่วมกับ Feedback Loop (ข้อ 8.12) และ Insight Engine (ข้อ 8.9) ไม่สร้างซ้ำ
   - `sources` (url หรือ dataset, platform, วิธีได้มา, ฐานตามเงื่อนไขแพลตฟอร์ม, วันที่เข้าถึง)
   - `evidence` (source, ประเภท, ตัวเลข/สรุป, ไม่มีข้อมูลส่วนบุคคล — มี check constraint ความยาว)
   - `findings` + ตารางเชื่อม `finding_evidence` (บังคับอย่างน้อย 1 evidence ระดับ application + เทสต์)
   - `personas` (มี version, draft/approved/superseded แบบเดียวกับ Brand Profile)
   - `content_opportunities` (คะแนนแยก 4 ส่วน + เหตุผล + สถานะ `active` / `excluded_claims`)
-- **ใน module `web` (ต่อจาก ADR 0032):** `launch_projects` (stage, เวอร์ชันของ brief/dossier/strategy ที่อนุมัติ, เหตุผลเมื่อย้อนขั้น), `launch_briefs`, `site_strategies` (มี version), `launch_checks` (ผล Launch Readiness แต่ละรอบ)
+- **ใน module `web` (ต่อจาก ADR 0033):** `launch_projects` (stage, เวอร์ชันของ brief/dossier/strategy ที่อนุมัติ, เหตุผลเมื่อย้อนขั้น), `launch_briefs`, `site_strategies` (มี version), `launch_checks` (ผล Launch Readiness แต่ละรอบ)
 - **Collector บน Temporal (เขียนลง `analytics` แล้ว agent อ่านผ่าน view อ่านอย่างเดียว):** Keyword Planner, YouTube topic stats, PageSpeed/CrUX, Places summary (หลังตรวจเงื่อนไข), Search Console ของเว็บเดิม (มีแล้ว), refresh รายเดือนหลัง launch; ทุกตัว incremental, idempotent, เคารพ quota และ backoff
 - **API + MCP (ตามแบบ ADR 0029/0030: ทุกเครื่องมือเรียก API ด้วย token ของผู้ใช้ มีสิทธิ์และ audit):**
   - อ่าน: `get_launch_project` (ขั้นปัจจุบัน, สิ่งที่ขาด, prompt ถัดไป), `get_research_dossier`, `get_keyword_metrics`, `get_content_trend_stats`, `get_competitor_web_vitals`
@@ -810,7 +818,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 | Sprint | งาน | Exit criteria |
 |---|---|---|
-| **Web 0 · Research foundation** | ADR 0033 + แก้ ADR 0032; module `insight` + migration + isolation suite; `launch_projects` + state machine + gate (ใช้ approvals เดิม); collector Keyword Planner (ถ้ามี token), YouTube, PageSpeed/CrUX; API + MCP สำหรับขั้น 0–1; prompt `launch_intake`, `research_market_and_audience`; Console หน้า Launch Project + Research Dossier; eval `launch_research`; data catalog | Research Dossier ของลูกค้า #1 ผ่านด่านคุณภาพอัตโนมัติ และผ่าน `research_approved` + `personas_confirmed` |
+| **Web 0 · Research foundation** | ADR 0034 + แก้ ADR 0033; module `insight` + migration + isolation suite; `launch_projects` + state machine + gate (ใช้ approvals เดิม); collector Keyword Planner (ถ้ามี token), YouTube, PageSpeed/CrUX; API + MCP สำหรับขั้น 0–1; prompt `launch_intake`, `research_market_and_audience`; Console หน้า Launch Project + Research Dossier; eval `launch_research`; data catalog | Research Dossier ของลูกค้า #1 ผ่านด่านคุณภาพอัตโนมัติ และผ่าน `research_approved` + `personas_confirmed` |
 | **Web 1 · Strategy + site-kit + design** | Site Strategy (schema, prompt, ตรวจอัตโนมัติ, Console sitemap/page brief); site-kit v1 (ข้อ 8.14); design directions + renderer + ตรวจอัตโนมัติ + หน้าเปรียบเทียบ; eval `site_strategy` | strategy ผ่าน `strategy_approved` และลูกค้าเลือกดีไซน์ในระบบ |
 | **Web 2 · Content + workspace + staging** | `write_site_content` + ตรวจข้อเท็จจริงกับ Brand Brain; provision workspace + repo; schema `web` คอนเทนต์ + Content Delivery API; managed hosting + Cloudflare; staging; หน้ากฎหมายจาก template ทนาย; eval `site_content` | staging มีครบทุกหน้า ผ่าน `content_approved` |
 | **Web 3 · QA + launch** | Launch Readiness Report อัตโนมัติ; redirect/migration; monitoring + alert; runbook launch/rollback; go/no-go flow; แผนประกาศเปิดตัวผ่าน Content/Media + approval | เว็บลูกค้า #1 ขึ้น production, Readiness ผ่าน 100%, rollback ทดสอบจริงแล้ว |
@@ -866,7 +874,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - [ ] รายการคำกล่าวอ้างต้องห้ามสำหรับธุรกิจ wellness (ใส่เป็น guardrail ใน Brand Brain)
 - [ ] นโยบายสิทธิ์ในภาพ เสียง และหน้าบุคคลในคอนเทนต์ (ผู้เข้าร่วม session ต้องยินยอมก่อนถ่ายทำและเผยแพร่)
 - [ ] Legitimate interest assessment สำหรับ B2B outreach
-- [ ] เว็บของลูกค้า (ADR 0032): ความเป็นเจ้าของ repo และคอนเทนต์เมื่อจบสัญญา, license ของ site-kit (D11), จำนวนดีไซน์และรอบแก้ (D12) และความรับผิดชอบด้าน uptime/ความปลอดภัยเมื่อ deploy ลง server หรือ CMS ของลูกค้า
+- [ ] เว็บของลูกค้า (ADR 0033): ความเป็นเจ้าของ repo และคอนเทนต์เมื่อจบสัญญา, license ของ site-kit (D11), จำนวนดีไซน์และรอบแก้ (D12) และความรับผิดชอบด้าน uptime/ความปลอดภัยเมื่อ deploy ลง server หรือ CMS ของลูกค้า
 
 ---
 
@@ -918,7 +926,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 | R9 | ลูกค้า #1 ไม่เห็นผลภายใน 90 วัน | กลาง | สูง | Baseline ตั้งแต่ W3, เริ่มจาก quick win (LINE, การจอง, รีวิว) ก่อนงานระยะยาว | Founder |
 | R10 | แพลตฟอร์มเปลี่ยนนโยบาย API หรือ AI content | กลาง | กลาง | Connector และ provider เปลี่ยนได้ และติดตามนโยบายทุกเดือน | Marketing Engineer |
 | R11 | ข้อมูลส่วนบุคคลถูกส่งไปประมวลผลนอกประเทศ (LLM และ SaaS) โดยไม่มีฐานทาง PDPA | กลาง | สูง | ทนายประเมิน cross-border transfer, DPA กับผู้ให้บริการ, redact PII ก่อนส่ง LLM และพิจารณา Bedrock ในภูมิภาคเป็นทางเลือก | Founder |
-| R12 | เว็บลูกค้าเผยแพร่คำกล่าวอ้างผิด ถูกเจาะ หรือ deploy ลง server ลูกค้าแล้วพัง | กลาง | สูง | ดีไซน์เป็นข้อมูล render ด้วย component ที่รีวิวแล้ว, claims checker + คนอนุมัติทุกการเผยแพร่, CSP, smoke test + rollback อัตโนมัติ, credential เฉพาะ deploy ใน vault และสัญญาระบุความรับผิดชอบเมื่อใช้ server ของลูกค้า (ADR 0032) | Creative Director + Marketing Engineer |
+| R12 | เว็บลูกค้าเผยแพร่คำกล่าวอ้างผิด ถูกเจาะ หรือ deploy ลง server ลูกค้าแล้วพัง | กลาง | สูง | ดีไซน์เป็นข้อมูล render ด้วย component ที่รีวิวแล้ว, claims checker + คนอนุมัติทุกการเผยแพร่, CSP, smoke test + rollback อัตโนมัติ, credential เฉพาะ deploy ใน vault และสัญญาระบุความรับผิดชอบเมื่อใช้ server ของลูกค้า (ADR 0033) | Creative Director + Marketing Engineer |
 | R13 | งานวิจัยตลาดผิดข้อตกลงแพลตฟอร์มหรือ PDPA หรือได้ข้อสรุปผิดจากข้อมูลน้อย/ลำเอียง | กลาง | สูง | ใช้ API ทางการและอ่านทีละหน้าเท่านั้น (D13), ไม่เก็บข้อมูลส่วนบุคคล, ทุก finding ต้องมีหลักฐานและระดับความมั่นใจ, ด่านคุณภาพอัตโนมัติ + คนอนุมัติ, สิ่งที่ยังไม่ยืนยันเป็นสมมติฐานและทดสอบหลัง launch (ข้อ 8.15) | Strategist + Founder |
 
 ---
@@ -1124,15 +1132,21 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 **Sprint 9:** Feedback Loop ระยะที่ 2 (ข้อ 8.12): รีวิว Google และคอมเมนต์ในเพจลูกค้า → ตัวจัดประเภทพร้อม golden eval → insight board → Experiment backlog ที่ผูกกับผลจาก `analytics` รวม pain-point mining → มุมโฆษณาและสคริปต์ UGC
 
-**Web Engine + Website Launch Workflow (ข้อ 8.14–8.15, ADR 0032 + 0033):** Web 0 → Web 1 → Web 2 → Web 3 → Web 4 ตามตารางข้อ 8.15.10 เริ่มหลัง Founder ตัดสิน D9, D13, D14 และได้ C12–C14 (แนะนำต่อจาก Sprint 8)
+**Web Engine + Website Launch Workflow (ข้อ 8.14–8.15, ADR 0033 + 0034):** Web 0 → Web 1 → Web 2 → Web 3 → Web 4 ตามตารางข้อ 8.15.10 เริ่มหลัง Founder ตัดสิน D9, D13, D14 และได้ C12–C14 (แนะนำต่อจาก Sprint 8)
 
 **ภายหลัง:** ข้อมูลสาธารณะ (Pantip, คู่แข่ง, AI search/GEO) และการเสนอ Brand Profile เวอร์ชันใหม่จากหลักฐานที่สะสม
 
 ---
 
 ### Changelog
-- **2026-12-02** — v1.22 เพิ่มข้อ 8.15 Website Launch Workflow: 8 ขั้น (intake → research → strategy → design → content → build/QA → launch → hypercare) พร้อมด่านอนุมัติใน state machine ของระบบ, ตารางแหล่งข้อมูลวิจัยและเงื่อนไขของแต่ละแหล่ง, Research Dossier ที่ทุก finding ต้องมีหลักฐาน, Site Strategy, Launch Readiness Report และลำดับสร้าง Web 0–4 สำหรับ agent ที่รับช่วงไปทำ; เพิ่ม D13–D16, C12–C14, R13 และปรับแผนงานในข้อ 8.14
-- **2026-12-02** — v1.21 เสนอ Web Engine (ข้อ 8.14, ADR 0032 สถานะ Proposed): ดีไซน์หลายแบบให้ลูกค้าเลือกผ่านหน้าเปรียบเทียบ, workspace + repo แยกต่อเว็บ, Agency OS เป็นต้นทางคอนเทนต์ และ deploy ได้ทั้ง server ของเราและของลูกค้า; เพิ่ม D9–D12, R12, ข้อ 9.5 และโครงสร้าง repo/data model
+- **2026-12-02** — v1.23 เพิ่มข้อ 8.15 Website Launch Workflow: 8 ขั้น (intake → research → strategy → design → content → build/QA → launch → hypercare) พร้อมด่านอนุมัติใน state machine ของระบบ, ตารางแหล่งข้อมูลวิจัยและเงื่อนไขของแต่ละแหล่ง, Research Dossier ที่ทุก finding ต้องมีหลักฐาน, Site Strategy, Launch Readiness Report และลำดับสร้าง Web 0–4 สำหรับ agent ที่รับช่วงไปทำ; เพิ่ม D13–D16, C12–C14, R13 และปรับแผนงานในข้อ 8.14
+- **2026-12-02** — v1.22 เสนอ Web Engine (ข้อ 8.14, ADR 0033 สถานะ Proposed): ดีไซน์หลายแบบให้ลูกค้าเลือกผ่านหน้าเปรียบเทียบ, workspace + repo แยกต่อเว็บ, Agency OS เป็นต้นทางคอนเทนต์ และ deploy ได้ทั้ง server ของเราและของลูกค้า; เพิ่ม D9–D12, R12, ข้อ 9.5 และโครงสร้าง repo/data model
+- **2026-12-02** — v1.21 Booking Engine v1 (ข้อ 8.4, ADR 0032) เสร็จก่อนกำหนด W6–W7:
+  - schema `booking` (migration 0019): การจองซ้อนเป็นไปไม่ได้ในระดับ DB (exclusion constraint + btree_gist) และ property-based test ทั้งตัวคำนวณเวลาว่างและคำขอที่แย่งกัน
+  - ข้อมูลลูกค้าเข้ารหัสใน API, อ่านได้เฉพาะสิทธิ์ใหม่ `booking.customer.read` และทุกการอ่านเข้า audit; สิทธิ์ใหม่ `booking.read`, `booking.write`, `booking.manage`
+  - เตือนนัด 24 ชม./2 ชม. เป็น event `booking.reminder_due` จาก Temporal schedule ทุก 5 นาที (ส่ง LINE ภายหลัง)
+  - API 28 route, Console แท็บ "การจอง", MCP 4 เครื่องมือ (สร้างได้แค่คำขอจอง คนยืนยัน)
+  - stage 0: `generate-env.sh` สร้าง key ข้อมูลลูกค้าเองตอน deploy (ยังไม่ได้ deploy)
 - **2026-12-02** — v1.20 Onboarding ระยะที่ 1 (Sprint 7 ข้อ 8, ADR 0031):
   - ทะเบียนข้อมูลที่ต้องใช้เป็นโค้ดใน `modules/onboarding` และตาราง `onboarding.requirement_statuses` เก็บเฉพาะสถานะที่คนบันทึก (migration 0018, FORCE RLS, audit ใน transaction เดียวกัน)
   - คะแนน = floor(Σ น้ำหนัก × เครดิต / Σ น้ำหนัก): จำเป็น 5, สำคัญ 3, มีก็ดี 1; ตรวจแล้ว 100%, ได้รับแล้ว 80%; engine พร้อมเมื่อรายการจำเป็นครบ

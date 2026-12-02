@@ -8,6 +8,7 @@ import {
   secretUrl,
   url,
 } from '@agency-os/config';
+import { bookingDataKeysSchema, bookingLookupKeySchema } from '@agency-os/booking';
 import { vaultPublicKeysSchema } from '@agency-os/vault';
 import { z } from 'zod';
 
@@ -45,6 +46,19 @@ export const apiConfigSchema = z
       .regex(/^[A-Za-z0-9_-]{1,64}$/)
       .optional(),
 
+    /**
+     * Booking customer data (ADR 0032 §5): AES-256-GCM data keys (`id:base64 32 bytes`,
+     * comma-separated; old keys stay until rows are re-sealed), the one new data is sealed with,
+     * and the HMAC key for phone / LINE ID lookup. The API seals and opens; nothing else holds
+     * them. Without them customer routes fail closed. Required in production.
+     */
+    BOOKING_DATA_KEYS: bookingDataKeysSchema.optional(),
+    BOOKING_DATA_ACTIVE_KEY_ID: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,64}$/)
+      .optional(),
+    BOOKING_LOOKUP_KEY: bookingLookupKeySchema.optional(),
+
     RATE_LIMIT_PER_MINUTE: positiveInteger.prefault('300'),
     /** Shared rate-limit store. Required (with TLS) in production. */
     VALKEY_URL: secretUrl(['redis:', 'rediss:']).optional(),
@@ -67,7 +81,38 @@ export const apiConfigSchema = z
         message: 'must be one of the ids in VAULT_PUBLIC_KEYS',
       });
     }
+    const bookingKeys = [
+      config.BOOKING_DATA_KEYS,
+      config.BOOKING_DATA_ACTIVE_KEY_ID,
+      config.BOOKING_LOOKUP_KEY,
+    ];
+    if (
+      bookingKeys.some((value) => value === undefined) !==
+      bookingKeys.every((value) => value === undefined)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['BOOKING_DATA_KEYS'],
+        message: 'BOOKING_DATA_KEYS, BOOKING_DATA_ACTIVE_KEY_ID and BOOKING_LOOKUP_KEY go together',
+      });
+    } else if (
+      config.BOOKING_DATA_ACTIVE_KEY_ID !== undefined &&
+      config.BOOKING_DATA_KEYS?.has(config.BOOKING_DATA_ACTIVE_KEY_ID) === false
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['BOOKING_DATA_ACTIVE_KEY_ID'],
+        message: 'must be one of the ids in BOOKING_DATA_KEYS',
+      });
+    }
     if (config.NODE_ENV !== 'production') return;
+    if (config.BOOKING_DATA_KEYS === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['BOOKING_DATA_KEYS'],
+        message: 'required in production',
+      });
+    }
     if (config.DATABASE_TLS_CA === undefined) {
       context.addIssue({
         code: 'custom',

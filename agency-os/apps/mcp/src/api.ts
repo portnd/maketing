@@ -157,6 +157,59 @@ const readinessSchema = z.object({
   ),
   requirements: z.array(requirementSchema),
 });
+const bookingServicesSchema = z.object({
+  items: z.array(
+    z.object({
+      id: uuid,
+      name: z.string(),
+      durationMinutes: z.int(),
+      bufferMinutes: z.int(),
+      priceMinor: z.int().nonnegative(),
+      currency: z.string().regex(/^[A-Z]{3}$/),
+      audience: z.enum(['b2c', 'b2b']),
+      active: z.boolean(),
+    }),
+  ),
+});
+const bookingAreasSchema = z.object({
+  items: z.array(
+    z.object({ id: uuid, name: z.string(), travelMinutes: z.int(), active: z.boolean() }),
+  ),
+});
+const bookingProvidersSchema = z.object({
+  items: z.array(
+    z.object({
+      id: uuid,
+      displayName: z.string(),
+      active: z.boolean(),
+      serviceIds: z.array(uuid),
+    }),
+  ),
+});
+const freeSlotsSchema = z.object({
+  items: z.array(z.object({ providerId: uuid, startsAt: z.string(), endsAt: z.string() })),
+});
+const BOOKING_STATUSES = ['requested', 'confirmed', 'completed', 'cancelled', 'no_show'] as const;
+/** A booking as AI clients see it: the customer as an id only, never personal data (ADR 0032). */
+const bookingSchema = z.object({
+  id: uuid,
+  serviceId: uuid,
+  providerId: uuid,
+  areaId: uuid,
+  customerId: uuid.optional(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  status: z.enum(BOOKING_STATUSES),
+  channel: z.string(),
+  notes: z.string().optional(),
+  priceMinor: z.int().nonnegative(),
+  currency: z.string(),
+  cancellation: z.object({ reason: z.string(), late: z.boolean() }).loose().optional(),
+});
+const bookingsSchema = z.object({
+  items: z.array(bookingSchema),
+  nextCursor: z.string().optional(),
+});
 const problemSchema = z
   .object({
     code: z.string(),
@@ -176,6 +229,14 @@ export type DocumentText = z.output<typeof documentTextSchema>;
 export type SearchHits = z.output<typeof searchSchema>['hits'];
 export type ProfileSummaries = z.output<typeof profilesSchema>['items'];
 export type ProfileVersion = z.output<typeof profileSchema>;
+export interface BookingCatalogue {
+  readonly services: z.output<typeof bookingServicesSchema>['items'];
+  readonly areas: z.output<typeof bookingAreasSchema>['items'];
+  readonly providers: z.output<typeof bookingProvidersSchema>['items'];
+}
+export type FreeSlots = z.output<typeof freeSlotsSchema>['items'];
+export type Booking = z.output<typeof bookingSchema>;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export type AddedDocument = z.output<typeof addedDocumentSchema>;
 export type Readiness = z.output<typeof readinessSchema>;
 export type RequirementView = z.output<typeof requirementSchema>;
@@ -262,6 +323,45 @@ export interface AgencyApi {
     brandId: string,
     profile: BrandProfile,
   ): Promise<ProfileVersion>;
+  /** Services, areas and providers of a brand (three reads). */
+  bookingCatalogue(token: string, tenantId: string, brandId: string): Promise<BookingCatalogue>;
+  freeSlots(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    query: {
+      readonly serviceId: string;
+      readonly areaId: string;
+      readonly from: string;
+      readonly to: string;
+      readonly providerId?: string | undefined;
+    },
+  ): Promise<FreeSlots>;
+  /** Bookings starting in [from, to): one page of at most `limit`. */
+  bookings(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    query: {
+      readonly from: string;
+      readonly to: string;
+      readonly statuses?: readonly BookingStatus[] | undefined;
+      readonly limit: number;
+    },
+  ): Promise<{ readonly items: readonly Booking[]; readonly truncated: boolean }>;
+  /** Creates a booking request (status `requested`, channel `chat`); a person confirms it. */
+  requestBooking(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    request: {
+      readonly serviceId: string;
+      readonly areaId: string;
+      readonly providerId: string;
+      readonly startsAt: string;
+      readonly notes?: string | undefined;
+    },
+  ): Promise<Booking>;
   /** Adds a document; `created` is false when the same content was already stored. */
   addBrandDocument(
     token: string,
@@ -434,6 +534,57 @@ export function createAgencyApi(deps: {
     async brandProfile(token, tenantId, brandId, version) {
       const which = version === undefined ? 'approved' : String(z.int().min(1).parse(version));
       return get(token, `${brandPath(tenantId, brandId)}/profiles/${which}`, {}, profileSchema);
+    },
+    async bookingCatalogue(token, tenantId, brandId) {
+      const base = `${brandPath(tenantId, brandId)}/booking`;
+      const [services, areas, providers] = await Promise.all([
+        get(token, `${base}/services`, {}, bookingServicesSchema),
+        get(token, `${base}/areas`, {}, bookingAreasSchema),
+        get(token, `${base}/providers`, {}, bookingProvidersSchema),
+      ]);
+      return { services: services.items, areas: areas.items, providers: providers.items };
+    },
+    async freeSlots(token, tenantId, brandId, query) {
+      return (
+        await get(
+          token,
+          `${brandPath(tenantId, brandId)}/booking/availability`,
+          {
+            serviceId: uuid.parse(query.serviceId),
+            areaId: uuid.parse(query.areaId),
+            from: isoDate.parse(query.from),
+            to: isoDate.parse(query.to),
+            ...(query.providerId !== undefined && { providerId: uuid.parse(query.providerId) }),
+          },
+          freeSlotsSchema,
+        )
+      ).items;
+    },
+    async bookings(token, tenantId, brandId, query) {
+      const page = await get(
+        token,
+        `${brandPath(tenantId, brandId)}/booking/bookings`,
+        {
+          from: query.from,
+          to: query.to,
+          limit: String(query.limit),
+          ...(query.statuses !== undefined &&
+            query.statuses.length > 0 && { status: query.statuses.join(',') }),
+        },
+        bookingsSchema,
+      );
+      return { items: page.items, truncated: page.nextCursor !== undefined };
+    },
+    async requestBooking(token, tenantId, brandId, request) {
+      return call(
+        token,
+        {
+          method: 'POST',
+          path: `${brandPath(tenantId, brandId)}/booking/bookings`,
+          body: { ...request, channel: 'chat' },
+        },
+        bookingSchema,
+      );
     },
     async saveProfileDraft(token, tenantId, brandId, profile) {
       return call(

@@ -1,5 +1,7 @@
 import type {
   Approval,
+  BookingStatus,
+  CancellationReason,
   DataConnection,
   BrandDocument,
   DocumentKind,
@@ -131,3 +133,50 @@ export const engineLabel = (value: string): string => lookup(ENGINE, value);
 export const levelLabel = (value: string): string => lookup(LEVEL, value);
 export const requirementStatusLabel = (value: string): string => lookup(REQUIREMENT_STATUS, value);
 export const ownerLabel = (value: string): string => lookup(OWNER, value);
+
+const BOOKING_STATUS: Readonly<Record<BookingStatus, string>> = {
+  requested: 'รอยืนยัน',
+  confirmed: 'ยืนยันแล้ว',
+  completed: 'ให้บริการแล้ว',
+  cancelled: 'ยกเลิกแล้ว',
+  no_show: 'ลูกค้าไม่มา',
+};
+
+const CANCELLATION_REASON: Readonly<Record<CancellationReason, string>> = {
+  customer_request: 'ลูกค้าขอยกเลิก',
+  customer_unreachable: 'ติดต่อลูกค้าไม่ได้',
+  provider_unavailable: 'ผู้ให้บริการไม่สะดวก',
+  emergency: 'เหตุฉุกเฉิน',
+  duplicate: 'จองซ้ำ',
+  other: 'อื่นๆ',
+};
+
+const AUDIENCE: Readonly<Record<'b2c' | 'b2b', string>> = {
+  b2c: 'ลูกค้าทั่วไป (B2C)',
+  b2b: 'องค์กร (B2B)',
+};
+
+const CHANNEL: Readonly<Record<'console' | 'chat' | 'line' | 'web', string>> = {
+  console: 'Ops Console',
+  chat: 'AI แชต',
+  line: 'LINE',
+  web: 'เว็บไซต์',
+};
+
+const WEEKDAY: Readonly<Record<string, string>> = {
+  '1': 'จันทร์',
+  '2': 'อังคาร',
+  '3': 'พุธ',
+  '4': 'พฤหัสบดี',
+  '5': 'ศุกร์',
+  '6': 'เสาร์',
+  '7': 'อาทิตย์',
+};
+
+export const bookingStatusLabel = (value: string): string => lookup(BOOKING_STATUS, value);
+export const cancellationReasonLabel = (value: string): string =>
+  lookup(CANCELLATION_REASON, value);
+export const audienceLabel = (value: string): string => lookup(AUDIENCE, value);
+export const channelLabel = (value: string): string => lookup(CHANNEL, value);
+/** ISO weekday (1 = Monday) as its Thai name. */
+export const weekdayLabel = (weekday: number): string => lookup(WEEKDAY, String(weekday));

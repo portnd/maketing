@@ -180,6 +180,134 @@ export interface AnalyticsSyncRuns {
   workflow_id: string;
 }
 
+export interface BookingAreas {
+  active: Generated<boolean>;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  id: string;
+  name: string;
+  tenant_id: string;
+  travel_minutes: Int8;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BookingBookings {
+  area_id: string;
+  blocked: string;
+  brand_id: string;
+  cancellation_reason: string | null;
+  cancelled_at: Timestamp | null;
+  channel: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  currency: string;
+  customer_id: string | null;
+  ends_at: Timestamp;
+  id: string;
+  late_cancellation: boolean | null;
+  notes: string | null;
+  price_minor: Int8;
+  provider_id: string;
+  service_id: string;
+  starts_at: Timestamp;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BookingCustomers {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  key_id: string;
+  line_id_lookup: Buffer | null;
+  personal_data: Buffer;
+  phone_lookup: Buffer | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BookingProviders {
+  active: Generated<boolean>;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  display_name: string;
+  id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BookingProviderServices {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  provider_id: string;
+  service_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BookingReminders {
+  booking_id: string;
+  created_at: Generated<Timestamp>;
+  due_at: Timestamp;
+  id: string;
+  kind: string;
+  recorded_at: Timestamp;
+  session_starts_at: Timestamp;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BookingServices {
+  active: Generated<boolean>;
+  audience: string;
+  brand_id: string;
+  buffer_minutes: Generated<Int8>;
+  created_at: Generated<Timestamp>;
+  currency: string;
+  duration_minutes: Int8;
+  id: string;
+  name: string;
+  price_minor: Int8;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BookingSettings {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  id: string;
+  late_cancellation_hours: Int8;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BookingTimeOff {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  id: string;
+  note: string | null;
+  period: string;
+  provider_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BookingWeeklyHours {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  end_minute: Int8;
+  id: string;
+  provider_id: string;
+  start_minute: Int8;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  weekday: Int8;
+}
+
 export interface BrandBrainBrands {
   created_at: Generated<Timestamp>;
   id: string;
@@ -409,6 +537,16 @@ export interface DB {
   'analytics.meta_ads_daily': AnalyticsMetaAdsDaily;
   'analytics.search_console_daily': AnalyticsSearchConsoleDaily;
   'analytics.sync_runs': AnalyticsSyncRuns;
+  'booking.areas': BookingAreas;
+  'booking.bookings': BookingBookings;
+  'booking.customers': BookingCustomers;
+  'booking.provider_services': BookingProviderServices;
+  'booking.providers': BookingProviders;
+  'booking.reminders': BookingReminders;
+  'booking.services': BookingServices;
+  'booking.settings': BookingSettings;
+  'booking.time_off': BookingTimeOff;
+  'booking.weekly_hours': BookingWeeklyHours;
   'brand_brain.brands': BrandBrainBrands;
   'brand_brain.document_chunks': BrandBrainDocumentChunks;
   'brand_brain.documents': BrandBrainDocuments;

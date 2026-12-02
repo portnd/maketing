@@ -65,6 +65,8 @@ export const workerConfigSchema = z
     VAULT_PRIVATE_KEYS: vaultPrivateKeysSchema.optional(),
     /** The hourly analytics sync schedule; turn off where no syncs should run (e.g. tests). */
     ANALYTICS_SCHEDULE_ENABLED: booleanFlag.prefault('true'),
+    /** The 5-minute booking reminder schedule (ADR 0032 §7); off where none should run. */
+    BOOKING_REMINDER_SCHEDULE_ENABLED: booleanFlag.prefault('true'),
 
     OUTBOX_BATCH_SIZE: positiveInteger.prefault('50'),
     OUTBOX_IDLE_INTERVAL_MS: positiveInteger.prefault('1000'),

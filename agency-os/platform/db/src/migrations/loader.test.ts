@@ -62,6 +62,7 @@ describe('loadMigrations', () => {
       'analytics_connection_data_seen',
       'analytics_meta_ads',
       'onboarding_foundation',
+      'booking_foundation',
     ]);
   });
 });

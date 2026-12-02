@@ -1,0 +1,4 @@
+# Findings reviewed as false positives. One fingerprint per line (commit:file:rule:line).
+# A fixed local-development booking key was committed to the dev compose file on the
+# feat/booking-engine branch and removed before merge; it never protected real data.
+90e36983abdfeea905bcd91da60fb5383d5016bf:agency-os/compose.yaml:generic-api-key:183

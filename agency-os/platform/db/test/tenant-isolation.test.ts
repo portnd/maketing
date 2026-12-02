@@ -15,7 +15,64 @@ import {
   type SeededTenant,
 } from './support.js';
 
-const APPLICATION_SCHEMAS = ['brand_brain', 'core', 'onboarding'];
+const APPLICATION_SCHEMAS = ['booking', 'brand_brain', 'core', 'onboarding'];
+
+type AdminClient = Parameters<Parameters<typeof asAdmin>[0]>[0];
+
+/** One row in every booking table for a tenant's brand (migration 0019). */
+async function seedBooking(client: AdminClient, tenantId: string, brandId: string): Promise<void> {
+  const [serviceId, providerId, areaId, customerId, bookingId] = Array.from({ length: 5 }, () =>
+    uuidV7Generator.next(),
+  );
+  await client.query(
+    `INSERT INTO booking.settings (id, tenant_id, brand_id, late_cancellation_hours) VALUES ($1, $2, $3, 24)`,
+    [uuidV7Generator.next(), tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO booking.services (id, tenant_id, brand_id, name, duration_minutes, price_minor, currency, audience)
+     VALUES ($1, $2, $3, 'Sound bath', 60, 250000, 'THB', 'b2c')`,
+    [serviceId, tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO booking.providers (id, tenant_id, brand_id, display_name) VALUES ($1, $2, $3, 'Practitioner')`,
+    [providerId, tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO booking.provider_services (tenant_id, brand_id, provider_id, service_id) VALUES ($1, $2, $3, $4)`,
+    [tenantId, brandId, providerId, serviceId],
+  );
+  await client.query(
+    `INSERT INTO booking.areas (id, tenant_id, brand_id, name, travel_minutes) VALUES ($1, $2, $3, 'Sathorn', 30)`,
+    [areaId, tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO booking.weekly_hours (id, tenant_id, brand_id, provider_id, weekday, start_minute, end_minute)
+     VALUES ($1, $2, $3, $4, 1, 540, 1080)`,
+    [uuidV7Generator.next(), tenantId, brandId, providerId],
+  );
+  await client.query(
+    `INSERT INTO booking.time_off (id, tenant_id, brand_id, provider_id, period)
+     VALUES ($1, $2, $3, $4, tstzrange('2027-01-01', '2027-01-02', '[)'))`,
+    [uuidV7Generator.next(), tenantId, brandId, providerId],
+  );
+  await client.query(
+    `INSERT INTO booking.customers (id, tenant_id, brand_id, key_id, personal_data, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 'k1', decode(repeat('00', 40), 'hex'), 'system', 'seed')`,
+    [customerId, tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO booking.bookings (id, tenant_id, brand_id, service_id, provider_id, area_id, customer_id,
+       starts_at, ends_at, blocked, status, channel, price_minor, currency, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, '2027-01-04T03:00:00Z', '2027-01-04T04:00:00Z',
+       tstzrange('2027-01-04T02:30:00Z', '2027-01-04T04:30:00Z', '[)'), 'confirmed', 'console', 250000, 'THB', 'system', 'seed')`,
+    [bookingId, tenantId, brandId, serviceId, providerId, areaId, customerId],
+  );
+  await client.query(
+    `INSERT INTO booking.reminders (id, tenant_id, booking_id, kind, session_starts_at, due_at, recorded_at)
+     VALUES ($1, $2, $3, '24h', '2027-01-04T03:00:00Z', '2027-01-03T03:00:00Z', now())`,
+    [uuidV7Generator.next(), tenantId, bookingId],
+  );
+}
 
 interface TableSecurity {
   table: string;
@@ -46,6 +103,16 @@ async function tableSecurity(): Promise<TableSecurity[]> {
 describe('structural guarantees (every table)', () => {
   it('finds the application tables', async () => {
     expect((await tableSecurity()).map((t) => t.table)).toEqual([
+      'booking.areas',
+      'booking.bookings',
+      'booking.customers',
+      'booking.provider_services',
+      'booking.providers',
+      'booking.reminders',
+      'booking.services',
+      'booking.settings',
+      'booking.time_off',
+      'booking.weekly_hours',
       'brand_brain.brands',
       'brand_brain.document_chunks',
       'brand_brain.documents',
@@ -85,7 +152,7 @@ describe('structural guarantees (every table)', () => {
     expect(unscoped).toEqual([]);
   });
 
-  it('allows cross-tenant access only to the outbox relay, and only on outbox_events', async () => {
+  it('allows cross-tenant access only to the outbox relay: outbox events and confirmed bookings', async () => {
     const crossTenant = await asAdmin(async (client) => {
       const result = await client.query<{ table: string; policy: string; roles: string[] }>(
         `SELECT schemaname || '.' || tablename AS table, policyname AS policy, roles::text[] AS roles
@@ -97,6 +164,12 @@ describe('structural guarantees (every table)', () => {
       return result.rows;
     });
     expect(crossTenant).toEqual([
+      // The reminder scan (migration 0019): four columns of confirmed bookings, nothing else.
+      {
+        table: 'booking.bookings',
+        policy: 'bookings_reminder_scan',
+        roles: ['agency_outbox_relay'],
+      },
       {
         table: 'core.outbox_events',
         policy: 'outbox_events_relay_read',
@@ -195,6 +268,7 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, 'media.approved_budget', 'requested', 'client', 'system', 'seed')`,
           [tenant.tenantId, brandId],
         );
+        await seedBooking(client, tenant.tenantId, brandId);
       }
     });
   });
@@ -204,6 +278,16 @@ describe('behavioural guarantees', () => {
   });
 
   const TENANT_TABLES = [
+    'booking.areas',
+    'booking.bookings',
+    'booking.customers',
+    'booking.provider_services',
+    'booking.providers',
+    'booking.reminders',
+    'booking.services',
+    'booking.settings',
+    'booking.time_off',
+    'booking.weekly_hours',
     'brand_brain.brands',
     'brand_brain.document_chunks',
     'brand_brain.documents',
@@ -349,6 +433,12 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM brand_brain.profile_extractions'],
     // Requirement statuses change; they are never deleted (migration 0018).
     ['DELETE FROM onboarding.requirement_statuses'],
+    // Bookings are cancelled and catalogue rows deactivated, never deleted (migration 0019).
+    ['DELETE FROM booking.bookings'],
+    ['DELETE FROM booking.customers'],
+    ['DELETE FROM booking.services'],
+    ['DELETE FROM booking.reminders'],
+    ['UPDATE booking.reminders SET kind = kind'],
   ])('denies the application role privileges it was never granted: %s', async (statement) => {
     const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
       await sql.raw(statement).execute(trx);

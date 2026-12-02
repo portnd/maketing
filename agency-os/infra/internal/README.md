@@ -190,6 +190,21 @@ would have to issue new tokens. Copy it into the founder's password manager when
 backup is set up. To rotate, add a key with `pnpm --filter @agency-os/vault keygen <id> <file>`,
 make it active, then re-wrap the stored credentials. Never replace a key in place.
 
+## Booking customer data
+
+Booking customers' names, phone numbers, LINE IDs and home addresses are encrypted by the API
+before they reach the database (ADR 0032 §5). `generate-env.sh` creates the keys once, on the
+server, and writes them to `.env` (mode 600); only the API gets them:
+
+- `BOOKING_DATA_KEYS` (`id:base64`, AES-256-GCM, comma-separated during a rotation) and
+  `BOOKING_DATA_ACTIVE_KEY_ID`, the key new data is sealed with;
+- `BOOKING_LOOKUP_KEY`, the HMAC key for finding a customer by phone or LINE ID.
+
+Losing a data key makes the customers sealed with it unreadable; copy the keys into the founder's
+password manager with the vault key. To rotate a data key, add the new one to `BOOKING_DATA_KEYS`,
+make it active, re-seal the rows, then remove the old one. Never replace a key in place, and never
+change `BOOKING_LOOKUP_KEY` without re-hashing every customer.
+
 ## MCP server (AI clients)
 
 `mcp` serves `https://mcp.agency.how.co.th/mcp` (ADR 0029). It is read-only and calls the API

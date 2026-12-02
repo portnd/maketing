@@ -45,6 +45,7 @@ describe('workerConfigSchema', () => {
   it('turns the analytics schedule on by default and accepts no Google key', () => {
     const result = loadConfig(workerConfigSchema, minimal);
     expect(result.ok && result.value.ANALYTICS_SCHEDULE_ENABLED).toBe(true);
+    expect(result.ok && result.value.BOOKING_REMINDER_SCHEDULE_ENABLED).toBe(true);
     expect(result.ok && result.value.GOOGLE_SERVICE_ACCOUNT_KEY).toBeUndefined();
   });
 
