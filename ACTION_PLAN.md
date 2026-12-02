@@ -493,7 +493,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 #### 8.5.1 Growth Content Loop: เทรนด์ → คอนเทนต์ที่วัด lead ได้ → บทเรียนที่ตรวจด้วยข้อมูล (ADR 0040, สร้างแล้ว 2026-12-02)
 - **เป้าหมาย:** ให้ Claude เป็น content creator ที่ดึง lead ตาม D14 (`line_add`, `booking_request`, `b2b_quote`) จากเทรนด์ที่กำลังขึ้นและผลงานจริงของแบรนด์ โดยนโยบายการเรียนรู้และความสดของความรู้ยึด ADR 0041 (ข้อ 8.5.2)
-- **โครงสร้าง:** `modules/growth` + schema `growth` (migration 0024): `settings`, `trend_signals`, `trend_observations`, `trend_state_changes` (append-only), `lessons`; และเพิ่มใน `content.items` ฟิลด์ brief (`goal`, `hook`, `hook_type`, `trend_signal_ids` ≤ 5, `variant_group`/`variant_label`) กับตาราง `content.item_reviews` (รอบการตรวจ) ทุกตาราง FORCE RLS ไม่มีสิทธิ์ DELETE
+- **โครงสร้าง:** `modules/growth` + schema `growth` (migration 0025): `settings`, `trend_signals`, `trend_observations`, `trend_state_changes` (append-only), `lessons`; และเพิ่มใน `content.items` ฟิลด์ brief (`goal`, `hook`, `hook_type`, `trend_signal_ids` ≤ 5, `variant_group`/`variant_label`) กับตาราง `content.item_reviews` (รอบการตรวจ) ทุกตาราง FORCE RLS ไม่มีสิทธิ์ DELETE
 - **Trend radar:**
   - สัญญาณต่อแบรนด์: หัวข้อ, สรุปด้วยคำของเรา, ประเภทแหล่งจากรายการปิด, URL https ที่อ้างอิง, ตัวเลขสั้น (≤ 200 ตัวอักษร), วันที่เห็น, offer/กลุ่มเป้าหมายที่ต้องมีอยู่ในโปรไฟล์ที่อนุมัติ และสถานะ (`new`/`used`/`dismissed`); ข้อความที่มีข้อมูลส่วนบุคคลถูกปฏิเสธ
   - บันทึกหัวข้อเดิมซ้ำ = เพิ่มการพบเห็น (วันละครั้ง) ไม่สร้างซ้ำ
@@ -1208,12 +1208,15 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
-- **2026-12-02** — v1.31 Growth Content Loop (ข้อ 8.5.1, ADR 0040; นโยบายตาม ADR 0041):
-  - `modules/growth` + schema `growth` (migration 0024) และ brief ใน `content.items` + `content.item_reviews`; FORCE RLS ทุกตาราง, ไม่มี DELETE, ชุดทดสอบ tenant isolation ครอบคลุมตารางใหม่
+- **2026-12-03** — v1.33 Growth Content Loop (ข้อ 8.5.1, ADR 0040; นโยบายตาม ADR 0041):
+  - `modules/growth` + schema `growth` (migration 0025) และ brief ใน `content.items` + `content.item_reviews`; FORCE RLS ทุกตาราง, ไม่มี DELETE, ชุดทดสอบ tenant isolation ครอบคลุมตารางใหม่
   - Trend radar: สัญญาณพร้อมแหล่งอ้างอิง, คำค้น Search Console ที่กำลังขึ้นรายวัน (Temporal, idempotent), momentum และสถานะ ขึ้น → พีค → ขาลง → หมดกระแส พร้อมประวัติ
   - ลิงก์ UTM ต่อชิ้น (https, ไม่ redirect, `ct-<12 hex>`) และ lead อัตโนมัติจาก GA4 + Meta แยกจากตัวเลขที่คนกรอก
   - Playbook: บทเรียนที่เซิร์ฟเวอร์ตรวจกับข้อมูลและคนอนุมัติผ่าน `growth.lesson`, ตรวจซ้ำรายสัปดาห์ → `stale` + คำขอปลด, half-life 6 สัปดาห์, fatigue, scorecard และ A/B ในช่วงเวลาเดียวกัน
   - สิทธิ์ `growth.read`/`growth.write`; API 11 route; problem document มี `details.reason` สำหรับ error ฝั่ง client; Console แท็บ "เติบโต"; MCP 6 เครื่องมือ + prompt `trend_research`, `content_creator`, `review_growth` และปรับ `content_plan_week`, `write_post`
+- **2026-12-02** — v1.31 Tenant isolation suite ครอบคลุม schema `analytics` และ `vault` แล้ว และปิดช่องโหว่ที่เทสต์เจอ:
+  - เทสต์ใหม่: agency_app อ่าน/เพิ่ม/แก้/ลบแถวของ tenant อื่นไม่ได้ (รวม WITH CHECK) ทุกตาราง analytics + vault; ตารางสิทธิ์ของ `agency_agent_reader`, relay (scheduler + reminder scan) และ agency_app ถูกล็อกจาก catalog; มีแค่ agency_app ที่เข้าถึง `vault.credentials` ได้ (ADR 0028 §4); guard ใน catalog ว่าทุกตารางที่มี `tenant_id` ในทุก schema ต้อง ENABLE + FORCE RLS และทุก view ต้องเป็น `security_invoker`
+  - ช่องโหว่: SQL ที่ agent เขียนเรียก `set_config('app.tenant_id', …)` ใน SELECT เดียวแล้วอ่านข้อมูล tenant อื่นได้ แก้ด้วย migration 0024 (sealed agent scope ผูกกับ transaction id, `analytics.enter_agent_scope`) และ `runAgentQuery` เรียกก่อน READ ONLY; ADR 0028 §5 เพิ่ม amendment
 - **2026-12-02** — v1.30 Feedback Loop วงจรแรก (ข้อ 8.12, Sprint 7 ข้อ 7, ADR 0038):
   - schema `feedback` (migration 0023): คำถามที่ตอบไม่ได้ (ไม่ระบุตัวตนก่อนเก็บด้วย redaction ของ Brand Brain), เรื่องที่เอกสารขาด, เอกสารที่ร่างพร้อมคำถามอ้างอิง; FORCE RLS และ constraint ทุก invariant (อนุมัติแล้วต้องมีการตัดสินของคนและเอกสารใน Brand Brain)
   - จัดกลุ่มรายสัปดาห์แบบ deterministic (normalise ภาษาไทย ตัดคำลงท้าย/คำถาม + Jaccard ของคำและ trigram, property test); แชตหรือคนตั้งชื่อและรวมกลุ่ม

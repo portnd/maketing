@@ -26,7 +26,7 @@ and stores, and never calls a model.
 
 ## Decision
 
-### 1. A module, `modules/growth`, and a schema, `growth` (migration 0024)
+### 1. A module, `modules/growth`, and a schema, `growth` (migration 0025)
 
 - `modules/growth` follows the hexagonal layout. Its domain is pure and property-tested: momentum
   and trend states, rising queries, tracking links, attribution, the A/B rule, fatigue, recency
