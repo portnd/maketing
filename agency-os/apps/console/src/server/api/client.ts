@@ -64,6 +64,23 @@ export interface RequirementStatusChange {
   readonly note?: string;
   readonly evidenceUrl?: string;
 }
+export type WeeklySummary = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/reports/weekly',
+  'get',
+  200
+>;
+export type MetricSummary = WeeklySummary['metrics'][number];
+export type Metric = MetricSummary['metric'];
+export type ChannelMover = WeeklySummary['channels'][number];
+export type CampaignMover = WeeklySummary['campaigns'][number];
+export type SourceFreshness = WeeklySummary['freshness'][number];
+export type WeekPair = ChannelMover['sessions'];
+export type Anomaly = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/anomalies',
+  'get',
+  200
+>['items'][number];
+export type AnomalyStatus = Anomaly['status'];
 export type ErasureReason = NonNullable<
   paths['/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}']['delete']['parameters']['query']
 >['reason'];
@@ -351,6 +368,23 @@ export interface ApiClient {
     brandId: string,
     customerId: string,
   ) => Promise<Customer>;
+  /** The week starting on `weekStart` (a Monday); without it, the last week that has ended. */
+  readonly weeklySummary: (
+    tenantId: string,
+    brandId: string,
+    weekStart: string | undefined,
+  ) => Promise<WeeklySummary>;
+  /** The newest anomalies, open ones only or all. */
+  readonly listAnomalies: (
+    tenantId: string,
+    brandId: string,
+    status: AnomalyStatus | undefined,
+  ) => Promise<readonly Anomaly[]>;
+  readonly acknowledgeAnomaly: (
+    tenantId: string,
+    brandId: string,
+    anomalyId: string,
+  ) => Promise<Anomaly>;
 }
 
 /**
@@ -795,6 +829,38 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/reports/seo-page-two', {
           params: { path: { tenantId, brandId }, query: { days, limit: 500 } },
         }),
+      );
+    },
+
+    async weeklySummary(tenantId, brandId, weekStart) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/reports/weekly', {
+          params: {
+            path: { tenantId, brandId },
+            query: weekStart === undefined ? {} : { weekStart },
+          },
+        }),
+      );
+    },
+
+    async listAnomalies(tenantId, brandId, status) {
+      const page = unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/anomalies', {
+          params: {
+            path: { tenantId, brandId },
+            query: { limit: PAGE_SIZE, ...(status === undefined ? {} : { status }) },
+          },
+        }),
+      );
+      return page.items;
+    },
+
+    async acknowledgeAnomaly(tenantId, brandId, anomalyId) {
+      return unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/anomalies/{anomalyId}/acknowledge',
+          { params: { path: { tenantId, brandId, anomalyId } } },
+        ),
       );
     },
   };

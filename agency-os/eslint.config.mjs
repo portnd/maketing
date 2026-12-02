@@ -27,7 +27,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/coverage/**',
-      '**/reports/**',
+      '**/reports/mutation/**',
       '**/.turbo/**',
       '**/.stryker-tmp/**',
       'infra/**',

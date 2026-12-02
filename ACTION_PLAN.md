@@ -333,6 +333,8 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - [ ] Connector: GA4, Meta (read), LINE statistics และ Google Business Profile (เมื่อได้สิทธิ์) + CSV import
 - [ ] Data sync รายวันแบบ idempotent และ backfill ได้ → ตาราง performance แบบ partition
 - [ ] รายงานรายสัปดาห์ภาษาไทยอัตโนมัติ (อะไรเกิดขึ้น, ทำไม และควรทำอะไรต่อ) + anomaly alert
+  - ✅ (2026-12-02, ADR 0034) Reporting Engine v1 ฝั่งตัวเลข: สรุปรายสัปดาห์แบบ deterministic (เทียบสัปดาห์ก่อนและค่าเฉลี่ย 4 สัปดาห์, ช่องทาง/แคมเปญที่เปลี่ยนมากที่สุด, ความสดของข้อมูล) + ตรวจความผิดปกติทุกเช้า 09:00 (วันเดียวกันของ 8 สัปดาห์ก่อน, median + MAD) แสดงในแท็บ "รายงาน" ของ Console และร่างรายงานภาษาไทยใน Claude chat ด้วย prompt `weekly_report`
+  - ยังไม่ทำ: ส่งรายงานให้ลูกค้าอัตโนมัติตามเวลา (ตอนนี้ทีมตรวจร่างแล้วส่งเอง) และแจ้งเตือนความผิดปกติไป LINE/อีเมล (ต่อจาก outbox event `reporting.anomaly_detected`)
 
 **Exit criteria:** ตัวเลขตรงกับแพลตฟอร์มต้นทาง (คลาดเคลื่อน ≤ 1%) และลูกค้า #1 ได้รับรายงานอัตโนมัติฉบับแรก
 
@@ -444,6 +446,11 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **DoD v1:** ตัวเลขคลาดเคลื่อน ≤ 1%, ส่งตรงเวลา 100% และ sync แบบ idempotent
 - **ฐานข้อมูล:** ใช้ Data Foundation ข้อ 8.10 (sync ทุกชั่วโมงเข้า `analytics`) ถามข้อมูลข้ามแพลตฟอร์มได้ในคำถามเดียว และมี dashboard ที่ลูกค้าเปิดผ่านลิงก์ที่ต้อง login
 - **KPI:** ชั่วโมงทำรายงานต่อลูกค้า (เป้า 0) และอัตราการเปิดอ่าน
+- **ความคืบหน้า (2026-12-02, ADR 0034):** v1 อยู่ใน `modules/analytics` เพราะทุกตัวเลขมาจาก warehouse เดียวกัน (แยกเป็น module เมื่อต้องใช้ข้อมูลจาก engine อื่น เช่น Booking)
+  - **ตัวเลข:** API `GET …/reports/weekly` สรุป 8 ตัวชี้วัด (คลิก/การแสดงผลจาก Search Console, เซสชัน/key events/รายได้จาก GA4, ค่าโฆษณา/ลีด/การซื้อจาก Meta) เทียบสัปดาห์ก่อนและค่าเฉลี่ย 4 สัปดาห์ พร้อมช่องทางและแคมเปญที่เปลี่ยนมากที่สุด และบอกว่าแหล่งไหนข้อมูลยังไม่ครบ
+  - **ความผิดปกติ:** Temporal schedule 09:00 (เวลาไทย) ตรวจ 7 วันล่าสุดที่ข้อมูลนิ่งแล้ว เทียบกับ median ของวันเดียวกันใน 8 สัปดาห์ก่อน ต้องผ่านทั้ง robust z-score และ % ที่เปลี่ยน (info ≥ 3σ และ 25%, warning ≥ 4σ และ 40%, critical ≥ 6σ และ 60%) ตัวเลขน้อยกว่าเกณฑ์ขั้นต่ำไม่แจ้ง เก็บใน `analytics.anomalies` แบบ idempotent พร้อม outbox event และทีมกด "รับทราบ" ได้ (audit)
+  - **ร่างรายงาน:** MCP `get_weekly_summary`, `list_anomalies` และ prompt `weekly_report` ให้ Claude chat เขียนภาษาไทย 3 หัวข้อจากตัวเลขในเครื่องมือเท่านั้น
+  - **ยังขาด:** ส่งรายงานอัตโนมัติตรงเวลา (DoD "ส่งตรงเวลา 100%"), แจ้งเตือนไป LINE/อีเมล, ปฏิทินวันหยุด และ dashboard ที่ลูกค้าเปิดเอง
 
 ### 8.3 Conversation Engine
 - **เป้าหมาย:** เปลี่ยนแชตเป็นการจองตลอด 24 ชั่วโมงโดยไม่เพิ่มแอดมิน
@@ -643,7 +650,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 ### 8.15 Website Launch Workflow: จากการวิจัยตลาดถึงวัน launch (ต่อยอดข้อ 8.14, รอ D9)
 
-> **สำหรับ agent ที่รับช่วงไปทำ:** ข้อนี้คือสเปกที่ต้องทำตาม อ่านคู่กับข้อ 8.10–8.14, ADR 0026, 0028, 0030, 0031, 0032 (Booking), 0033 และ ENGINEERING_STANDARDS ห้ามเริ่มเขียนโค้ดก่อน Founder อนุมัติ D9 และ ADR 0034 (ข้อ 8.15.9) รายการที่ติด **TO VERIFY** ต้องตรวจจากเอกสารทางการก่อนใช้ และบันทึกผลใน ADR
+> **สำหรับ agent ที่รับช่วงไปทำ:** ข้อนี้คือสเปกที่ต้องทำตาม อ่านคู่กับข้อ 8.10–8.14, ADR 0026, 0028, 0030, 0031, 0032 (Booking), 0033 และ ENGINEERING_STANDARDS ห้ามเริ่มเขียนโค้ดก่อน Founder อนุมัติ D9 และ ADR 0035 (ข้อ 8.15.9) รายการที่ติด **TO VERIFY** ต้องตรวจจากเอกสารทางการก่อนใช้ และบันทึกผลใน ADR
 
 #### 8.15.1 เป้าหมายและหลักการ
 - **ผลลัพธ์:** เว็บที่พร้อม launch เพื่อโปรโมทแบรนด์ ทุกการตัดสินใจเรื่องโครงหน้า คอนเทนต์ และดีไซน์ อธิบายได้ด้วยหลักฐานว่า **ลูกค้าของแบรนด์คือใคร ค้นหาอะไร พูดภาษาอะไร กังวลเรื่องอะไร และคอนเทนต์แบบไหนได้ผลในหมวดนี้ตอนนี้**
@@ -792,7 +799,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - สิ่งที่พิสูจน์แล้วกลับเข้า Brand Brain เป็น Learning (ข้อ 8.1)
 
 #### 8.15.9 สิ่งที่ต้องสร้างในระบบ
-- **ADR 0034 (เขียนก่อนเริ่มโค้ด):** แหล่งข้อมูลวิจัยและเงื่อนไขของแต่ละแหล่ง (ผลการตรวจ TO VERIFY ในตารางข้อ 8.15.4), โมเดล evidence/finding/persona, state machine ของ launch project และด่านอนุมัติ พร้อมแก้ ADR 0033 ให้อ้างถึงข้อนี้
+- **ADR 0035 (เขียนก่อนเริ่มโค้ด):** แหล่งข้อมูลวิจัยและเงื่อนไขของแต่ละแหล่ง (ผลการตรวจ TO VERIFY ในตารางข้อ 8.15.4), โมเดล evidence/finding/persona, state machine ของ launch project และด่านอนุมัติ พร้อมแก้ ADR 0033 ให้อ้างถึงข้อนี้
 - **Module `insight` (schema `insight`, FORCE RLS, `tenant_id`, UUIDv7):** ใช้ร่วมกับ Feedback Loop (ข้อ 8.12) และ Insight Engine (ข้อ 8.9) ไม่สร้างซ้ำ
   - `sources` (url หรือ dataset, platform, วิธีได้มา, ฐานตามเงื่อนไขแพลตฟอร์ม, วันที่เข้าถึง)
   - `evidence` (source, ประเภท, ตัวเลข/สรุป, ไม่มีข้อมูลส่วนบุคคล — มี check constraint ความยาว)
@@ -818,7 +825,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 | Sprint | งาน | Exit criteria |
 |---|---|---|
-| **Web 0 · Research foundation** | ADR 0034 + แก้ ADR 0033; module `insight` + migration + isolation suite; `launch_projects` + state machine + gate (ใช้ approvals เดิม); collector Keyword Planner (ถ้ามี token), YouTube, PageSpeed/CrUX; API + MCP สำหรับขั้น 0–1; prompt `launch_intake`, `research_market_and_audience`; Console หน้า Launch Project + Research Dossier; eval `launch_research`; data catalog | Research Dossier ของลูกค้า #1 ผ่านด่านคุณภาพอัตโนมัติ และผ่าน `research_approved` + `personas_confirmed` |
+| **Web 0 · Research foundation** | ADR 0035 + แก้ ADR 0033; module `insight` + migration + isolation suite; `launch_projects` + state machine + gate (ใช้ approvals เดิม); collector Keyword Planner (ถ้ามี token), YouTube, PageSpeed/CrUX; API + MCP สำหรับขั้น 0–1; prompt `launch_intake`, `research_market_and_audience`; Console หน้า Launch Project + Research Dossier; eval `launch_research`; data catalog | Research Dossier ของลูกค้า #1 ผ่านด่านคุณภาพอัตโนมัติ และผ่าน `research_approved` + `personas_confirmed` |
 | **Web 1 · Strategy + site-kit + design** | Site Strategy (schema, prompt, ตรวจอัตโนมัติ, Console sitemap/page brief); site-kit v1 (ข้อ 8.14); design directions + renderer + ตรวจอัตโนมัติ + หน้าเปรียบเทียบ; eval `site_strategy` | strategy ผ่าน `strategy_approved` และลูกค้าเลือกดีไซน์ในระบบ |
 | **Web 2 · Content + workspace + staging** | `write_site_content` + ตรวจข้อเท็จจริงกับ Brand Brain; provision workspace + repo; schema `web` คอนเทนต์ + Content Delivery API; managed hosting + Cloudflare; staging; หน้ากฎหมายจาก template ทนาย; eval `site_content` | staging มีครบทุกหน้า ผ่าน `content_approved` |
 | **Web 3 · QA + launch** | Launch Readiness Report อัตโนมัติ; redirect/migration; monitoring + alert; runbook launch/rollback; go/no-go flow; แผนประกาศเปิดตัวผ่าน Content/Media + approval | เว็บลูกค้า #1 ขึ้น production, Readiness ผ่าน 100%, rollback ทดสอบจริงแล้ว |
@@ -1132,13 +1139,14 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 **Sprint 9:** Feedback Loop ระยะที่ 2 (ข้อ 8.12): รีวิว Google และคอมเมนต์ในเพจลูกค้า → ตัวจัดประเภทพร้อม golden eval → insight board → Experiment backlog ที่ผูกกับผลจาก `analytics` รวม pain-point mining → มุมโฆษณาและสคริปต์ UGC
 
-**Web Engine + Website Launch Workflow (ข้อ 8.14–8.15, ADR 0033 + 0034):** Web 0 → Web 1 → Web 2 → Web 3 → Web 4 ตามตารางข้อ 8.15.10 เริ่มหลัง Founder ตัดสิน D9, D13, D14 และได้ C12–C14 (แนะนำต่อจาก Sprint 8)
+**Web Engine + Website Launch Workflow (ข้อ 8.14–8.15, ADR 0033 + 0035):** Web 0 → Web 1 → Web 2 → Web 3 → Web 4 ตามตารางข้อ 8.15.10 เริ่มหลัง Founder ตัดสิน D9, D13, D14 และได้ C12–C14 (แนะนำต่อจาก Sprint 8)
 
 **ภายหลัง:** ข้อมูลสาธารณะ (Pantip, คู่แข่ง, AI search/GEO) และการเสนอ Brand Profile เวอร์ชันใหม่จากหลักฐานที่สะสม
 
 ---
 
 ### Changelog
+- **2026-12-02** — v1.24 Reporting Engine v1 (W5, ADR 0034): สรุปรายสัปดาห์แบบ deterministic และตรวจความผิดปกติทุกเช้า (median + MAD ของวันเดียวกัน 8 สัปดาห์, migration 0020 `analytics.anomalies`), แท็บ "รายงาน" ใน Console, MCP `get_weekly_summary`, `list_anomalies` และ prompt `weekly_report` (ADR เดิม 0033 เปลี่ยนเป็น 0034 เพราะ 0033 เป็น Web Engine แล้ว และ ADR วิจัยของ Website Launch Workflow ที่วางแผนไว้เลื่อนเป็น 0035)
 - **2026-12-02** — v1.23 เพิ่มข้อ 8.15 Website Launch Workflow: 8 ขั้น (intake → research → strategy → design → content → build/QA → launch → hypercare) พร้อมด่านอนุมัติใน state machine ของระบบ, ตารางแหล่งข้อมูลวิจัยและเงื่อนไขของแต่ละแหล่ง, Research Dossier ที่ทุก finding ต้องมีหลักฐาน, Site Strategy, Launch Readiness Report และลำดับสร้าง Web 0–4 สำหรับ agent ที่รับช่วงไปทำ; เพิ่ม D13–D16, C12–C14, R13 และปรับแผนงานในข้อ 8.14
 - **2026-12-02** — v1.22 เสนอ Web Engine (ข้อ 8.14, ADR 0033 สถานะ Proposed): ดีไซน์หลายแบบให้ลูกค้าเลือกผ่านหน้าเปรียบเทียบ, workspace + repo แยกต่อเว็บ, Agency OS เป็นต้นทางคอนเทนต์ และ deploy ได้ทั้ง server ของเราและของลูกค้า; เพิ่ม D9–D12, R12, ข้อ 9.5 และโครงสร้าง repo/data model
 - **2026-12-02** — v1.21 Booking Engine v1 (ข้อ 8.4, ADR 0032) เสร็จก่อนกำหนด W6–W7:

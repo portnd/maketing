@@ -63,7 +63,10 @@ export const workerConfigSchema = z
      * (ADR 0028 §4). Without them, Meta connections fail closed with CONFIG_INVALID.
      */
     VAULT_PRIVATE_KEYS: vaultPrivateKeysSchema.optional(),
-    /** The hourly analytics sync schedule; turn off where no syncs should run (e.g. tests). */
+    /**
+     * The hourly analytics sync and the daily anomaly scan schedules (ADR 0028, 0034); turn off
+     * where no syncs should run (e.g. tests).
+     */
     ANALYTICS_SCHEDULE_ENABLED: booleanFlag.prefault('true'),
     /** The 5-minute booking reminder schedule (ADR 0032 §7); off where none should run. */
     BOOKING_REMINDER_SCHEDULE_ENABLED: booleanFlag.prefault('true'),

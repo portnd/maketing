@@ -1,7 +1,16 @@
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { access, requireTenantScope } from '../http/access.js';
-import { MAX_META_ADS_ROWS, PAGE_TWO_LIMITS } from '@agency-os/analytics';
+import {
+  ANOMALY_STATUSES,
+  DEFAULT_ANOMALY_PAGE,
+  MARKETING_METRICS,
+  MAX_ANOMALY_PAGE,
+  MAX_META_ADS_ROWS,
+  PAGE_TWO_LIMITS,
+  SEVERITIES,
+} from '@agency-os/analytics';
+import { decodeIdCursor, encodeIdCursor } from '../http/cursor.js';
 import type { AnalyticsPort } from '../ports.js';
 
 const isoDate = z.iso.date();
@@ -21,6 +30,82 @@ const connectionView = z.object({
 
 const brandParams = z.object({ tenantId: z.uuid(), brandId: z.uuid() });
 const connectionParams = brandParams.extend({ connectionId: z.uuid() });
+const anomalyParams = brandParams.extend({ anomalyId: z.uuid() });
+
+const dateWindow = z.object({ start: isoDate, end: isoDate });
+const weekPair = z.object({
+  thisWeek: z.number().int(),
+  lastWeek: z.number().int(),
+  changePct: z.number().optional(),
+});
+const metricName = z.enum(MARKETING_METRICS);
+
+const weeklySummaryView = z.object({
+  week: dateWindow,
+  previousWeek: dateWindow,
+  averageWeeks: dateWindow,
+  complete: z.boolean(),
+  metrics: z.array(
+    z.object({
+      metric: metricName,
+      currency: z.string().length(3).optional(),
+      thisWeek: z.number().int(),
+      lastWeek: z.number().int(),
+      fourWeekAverage: z.number().int(),
+      changeVsLastWeekPct: z.number().optional(),
+      changeVsAveragePct: z.number().optional(),
+    }),
+  ),
+  channels: z.array(
+    z.object({
+      channel: z.string(),
+      currency: z.string().length(3),
+      sessions: weekPair,
+      keyEvents: weekPair,
+      revenueMinor: weekPair,
+    }),
+  ),
+  campaigns: z.array(
+    z.object({
+      adAccount: z.string(),
+      campaignId: z.string(),
+      campaignName: z.string(),
+      currency: z.string().length(3),
+      spendMinor: weekPair,
+      leads: weekPair,
+      purchases: weekPair,
+    }),
+  ),
+  freshness: z.array(
+    z.object({
+      provider: z.enum(['search_console', 'ga4', 'meta_ads']),
+      account: z.string(),
+      status: z.enum(['active', 'paused', 'needs_attention', 'revoked']),
+      syncedThrough: isoDate.optional(),
+      lastSyncedAt: z.iso.datetime().optional(),
+      lagging: z.boolean(),
+    }),
+  ),
+});
+
+const anomalyView = z.object({
+  id: z.uuid(),
+  brandId: z.uuid(),
+  metric: metricName,
+  date: isoDate,
+  value: z.number().int(),
+  expected: z.number().int(),
+  deviationPct: z.number().optional(),
+  zScore: z.number().optional(),
+  baselineSize: z.number().int().positive(),
+  direction: z.enum(['up', 'down']),
+  severity: z.enum(SEVERITIES),
+  currency: z.string().length(3).optional(),
+  status: z.enum(ANOMALY_STATUSES),
+  acknowledgedBy: z.uuid().optional(),
+  acknowledgedAt: z.iso.datetime().optional(),
+  detectedAt: z.iso.datetime(),
+});
 
 /**
  * Data connections of a brand (ADR 0028): which provider accounts sync into the analytics
@@ -242,6 +327,99 @@ export const analyticsRoutes: FastifyPluginCallbackZod<{ analytics: AnalyticsPor
         await analytics.metaAdsDaily(scope, request.params.brandId, request.query),
       );
       return { items: [...items] };
+    },
+  );
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/reports/weekly',
+    {
+      config: { access: access.tenant('analytics.read') },
+      schema: {
+        summary:
+          'Weekly summary of a brand: each metric against last week and the 4-week average, top movers and data freshness',
+        description:
+          'Weeks run Monday to Sunday. Without `weekStart`, the last week that has ended (Asia/Bangkok). ' +
+          '`fourWeekAverage` averages the four weeks before the week. `complete` is false while any ' +
+          'active source has not synced through the week; `freshness` says which. Money is in the ' +
+          'minor unit of `currency` (satang, cents). Channels are GA4 channel groups ranked by the ' +
+          'change in sessions; campaigns are Meta campaigns ranked by the change in spend, at most 5 ' +
+          'each. Campaign names are typed by the client team.',
+        tags: ['analytics'],
+        params: brandParams,
+        querystring: z.strictObject({ weekStart: isoDate.optional() }),
+        response: { 200: weeklySummaryView },
+      },
+    },
+    async (request) => {
+      const scope = requireTenantScope(request.principal);
+      return unwrap(
+        await analytics.weeklySummary(scope, request.params.brandId, {
+          weekStart: request.query.weekStart,
+        }),
+      );
+    },
+  );
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/anomalies',
+    {
+      config: { access: access.tenant('analytics.read') },
+      schema: {
+        summary: 'Anomalies found on the brand metrics, newest first',
+        description:
+          'A day is an anomaly when it breaks from the same weekday over the previous 8 weeks ' +
+          '(median and MAD) by both a robust z-score and a relative change; tiny volumes are never ' +
+          'flagged. `expected` is the baseline median; `deviationPct` is absent when it is 0.',
+        tags: ['analytics'],
+        params: brandParams,
+        querystring: z.strictObject({
+          status: z.enum(ANOMALY_STATUSES).optional(),
+          limit: z.coerce.number().int().min(1).max(MAX_ANOMALY_PAGE).default(DEFAULT_ANOMALY_PAGE),
+          cursor: z.string().max(256).optional(),
+        }),
+        response: {
+          200: z.object({ items: z.array(anomalyView), nextCursor: z.string().optional() }),
+        },
+      },
+    },
+    async (request) => {
+      const scope = requireTenantScope(request.principal);
+      let after: string | undefined;
+      if (request.query.cursor !== undefined) {
+        const decoded = decodeIdCursor(request.query.cursor);
+        if (!decoded.ok) throw decoded.error;
+        after = decoded.value;
+      }
+      const page = unwrap(
+        await analytics.listAnomalies(scope, request.params.brandId, {
+          status: request.query.status,
+          limit: request.query.limit,
+          ...(after !== undefined && { after }),
+        }),
+      );
+      return {
+        items: [...page.items],
+        ...(page.nextAfter !== undefined && { nextCursor: encodeIdCursor(page.nextAfter) }),
+      };
+    },
+  );
+
+  app.post(
+    '/v1/tenants/:tenantId/brands/:brandId/anomalies/:anomalyId/acknowledge',
+    {
+      config: { access: access.tenant('analytics.manage') },
+      schema: {
+        summary: 'Acknowledge an anomaly (audited); acknowledging it again changes nothing',
+        tags: ['analytics'],
+        params: anomalyParams,
+        response: { 200: anomalyView },
+      },
+    },
+    async (request) => {
+      const scope = requireTenantScope(request.principal);
+      return unwrap(
+        await analytics.acknowledgeAnomaly(scope, request.params.brandId, request.params.anomalyId),
+      );
     },
   );
 

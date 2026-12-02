@@ -138,6 +138,16 @@ test('a team member connects Search Console to a brand, then pauses and resumes 
   const ga4 = page.getByRole('listitem').filter({ hasText: `properties/${propertyId}` });
   await expect(ga4).toContainText('Google Analytics 4');
   await expect(ga4).toContainText('รอดึงข้อมูลครั้งแรก');
+
+  // The report tab: nothing synced yet, so the week is flagged incomplete and nothing is anomalous.
+  await page.getByRole('link', { name: 'รายงาน', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'สรุปรายสัปดาห์' })).toBeVisible();
+  await expect(page.getByText('ข้อมูลสัปดาห์นี้ยังไม่ครบ', { exact: false })).toBeVisible();
+  await expect(page.getByText('ยังไม่มีข้อมูล', { exact: true })).toHaveCount(2);
+  await expect(page.getByRole('rowheader', { name: 'คลิกจาก Google Search' })).toBeVisible();
+  await expect(page.getByText('ไม่มีความผิดปกติที่รอรับทราบ')).toBeVisible();
+  await page.getByRole('link', { name: '← สัปดาห์ก่อน' }).click();
+  await expect(page).toHaveURL(/\/reports\?week=\d{4}-\d{2}-\d{2}$/);
 });
 
 test('returns to the page the user asked for, but never to another site', async ({ page }) => {

@@ -134,3 +134,67 @@ export {
 export { createMetaAdsClient } from './infrastructure/meta-ads-client.js';
 export { createVaultCredentialReader } from './infrastructure/vault-credential-reader.js';
 export type { CredentialReader, MetaAdsSource } from './application/ports.js';
+export {
+  ANOMALY_STATUSES,
+  createAnomalyService,
+  DEFAULT_ANOMALY_PAGE,
+  MAX_ANOMALY_PAGE,
+  REPORTING_TIME_ZONE,
+  SCAN_TENANT_PAGE,
+  type ActiveConnection,
+  type AnomalyId,
+  type AnomalyPage,
+  type AnomalyService,
+  type AnomalyStatus,
+  type AnomalyStore,
+  type AnomalyView,
+  type MetricTotalsQuery,
+  type MetricTotalsReader,
+  type ScanOutcome,
+} from './application/anomaly-service.js';
+export {
+  createWeeklyReportService,
+  type CampaignMover,
+  type CampaignWeeks,
+  type ChannelMover,
+  type ChannelWeeks,
+  type ConnectionFreshness,
+  type WeeklyReportService,
+  type WeeklyReportStore,
+  type WeeklySummary,
+  type WeekSums,
+} from './application/weekly-report.js';
+export {
+  ANOMALY_LOOKBACK_DAYS,
+  ANOMALY_POLICY,
+  ANOMALY_WINDOW_DAYS,
+  detectAnomalies,
+  detectAnomaly,
+  SEVERITIES,
+  type AnomalyPolicy,
+  type DetectedAnomaly,
+  type Detection,
+  type Direction,
+  type Severity,
+} from './domain/anomaly-detection.js';
+export {
+  isMarketingMetric,
+  MARKETING_METRICS,
+  METRICS,
+  type MarketingMetric,
+  type MetricDefinition,
+  type MetricPoint,
+} from './domain/marketing-metrics.js';
+export {
+  AVERAGE_WEEKS,
+  TOP_MOVERS,
+  type MetricSummary,
+  type ReportWeeks,
+  type SourceFreshness,
+  type WeekPair,
+} from './domain/weekly-summary.js';
+export {
+  ANOMALY_DETECTED_EVENT,
+  createAnomalyStore,
+  createWeeklyReportStore,
+} from './infrastructure/kysely-reporting-store.js';
