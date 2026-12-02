@@ -3,15 +3,20 @@ import { withClient } from '@agency-os/testing';
 import { randomBytes } from 'node:crypto';
 import { inject } from 'vitest';
 import { createDatabase, type Database } from '../src/database.js';
+import type { ProvidedPostgres } from '../src/testing/global-setup.js';
 
-export const postgres = (): { adminUrl: string; appUrl: string; relayUrl: string } =>
-  inject('postgres');
+export const postgres = (): ProvidedPostgres => inject('postgres');
 
 /** Kysely connected as the unprivileged application role (RLS applies). */
 export function appDatabase(): Database {
+  return databaseAs(postgres().appUrl, 'db-tests');
+}
+
+/** Kysely connected as any login role, e.g. the relay's or the agent reader's. */
+export function databaseAs(connectionString: string, applicationName: string): Database {
   return createDatabase({
-    connectionString: postgres().appUrl,
-    applicationName: 'db-tests',
+    connectionString,
+    applicationName,
     maxConnections: 4,
     connectionTimeoutMs: 5_000,
     idleTimeoutMs: 1_000,

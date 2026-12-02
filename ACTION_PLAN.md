@@ -1161,6 +1161,9 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — Tenant isolation suite ครอบคลุม schema `analytics` และ `vault` แล้ว และปิดช่องโหว่ที่เทสต์เจอ:
+  - เทสต์ใหม่: agency_app อ่าน/เพิ่ม/แก้/ลบแถวของ tenant อื่นไม่ได้ (รวม WITH CHECK) ทุกตาราง analytics + vault; ตารางสิทธิ์ของ `agency_agent_reader`, relay (scheduler + reminder scan) และ agency_app ถูกล็อกจาก catalog; มีแค่ agency_app ที่เข้าถึง `vault.credentials` ได้ (ADR 0028 §4); guard ใน catalog ว่าทุกตารางที่มี `tenant_id` ในทุก schema ต้อง ENABLE + FORCE RLS และทุก view ต้องเป็น `security_invoker`
+  - ช่องโหว่: SQL ที่ agent เขียนเรียก `set_config('app.tenant_id', …)` ใน SELECT เดียวแล้วอ่านข้อมูล tenant อื่นได้ แก้ด้วย migration 0025 (sealed agent scope ผูกกับ transaction id, `analytics.enter_agent_scope`) และ `runAgentQuery` เรียกก่อน READ ONLY; ADR 0028 §5 เพิ่ม amendment
 - **2026-12-02** — v1.28 Client Portal v1 (W12, ADR 0039) เสร็จก่อนกำหนด:
   - อยู่ใน `apps/console` ที่ `/portal/t/{tenant}/brands/{brand}` (ไม่แยก `apps/portal`) ใช้ BFF, Keycloak client, session ใน Valkey และ CSP เดิม; ลูกค้าเข้าพอร์ทัลทันทีหลัง login, คอนโซลส่ง role ฝั่งลูกค้ากลับไปที่พอร์ทัล และทีมเอเจนซี่ดูตัวอย่างได้ด้วยสิทธิ์ของตัวเอง
   - หน้า: ภาพรวม (ตัวเลขสำคัญเทียบสัปดาห์ก่อน, งานรออนุมัติ, การจอง 7 วันข้างหน้า, ความผิดปกติ, มูลค่าไปป์ไลน์และที่ปิดได้ปีนี้), รออนุมัติ (คอนเทนต์ผ่าน `content.approve`, ข้อความติดต่อและใบเสนอราคาผ่าน `pipeline.approve` ไม่ใช้ route อนุมัติทั่วไป; ขอให้แก้ไขต้องมีความเห็น), การจอง (ไม่มีข้อมูลส่วนบุคคล; ผู้ดูแลฝั่งลูกค้ายืนยัน/ยกเลิกได้) และรายงาน (CSV สร้างใน BFF: UTF-8 + BOM, กัน formula injection)

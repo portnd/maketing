@@ -10,6 +10,8 @@ export interface ProvidedPostgres {
   readonly appUrl: string;
   /** Login role that inherits `agency_outbox_relay` — what the outbox relay uses. */
   readonly relayUrl: string;
+  /** Login role that inherits `agency_agent_reader` — what agent-written SQL runs as. */
+  readonly readerUrl: string;
 }
 
 declare module 'vitest' {
@@ -45,6 +47,12 @@ export default async function setup(project: TestProject): Promise<() => Promise
     memberOf: 'agency_outbox_relay',
   });
 
-  project.provide('postgres', { adminUrl: postgres.adminUrl, appUrl, relayUrl });
+  const readerUrl = await createLoginRole(postgres.adminUrl, {
+    name: 'agency_agent_reader_login',
+    password: 'agency_agent_reader_login',
+    memberOf: 'agency_agent_reader',
+  });
+
+  project.provide('postgres', { adminUrl: postgres.adminUrl, appUrl, relayUrl, readerUrl });
   return () => postgres.stop();
 }

@@ -142,13 +142,31 @@ The vault is `platform/vault` plus the table `vault.credentials` (tenant-scoped,
   - `SELECT` from `analytics_read`;
   - `SELECT` the `analytics` fact tables and the non-secret columns of `connections` that those
     views read, scoped to the tenant by RLS;
-  - execute `core.current_tenant_id()`.
+  - execute `analytics.enter_agent_scope(tenant)` and `analytics.agent_tenant_id()` (the sealed
+    scope below).
 
-  It has nothing else: no writes, and no access to `vault`, `sync_runs`, the rest of `core` or
+  It has nothing else: no writes, and no access to `vault`, `sync_runs`, `anomalies`, `core` or
   other modules.
 
+- **Sealed tenant scope** (amendment, 2026-12-02, migration 0025). The reader's policies used
+  to compare `tenant_id` with `core.current_tenant_id()`, which reads the setting
+  `app.tenant_id`. Every role may call `set_config`, so one agent-written `SELECT` could point
+  that setting at another tenant and read its facts in the same statement. The tenant isolation
+  suite found this.
+  - **Seal.** `analytics.enter_agent_scope(tenant)` records the tenant for the current
+    transaction id in `analytics.agent_scopes`. No role has any privilege on that table; only the
+    two `SECURITY DEFINER` functions reach it.
+  - **Policies.** The reader's policies compare `tenant_id` with
+    `(SELECT analytics.agent_tenant_id())`, the sealed tenant of this transaction or NULL. They
+    never read `app.tenant_id`.
+  - **Once per transaction.** A second `enter_agent_scope` in the same transaction is refused,
+    and entering writes a row, so it also fails once the transaction is `READ ONLY`.
+  - **Expiry.** Rows older than an hour are deleted on the next entry.
+  - **Why not revoke `set_config`.** That needs a superuser, which managed PostgreSQL does not
+    give us, and the other roles need it.
+
 - **Query runner.** `@agency-os/analytics` runs agent SQL:
-  - in a `READ ONLY` transaction, as that role, with the tenant scope set;
+  - in a transaction that first enters the sealed scope, then turns `READ ONLY`, as that role;
   - with `statement_timeout` at 5 s;
   - wrapped so at most 1,000 rows come back;
   - after a guard rejects anything but a single `SELECT`/`WITH` statement. The guard is defence in

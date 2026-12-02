@@ -1,4 +1,4 @@
-import { withAccessScope, type Database } from '@agency-os/db';
+import type { Database } from '@agency-os/db';
 import { AppError, err, ok, type Result, type TenantId } from '@agency-os/kernel';
 import { sql } from 'kysely';
 import { checkAgentSql } from '../domain/agent-sql.js';
@@ -34,7 +34,7 @@ const EXPLAINED: Readonly<Record<string, string>> = {
  * - checked to be a single SELECT/WITH first;
  * - inside a READ ONLY transaction with a short statement timeout;
  * - on a connection whose role (agency_agent_reader) can only read the analytics views and
- *   their fact tables, scoped to the tenant by RLS;
+ *   their fact tables, scoped by RLS to the tenant sealed into this transaction;
  * - with at most `maxRows` rows returned.
  */
 export async function runAgentQuery(
@@ -49,7 +49,11 @@ export async function runAgentQuery(
   const timeoutMs = Math.trunc(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
   try {
-    const rows = await withAccessScope(reader, { tenantId }, async (trx) => {
+    const rows = await reader.transaction().execute(async (trx) => {
+      // Seal the tenant first (migration 0025): the reader's policies read this, never
+      // app.tenant_id, which the agent's own SQL could rewrite with set_config. Entering writes,
+      // so it must come before READ ONLY, and a second entry is refused.
+      await sql`SELECT analytics.enter_agent_scope(${tenantId})`.execute(trx);
       await sql`SET TRANSACTION READ ONLY`.execute(trx);
       await sql`SELECT set_config('statement_timeout', ${`${String(timeoutMs)}ms`}, true)`.execute(
         trx,
