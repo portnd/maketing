@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FormState } from '../server/actions/form-state';
@@ -65,8 +65,14 @@ describe('AnomalyList', () => {
 
   it('acknowledges an open anomaly with its own action, never an acknowledged one', async () => {
     const user = userEvent.setup();
-    const action = vi.fn(() =>
-      Promise.resolve<FormState>({ status: 'success', message: 'รับทราบแล้ว' }),
+    // The test settles the action itself, inside act(), so React has committed the outcome before
+    // the assertion: no polling window that a slow CI runner can outlast.
+    let settle: (state: FormState) => void = () => undefined;
+    const action = vi.fn(
+      () =>
+        new Promise<FormState>((resolve) => {
+          settle = resolve;
+        }),
     );
     const acknowledge = vi.fn(() => action);
     render(<AnomalyList anomalies={[OPEN, ACKNOWLEDGED]} acknowledge={acknowledge} />);
@@ -74,6 +80,12 @@ describe('AnomalyList', () => {
     expect(acknowledge).toHaveBeenCalledWith(OPEN.id);
     await user.click(screen.getByRole('button', { name: 'รับทราบ' }));
     expect(action).toHaveBeenCalledTimes(1);
-    expect(await screen.findByRole('status')).toHaveProperty('textContent', 'รับทราบแล้ว');
+    expect(screen.getByRole('button', { name: 'กำลังบันทึก…' })).toHaveProperty('disabled', true);
+    await act(async () => {
+      settle({ status: 'success', message: 'รับทราบแล้ว' });
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('status')).toHaveProperty('textContent', 'รับทราบแล้ว');
+    expect(screen.getByRole('button', { name: 'รับทราบ' })).toHaveProperty('disabled', false);
   });
 });
