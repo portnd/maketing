@@ -18,6 +18,13 @@ import type {
   HookType,
 } from '@agency-os/content';
 import type {
+  DocumentAction,
+  GapDocumentKind,
+  GapDocumentStatus,
+  QuestionChannel,
+  TopicStatus,
+} from '@agency-os/feedback';
+import type {
   LessonArea,
   LessonDirection,
   LessonMetric,
@@ -1294,6 +1301,178 @@ export interface ContentPort {
   ): Promise<Result<readonly ContentSummaryRowDto[], AppError>>;
 }
 
+/** An unanswered question as the API shows it: de-identified text, never who asked. */
+export interface QuestionDto {
+  readonly id: string;
+  readonly channel: QuestionChannel;
+  readonly text: string;
+  readonly context?: string;
+  readonly redactedItems: number;
+  readonly occurredAt: string;
+  readonly topicId?: string;
+  readonly recordedBy: ActorDto;
+}
+
+export interface GapTopicDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly name: string;
+  readonly notes?: string;
+  readonly status: TopicStatus;
+  readonly questionCount: number;
+  readonly resolvedDocumentId?: string;
+  readonly resolvedAt?: string;
+  /** What a person can do from the board: dismiss an open topic or reopen a dismissed one. */
+  readonly allowedActions: ('dismiss' | 'reopen')[];
+  readonly createdBy: ActorDto;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface QuestionGroupDto {
+  readonly key: string;
+  readonly label: string;
+  readonly count: number;
+  readonly questionIds: string[];
+  readonly examples: string[];
+  readonly topicIds: string[];
+  readonly unassigned: number;
+  readonly firstAskedAt: string;
+  readonly lastAskedAt: string;
+}
+
+export interface WeeklyGroupsDto {
+  readonly week: { readonly start: string; readonly end: string };
+  readonly total: number;
+  readonly truncated: boolean;
+  readonly groups: QuestionGroupDto[];
+  readonly topics: { readonly id: string; readonly name: string; readonly status: TopicStatus }[];
+}
+
+export interface GapDocumentDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly topicId: string;
+  readonly title: string;
+  readonly kind: GapDocumentKind;
+  readonly body: string;
+  readonly sourceQuestionIds: string[];
+  readonly status: GapDocumentStatus;
+  readonly review?: {
+    readonly approvalId: string;
+    readonly submittedAt: string;
+    readonly submittedBy: ActorDto;
+  };
+  readonly decision?: {
+    readonly outcome: 'approved' | 'changes_requested';
+    readonly by: string;
+    readonly at: string;
+    readonly comment?: string;
+  };
+  readonly brandDocumentId?: string;
+  readonly allowedActions: DocumentAction[];
+  readonly createdBy: ActorDto;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface GapTopicDetailsDto extends GapTopicDto {
+  readonly questions: QuestionDto[];
+  readonly documents: GapDocumentDto[];
+}
+
+export interface GapDocumentDetailsDto extends GapDocumentDto {
+  readonly topic: { readonly id: string; readonly name: string; readonly status: TopicStatus };
+  readonly sources: QuestionDto[];
+}
+
+export interface GapDocumentFieldsDto {
+  readonly title?: string | undefined;
+  readonly kind?: GapDocumentKind | undefined;
+  readonly body?: string | undefined;
+  readonly sourceQuestionIds?: readonly string[] | undefined;
+}
+
+/** The Feedback Loop as the HTTP layer sees it (ADR 0038): ids validated, ISO dates out. */
+export interface FeedbackPort {
+  readonly recordQuestion: Scoped<
+    [
+      question: {
+        readonly channel: QuestionChannel;
+        readonly text: string;
+        readonly context?: string | undefined;
+        readonly occurredAt?: string | undefined;
+      },
+    ],
+    QuestionDto
+  >;
+  readonly weeklyGroups: Scoped<[week: string | undefined], WeeklyGroupsDto>;
+  readonly listTopics: Scoped<
+    [
+      query: {
+        readonly status?: TopicStatus | undefined;
+        readonly limit: number;
+        readonly before?: string | undefined;
+      },
+    ],
+    { readonly items: GapTopicDto[]; readonly nextBefore?: string }
+  >;
+  readonly createTopic: Scoped<
+    [
+      topic: {
+        readonly name: string;
+        readonly notes?: string | undefined;
+        readonly questionIds?: readonly string[] | undefined;
+      },
+    ],
+    GapTopicDto
+  >;
+  readonly getTopic: Scoped<[topicId: string], GapTopicDetailsDto>;
+  readonly updateTopic: Scoped<
+    [
+      topicId: string,
+      fields: { readonly name?: string | undefined; readonly notes?: string | null | undefined },
+    ],
+    GapTopicDto
+  >;
+  readonly assignQuestions: Scoped<
+    [topicId: string, questionIds: readonly string[]],
+    GapTopicDto & { readonly assigned: number }
+  >;
+  readonly moveTopic: Scoped<[topicId: string, action: 'dismiss' | 'reopen'], GapTopicDto>;
+  readonly listDocuments: Scoped<
+    [
+      query: {
+        readonly status?: GapDocumentStatus | undefined;
+        readonly limit: number;
+        readonly before?: string | undefined;
+      },
+    ],
+    { readonly items: GapDocumentDto[]; readonly nextBefore?: string }
+  >;
+  readonly createDocument: Scoped<
+    [document: GapDocumentFieldsDto & { readonly topicId: string }],
+    GapDocumentDto
+  >;
+  readonly getDocument: Scoped<[documentId: string], GapDocumentDetailsDto>;
+  readonly updateDocument: Scoped<
+    [documentId: string, fields: GapDocumentFieldsDto],
+    GapDocumentDto
+  >;
+  readonly submitDocument: Scoped<[documentId: string], GapDocumentDto>;
+  readonly discardDocument: Scoped<[documentId: string], GapDocumentDto>;
+  readonly decideDocument: Scoped<
+    [
+      documentId: string,
+      decision: {
+        readonly outcome: 'approve' | 'request_changes';
+        readonly comment?: string | undefined;
+      },
+    ],
+    GapDocumentDto
+  >;
+}
+
 /** A trend signal as the API shows it (ADR 0040): public business information, no personal data. */
 export interface TrendSignalDto {
   readonly id: string;
@@ -1393,8 +1572,7 @@ export interface LessonInputDto {
   readonly evidence: {
     readonly itemIds?: readonly string[] | undefined;
     readonly metricDeltas?:
-      | readonly { readonly label: string; readonly from: number; readonly to: number }[]
-      | undefined;
+      readonly { readonly label: string; readonly from: number; readonly to: number }[] | undefined;
     readonly reviewerComments?: number | undefined;
   };
   readonly evidenceFrom: string;

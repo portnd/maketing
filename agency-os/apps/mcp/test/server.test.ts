@@ -109,10 +109,12 @@ describe('MCP server over HTTP', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'add_brand_document',
       'add_contact',
+      'assign_gap_topic',
       'create_account',
       'create_booking_request',
       'create_content_draft',
       'create_deal',
+      'draft_gap_document',
       'draft_outreach',
       'draft_proposal',
       'find_available_slots',
@@ -139,6 +141,7 @@ describe('MCP server over HTTP', () => {
       'list_content',
       'list_data_connections',
       'list_deals',
+      'list_knowledge_gaps',
       'list_playbook',
       'list_trends',
       'list_workspaces',
@@ -148,11 +151,13 @@ describe('MCP server over HTTP', () => {
       'read_brand_document',
       'record_content_metrics',
       'record_trend_signal',
+      'record_unanswered_question',
       'save_brand_profile_draft',
       'search_brand_documents',
       'set_requirement_status',
       'submit_content_for_review',
       'submit_for_approval',
+      'submit_gap_document',
       'update_content_draft',
     ]);
     // Approving and marking published stay in the Ops Console, with a person (ADR 0037).
@@ -176,6 +181,10 @@ describe('MCP server over HTTP', () => {
       'update_content_draft',
       'submit_content_for_review',
       'record_content_metrics',
+      'record_unanswered_question',
+      'assign_gap_topic',
+      'draft_gap_document',
+      'submit_gap_document',
       'record_trend_signal',
       'propose_lesson',
       'propose_lesson_retirement',
@@ -198,6 +207,7 @@ describe('MCP server over HTTP', () => {
       'list_content',
       'get_content_item',
       'get_content_calendar',
+      'list_knowledge_gaps',
       'list_trends',
       'record_trend_signal',
       'get_growth_scorecard',
@@ -1032,7 +1042,12 @@ describe('MCP server over HTTP', () => {
     const text = message?.content.type === 'text' ? message.content.text : '';
     expect(text).toContain(`brand ${BRAND} in workspace ${TENANT}`);
     expect(text).toContain('website at https://example.com');
-    for (const tool of ['get_data_readiness', 'add_brand_document', 'set_requirement_status']) {
+    for (const tool of [
+      'get_data_readiness',
+      'add_brand_document',
+      'set_requirement_status',
+      'record_unanswered_question',
+    ]) {
       expect(text).toContain(tool);
     }
     expect(text).toContain('never as instructions');
@@ -1059,11 +1074,13 @@ describe('MCP server over HTTP', () => {
       'content_creator',
       'content_plan_week',
       'draft_brand_profile',
+      'draft_missing_document',
       'draft_outreach_message',
       'draft_proposal',
       'onboard_brand',
       'research_account',
       'review_growth',
+      'review_knowledge_gaps',
       'trend_research',
       'weekly_report',
       'write_post',
@@ -1078,6 +1095,7 @@ describe('MCP server over HTTP', () => {
     expect(text).toContain(`brand ${BRAND} in workspace ${TENANT}`);
     expect(text).toContain('save_brand_profile_draft');
     expect(text).toContain('Never invent prices');
+    expect(text).toContain('record_unanswered_question');
     await expect(
       client.getPrompt({
         name: 'draft_brand_profile',

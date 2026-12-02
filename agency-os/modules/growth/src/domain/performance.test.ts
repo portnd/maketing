@@ -51,7 +51,13 @@ function item(overrides: Partial<ItemFacts> & { publishedOn?: string } = {}): It
 }
 
 /** One GA4 row a day for `days` days from `from`. */
-function ga4(facts: ItemFacts, from: string, days: number, sessions: number, keyEvents: number): CampaignDay[] {
+function ga4(
+  facts: ItemFacts,
+  from: string,
+  days: number,
+  sessions: number,
+  keyEvents: number,
+): CampaignDay[] {
   return Array.from({ length: days }, (_, index) => ({
     date: addDays(from, index),
     campaign: campaignCode(facts.id).toUpperCase(),
@@ -62,7 +68,12 @@ function ga4(facts: ItemFacts, from: string, days: number, sessions: number, key
   }));
 }
 
-function performed(facts: ItemFacts, leadsPerDay: number, days = 7, sessions = 10): ItemPerformance {
+function performed(
+  facts: ItemFacts,
+  leadsPerDay: number,
+  days = 7,
+  sessions = 10,
+): ItemPerformance {
   const [result] = attribute(
     [facts],
     ga4(facts, dateOf(facts), days, sessions, leadsPerDay),
@@ -82,7 +93,12 @@ describe('tracking links', () => {
     default: 'https://brand.example/',
     booking_request: 'https://brand.example/book?ref=ig&utm_source=old',
   };
-  const linked = { id: '01938f3e-0000-7000-8000-0123456789ab', channel: 'instagram', goal: 'booking_request', variantLabel: 'b' };
+  const linked = {
+    id: '01938f3e-0000-7000-8000-0123456789ab',
+    channel: 'instagram',
+    goal: 'booking_request',
+    variantLabel: 'b',
+  };
 
   it('tags the goal’s landing page, or the default one', () => {
     expect(campaignCode(linked.id)).toBe('ct-0123456789ab');
@@ -137,7 +153,9 @@ describe('settings', () => {
         staleAfterWeeks: 8,
       },
     });
-    expect(applySettings(DEFAULT_SETTINGS, { landingPages: { b2b_quote: 'http://x.co' } })).toMatchObject({
+    expect(
+      applySettings(DEFAULT_SETTINGS, { landingPages: { b2b_quote: 'http://x.co' } }),
+    ).toMatchObject({
       ok: false,
       error: { details: { field: 'landingPages.b2b_quote' } },
     });
@@ -160,9 +178,30 @@ describe('attribution', () => {
       ...ga4(facts, '2026-10-31', 1, 99, 99), // before publication
       ...ga4(facts, '2026-11-01', 2, 10, 1),
       ...ga4(facts, '2026-12-01', 1, 99, 99), // day 31
-      { date: '2026-11-02', campaign: 'summer', sessions: 5, keyEvents: 5, revenueMinor: 0, currency: 'THB' },
-      { date: '2026-11-26', campaign: campaignCode(other.id), sessions: 3, keyEvents: 0, revenueMinor: 50, currency: 'USD' },
-      { date: '2026-12-03', campaign: campaignCode(other.id), sessions: 9, keyEvents: 9, revenueMinor: 0, currency: 'USD' },
+      {
+        date: '2026-11-02',
+        campaign: 'summer',
+        sessions: 5,
+        keyEvents: 5,
+        revenueMinor: 0,
+        currency: 'THB',
+      },
+      {
+        date: '2026-11-26',
+        campaign: campaignCode(other.id),
+        sessions: 3,
+        keyEvents: 0,
+        revenueMinor: 50,
+        currency: 'USD',
+      },
+      {
+        date: '2026-12-03',
+        campaign: campaignCode(other.id),
+        sessions: 9,
+        keyEvents: 9,
+        revenueMinor: 0,
+        currency: 'USD',
+      },
     ];
     const meta = [
       { date: '2026-11-02', campaignName: `Boost ${campaignCode(facts.id)}`, leads: 4 },
@@ -182,7 +221,11 @@ describe('attribution', () => {
         { date: '2026-11-02', sessions: 10, keyEvents: 1, metaLeads: 4 },
       ],
     });
-    expect(second).toMatchObject({ sessions: 3, leads: 0, revenue: [{ currency: 'USD', minor: 50 }] });
+    expect(second).toMatchObject({
+      sessions: 3,
+      leads: 0,
+      revenue: [{ currency: 'USD', minor: 50 }],
+    });
     if (first === undefined) throw new Error('missing');
     expect(leadsBetween(first, '2026-11-02', '2026-11-02')).toBe(5);
     expect(sessionsBetween(first, '2026-11-01', '2026-11-01')).toBe(10);
@@ -196,7 +239,11 @@ describe('A/B winner rule', () => {
     days = 10,
   ) => {
     const first = item({ variantGroup: 'g', variantLabel: 'a', publishedOn: a.on ?? '2026-11-10' });
-    const second = item({ variantGroup: 'g', variantLabel: 'b', publishedOn: b.on ?? '2026-11-10' });
+    const second = item({
+      variantGroup: 'g',
+      variantLabel: 'b',
+      publishedOn: b.on ?? '2026-11-10',
+    });
     const rows = [
       ...ga4(first, a.on ?? '2026-11-10', days, a.sessions / days, a.leads / days),
       ...ga4(second, b.on ?? '2026-11-10', days, b.sessions / days, b.leads / days),
@@ -205,7 +252,11 @@ describe('A/B winner rule', () => {
   };
 
   it('declares a clear winner over the same days only', () => {
-    const outcome = judgeVariantGroup('g', pair({ sessions: 500, leads: 50 }, { sessions: 500, leads: 10 }), TODAY);
+    const outcome = judgeVariantGroup(
+      'g',
+      pair({ sessions: 500, leads: 50 }, { sessions: 500, leads: 10 }),
+      TODAY,
+    );
     expect(outcome).toMatchObject({
       status: 'winner',
       winner: 'a',
@@ -220,7 +271,10 @@ describe('A/B winner rule', () => {
     // b published later: a's earlier days do not count.
     const late = judgeVariantGroup(
       'g',
-      pair({ sessions: 500, leads: 50, on: '2026-11-01' }, { sessions: 500, leads: 10, on: '2026-11-06' }),
+      pair(
+        { sessions: 500, leads: 50, on: '2026-11-01' },
+        { sessions: 500, leads: 10, on: '2026-11-06' },
+      ),
       TODAY,
     );
     expect(late.window?.from).toBe('2026-11-06');
@@ -228,17 +282,42 @@ describe('A/B winner rule', () => {
   });
 
   it('is insufficient or inconclusive below the rule', () => {
-    expect(judgeVariantGroup('g', pair({ sessions: 90, leads: 50 }, { sessions: 500, leads: 10 }), TODAY).reason).toBe('too_few_sessions');
-    expect(judgeVariantGroup('g', pair({ sessions: 500, leads: 4 }, { sessions: 500, leads: 4 }), TODAY).reason).toBe('too_few_leads');
-    expect(judgeVariantGroup('g', pair({ sessions: 500, leads: 11 }, { sessions: 500, leads: 10 }), TODAY).reason).toBe('lift_too_small');
-    expect(judgeVariantGroup('g', pair({ sessions: 200, leads: 9 }, { sessions: 200, leads: 6 }), TODAY).reason).toBe('not_significant');
-    expect(judgeVariantGroup('g', [pair({ sessions: 1, leads: 1 }, { sessions: 1, leads: 1 })[0] as ItemPerformance], TODAY)).toMatchObject({
+    expect(
+      judgeVariantGroup('g', pair({ sessions: 90, leads: 50 }, { sessions: 500, leads: 10 }), TODAY)
+        .reason,
+    ).toBe('too_few_sessions');
+    expect(
+      judgeVariantGroup('g', pair({ sessions: 500, leads: 4 }, { sessions: 500, leads: 4 }), TODAY)
+        .reason,
+    ).toBe('too_few_leads');
+    expect(
+      judgeVariantGroup(
+        'g',
+        pair({ sessions: 500, leads: 11 }, { sessions: 500, leads: 10 }),
+        TODAY,
+      ).reason,
+    ).toBe('lift_too_small');
+    expect(
+      judgeVariantGroup('g', pair({ sessions: 200, leads: 9 }, { sessions: 200, leads: 6 }), TODAY)
+        .reason,
+    ).toBe('not_significant');
+    expect(
+      judgeVariantGroup(
+        'g',
+        [pair({ sessions: 1, leads: 1 }, { sessions: 1, leads: 1 })[0] as ItemPerformance],
+        TODAY,
+      ),
+    ).toMatchObject({
       status: 'insufficient',
       reason: 'single_variant',
       window: null,
     });
     expect(
-      judgeVariantGroup('g', pair({ sessions: 500, leads: 50, on: TODAY }, { sessions: 500, leads: 10, on: TODAY }), TODAY).reason,
+      judgeVariantGroup(
+        'g',
+        pair({ sessions: 500, leads: 50, on: TODAY }, { sessions: 500, leads: 10, on: TODAY }),
+        TODAY,
+      ).reason,
     ).toBe('window_not_started');
     expect(twoProportionZ({ successes: 0, trials: 0 }, { successes: 1, trials: 2 })).toBe(0);
     expect(twoProportionZ({ successes: 0, trials: 5 }, { successes: 0, trials: 5 })).toBe(0);
@@ -249,7 +328,9 @@ describe('A/B winner rule', () => {
     const fresh = item({ variantGroup: 'g', variantLabel: 'a', publishedOn: '2026-11-05' });
     const other = item({ variantGroup: 'h', variantLabel: 'a' });
     const outcome = judgeVariantGroup('g', attribute([old, fresh, other], [], [], TODAY), TODAY);
-    expect(outcome.variants).toEqual([{ label: 'a', itemId: fresh.id, sessions: 0, leads: 0, rate: 0 }]);
+    expect(outcome.variants).toEqual([
+      { label: 'a', itemId: fresh.id, sessions: 0, leads: 0, rate: 0 },
+    ]);
   });
 
   it('never depends on label order and never crowns a winner below the minimum sample (property)', () => {
@@ -260,7 +341,10 @@ describe('A/B winner rule', () => {
         fc.integer({ min: 0, max: 60 }),
         fc.integer({ min: 0, max: 60 }),
         (sa, sb, la, lb) => {
-          const items = pair({ sessions: sa * 10, leads: la * 10 }, { sessions: sb * 10, leads: lb * 10 });
+          const items = pair(
+            { sessions: sa * 10, leads: la * 10 },
+            { sessions: sb * 10, leads: lb * 10 },
+          );
           const outcome = judgeVariantGroup('g', items, TODAY);
           const reversed = judgeVariantGroup('g', [...items].reverse(), TODAY);
           expect(reversed.winner).toBe(outcome.winner);
@@ -311,9 +395,15 @@ describe('what works now', () => {
 });
 
 describe('fatigue', () => {
-  const series = (format: string, baselineLeads: number, recentLeads: number, lastLeads = recentLeads) => {
+  const series = (
+    format: string,
+    baselineLeads: number,
+    recentLeads: number,
+    lastLeads = recentLeads,
+  ) => {
     const cutoff = addDays(TODAY, -7);
-    const at = (daysBack: number, leads: number) => performed(item({ format, publishedOn: addDays(cutoff, -daysBack) }), leads, 7);
+    const at = (daysBack: number, leads: number) =>
+      performed(item({ format, publishedOn: addDays(cutoff, -daysBack) }), leads, 7);
     return [
       at(40, baselineLeads),
       at(50, baselineLeads),
@@ -341,7 +431,10 @@ describe('fatigue', () => {
 
   it('does not flag a recovery, a small sample or a baseline without leads', () => {
     const recovering = detectFatigue(
-      [...series('caption', 2, 0.5, 2), performed(item({ format: 'caption', publishedOn: addDays(TODAY, -10) }), 2)],
+      [
+        ...series('caption', 2, 0.5, 2),
+        performed(item({ format: 'caption', publishedOn: addDays(TODAY, -10) }), 2),
+      ],
       TODAY,
       () => null,
     );
@@ -351,7 +444,9 @@ describe('fatigue', () => {
   });
 
   it('groups topics through their first trend signal', () => {
-    const flags = detectFatigue(series('story', 2, 0), TODAY, (perf) => (perf.format === 'story' ? 'sleep' : null));
+    const flags = detectFatigue(series('story', 2, 0), TODAY, (perf) =>
+      perf.format === 'story' ? 'sleep' : null,
+    );
     expect(flags.map((flag) => `${flag.dimension}:${flag.value}`)).toEqual([
       'format:story',
       'hookType:question',
@@ -364,14 +459,59 @@ describe('quality signals', () => {
   const at = (iso: string) => new Date(iso);
   const rounds: RoundFacts[] = [
     // Item 1: approved first time, 2 findings, 24 h.
-    { itemId: 'i1', round: 1, submittedAt: at('2026-11-23T03:00:00Z'), findings: 2, outcome: 'approved', decidedAt: at('2026-11-24T03:00:00Z'), firstSubmittedAt: at('2026-11-23T03:00:00Z'), priorApprovals: 0 },
+    {
+      itemId: 'i1',
+      round: 1,
+      submittedAt: at('2026-11-23T03:00:00Z'),
+      findings: 2,
+      outcome: 'approved',
+      decidedAt: at('2026-11-24T03:00:00Z'),
+      firstSubmittedAt: at('2026-11-23T03:00:00Z'),
+      priorApprovals: 0,
+    },
     // Item 2: sent back, then approved 48 h after the first submission.
-    { itemId: 'i2', round: 1, submittedAt: at('2026-11-23T03:00:00Z'), findings: 4, outcome: 'changes_requested', decidedAt: at('2026-11-23T05:00:00Z'), firstSubmittedAt: at('2026-11-23T03:00:00Z'), priorApprovals: 0 },
-    { itemId: 'i2', round: 2, submittedAt: at('2026-11-24T03:00:00Z'), findings: 0, outcome: 'approved', decidedAt: at('2026-11-25T03:00:00Z'), firstSubmittedAt: at('2026-11-23T03:00:00Z'), priorApprovals: 0 },
+    {
+      itemId: 'i2',
+      round: 1,
+      submittedAt: at('2026-11-23T03:00:00Z'),
+      findings: 4,
+      outcome: 'changes_requested',
+      decidedAt: at('2026-11-23T05:00:00Z'),
+      firstSubmittedAt: at('2026-11-23T03:00:00Z'),
+      priorApprovals: 0,
+    },
+    {
+      itemId: 'i2',
+      round: 2,
+      submittedAt: at('2026-11-24T03:00:00Z'),
+      findings: 0,
+      outcome: 'approved',
+      decidedAt: at('2026-11-25T03:00:00Z'),
+      firstSubmittedAt: at('2026-11-23T03:00:00Z'),
+      priorApprovals: 0,
+    },
     // Item 3: still in review.
-    { itemId: 'i3', round: 1, submittedAt: at('2026-11-25T03:00:00Z'), findings: 0, outcome: null, decidedAt: null, firstSubmittedAt: at('2026-11-25T03:00:00Z'), priorApprovals: 0 },
+    {
+      itemId: 'i3',
+      round: 1,
+      submittedAt: at('2026-11-25T03:00:00Z'),
+      findings: 0,
+      outcome: null,
+      decidedAt: null,
+      firstSubmittedAt: at('2026-11-25T03:00:00Z'),
+      priorApprovals: 0,
+    },
     // Item 1 revised and approved again: not a first approval.
-    { itemId: 'i1', round: 2, submittedAt: at('2026-11-26T03:00:00Z'), findings: 0, outcome: 'approved', decidedAt: at('2026-11-26T05:00:00Z'), firstSubmittedAt: at('2026-11-23T03:00:00Z'), priorApprovals: 1 },
+    {
+      itemId: 'i1',
+      round: 2,
+      submittedAt: at('2026-11-26T03:00:00Z'),
+      findings: 0,
+      outcome: 'approved',
+      decidedAt: at('2026-11-26T05:00:00Z'),
+      firstSubmittedAt: at('2026-11-23T03:00:00Z'),
+      priorApprovals: 1,
+    },
   ];
 
   it('measures one week', () => {
@@ -406,6 +546,13 @@ describe('quality signals', () => {
     const items = [performed(item({ publishedOn: '2026-11-24' }), 1, 3, 4)];
     const trend = weeklyTrend(items, rounds, ['2026-11-16', '2026-11-23']);
     expect(trend[0]).toMatchObject({ week: '2026-11-16', published: 0, leadsPerPublished: null });
-    expect(trend[1]).toMatchObject({ week: '2026-11-23', published: 1, sessions: 12, leads: 3, leadsPerPublished: 3, firstPassRate: 0.5 });
+    expect(trend[1]).toMatchObject({
+      week: '2026-11-23',
+      published: 1,
+      sessions: 12,
+      leads: 3,
+      leadsPerPublished: 3,
+      firstPassRate: 0.5,
+    });
   });
 });

@@ -34,6 +34,9 @@ export const PERMISSIONS = [
   'content.read',
   'content.write',
   'content.approve',
+  'feedback.read',
+  'feedback.write',
+  'feedback.approve',
   'growth.read',
   'growth.write',
 ] as const;
@@ -94,6 +97,32 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   Brand Profile (brand.profile.approve): the Creative Director side (agency_owner, creative)
  *   and the client side (client_admin, client_approver).
  *
+ * Feedback Loop (ADR 0038). Questions are stored de-identified; an approved gap document becomes
+ * knowledge Brand Brain answers customers from:
+ * - feedback.read: everyone who reads the brand sees the weekly groups, topics and drafts.
+ * - feedback.write: records unanswered questions, names and merges topics, drafts and submits gap
+ *   documents: the people who author brand material (as brand.write) and ops, who answer
+ *   customers on LINE and at the booking desk and so hear what the documents lack.
+ * - feedback.approve: lets a drafted document into Brand Brain. A new permission rather than
+ *   brand.write: brand.write is the authors' permission (strategist and client_admin draft with
+ *   it), while this is a sign-off on facts and claims the agent will repeat to customers. It
+ *   mirrors brand.profile.approve and content.approve: the Creative Director side (agency_owner,
+ *   creative) and the client side (client_admin, client_approver), whose business it describes.
+ *   client_approver signs off without being able to write, as for the Brand Profile.
+ *
+ * Client Portal (ADR 0039) adds no grant: every portal page and action maps to a permission the
+ * client roles already hold for the reasons above, and the portal hides what a role lacks.
+ * - Home and reports (weekly summary, open anomalies read-only, marketing-daily CSV):
+ *   analytics.read, all three client roles. Acknowledging an anomaly (analytics.manage) stays in
+ *   the agency's console.
+ * - Bookings: booking.read for all three, without personal data; confirm and cancel need
+ *   booking.write (client_admin only).
+ * - Approvals: content.approve and pipeline.approve (client_admin, client_approver), through the
+ *   modules' own decision routes. client_viewer sees what waits, read-only.
+ * - Pipeline headline (open value, won this year): pipeline.read, all three client roles.
+ * GET /v1/me returns each membership's permissions (from this table), so the portal decides what
+ * to show from the same source the API enforces.
+ *
  * Growth Content Loop (ADR 0040): trends, the lead scorecard and the brand playbook.
  * - growth.read: everyone who reads the brand (as content.read) sees its trend board, scorecard and
  *   playbook; they hold aggregates and public business information only.
@@ -125,6 +154,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'feedback.read',
+    'feedback.write',
+    'feedback.approve',
     'growth.read',
     'growth.write',
   ],
@@ -142,6 +174,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.approve',
     'content.read',
     'content.write',
+    'feedback.read',
+    'feedback.write',
     'growth.read',
     'growth.write',
   ],
@@ -157,6 +191,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'feedback.read',
+    'feedback.write',
+    'feedback.approve',
     'growth.read',
     'growth.write',
   ],
@@ -169,6 +206,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'analytics.read',
     'booking.read',
     'content.read',
+    'feedback.read',
     'growth.read',
   ],
   performance: [
@@ -180,6 +218,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'analytics.manage',
     'booking.read',
     'content.read',
+    'feedback.read',
     'growth.read',
     'growth.write',
   ],
@@ -198,6 +237,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.read',
     'pipeline.write',
     'content.read',
+    'feedback.read',
+    'feedback.write',
     'growth.read',
   ],
   client_admin: [
@@ -221,6 +262,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'feedback.read',
+    'feedback.write',
+    'feedback.approve',
     'growth.read',
     'growth.write',
   ],
@@ -236,6 +280,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.approve',
     'content.read',
     'content.approve',
+    'feedback.read',
+    'feedback.approve',
     'growth.read',
   ],
   client_viewer: [
@@ -246,6 +292,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'booking.read',
     'pipeline.read',
     'content.read',
+    'feedback.read',
     'growth.read',
   ],
 };
@@ -256,4 +303,9 @@ export function isRole(value: string): value is Role {
 
 export function roleGrants(role: Role, permission: Permission): boolean {
   return GRANTS[role].includes(permission);
+}
+
+/** Every permission the role holds, in catalogue order (`PERMISSIONS`). */
+export function grantedPermissions(role: Role): Permission[] {
+  return PERMISSIONS.filter((permission) => roleGrants(role, permission));
 }

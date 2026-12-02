@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PageTwoReport } from '../api/client';
-import { csvCell, pageTwoCsv, pageTwoFileName } from './page-two-csv';
+import { csvCell } from '../csv';
+import { pageTwoCsv, pageTwoFileName } from './page-two-csv';
 
 const report: PageTwoReport = {
   window: { start: '2026-11-01', end: '2026-11-28' },

@@ -136,14 +136,20 @@ describe('ensureGrowthSchedules', () => {
       lessons: 'exists',
     });
     const daily = await client.schedule.getHandle(GROWTH_TREND_SCHEDULE_ID).describe();
-    expect(daily.action).toMatchObject({ workflowType: 'growthTrendScan', taskQueue: 'growth-schedule-test' });
+    expect(daily.action).toMatchObject({
+      workflowType: 'growthTrendScan',
+      taskQueue: 'growth-schedule-test',
+    });
     expect(daily.spec.timezone).toBe('Asia/Bangkok');
     expect(daily.spec.calendars?.[0]).toMatchObject({
       hour: [{ start: 9, end: 9, step: 1 }],
       minute: [{ start: 30, end: 30, step: 1 }],
     });
     const weekly = await client.schedule.getHandle(GROWTH_RECHECK_SCHEDULE_ID).describe();
-    expect(weekly.action).toMatchObject({ workflowType: 'growthLessonRecheck', workflowId: 'growth-lesson-recheck' });
+    expect(weekly.action).toMatchObject({
+      workflowType: 'growthLessonRecheck',
+      workflowId: 'growth-lesson-recheck',
+    });
     expect(weekly.spec.calendars?.[0]).toMatchObject({
       dayOfWeek: [{ start: 'MONDAY', end: 'MONDAY', step: 1 }],
       hour: [{ start: 10, end: 10, step: 1 }],
@@ -153,6 +159,8 @@ describe('ensureGrowthSchedules', () => {
 
   it('passes other failures through', async () => {
     const boom = new Error('unavailable');
-    await expect(ensureGrowthSchedules({ create: () => Promise.reject(boom) }, 'q')).rejects.toBe(boom);
+    await expect(ensureGrowthSchedules({ create: () => Promise.reject(boom) }, 'q')).rejects.toBe(
+      boom,
+    );
   });
 });

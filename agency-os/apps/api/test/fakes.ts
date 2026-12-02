@@ -45,6 +45,7 @@ import type {
   WeeklySummaryDto,
 } from '../src/ports.js';
 import { fakeBooking } from './booking-fakes.js';
+import { fakeFeedback } from './feedback-fakes.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
 
 export const TENANT_A = '00000000-0000-7000-8000-00000000000a' as TenantId;
@@ -946,7 +947,11 @@ export function fakeGrowth(): GrowthPort & {
     listLessons: (...args) => answer('listLessons', args, [lessonDto()]),
     proposeLesson: (...args) => answer('proposeLesson', args, lessonDto()),
     decideLesson: (...args) =>
-      answer('decideLesson', args, lessonDto({ status: 'approved', lastConfirmedAt: '2026-12-02T04:00:00.000Z' })),
+      answer(
+        'decideLesson',
+        args,
+        lessonDto({ status: 'approved', lastConfirmedAt: '2026-12-02T04:00:00.000Z' }),
+      ),
     proposeRetirement: (...args) =>
       answer('proposeRetirement', args, lessonDto({ status: 'approved', pendingAction: 'retire' })),
     getSettings: (...args) => answer('getSettings', args, settings),
@@ -962,6 +967,7 @@ export interface TestApi {
   pipelinePort: ReturnType<typeof fakePipeline>;
   bookingPort: ReturnType<typeof fakeBooking>;
   contentPort: ReturnType<typeof fakeContent>;
+  feedbackPort: ReturnType<typeof fakeFeedback>;
   growthPort: ReturnType<typeof fakeGrowth>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
@@ -996,6 +1002,7 @@ export async function createTestApi(
   const pipelinePort = fakePipeline();
   const bookingPort = fakeBooking();
   const contentPort = fakeContent();
+  const feedbackPort = fakeFeedback();
   const growthPort = fakeGrowth();
   const app = await buildApp({
     logger,
@@ -1029,6 +1036,7 @@ export async function createTestApi(
     booking: bookingPort,
     pipeline: pipelinePort,
     content: contentPort,
+    feedback: feedbackPort,
     growth: growthPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
@@ -1051,6 +1059,7 @@ export async function createTestApi(
     pipelinePort,
     bookingPort,
     contentPort,
+    feedbackPort,
     growthPort,
     approvalsPort,
     brandBrainPort,

@@ -196,10 +196,13 @@ export function createGrowthAdapter(service: GrowthService): GrowthPort {
       );
     },
     async recordSignal(scope, brandId, input) {
-      return map(await service.recordSignal(brand(scope, brandId), input, user(scope)), (recorded) => ({
-        signal: toTrendSignalDto(recorded.signal),
-        created: recorded.created,
-      }));
+      return map(
+        await service.recordSignal(brand(scope, brandId), input, user(scope)),
+        (recorded) => ({
+          signal: toTrendSignalDto(recorded.signal),
+          created: recorded.created,
+        }),
+      );
     },
     async setSignalStatus(scope, brandId, signalId, status) {
       return map(
@@ -221,7 +224,10 @@ export function createGrowthAdapter(service: GrowthService): GrowthPort {
       );
     },
     async proposeLesson(scope, brandId, input) {
-      return map(await service.proposeLesson(brand(scope, brandId), input, user(scope)), toLessonDto);
+      return map(
+        await service.proposeLesson(brand(scope, brandId), input, user(scope)),
+        toLessonDto,
+      );
     },
     async decideLesson(scope, brandId, lessonId, decision, note) {
       return map(
@@ -264,12 +270,18 @@ export function createTrendSignalCheck(
  * Landing pages per brand for the content items' tracking links. A brand without settings has
  * none; a failure to read them propagates (the item read fails rather than showing no link).
  */
-export function createLandingPageSource(
-  service: Pick<GrowthService, 'getSettings'>,
-): { landingPages(ref: { tenantId: TenantAccessScope['tenantId']; brandId: string }): Promise<LandingPages | null> } {
+export function createLandingPageSource(service: Pick<GrowthService, 'getSettings'>): {
+  landingPages(ref: {
+    tenantId: TenantAccessScope['tenantId'];
+    brandId: string;
+  }): Promise<LandingPages | null>;
+} {
   return {
     async landingPages(ref) {
-      const settings = await service.getSettings({ tenantId: ref.tenantId, brandId: ref.brandId as BrandId });
+      const settings = await service.getSettings({
+        tenantId: ref.tenantId,
+        brandId: ref.brandId as BrandId,
+      });
       if (settings.ok) return settings.value.landingPages;
       if (settings.error.code === 'NOT_FOUND') return null;
       throw settings.error;

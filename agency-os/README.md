@@ -99,6 +99,25 @@ pnpm dev:down     # stop everything (data stays in the volumes)
 - The end-to-end tests (`pnpm test:e2e`) start their own API and console on the same ports: run
   `pnpm dev:down` first, then `pnpm dev:up`.
 
+## Client Portal: how clients sign in
+
+The Client Portal (ADR 0039) is part of the console, at `/portal`. Clients use the same address
+and the same Keycloak sign-in as the agency team (stage 0: `https://app.agency.how.co.th`):
+
+1. The agency creates the client's account in Keycloak (realm `agency-os`). On first sign-in the
+   client sets a password and an authenticator app (TOTP is required for every account).
+2. The agency links the account to the client's tenant with a client role in `core.memberships`
+   (`client_admin`, `client_approver` or `client_viewer`), as
+   `infra/internal/provision-founder.sql` does for the founder.
+3. After sign-in, a user with a client role lands in the portal: home, approvals, bookings and
+   reports, as far as the role allows. The console sends client roles back to the portal.
+
+The API decides what each role may see or do; the portal only hides what it would refuse (it reads
+each membership's `permissions` from `GET /v1/me`). Agency staff open the portal from
+"มุมมองลูกค้า" and see it with their own permissions. Locally, sign in as `e2e-client` /
+`e2e-password-local-only` (the client approver of the `e2e` tenant once `pnpm test:e2e` has
+prepared it).
+
 ## Ask Agency OS from Claude (MCP)
 
 `apps/mcp` lets AI clients read a brand's marketing data (ADR 0029). It has five read-only tools,
@@ -137,7 +156,7 @@ Both are distroless and run as UID 65532.
 boundaries (dependency-cruiser), migration lint (Squawk), typecheck, all tests with coverage
 thresholds, generated-types and API-contract drift checks and build. CI (`../.github/workflows/`)
 adds hadolint + Trivy image scan, gitleaks, OSV, Semgrep (community + `.semgrep/` project rules),
-Checkov, CodeQL, OpenAPI breaking-change detection on PRs (oasdiff) and nightly mutation testing
+Checkov, CodeQL, OpenAPI breaking-change detection on PRs (oasdiff) (an intentional break is listed, one oasdiff message per line, in `apps/api/openapi-breaking-allowlist.txt` and reviewed in its PR) and nightly mutation testing
 (`pnpm test:mutation`, Stryker, break threshold 80).
 
 Integration tests start their own PostgreSQL container — no local stack needed for `pnpm test`.

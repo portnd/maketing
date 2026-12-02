@@ -1,4 +1,5 @@
 import createClient from 'openapi-fetch';
+import { createFeedbackClient, type FeedbackClient } from './feedback-client';
 import { createGrowthClient, type GrowthClient } from './growth-client';
 import { createPipelineClient, type PipelineClient } from './pipeline-client';
 import { ApiProblem } from './problem';
@@ -83,6 +84,13 @@ export type Anomaly = Json<
   200
 >['items'][number];
 export type AnomalyStatus = Anomaly['status'];
+/** One day of Search Console and GA4 totals for a brand; money in minor units. */
+export type MarketingDay = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/reports/marketing-daily',
+  'get',
+  200
+>['items'][number];
+export type Permission = Membership['permissions'][number];
 export type ErasureReason = NonNullable<
   paths['/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}']['delete']['parameters']['query']
 >['reason'];
@@ -283,6 +291,8 @@ export interface ApiClient {
   ) => Promise<ReadinessRequirement>;
   /** The B2B pipeline (ADR 0036). */
   readonly pipeline: PipelineClient;
+  /** The Feedback Loop (ADR 0038). */
+  readonly feedback: FeedbackClient;
   /** The Growth Content Loop (ADR 0040): trends, the lead scorecard and the playbook. */
   readonly growth: GrowthClient;
   /** Content items of a brand, newest first; without a status, everything but archived. */
@@ -481,6 +491,13 @@ export interface ApiClient {
     brandId: string,
     anomalyId: string,
   ) => Promise<Anomaly>;
+  /** Days with data in [from, to] (Bangkok dates, at most 366 days), oldest first. */
+  readonly marketingDaily: (
+    tenantId: string,
+    brandId: string,
+    from: string,
+    to: string,
+  ) => Promise<readonly MarketingDay[]>;
 }
 
 /**
@@ -506,6 +523,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
   return {
     pipeline: createPipelineClient(client),
+    feedback: createFeedbackClient(client),
     growth: createGrowthClient(client),
 
     async me(): Promise<Me> {
@@ -1090,6 +1108,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           { params: { path: { tenantId, brandId, anomalyId } } },
         ),
       );
+    },
+
+    async marketingDaily(tenantId, brandId, from, to) {
+      const page = unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/reports/marketing-daily', {
+          params: { path: { tenantId, brandId }, query: { from, to } },
+        }),
+      );
+      return page.items;
     },
   };
 }

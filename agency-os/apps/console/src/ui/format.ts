@@ -1,3 +1,5 @@
+import { minorDigits } from '../server/money';
+
 /** The agency works in Thai time; the server's own time zone must not change what users see. */
 const DATE_TIME = new Intl.DateTimeFormat('th-TH', {
   dateStyle: 'medium',
@@ -89,18 +91,6 @@ export function formatMoney(amountMinor: number, currency: string): string {
     maximumFractionDigits: 2,
   }).format(amountMinor / 100);
   return `${amount} ${currency}`;
-}
-
-/** The digits after the decimal point in a currency's minor unit (2 for THB, 0 for JPY). */
-function minorDigits(currency: string): number {
-  try {
-    return (
-      new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
-        .maximumFractionDigits ?? 2
-    );
-  } catch {
-    return 2;
-  }
 }
 
 /** A report figure: money in minor units as e.g. "1,500.00 THB", counts grouped. */

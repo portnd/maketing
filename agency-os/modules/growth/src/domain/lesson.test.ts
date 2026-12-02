@@ -41,7 +41,11 @@ const input = (overrides: Partial<LessonInput> = {}): LessonInput => ({
   metric: 'leads_per_item',
   direction: 'higher',
   scope: { format: 'reel_script', hookType: 'question' },
-  evidence: { itemIds: [ITEM.toUpperCase()], metricDeltas: [{ label: ' leads/item ', from: 1, to: 3 }], reviewerComments: 2 },
+  evidence: {
+    itemIds: [ITEM.toUpperCase()],
+    metricDeltas: [{ label: ' leads/item ', from: 1, to: 3 }],
+    reviewerComments: 2,
+  },
   evidenceFrom: '2026-10-01',
   evidenceTo: '2026-11-30',
   ...overrides,
@@ -56,21 +60,37 @@ describe('lesson proposals', () => {
         area: 'hook',
         metric: 'leads_per_item',
         direction: 'higher',
-        scope: { format: 'reel_script', channel: null, hookType: 'question', audience: null, goal: null },
-        evidence: { itemIds: [ITEM], metricDeltas: [{ label: 'leads/item', from: 1, to: 3 }], reviewerComments: 2 },
+        scope: {
+          format: 'reel_script',
+          channel: null,
+          hookType: 'question',
+          audience: null,
+          goal: null,
+        },
+        evidence: {
+          itemIds: [ITEM],
+          metricDeltas: [{ label: 'leads/item', from: 1, to: 3 }],
+          reviewerComments: 2,
+        },
         evidenceFrom: '2026-10-01',
         evidenceTo: '2026-11-30',
       },
     });
     const bare = validateLessonInput(input({ evidence: {} }), VOCABULARY, TODAY);
-    expect(bare.ok && bare.value.evidence).toEqual({ itemIds: [], metricDeltas: [], reviewerComments: 0 });
+    expect(bare.ok && bare.value.evidence).toEqual({
+      itemIds: [],
+      metricDeltas: [],
+      reviewerComments: 0,
+    });
   });
 
   it('sends brand identity to the Brand Profile flow', () => {
-    expect(validateLessonInput(input({ area: 'brand_identity' }), VOCABULARY, TODAY)).toMatchObject({
-      ok: false,
-      error: { code: 'CONFLICT', details: { reason: 'brand_identity_needs_profile_version' } },
-    });
+    expect(validateLessonInput(input({ area: 'brand_identity' }), VOCABULARY, TODAY)).toMatchObject(
+      {
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'brand_identity_needs_profile_version' } },
+      },
+    );
   });
 
   it.each([
@@ -86,9 +106,22 @@ describe('lesson proposals', () => {
     [{ scope: { audience: 'all' } }, 'scope.audience'],
     [{ scope: { goal: 'fame' } }, 'scope.goal'],
     [{ evidence: { itemIds: ['nope'] } }, 'evidence.itemIds'],
-    [{ evidence: { itemIds: Array.from({ length: 21 }, (_, i) => `01938f3e-0000-7000-8000-${String(i).padStart(12, '0')}`) } }, 'evidence.itemIds'],
+    [
+      {
+        evidence: {
+          itemIds: Array.from(
+            { length: 21 },
+            (_, i) => `01938f3e-0000-7000-8000-${String(i).padStart(12, '0')}`,
+          ),
+        },
+      },
+      'evidence.itemIds',
+    ],
     [{ evidence: { metricDeltas: [{ label: '', from: 1, to: 2 }] } }, 'evidence.metricDeltas'],
-    [{ evidence: { metricDeltas: [{ label: 'x', from: Number.NaN, to: 2 }] } }, 'evidence.metricDeltas'],
+    [
+      { evidence: { metricDeltas: [{ label: 'x', from: Number.NaN, to: 2 }] } },
+      'evidence.metricDeltas',
+    ],
     [{ evidence: { reviewerComments: -1 } }, 'evidence.reviewerComments'],
     [{ evidenceFrom: 'soon' }, 'evidenceFrom'],
     [{ evidenceTo: '2026-09-01' }, 'evidenceTo'],
@@ -158,7 +191,9 @@ describe('the lesson rule', () => {
     const evaluation = evaluateLesson(claim, window, { items, rounds: [] }, 6);
     expect(evaluation).toMatchObject({ outcome: 'holds', scopeItems: 3, otherItems: 3 });
     expect(evaluation.scopeValue).toBeGreaterThan(5);
-    expect(evaluateLesson({ ...claim, direction: 'lower' }, window, { items, rounds: [] }, 6).outcome).toBe('does_not_hold');
+    expect(
+      evaluateLesson({ ...claim, direction: 'lower' }, window, { items, rounds: [] }, 6).outcome,
+    ).toBe('does_not_hold');
     expect(evaluateLesson(claim, window, { items: items.slice(1), rounds: [] }, 6)).toMatchObject({
       outcome: 'insufficient',
       scopeItems: 2,
@@ -171,11 +206,17 @@ describe('the lesson rule', () => {
       published({ on: '2026-11-06', leads: 3 }),
       published({ on: '2026-11-10', leads: 3 }),
     ]);
-    expect(evaluateLesson(claim, window, { items: flat, rounds: [] }, 6).outcome).toBe('does_not_hold');
+    expect(evaluateLesson(claim, window, { items: flat, rounds: [] }, 6).outcome).toBe(
+      'does_not_hold',
+    );
   });
 
   it('checks a lower claim and the first-pass rate from first decisions', () => {
-    const round = (format: string, approved: boolean, day: string): RoundFacts & Parameters<typeof inScope>[0] => ({
+    const round = (
+      format: string,
+      approved: boolean,
+      day: string,
+    ): RoundFacts & Parameters<typeof inScope>[0] => ({
       itemId: `${format}-${day}`,
       round: 1,
       submittedAt: new Date(`${day}T01:00:00Z`),
@@ -201,16 +242,31 @@ describe('the lesson rule', () => {
       { ...round('caption', true, '2026-11-08'), decidedAt: null, outcome: null },
     ];
     const evaluation = evaluateLesson(
-      { metric: 'first_pass_rate', direction: 'lower', scope: { ...claim.scope, format: 'carousel' } },
+      {
+        metric: 'first_pass_rate',
+        direction: 'lower',
+        scope: { ...claim.scope, format: 'carousel' },
+      },
       window,
       { items: [], rounds },
       6,
     );
-    expect(evaluation).toMatchObject({ outcome: 'holds', scopeItems: 3, otherItems: 3, otherValue: 1 });
+    expect(evaluation).toMatchObject({
+      outcome: 'holds',
+      scopeItems: 3,
+      otherItems: 3,
+      otherValue: 1,
+    });
   });
 
   it('matches every scope field', () => {
-    const facts = { format: 'caption', channel: 'tiktok', hookType: 'story', audience: 'b2b', goal: 'line_add' };
+    const facts = {
+      format: 'caption',
+      channel: 'tiktok',
+      hookType: 'story',
+      audience: 'b2b',
+      goal: 'line_add',
+    };
     const none = { format: null, channel: null, hookType: null, audience: null, goal: null };
     expect(inScope(facts, { ...none, channel: 'tiktok', goal: 'line_add' })).toBe(true);
     expect(inScope(facts, { ...none, hookType: 'question' })).toBe(false);
@@ -225,20 +281,36 @@ describe('the lesson rule', () => {
 
   it('weighs newer evidence more, so the same results only later never count less (property)', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 5 }), fc.integer({ min: 1, max: 30 }), (scopeLeads, shift) => {
-        const build = (offset: number) =>
-          performance([
-            published({ format: 'reel_script', on: addDays('2026-10-05', offset), leads: scopeLeads + 5 }),
-            published({ format: 'reel_script', on: addDays('2026-10-06', offset), leads: scopeLeads + 5 }),
-            published({ format: 'reel_script', on: addDays('2026-10-07', offset), leads: scopeLeads + 5 }),
-            published({ on: '2026-10-05', leads: 1 }),
-            published({ on: '2026-10-06', leads: 1 }),
-            published({ on: '2026-10-07', leads: 1 }),
-          ]);
-        const early = evaluateLesson(claim, window, { items: build(0), rounds: [] }, 6);
-        const later = evaluateLesson(claim, window, { items: build(shift), rounds: [] }, 6);
-        expect(later.scopeValue).toBeGreaterThanOrEqual(early.scopeValue ?? 0);
-      }),
+      fc.property(
+        fc.integer({ min: 0, max: 5 }),
+        fc.integer({ min: 1, max: 30 }),
+        (scopeLeads, shift) => {
+          const build = (offset: number) =>
+            performance([
+              published({
+                format: 'reel_script',
+                on: addDays('2026-10-05', offset),
+                leads: scopeLeads + 5,
+              }),
+              published({
+                format: 'reel_script',
+                on: addDays('2026-10-06', offset),
+                leads: scopeLeads + 5,
+              }),
+              published({
+                format: 'reel_script',
+                on: addDays('2026-10-07', offset),
+                leads: scopeLeads + 5,
+              }),
+              published({ on: '2026-10-05', leads: 1 }),
+              published({ on: '2026-10-06', leads: 1 }),
+              published({ on: '2026-10-07', leads: 1 }),
+            ]);
+          const early = evaluateLesson(claim, window, { items: build(0), rounds: [] }, 6);
+          const later = evaluateLesson(claim, window, { items: build(shift), rounds: [] }, 6);
+          expect(later.scopeValue).toBeGreaterThanOrEqual(early.scopeValue ?? 0);
+        },
+      ),
       { numRuns: 30 },
     );
   });
@@ -282,22 +354,39 @@ describe('the lesson lifecycle', () => {
       createdBy: { type: 'agent' as const, id: 'c' },
       now: NOW,
     };
-    expect(proposeLesson(valid.value, { ...context, evaluation: { ...HOLDS, outcome: 'insufficient' } })).toMatchObject({
+    expect(
+      proposeLesson(valid.value, { ...context, evaluation: { ...HOLDS, outcome: 'insufficient' } }),
+    ).toMatchObject({
       ok: false,
       error: { code: 'CONFLICT', details: { reason: 'insufficient_evidence' } },
     });
-    expect(proposeLesson(valid.value, { ...context, evaluation: { ...HOLDS, outcome: 'does_not_hold' } })).toMatchObject({
+    expect(
+      proposeLesson(valid.value, {
+        ...context,
+        evaluation: { ...HOLDS, outcome: 'does_not_hold' },
+      }),
+    ).toMatchObject({
       ok: false,
       error: { details: { reason: 'evidence_does_not_support' } },
     });
-    expect(proposed()).toMatchObject({ status: 'proposed', pendingAction: 'adopt', openApprovalId: 'approval-1' });
+    expect(proposed()).toMatchObject({
+      status: 'proposed',
+      pendingAction: 'adopt',
+      openApprovalId: 'approval-1',
+    });
   });
 
   it('is adopted or rejected by a person', () => {
     const later = new Date('2026-12-03T00:00:00Z');
     expect(decideLesson(proposed(), 'approve', REVIEWER, later)).toMatchObject({
       ok: true,
-      value: { status: 'approved', pendingAction: null, openApprovalId: null, lastConfirmedAt: later, decidedBy: REVIEWER },
+      value: {
+        status: 'approved',
+        pendingAction: null,
+        openApprovalId: null,
+        lastConfirmedAt: later,
+        decidedBy: REVIEWER,
+      },
     });
     expect(decideLesson(proposed(), 'reject', REVIEWER, later)).toMatchObject({
       ok: true,
@@ -311,12 +400,20 @@ describe('the lesson lifecycle', () => {
     const week = 7 * 24 * 3_600_000;
     const at = (weeks: number) => new Date(NOW.getTime() + weeks * week);
 
-    expect(recheckLesson(adopted.value, HOLDS, at(1), 8)).toMatchObject({ status: 'approved', lastConfirmedAt: at(1), lastCheckedAt: at(1) });
-    expect(recheckLesson(adopted.value, { ...HOLDS, outcome: 'insufficient' }, at(7), 8)).toMatchObject({
+    expect(recheckLesson(adopted.value, HOLDS, at(1), 8)).toMatchObject({
+      status: 'approved',
+      lastConfirmedAt: at(1),
+      lastCheckedAt: at(1),
+    });
+    expect(
+      recheckLesson(adopted.value, { ...HOLDS, outcome: 'insufficient' }, at(7), 8),
+    ).toMatchObject({
       status: 'approved',
       lastConfirmedAt: NOW,
     });
-    expect(recheckLesson(adopted.value, { ...HOLDS, outcome: 'insufficient' }, at(8), 8)).toMatchObject({
+    expect(
+      recheckLesson(adopted.value, { ...HOLDS, outcome: 'insufficient' }, at(8), 8),
+    ).toMatchObject({
       status: 'stale',
       staleReason: 'no_recent_evidence',
     });
@@ -327,15 +424,28 @@ describe('the lesson lifecycle', () => {
 
     const pending = requestRetirement(gone, 'approval-2', at(1));
     if (!pending.ok) throw pending.error;
-    expect(pending.value).toMatchObject({ pendingAction: 'retire', openApprovalId: 'approval-2', status: 'stale' });
-    expect(requestRetirement(pending.value, 'approval-3', at(1))).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    expect(pending.value).toMatchObject({
+      pendingAction: 'retire',
+      openApprovalId: 'approval-2',
+      status: 'stale',
+    });
+    expect(requestRetirement(pending.value, 'approval-3', at(1))).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT' },
+    });
     expect(recheckLesson(pending.value, HOLDS, at(2), 8)).toBeUndefined();
-    expect(decideLesson(pending.value, 'approve', REVIEWER, at(2))).toMatchObject({ ok: true, value: { status: 'retired' } });
+    expect(decideLesson(pending.value, 'approve', REVIEWER, at(2))).toMatchObject({
+      ok: true,
+      value: { status: 'retired' },
+    });
     expect(decideLesson(pending.value, 'reject', REVIEWER, at(2))).toMatchObject({
       ok: true,
       value: { status: 'approved', staleReason: null, staleSince: null, lastConfirmedAt: at(2) },
     });
-    expect(decideLesson(adopted.value, 'approve', REVIEWER, at(2))).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    expect(decideLesson(adopted.value, 'approve', REVIEWER, at(2))).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT' },
+    });
     expect(requestRetirement(proposed(), 'x', at(1))).toMatchObject({ ok: false });
   });
 });

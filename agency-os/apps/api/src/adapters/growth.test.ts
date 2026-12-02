@@ -67,7 +67,11 @@ const lesson: Lesson = {
   metric: 'leads_per_item',
   direction: 'higher',
   scope: { format: 'reel_script', channel: null, hookType: null, audience: null, goal: null },
-  evidence: { itemIds: ['i1'], metricDeltas: [{ label: 'leads', from: 1, to: 2 }], reviewerComments: 1 },
+  evidence: {
+    itemIds: ['i1'],
+    metricDeltas: [{ label: 'leads', from: 1, to: 2 }],
+    reviewerComments: 1,
+  },
   evidenceFrom: '2026-11-01',
   evidenceTo: '2026-11-30',
   evaluation,
@@ -164,14 +168,37 @@ describe('growth DTOs', () => {
       workingNow: [],
       stoppedWorking: {
         fatigued: [],
-        fadingTrends: [{ signalId: 's', topic: 't', state: 'faded', since: AT, lastObservedOn: '2026-11-01' }],
+        fadingTrends: [
+          { signalId: 's', topic: 't', state: 'faded', since: AT, lastObservedOn: '2026-11-01' },
+        ],
       },
       abTests: [
-        { variantGroup: 'g', window: null, variants: [], status: 'insufficient', winner: null, reason: 'single_variant' },
-        { variantGroup: 'h', window: { from: 'a', to: 'b' }, variants: [], status: 'winner', winner: 'a', reason: 'clear_winner' },
+        {
+          variantGroup: 'g',
+          window: null,
+          variants: [],
+          status: 'insufficient',
+          winner: null,
+          reason: 'single_variant',
+        },
+        {
+          variantGroup: 'h',
+          window: { from: 'a', to: 'b' },
+          variants: [],
+          status: 'winner',
+          winner: 'a',
+          reason: 'clear_winner',
+        },
       ],
       itemsOnFadingTrends: [
-        { itemId: 'i2', title: 'x', status: 'draft', trends: [{ signalId: 's', topic: 't', state: 'faded', since: AT, lastObservedOn: '2026-11-01' }] },
+        {
+          itemId: 'i2',
+          title: 'x',
+          status: 'draft',
+          trends: [
+            { signalId: 's', topic: 't', state: 'faded', since: AT, lastObservedOn: '2026-11-01' },
+          ],
+        },
       ],
       quality: {
         firstDecisions: 2,
@@ -184,7 +211,15 @@ describe('growth DTOs', () => {
       },
     };
     const dto = toScorecardDto(card);
-    expect(dto.weeks[0]).toEqual({ week: '2026-11-30', published: 0, sessions: 0, leads: 0, firstDecisions: 0, firstApprovals: 0, submissions: 0 });
+    expect(dto.weeks[0]).toEqual({
+      week: '2026-11-30',
+      published: 0,
+      sessions: 0,
+      leads: 0,
+      firstDecisions: 0,
+      firstApprovals: 0,
+      submissions: 0,
+    });
     expect(dto.topItems[0]).toMatchObject({ goal: 'line_add' });
     expect(dto.topItems[0]).not.toHaveProperty('hookType');
     expect(dto.abTests[0]).not.toHaveProperty('window');
@@ -207,10 +242,23 @@ describe('createGrowthAdapter', () => {
       decideLesson: vi.fn().mockResolvedValue(ok(lesson)),
       proposeRetirement: vi.fn().mockResolvedValue(ok(lesson)),
       getSettings: vi.fn().mockResolvedValue(
-        ok({ landingPages: { default: null, line_add: null, booking_request: null, b2b_quote: null }, halfLifeWeeks: 6, staleAfterWeeks: 8 }),
+        ok({
+          landingPages: { default: null, line_add: null, booking_request: null, b2b_quote: null },
+          halfLifeWeeks: 6,
+          staleAfterWeeks: 8,
+        }),
       ),
       updateSettings: vi.fn().mockResolvedValue(
-        ok({ landingPages: { default: 'https://b.example/', line_add: null, booking_request: null, b2b_quote: null }, halfLifeWeeks: 4, staleAfterWeeks: 8 }),
+        ok({
+          landingPages: {
+            default: 'https://b.example/',
+            line_add: null,
+            booking_request: null,
+            b2b_quote: null,
+          },
+          halfLifeWeeks: 4,
+          staleAfterWeeks: 8,
+        }),
       ),
       unknownSignals: vi.fn().mockResolvedValue(['x']),
     };
@@ -222,23 +270,61 @@ describe('createGrowthAdapter', () => {
   it('acts as the signed-in user on every call', async () => {
     const { mocks, fake } = service();
     const adapter = createGrowthAdapter(fake);
-    expect(await adapter.listTrends(SCOPE, BRAND, { limit: 5 })).toMatchObject({ ok: true, value: [{ id: signal.id }] });
-    expect(await adapter.recordSignal(SCOPE, BRAND, { topic: 't', summary: 's', sourceType: 'news', sourceUrl: 'https://n.example/', metricText: 'm', observedOn: '2026-12-01' })).toMatchObject({
+    expect(await adapter.listTrends(SCOPE, BRAND, { limit: 5 })).toMatchObject({
+      ok: true,
+      value: [{ id: signal.id }],
+    });
+    expect(
+      await adapter.recordSignal(SCOPE, BRAND, {
+        topic: 't',
+        summary: 's',
+        sourceType: 'news',
+        sourceUrl: 'https://n.example/',
+        metricText: 'm',
+        observedOn: '2026-12-01',
+      }),
+    ).toMatchObject({
       ok: true,
       value: { created: true, signal: { id: signal.id } },
     });
-    expect(mocks.recordSignal).toHaveBeenCalledWith(ref, expect.objectContaining({ topic: 't' }), user);
+    expect(mocks.recordSignal).toHaveBeenCalledWith(
+      ref,
+      expect.objectContaining({ topic: 't' }),
+      user,
+    );
     await adapter.setSignalStatus(SCOPE, BRAND, signal.id, 'used');
     expect(mocks.setSignalStatus).toHaveBeenCalledWith(ref, signal.id, 'used', user);
-    expect(await adapter.scorecard(SCOPE, BRAND, 12)).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
-    expect(await adapter.listLessons(SCOPE, BRAND, { limit: 5 })).toMatchObject({ ok: true, value: [{ id: lesson.id }] });
-    await adapter.proposeLesson(SCOPE, BRAND, { statement: 's', area: 'hook', metric: 'leads_per_item', direction: 'higher', scope: {}, evidence: {}, evidenceFrom: 'a', evidenceTo: 'b' });
-    expect(mocks.proposeLesson).toHaveBeenCalledWith(ref, expect.objectContaining({ statement: 's' }), user);
+    expect(await adapter.scorecard(SCOPE, BRAND, 12)).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    expect(await adapter.listLessons(SCOPE, BRAND, { limit: 5 })).toMatchObject({
+      ok: true,
+      value: [{ id: lesson.id }],
+    });
+    await adapter.proposeLesson(SCOPE, BRAND, {
+      statement: 's',
+      area: 'hook',
+      metric: 'leads_per_item',
+      direction: 'higher',
+      scope: {},
+      evidence: {},
+      evidenceFrom: 'a',
+      evidenceTo: 'b',
+    });
+    expect(mocks.proposeLesson).toHaveBeenCalledWith(
+      ref,
+      expect.objectContaining({ statement: 's' }),
+      user,
+    );
     await adapter.decideLesson(SCOPE, BRAND, lesson.id, 'reject', 'note');
     expect(mocks.decideLesson).toHaveBeenCalledWith(ref, lesson.id, 'reject', USER, 'note');
     await adapter.proposeRetirement(SCOPE, BRAND, lesson.id);
     expect(mocks.proposeRetirement).toHaveBeenCalledWith(ref, lesson.id, user);
-    expect(await adapter.getSettings(SCOPE, BRAND)).toMatchObject({ ok: true, value: { halfLifeWeeks: 6 } });
+    expect(await adapter.getSettings(SCOPE, BRAND)).toMatchObject({
+      ok: true,
+      value: { halfLifeWeeks: 6 },
+    });
     expect(await adapter.updateSettings(SCOPE, BRAND, { halfLifeWeeks: 4 })).toMatchObject({
       ok: true,
       value: { halfLifeWeeks: 4, landingPages: { default: 'https://b.example/' } },

@@ -207,7 +207,9 @@ describe('the creator brief and the tracking link (ADR 0040)', () => {
       trackingLink:
         'https://brand.example/book?utm_source=instagram&utm_medium=social&utm_campaign=ct-0000000000c1&utm_content=a',
     });
-    expect(toContentItemDto(item({ channel: 'website', format: 'blog_post' }), pages)).not.toHaveProperty('trackingLink');
+    expect(
+      toContentItemDto(item({ channel: 'website', format: 'blog_post' }), pages),
+    ).not.toHaveProperty('trackingLink');
     expect(toContentItemDto(item(), null)).not.toHaveProperty('trackingLink');
   });
 

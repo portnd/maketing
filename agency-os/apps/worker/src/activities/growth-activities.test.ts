@@ -11,7 +11,9 @@ function activities() {
     listTrendScanTenants: vi.fn(() =>
       Promise.resolve({ tenantIds: [TENANT as TenantId], next: NEXT as TenantId }),
     ),
-    scanTenant: vi.fn(() => Promise.resolve({ brands: 1, rising: 2, observed: 3, stateChanges: 1 })),
+    scanTenant: vi.fn(() =>
+      Promise.resolve({ brands: 1, rising: 2, observed: 3, stateChanges: 1 }),
+    ),
     listRecheckTenants: vi.fn(() => Promise.resolve({ tenantIds: [TENANT as TenantId] })),
     recheckTenant: vi.fn(() => Promise.resolve({ checked: 2, confirmed: 1, stale: 1 })),
   };

@@ -272,6 +272,9 @@ importers:
       '@agency-os/db':
         specifier: workspace:*
         version: link:../../platform/db
+      '@agency-os/feedback':
+        specifier: workspace:*
+        version: link:../../modules/feedback
       '@agency-os/growth':
         specifier: workspace:*
         version: link:../../modules/growth
@@ -470,6 +473,9 @@ importers:
       '@agency-os/content':
         specifier: workspace:*
         version: link:../../modules/content
+      '@agency-os/feedback':
+        specifier: workspace:*
+        version: link:../../modules/feedback
       '@agency-os/growth':
         specifier: workspace:*
         version: link:../../modules/growth
@@ -755,6 +761,43 @@ importers:
       '@agency-os/audit':
         specifier: workspace:*
         version: link:../../platform/audit
+      '@agency-os/db':
+        specifier: workspace:*
+        version: link:../../platform/db
+      '@agency-os/kernel':
+        specifier: workspace:*
+        version: link:../../platform/kernel
+      '@agency-os/outbox':
+        specifier: workspace:*
+        version: link:../../platform/outbox
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+    devDependencies:
+      '@agency-os/testing':
+        specifier: workspace:*
+        version: link:../../platform/testing
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      testcontainers:
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)(supports-color@10.2.2)
+
+  modules/feedback:
+    dependencies:
+      '@agency-os/approvals':
+        specifier: workspace:*
+        version: link:../approvals
+      '@agency-os/audit':
+        specifier: workspace:*
+        version: link:../../platform/audit
+      '@agency-os/brand-brain':
+        specifier: workspace:*
+        version: link:../brand-brain
       '@agency-os/db':
         specifier: workspace:*
         version: link:../../platform/db

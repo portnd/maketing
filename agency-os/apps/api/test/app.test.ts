@@ -143,6 +143,19 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/documents',
       '/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}',
       '/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}/text',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents/{documentId}',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents/{documentId}/approve',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents/{documentId}/discard',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents/{documentId}/request-changes',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents/{documentId}/submit',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/questions',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/questions/weekly',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/topics',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/topics/{topicId}',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/topics/{topicId}/dismiss',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/topics/{topicId}/questions',
+      '/v1/tenants/{tenantId}/brands/{brandId}/feedback/topics/{topicId}/reopen',
       '/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons',
       '/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons/{lessonId}/approve',
       '/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons/{lessonId}/propose-retirement',
@@ -258,8 +271,58 @@ describe('GET /v1/me', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       userId: ALICE,
-      memberships: [{ tenantId: TENANT_A, tenantName: 'Sound Healing', role: 'strategist' }],
+      memberships: [
+        {
+          tenantId: TENANT_A,
+          tenantName: 'Sound Healing',
+          role: 'strategist',
+          permissions: [
+            'tenant.read',
+            'approval.read',
+            'approval.decide',
+            'brand.read',
+            'brand.write',
+            'analytics.read',
+            'analytics.manage',
+            'booking.read',
+            'pipeline.read',
+            'pipeline.write',
+            'pipeline.approve',
+            'content.read',
+            'content.write',
+            'feedback.read',
+            'feedback.write',
+            'growth.read',
+            'growth.write',
+          ],
+        },
+      ],
     });
+  });
+
+  it('lists a client viewer read-only permissions, so the portal hides every decision', async () => {
+    api.world.memberships = [
+      { tenantId: TENANT_A, tenantName: 'Sound Healing', role: 'client_viewer' },
+    ];
+    const response = await api.app.inject({
+      method: 'GET',
+      url: '/v1/me',
+      headers: await bearer(),
+    });
+    expect(response.statusCode).toBe(200);
+    expect(
+      response.json<{ memberships: { permissions: string[] }[] }>().memberships[0]?.permissions,
+    ).toEqual([
+      'tenant.read',
+      'approval.read',
+      'brand.read',
+      'analytics.read',
+      'booking.read',
+      'pipeline.read',
+      'content.read',
+      'feedback.read',
+      'growth.read',
+    ]);
   });
 
   it('fails closed with a generic 500 when the response would violate its schema', async () => {

@@ -11,7 +11,15 @@ import {
   type MomentumObservation,
 } from './lifecycle.js';
 import { queryTrend, risingQueries, RISING_RULE } from './rising-queries.js';
-import { addDays, ageInDays, bangkokDate, bangkokMidnight, daysBetween, parseDate, weekStart } from './time.js';
+import {
+  addDays,
+  ageInDays,
+  bangkokDate,
+  bangkokMidnight,
+  daysBetween,
+  parseDate,
+  weekStart,
+} from './time.js';
 import {
   citedUrl,
   cleanLine,
@@ -57,7 +65,9 @@ describe('recency decay', () => {
         fc.integer({ min: 1, max: 52 }),
         (a, b, halfLife) => {
           const [newer, older] = a <= b ? [a, b] : [b, a];
-          expect(recencyWeight(older, halfLife)).toBeLessThanOrEqual(recencyWeight(newer, halfLife));
+          expect(recencyWeight(older, halfLife)).toBeLessThanOrEqual(
+            recencyWeight(newer, halfLife),
+          );
         },
       ),
     );
@@ -133,7 +143,10 @@ describe('trend signal input', () => {
     const profile = { offers: ['Sound Bath at Home'], audiences: ['HR teams'] };
     expect(
       matchRelations({ relatedOffer: 'sound bath  at home', relatedAudience: 'hr TEAMS' }, profile),
-    ).toEqual({ ok: true, value: { relatedOffer: 'Sound Bath at Home', relatedAudience: 'HR teams' } });
+    ).toEqual({
+      ok: true,
+      value: { relatedOffer: 'Sound Bath at Home', relatedAudience: 'HR teams' },
+    });
     expect(matchRelations({ relatedOffer: 'Yoga', relatedAudience: null }, profile)).toMatchObject({
       ok: false,
       error: { details: { field: 'relatedOffer' } },
@@ -160,19 +173,25 @@ describe('rising Search Console queries', () => {
   });
 
   it('describes the numbers in its own words', () => {
-    expect(queryTrend({ query: 'Q', recentImpressions: 30, baselineImpressions: 0 })).toMatchObject({
-      isNew: true,
-      growthPct: null,
-      topicKey: 'q',
-      metricText: 'new query: 30 impressions in 7 days, none in the 4 weeks before',
-    });
-    expect(queryTrend({ query: 'q', recentImpressions: 100, baselineImpressions: 200 })).toMatchObject({
+    expect(queryTrend({ query: 'Q', recentImpressions: 30, baselineImpressions: 0 })).toMatchObject(
+      {
+        isNew: true,
+        growthPct: null,
+        topicKey: 'q',
+        metricText: 'new query: 30 impressions in 7 days, none in the 4 weeks before',
+      },
+    );
+    expect(
+      queryTrend({ query: 'q', recentImpressions: 100, baselineImpressions: 200 }),
+    ).toMatchObject({
       isNew: false,
       growthPct: 100,
       rising: true,
       metricText: '100 impressions in 7 days vs 50.0/week over the 4 weeks before (+100%)',
     });
-    expect(queryTrend({ query: 'q', recentImpressions: 10, baselineImpressions: 200 })).toMatchObject({
+    expect(
+      queryTrend({ query: 'q', recentImpressions: 10, baselineImpressions: 200 }),
+    ).toMatchObject({
       growthPct: -80,
       rising: false,
       metricText: '10 impressions in 7 days vs 50.0/week over the 4 weeks before (-80%)',
@@ -201,7 +220,11 @@ describe('rising Search Console queries', () => {
 });
 
 describe('momentum', () => {
-  const obs = (observedOn: string, growthPct: number | null, isNew = false): MomentumObservation => ({
+  const obs = (
+    observedOn: string,
+    growthPct: number | null,
+    isNew = false,
+  ): MomentumObservation => ({
     observedOn,
     growthPct,
     isNew,
@@ -223,14 +246,27 @@ describe('momentum', () => {
     expect(momentum([obs(addDays(TODAY, 1), 700)], TODAY)).toBe(0);
     expect(momentum([obs(TODAY, 700)], TODAY)).toBe(70);
     expect(
-      momentum([obs(TODAY, 700), obs(addDays(TODAY, -1), 10), obs(addDays(TODAY, -2), null), obs(addDays(TODAY, -3), null, true)], TODAY),
+      momentum(
+        [
+          obs(TODAY, 700),
+          obs(addDays(TODAY, -1), 10),
+          obs(addDays(TODAY, -2), null),
+          obs(addDays(TODAY, -3), null, true),
+        ],
+        TODAY,
+      ),
     ).toBe(100);
     expect(momentum([obs(addDays(TODAY, -7), 700)], TODAY)).toBe(35);
     // Sightings that no longer show growth are no support.
-    expect(momentum([obs(TODAY, -10), obs(addDays(TODAY, -1), -20), obs(addDays(TODAY, -2), 0)], TODAY)).toBe(0);
+    expect(
+      momentum([obs(TODAY, -10), obs(addDays(TODAY, -1), -20), obs(addDays(TODAY, -2), 0)], TODAY),
+    ).toBe(0);
     // Support only counts the last 14 days.
     expect(
-      momentum([obs(TODAY, null), obs(addDays(TODAY, -14), null), obs(addDays(TODAY, -20), null)], TODAY),
+      momentum(
+        [obs(TODAY, null), obs(addDays(TODAY, -14), null), obs(addDays(TODAY, -20), null)],
+        TODAY,
+      ),
     ).toBe(35);
   });
 
@@ -241,13 +277,19 @@ describe('momentum', () => {
       isNew: fc.boolean(),
     });
     fc.assert(
-      fc.property(fc.array(observation, { maxLength: 12 }), fc.integer({ min: 1, max: 30 }), (rows, later) => {
-        const list = rows.map((row) => obs(addDays(TODAY, -row.offset), row.growthPct, row.isNew));
-        const now = momentum(list, TODAY);
-        expect(now).toBeGreaterThanOrEqual(0);
-        expect(now).toBeLessThanOrEqual(100);
-        expect(momentum(list, addDays(TODAY, later))).toBeLessThanOrEqual(now);
-      }),
+      fc.property(
+        fc.array(observation, { maxLength: 12 }),
+        fc.integer({ min: 1, max: 30 }),
+        (rows, later) => {
+          const list = rows.map((row) =>
+            obs(addDays(TODAY, -row.offset), row.growthPct, row.isNew),
+          );
+          const now = momentum(list, TODAY);
+          expect(now).toBeGreaterThanOrEqual(0);
+          expect(now).toBeLessThanOrEqual(100);
+          expect(momentum(list, addDays(TODAY, later))).toBeLessThanOrEqual(now);
+        },
+      ),
     );
   });
 });
@@ -265,38 +307,56 @@ describe('trend lifecycle', () => {
 
   it('moves rising → peak → declining → faded and starts afresh after fading', () => {
     expect(state({})).toEqual({ state: 'rising', peak: 50 });
-    expect(state({ momentum: 60, previousMomentum: 50, previousState: 'rising', previousPeak: 50 })).toEqual({
+    expect(
+      state({ momentum: 60, previousMomentum: 50, previousState: 'rising', previousPeak: 50 }),
+    ).toEqual({
       state: 'rising',
       peak: 60,
     });
-    expect(state({ momentum: 57, previousMomentum: 60, previousState: 'rising', previousPeak: 60 })).toEqual({
+    expect(
+      state({ momentum: 57, previousMomentum: 60, previousState: 'rising', previousPeak: 60 }),
+    ).toEqual({
       state: 'peak',
       peak: 60,
     });
-    expect(state({ momentum: 57, previousMomentum: 57, previousState: 'peak', previousPeak: 60 })).toEqual({
+    expect(
+      state({ momentum: 57, previousMomentum: 57, previousState: 'peak', previousPeak: 60 }),
+    ).toEqual({
       state: 'peak',
       peak: 60,
     });
-    expect(state({ momentum: 57, previousMomentum: 57, previousState: 'rising', previousPeak: 60 })).toEqual({
+    expect(
+      state({ momentum: 57, previousMomentum: 57, previousState: 'rising', previousPeak: 60 }),
+    ).toEqual({
       state: 'rising',
       peak: 60,
     });
-    expect(state({ momentum: 40, previousMomentum: 57, previousState: 'peak', previousPeak: 60 })).toEqual({
+    expect(
+      state({ momentum: 40, previousMomentum: 57, previousState: 'peak', previousPeak: 60 }),
+    ).toEqual({
       state: 'declining',
       peak: 60,
     });
-    expect(state({ momentum: 55, previousMomentum: 40, previousState: 'declining', previousPeak: 60 })).toEqual({
+    expect(
+      state({ momentum: 55, previousMomentum: 40, previousState: 'declining', previousPeak: 60 }),
+    ).toEqual({
       state: 'rising',
       peak: 60,
     });
-    expect(state({ momentum: 9, previousMomentum: 40, previousState: 'declining', previousPeak: 60 })).toEqual({
+    expect(
+      state({ momentum: 9, previousMomentum: 40, previousState: 'declining', previousPeak: 60 }),
+    ).toEqual({
       state: 'faded',
       peak: 60,
     });
-    expect(state({ momentum: 40, daysSinceObserved: TREND_STATE_RULE.unobservedFadeDays })).toMatchObject({
+    expect(
+      state({ momentum: 40, daysSinceObserved: TREND_STATE_RULE.unobservedFadeDays }),
+    ).toMatchObject({
       state: 'faded',
     });
-    expect(state({ momentum: 30, previousMomentum: 5, previousState: 'faded', previousPeak: 90 })).toEqual({
+    expect(
+      state({ momentum: 30, previousMomentum: 5, previousState: 'faded', previousPeak: 90 }),
+    ).toEqual({
       state: 'rising',
       peak: 30,
     });

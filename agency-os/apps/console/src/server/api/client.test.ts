@@ -275,6 +275,28 @@ describe('createApiClient', () => {
     );
   });
 
+  it('reads the marketing-daily totals of a date range', async () => {
+    const day = { date: '2026-11-30', sessions: 12 };
+    const { api, calls } = fakeApi(() => Response.json({ items: [day] }));
+    expect(await api.marketingDaily(TENANT, BRAND, '2026-11-01', '2026-11-30')).toEqual([day]);
+    expect(calls[0]?.url.pathname).toBe(
+      `/v1/tenants/${TENANT}/brands/${BRAND}/reports/marketing-daily`,
+    );
+    expect(Object.fromEntries(calls[0]?.url.searchParams ?? [])).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-30',
+    });
+  });
+
+  it('turns a refused marketing-daily read into an ApiProblem', async () => {
+    const { api } = fakeApi(() =>
+      Response.json({ code: 'FORBIDDEN', status: 403 }, { status: 403 }),
+    );
+    await expect(
+      api.marketingDaily(TENANT, BRAND, '2026-11-01', '2026-11-30'),
+    ).rejects.toBeInstanceOf(ApiProblem);
+  });
+
   it('reads, writes and moves content items on their own paths', async () => {
     const ITEM = '01938f3e-0000-7000-8000-0000000000c1';
     const item = { id: ITEM, status: 'draft' };

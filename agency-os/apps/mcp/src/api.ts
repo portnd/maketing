@@ -1,5 +1,6 @@
 import { brandProfileSchema, type BrandProfile } from '@agency-os/brand-brain/contract';
 import { z } from 'zod';
+import { createFeedbackApi, type FeedbackApi } from './feedback-api.js';
 import { createGrowthApi, type GrowthApi } from './growth-api.js';
 import { createPipelineApi, type PipelineApi } from './pipeline-api.js';
 
@@ -481,10 +482,10 @@ export class ApiError extends Error {
 }
 
 /**
- * The API as the MCP tools use it; the B2B pipeline part lives in pipeline-api.ts and the
- * Growth Content Loop part in growth-api.ts.
+ * The API as the MCP tools use it; the B2B pipeline part lives in pipeline-api.ts, the Feedback
+ * Loop part in feedback-api.ts and the Growth Content Loop part in growth-api.ts.
  */
-export interface AgencyApi extends PipelineApi, GrowthApi {
+export interface AgencyApi extends PipelineApi, FeedbackApi, GrowthApi {
   workspaces(token: string): Promise<Workspaces>;
   brands(token: string, tenantId: string): Promise<Brands>;
   dataConnections(token: string, tenantId: string, brandId: string): Promise<DataConnections>;
@@ -744,6 +745,7 @@ export function createAgencyApi(deps: {
 
   return {
     ...createPipelineApi(call),
+    ...createFeedbackApi(call),
     ...createGrowthApi(call),
 
     async workspaces(token) {

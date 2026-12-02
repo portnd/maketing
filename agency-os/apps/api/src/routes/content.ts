@@ -123,7 +123,10 @@ const fields = {
   mediaLinks: z.array(httpsUrl).max(MAX_MEDIA_LINKS),
   plannedAt: isoTime.nullable(),
   goal: z.enum(CONTENT_GOALS).nullable(),
-  hook: z.string().max(MAX_HOOK_CHARS * 2).nullable(),
+  hook: z
+    .string()
+    .max(MAX_HOOK_CHARS * 2)
+    .nullable(),
   hookType: z.enum(HOOK_TYPES).nullable(),
   trendSignalIds: z.array(z.uuid()).max(MAX_TREND_SIGNALS),
   variantGroup: z.string().max(60).nullable(),
@@ -145,7 +148,7 @@ const FIELDS_DESCRIPTION =
   'linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). ' +
   'Hashtags are stored without # and unique ignoring case (at most 30); media links are https. ' +
   'The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 ' +
-  "trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case " +
+  'trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case ' +
   'letters, digits and hyphens) with a label.';
 
 /**

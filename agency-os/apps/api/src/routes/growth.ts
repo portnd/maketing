@@ -223,7 +223,12 @@ const scorecardView = z.object({
     }),
   ),
   itemsOnFadingTrends: z.array(
-    z.object({ itemId: z.uuid(), title: z.string(), status: z.string(), trends: z.array(trendRef) }),
+    z.object({
+      itemId: z.uuid(),
+      title: z.string(),
+      status: z.string(),
+      trends: z.array(trendRef),
+    }),
   ),
   quality: z.object(quality),
 });
@@ -302,15 +307,30 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
         tags: ['growth'],
         params: brandParams,
         body: z.strictObject({
-          topic: z.string().min(1).max(MAX_TOPIC_CHARS * 2),
-          summary: z.string().min(1).max(MAX_SUMMARY_CHARS * 2),
+          topic: z
+            .string()
+            .min(1)
+            .max(MAX_TOPIC_CHARS * 2),
+          summary: z
+            .string()
+            .min(1)
+            .max(MAX_SUMMARY_CHARS * 2),
           sourceType: z.enum(RECORDABLE_SOURCE_TYPES),
           sourceUrl: httpsUrl,
-          metricText: z.string().min(1).max(MAX_METRIC_TEXT_CHARS * 2),
+          metricText: z
+            .string()
+            .min(1)
+            .max(MAX_METRIC_TEXT_CHARS * 2),
           observedOn: z.iso.date(),
           growthPct: z.int().min(MIN_GROWTH_PCT).max(MAX_GROWTH_PCT).optional(),
-          relatedOffer: z.string().max(MAX_RELATION_CHARS * 2).optional(),
-          relatedAudience: z.string().max(MAX_RELATION_CHARS * 2).optional(),
+          relatedOffer: z
+            .string()
+            .max(MAX_RELATION_CHARS * 2)
+            .optional(),
+          relatedAudience: z
+            .string()
+            .max(MAX_RELATION_CHARS * 2)
+            .optional(),
         }),
         response: {
           200: z.object({ signal: signalView, created: z.boolean() }),
@@ -358,7 +378,8 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
     {
       config: { access: access.tenant('growth.read') },
       schema: {
-        summary: 'The lead scorecard: weekly trend, what works now, what stopped working, A/B tests',
+        summary:
+          'The lead scorecard: weekly trend, what works now, what stopped working, A/B tests',
         description:
           'Attributed results (GA4 sessions, key events and revenue for UTM campaign ct-<id>, Meta ' +
           'leads for campaigns naming it) over 30 days from publication: a separate source from ' +
@@ -432,7 +453,10 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
         tags: ['growth'],
         params: brandParams,
         body: z.strictObject({
-          statement: z.string().min(1).max(MAX_STATEMENT_CHARS * 2),
+          statement: z
+            .string()
+            .min(1)
+            .max(MAX_STATEMENT_CHARS * 2),
           area: z.enum([...LESSON_AREAS, IDENTITY_AREA]),
           metric: z.enum(LESSON_METRICS),
           direction: z.enum(LESSON_DIRECTIONS),
@@ -528,7 +552,9 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
       },
     },
     async (request) =>
-      unwrap(await growth.getSettings(requireTenantScope(request.principal), request.params.brandId)),
+      unwrap(
+        await growth.getSettings(requireTenantScope(request.principal), request.params.brandId),
+      ),
   );
 
   app.put(

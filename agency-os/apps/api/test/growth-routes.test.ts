@@ -199,7 +199,10 @@ describe('growth routes', () => {
   );
 
   it('lists the board with filters and returns signals as the API shows them', async () => {
-    const response = await send({ method: 'GET', url: `${BASE}/trends?status=new&state=rising&limit=5` });
+    const response = await send({
+      method: 'GET',
+      url: `${BASE}/trends?status=new&state=rising&limit=5`,
+    });
     expect(response.json()).toEqual({ items: [trendSignalDto()] });
     expect(api.growthPort.calls[0]?.args).toEqual([
       SCOPE,
@@ -210,7 +213,9 @@ describe('growth routes', () => {
   });
 
   it('answers 201 for a new signal and 200 for a new sighting of a known one', async () => {
-    expect((await send({ method: 'POST', url: `${BASE}/trends`, payload: SIGNAL })).statusCode).toBe(201);
+    expect(
+      (await send({ method: 'POST', url: `${BASE}/trends`, payload: SIGNAL })).statusCode,
+    ).toBe(201);
     api.growthPort.created = false;
     const again = await send({ method: 'POST', url: `${BASE}/trends`, payload: SIGNAL });
     expect(again.statusCode).toBe(200);
@@ -219,7 +224,10 @@ describe('growth routes', () => {
   });
 
   it.each([
-    ['a Search Console source (collected by the server)', { ...SIGNAL, sourceType: 'search_console_rising' }],
+    [
+      'a Search Console source (collected by the server)',
+      { ...SIGNAL, sourceType: 'search_console_rising' },
+    ],
     ['an http source', { ...SIGNAL, sourceUrl: 'http://example.com' }],
     ['a date that is not a date', { ...SIGNAL, observedOn: 'yesterday' }],
     ['an unknown field', { ...SIGNAL, authorEmail: 'a@b.co' }],
@@ -241,10 +249,18 @@ describe('growth routes', () => {
   it('proposes lessons (brand identity reaches the module, which refuses it) and decides them', async () => {
     const proposed = await send({ method: 'POST', url: `${BASE}/lessons`, payload: LESSON });
     expect(proposed.json()).toEqual(lessonDto());
-    await send({ method: 'POST', url: `${BASE}/lessons`, payload: { ...LESSON, area: 'brand_identity' } });
+    await send({
+      method: 'POST',
+      url: `${BASE}/lessons`,
+      payload: { ...LESSON, area: 'brand_identity' },
+    });
     expect(api.growthPort.calls[1]?.args[2]).toMatchObject({ area: 'brand_identity' });
     await send({ method: 'POST', url: `${BASE}/lessons/${LESSON_1}/approve`, payload: {} });
-    await send({ method: 'POST', url: `${BASE}/lessons/${LESSON_1}/reject`, payload: { note: 'ไม่' } });
+    await send({
+      method: 'POST',
+      url: `${BASE}/lessons/${LESSON_1}/reject`,
+      payload: { note: 'ไม่' },
+    });
     expect(api.growthPort.calls.slice(2).map((call) => call.args.slice(2))).toEqual([
       [LESSON_1, 'approve', undefined],
       [LESSON_1, 'reject', 'ไม่'],
@@ -255,7 +271,9 @@ describe('growth routes', () => {
       { ...LESSON, evidence: { reviewerComments: -1 } },
       { ...LESSON, evidenceTo: 'later' },
     ]) {
-      expect((await send({ method: 'POST', url: `${BASE}/lessons`, payload })).statusCode).toBe(400);
+      expect((await send({ method: 'POST', url: `${BASE}/lessons`, payload })).statusCode).toBe(
+        400,
+      );
     }
     expect(api.growthPort.calls).toHaveLength(4);
   });
@@ -264,7 +282,10 @@ describe('growth routes', () => {
     const response = await send({
       method: 'PUT',
       url: `${BASE}/settings`,
-      payload: { landingPages: { default: 'https://brand.example/', line_add: null }, staleAfterWeeks: 10 },
+      payload: {
+        landingPages: { default: 'https://brand.example/', line_add: null },
+        staleAfterWeeks: 10,
+      },
     });
     expect(response.statusCode).toBe(200);
     expect(api.growthPort.calls[0]?.args[2]).toEqual({
@@ -277,7 +298,9 @@ describe('growth routes', () => {
       { halfLifeWeeks: 0 },
       { staleAfterWeeks: 1 },
     ]) {
-      expect((await send({ method: 'PUT', url: `${BASE}/settings`, payload })).statusCode).toBe(400);
+      expect((await send({ method: 'PUT', url: `${BASE}/settings`, payload })).statusCode).toBe(
+        400,
+      );
     }
   });
 
