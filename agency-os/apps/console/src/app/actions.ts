@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormState } from '../server/actions/form-state';
 import * as content from '../server/actions/content-handlers';
+import * as growth from '../server/actions/growth-handlers';
 import * as handlers from '../server/actions/handlers';
 import * as pipeline from '../server/actions/pipeline-handlers';
 import { requireApi } from '../server/request';
@@ -371,4 +372,52 @@ export async function recordContentMetricsAction(
   return finish(
     await content.recordContentMetrics(await requireApi('/'), tenantId, brandId, itemId, form),
   );
+}
+
+// Growth Content Loop (ADR 0040).
+
+export async function setTrendStatusAction(
+  tenantId: string,
+  brandId: string,
+  signalId: string,
+  status: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await growth.setTrendStatus(await requireApi('/'), tenantId, brandId, signalId, status),
+  );
+}
+
+export async function decideLessonAction(
+  tenantId: string,
+  brandId: string,
+  lessonId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await growth.decideLesson(await requireApi('/'), tenantId, brandId, lessonId, form),
+  );
+}
+
+export async function proposeLessonRetirementAction(
+  tenantId: string,
+  brandId: string,
+  lessonId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await growth.proposeLessonRetirement(await requireApi('/'), tenantId, brandId, lessonId),
+  );
+}
+
+export async function saveGrowthSettingsAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await growth.saveGrowthSettings(await requireApi('/'), tenantId, brandId, form));
 }

@@ -8,6 +8,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AgencyApi } from './api.js';
 import { registerContentTools } from './content-tools.js';
+import { registerGrowthTools } from './growth-tools.js';
 import { registerPipelineTools } from './pipeline-tools.js';
 import { run } from './tool-results.js';
 
@@ -882,4 +883,5 @@ export function registerTools(server: McpServer, api: AgencyApi, token: string):
 
   registerPipelineTools(server, api, token);
   registerContentTools(server, api, token);
+  registerGrowthTools(server, api, token);
 }

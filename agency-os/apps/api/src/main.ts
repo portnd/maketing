@@ -12,6 +12,7 @@ import {
   createSeoReportStore,
   createWeeklyReportService,
   createWeeklyReportStore,
+  createGrowthDataStore,
 } from '@agency-os/analytics';
 import { loadConfig, readProcessEnvironment } from '@agency-os/config';
 import { createDatabase } from '@agency-os/db';
@@ -25,12 +26,25 @@ import {
   createVoyageGateway,
 } from '@agency-os/agent-runtime';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
-import { createBrandBrainService, createKyselyBrandBrainUnitOfWork } from '@agency-os/brand-brain';
+import {
+  createBrandBrainService,
+  createKyselyBrandBrainUnitOfWork,
+  redactPersonalData,
+} from '@agency-os/brand-brain';
 import {
   CONTENT_REVIEW_KIND,
+  createContentInsightsReader,
   createContentService,
   createKyselyContentUnitOfWork,
 } from '@agency-os/content';
+import {
+  createBrandFacts,
+  createContentFacts,
+  createGrowthService,
+  createKyselyGrowthUnitOfWork,
+  createOwnedData,
+  LESSON_APPROVAL_KIND,
+} from '@agency-os/growth';
 import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
 import {
   BOOKING_TIME_ZONE,
@@ -52,6 +66,11 @@ import { createBookingAdapter } from './adapters/booking.js';
 import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
 import { createContentAdapter, createContentBrandSource } from './adapters/content.js';
+import {
+  createGrowthAdapter,
+  createLandingPageSource,
+  createTrendSignalCheck,
+} from './adapters/growth.js';
 import {
   createAnalyticsFacts,
   createBrandBrainFacts,
@@ -166,6 +185,19 @@ const brandBrain = createBrandBrainService({
   clock: systemClock,
 });
 
+// The Growth Content Loop (ADR 0040): reads content and analytics through their public readers,
+// Brand Brain through its service; text holding personal identifiers is never stored.
+const growth = createGrowthService({
+  uow: createKyselyGrowthUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+  brands: createBrandFacts(brandBrain),
+  content: createContentFacts(createContentInsightsReader({ db })),
+  owned: createOwnedData(createGrowthDataStore({ db })),
+  containsPersonalData: (text) =>
+    Object.values(redactPersonalData(text).counts).some((count) => count > 0),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+
 const app = await buildApp({
   logger,
   version: config.SERVICE_VERSION,
@@ -187,8 +219,8 @@ const app = await buildApp({
       ids: uuidV7Generator,
       clock: systemClock,
       // Decided with their own record, under their own permission: the pipeline's outreach and
-      // proposals (ADR 0036) and content reviews (ADR 0037).
-      moduleDecidedKinds: [...PIPELINE_APPROVAL_KINDS, CONTENT_REVIEW_KIND],
+      // proposals (ADR 0036), content reviews (ADR 0037) and playbook lessons (ADR 0040).
+      moduleDecidedKinds: [...PIPELINE_APPROVAL_KINDS, CONTENT_REVIEW_KIND, LESSON_APPROVAL_KIND],
     }),
   ),
   analytics: createAnalyticsAdapter(
@@ -257,10 +289,13 @@ const app = await buildApp({
     createContentService({
       uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
       brands: createContentBrandSource(brandBrain),
+      trendSignals: createTrendSignalCheck(growth),
       ids: uuidV7Generator,
       clock: systemClock,
     }),
+    createLandingPageSource(growth),
   ),
+  growth: createGrowthAdapter(growth),
   rateLimit: {
     max: config.RATE_LIMIT_PER_MINUTE,
     timeWindowMs: 60_000,

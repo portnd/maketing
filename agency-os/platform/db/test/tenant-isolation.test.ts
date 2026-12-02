@@ -15,7 +15,15 @@ import {
   type SeededTenant,
 } from './support.js';
 
-const APPLICATION_SCHEMAS = ['booking', 'brand_brain', 'content', 'core', 'onboarding', 'pipeline'];
+const APPLICATION_SCHEMAS = [
+  'booking',
+  'brand_brain',
+  'content',
+  'core',
+  'growth',
+  'onboarding',
+  'pipeline',
+];
 
 type AdminClient = Parameters<Parameters<typeof asAdmin>[0]>[0];
 
@@ -119,6 +127,7 @@ describe('structural guarantees (every table)', () => {
       'brand_brain.profile_extractions',
       'brand_brain.profiles',
       'content.item_metrics',
+      'content.item_reviews',
       'content.items',
       'core.approval_requests',
       'core.audit_chain_heads',
@@ -129,6 +138,11 @@ describe('structural guarantees (every table)', () => {
       'core.tenant_budgets',
       'core.tenants',
       'core.users',
+      'growth.lessons',
+      'growth.settings',
+      'growth.trend_observations',
+      'growth.trend_signals',
+      'growth.trend_state_changes',
       'onboarding.requirement_statuses',
       'pipeline.accounts',
       'pipeline.brand_settings',
@@ -161,7 +175,7 @@ describe('structural guarantees (every table)', () => {
     expect(unscoped).toEqual([]);
   });
 
-  it('allows cross-tenant access only to the outbox relay: outbox events and confirmed bookings', async () => {
+  it('allows cross-tenant access only to the outbox relay: outbox events, confirmed bookings, live trends and approved lessons', async () => {
     const crossTenant = await asAdmin(async (client) => {
       const result = await client.query<{ table: string; policy: string; roles: string[] }>(
         `SELECT schemaname || '.' || tablename AS table, policyname AS policy, roles::text[] AS roles
@@ -179,6 +193,12 @@ describe('structural guarantees (every table)', () => {
         policy: 'bookings_reminder_scan',
         roles: ['agency_outbox_relay'],
       },
+      // The growth scans (migration 0023): tenant ids of live trends and approved lessons only.
+      {
+        table: 'growth.lessons',
+        policy: 'lessons_scheduler_read',
+        roles: ['agency_outbox_relay'],
+      },
       {
         table: 'core.outbox_events',
         policy: 'outbox_events_relay_read',
@@ -187,6 +207,11 @@ describe('structural guarantees (every table)', () => {
       {
         table: 'core.outbox_events',
         policy: 'outbox_events_relay_update',
+        roles: ['agency_outbox_relay'],
+      },
+      {
+        table: 'growth.trend_signals',
+        policy: 'trend_signals_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
     ]);
@@ -328,6 +353,43 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, 10, 1, 0, 0, 'system', 'seed')`,
           [tenant.tenantId, itemId],
         );
+        const reviewId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO core.approval_requests (id, tenant_id, kind, subject_type, subject_id, requested_by_type, requested_by_id)
+           VALUES ($1, $2, 'content.review', 'content_item', $3, 'agent', 'seed')`,
+          [reviewId, tenant.tenantId, itemId],
+        );
+        await client.query(
+          `INSERT INTO content.item_reviews (id, tenant_id, brand_id, item_id, round, submitted_at, findings, missing_disclaimers)
+           VALUES ($1, $2, $3, $4, 1, now(), 0, 0)`,
+          [reviewId, tenant.tenantId, brandId, itemId],
+        );
+        await client.query(
+          `INSERT INTO growth.settings (tenant_id, brand_id, updated_by_type, updated_by_id)
+           VALUES ($1, $2, 'system', 'seed')`,
+          [tenant.tenantId, brandId],
+        );
+        const signalId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO growth.trend_signals (id, tenant_id, brand_id, source_type, topic, topic_key, summary, state, momentum, peak_momentum, state_changed_at, first_observed_on, last_observed_on, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, 'search_console_rising', 'Topic', 'topic', 'Summary', 'rising', 50, 50, now(), '2026-12-01', '2026-12-01', 'system', 'seed')`,
+          [signalId, tenant.tenantId, brandId],
+        );
+        await client.query(
+          `INSERT INTO growth.trend_observations (id, tenant_id, signal_id, observed_on, metric_text, recorded_by_type, recorded_by_id)
+           VALUES ($1, $2, $3, '2026-12-01', 'metric', 'system', 'seed')`,
+          [uuidV7Generator.next(), tenant.tenantId, signalId],
+        );
+        await client.query(
+          `INSERT INTO growth.trend_state_changes (id, tenant_id, signal_id, to_state, momentum, changed_at)
+           VALUES ($1, $2, $3, 'rising', 50, now())`,
+          [uuidV7Generator.next(), tenant.tenantId, signalId],
+        );
+        await client.query(
+          `INSERT INTO growth.lessons (id, tenant_id, brand_id, statement, area, metric, direction, scope_format, evidence, evidence_from, evidence_to, evaluation, status, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, 'Lesson', 'hook', 'leads_per_item', 'higher', 'caption', '{}', '2026-11-01', '2026-11-30', '{}', 'rejected', 'system', 'seed')`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId],
+        );
       }
     });
   });
@@ -353,11 +415,17 @@ describe('behavioural guarantees', () => {
     'brand_brain.profile_extractions',
     'brand_brain.profiles',
     'content.item_metrics',
+    'content.item_reviews',
     'content.items',
     'core.approval_requests',
     'core.cost_entries',
     'core.outbox_events',
     'core.tenant_budgets',
+    'growth.lessons',
+    'growth.settings',
+    'growth.trend_observations',
+    'growth.trend_signals',
+    'growth.trend_state_changes',
     'onboarding.requirement_statuses',
     'pipeline.accounts',
     'pipeline.brand_settings',
@@ -518,6 +586,13 @@ describe('behavioural guarantees', () => {
     // Content is archived, never deleted (migration 0022).
     ['DELETE FROM content.items'],
     ['DELETE FROM content.item_metrics'],
+    ['DELETE FROM content.item_reviews'],
+    // Signals are dismissed and lessons retired, never deleted; history is append-only (0023).
+    ['DELETE FROM growth.trend_signals'],
+    ['DELETE FROM growth.trend_observations'],
+    ['DELETE FROM growth.lessons'],
+    ['DELETE FROM growth.settings'],
+    ['UPDATE growth.trend_state_changes SET momentum = 1'],
   ])('denies the application role privileges it was never granted: %s', async (statement) => {
     const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
       await sql.raw(statement).execute(trx);

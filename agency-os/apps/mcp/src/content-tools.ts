@@ -3,16 +3,20 @@ import {
   CONTENT_AUDIENCES,
   CONTENT_CHANNELS,
   CONTENT_FORMATS,
+  CONTENT_GOALS,
   CONTENT_LANGUAGES,
   CONTENT_STATUSES,
   EDITABLE_STATUSES,
   FORMAT_CHANNELS,
+  HOOK_TYPES,
   MAX_HASHTAG_CHARS,
   MAX_HASHTAGS,
+  MAX_HOOK_CHARS,
   MAX_MEDIA_LINKS,
   MAX_MEDIA_NOTES_CHARS,
   MAX_METRIC_VALUE,
   MAX_TITLE_CHARS,
+  MAX_TREND_SIGNALS,
   MAX_URL_LENGTH,
   type ContentChannel,
   type ContentFormat,
@@ -86,6 +90,33 @@ const fieldShape = {
     .describe('Planned publish time with offset, e.g. 2026-12-05T19:00:00+07:00'),
 };
 
+/** The creator brief (ADR 0040): what the post is for, how it opens, what it builds on. */
+const briefShape = {
+  goal: z
+    .enum(CONTENT_GOALS)
+    .describe(
+      'The lead action the post drives: line_add (add the LINE account), booking_request, b2b_quote, or awareness for reach-only posts',
+    ),
+  hook: z
+    .string()
+    .min(1)
+    .max(MAX_HOOK_CHARS)
+    .describe('The opening line or first 2 seconds that stop the scroll'),
+  hookType: z.enum(HOOK_TYPES).describe('How the hook works; the scorecard compares hook types'),
+  trendSignalIds: z
+    .array(z.uuid())
+    .max(MAX_TREND_SIGNALS)
+    .describe('Trend signals the post builds on, from list_trends'),
+  variantGroup: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{0,59}$/)
+    .describe('A/B test: the same group for the variants of one idea, e.g. "dec-sleep-hook"'),
+  variantLabel: z
+    .string()
+    .regex(/^[a-z0-9]{1,20}$/)
+    .describe('This variant inside its group, e.g. "a" or "b"'),
+};
+
 const findingOutput = z.object({
   kind: z.string(),
   term: z.string(),
@@ -113,6 +144,10 @@ const itemSummary = z.object({
   publishedAt: z.string().optional(),
   liveUrl: z.string().optional(),
   findings: z.number().optional(),
+  goal: z.string().optional(),
+  hookType: z.string().optional(),
+  variantGroup: z.string().optional(),
+  variantLabel: z.string().optional(),
   allowedActions: z.array(z.string()),
 });
 
@@ -157,9 +192,41 @@ function summarize(item: ContentItem) {
     ...(item.publishedAt !== undefined && { publishedAt: item.publishedAt }),
     ...(item.liveUrl !== undefined && { liveUrl: item.liveUrl }),
     ...(item.guardrailCheck !== undefined && { findings: item.guardrailCheck.findings.length }),
+    ...(item.goal !== undefined && { goal: item.goal }),
+    ...(item.hookType !== undefined && { hookType: item.hookType }),
+    ...(item.variantGroup !== undefined && { variantGroup: item.variantGroup }),
+    ...(item.variantLabel !== undefined && { variantLabel: item.variantLabel }),
     allowedActions: item.allowedActions,
   };
 }
+
+/** The brief and the tracking link, as a saved item carries them. */
+function briefOf(item: ContentItem) {
+  return {
+    ...(item.goal !== undefined && { goal: item.goal }),
+    ...(item.hook !== undefined && { hook: item.hook }),
+    ...(item.hookType !== undefined && { hookType: item.hookType }),
+    trendSignalIds: item.trendSignalIds,
+    ...(item.variantGroup !== undefined && { variantGroup: item.variantGroup }),
+    ...(item.variantLabel !== undefined && { variantLabel: item.variantLabel }),
+    ...(item.campaign !== undefined && { campaign: item.campaign }),
+    ...(item.trackingLink !== undefined && { trackingLink: item.trackingLink }),
+  };
+}
+
+const briefOutput = {
+  goal: z.string().optional(),
+  hook: z.string().optional(),
+  hookType: z.string().optional(),
+  trendSignalIds: z.array(z.string()),
+  variantGroup: z.string().optional(),
+  variantLabel: z.string().optional(),
+  campaign: z.string().optional(),
+  trackingLink: z.string().optional(),
+};
+
+const TRACKING_NOTE =
+  " The result carries the item's trackingLink: the brand's landing page tagged with UTM parameters so leads are attributed to this post. Put it in the call to action (absent for website posts or when the brand has no landing page set).";
 
 /**
  * What the module would refuse about the format, channel and body together; the input schema
@@ -202,6 +269,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
     id: z.string(),
     status: z.string(),
     title: z.string(),
+    ...briefOutput,
     guardrails: checkOutput.optional(),
     guardrailNote: z.string().optional(),
   };
@@ -238,6 +306,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
         hashtags: z.array(z.string()),
         mediaNotes: z.string().optional(),
         mediaLinks: z.array(z.string()),
+        ...briefOutput,
         guardrails: checkOutput.optional(),
         decision: z
           .object({ outcome: z.string(), at: z.string(), comment: z.string().optional() })
@@ -254,6 +323,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
           hashtags: item.hashtags,
           ...(item.mediaNotes !== undefined && { mediaNotes: item.mediaNotes }),
           mediaLinks: item.mediaLinks,
+          ...briefOf(item),
           ...(item.guardrailCheck !== undefined && {
             guardrails: describeCheck(item, item.guardrailCheck),
           }),
@@ -273,7 +343,8 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
     {
       title: 'Create a content draft',
       description:
-        "Saves a new post as a draft, credited to you, and checks it against the brand's guardrails (the prohibited claims, avoided terms and required disclaimers of the approved Brand Profile). Fix every finding and add every missing disclaimer with update_content_draft before submitting. Write only from the brand's own facts (get_brand_profile, search_brand_documents); the write_post prompt has the rules. Nothing is published: a person approves it in the Ops Console.",
+        "Saves a new post as a draft, credited to you, and checks it against the brand's guardrails (the prohibited claims, avoided terms and required disclaimers of the approved Brand Profile). Fix every finding and add every missing disclaimer with update_content_draft before submitting. Write only from the brand's own facts (get_brand_profile, search_brand_documents); the write_post prompt has the rules. Nothing is published: a person approves it in the Ops Console." +
+        TRACKING_NOTE,
       inputSchema: {
         tenantId,
         brandId,
@@ -286,12 +357,22 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
         mediaNotes: fieldShape.mediaNotes.optional(),
         mediaLinks: fieldShape.mediaLinks.optional(),
         plannedAt: fieldShape.plannedAt.optional(),
+        goal: briefShape.goal.optional(),
+        hook: briefShape.hook.optional(),
+        hookType: briefShape.hookType.optional(),
+        trendSignalIds: briefShape.trendSignalIds.optional(),
+        variantGroup: briefShape.variantGroup.optional(),
+        variantLabel: briefShape.variantLabel.optional(),
       },
       outputSchema: draftOutput,
       annotations: ADDS,
     },
     async ({ tenantId: tenant, brandId: brand, ...fields }) => {
-      const problem = shapeProblem(fields.format, fields.channel, fields.body);
+      const problem =
+        shapeProblem(fields.format, fields.channel, fields.body) ??
+        (fields.variantLabel !== undefined && fields.variantGroup === undefined
+          ? 'a variantLabel needs its variantGroup'
+          : undefined);
       if (problem !== undefined) return refusal(problem);
       return run(async () => {
         const item = await api.createContentDraft(token, tenant, brand, fields);
@@ -299,6 +380,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
           id: item.id,
           status: item.status,
           title: item.title,
+          ...briefOf(item),
           ...(await checked(tenant, brand, item)),
         };
       });
@@ -310,7 +392,8 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
     {
       title: 'Update a content draft',
       description:
-        'Changes the words or the plan of an item that is still being written (idea, draft or changes_requested); fields left out stay as they are. Then checks it against the guardrails again. Items in review, approved, scheduled or published cannot be edited here.',
+        'Changes the words or the plan of an item that is still being written (idea, draft or changes_requested); fields left out stay as they are. Then checks it against the guardrails again. Items in review, approved, scheduled or published cannot be edited here. null clears goal, hook, hookType or the variant (leaving the group drops the label).' +
+        TRACKING_NOTE,
       inputSchema: {
         tenantId,
         brandId,
@@ -325,6 +408,12 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
         mediaNotes: fieldShape.mediaNotes.optional(),
         mediaLinks: fieldShape.mediaLinks.optional(),
         plannedAt: fieldShape.plannedAt.optional(),
+        goal: briefShape.goal.nullable().optional(),
+        hook: briefShape.hook.nullable().optional(),
+        hookType: briefShape.hookType.nullable().optional(),
+        trendSignalIds: briefShape.trendSignalIds.optional(),
+        variantGroup: briefShape.variantGroup.nullable().optional(),
+        variantLabel: briefShape.variantLabel.nullable().optional(),
       },
       outputSchema: draftOutput,
       annotations: ADDS_IDEMPOTENT,
@@ -354,6 +443,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
           id: item.id,
           status: item.status,
           title: item.title,
+          ...briefOf(item),
           ...(await checked(tenant, brand, item)),
         };
       });

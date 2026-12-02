@@ -11,10 +11,21 @@ import type {
   ContentAudience,
   ContentChannel,
   ContentFormat,
+  ContentGoal,
   ContentLanguage,
   ContentStatus,
   FindingKind,
+  HookType,
 } from '@agency-os/content';
+import type {
+  LessonArea,
+  LessonDirection,
+  LessonMetric,
+  LessonStatus,
+  SourceType,
+  TrendState,
+  TrendStatus,
+} from '@agency-os/growth/contract';
 import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
 import type {
   Engine,
@@ -1136,6 +1147,17 @@ export interface ContentItemDto {
     readonly comment?: string;
   };
   readonly allowedActions: ContentAction[];
+  /** The creator brief (ADR 0040). */
+  readonly goal?: ContentGoal;
+  readonly hook?: string;
+  readonly hookType?: HookType;
+  readonly trendSignalIds: string[];
+  readonly variantGroup?: string;
+  readonly variantLabel?: string;
+  /** The UTM campaign (`ct-<12 hex>`) GA4 and Meta results are attributed by. */
+  readonly campaign: string;
+  /** The tagged landing-page link; absent for website items or without a landing page. */
+  readonly trackingLink?: string;
   readonly createdBy: ActorDto;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -1184,6 +1206,12 @@ export interface ContentFieldsDto {
   readonly mediaLinks?: readonly string[] | undefined;
   /** ISO 8601 with offset; null clears the plan. */
   readonly plannedAt?: string | null | undefined;
+  readonly goal?: string | null | undefined;
+  readonly hook?: string | null | undefined;
+  readonly hookType?: string | null | undefined;
+  readonly trendSignalIds?: readonly string[] | undefined;
+  readonly variantGroup?: string | null | undefined;
+  readonly variantLabel?: string | null | undefined;
 }
 
 /** Transitions that take no input beyond the item. */
@@ -1264,4 +1292,288 @@ export interface ContentPort {
     brandId: string,
     range: { readonly from: string; readonly to: string },
   ): Promise<Result<readonly ContentSummaryRowDto[], AppError>>;
+}
+
+/** A trend signal as the API shows it (ADR 0040): public business information, no personal data. */
+export interface TrendSignalDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly sourceType: SourceType;
+  readonly topic: string;
+  readonly summary: string;
+  readonly sourceUrl?: string;
+  readonly relatedOffer?: string;
+  readonly relatedAudience?: string;
+  readonly status: TrendStatus;
+  readonly state: TrendState;
+  readonly momentum: number;
+  readonly peakMomentum: number;
+  readonly stateChangedAt: string;
+  readonly firstObservedOn: string;
+  readonly lastObservedOn: string;
+  readonly observationCount: number;
+  readonly createdBy: ActorDto;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface SignalInputDto {
+  readonly topic: string;
+  readonly summary: string;
+  readonly sourceType: string;
+  readonly sourceUrl: string;
+  readonly metricText: string;
+  readonly observedOn: string;
+  readonly growthPct?: number | undefined;
+  readonly relatedOffer?: string | undefined;
+  readonly relatedAudience?: string | undefined;
+}
+
+export interface EvaluationDto {
+  readonly outcome: 'holds' | 'does_not_hold' | 'insufficient';
+  readonly from: string;
+  readonly to: string;
+  readonly scopeItems: number;
+  readonly otherItems: number;
+  readonly scopeValue?: number;
+  readonly otherValue?: number;
+}
+
+export interface LessonScopeDto {
+  readonly format?: string;
+  readonly channel?: string;
+  readonly hookType?: string;
+  readonly audience?: string;
+  readonly goal?: string;
+}
+
+export interface LessonDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly statement: string;
+  readonly area: LessonArea;
+  readonly metric: LessonMetric;
+  readonly direction: LessonDirection;
+  readonly scope: LessonScopeDto;
+  readonly evidence: {
+    readonly itemIds: string[];
+    readonly metricDeltas: { readonly label: string; readonly from: number; readonly to: number }[];
+    readonly reviewerComments: number;
+  };
+  readonly evidenceFrom: string;
+  readonly evidenceTo: string;
+  readonly evaluation: EvaluationDto;
+  readonly status: LessonStatus;
+  readonly pendingAction?: 'adopt' | 'retire';
+  readonly openApprovalId?: string;
+  readonly lastConfirmedAt?: string;
+  readonly lastCheckedAt?: string;
+  readonly lastCheck?: EvaluationDto;
+  readonly staleReason?: 'effect_gone' | 'no_recent_evidence';
+  readonly staleSince?: string;
+  readonly decidedBy?: string;
+  readonly decidedAt?: string;
+  readonly createdBy: ActorDto;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface LessonInputDto {
+  readonly statement: string;
+  readonly area: string;
+  readonly metric: string;
+  readonly direction: string;
+  readonly scope: {
+    readonly format?: string | undefined;
+    readonly channel?: string | undefined;
+    readonly hookType?: string | undefined;
+    readonly audience?: string | undefined;
+    readonly goal?: string | undefined;
+  };
+  readonly evidence: {
+    readonly itemIds?: readonly string[] | undefined;
+    readonly metricDeltas?:
+      | readonly { readonly label: string; readonly from: number; readonly to: number }[]
+      | undefined;
+    readonly reviewerComments?: number | undefined;
+  };
+  readonly evidenceFrom: string;
+  readonly evidenceTo: string;
+}
+
+export interface LandingPagesDto {
+  readonly default: string | null;
+  readonly line_add: string | null;
+  readonly booking_request: string | null;
+  readonly b2b_quote: string | null;
+}
+
+export interface GrowthSettingsDto {
+  readonly landingPages: LandingPagesDto;
+  readonly halfLifeWeeks: number;
+  readonly staleAfterWeeks: number;
+}
+
+export interface GrowthSettingsInputDto {
+  readonly landingPages?:
+    | {
+        readonly default?: string | null | undefined;
+        readonly line_add?: string | null | undefined;
+        readonly booking_request?: string | null | undefined;
+        readonly b2b_quote?: string | null | undefined;
+      }
+    | undefined;
+  readonly halfLifeWeeks?: number | undefined;
+  readonly staleAfterWeeks?: number | undefined;
+}
+
+export interface QualityDto {
+  readonly firstDecisions: number;
+  readonly firstPassRate?: number;
+  readonly firstApprovals: number;
+  readonly revisionsPerItem?: number;
+  readonly medianHoursToApprove?: number;
+  readonly submissions: number;
+  readonly findingsPerSubmission?: number;
+}
+
+export interface TrendRefDto {
+  readonly signalId: string;
+  readonly topic: string;
+  readonly state: TrendState;
+  readonly since: string;
+  readonly lastObservedOn: string;
+}
+
+/** The growth scorecard (ADR 0040 §4); attributed numbers, separate from typed results. */
+export interface GrowthScorecardDto {
+  readonly generatedAt: string;
+  readonly today: string;
+  readonly halfLifeWeeks: number;
+  readonly attributionDays: number;
+  readonly weeks: (QualityDto & {
+    readonly week: string;
+    readonly published: number;
+    readonly sessions: number;
+    readonly leads: number;
+    readonly leadsPerPublished?: number;
+  })[];
+  readonly topItems: {
+    readonly itemId: string;
+    readonly title: string;
+    readonly format: string;
+    readonly channel: string;
+    readonly hookType?: string;
+    readonly goal?: string;
+    readonly variantGroup?: string;
+    readonly variantLabel?: string;
+    readonly publishedOn: string;
+    readonly sessions: number;
+    readonly keyEvents: number;
+    readonly metaLeads: number;
+    readonly leads: number;
+    readonly revenue: { readonly currency: string; readonly minor: number }[];
+    readonly score: number;
+  }[];
+  readonly workingNow: {
+    readonly dimension: 'format' | 'channel' | 'hookType';
+    readonly value: string;
+    readonly items: number;
+    readonly leads: number;
+    readonly score: number;
+    readonly latestPublishedOn: string;
+  }[];
+  readonly stoppedWorking: {
+    readonly fatigued: {
+      readonly dimension: 'hookType' | 'format' | 'topic';
+      readonly value: string;
+      readonly recentItems: number;
+      readonly baselineItems: number;
+      readonly recentLeadsPerItem: number;
+      readonly baselineLeadsPerItem: number;
+      readonly since: string;
+    }[];
+    readonly fadingTrends: TrendRefDto[];
+  };
+  readonly abTests: {
+    readonly variantGroup: string;
+    readonly window?: { readonly from: string; readonly to: string };
+    readonly variants: {
+      readonly label: string;
+      readonly itemId: string;
+      readonly sessions: number;
+      readonly leads: number;
+      readonly rate: number;
+    }[];
+    readonly status: 'winner' | 'inconclusive' | 'insufficient';
+    readonly winner?: string;
+    readonly reason: string;
+  }[];
+  readonly itemsOnFadingTrends: {
+    readonly itemId: string;
+    readonly title: string;
+    readonly status: string;
+    readonly trends: TrendRefDto[];
+  }[];
+  readonly quality: QualityDto;
+}
+
+/** The Growth Content Loop as the HTTP layer sees it (ADR 0040). */
+export interface GrowthPort {
+  listTrends(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: {
+      readonly status?: TrendStatus | undefined;
+      readonly state?: TrendState | undefined;
+      readonly limit: number;
+    },
+  ): Promise<Result<TrendSignalDto[], AppError>>;
+  recordSignal(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: SignalInputDto,
+  ): Promise<Result<{ readonly signal: TrendSignalDto; readonly created: boolean }, AppError>>;
+  setSignalStatus(
+    scope: TenantAccessScope,
+    brandId: string,
+    signalId: string,
+    status: TrendStatus,
+  ): Promise<Result<TrendSignalDto, AppError>>;
+  scorecard(
+    scope: TenantAccessScope,
+    brandId: string,
+    weeks: number,
+  ): Promise<Result<GrowthScorecardDto, AppError>>;
+  listLessons(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: { readonly status?: LessonStatus | undefined; readonly limit: number },
+  ): Promise<Result<LessonDto[], AppError>>;
+  proposeLesson(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: LessonInputDto,
+  ): Promise<Result<LessonDto, AppError>>;
+  decideLesson(
+    scope: TenantAccessScope,
+    brandId: string,
+    lessonId: string,
+    decision: 'approve' | 'reject',
+    note?: string,
+  ): Promise<Result<LessonDto, AppError>>;
+  proposeRetirement(
+    scope: TenantAccessScope,
+    brandId: string,
+    lessonId: string,
+  ): Promise<Result<LessonDto, AppError>>;
+  getSettings(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<GrowthSettingsDto, AppError>>;
+  updateSettings(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: GrowthSettingsInputDto,
+  ): Promise<Result<GrowthSettingsDto, AppError>>;
 }

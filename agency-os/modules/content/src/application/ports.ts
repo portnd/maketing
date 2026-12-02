@@ -4,9 +4,14 @@ import type { OutboxEventId, OutboxEventInput } from '@agency-os/outbox';
 import type {
   Actor,
   BrandId,
+  ContentAudience,
+  ContentChannel,
+  ContentFormat,
+  ContentGoal,
   ContentItem,
   ContentItemId,
   ContentStatus,
+  HookType,
 } from '../domain/content-item.js';
 import type { GuardrailRules } from '../domain/guardrails.js';
 import type { ContentMetrics, MetricsSummaryRow, SummaryWindow } from '../domain/metrics.js';
@@ -80,6 +85,33 @@ export interface ReviewGate {
   }): Promise<Result<void, AppError>>;
 }
 
+/** One review round: a submission and, once a person decides, its outcome (ADR 0040). */
+export interface ReviewRound {
+  /** The round's `content.review` approval request. */
+  readonly approvalId: string;
+  readonly itemId: ContentItemId;
+  readonly brandId: BrandId;
+  /** 1 for the first submission of the item, counting every later one. */
+  readonly round: number;
+  readonly submittedAt: Date;
+  readonly findings: number;
+  readonly missingDisclaimers: number;
+  readonly outcome: 'approved' | 'changes_requested' | null;
+  readonly decidedAt: Date | null;
+}
+
+/** Review rounds of the transaction's tenant, written with the item's own transitions. */
+export interface ReviewRoundStore {
+  /** How many rounds the item has had. */
+  count(itemId: ContentItemId): Promise<number>;
+  insert(round: ReviewRound): Promise<void>;
+  decide(
+    approvalId: string,
+    outcome: 'approved' | 'changes_requested',
+    decidedAt: Date,
+  ): Promise<void>;
+}
+
 /** Side effects that commit atomically with the item change. */
 export interface ContentEffects {
   audit(event: Omit<AuditEventInput, 'tenantId'>): Promise<Result<RecordedAuditEvent, AppError>>;
@@ -90,6 +122,7 @@ export interface ContentTransaction {
   readonly items: ContentItemStore;
   readonly metrics: MetricsStore;
   readonly reviews: ReviewGate;
+  readonly rounds: ReviewRoundStore;
   readonly effects: ContentEffects;
 }
 
@@ -111,4 +144,63 @@ export interface ContentUnitOfWork {
 export interface BrandSource {
   brandExists(ref: BrandRef): Promise<boolean>;
   approvedGuardrails(ref: BrandRef): Promise<GuardrailRules | null>;
+}
+
+/**
+ * Whether trend signal ids exist for the brand (modules/growth, through the composition root).
+ * Returns the ids it does not know.
+ */
+export interface TrendSignalCheck {
+  unknownSignals(ref: BrandRef, ids: readonly string[]): Promise<readonly string[]>;
+}
+
+/** What the growth loop reads about a published item (ADR 0040): the brief, never the words. */
+export interface PublishedItemFacts {
+  readonly id: ContentItemId;
+  readonly title: string;
+  readonly format: ContentFormat;
+  readonly channel: ContentChannel;
+  readonly audience: ContentAudience;
+  readonly goal: ContentGoal | null;
+  readonly hookType: HookType | null;
+  readonly trendSignalIds: readonly string[];
+  readonly variantGroup: string | null;
+  readonly variantLabel: string | null;
+  readonly publishedAt: Date;
+}
+
+/** An item still on its way out (not published, not archived) that builds on trend signals. */
+export interface PlannedTrendUse {
+  readonly id: ContentItemId;
+  readonly title: string;
+  readonly status: ContentStatus;
+  readonly trendSignalIds: readonly string[];
+  readonly plannedAt: Date | null;
+}
+
+/** A review round with its item's brief and the item's history before it. */
+export interface ReviewRoundFacts extends ReviewRound {
+  readonly format: ContentFormat;
+  readonly channel: ContentChannel;
+  readonly audience: ContentAudience;
+  readonly goal: ContentGoal | null;
+  readonly hookType: HookType | null;
+  /** When the item was first submitted (its round 1). */
+  readonly firstSubmittedAt: Date;
+  /** Approved rounds of the item before this one. */
+  readonly priorApprovals: number;
+}
+
+/** Read-only queries for the growth loop, in the tenant's scope (RLS). */
+export interface ContentInsights {
+  /** Items published in [start, end), earliest first, at most `limit`. */
+  publishedItems(
+    ref: BrandRef,
+    window: SummaryWindow,
+    limit: number,
+  ): Promise<PublishedItemFacts[]>;
+  /** Items not published or archived that list trend signals, newest first, at most `limit`. */
+  itemsUsingTrends(ref: BrandRef, limit: number): Promise<PlannedTrendUse[]>;
+  /** Rounds submitted or decided in [start, end), earliest submission first, at most `limit`. */
+  reviewRounds(ref: BrandRef, window: SummaryWindow, limit: number): Promise<ReviewRoundFacts[]>;
 }

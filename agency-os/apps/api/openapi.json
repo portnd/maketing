@@ -11772,6 +11772,43 @@
                               ]
                             }
                           },
+                          "goal": {
+                            "type": "string",
+                            "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                          },
+                          "hook": { "type": "string" },
+                          "hookType": {
+                            "type": "string",
+                            "enum": [
+                              "question",
+                              "number",
+                              "story",
+                              "myth",
+                              "how_to",
+                              "trend",
+                              "offer",
+                              "social_proof",
+                              "other"
+                            ]
+                          },
+                          "trendSignalIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
+                          },
+                          "variantGroup": { "type": "string" },
+                          "variantLabel": { "type": "string" },
+                          "campaign": {
+                            "type": "string",
+                            "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                          },
+                          "trackingLink": {
+                            "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                            "type": "string"
+                          },
                           "createdBy": {
                             "type": "object",
                             "properties": {
@@ -11805,6 +11842,8 @@
                           "mediaLinks",
                           "status",
                           "allowedActions",
+                          "trendSignalIds",
+                          "campaign",
                           "createdBy",
                           "createdAt",
                           "updatedAt"
@@ -11825,7 +11864,7 @@
       "post": {
         "summary": "Create a content item (an idea or a draft)",
         "tags": ["content"],
-        "description": "Credited to the caller and audited as `content.item_created`. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https.",
+        "description": "Credited to the caller and audited as `content.item_created`. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https. The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case letters, digits and hyphens) with a label.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11884,6 +11923,50 @@
                       },
                       { "type": "null" }
                     ]
+                  },
+                  "goal": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "hook": { "anyOf": [{ "type": "string", "maxLength": 600 }, { "type": "null" }] },
+                  "hookType": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "question",
+                          "number",
+                          "story",
+                          "myth",
+                          "how_to",
+                          "trend",
+                          "offer",
+                          "social_proof",
+                          "other"
+                        ]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "trendSignalIds": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "variantGroup": {
+                    "anyOf": [{ "type": "string", "maxLength": 60 }, { "type": "null" }]
+                  },
+                  "variantLabel": {
+                    "anyOf": [{ "type": "string", "maxLength": 20 }, { "type": "null" }]
                   }
                 },
                 "required": ["format", "channel", "audience", "language", "title"],
@@ -12108,6 +12191,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -12141,6 +12261,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -12383,6 +12505,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -12448,6 +12607,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -12462,7 +12623,7 @@
       "patch": {
         "summary": "Change the words or the plan of an item that is still being written",
         "tags": ["content"],
-        "description": "Only for idea, draft and changes_requested items (409 otherwise). Fields left out stay; null clears mediaNotes or plannedAt. Drops the last guardrail check. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https.",
+        "description": "Only for idea, draft and changes_requested items (409 otherwise). Fields left out stay; null clears mediaNotes or plannedAt. Drops the last guardrail check. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https. The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case letters, digits and hyphens) with a label.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12520,6 +12681,50 @@
                       },
                       { "type": "null" }
                     ]
+                  },
+                  "goal": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "hook": { "anyOf": [{ "type": "string", "maxLength": 600 }, { "type": "null" }] },
+                  "hookType": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "question",
+                          "number",
+                          "story",
+                          "myth",
+                          "how_to",
+                          "trend",
+                          "offer",
+                          "social_proof",
+                          "other"
+                        ]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "trendSignalIds": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "variantGroup": {
+                    "anyOf": [{ "type": "string", "maxLength": 60 }, { "type": "null" }]
+                  },
+                  "variantLabel": {
+                    "anyOf": [{ "type": "string", "maxLength": 20 }, { "type": "null" }]
                   }
                 },
                 "additionalProperties": false
@@ -12753,6 +12958,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -12786,6 +13028,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -13133,6 +13377,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -13166,6 +13447,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -13409,6 +13692,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -13442,6 +13762,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -13685,6 +14007,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -13718,6 +14077,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -13961,6 +14322,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -13994,6 +14392,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -14237,6 +14637,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -14270,6 +14707,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -14525,6 +14964,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -14558,6 +15034,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -14816,6 +15294,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -14849,6 +15364,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -15111,6 +15628,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -15144,6 +15698,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -15407,6 +15963,43 @@
                         ]
                       }
                     },
+                    "goal": {
+                      "type": "string",
+                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    },
+                    "hook": { "type": "string" },
+                    "hookType": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "number",
+                        "story",
+                        "myth",
+                        "how_to",
+                        "trend",
+                        "offer",
+                        "social_proof",
+                        "other"
+                      ]
+                    },
+                    "trendSignalIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "variantGroup": { "type": "string" },
+                    "variantLabel": { "type": "string" },
+                    "campaign": {
+                      "type": "string",
+                      "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                    },
+                    "trackingLink": {
+                      "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                      "type": "string"
+                    },
                     "createdBy": {
                       "type": "object",
                       "properties": {
@@ -15440,6 +16033,8 @@
                     "mediaLinks",
                     "status",
                     "allowedActions",
+                    "trendSignalIds",
+                    "campaign",
                     "createdBy",
                     "createdAt",
                     "updatedAt"
@@ -15809,6 +16404,43 @@
                               ]
                             }
                           },
+                          "goal": {
+                            "type": "string",
+                            "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                          },
+                          "hook": { "type": "string" },
+                          "hookType": {
+                            "type": "string",
+                            "enum": [
+                              "question",
+                              "number",
+                              "story",
+                              "myth",
+                              "how_to",
+                              "trend",
+                              "offer",
+                              "social_proof",
+                              "other"
+                            ]
+                          },
+                          "trendSignalIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
+                          },
+                          "variantGroup": { "type": "string" },
+                          "variantLabel": { "type": "string" },
+                          "campaign": {
+                            "type": "string",
+                            "description": "The UTM campaign results are attributed by: ct-<12 hex>"
+                          },
+                          "trackingLink": {
+                            "description": "The brand's landing page tagged with UTM parameters (absent for website items)",
+                            "type": "string"
+                          },
                           "createdBy": {
                             "type": "object",
                             "properties": {
@@ -15842,6 +16474,8 @@
                           "mediaLinks",
                           "status",
                           "allowedActions",
+                          "trendSignalIds",
+                          "campaign",
                           "createdBy",
                           "createdAt",
                           "updatedAt"
@@ -15973,6 +16607,2838 @@
                     }
                   },
                   "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/growth/trends": {
+      "get": {
+        "summary": "The brand's trend board, highest momentum first",
+        "tags": ["growth"],
+        "description": "Momentum (0–100) weighs growth, freshness (half-life 7 days) and repeated sightings; state is rising, peak, declining or faded. Without `status`, dismissed signals are left out.",
+        "parameters": [
+          {
+            "schema": { "type": "string", "enum": ["new", "used", "dismissed"] },
+            "in": "query",
+            "name": "status",
+            "required": false
+          },
+          {
+            "schema": { "type": "string", "enum": ["rising", "peak", "declining", "faded"] },
+            "in": "query",
+            "name": "state",
+            "required": false
+          },
+          {
+            "schema": { "default": 50, "type": "integer", "minimum": 1, "maximum": 200 },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "brandId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sourceType": {
+                            "type": "string",
+                            "enum": [
+                              "search_console_rising",
+                              "youtube",
+                              "tiktok_public_page",
+                              "meta_ad_library",
+                              "news",
+                              "pantip",
+                              "google_trends_page",
+                              "competitor_site",
+                              "other"
+                            ]
+                          },
+                          "topic": { "type": "string" },
+                          "summary": { "type": "string" },
+                          "sourceUrl": { "type": "string" },
+                          "relatedOffer": { "type": "string" },
+                          "relatedAudience": { "type": "string" },
+                          "status": { "type": "string", "enum": ["new", "used", "dismissed"] },
+                          "state": {
+                            "type": "string",
+                            "enum": ["rising", "peak", "declining", "faded"]
+                          },
+                          "momentum": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "peakMomentum": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "stateChangedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "firstObservedOn": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "lastObservedOn": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "observationCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "createdBy": {
+                            "type": "object",
+                            "properties": {
+                              "type": { "type": "string", "enum": ["user", "agent", "system"] },
+                              "id": { "type": "string" }
+                            },
+                            "required": ["type", "id"],
+                            "additionalProperties": false
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "brandId",
+                          "sourceType",
+                          "topic",
+                          "summary",
+                          "status",
+                          "state",
+                          "momentum",
+                          "peakMomentum",
+                          "stateChangedAt",
+                          "firstObservedOn",
+                          "lastObservedOn",
+                          "observationCount",
+                          "createdBy",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Record a trend signal seen on a public page (or a new sighting of a known one)",
+        "tags": ["growth"],
+        "description": "D13: official sources and public pages read one at a time, cited with an https URL; no crawling and no personal data (text holding an email, phone, ID or LINE ID is refused). Link it to an offer or audience of the approved profile (409 without one). The same topic from the same kind of source adds an observation (200) instead of a new signal (201). Search Console signals are collected by the server, not recorded.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "topic": { "type": "string", "minLength": 1, "maxLength": 400 },
+                  "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+                  "sourceType": {
+                    "type": "string",
+                    "enum": [
+                      "youtube",
+                      "tiktok_public_page",
+                      "meta_ad_library",
+                      "news",
+                      "pantip",
+                      "google_trends_page",
+                      "competitor_site",
+                      "other"
+                    ]
+                  },
+                  "sourceUrl": { "type": "string", "maxLength": 2048, "format": "uri" },
+                  "metricText": { "type": "string", "minLength": 1, "maxLength": 400 },
+                  "observedOn": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "growthPct": { "type": "integer", "minimum": -100, "maximum": 100000 },
+                  "relatedOffer": { "type": "string", "maxLength": 400 },
+                  "relatedAudience": { "type": "string", "maxLength": 400 }
+                },
+                "required": [
+                  "topic",
+                  "summary",
+                  "sourceType",
+                  "sourceUrl",
+                  "metricText",
+                  "observedOn"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signal": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "brandId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "sourceType": {
+                          "type": "string",
+                          "enum": [
+                            "search_console_rising",
+                            "youtube",
+                            "tiktok_public_page",
+                            "meta_ad_library",
+                            "news",
+                            "pantip",
+                            "google_trends_page",
+                            "competitor_site",
+                            "other"
+                          ]
+                        },
+                        "topic": { "type": "string" },
+                        "summary": { "type": "string" },
+                        "sourceUrl": { "type": "string" },
+                        "relatedOffer": { "type": "string" },
+                        "relatedAudience": { "type": "string" },
+                        "status": { "type": "string", "enum": ["new", "used", "dismissed"] },
+                        "state": {
+                          "type": "string",
+                          "enum": ["rising", "peak", "declining", "faded"]
+                        },
+                        "momentum": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "peakMomentum": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "stateChangedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "firstObservedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "lastObservedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "observationCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "createdBy": {
+                          "type": "object",
+                          "properties": {
+                            "type": { "type": "string", "enum": ["user", "agent", "system"] },
+                            "id": { "type": "string" }
+                          },
+                          "required": ["type", "id"],
+                          "additionalProperties": false
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "brandId",
+                        "sourceType",
+                        "topic",
+                        "summary",
+                        "status",
+                        "state",
+                        "momentum",
+                        "peakMomentum",
+                        "stateChangedAt",
+                        "firstObservedOn",
+                        "lastObservedOn",
+                        "observationCount",
+                        "createdBy",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "created": { "type": "boolean" }
+                  },
+                  "required": ["signal", "created"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signal": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "brandId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "sourceType": {
+                          "type": "string",
+                          "enum": [
+                            "search_console_rising",
+                            "youtube",
+                            "tiktok_public_page",
+                            "meta_ad_library",
+                            "news",
+                            "pantip",
+                            "google_trends_page",
+                            "competitor_site",
+                            "other"
+                          ]
+                        },
+                        "topic": { "type": "string" },
+                        "summary": { "type": "string" },
+                        "sourceUrl": { "type": "string" },
+                        "relatedOffer": { "type": "string" },
+                        "relatedAudience": { "type": "string" },
+                        "status": { "type": "string", "enum": ["new", "used", "dismissed"] },
+                        "state": {
+                          "type": "string",
+                          "enum": ["rising", "peak", "declining", "faded"]
+                        },
+                        "momentum": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "peakMomentum": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "stateChangedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "firstObservedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "lastObservedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "observationCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "createdBy": {
+                          "type": "object",
+                          "properties": {
+                            "type": { "type": "string", "enum": ["user", "agent", "system"] },
+                            "id": { "type": "string" }
+                          },
+                          "required": ["type", "id"],
+                          "additionalProperties": false
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "brandId",
+                        "sourceType",
+                        "topic",
+                        "summary",
+                        "status",
+                        "state",
+                        "momentum",
+                        "peakMomentum",
+                        "stateChangedAt",
+                        "firstObservedOn",
+                        "lastObservedOn",
+                        "observationCount",
+                        "createdBy",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "created": { "type": "boolean" }
+                  },
+                  "required": ["signal", "created"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/growth/trends/{signalId}/status": {
+      "post": {
+        "summary": "Mark a trend signal new, used or dismissed",
+        "tags": ["growth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": { "type": "string", "enum": ["new", "used", "dismissed"] }
+                },
+                "required": ["status"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "signalId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": [
+                        "search_console_rising",
+                        "youtube",
+                        "tiktok_public_page",
+                        "meta_ad_library",
+                        "news",
+                        "pantip",
+                        "google_trends_page",
+                        "competitor_site",
+                        "other"
+                      ]
+                    },
+                    "topic": { "type": "string" },
+                    "summary": { "type": "string" },
+                    "sourceUrl": { "type": "string" },
+                    "relatedOffer": { "type": "string" },
+                    "relatedAudience": { "type": "string" },
+                    "status": { "type": "string", "enum": ["new", "used", "dismissed"] },
+                    "state": { "type": "string", "enum": ["rising", "peak", "declining", "faded"] },
+                    "momentum": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "peakMomentum": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "stateChangedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "firstObservedOn": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "lastObservedOn": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "observationCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdBy": {
+                      "type": "object",
+                      "properties": {
+                        "type": { "type": "string", "enum": ["user", "agent", "system"] },
+                        "id": { "type": "string" }
+                      },
+                      "required": ["type", "id"],
+                      "additionalProperties": false
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "sourceType",
+                    "topic",
+                    "summary",
+                    "status",
+                    "state",
+                    "momentum",
+                    "peakMomentum",
+                    "stateChangedAt",
+                    "firstObservedOn",
+                    "lastObservedOn",
+                    "observationCount",
+                    "createdBy",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/growth/scorecard": {
+      "get": {
+        "summary": "The lead scorecard: weekly trend, what works now, what stopped working, A/B tests",
+        "tags": ["growth"],
+        "description": "Attributed results (GA4 sessions, key events and revenue for UTM campaign ct-<id>, Meta leads for campaigns naming it) over 30 days from publication: a separate source from results people typed. Rankings weight each item by recency (the brand half-life, 6 weeks by default); fatigue compares the last 4 weeks with the 12 before; A/B variants are compared over the same days only. Quality: first-pass approval, revisions, findings, time to approve.",
+        "parameters": [
+          {
+            "schema": { "default": 12, "type": "integer", "minimum": 4, "maximum": 26 },
+            "in": "query",
+            "name": "weeks",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "generatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "today": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "halfLifeWeeks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "attributionDays": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "weeks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "week": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "published": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "sessions": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "leads": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "leadsPerPublished": { "type": "number" },
+                          "firstDecisions": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "firstPassRate": { "type": "number" },
+                          "firstApprovals": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "revisionsPerItem": { "type": "number" },
+                          "medianHoursToApprove": { "type": "number" },
+                          "submissions": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "findingsPerSubmission": { "type": "number" }
+                        },
+                        "required": [
+                          "week",
+                          "published",
+                          "sessions",
+                          "leads",
+                          "firstDecisions",
+                          "firstApprovals",
+                          "submissions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "topItems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "itemId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "title": { "type": "string" },
+                          "format": { "type": "string" },
+                          "channel": { "type": "string" },
+                          "hookType": { "type": "string" },
+                          "goal": { "type": "string" },
+                          "variantGroup": { "type": "string" },
+                          "variantLabel": { "type": "string" },
+                          "publishedOn": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "sessions": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "keyEvents": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "metaLeads": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "leads": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "revenue": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "currency": { "type": "string" },
+                                "minor": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": ["currency", "minor"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "score": { "type": "number" }
+                        },
+                        "required": [
+                          "itemId",
+                          "title",
+                          "format",
+                          "channel",
+                          "publishedOn",
+                          "sessions",
+                          "keyEvents",
+                          "metaLeads",
+                          "leads",
+                          "revenue",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "workingNow": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "dimension": {
+                            "type": "string",
+                            "enum": ["format", "channel", "hookType"]
+                          },
+                          "value": { "type": "string" },
+                          "items": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "leads": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "score": { "type": "number" },
+                          "latestPublishedOn": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          }
+                        },
+                        "required": [
+                          "dimension",
+                          "value",
+                          "items",
+                          "leads",
+                          "score",
+                          "latestPublishedOn"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stoppedWorking": {
+                      "type": "object",
+                      "properties": {
+                        "fatigued": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "dimension": {
+                                "type": "string",
+                                "enum": ["hookType", "format", "topic"]
+                              },
+                              "value": { "type": "string" },
+                              "recentItems": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "baselineItems": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "recentLeadsPerItem": { "type": "number" },
+                              "baselineLeadsPerItem": { "type": "number" },
+                              "since": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              }
+                            },
+                            "required": [
+                              "dimension",
+                              "value",
+                              "recentItems",
+                              "baselineItems",
+                              "recentLeadsPerItem",
+                              "baselineLeadsPerItem",
+                              "since"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "fadingTrends": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "signalId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "topic": { "type": "string" },
+                              "state": {
+                                "type": "string",
+                                "enum": ["rising", "peak", "declining", "faded"]
+                              },
+                              "since": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "lastObservedOn": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              }
+                            },
+                            "required": ["signalId", "topic", "state", "since", "lastObservedOn"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["fatigued", "fadingTrends"],
+                      "additionalProperties": false
+                    },
+                    "abTests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "variantGroup": { "type": "string" },
+                          "window": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "to": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              }
+                            },
+                            "required": ["from", "to"],
+                            "additionalProperties": false
+                          },
+                          "variants": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": { "type": "string" },
+                                "itemId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "sessions": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "leads": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "rate": { "type": "number" }
+                              },
+                              "required": ["label", "itemId", "sessions", "leads", "rate"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["winner", "inconclusive", "insufficient"]
+                          },
+                          "winner": { "type": "string" },
+                          "reason": { "type": "string" }
+                        },
+                        "required": ["variantGroup", "variants", "status", "reason"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "itemsOnFadingTrends": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "itemId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "title": { "type": "string" },
+                          "status": { "type": "string" },
+                          "trends": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "signalId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "topic": { "type": "string" },
+                                "state": {
+                                  "type": "string",
+                                  "enum": ["rising", "peak", "declining", "faded"]
+                                },
+                                "since": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "lastObservedOn": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                }
+                              },
+                              "required": ["signalId", "topic", "state", "since", "lastObservedOn"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": ["itemId", "title", "status", "trends"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "quality": {
+                      "type": "object",
+                      "properties": {
+                        "firstDecisions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "firstPassRate": { "type": "number" },
+                        "firstApprovals": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "revisionsPerItem": { "type": "number" },
+                        "medianHoursToApprove": { "type": "number" },
+                        "submissions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "findingsPerSubmission": { "type": "number" }
+                      },
+                      "required": ["firstDecisions", "firstApprovals", "submissions"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "generatedAt",
+                    "today",
+                    "halfLifeWeeks",
+                    "attributionDays",
+                    "weeks",
+                    "topItems",
+                    "workingNow",
+                    "stoppedWorking",
+                    "abTests",
+                    "itemsOnFadingTrends",
+                    "quality"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons": {
+      "get": {
+        "summary": "The brand playbook's lessons, newest first",
+        "tags": ["growth"],
+        "description": "Every status, including stale (still listed, labelled) and retired: lessons never disappear.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["proposed", "approved", "rejected", "stale", "retired"]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          },
+          {
+            "schema": { "default": 100, "type": "integer", "minimum": 1, "maximum": 200 },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "brandId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "statement": { "type": "string" },
+                          "area": {
+                            "type": "string",
+                            "enum": [
+                              "hook",
+                              "format",
+                              "channel",
+                              "timing",
+                              "cta",
+                              "topic",
+                              "structure",
+                              "visual"
+                            ]
+                          },
+                          "metric": {
+                            "type": "string",
+                            "enum": ["leads_per_item", "first_pass_rate"]
+                          },
+                          "direction": { "type": "string", "enum": ["higher", "lower"] },
+                          "scope": {
+                            "type": "object",
+                            "properties": {
+                              "format": { "type": "string" },
+                              "channel": { "type": "string" },
+                              "hookType": { "type": "string" },
+                              "audience": { "type": "string" },
+                              "goal": { "type": "string" }
+                            },
+                            "additionalProperties": false
+                          },
+                          "evidence": {
+                            "type": "object",
+                            "properties": {
+                              "itemIds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                }
+                              },
+                              "metricDeltas": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+                                    "from": { "type": "number" },
+                                    "to": { "type": "number" }
+                                  },
+                                  "required": ["label", "from", "to"],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "reviewerComments": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["itemIds", "metricDeltas", "reviewerComments"],
+                            "additionalProperties": false
+                          },
+                          "evidenceFrom": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "evidenceTo": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "evaluation": {
+                            "type": "object",
+                            "properties": {
+                              "outcome": {
+                                "type": "string",
+                                "enum": ["holds", "does_not_hold", "insufficient"]
+                              },
+                              "from": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "to": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "scopeItems": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "otherItems": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "scopeValue": { "type": "number" },
+                              "otherValue": { "type": "number" }
+                            },
+                            "required": ["outcome", "from", "to", "scopeItems", "otherItems"],
+                            "additionalProperties": false
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["proposed", "approved", "rejected", "stale", "retired"]
+                          },
+                          "pendingAction": { "type": "string", "enum": ["adopt", "retire"] },
+                          "openApprovalId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "lastConfirmedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "lastCheckedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "lastCheck": {
+                            "type": "object",
+                            "properties": {
+                              "outcome": {
+                                "type": "string",
+                                "enum": ["holds", "does_not_hold", "insufficient"]
+                              },
+                              "from": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "to": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "scopeItems": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "otherItems": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "scopeValue": { "type": "number" },
+                              "otherValue": { "type": "number" }
+                            },
+                            "required": ["outcome", "from", "to", "scopeItems", "otherItems"],
+                            "additionalProperties": false
+                          },
+                          "staleReason": {
+                            "type": "string",
+                            "enum": ["effect_gone", "no_recent_evidence"]
+                          },
+                          "staleSince": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "decidedBy": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "decidedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "createdBy": {
+                            "type": "object",
+                            "properties": {
+                              "type": { "type": "string", "enum": ["user", "agent", "system"] },
+                              "id": { "type": "string" }
+                            },
+                            "required": ["type", "id"],
+                            "additionalProperties": false
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "brandId",
+                          "statement",
+                          "area",
+                          "metric",
+                          "direction",
+                          "scope",
+                          "evidence",
+                          "evidenceFrom",
+                          "evidenceTo",
+                          "evaluation",
+                          "status",
+                          "createdBy",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Propose an evidence-backed lesson for the playbook",
+        "tags": ["growth"],
+        "description": "The server evaluates the claim (leads per item or first-pass rate, higher or lower, for the scope against the brand’s other items over the evidence window, recency-weighted, at least 3 items each side and a 20% difference) and refuses it with 409 when the data does not support it. Brand identity (`area: brand_identity`) is refused: draft a new Brand Profile version instead. Opens a `growth.lesson` approval.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "statement": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                  "area": {
+                    "type": "string",
+                    "enum": [
+                      "hook",
+                      "format",
+                      "channel",
+                      "timing",
+                      "cta",
+                      "topic",
+                      "structure",
+                      "visual",
+                      "brand_identity"
+                    ]
+                  },
+                  "metric": { "type": "string", "enum": ["leads_per_item", "first_pass_rate"] },
+                  "direction": { "type": "string", "enum": ["higher", "lower"] },
+                  "scope": {
+                    "type": "object",
+                    "properties": {
+                      "format": {
+                        "type": "string",
+                        "enum": [
+                          "carousel",
+                          "reel_script",
+                          "caption",
+                          "story",
+                          "blog_post",
+                          "linkedin_post",
+                          "gbp_post"
+                        ]
+                      },
+                      "channel": {
+                        "type": "string",
+                        "enum": [
+                          "instagram",
+                          "facebook",
+                          "tiktok",
+                          "linkedin",
+                          "google_business",
+                          "website",
+                          "line"
+                        ]
+                      },
+                      "hookType": {
+                        "type": "string",
+                        "enum": [
+                          "question",
+                          "number",
+                          "story",
+                          "myth",
+                          "how_to",
+                          "trend",
+                          "offer",
+                          "social_proof",
+                          "other"
+                        ]
+                      },
+                      "audience": { "type": "string", "enum": ["b2c", "b2b"] },
+                      "goal": {
+                        "type": "string",
+                        "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "evidence": {
+                    "type": "object",
+                    "properties": {
+                      "itemIds": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "metricDeltas": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+                            "from": { "type": "number" },
+                            "to": { "type": "number" }
+                          },
+                          "required": ["label", "from", "to"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "reviewerComments": { "type": "integer", "minimum": 0, "maximum": 10000 }
+                    },
+                    "additionalProperties": false
+                  },
+                  "evidenceFrom": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "evidenceTo": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "statement",
+                  "area",
+                  "metric",
+                  "direction",
+                  "scope",
+                  "evidence",
+                  "evidenceFrom",
+                  "evidenceTo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "statement": { "type": "string" },
+                    "area": {
+                      "type": "string",
+                      "enum": [
+                        "hook",
+                        "format",
+                        "channel",
+                        "timing",
+                        "cta",
+                        "topic",
+                        "structure",
+                        "visual"
+                      ]
+                    },
+                    "metric": { "type": "string", "enum": ["leads_per_item", "first_pass_rate"] },
+                    "direction": { "type": "string", "enum": ["higher", "lower"] },
+                    "scope": {
+                      "type": "object",
+                      "properties": {
+                        "format": { "type": "string" },
+                        "channel": { "type": "string" },
+                        "hookType": { "type": "string" },
+                        "audience": { "type": "string" },
+                        "goal": { "type": "string" }
+                      },
+                      "additionalProperties": false
+                    },
+                    "evidence": {
+                      "type": "object",
+                      "properties": {
+                        "itemIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "metricDeltas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+                              "from": { "type": "number" },
+                              "to": { "type": "number" }
+                            },
+                            "required": ["label", "from", "to"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "reviewerComments": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["itemIds", "metricDeltas", "reviewerComments"],
+                      "additionalProperties": false
+                    },
+                    "evidenceFrom": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "evidenceTo": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "evaluation": {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": ["holds", "does_not_hold", "insufficient"]
+                        },
+                        "from": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "scopeItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "otherItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "scopeValue": { "type": "number" },
+                        "otherValue": { "type": "number" }
+                      },
+                      "required": ["outcome", "from", "to", "scopeItems", "otherItems"],
+                      "additionalProperties": false
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["proposed", "approved", "rejected", "stale", "retired"]
+                    },
+                    "pendingAction": { "type": "string", "enum": ["adopt", "retire"] },
+                    "openApprovalId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "lastConfirmedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "lastCheckedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "lastCheck": {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": ["holds", "does_not_hold", "insufficient"]
+                        },
+                        "from": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "scopeItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "otherItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "scopeValue": { "type": "number" },
+                        "otherValue": { "type": "number" }
+                      },
+                      "required": ["outcome", "from", "to", "scopeItems", "otherItems"],
+                      "additionalProperties": false
+                    },
+                    "staleReason": {
+                      "type": "string",
+                      "enum": ["effect_gone", "no_recent_evidence"]
+                    },
+                    "staleSince": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "decidedBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "decidedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "createdBy": {
+                      "type": "object",
+                      "properties": {
+                        "type": { "type": "string", "enum": ["user", "agent", "system"] },
+                        "id": { "type": "string" }
+                      },
+                      "required": ["type", "id"],
+                      "additionalProperties": false
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "statement",
+                    "area",
+                    "metric",
+                    "direction",
+                    "scope",
+                    "evidence",
+                    "evidenceFrom",
+                    "evidenceTo",
+                    "evaluation",
+                    "status",
+                    "createdBy",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons/{lessonId}/approve": {
+      "post": {
+        "summary": "Approve what is pending on a lesson (adopt it, or retire it)",
+        "tags": ["growth"],
+        "description": "Decides the lesson’s open `growth.lesson` approval in the same transaction: adopting a proposal, or retiring a lesson (rejecting a retirement keeps the lesson, confirmed now). 409 when nothing is pending.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "note": { "type": "string", "maxLength": 2000 } },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "lessonId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "statement": { "type": "string" },
+                    "area": {
+                      "type": "string",
+                      "enum": [
+                        "hook",
+                        "format",
+                        "channel",
+                        "timing",
+                        "cta",
+                        "topic",
+                        "structure",
+                        "visual"
+                      ]
+                    },
+                    "metric": { "type": "string", "enum": ["leads_per_item", "first_pass_rate"] },
+                    "direction": { "type": "string", "enum": ["higher", "lower"] },
+                    "scope": {
+                      "type": "object",
+                      "properties": {
+                        "format": { "type": "string" },
+                        "channel": { "type": "string" },
+                        "hookType": { "type": "string" },
+                        "audience": { "type": "string" },
+                        "goal": { "type": "string" }
+                      },
+                      "additionalProperties": false
+                    },
+                    "evidence": {
+                      "type": "object",
+                      "properties": {
+                        "itemIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "metricDeltas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+                              "from": { "type": "number" },
+                              "to": { "type": "number" }
+                            },
+                            "required": ["label", "from", "to"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "reviewerComments": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["itemIds", "metricDeltas", "reviewerComments"],
+                      "additionalProperties": false
+                    },
+                    "evidenceFrom": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "evidenceTo": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "evaluation": {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": ["holds", "does_not_hold", "insufficient"]
+                        },
+                        "from": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "scopeItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "otherItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "scopeValue": { "type": "number" },
+                        "otherValue": { "type": "number" }
+                      },
+                      "required": ["outcome", "from", "to", "scopeItems", "otherItems"],
+                      "additionalProperties": false
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["proposed", "approved", "rejected", "stale", "retired"]
+                    },
+                    "pendingAction": { "type": "string", "enum": ["adopt", "retire"] },
+                    "openApprovalId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "lastConfirmedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "lastCheckedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "lastCheck": {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": ["holds", "does_not_hold", "insufficient"]
+                        },
+                        "from": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "scopeItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "otherItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "scopeValue": { "type": "number" },
+                        "otherValue": { "type": "number" }
+                      },
+                      "required": ["outcome", "from", "to", "scopeItems", "otherItems"],
+                      "additionalProperties": false
+                    },
+                    "staleReason": {
+                      "type": "string",
+                      "enum": ["effect_gone", "no_recent_evidence"]
+                    },
+                    "staleSince": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "decidedBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "decidedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "createdBy": {
+                      "type": "object",
+                      "properties": {
+                        "type": { "type": "string", "enum": ["user", "agent", "system"] },
+                        "id": { "type": "string" }
+                      },
+                      "required": ["type", "id"],
+                      "additionalProperties": false
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "statement",
+                    "area",
+                    "metric",
+                    "direction",
+                    "scope",
+                    "evidence",
+                    "evidenceFrom",
+                    "evidenceTo",
+                    "evaluation",
+                    "status",
+                    "createdBy",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons/{lessonId}/reject": {
+      "post": {
+        "summary": "Reject what is pending on a lesson (do not adopt, or keep it)",
+        "tags": ["growth"],
+        "description": "Decides the lesson’s open `growth.lesson` approval in the same transaction: adopting a proposal, or retiring a lesson (rejecting a retirement keeps the lesson, confirmed now). 409 when nothing is pending.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "note": { "type": "string", "maxLength": 2000 } },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "lessonId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "statement": { "type": "string" },
+                    "area": {
+                      "type": "string",
+                      "enum": [
+                        "hook",
+                        "format",
+                        "channel",
+                        "timing",
+                        "cta",
+                        "topic",
+                        "structure",
+                        "visual"
+                      ]
+                    },
+                    "metric": { "type": "string", "enum": ["leads_per_item", "first_pass_rate"] },
+                    "direction": { "type": "string", "enum": ["higher", "lower"] },
+                    "scope": {
+                      "type": "object",
+                      "properties": {
+                        "format": { "type": "string" },
+                        "channel": { "type": "string" },
+                        "hookType": { "type": "string" },
+                        "audience": { "type": "string" },
+                        "goal": { "type": "string" }
+                      },
+                      "additionalProperties": false
+                    },
+                    "evidence": {
+                      "type": "object",
+                      "properties": {
+                        "itemIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "metricDeltas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+                              "from": { "type": "number" },
+                              "to": { "type": "number" }
+                            },
+                            "required": ["label", "from", "to"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "reviewerComments": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["itemIds", "metricDeltas", "reviewerComments"],
+                      "additionalProperties": false
+                    },
+                    "evidenceFrom": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "evidenceTo": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "evaluation": {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": ["holds", "does_not_hold", "insufficient"]
+                        },
+                        "from": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "scopeItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "otherItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "scopeValue": { "type": "number" },
+                        "otherValue": { "type": "number" }
+                      },
+                      "required": ["outcome", "from", "to", "scopeItems", "otherItems"],
+                      "additionalProperties": false
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["proposed", "approved", "rejected", "stale", "retired"]
+                    },
+                    "pendingAction": { "type": "string", "enum": ["adopt", "retire"] },
+                    "openApprovalId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "lastConfirmedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "lastCheckedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "lastCheck": {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": ["holds", "does_not_hold", "insufficient"]
+                        },
+                        "from": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "scopeItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "otherItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "scopeValue": { "type": "number" },
+                        "otherValue": { "type": "number" }
+                      },
+                      "required": ["outcome", "from", "to", "scopeItems", "otherItems"],
+                      "additionalProperties": false
+                    },
+                    "staleReason": {
+                      "type": "string",
+                      "enum": ["effect_gone", "no_recent_evidence"]
+                    },
+                    "staleSince": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "decidedBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "decidedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "createdBy": {
+                      "type": "object",
+                      "properties": {
+                        "type": { "type": "string", "enum": ["user", "agent", "system"] },
+                        "id": { "type": "string" }
+                      },
+                      "required": ["type", "id"],
+                      "additionalProperties": false
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "statement",
+                    "area",
+                    "metric",
+                    "direction",
+                    "scope",
+                    "evidence",
+                    "evidenceFrom",
+                    "evidenceTo",
+                    "evaluation",
+                    "status",
+                    "createdBy",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons/{lessonId}/propose-retirement": {
+      "post": {
+        "summary": "Put an approved or stale lesson up for retirement",
+        "tags": ["growth"],
+        "description": "Opens a `growth.lesson` approval with the action retire.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "lessonId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "statement": { "type": "string" },
+                    "area": {
+                      "type": "string",
+                      "enum": [
+                        "hook",
+                        "format",
+                        "channel",
+                        "timing",
+                        "cta",
+                        "topic",
+                        "structure",
+                        "visual"
+                      ]
+                    },
+                    "metric": { "type": "string", "enum": ["leads_per_item", "first_pass_rate"] },
+                    "direction": { "type": "string", "enum": ["higher", "lower"] },
+                    "scope": {
+                      "type": "object",
+                      "properties": {
+                        "format": { "type": "string" },
+                        "channel": { "type": "string" },
+                        "hookType": { "type": "string" },
+                        "audience": { "type": "string" },
+                        "goal": { "type": "string" }
+                      },
+                      "additionalProperties": false
+                    },
+                    "evidence": {
+                      "type": "object",
+                      "properties": {
+                        "itemIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "metricDeltas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+                              "from": { "type": "number" },
+                              "to": { "type": "number" }
+                            },
+                            "required": ["label", "from", "to"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "reviewerComments": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["itemIds", "metricDeltas", "reviewerComments"],
+                      "additionalProperties": false
+                    },
+                    "evidenceFrom": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "evidenceTo": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "evaluation": {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": ["holds", "does_not_hold", "insufficient"]
+                        },
+                        "from": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "scopeItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "otherItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "scopeValue": { "type": "number" },
+                        "otherValue": { "type": "number" }
+                      },
+                      "required": ["outcome", "from", "to", "scopeItems", "otherItems"],
+                      "additionalProperties": false
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["proposed", "approved", "rejected", "stale", "retired"]
+                    },
+                    "pendingAction": { "type": "string", "enum": ["adopt", "retire"] },
+                    "openApprovalId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "lastConfirmedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "lastCheckedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "lastCheck": {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": ["holds", "does_not_hold", "insufficient"]
+                        },
+                        "from": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "scopeItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "otherItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "scopeValue": { "type": "number" },
+                        "otherValue": { "type": "number" }
+                      },
+                      "required": ["outcome", "from", "to", "scopeItems", "otherItems"],
+                      "additionalProperties": false
+                    },
+                    "staleReason": {
+                      "type": "string",
+                      "enum": ["effect_gone", "no_recent_evidence"]
+                    },
+                    "staleSince": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "decidedBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "decidedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "createdBy": {
+                      "type": "object",
+                      "properties": {
+                        "type": { "type": "string", "enum": ["user", "agent", "system"] },
+                        "id": { "type": "string" }
+                      },
+                      "required": ["type", "id"],
+                      "additionalProperties": false
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "statement",
+                    "area",
+                    "metric",
+                    "direction",
+                    "scope",
+                    "evidence",
+                    "evidenceFrom",
+                    "evidenceTo",
+                    "evaluation",
+                    "status",
+                    "createdBy",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/growth/settings": {
+      "get": {
+        "summary": "The brand's landing pages and freshness settings",
+        "tags": ["growth"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "landingPages": {
+                      "type": "object",
+                      "properties": {
+                        "default": { "type": ["string", "null"] },
+                        "line_add": { "type": ["string", "null"] },
+                        "booking_request": { "type": ["string", "null"] },
+                        "b2b_quote": { "type": ["string", "null"] }
+                      },
+                      "required": ["default", "line_add", "booking_request", "b2b_quote"],
+                      "additionalProperties": false
+                    },
+                    "halfLifeWeeks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "staleAfterWeeks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["landingPages", "halfLifeWeeks", "staleAfterWeeks"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Change the brand's landing pages and freshness settings",
+        "tags": ["growth"],
+        "description": "Landing pages (https) per lead goal, with a default, are where tracking links point: utm_ parameters in them are dropped. halfLifeWeeks (1–52) weights results by recency; staleAfterWeeks (2–52) is how long a lesson may go without fresh evidence. Fields left out stay; null clears a landing page.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "landingPages": {
+                    "type": "object",
+                    "properties": {
+                      "default": {
+                        "anyOf": [
+                          { "type": "string", "maxLength": 2048, "format": "uri" },
+                          { "type": "null" }
+                        ]
+                      },
+                      "line_add": {
+                        "anyOf": [
+                          { "type": "string", "maxLength": 2048, "format": "uri" },
+                          { "type": "null" }
+                        ]
+                      },
+                      "booking_request": {
+                        "anyOf": [
+                          { "type": "string", "maxLength": 2048, "format": "uri" },
+                          { "type": "null" }
+                        ]
+                      },
+                      "b2b_quote": {
+                        "anyOf": [
+                          { "type": "string", "maxLength": 2048, "format": "uri" },
+                          { "type": "null" }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "halfLifeWeeks": { "type": "integer", "minimum": 1, "maximum": 52 },
+                  "staleAfterWeeks": { "type": "integer", "minimum": 2, "maximum": 52 }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "landingPages": {
+                      "type": "object",
+                      "properties": {
+                        "default": { "type": ["string", "null"] },
+                        "line_add": { "type": ["string", "null"] },
+                        "booking_request": { "type": ["string", "null"] },
+                        "b2b_quote": { "type": ["string", "null"] }
+                      },
+                      "required": ["default", "line_add", "booking_request", "b2b_quote"],
+                      "additionalProperties": false
+                    },
+                    "halfLifeWeeks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "staleAfterWeeks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["landingPages", "halfLifeWeeks", "staleAfterWeeks"],
                   "additionalProperties": false
                 }
               }

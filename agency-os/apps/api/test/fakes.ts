@@ -18,6 +18,10 @@ import type {
   ConnectionViewDto,
   ContentItemDto,
   ContentPort,
+  GrowthPort,
+  GrowthScorecardDto,
+  LessonDto,
+  TrendSignalDto,
   GuardrailCheckDto,
   BrandDocumentView,
   BrandView,
@@ -729,6 +733,8 @@ export function contentItemDto(overrides: Partial<ContentItemDto> = {}): Content
       submittedBy: { type: 'user', id: ALICE },
     },
     allowedActions: ['approve', 'request_changes'],
+    trendSignalIds: [],
+    campaign: 'ct-0000000000c1',
     createdBy: { type: 'user', id: ALICE },
     createdAt: '2026-12-02T02:00:00.000Z',
     updatedAt: '2026-12-02T03:00:00.000Z',
@@ -812,6 +818,143 @@ export function fakeContent(): ContentPort & {
   return Object.assign(port, methods);
 }
 
+export const SIGNAL_1 = '00000000-0000-7000-8000-0000000000d2';
+export const LESSON_1 = '00000000-0000-7000-8000-0000000000d3';
+
+export function trendSignalDto(overrides: Partial<TrendSignalDto> = {}): TrendSignalDto {
+  return {
+    id: SIGNAL_1,
+    brandId: BRAND_ID,
+    sourceType: 'youtube',
+    topic: 'Sound bath ช่วงปีใหม่',
+    summary: 'คลิปซาวด์บาธยอดวิวสูงขึ้น',
+    sourceUrl: 'https://www.youtube.com/results?search_query=sound+bath',
+    relatedOffer: 'Sound bath at home',
+    status: 'new',
+    state: 'rising',
+    momentum: 47,
+    peakMomentum: 47,
+    stateChangedAt: '2026-12-02T03:00:00.000Z',
+    firstObservedOn: '2026-12-02',
+    lastObservedOn: '2026-12-02',
+    observationCount: 1,
+    createdBy: { type: 'user', id: ALICE },
+    createdAt: '2026-12-02T03:00:00.000Z',
+    updatedAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function lessonDto(overrides: Partial<LessonDto> = {}): LessonDto {
+  return {
+    id: LESSON_1,
+    brandId: BRAND_ID,
+    statement: 'Reels ที่เปิดด้วยคำถามได้ลีดมากกว่า',
+    area: 'hook',
+    metric: 'leads_per_item',
+    direction: 'higher',
+    scope: { format: 'reel_script' },
+    evidence: { itemIds: [], metricDeltas: [], reviewerComments: 0 },
+    evidenceFrom: '2026-11-01',
+    evidenceTo: '2026-11-30',
+    evaluation: {
+      outcome: 'holds',
+      from: '2026-11-01',
+      to: '2026-11-30',
+      scopeItems: 3,
+      otherItems: 3,
+      scopeValue: 7,
+      otherValue: 1.7,
+    },
+    status: 'proposed',
+    pendingAction: 'adopt',
+    openApprovalId: APPROVAL_1,
+    createdBy: { type: 'user', id: ALICE },
+    createdAt: '2026-12-02T03:00:00.000Z',
+    updatedAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function scorecardDto(): GrowthScorecardDto {
+  return {
+    generatedAt: '2026-12-02T03:00:00.000Z',
+    today: '2026-12-02',
+    halfLifeWeeks: 6,
+    attributionDays: 30,
+    weeks: [
+      {
+        week: '2026-11-30',
+        published: 1,
+        sessions: 200,
+        leads: 7,
+        leadsPerPublished: 7,
+        firstDecisions: 1,
+        firstPassRate: 1,
+        firstApprovals: 1,
+        submissions: 1,
+      },
+    ],
+    topItems: [],
+    workingNow: [],
+    stoppedWorking: { fatigued: [], fadingTrends: [] },
+    abTests: [],
+    itemsOnFadingTrends: [],
+    quality: { firstDecisions: 1, firstPassRate: 1, firstApprovals: 1, submissions: 1 },
+  };
+}
+
+interface GrowthCall {
+  method: keyof GrowthPort;
+  args: unknown[];
+}
+
+/** A scripted growth port that records its calls; `next` fails the next call once. */
+export function fakeGrowth(): GrowthPort & {
+  calls: GrowthCall[];
+  next: { ok: false; error: AppError } | undefined;
+  created: boolean;
+} {
+  const port = {
+    calls: [] as GrowthCall[],
+    next: undefined as { ok: false; error: AppError } | undefined,
+    created: true,
+  };
+  const answer = <T>(method: keyof GrowthPort, args: unknown[], value: T) => {
+    port.calls.push({ method, args });
+    const failure = port.next;
+    port.next = undefined;
+    return Promise.resolve(failure ?? ok(value));
+  };
+  const settings = {
+    landingPages: {
+      default: 'https://brand.example/',
+      line_add: null,
+      booking_request: null,
+      b2b_quote: null,
+    },
+    halfLifeWeeks: 6,
+    staleAfterWeeks: 8,
+  };
+  const methods: GrowthPort = {
+    listTrends: (...args) => answer('listTrends', args, [trendSignalDto()]),
+    recordSignal: (...args) =>
+      answer('recordSignal', args, { signal: trendSignalDto(), created: port.created }),
+    setSignalStatus: (...args) =>
+      answer('setSignalStatus', args, trendSignalDto({ status: 'dismissed' })),
+    scorecard: (...args) => answer('scorecard', args, scorecardDto()),
+    listLessons: (...args) => answer('listLessons', args, [lessonDto()]),
+    proposeLesson: (...args) => answer('proposeLesson', args, lessonDto()),
+    decideLesson: (...args) =>
+      answer('decideLesson', args, lessonDto({ status: 'approved', lastConfirmedAt: '2026-12-02T04:00:00.000Z' })),
+    proposeRetirement: (...args) =>
+      answer('proposeRetirement', args, lessonDto({ status: 'approved', pendingAction: 'retire' })),
+    getSettings: (...args) => answer('getSettings', args, settings),
+    updateSettings: (...args) => answer('updateSettings', args, settings),
+  };
+  return Object.assign(port, methods);
+}
+
 export interface TestApi {
   app: ApiServer;
   analyticsPort: ReturnType<typeof fakeAnalytics>;
@@ -819,6 +962,7 @@ export interface TestApi {
   pipelinePort: ReturnType<typeof fakePipeline>;
   bookingPort: ReturnType<typeof fakeBooking>;
   contentPort: ReturnType<typeof fakeContent>;
+  growthPort: ReturnType<typeof fakeGrowth>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
   issuer: TestIssuer;
@@ -852,6 +996,7 @@ export async function createTestApi(
   const pipelinePort = fakePipeline();
   const bookingPort = fakeBooking();
   const contentPort = fakeContent();
+  const growthPort = fakeGrowth();
   const app = await buildApp({
     logger,
     version: '1.0.0-test',
@@ -884,6 +1029,7 @@ export async function createTestApi(
     booking: bookingPort,
     pipeline: pipelinePort,
     content: contentPort,
+    growth: growthPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
       max: 1_000,
@@ -905,6 +1051,7 @@ export async function createTestApi(
     pipelinePort,
     bookingPort,
     contentPort,
+    growthPort,
     approvalsPort,
     brandBrainPort,
     issuer,

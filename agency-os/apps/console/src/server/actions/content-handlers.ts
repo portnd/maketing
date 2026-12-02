@@ -46,7 +46,27 @@ function fieldsOf(input: ContentForm) {
     body: input.body,
     hashtags: input.hashtags,
     mediaLinks: input.mediaLinks,
+    trendSignalIds: input.trendSignalIds,
   };
+}
+
+/** The creator brief (ADR 0040): blank boxes clear on update and are left out on create. */
+function briefOf(input: ContentForm) {
+  return {
+    goal: input.goal,
+    hook: input.hook,
+    hookType: input.hookType,
+    variantGroup: input.variantGroup,
+    variantLabel: input.variantLabel,
+  };
+}
+
+function presentBrief(input: ContentForm) {
+  return Object.fromEntries(
+    Object.entries(briefOf(input)).filter(([, value]) => value !== null),
+  ) as Partial<{
+    [K in keyof ReturnType<typeof briefOf>]: NonNullable<ReturnType<typeof briefOf>[K]>;
+  }>;
 }
 
 export async function createContentItem(
@@ -68,6 +88,7 @@ export async function createContentItem(
         await api.createContent(tenantId, brandId, {
           status,
           ...fieldsOf(input.data),
+          ...presentBrief(input.data),
           ...(input.data.mediaNotes === '' ? {} : { mediaNotes: input.data.mediaNotes }),
           ...(input.data.plannedAt === null ? {} : { plannedAt: input.data.plannedAt }),
         })
@@ -94,6 +115,7 @@ export async function updateContentItem(
   const state = await attempt(async () => {
     await api.updateContent(tenantId, brandId, itemId, {
       ...fieldsOf(input.data),
+      ...briefOf(input.data),
       // An emptied box clears what was saved.
       mediaNotes: input.data.mediaNotes === '' ? null : input.data.mediaNotes,
       plannedAt: input.data.plannedAt,

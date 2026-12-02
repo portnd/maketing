@@ -27,6 +27,20 @@ export const CONTENT_CHANNELS = [
 ] as const;
 
 export const CONTENT_AUDIENCES = ['b2c', 'b2b'] as const;
+
+/** The lead action an item drives (ADR 0040; D14 for client #1). */
+export const CONTENT_GOALS = ['line_add', 'booking_request', 'b2b_quote', 'awareness'] as const;
+export const HOOK_TYPES = [
+  'question',
+  'number',
+  'story',
+  'myth',
+  'how_to',
+  'trend',
+  'offer',
+  'social_proof',
+  'other',
+] as const;
 export const CONTENT_LANGUAGES = ['th', 'en'] as const;
 
 type Format = (typeof CONTENT_FORMATS)[number];
@@ -132,6 +146,37 @@ const mediaLinks = z
       .max(10, 'ใส่ลิงก์สื่อได้ไม่เกิน 10 ลิงก์'),
   );
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A select whose empty choice means "none". */
+const optionalChoice = <T extends readonly [string, ...string[]]>(values: T, message: string) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => (value === '' ? null : value))
+    .pipe(z.enum(values, { error: message }).nullable());
+
+const trendSignalIds = z
+  .string()
+  .transform((value) =>
+    value
+      .split(/[\s,]+/)
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry !== ''),
+  )
+  .pipe(
+    z
+      .array(z.string().regex(UUID, 'รหัสเทรนด์ไม่ถูกต้อง (คัดลอกจากแท็บเติบโต)'))
+      .max(5, 'อ้างอิงเทรนด์ได้ไม่เกิน 5 รายการ'),
+  );
+
+const optionalText = (max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, message)
+    .transform((value) => (value === '' ? null : value));
+
 const contentForm = z
   .object({
     format: z.enum(CONTENT_FORMATS, { error: 'กรุณาเลือกรูปแบบคอนเทนต์' }),
@@ -144,6 +189,26 @@ const contentForm = z
     mediaNotes: z.string().trim().max(2000, 'บันทึกสื่อยาวได้ไม่เกิน 2,000 ตัวอักษร'),
     mediaLinks,
     plannedAt: optionalBangkokTime,
+    goal: optionalChoice(CONTENT_GOALS, 'กรุณาเลือกเป้าหมายลีดจากรายการ'),
+    hook: optionalText(300, 'ฮุกยาวได้ไม่เกิน 300 ตัวอักษร'),
+    hookType: optionalChoice(HOOK_TYPES, 'กรุณาเลือกประเภทฮุกจากรายการ'),
+    trendSignalIds,
+    variantGroup: optionalText(60, 'ชื่อกลุ่มทดสอบยาวได้ไม่เกิน 60 ตัวอักษร').pipe(
+      z
+        .string()
+        .regex(/^[a-z0-9][a-z0-9-]*$/, 'ชื่อกลุ่มทดสอบใช้ได้เฉพาะ a-z, 0-9 และ -')
+        .nullable(),
+    ),
+    variantLabel: optionalText(20, 'ชื่อเวอร์ชันยาวได้ไม่เกิน 20 ตัวอักษร').pipe(
+      z
+        .string()
+        .regex(/^[a-z0-9]+$/, 'ชื่อเวอร์ชันใช้ได้เฉพาะ a-z และ 0-9')
+        .nullable(),
+    ),
+  })
+  .refine((value) => value.variantLabel === null || value.variantGroup !== null, {
+    path: ['variantLabel'],
+    error: 'ใส่ชื่อกลุ่มทดสอบก่อนตั้งชื่อเวอร์ชัน',
   })
   .refine((value) => FORMAT_CHANNELS[value.format].includes(value.channel), {
     path: ['channel'],
@@ -168,6 +233,12 @@ export function parseContentForm(form: FormData): ReturnType<typeof contentForm.
     mediaNotes: field(form, 'mediaNotes'),
     mediaLinks: field(form, 'mediaLinks'),
     plannedAt: field(form, 'plannedAt'),
+    goal: field(form, 'goal'),
+    hook: field(form, 'hook'),
+    hookType: field(form, 'hookType'),
+    trendSignalIds: field(form, 'trendSignalIds'),
+    variantGroup: field(form, 'variantGroup').toLowerCase(),
+    variantLabel: field(form, 'variantLabel').toLowerCase(),
   });
 }
 

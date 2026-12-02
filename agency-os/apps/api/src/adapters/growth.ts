@@ -1,0 +1,278 @@
+import type {
+  BrandId,
+  Evaluation,
+  GrowthScorecard,
+  GrowthService,
+  GrowthSettings,
+  LandingPages,
+  Lesson,
+  LessonId,
+  QualitySignals,
+  TrendRef,
+  TrendSignal,
+  TrendSignalId,
+} from '@agency-os/growth';
+import type { TrendSignalCheck } from '@agency-os/content';
+import { map } from '@agency-os/kernel';
+import type {
+  EvaluationDto,
+  GrowthPort,
+  GrowthScorecardDto,
+  GrowthSettingsDto,
+  LessonDto,
+  QualityDto,
+  TenantAccessScope,
+  TrendRefDto,
+  TrendSignalDto,
+} from '../ports.js';
+
+/** Adds `key: value` only when the value is present (the DTOs leave absent values out). */
+const present = <K extends string, V>(key: K, value: V | null): Partial<Record<K, V>> =>
+  value === null ? {} : ({ [key]: value } as Record<K, V>);
+
+export function toTrendSignalDto(signal: TrendSignal): TrendSignalDto {
+  return {
+    id: signal.id,
+    brandId: signal.brandId,
+    sourceType: signal.sourceType,
+    topic: signal.topic,
+    summary: signal.summary,
+    ...present('sourceUrl', signal.sourceUrl),
+    ...present('relatedOffer', signal.relatedOffer),
+    ...present('relatedAudience', signal.relatedAudience),
+    status: signal.status,
+    state: signal.state,
+    momentum: signal.momentum,
+    peakMomentum: signal.peakMomentum,
+    stateChangedAt: signal.stateChangedAt.toISOString(),
+    firstObservedOn: signal.firstObservedOn,
+    lastObservedOn: signal.lastObservedOn,
+    observationCount: signal.observationCount,
+    createdBy: signal.createdBy,
+    createdAt: signal.createdAt.toISOString(),
+    updatedAt: signal.updatedAt.toISOString(),
+  };
+}
+
+function toEvaluationDto(evaluation: Evaluation): EvaluationDto {
+  return {
+    outcome: evaluation.outcome,
+    from: evaluation.from,
+    to: evaluation.to,
+    scopeItems: evaluation.scopeItems,
+    otherItems: evaluation.otherItems,
+    ...present('scopeValue', evaluation.scopeValue),
+    ...present('otherValue', evaluation.otherValue),
+  };
+}
+
+export function toLessonDto(lesson: Lesson): LessonDto {
+  return {
+    id: lesson.id,
+    brandId: lesson.brandId,
+    statement: lesson.statement,
+    area: lesson.area,
+    metric: lesson.metric,
+    direction: lesson.direction,
+    scope: {
+      ...present('format', lesson.scope.format),
+      ...present('channel', lesson.scope.channel),
+      ...present('hookType', lesson.scope.hookType),
+      ...present('audience', lesson.scope.audience),
+      ...present('goal', lesson.scope.goal),
+    },
+    evidence: {
+      itemIds: [...lesson.evidence.itemIds],
+      metricDeltas: lesson.evidence.metricDeltas.map((delta) => ({ ...delta })),
+      reviewerComments: lesson.evidence.reviewerComments,
+    },
+    evidenceFrom: lesson.evidenceFrom,
+    evidenceTo: lesson.evidenceTo,
+    evaluation: toEvaluationDto(lesson.evaluation),
+    status: lesson.status,
+    ...present('pendingAction', lesson.pendingAction),
+    ...present('openApprovalId', lesson.openApprovalId),
+    ...present('lastConfirmedAt', lesson.lastConfirmedAt?.toISOString() ?? null),
+    ...present('lastCheckedAt', lesson.lastCheckedAt?.toISOString() ?? null),
+    ...(lesson.lastCheck !== null && { lastCheck: toEvaluationDto(lesson.lastCheck) }),
+    ...present('staleReason', lesson.staleReason),
+    ...present('staleSince', lesson.staleSince?.toISOString() ?? null),
+    ...present('decidedBy', lesson.decidedBy),
+    ...present('decidedAt', lesson.decidedAt?.toISOString() ?? null),
+    createdBy: lesson.createdBy,
+    createdAt: lesson.createdAt.toISOString(),
+    updatedAt: lesson.updatedAt.toISOString(),
+  };
+}
+
+function toQualityDto(quality: QualitySignals): QualityDto {
+  return {
+    firstDecisions: quality.firstDecisions,
+    ...present('firstPassRate', quality.firstPassRate),
+    firstApprovals: quality.firstApprovals,
+    ...present('revisionsPerItem', quality.revisionsPerItem),
+    ...present('medianHoursToApprove', quality.medianHoursToApprove),
+    submissions: quality.submissions,
+    ...present('findingsPerSubmission', quality.findingsPerSubmission),
+  };
+}
+
+const toTrendRefDto = (ref: TrendRef): TrendRefDto => ({
+  ...ref,
+  since: ref.since.toISOString(),
+});
+
+export function toScorecardDto(card: GrowthScorecard): GrowthScorecardDto {
+  return {
+    generatedAt: card.generatedAt.toISOString(),
+    today: card.today,
+    halfLifeWeeks: card.halfLifeWeeks,
+    attributionDays: card.attributionDays,
+    weeks: card.weeks.map((week) => ({
+      week: week.week,
+      published: week.published,
+      sessions: week.sessions,
+      leads: week.leads,
+      ...present('leadsPerPublished', week.leadsPerPublished),
+      ...toQualityDto(week),
+    })),
+    topItems: card.topItems.map((item) => ({
+      itemId: item.itemId,
+      title: item.title,
+      format: item.format,
+      channel: item.channel,
+      ...present('hookType', item.hookType),
+      ...present('goal', item.goal),
+      ...present('variantGroup', item.variantGroup),
+      ...present('variantLabel', item.variantLabel),
+      publishedOn: item.publishedOn,
+      sessions: item.sessions,
+      keyEvents: item.keyEvents,
+      metaLeads: item.metaLeads,
+      leads: item.leads,
+      revenue: item.revenue.map((revenue) => ({ ...revenue })),
+      score: item.score,
+    })),
+    workingNow: card.workingNow.map((ranked) => ({ ...ranked })),
+    stoppedWorking: {
+      fatigued: card.stoppedWorking.fatigued.map((flag) => ({ ...flag })),
+      fadingTrends: card.stoppedWorking.fadingTrends.map(toTrendRefDto),
+    },
+    abTests: card.abTests.map((test) => ({
+      variantGroup: test.variantGroup,
+      ...(test.window !== null && { window: { ...test.window } }),
+      variants: test.variants.map((variant) => ({ ...variant })),
+      status: test.status,
+      ...present('winner', test.winner),
+      reason: test.reason,
+    })),
+    itemsOnFadingTrends: card.itemsOnFadingTrends.map((item) => ({
+      itemId: item.itemId,
+      title: item.title,
+      status: item.status,
+      trends: item.trends.map(toTrendRefDto),
+    })),
+    quality: toQualityDto(card.quality),
+  };
+}
+
+const toSettingsDto = (settings: GrowthSettings): GrowthSettingsDto => ({
+  landingPages: { ...settings.landingPages },
+  halfLifeWeeks: settings.halfLifeWeeks,
+  staleAfterWeeks: settings.staleAfterWeeks,
+});
+
+/** Adapts the growth service to the HTTP layer's port. Every call acts as the signed-in user. */
+export function createGrowthAdapter(service: GrowthService): GrowthPort {
+  const brand = (scope: TenantAccessScope, brandId: string) => ({
+    tenantId: scope.tenantId,
+    brandId: brandId as BrandId,
+  });
+  const user = (scope: TenantAccessScope) => ({ type: 'user' as const, id: scope.userId });
+  return {
+    async listTrends(scope, brandId, query) {
+      return map(await service.listTrends(brand(scope, brandId), query), (signals) =>
+        signals.map(toTrendSignalDto),
+      );
+    },
+    async recordSignal(scope, brandId, input) {
+      return map(await service.recordSignal(brand(scope, brandId), input, user(scope)), (recorded) => ({
+        signal: toTrendSignalDto(recorded.signal),
+        created: recorded.created,
+      }));
+    },
+    async setSignalStatus(scope, brandId, signalId, status) {
+      return map(
+        await service.setSignalStatus(
+          brand(scope, brandId),
+          signalId as TrendSignalId,
+          status,
+          user(scope),
+        ),
+        toTrendSignalDto,
+      );
+    },
+    async scorecard(scope, brandId, weeks) {
+      return map(await service.scorecard(brand(scope, brandId), weeks), toScorecardDto);
+    },
+    async listLessons(scope, brandId, query) {
+      return map(await service.listLessons(brand(scope, brandId), query), (lessons) =>
+        lessons.map(toLessonDto),
+      );
+    },
+    async proposeLesson(scope, brandId, input) {
+      return map(await service.proposeLesson(brand(scope, brandId), input, user(scope)), toLessonDto);
+    },
+    async decideLesson(scope, brandId, lessonId, decision, note) {
+      return map(
+        await service.decideLesson(
+          brand(scope, brandId),
+          lessonId as LessonId,
+          decision,
+          scope.userId,
+          note,
+        ),
+        toLessonDto,
+      );
+    },
+    async proposeRetirement(scope, brandId, lessonId) {
+      return map(
+        await service.proposeRetirement(brand(scope, brandId), lessonId as LessonId, user(scope)),
+        toLessonDto,
+      );
+    },
+    async getSettings(scope, brandId) {
+      return map(await service.getSettings(brand(scope, brandId)), toSettingsDto);
+    },
+    async updateSettings(scope, brandId, input) {
+      return map(
+        await service.updateSettings(brand(scope, brandId), input, user(scope)),
+        toSettingsDto,
+      );
+    },
+  };
+}
+
+/** The content brief's trend check, answered by the growth service. */
+export function createTrendSignalCheck(
+  service: Pick<GrowthService, 'unknownSignals'>,
+): TrendSignalCheck {
+  return { unknownSignals: (ref, ids) => service.unknownSignals(ref, ids) };
+}
+
+/**
+ * Landing pages per brand for the content items' tracking links. A brand without settings has
+ * none; a failure to read them propagates (the item read fails rather than showing no link).
+ */
+export function createLandingPageSource(
+  service: Pick<GrowthService, 'getSettings'>,
+): { landingPages(ref: { tenantId: TenantAccessScope['tenantId']; brandId: string }): Promise<LandingPages | null> } {
+  return {
+    async landingPages(ref) {
+      const settings = await service.getSettings({ tenantId: ref.tenantId, brandId: ref.brandId as BrandId });
+      if (settings.ok) return settings.value.landingPages;
+      if (settings.error.code === 'NOT_FOUND') return null;
+      throw settings.error;
+    },
+  };
+}

@@ -6,3 +6,4 @@ export { brandProfileExtraction } from './extract-brand-profile.js';
 export { analyticsConnectionSync, analyticsDueConnectionsSync } from './analytics-sync.js';
 export { bookingRemindersDue } from './booking-reminders.js';
 export { reportingAnomalyScan } from './reporting-anomaly-scan.js';
+export { growthLessonRecheck, growthTrendScan } from './growth.js';

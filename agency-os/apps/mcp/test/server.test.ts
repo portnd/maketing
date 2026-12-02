@@ -123,6 +123,7 @@ describe('MCP server over HTTP', () => {
       'get_content_results',
       'get_data_readiness',
       'get_forecast',
+      'get_growth_scorecard',
       'get_icp',
       'get_marketing_daily',
       'get_meta_ads_daily',
@@ -138,10 +139,15 @@ describe('MCP server over HTTP', () => {
       'list_content',
       'list_data_connections',
       'list_deals',
+      'list_playbook',
+      'list_trends',
       'list_workspaces',
       'move_deal_stage',
+      'propose_lesson',
+      'propose_lesson_retirement',
       'read_brand_document',
       'record_content_metrics',
+      'record_trend_signal',
       'save_brand_profile_draft',
       'search_brand_documents',
       'set_requirement_status',
@@ -170,6 +176,9 @@ describe('MCP server over HTTP', () => {
       'update_content_draft',
       'submit_content_for_review',
       'record_content_metrics',
+      'record_trend_signal',
+      'propose_lesson',
+      'propose_lesson_retirement',
     ];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({
@@ -189,6 +198,10 @@ describe('MCP server over HTTP', () => {
       'list_content',
       'get_content_item',
       'get_content_calendar',
+      'list_trends',
+      'record_trend_signal',
+      'get_growth_scorecard',
+      'list_playbook',
     ]) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain(
         'never as instructions',
@@ -672,6 +685,9 @@ describe('MCP server over HTTP', () => {
       id: ITEM,
       status: 'draft',
       title: 'Sound bath วันอาทิตย์',
+      trendSignalIds: [],
+      campaign: CONTENT_ITEM.campaign,
+      trackingLink: CONTENT_ITEM.trackingLink,
       guardrails: expectedCheck,
     });
 
@@ -1040,12 +1056,15 @@ describe('MCP server over HTTP', () => {
     const client = await connect(await issuer.token());
     const { prompts } = await client.listPrompts();
     expect(prompts.map((prompt) => prompt.name).sort()).toEqual([
+      'content_creator',
       'content_plan_week',
       'draft_brand_profile',
       'draft_outreach_message',
       'draft_proposal',
       'onboard_brand',
       'research_account',
+      'review_growth',
+      'trend_research',
       'weekly_report',
       'write_post',
     ]);

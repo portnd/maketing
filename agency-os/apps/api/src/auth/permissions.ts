@@ -34,6 +34,8 @@ export const PERMISSIONS = [
   'content.read',
   'content.write',
   'content.approve',
+  'growth.read',
+  'growth.write',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -91,6 +93,15 @@ export type Permission = (typeof PERMISSIONS)[number];
  * - content.approve: the sign-off before anything goes out, by the same people who approve the
  *   Brand Profile (brand.profile.approve): the Creative Director side (agency_owner, creative)
  *   and the client side (client_admin, client_approver).
+ *
+ * Growth Content Loop (ADR 0040): trends, the lead scorecard and the brand playbook.
+ * - growth.read: everyone who reads the brand (as content.read) sees its trend board, scorecard and
+ *   playbook; they hold aggregates and public business information only.
+ * - growth.write: records trend signals, marks them used or dismissed, proposes lessons and their
+ *   retirement and sets the landing pages and freshness settings: the content authors
+ *   (content.write) plus performance, who read the results and propose what to learn from them.
+ * - Approving a lesson (or its retirement) needs content.approve: a lesson steers every future
+ *   post, so it is signed off by the people who sign the posts off. No new permission.
  */
 const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
   agency_owner: [
@@ -114,6 +125,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'growth.read',
+    'growth.write',
   ],
   strategist: [
     'tenant.read',
@@ -129,6 +142,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.approve',
     'content.read',
     'content.write',
+    'growth.read',
+    'growth.write',
   ],
   creative: [
     'tenant.read',
@@ -142,6 +157,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'growth.read',
+    'growth.write',
   ],
   // Engineers operate the platform; they do not approve or author client-facing material.
   engineer: [
@@ -152,6 +169,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'analytics.read',
     'booking.read',
     'content.read',
+    'growth.read',
   ],
   performance: [
     'tenant.read',
@@ -162,6 +180,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'analytics.manage',
     'booking.read',
     'content.read',
+    'growth.read',
+    'growth.write',
   ],
   // Ops runs the booking desk (the schedule, the catalogue, contacting customers) and keeps the
   // B2B pipeline's records; it does not approve outreach or proposals.
@@ -178,6 +198,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.read',
     'pipeline.write',
     'content.read',
+    'growth.read',
   ],
   client_admin: [
     'tenant.read',
@@ -200,6 +221,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'growth.read',
+    'growth.write',
   ],
   client_approver: [
     'tenant.read',
@@ -213,6 +236,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.approve',
     'content.read',
     'content.approve',
+    'growth.read',
   ],
   client_viewer: [
     'tenant.read',
@@ -222,6 +246,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'booking.read',
     'pipeline.read',
     'content.read',
+    'growth.read',
   ],
 };
 

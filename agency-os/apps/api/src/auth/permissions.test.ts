@@ -27,8 +27,11 @@ describe('roleGrants', () => {
   // analytics.read, analytics.manage,
   // booking.read, booking.write, booking.manage, booking.customer.read,
   // pipeline.read, pipeline.write, pipeline.approve,
-  // content.read, content.write, content.approve
+  // content.read, content.write, content.approve,
+  // growth.read, growth.write
   type Row = [
+    boolean,
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -51,19 +54,19 @@ describe('roleGrants', () => {
     boolean,
   ];
   const rows: Record<Role, Row> = {
-    agency_owner: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
-    strategist: [T, F, T, T, T, T, F, F, T, T, T, F, F, F, T, T, T, T, T, F],
-    creative: [T, F, T, T, T, T, T, F, T, F, F, F, F, F, T, F, F, T, T, T],
-    engineer: [T, T, T, F, T, F, F, F, T, F, T, F, F, F, F, F, F, T, F, F],
-    performance: [T, F, T, T, T, F, F, F, T, T, T, F, F, F, F, F, F, T, F, F],
-    ops: [T, F, T, T, T, F, F, F, T, F, T, T, T, T, T, T, F, T, F, F],
-    client_admin: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
-    client_approver: [T, F, T, T, T, F, T, F, T, F, T, F, F, F, T, F, T, T, F, T],
-    client_viewer: [T, F, T, F, T, F, F, F, T, F, T, F, F, F, T, F, F, T, F, F],
+    agency_owner: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
+    strategist: [T, F, T, T, T, T, F, F, T, T, T, F, F, F, T, T, T, T, T, F, T, T],
+    creative: [T, F, T, T, T, T, T, F, T, F, F, F, F, F, T, F, F, T, T, T, T, T],
+    engineer: [T, T, T, F, T, F, F, F, T, F, T, F, F, F, F, F, F, T, F, F, T, F],
+    performance: [T, F, T, T, T, F, F, F, T, T, T, F, F, F, F, F, F, T, F, F, T, T],
+    ops: [T, F, T, T, T, F, F, F, T, F, T, T, T, T, T, T, F, T, F, F, T, F],
+    client_admin: [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
+    client_approver: [T, F, T, T, T, F, T, F, T, F, T, F, F, F, T, F, T, T, F, T, T, F],
+    client_viewer: [T, F, T, F, T, F, F, F, T, F, T, F, F, F, T, F, F, T, F, F, T, F],
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(20);
+    expect(PERMISSIONS).toHaveLength(22);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [

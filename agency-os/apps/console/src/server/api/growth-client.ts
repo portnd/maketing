@@ -1,0 +1,152 @@
+import type { Client } from 'openapi-fetch';
+import { ApiProblem } from './problem';
+import type { paths } from './schema';
+
+/** The Growth Content Loop API (ADR 0040) as the console uses it. */
+
+type Json<P extends keyof paths, M extends keyof paths[P], S extends number> = paths[P][M] extends {
+  responses: Record<S, { content: { 'application/json': infer T } }>;
+}
+  ? T
+  : never;
+
+type Body<P extends keyof paths, M extends keyof paths[P]> = paths[P][M] extends {
+  requestBody?: { content: { 'application/json': infer T } };
+}
+  ? T
+  : never;
+
+const G = '/v1/tenants/{tenantId}/brands/{brandId}/growth' as const;
+
+export type TrendSignal = Json<`${typeof G}/trends`, 'get', 200>['items'][number];
+export type TrendState = TrendSignal['state'];
+export type TrendStatus = TrendSignal['status'];
+export type SourceType = TrendSignal['sourceType'];
+export type GrowthScorecard = Json<`${typeof G}/scorecard`, 'get', 200>;
+export type ScorecardWeek = GrowthScorecard['weeks'][number];
+export type ScorecardItem = GrowthScorecard['topItems'][number];
+export type WorkingNow = GrowthScorecard['workingNow'][number];
+export type FatigueFlag = GrowthScorecard['stoppedWorking']['fatigued'][number];
+export type TrendRef = GrowthScorecard['stoppedWorking']['fadingTrends'][number];
+export type AbTest = GrowthScorecard['abTests'][number];
+export type FlaggedItem = GrowthScorecard['itemsOnFadingTrends'][number];
+export type Quality = GrowthScorecard['quality'];
+export type Lesson = Json<`${typeof G}/lessons`, 'get', 200>['items'][number];
+export type LessonStatus = Lesson['status'];
+export type GrowthSettings = Json<`${typeof G}/settings`, 'get', 200>;
+export type GrowthSettingsInput = Body<`${typeof G}/settings`, 'put'>;
+
+/** Lists show the first page only; the API caps a page at 200 items. */
+const PAGE_SIZE = 200;
+
+interface Outcome<T> {
+  readonly data?: T;
+  readonly error?: unknown;
+  readonly response: Response;
+}
+
+function unwrap<T>(outcome: Outcome<T>): T {
+  if (outcome.response.ok && outcome.data !== undefined) return outcome.data;
+  throw ApiProblem.from(outcome.response, outcome.error);
+}
+
+export interface GrowthClient {
+  /** The trend board, highest momentum first (dismissed signals left out). */
+  readonly listTrends: (tenantId: string, brandId: string) => Promise<readonly TrendSignal[]>;
+  readonly setTrendStatus: (
+    tenantId: string,
+    brandId: string,
+    signalId: string,
+    status: TrendStatus,
+  ) => Promise<TrendSignal>;
+  readonly scorecard: (
+    tenantId: string,
+    brandId: string,
+    weeks?: number,
+  ) => Promise<GrowthScorecard>;
+  /** Every lesson of the playbook, newest first, whatever its status. */
+  readonly listLessons: (tenantId: string, brandId: string) => Promise<readonly Lesson[]>;
+  readonly decideLesson: (
+    tenantId: string,
+    brandId: string,
+    lessonId: string,
+    decision: 'approve' | 'reject',
+    note: string | undefined,
+  ) => Promise<Lesson>;
+  readonly proposeRetirement: (
+    tenantId: string,
+    brandId: string,
+    lessonId: string,
+  ) => Promise<Lesson>;
+  readonly getSettings: (tenantId: string, brandId: string) => Promise<GrowthSettings>;
+  readonly saveSettings: (
+    tenantId: string,
+    brandId: string,
+    settings: GrowthSettingsInput,
+  ) => Promise<GrowthSettings>;
+}
+
+/** Plain functions over the typed client: safe to pass around unbound. */
+export function createGrowthClient(client: Client<paths>): GrowthClient {
+  const brand = (tenantId: string, brandId: string) => ({ path: { tenantId, brandId } });
+
+  return {
+    async listTrends(tenantId, brandId) {
+      const page = unwrap(
+        await client.GET(`${G}/trends`, {
+          params: { ...brand(tenantId, brandId), query: { limit: PAGE_SIZE } },
+        }),
+      );
+      return page.items;
+    },
+    async setTrendStatus(tenantId, brandId, signalId, status) {
+      return unwrap(
+        await client.POST(`${G}/trends/{signalId}/status`, {
+          params: { path: { tenantId, brandId, signalId } },
+          body: { status },
+        }),
+      );
+    },
+    async scorecard(tenantId, brandId, weeks) {
+      return unwrap(
+        await client.GET(`${G}/scorecard`, {
+          params: { ...brand(tenantId, brandId), query: weeks === undefined ? {} : { weeks } },
+        }),
+      );
+    },
+    async listLessons(tenantId, brandId) {
+      const page = unwrap(
+        await client.GET(`${G}/lessons`, {
+          params: { ...brand(tenantId, brandId), query: { limit: PAGE_SIZE } },
+        }),
+      );
+      return page.items;
+    },
+    async decideLesson(tenantId, brandId, lessonId, decision, note) {
+      const options = {
+        params: { path: { tenantId, brandId, lessonId } },
+        body: note === undefined ? {} : { note },
+      };
+      return unwrap(
+        decision === 'approve'
+          ? await client.POST(`${G}/lessons/{lessonId}/approve`, options)
+          : await client.POST(`${G}/lessons/{lessonId}/reject`, options),
+      );
+    },
+    async proposeRetirement(tenantId, brandId, lessonId) {
+      return unwrap(
+        await client.POST(`${G}/lessons/{lessonId}/propose-retirement`, {
+          params: { path: { tenantId, brandId, lessonId } },
+        }),
+      );
+    },
+    async getSettings(tenantId, brandId) {
+      return unwrap(await client.GET(`${G}/settings`, { params: brand(tenantId, brandId) }));
+    },
+    async saveSettings(tenantId, brandId, settings) {
+      return unwrap(
+        await client.PUT(`${G}/settings`, { params: brand(tenantId, brandId), body: settings }),
+      );
+    },
+  };
+}

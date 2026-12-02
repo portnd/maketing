@@ -14,6 +14,7 @@ import {
   toContentItem,
   toGuardrailCheck,
 } from '../src/infrastructure/kysely-content.js';
+import { createContentInsightsReader } from '../src/infrastructure/kysely-content-insights.js';
 
 const { adminUrl, appUrl } = inject('postgres');
 const ids = uuidV7Generator;
@@ -649,6 +650,130 @@ describe('content (PostgreSQL)', () => {
     ).rejects.toThrow(/permission denied/);
   });
 
+  it('keeps the creator brief, checks trend signals and records review rounds the growth loop reads', async () => {
+    const ref = await brand();
+    const known = ids.next();
+    const growthClock = new ManualClock(NOW);
+    const checked: string[][] = [];
+    const briefed = createContentService({
+      uow: createKyselyContentUnitOfWork({ db, ids, clock: growthClock }),
+      brands: brandSource,
+      trendSignals: {
+        unknownSignals: (_ref, signalIds) => {
+          checked.push([...signalIds]);
+          return Promise.resolve(signalIds.filter((id) => id !== known));
+        },
+      },
+      ids,
+      clock: growthClock,
+    });
+    const brief = {
+      goal: 'booking_request',
+      hook: 'นอนดึกทุกคืน?',
+      hookType: 'question',
+      trendSignalIds: [known.toUpperCase()],
+      variantGroup: 'dec-sleep',
+      variantLabel: 'a',
+    };
+    const input = (overrides: ContentFieldsInput = {}) => ({
+      tenantId: ref.tenantId,
+      brandId: ref.brandId,
+      input: draft({ ...brief, ...overrides }),
+      status: 'draft' as const,
+      actor: WRITER,
+    });
+    expect(await briefed.createItem(input({ trendSignalIds: [ids.next()] }))).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED', details: { field: 'trendSignalIds' } },
+    });
+    const item = value(await briefed.createItem(input()));
+    expect(item).toMatchObject({
+      goal: 'booking_request',
+      hook: 'นอนดึกทุกคืน?',
+      hookType: 'question',
+      trendSignalIds: [known],
+      variantGroup: 'dec-sleep',
+      variantLabel: 'a',
+    });
+    expect(checked.at(-1)).toEqual([known]);
+    const ats = { tenantId: ref.tenantId, brandId: ref.brandId, itemId: item.id, actor: WRITER };
+    expect(
+      await briefed.updateItem({ ...ats, input: { trendSignalIds: [ids.next()] } }),
+    ).toMatchObject({ ok: false, error: { details: { field: 'trendSignalIds' } } });
+
+    // Round 1: sent back; round 2: approved a day later; then published.
+    value(await briefed.submit(ats));
+    growthClock.advance(3_600_000);
+    value(await briefed.requestChanges({ ...ats, userId: ref.reviewer, comment: 'ตัดคำว่ารักษาโรค' }));
+    value(
+      await briefed.updateItem({
+        ...ats,
+        input: { body: 'ผ่อนคลายกับเสียงชามร้อง ไม่ใช่การรักษาทางการแพทย์' },
+      }),
+    );
+    value(await briefed.submit(ats));
+    growthClock.advance(86_400_000);
+    value(await briefed.approve({ ...ats, userId: ref.reviewer }));
+    value(await briefed.publish({ ...ats, liveUrl: 'https://instagram.com/p/1' }));
+    const audit = await auditOf(ref.tenantId);
+    expect(audit.find((event) => event.action === 'content.item_updated')?.metadata).toEqual({
+      itemId: item.id,
+      brandId: ref.brandId,
+      fields: ['body'],
+    });
+
+    const left = value(
+      await briefed.createItem(input({ variantGroup: null, trendSignalIds: [known] })),
+    );
+    expect(left).toMatchObject({ variantGroup: null, variantLabel: null });
+
+    const reader = createContentInsightsReader({ db });
+    const window = {
+      start: new Date('2026-11-01T00:00:00Z'),
+      end: new Date('2027-01-01T00:00:00Z'),
+    };
+    const rounds = await reader.reviewRounds(ref, window, 10);
+    expect(rounds).toMatchObject([
+      {
+        itemId: item.id,
+        round: 1,
+        findings: 2,
+        missingDisclaimers: 1,
+        outcome: 'changes_requested',
+        priorApprovals: 0,
+        format: 'caption',
+        hookType: 'question',
+        goal: 'booking_request',
+        firstSubmittedAt: new Date(NOW),
+      },
+      { round: 2, findings: 0, missingDisclaimers: 0, outcome: 'approved', priorApprovals: 0 },
+    ]);
+    expect(rounds[1]?.decidedAt?.getTime()).toBe(Date.parse(NOW) + 3_600_000 + 86_400_000);
+    expect(
+      await reader.reviewRounds(ref, { start: window.end, end: new Date('2027-02-01') }, 10),
+    ).toEqual([]);
+    expect(await reader.publishedItems(ref, window, 10)).toEqual([
+      {
+        id: item.id,
+        title: item.title,
+        format: 'caption',
+        channel: 'instagram',
+        audience: 'b2c',
+        goal: 'booking_request',
+        hookType: 'question',
+        trendSignalIds: [known],
+        variantGroup: 'dec-sleep',
+        variantLabel: 'a',
+        publishedAt: growthClock.now(),
+      },
+    ]);
+    expect(await reader.itemsUsingTrends(ref, 10)).toEqual([
+      { id: left.id, title: left.title, status: 'draft', trendSignalIds: [known], plannedAt: null },
+    ]);
+    const other = await brand();
+    expect(await reader.publishedItems(other, window, 10)).toEqual([]);
+  });
+
   it('refuses to map a stored row the code does not understand', () => {
     expect(() => toGuardrailCheck({ findings: 'nope' })).toThrow(/guardrail check shape/);
     expect(() =>
@@ -713,6 +838,12 @@ describe('content (PostgreSQL)', () => {
       decided_by: null,
       decided_at: null,
       decision_comment: null,
+      goal: null,
+      hook: null,
+      hook_type: null,
+      trend_signal_ids: [],
+      variant_group: null,
+      variant_label: null,
       created_by_type: 'user',
       created_by_id: 'u',
       created_at: new Date(NOW),
@@ -722,6 +853,8 @@ describe('content (PostgreSQL)', () => {
     expect(() => toContentItem({ ...row, status: 'idea', created_by_type: 'robot' })).toThrow(
       /actor type/,
     );
+    expect(() => toContentItem({ ...row, status: 'idea', goal: 'fame' })).toThrow(/goal/);
+    expect(() => toContentItem({ ...row, status: 'idea', hook_type: 'pun' })).toThrow(/hook type/);
   });
 
   describe('constraints', () => {
@@ -798,6 +931,17 @@ describe('content (PostgreSQL)', () => {
       [{ status: 'changes_requested' }, 'items_changes_explained'],
       [{ created_by_type: 'robot' }, 'items_created_by_type_valid'],
       [{ created_by_id: '' }, 'items_created_by_id_length'],
+      [{ goal: 'fame' }, 'items_goal_valid'],
+      [{ hook: '' }, 'items_hook_length'],
+      [{ hook: 'h'.repeat(301) }, 'items_hook_length'],
+      [{ hook_type: 'pun' }, 'items_hook_type_valid'],
+      [
+        { trend_signal_ids: Array.from({ length: 6 }, () => ids.next()) },
+        'items_trend_signal_ids_valid',
+      ],
+      [{ variant_group: 'Has Spaces' }, 'items_variant_group_format'],
+      [{ variant_label: 'a' }, 'items_variant_label_valid'],
+      [{ variant_group: 'g1', variant_label: 'A-1' }, 'items_variant_label_valid'],
     ])('rejects %o (%s)', async (columns, constraint) => {
       const ref = await brand();
       await expect(insert({ ...base(ref), ...columns })).rejects.toThrow(constraint);

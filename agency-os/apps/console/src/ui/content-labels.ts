@@ -2,6 +2,7 @@ import type {
   ContentAction,
   ContentChannel,
   ContentFormat,
+  ContentItem,
   ContentStatus,
   GuardrailFinding,
 } from '../server/api/client';
@@ -73,7 +74,29 @@ const FIELD: Readonly<Record<GuardrailFinding['field'], string>> = {
   media_notes: 'บันทึกสื่อ',
 };
 
+/** The lead action an item is made to drive (ADR 0040). */
+const GOAL: Readonly<Record<NonNullable<ContentItem['goal']>, string>> = {
+  line_add: 'เพิ่มเพื่อน LINE',
+  booking_request: 'ขอจอง',
+  b2b_quote: 'ขอใบเสนอราคา (B2B)',
+  awareness: 'สร้างการรับรู้',
+};
+
+const HOOK_TYPE: Readonly<Record<NonNullable<ContentItem['hookType']>, string>> = {
+  question: 'คำถาม',
+  number: 'ตัวเลข',
+  story: 'เล่าเรื่อง',
+  myth: 'แก้ความเชื่อผิด',
+  how_to: 'วิธีทำ',
+  trend: 'ตามเทรนด์',
+  offer: 'ข้อเสนอ',
+  social_proof: 'เสียงจากลูกค้า',
+  other: 'อื่น ๆ',
+};
+
 export const contentFormatLabel = (value: string): string => lookup(FORMAT, value);
+export const contentGoalLabel = (value: string): string => lookup(GOAL, value);
+export const hookTypeLabel = (value: string): string => lookup(HOOK_TYPE, value);
 export const contentChannelLabel = (value: string): string => lookup(CHANNEL, value);
 export const contentStatusLabel = (value: string): string => lookup(STATUS, value);
 export const contentAudienceLabel = (value: string): string => lookup(AUDIENCE, value);

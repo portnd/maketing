@@ -56,6 +56,62 @@ describe('Bangkok times', () => {
   });
 });
 
+describe('parseContentForm: the creator brief', () => {
+  const TREND = '01938F3E-0000-7000-8000-0000000000F1';
+
+  it('reads the brief, blank boxes as none', () => {
+    const blank = parseContentForm(form(DRAFT));
+    expect(blank.success && blank.data).toMatchObject({
+      goal: null,
+      hook: null,
+      hookType: null,
+      trendSignalIds: [],
+      variantGroup: null,
+      variantLabel: null,
+    });
+    const full = parseContentForm(
+      form({
+        ...DRAFT,
+        goal: 'line_add',
+        hook: ' นอนดึก? ',
+        hookType: 'question',
+        trendSignalIds: `${TREND}, ${TREND.toLowerCase()}`,
+        variantGroup: 'Dec-Sleep',
+        variantLabel: 'B',
+      }),
+    );
+    expect(full.success && full.data).toMatchObject({
+      goal: 'line_add',
+      hook: 'นอนดึก?',
+      hookType: 'question',
+      trendSignalIds: [TREND.toLowerCase(), TREND.toLowerCase()],
+      variantGroup: 'dec-sleep',
+      variantLabel: 'b',
+    });
+  });
+
+  it.each([
+    [{ goal: 'fame' }, 'goal'],
+    [{ hookType: 'pun' }, 'hookType'],
+    [{ hook: 'ก'.repeat(301) }, 'hook'],
+    [{ trendSignalIds: 'not-an-id' }, 'trendSignalIds.0'],
+    [
+      {
+        trendSignalIds: Array.from(
+          { length: 6 },
+          (_, i) => `01938f3e-0000-7000-8000-00000000000${String(i)}`,
+        ).join(' '),
+      },
+      'trendSignalIds',
+    ],
+    [{ variantGroup: 'has space' }, 'variantGroup'],
+    [{ variantGroup: 'g', variantLabel: 'a-b' }, 'variantLabel'],
+    [{ variantLabel: 'a' }, 'variantLabel'],
+  ])('refuses %o on %s', (overrides, fieldName) => {
+    expect(errorsOf(parseContentForm(form({ ...DRAFT, ...overrides })))).toHaveProperty(fieldName);
+  });
+});
+
 describe('parseContentForm', () => {
   it('trims, splits hashtags and links, and turns the plan into an ISO time', () => {
     expect(parseContentForm(form(DRAFT))).toMatchObject({

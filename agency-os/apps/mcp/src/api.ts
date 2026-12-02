@@ -1,5 +1,6 @@
 import { brandProfileSchema, type BrandProfile } from '@agency-os/brand-brain/contract';
 import { z } from 'zod';
+import { createGrowthApi, type GrowthApi } from './growth-api.js';
 import { createPipelineApi, type PipelineApi } from './pipeline-api.js';
 
 /**
@@ -331,6 +332,15 @@ const contentItemSchema = z.object({
     })
     .optional(),
   allowedActions: z.array(z.string()),
+  // The creator brief and the tracking link (ADR 0040).
+  goal: z.string().optional(),
+  hook: z.string().optional(),
+  hookType: z.string().optional(),
+  trendSignalIds: z.array(z.string()).default([]),
+  variantGroup: z.string().optional(),
+  variantLabel: z.string().optional(),
+  campaign: z.string().optional(),
+  trackingLink: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -370,6 +380,10 @@ const problemSchema = z
     code: z.string(),
     title: z.string().optional(),
     issues: z.array(z.object({ path: z.string() }).loose()).optional(),
+    details: z
+      .object({ reason: z.string().max(100).optional() })
+      .loose()
+      .optional(),
   })
   .loose();
 
@@ -415,6 +429,13 @@ export interface ContentFields {
   readonly mediaNotes?: string | undefined;
   readonly mediaLinks?: readonly string[] | undefined;
   readonly plannedAt?: string | undefined;
+  /** The creator brief (ADR 0040); null clears a field on update. */
+  readonly goal?: string | null | undefined;
+  readonly hook?: string | null | undefined;
+  readonly hookType?: string | null | undefined;
+  readonly trendSignalIds?: readonly string[] | undefined;
+  readonly variantGroup?: string | null | undefined;
+  readonly variantLabel?: string | null | undefined;
 }
 
 export interface NewContentMetrics {
@@ -446,18 +467,24 @@ export class ApiError extends Error {
   readonly code: string;
   /** Field paths the API rejected (never the submitted values), at most ten. */
   readonly paths: readonly string[];
+  /** A machine reason for a refusal (e.g. `insufficient_evidence`), when the API gives one. */
+  readonly reason: string | undefined;
 
-  constructor(status: number, code: string, paths: readonly string[] = []) {
+  constructor(status: number, code: string, paths: readonly string[] = [], reason?: string) {
     super(`The Agency OS API answered ${String(status)} (${code})`);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.paths = paths;
+    this.reason = reason;
   }
 }
 
-/** The API as the MCP tools use it; the B2B pipeline part lives in pipeline-api.ts. */
-export interface AgencyApi extends PipelineApi {
+/**
+ * The API as the MCP tools use it; the B2B pipeline part lives in pipeline-api.ts and the
+ * Growth Content Loop part in growth-api.ts.
+ */
+export interface AgencyApi extends PipelineApi, GrowthApi {
   workspaces(token: string): Promise<Workspaces>;
   brands(token: string, tenantId: string): Promise<Brands>;
   dataConnections(token: string, tenantId: string, brandId: string): Promise<DataConnections>;
@@ -680,7 +707,7 @@ export function createAgencyApi(deps: {
       const problem = problemSchema.safeParse(body);
       if (!problem.success) throw new ApiError(response.status, 'UNKNOWN');
       const paths = (problem.data.issues ?? []).slice(0, 10).map((issue) => issue.path);
-      throw new ApiError(response.status, problem.data.code, paths);
+      throw new ApiError(response.status, problem.data.code, paths, problem.data.details?.reason);
     }
     const parsed = schema.safeParse(body);
     if (!parsed.success) throw new ApiError(response.status, 'UNEXPECTED_RESPONSE');
@@ -717,6 +744,7 @@ export function createAgencyApi(deps: {
 
   return {
     ...createPipelineApi(call),
+    ...createGrowthApi(call),
 
     async workspaces(token) {
       return (await get(token, '/v1/me', {}, meSchema)).memberships;

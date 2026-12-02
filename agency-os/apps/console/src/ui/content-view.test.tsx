@@ -15,6 +15,7 @@ import {
   bangkokTime,
   ContentArchive,
   ContentBoard,
+  ContentBrief,
   ContentCalendarView,
   ContentPreview,
   ContentSummaryTable,
@@ -44,6 +45,8 @@ function item(overrides: Partial<ContentItem> = {}): ContentItem {
     mediaLinks: [],
     status: 'draft',
     allowedActions: ['submit', 'archive'],
+    trendSignalIds: [],
+    campaign: 'ct-0000000000c1',
     createdBy: { type: 'user', id: 'u' },
     createdAt: '2026-12-02T03:00:00.000Z',
     updatedAt: '2026-12-02T03:00:00.000Z',
@@ -300,10 +303,59 @@ describe('labels and links', () => {
       `/t/${T}/brands/${B}/content/01938f3e-0000-7000-8000-0000000000c1`,
     );
     expect(moduleDecisionHref(T, approval({ kind: 'media.budget_change' }))).toBeUndefined();
+    const lesson = '01938f3e-0000-7000-8000-0000000000d3';
+    expect(
+      moduleDecisionHref(
+        T,
+        approval({ kind: 'growth.lesson', subject: { type: 'lesson', id: lesson } }),
+      ),
+    ).toBe(`/t/${T}/brands/${B}/growth#lesson-${lesson}`);
+    expect(
+      moduleDecisionHref(
+        T,
+        approval({ kind: 'growth.lesson', subject: { type: 'lesson', id: 'nope' } }),
+      ),
+    ).toBeUndefined();
     expect(moduleDecisionHref(T, approval({ payload: { brandId: '../x' } }))).toBeUndefined();
     expect(moduleDecisionHref(T, approval({ payload: {} }))).toBeUndefined();
     expect(
       moduleDecisionHref(T, approval({ subject: { type: 'content_item', id: 'post-1' } })),
     ).toBeUndefined();
+  });
+});
+
+describe('ContentBrief', () => {
+  it('shows the brief, the campaign and the tracking link to copy', () => {
+    render(
+      <ContentBrief
+        item={item({
+          goal: 'booking_request',
+          hook: 'ปีนี้เหนื่อยไหม?',
+          hookType: 'question',
+          trendSignalIds: ['01938f3e-0000-7000-8000-0000000000f1'],
+          variantGroup: 'ny-hook',
+          variantLabel: 'a',
+          trackingLink: 'https://brand.example/book?utm_campaign=ct-0000000000c1',
+        })}
+      />,
+    );
+    expect(screen.getByText('ขอจอง')).toBeTruthy();
+    expect(screen.getByText('คำถาม')).toBeTruthy();
+    expect(screen.getByText('ny-hook · เวอร์ชัน a')).toBeTruthy();
+    expect(screen.getByText('ct-0000000000c1')).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>(/ลิงก์ติดตาม/).value).toBe(
+      'https://brand.example/book?utm_campaign=ct-0000000000c1',
+    );
+  });
+
+  it('explains a missing link: website items never carry UTM, others need a landing page', () => {
+    const { unmount } = render(
+      <ContentBrief item={item({ channel: 'website', format: 'blog_post', variantGroup: 'g' })} />,
+    );
+    expect(screen.getByText(/ไม่ใส่ UTM/)).toBeTruthy();
+    expect(screen.getByText('g')).toBeTruthy();
+    unmount();
+    render(<ContentBrief item={item()} />);
+    expect(screen.getByText(/ตั้งหน้า landing/)).toBeTruthy();
   });
 });

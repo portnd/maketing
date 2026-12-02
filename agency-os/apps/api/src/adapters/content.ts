@@ -10,7 +10,8 @@ import {
   type GuardrailCheck,
   type RecordedMetrics,
 } from '@agency-os/content';
-import { map, type AppError, type Result } from '@agency-os/kernel';
+import { campaignCode, trackingLink, type LandingPages } from '@agency-os/growth';
+import { map, type AppError, type Result, type TenantId } from '@agency-os/kernel';
 import type {
   ContentFieldsDto,
   ContentItemDto,
@@ -67,7 +68,16 @@ export function toGuardrailCheckDto(check: GuardrailCheck): GuardrailCheckDto {
   };
 }
 
-export function toContentItemDto(item: ContentItem): ContentItemDto {
+/** Where an item's tracking link points: the brand's landing pages (modules/growth). */
+export interface LandingPageSource {
+  landingPages(ref: { tenantId: TenantId; brandId: string }): Promise<LandingPages | null>;
+}
+
+export function toContentItemDto(
+  item: ContentItem,
+  pages: LandingPages | null = null,
+): ContentItemDto {
+  const link = pages === null ? null : trackingLink(item, pages);
   return {
     id: item.id,
     brandId: item.brandId,
@@ -103,6 +113,14 @@ export function toContentItemDto(item: ContentItem): ContentItemDto {
       },
     }),
     allowedActions: allowedActions(item.status),
+    ...(item.goal !== null && { goal: item.goal }),
+    ...(item.hook !== null && { hook: item.hook }),
+    ...(item.hookType !== null && { hookType: item.hookType }),
+    trendSignalIds: [...item.trendSignalIds],
+    ...(item.variantGroup !== null && { variantGroup: item.variantGroup }),
+    ...(item.variantLabel !== null && { variantLabel: item.variantLabel }),
+    campaign: campaignCode(item.id),
+    ...(link !== null && { trackingLink: link }),
     createdBy: item.createdBy,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
@@ -136,11 +154,27 @@ export function toFieldsInput(dto: ContentFieldsDto): ContentFieldsInput {
       dto.plannedAt === undefined || dto.plannedAt === null
         ? dto.plannedAt
         : new Date(dto.plannedAt),
+    goal: dto.goal,
+    hook: dto.hook,
+    hookType: dto.hookType,
+    trendSignalIds: dto.trendSignalIds,
+    variantGroup: dto.variantGroup,
+    variantLabel: dto.variantLabel,
   };
 }
 
 /** Adapts the content service to the HTTP layer's port. Every call acts as the signed-in user. */
-export function createContentAdapter(service: ContentService): ContentPort {
+export function createContentAdapter(
+  service: ContentService,
+  links?: LandingPageSource,
+): ContentPort {
+  /** One settings read per request; without a source no item has a link. */
+  const pagesFor = async (scope: TenantAccessScope, brandId: string) =>
+    links === undefined ? null : links.landingPages({ tenantId: scope.tenantId, brandId });
+  const dto = async (scope: TenantAccessScope, brandId: string) => {
+    const pages = await pagesFor(scope, brandId);
+    return (item: ContentItem) => toContentItemDto(item, pages);
+  };
   const brand = (scope: TenantAccessScope, brandId: string) => ({
     tenantId: scope.tenantId,
     brandId: brandId as BrandId,
@@ -159,8 +193,9 @@ export function createContentAdapter(service: ContentService): ContentPort {
         limit: query.limit,
         before: query.before as ContentItemId | undefined,
       });
+      const toDto = await dto(scope, brandId);
       return map(page, (value) => ({
-        items: value.items.map(toContentItemDto),
+        items: value.items.map(toDto),
         ...(value.nextBefore !== undefined && { nextBefore: value.nextBefore }),
       }));
     },
@@ -172,7 +207,7 @@ export function createContentAdapter(service: ContentService): ContentPort {
         status: input.status,
         actor: { type: 'user', id: scope.userId },
       });
-      return map(created, toContentItemDto);
+      return map(created, await dto(scope, brandId));
     },
 
     async getItem(scope, brandId, itemId) {
@@ -180,8 +215,9 @@ export function createContentAdapter(service: ContentService): ContentPort {
         ...brand(scope, brandId),
         itemId: itemId as ContentItemId,
       });
+      const toDto = await dto(scope, brandId);
       return map(found, ({ item, metrics }) => ({
-        ...toContentItemDto(item),
+        ...toDto(item),
         ...(metrics !== null && { metrics: toRecordedMetricsDto(metrics) }),
       }));
     },
@@ -191,7 +227,7 @@ export function createContentAdapter(service: ContentService): ContentPort {
         ...acting(scope, brandId, itemId),
         input: toFieldsInput(input),
       });
-      return map(updated, toContentItemDto);
+      return map(updated, await dto(scope, brandId));
     },
 
     async checkGuardrails(scope, brandId, itemId) {
@@ -213,7 +249,7 @@ export function createContentAdapter(service: ContentService): ContentPort {
               : action === 'archive'
                 ? await service.archive(command)
                 : await service.revise(command);
-      return map(moved, toContentItemDto);
+      return map(moved, await dto(scope, brandId));
     },
 
     async decide(scope, brandId, itemId, decision) {
@@ -226,7 +262,7 @@ export function createContentAdapter(service: ContentService): ContentPort {
         decision.outcome === 'approve'
           ? await service.approve({ ...command, comment: decision.comment })
           : await service.requestChanges({ ...command, comment: decision.comment ?? '' });
-      return map(decided, toContentItemDto);
+      return map(decided, await dto(scope, brandId));
     },
 
     async schedule(scope, brandId, itemId, plannedAt) {
@@ -234,7 +270,7 @@ export function createContentAdapter(service: ContentService): ContentPort {
         ...acting(scope, brandId, itemId),
         plannedAt: new Date(plannedAt),
       });
-      return map(scheduled, toContentItemDto);
+      return map(scheduled, await dto(scope, brandId));
     },
 
     async publish(scope, brandId, itemId, publication) {
@@ -244,16 +280,17 @@ export function createContentAdapter(service: ContentService): ContentPort {
         publishedAt:
           publication.publishedAt === undefined ? undefined : new Date(publication.publishedAt),
       });
-      return map(published, toContentItemDto);
+      return map(published, await dto(scope, brandId));
     },
 
     async calendar(scope, brandId, query) {
       const view = await service.calendar({ ...brand(scope, brandId), ...query });
+      const toDto = await dto(scope, brandId);
       return map(view, ({ window, items }) => ({
         period: window.period,
         from: window.from,
         to: window.to,
-        items: items.map(toContentItemDto),
+        items: items.map(toDto),
       }));
     },
 

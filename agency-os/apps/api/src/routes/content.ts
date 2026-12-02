@@ -5,11 +5,15 @@ import {
   CONTENT_AUDIENCES,
   CONTENT_CHANNELS,
   CONTENT_FORMATS,
+  CONTENT_GOALS,
   CONTENT_LANGUAGES,
   CONTENT_STATUSES,
   FINDING_KINDS,
+  HOOK_TYPES,
   MAX_COMMENT_CHARS,
   MAX_HASHTAG_CHARS,
+  MAX_HOOK_CHARS,
+  MAX_TREND_SIGNALS,
   MAX_HASHTAGS,
   MAX_LIST_LIMIT,
   MAX_MEDIA_LINKS,
@@ -80,6 +84,17 @@ const itemView = z.object({
     })
     .optional(),
   allowedActions: z.array(z.enum(CONTENT_ACTIONS)),
+  goal: z.enum(CONTENT_GOALS).optional(),
+  hook: z.string().optional(),
+  hookType: z.enum(HOOK_TYPES).optional(),
+  trendSignalIds: z.array(z.uuid()),
+  variantGroup: z.string().optional(),
+  variantLabel: z.string().optional(),
+  campaign: z.string().describe('The UTM campaign results are attributed by: ct-<12 hex>'),
+  trackingLink: z
+    .string()
+    .optional()
+    .describe("The brand's landing page tagged with UTM parameters (absent for website items)"),
   createdBy: actor,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -107,12 +122,31 @@ const fields = {
   mediaNotes: z.string().max(MAX_MEDIA_NOTES_CHARS).nullable(),
   mediaLinks: z.array(httpsUrl).max(MAX_MEDIA_LINKS),
   plannedAt: isoTime.nullable(),
+  goal: z.enum(CONTENT_GOALS).nullable(),
+  hook: z.string().max(MAX_HOOK_CHARS * 2).nullable(),
+  hookType: z.enum(HOOK_TYPES).nullable(),
+  trendSignalIds: z.array(z.uuid()).max(MAX_TREND_SIGNALS),
+  variantGroup: z.string().max(60).nullable(),
+  variantLabel: z.string().max(20).nullable(),
+};
+
+/** The creator brief (ADR 0040), the same on create and update. */
+const briefFields = {
+  goal: fields.goal.optional(),
+  hook: fields.hook.optional(),
+  hookType: fields.hookType.optional(),
+  trendSignalIds: fields.trendSignalIds.optional(),
+  variantGroup: fields.variantGroup.optional(),
+  variantLabel: fields.variantLabel.optional(),
 };
 
 const FIELDS_DESCRIPTION =
   'Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, ' +
   'linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). ' +
-  'Hashtags are stored without # and unique ignoring case (at most 30); media links are https.';
+  'Hashtags are stored without # and unique ignoring case (at most 30); media links are https. ' +
+  'The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 ' +
+  "trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case " +
+  'letters, digits and hyphens) with a label.';
 
 /**
  * Content Engine v1 (ADR 0037): content items per brand, their review (autonomy L1: a person
@@ -189,6 +223,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
           mediaNotes: fields.mediaNotes.optional(),
           mediaLinks: fields.mediaLinks.optional(),
           plannedAt: fields.plannedAt.optional(),
+          ...briefFields,
         }),
         response: { 201: itemView },
       },
@@ -249,6 +284,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
           mediaNotes: fields.mediaNotes.optional(),
           mediaLinks: fields.mediaLinks.optional(),
           plannedAt: fields.plannedAt.optional(),
+          ...briefFields,
         }),
         response: { 200: itemView },
       },
