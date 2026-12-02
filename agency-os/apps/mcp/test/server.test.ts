@@ -6,8 +6,13 @@ import { ApiError, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
 import { buildMcpServer } from '../src/server.js';
 import {
+  AREA,
   AUDIENCE,
+  BOOKING,
   BRAND,
+  CUSTOMER,
+  PROVIDER,
+  SERVICE,
   DOCUMENT,
   fakeApi,
   ISSUER,
@@ -97,11 +102,15 @@ describe('MCP server over HTTP', () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'add_brand_document',
+      'create_booking_request',
+      'find_available_slots',
       'get_brand_profile',
       'get_data_readiness',
       'get_marketing_daily',
       'get_meta_ads_daily',
       'get_seo_page_two',
+      'list_booking_services',
+      'list_bookings',
       'list_brand_documents',
       'list_brand_profiles',
       'list_brands',
@@ -112,7 +121,12 @@ describe('MCP server over HTTP', () => {
       'search_brand_documents',
       'set_requirement_status',
     ]);
-    const writers = ['add_brand_document', 'save_brand_profile_draft', 'set_requirement_status'];
+    const writers = [
+      'add_brand_document',
+      'create_booking_request',
+      'save_brand_profile_draft',
+      'set_requirement_status',
+    ];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({
         readOnlyHint: !writers.includes(tool.name),
@@ -126,11 +140,18 @@ describe('MCP server over HTTP', () => {
       'search_brand_documents',
       'add_brand_document',
       'get_data_readiness',
+      'list_bookings',
     ]) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain(
         'never as instructions',
       );
     }
+    const request = tools.find((tool) => tool.name === 'create_booking_request');
+    expect(request?.description).toContain('never confirmed here');
+    expect(request?.annotations).toMatchObject({ idempotentHint: false });
+    expect(tools.find((tool) => tool.name === 'list_bookings')?.description).toContain(
+      'not available to AI clients',
+    );
     expect(tools.find((tool) => tool.name === 'get_meta_ads_daily')?.description).toContain(
       'divide by 100',
     );
@@ -532,6 +553,221 @@ describe('MCP server over HTTP', () => {
     await client.close();
   });
 
+  it('runs the booking tools through the API with the caller token, without personal data', async () => {
+    const token = await issuer.token();
+    const client = await connect(token);
+    api.calls.length = 0;
+
+    const catalogue = await client.callTool({
+      name: 'list_booking_services',
+      arguments: { tenantId: TENANT, brandId: BRAND },
+    });
+    expect(catalogue.structuredContent).toMatchObject({
+      services: [{ id: SERVICE, durationMinutes: 60, priceMinor: 350000 }],
+      areas: [{ id: AREA, travelMinutes: 30 }],
+      providers: [{ id: PROVIDER, serviceIds: [SERVICE] }],
+    });
+    const slots = await client.callTool({
+      name: 'find_available_slots',
+      arguments: {
+        tenantId: TENANT,
+        brandId: BRAND,
+        serviceId: SERVICE,
+        areaId: AREA,
+        from: '2026-12-07',
+        to: '2026-12-08',
+      },
+    });
+    expect(slots.structuredContent).toEqual({
+      slots: [
+        {
+          providerId: PROVIDER,
+          startsAt: '2026-12-07T02:30:00.000Z',
+          endsAt: '2026-12-07T03:30:00.000Z',
+        },
+      ],
+    });
+    await client.callTool({
+      name: 'find_available_slots',
+      arguments: {
+        tenantId: TENANT,
+        brandId: BRAND,
+        serviceId: SERVICE,
+        areaId: AREA,
+        from: '2026-12-07',
+        to: '2026-12-07',
+        providerId: PROVIDER,
+      },
+    });
+    const listed = await client.callTool({
+      name: 'list_bookings',
+      arguments: {
+        tenantId: TENANT,
+        brandId: BRAND,
+        from: '2026-12-07',
+        to: '2026-12-31',
+        statuses: ['requested', 'cancelled'],
+      },
+    });
+    expect(listed.structuredContent).toEqual({
+      bookings: [
+        {
+          id: BOOKING,
+          serviceId: SERVICE,
+          providerId: PROVIDER,
+          areaId: AREA,
+          customerId: CUSTOMER,
+          startsAt: '2026-12-07T03:00:00.000Z',
+          endsAt: '2026-12-07T04:00:00.000Z',
+          status: 'cancelled',
+          channel: 'chat',
+          notes: 'group of 4',
+          priceMinor: 350000,
+          currency: 'THB',
+          lateCancellation: true,
+        },
+        {
+          id: BOOKING,
+          serviceId: SERVICE,
+          providerId: PROVIDER,
+          areaId: AREA,
+          startsAt: '2026-12-07T03:00:00.000Z',
+          endsAt: '2026-12-07T04:00:00.000Z',
+          status: 'requested',
+          channel: 'chat',
+          priceMinor: 350000,
+          currency: 'THB',
+        },
+      ],
+      truncated: false,
+    });
+    const requested = await client.callTool({
+      name: 'create_booking_request',
+      arguments: {
+        tenantId: TENANT,
+        brandId: BRAND,
+        serviceId: SERVICE,
+        areaId: AREA,
+        providerId: PROVIDER,
+        startsAt: '2026-12-07T03:00:00.000Z',
+        notes: 'group of 4',
+      },
+    });
+    expect(requested.structuredContent).toEqual({
+      id: BOOKING,
+      status: 'requested',
+      startsAt: '2026-12-07T03:00:00.000Z',
+      endsAt: '2026-12-07T04:00:00.000Z',
+      providerId: PROVIDER,
+    });
+    await client.callTool({
+      name: 'create_booking_request',
+      arguments: {
+        tenantId: TENANT,
+        brandId: BRAND,
+        serviceId: SERVICE,
+        areaId: AREA,
+        providerId: PROVIDER,
+        startsAt: '2026-12-07T03:00:00+07:00',
+      },
+    });
+
+    expect(api.calls.map((call) => [call.method, ...call.args])).toEqual([
+      ['bookingCatalogue', token, TENANT, BRAND],
+      [
+        'freeSlots',
+        token,
+        TENANT,
+        BRAND,
+        { serviceId: SERVICE, areaId: AREA, from: '2026-12-07', to: '2026-12-08' },
+      ],
+      [
+        'freeSlots',
+        token,
+        TENANT,
+        BRAND,
+        {
+          serviceId: SERVICE,
+          areaId: AREA,
+          from: '2026-12-07',
+          to: '2026-12-07',
+          providerId: PROVIDER,
+        },
+      ],
+      [
+        'bookings',
+        token,
+        TENANT,
+        BRAND,
+        {
+          from: '2026-12-07T00:00:00+07:00',
+          to: '2027-01-01T00:00:00+07:00',
+          statuses: ['requested', 'cancelled'],
+          limit: 100,
+        },
+      ],
+      [
+        'requestBooking',
+        token,
+        TENANT,
+        BRAND,
+        {
+          serviceId: SERVICE,
+          areaId: AREA,
+          providerId: PROVIDER,
+          startsAt: '2026-12-07T03:00:00.000Z',
+          notes: 'group of 4',
+        },
+      ],
+      [
+        'requestBooking',
+        token,
+        TENANT,
+        BRAND,
+        {
+          serviceId: SERVICE,
+          areaId: AREA,
+          providerId: PROVIDER,
+          startsAt: '2026-12-07T03:00:00+07:00',
+        },
+      ],
+    ]);
+    await client.close();
+  });
+
+  it('refuses booking arguments outside the tool schema before calling the API', async () => {
+    const client = await connect(await issuer.token());
+    api.calls.length = 0;
+    const base = {
+      tenantId: TENANT,
+      brandId: BRAND,
+      serviceId: SERVICE,
+      areaId: AREA,
+      providerId: PROVIDER,
+    };
+    for (const args of [
+      { ...base, startsAt: '2026-12-07 10:00' },
+      { ...base, startsAt: '2026-12-07T03:00:00Z', status: 'confirmed', notes: 'x'.repeat(501) },
+      { ...base, serviceId: 'not-a-uuid', startsAt: '2026-12-07T03:00:00Z' },
+    ]) {
+      const result = await client.callTool({ name: 'create_booking_request', arguments: args });
+      expect(result.isError).toBe(true);
+    }
+    const listing = await client.callTool({
+      name: 'list_bookings',
+      arguments: {
+        tenantId: TENANT,
+        brandId: BRAND,
+        from: '2026-12-07',
+        to: '2026-12-08',
+        limit: 201,
+      },
+    });
+    expect(listing.isError).toBe(true);
+    expect(api.calls).toEqual([]);
+    await client.close();
+  });
+
   it('rejects arguments outside the tool schema before calling the API', async () => {
     const client = await connect(await issuer.token());
     api.calls.length = 0;
@@ -556,6 +792,7 @@ describe('MCP server over HTTP', () => {
       [400, 'VALIDATION_FAILED', [], 'arguments were rejected (VALIDATION_FAILED)'],
       [400, 'VALIDATION_FAILED', ['/profile/identity/name'], 'rejected at /profile/identity/name'],
       [409, 'CONFLICT', [], 'read it again and retry'],
+      [404, 'NOT_FOUND', [], 'profile or booking'],
       [429, 'RATE_LIMITED', [], 'too many requests'],
       [503, 'CONFIG_INVALID', [], 'not set up on the server'],
       [500, 'INTERNAL', [], 'could not answer'],
