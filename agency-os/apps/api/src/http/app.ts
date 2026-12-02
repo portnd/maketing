@@ -33,6 +33,7 @@ import type {
   BrandBrainPort,
   IdentityDirectory,
   OnboardingPort,
+  PipelinePort,
   ReadinessProbe,
   TenantReader,
 } from '../ports.js';
@@ -52,6 +53,7 @@ import { healthRoutes } from '../routes/health.js';
 import { meRoutes } from '../routes/me.js';
 import { onboardingRoutes } from '../routes/onboarding.js';
 import { openApiRoutes } from '../routes/openapi.js';
+import { pipelineRoutes } from '../routes/pipeline.js';
 import { tenantRoutes } from '../routes/tenants.js';
 import type { Principal } from './access.js';
 import { mapError } from './problem.js';
@@ -70,6 +72,7 @@ export interface ApiDependencies {
   readonly analytics: AnalyticsPort;
   readonly onboarding: OnboardingPort;
   readonly booking: BookingPort;
+  readonly pipeline: PipelinePort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
     readonly max: number;
@@ -276,6 +279,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
     booking: deps.booking,
     limits: deps.rateLimit.booking ?? DEFAULT_BOOKING_LIMITS,
   });
+  await app.register(pipelineRoutes, { pipeline: deps.pipeline });
 
   return app;
 }

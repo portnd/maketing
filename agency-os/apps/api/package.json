@@ -36,6 +36,7 @@
     "@agency-os/kernel": "workspace:*",
     "@agency-os/observability": "workspace:*",
     "@agency-os/onboarding": "workspace:*",
+    "@agency-os/pipeline": "workspace:*",
     "@agency-os/vault": "workspace:*",
     "@fastify/helmet": "13.2.0",
     "@fastify/rate-limit": "11.3.0",

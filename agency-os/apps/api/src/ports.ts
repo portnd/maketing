@@ -13,6 +13,18 @@ import type {
   RequirementSource,
   RequirementStatus,
 } from '@agency-os/onboarding';
+import type {
+  AccountStatus,
+  DataSource,
+  DealStage,
+  LostReason,
+  OpenStage,
+  OutreachChannel,
+  OutreachStatus,
+  ProposalOutcome,
+  ProposalStatus,
+  SizeBand,
+} from '@agency-os/pipeline/contract';
 import type { Role } from './auth/permissions.js';
 
 export interface UserRecord {
@@ -768,4 +780,291 @@ export interface BookingPort {
     brandId: string,
     phone: string,
   ): Promise<Result<readonly CustomerDto[], AppError>>;
+}
+
+/** A brand's ICP and pipeline settings (ADR 0036); defaults until someone saves them. */
+export interface PipelineSettingsDto {
+  readonly configured: boolean;
+  readonly icp: {
+    readonly industries: string[];
+    readonly sizeBands: SizeBand[];
+    readonly regions: string[];
+    readonly roles: string[];
+    readonly notes?: string;
+  };
+  readonly stageProbabilities: Readonly<Record<OpenStage, number>>;
+}
+
+export interface PipelineSettingsInputDto {
+  readonly industries: readonly string[];
+  readonly sizeBands: readonly SizeBand[];
+  readonly regions: readonly string[];
+  readonly roles: readonly string[];
+  readonly notes?: string | undefined;
+  readonly stageProbabilities?: Readonly<Record<OpenStage, number>> | undefined;
+}
+
+export interface AccountDto {
+  readonly id: string;
+  readonly name: string;
+  readonly website?: string;
+  readonly industry?: string;
+  readonly sizeBand?: SizeBand;
+  readonly region?: string;
+  readonly fitScore?: number;
+  readonly fitReason?: string;
+  readonly status: AccountStatus;
+  readonly source: DataSource;
+  readonly sourceNote?: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface NewAccountDto {
+  readonly name: string;
+  readonly website?: string | undefined;
+  readonly industry?: string | undefined;
+  readonly sizeBand?: SizeBand | undefined;
+  readonly region?: string | undefined;
+  readonly fitScore?: number | undefined;
+  readonly fitReason?: string | undefined;
+  readonly source: DataSource;
+  readonly sourceNote?: string | undefined;
+}
+
+export interface AccountChangesDto {
+  readonly name?: string | undefined;
+  readonly website?: string | null | undefined;
+  readonly industry?: string | null | undefined;
+  readonly sizeBand?: SizeBand | null | undefined;
+  readonly region?: string | null | undefined;
+  readonly fit?: { readonly score: number | null; readonly reason: string | null } | undefined;
+  readonly status?: AccountStatus | undefined;
+}
+
+/** A contact. Personal data: the HTTP layer never logs bodies, and audit holds ids only. */
+export interface ContactDto {
+  readonly id: string;
+  readonly accountId: string;
+  readonly fullName: string;
+  readonly role?: string;
+  readonly email?: string;
+  readonly phone?: string;
+  readonly source: DataSource;
+  readonly sourceNote?: string;
+  readonly optedOut: boolean;
+  readonly optedOutAt?: string;
+  readonly createdAt: string;
+}
+
+export interface NewContactDto {
+  readonly fullName: string;
+  readonly role?: string | undefined;
+  readonly email?: string | undefined;
+  readonly phone?: string | undefined;
+  readonly source: DataSource;
+  readonly sourceNote?: string | undefined;
+}
+
+export interface DealDto {
+  readonly id: string;
+  readonly accountId: string;
+  readonly title: string;
+  readonly offerText?: string;
+  readonly offerName?: string;
+  readonly valueMinor: number;
+  readonly currency: string;
+  readonly stage: DealStage;
+  readonly expectedCloseDate?: string;
+  readonly lostReason?: LostReason;
+  readonly lostNote?: string;
+  readonly stageChangedAt: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface NewDealDto {
+  readonly accountId: string;
+  readonly title: string;
+  readonly offerText?: string | undefined;
+  readonly offerName?: string | undefined;
+  readonly valueMinor: number;
+  readonly currency?: string | undefined;
+  readonly expectedCloseDate?: string | undefined;
+}
+
+export interface DealChangesDto {
+  readonly title?: string | undefined;
+  readonly offerText?: string | null | undefined;
+  readonly offerName?: string | null | undefined;
+  readonly valueMinor?: number | undefined;
+  readonly expectedCloseDate?: string | null | undefined;
+}
+
+export interface StageMoveDto {
+  readonly stage: DealStage;
+  readonly lostReason?: LostReason | undefined;
+  readonly lostNote?: string | undefined;
+}
+
+export interface ForecastBucketDto {
+  readonly weightedMinor: number;
+  readonly openMinor: number;
+  readonly dealCount: number;
+}
+
+export interface ForecastDto {
+  readonly asOf: string;
+  readonly currencies: {
+    readonly currency: string;
+    readonly months: (ForecastBucketDto & { readonly month: string })[];
+    readonly unscheduled: ForecastBucketDto;
+    readonly weightedTotalMinor: number;
+    readonly openTotalMinor: number;
+    readonly wonToDateMinor: number;
+    readonly wonCount: number;
+  }[];
+}
+
+/** Who decided and who sent: people, by user id. */
+export interface ReviewDto {
+  readonly approvalId?: string;
+  readonly decidedBy?: string;
+  readonly decidedAt?: string;
+  readonly decisionNote?: string;
+  readonly sentBy?: string;
+  readonly sentAt?: string;
+  readonly createdBy: { readonly type: 'user' | 'agent' | 'system'; readonly id: string };
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface OutreachDto extends ReviewDto {
+  readonly id: string;
+  readonly accountId: string;
+  readonly contactId: string;
+  readonly dealId?: string;
+  readonly channel: OutreachChannel;
+  readonly subject?: string;
+  readonly body: string;
+  readonly status: OutreachStatus;
+}
+
+export interface NewOutreachDto {
+  readonly contactId: string;
+  readonly dealId?: string | undefined;
+  readonly channel: OutreachChannel;
+  readonly subject?: string | undefined;
+  readonly body: string;
+}
+
+export interface ProposalLineDto {
+  readonly description: string;
+  readonly quantity: number;
+  readonly unitPriceMinor: number;
+  readonly lineTotalMinor: number;
+}
+
+export interface ProposalDto extends ReviewDto {
+  readonly id: string;
+  readonly dealId: string;
+  readonly title: string;
+  readonly currency: string;
+  readonly lines: ProposalLineDto[];
+  readonly subtotalMinor: number;
+  readonly discountMinor: number;
+  readonly vatRateBp: number;
+  readonly vatMinor: number;
+  readonly totalMinor: number;
+  readonly validUntil: string;
+  readonly bodyMarkdown: string;
+  readonly status: ProposalStatus;
+  readonly outcomeAt?: string;
+}
+
+export interface NewProposalDto {
+  readonly dealId: string;
+  readonly title: string;
+  readonly lines: readonly {
+    readonly description: string;
+    readonly quantity: number;
+    readonly unitPriceMinor: number;
+  }[];
+  readonly discountMinor?: number | undefined;
+  readonly vatRateBp?: number | undefined;
+  readonly validUntil: string;
+  readonly bodyMarkdown: string;
+}
+
+export interface DecisionDto {
+  readonly decision: 'approve' | 'reject';
+  readonly note?: string | undefined;
+}
+
+type Scoped<A extends unknown[], T> = (
+  scope: TenantAccessScope,
+  brandId: string,
+  ...args: A
+) => Promise<Result<T, AppError>>;
+
+/** The B2B pipeline as the HTTP layer sees it (ADR 0036): ids validated as UUIDs, ISO dates out. */
+export interface PipelinePort {
+  readonly getSettings: Scoped<[], PipelineSettingsDto>;
+  readonly saveSettings: Scoped<[settings: PipelineSettingsInputDto], PipelineSettingsDto>;
+  readonly listAccounts: Scoped<
+    [filter: { readonly status?: AccountStatus | undefined }, page: PageRequest],
+    IdPage<AccountDto>
+  >;
+  readonly createAccount: Scoped<[account: NewAccountDto], AccountDto>;
+  readonly getAccount: Scoped<[accountId: string], AccountDto>;
+  readonly updateAccount: Scoped<[accountId: string, changes: AccountChangesDto], AccountDto>;
+  readonly listContacts: Scoped<[accountId: string], readonly ContactDto[]>;
+  readonly addContact: Scoped<[accountId: string, contact: NewContactDto], ContactDto>;
+  readonly optOutContact: Scoped<[contactId: string], ContactDto>;
+  readonly listDeals: Scoped<
+    [
+      filter: { readonly stage?: DealStage | undefined; readonly accountId?: string | undefined },
+      page: PageRequest,
+    ],
+    IdPage<DealDto>
+  >;
+  readonly createDeal: Scoped<[deal: NewDealDto], DealDto>;
+  readonly getDeal: Scoped<[dealId: string], DealDto>;
+  readonly updateDeal: Scoped<[dealId: string, changes: DealChangesDto], DealDto>;
+  readonly moveDealStage: Scoped<[dealId: string, move: StageMoveDto], DealDto>;
+  readonly forecast: Scoped<[], ForecastDto>;
+  readonly listOutreach: Scoped<
+    [
+      filter: {
+        readonly status?: OutreachStatus | undefined;
+        readonly accountId?: string | undefined;
+      },
+      page: PageRequest,
+    ],
+    IdPage<OutreachDto>
+  >;
+  readonly draftOutreach: Scoped<[draft: NewOutreachDto], OutreachDto>;
+  readonly getOutreach: Scoped<[draftId: string], OutreachDto>;
+  readonly submitOutreach: Scoped<[draftId: string], OutreachDto>;
+  readonly decideOutreach: Scoped<[draftId: string, decision: DecisionDto], OutreachDto>;
+  readonly markOutreachSent: Scoped<[draftId: string], OutreachDto>;
+  readonly listProposals: Scoped<
+    [
+      filter: {
+        readonly status?: ProposalStatus | undefined;
+        readonly dealId?: string | undefined;
+      },
+      page: PageRequest,
+    ],
+    IdPage<ProposalDto>
+  >;
+  readonly draftProposal: Scoped<[proposal: NewProposalDto], ProposalDto>;
+  readonly getProposal: Scoped<[proposalId: string], ProposalDto>;
+  readonly submitProposal: Scoped<[proposalId: string], ProposalDto>;
+  readonly decideProposal: Scoped<[proposalId: string, decision: DecisionDto], ProposalDto>;
+  readonly markProposalSent: Scoped<[proposalId: string], ProposalDto>;
+  readonly recordProposalOutcome: Scoped<
+    [proposalId: string, outcome: ProposalOutcome],
+    ProposalDto
+  >;
 }

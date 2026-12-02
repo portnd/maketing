@@ -15,7 +15,7 @@ import {
   type SeededTenant,
 } from './support.js';
 
-const APPLICATION_SCHEMAS = ['booking', 'brand_brain', 'core', 'onboarding'];
+const APPLICATION_SCHEMAS = ['booking', 'brand_brain', 'core', 'onboarding', 'pipeline'];
 
 type AdminClient = Parameters<Parameters<typeof asAdmin>[0]>[0];
 
@@ -128,6 +128,13 @@ describe('structural guarantees (every table)', () => {
       'core.tenants',
       'core.users',
       'onboarding.requirement_statuses',
+      'pipeline.accounts',
+      'pipeline.brand_settings',
+      'pipeline.contacts',
+      'pipeline.deals',
+      'pipeline.outreach_drafts',
+      'pipeline.proposal_lines',
+      'pipeline.proposals',
     ]);
   });
 
@@ -269,6 +276,45 @@ describe('behavioural guarantees', () => {
           [tenant.tenantId, brandId],
         );
         await seedBooking(client, tenant.tenantId, brandId);
+        const accountId = uuidV7Generator.next();
+        const contactId = uuidV7Generator.next();
+        const dealId = uuidV7Generator.next();
+        const proposalId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO pipeline.brand_settings (tenant_id, brand_id, updated_by_type, updated_by_id)
+           VALUES ($1, $2, 'system', 'seed')`,
+          [tenant.tenantId, brandId],
+        );
+        await client.query(
+          `INSERT INTO pipeline.accounts (id, tenant_id, brand_id, name, source, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, 'Account', 'referral', 'system', 'seed')`,
+          [accountId, tenant.tenantId, brandId],
+        );
+        await client.query(
+          `INSERT INTO pipeline.contacts (id, tenant_id, brand_id, account_id, full_name, source, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, $4, 'Contact', 'referral', 'system', 'seed')`,
+          [contactId, tenant.tenantId, brandId, accountId],
+        );
+        await client.query(
+          `INSERT INTO pipeline.deals (id, tenant_id, brand_id, account_id, title, value_minor, currency, stage_changed_at, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, $4, 'Deal', 100, 'THB', now(), 'system', 'seed')`,
+          [dealId, tenant.tenantId, brandId, accountId],
+        );
+        await client.query(
+          `INSERT INTO pipeline.outreach_drafts (id, tenant_id, brand_id, account_id, contact_id, channel, body, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, $4, $5, 'linkedin', 'Hello', 'system', 'seed')`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId, accountId, contactId],
+        );
+        await client.query(
+          `INSERT INTO pipeline.proposals (id, tenant_id, brand_id, deal_id, title, currency, subtotal_minor, discount_minor, vat_rate_bp, vat_minor, total_minor, valid_until, body_markdown, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, $4, 'Proposal', 'THB', 100, 0, 700, 7, 107, '2030-01-01', 'Body', 'system', 'seed')`,
+          [proposalId, tenant.tenantId, brandId, dealId],
+        );
+        await client.query(
+          `INSERT INTO pipeline.proposal_lines (tenant_id, proposal_id, position, description, quantity, unit_price_minor, line_total_minor)
+           VALUES ($1, $2, 0, 'Line', 1, 100, 100)`,
+          [tenant.tenantId, proposalId],
+        );
       }
     });
   });
@@ -298,6 +344,13 @@ describe('behavioural guarantees', () => {
     'core.outbox_events',
     'core.tenant_budgets',
     'onboarding.requirement_statuses',
+    'pipeline.accounts',
+    'pipeline.brand_settings',
+    'pipeline.contacts',
+    'pipeline.deals',
+    'pipeline.outreach_drafts',
+    'pipeline.proposal_lines',
+    'pipeline.proposals',
   ] as const;
 
   it.each(TENANT_TABLES)('%s: a tenant sees only its own rows', async (table) => {
@@ -439,6 +492,14 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM booking.services'],
     ['DELETE FROM booking.reminders'],
     ['UPDATE booking.reminders SET kind = kind'],
+    // Pipeline records are history; erasing personal data is the paused PDPA work (migration 0021).
+    ['DELETE FROM pipeline.accounts'],
+    ['DELETE FROM pipeline.contacts'],
+    ['DELETE FROM pipeline.deals'],
+    ['DELETE FROM pipeline.outreach_drafts'],
+    ['DELETE FROM pipeline.proposals'],
+    ['DELETE FROM pipeline.proposal_lines'],
+    ["UPDATE pipeline.proposal_lines SET description = 'x'"],
   ])('denies the application role privileges it was never granted: %s', async (statement) => {
     const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
       await sql.raw(statement).execute(trx);

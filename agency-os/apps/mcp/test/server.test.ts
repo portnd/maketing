@@ -97,19 +97,28 @@ describe('MCP server over HTTP', () => {
     expect(response.headers['www-authenticate']).toContain('error="invalid_token"');
   });
 
-  it('lists the tools to a signed-in client; only the three that add data write, none destroys', async () => {
+  it('lists the tools to a signed-in client; only the ones that add or move records write, none destroys', async () => {
     const client = await connect(await issuer.token());
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'add_brand_document',
+      'add_contact',
+      'create_account',
       'create_booking_request',
+      'create_deal',
+      'draft_outreach',
+      'draft_proposal',
       'find_available_slots',
+      'get_account',
       'get_brand_profile',
       'get_data_readiness',
+      'get_forecast',
+      'get_icp',
       'get_marketing_daily',
       'get_meta_ads_daily',
       'get_seo_page_two',
       'get_weekly_summary',
+      'list_accounts',
       'list_anomalies',
       'list_booking_services',
       'list_bookings',
@@ -117,17 +126,27 @@ describe('MCP server over HTTP', () => {
       'list_brand_profiles',
       'list_brands',
       'list_data_connections',
+      'list_deals',
       'list_workspaces',
+      'move_deal_stage',
       'read_brand_document',
       'save_brand_profile_draft',
       'search_brand_documents',
       'set_requirement_status',
+      'submit_for_approval',
     ]);
     const writers = [
       'add_brand_document',
+      'add_contact',
+      'create_account',
       'create_booking_request',
+      'create_deal',
+      'draft_outreach',
+      'draft_proposal',
+      'move_deal_stage',
       'save_brand_profile_draft',
       'set_requirement_status',
+      'submit_for_approval',
     ];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({
@@ -608,7 +627,10 @@ describe('MCP server over HTTP', () => {
     const { prompts } = await client.listPrompts();
     expect(prompts.map((prompt) => prompt.name).sort()).toEqual([
       'draft_brand_profile',
+      'draft_outreach_message',
+      'draft_proposal',
       'onboard_brand',
+      'research_account',
       'weekly_report',
     ]);
     const prompt = await client.getPrompt({
@@ -913,7 +935,7 @@ describe('MCP server over HTTP', () => {
       [400, 'VALIDATION_FAILED', [], 'arguments were rejected (VALIDATION_FAILED)'],
       [400, 'VALIDATION_FAILED', ['/profile/identity/name'], 'rejected at /profile/identity/name'],
       [409, 'CONFLICT', [], 'read it again and retry'],
-      [404, 'NOT_FOUND', [], 'profile or booking'],
+      [404, 'NOT_FOUND', [], 'booking or pipeline record'],
       [429, 'RATE_LIMITED', [], 'too many requests'],
       [503, 'CONFIG_INVALID', [], 'not set up on the server'],
       [500, 'INTERNAL', [], 'could not answer'],

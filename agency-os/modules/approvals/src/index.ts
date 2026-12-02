@@ -31,4 +31,7 @@ export {
   type OpenApprovalInput,
   type RequesterType,
 } from './domain/approval-request.js';
-export { createKyselyApprovalsUnitOfWork } from './infrastructure/kysely-approvals.js';
+export {
+  createKyselyApprovalsUnitOfWork,
+  createScopedApprovalsUnitOfWork,
+} from './infrastructure/kysely-approvals.js';

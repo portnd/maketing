@@ -12,6 +12,7 @@ import type { ApprovalsUnitOfWork } from '../src/application/ports.js';
 import type { ApprovalId, OpenApprovalInput } from '../src/domain/approval-request.js';
 import {
   createKyselyApprovalsUnitOfWork,
+  createScopedApprovalsUnitOfWork,
   toApprovalRequest,
 } from '../src/infrastructure/kysely-approvals.js';
 
@@ -414,6 +415,131 @@ describe('approvals (PostgreSQL)', () => {
         approvalId: uuidV7Generator.next<'ApprovalId'>(),
       });
       expect(result.ok ? undefined : result.error.code).toBe('NOT_FOUND');
+    });
+  });
+
+  describe('module-decided kinds', () => {
+    const owned = () =>
+      createApprovalsService({
+        uow,
+        ids: uuidV7Generator,
+        clock,
+        moduleDecidedKinds: ['pipeline.outreach'],
+      });
+
+    it('refuses a plain decision on a kind its module decides, and changes nothing', async () => {
+      const tenant = await newTenant();
+      const id = await opened(tenant, { kind: 'pipeline.outreach' });
+      const result = await owned().decide({
+        tenantId: tenant.tenantId,
+        approvalId: id,
+        decision: 'approve',
+        decidedBy: tenant.approver,
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'decided_in_module' } },
+      });
+      expect((await statusOf(id))?.status).toBe('pending');
+    });
+
+    it('lets the owning module decide by naming the kind, and nothing else', async () => {
+      const tenant = await newTenant();
+      const id = await opened(tenant, { kind: 'pipeline.outreach' });
+      const wrongKind = await owned().decide({
+        tenantId: tenant.tenantId,
+        approvalId: id,
+        decision: 'approve',
+        decidedBy: tenant.approver,
+        kind: 'pipeline.proposal',
+      });
+      expect(wrongKind).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+      const decided = await owned().decide({
+        tenantId: tenant.tenantId,
+        approvalId: id,
+        decision: 'reject',
+        decidedBy: tenant.approver,
+        kind: 'pipeline.outreach',
+      });
+      expect(decided).toMatchObject({ ok: true, value: { status: 'rejected' } });
+    });
+
+    it('still decides other kinds plainly', async () => {
+      const tenant = await newTenant();
+      const id = await opened(tenant);
+      const result = await owned().decide({
+        tenantId: tenant.tenantId,
+        approvalId: id,
+        decision: 'approve',
+        decidedBy: tenant.approver,
+      });
+      expect(result).toMatchObject({ ok: true, value: { status: 'approved' } });
+    });
+  });
+
+  describe('inside another module’s transaction', () => {
+    it('commits with the enclosing transaction', async () => {
+      const tenant = await newTenant();
+      const scope = { tenantId: tenant.tenantId, userId: tenant.approver };
+      const id = await withAccessScope(db, scope, async (trx) => {
+        const inner = createApprovalsService({
+          uow: createScopedApprovalsUnitOfWork(trx, scope, uuidV7Generator),
+          ids: uuidV7Generator,
+          clock,
+        });
+        const request = await inner.request(openInput(tenant.tenantId));
+        if (!request.ok) throw request.error;
+        await inner.decide({
+          tenantId: tenant.tenantId,
+          approvalId: request.value.id,
+          decision: 'approve',
+          decidedBy: tenant.approver,
+        });
+        return request.value.id;
+      });
+      expect(await statusOf(id)).toMatchObject({ status: 'approved' });
+      expect(await auditActions(tenant.tenantId)).toEqual([
+        'approval.requested',
+        'approval.approved',
+      ]);
+    });
+
+    it('rolls back with the enclosing transaction', async () => {
+      const tenant = await newTenant();
+      const scope = { tenantId: tenant.tenantId };
+      await expect(
+        withAccessScope(db, scope, async (trx) => {
+          const inner = createApprovalsService({
+            uow: createScopedApprovalsUnitOfWork(trx, scope, uuidV7Generator),
+            ids: uuidV7Generator,
+            clock,
+          });
+          await inner.request(openInput(tenant.tenantId));
+          throw new Error('the owning module failed');
+        }),
+      ).rejects.toThrow('the owning module failed');
+      expect(await auditActions(tenant.tenantId)).toEqual([]);
+      expect(await outboxEvents(tenant.tenantId)).toEqual([]);
+    });
+
+    it('refuses a scope other than the transaction’s', async () => {
+      const [tenant, other] = await Promise.all([newTenant(), newTenant()]);
+      await withAccessScope(db, { tenantId: tenant.tenantId }, (trx) => {
+        const scoped = createScopedApprovalsUnitOfWork(
+          trx,
+          { tenantId: tenant.tenantId },
+          uuidV7Generator,
+        );
+        expect(() => scoped.run({ tenantId: other.tenantId }, () => Promise.resolve(1))).toThrow(
+          'differs from the enclosing transaction',
+        );
+        expect(() =>
+          scoped.run({ tenantId: tenant.tenantId, userId: tenant.approver }, () =>
+            Promise.resolve(1),
+          ),
+        ).toThrow('differs from the enclosing transaction');
+        return Promise.resolve();
+      });
     });
   });
 });

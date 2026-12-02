@@ -529,6 +529,150 @@ export interface OnboardingRequirementStatuses {
   updated_by_type: string;
 }
 
+export interface PipelineAccounts {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  fit_reason: string | null;
+  fit_score: Int8 | null;
+  id: string;
+  industry: string | null;
+  name: string;
+  region: string | null;
+  size_band: string | null;
+  source: string;
+  source_note: string | null;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  website: string | null;
+}
+
+export interface PipelineBrandSettings {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  industries: Generated<string[]>;
+  notes: string | null;
+  probability_contacted: Generated<Int8>;
+  probability_lead: Generated<Int8>;
+  probability_negotiating: Generated<Int8>;
+  probability_proposal_sent: Generated<Int8>;
+  regions: Generated<string[]>;
+  roles: Generated<string[]>;
+  size_bands: Generated<string[]>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  updated_by_id: string;
+  updated_by_type: string;
+}
+
+export interface PipelineContacts {
+  account_id: string;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  email: string | null;
+  full_name: string;
+  id: string;
+  /**
+   * One-way: an opted-out contact never gets another outreach draft (trigger-enforced).
+   */
+  opted_out: Generated<boolean>;
+  opted_out_at: Timestamp | null;
+  phone: string | null;
+  role: string | null;
+  source: string;
+  source_note: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface PipelineDeals {
+  account_id: string;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  currency: string;
+  expected_close_date: Timestamp | null;
+  id: string;
+  lost_note: string | null;
+  lost_reason: string | null;
+  offer_name: string | null;
+  offer_text: string | null;
+  stage: Generated<string>;
+  stage_changed_at: Timestamp;
+  tenant_id: string;
+  title: string;
+  updated_at: Generated<Timestamp>;
+  value_minor: Int8;
+}
+
+export interface PipelineOutreachDrafts {
+  account_id: string;
+  approval_id: string | null;
+  body: string;
+  brand_id: string;
+  channel: string;
+  contact_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  deal_id: string | null;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision_note: string | null;
+  id: string;
+  sent_at: Timestamp | null;
+  sent_by: string | null;
+  status: Generated<string>;
+  subject: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface PipelineProposalLines {
+  created_at: Generated<Timestamp>;
+  description: string;
+  line_total_minor: Int8;
+  position: Int8;
+  proposal_id: string;
+  quantity: Int8;
+  tenant_id: string;
+  unit_price_minor: Int8;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface PipelineProposals {
+  approval_id: string | null;
+  body_markdown: string;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  currency: string;
+  deal_id: string;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision_note: string | null;
+  discount_minor: Int8;
+  id: string;
+  outcome_at: Timestamp | null;
+  sent_at: Timestamp | null;
+  sent_by: string | null;
+  status: Generated<string>;
+  subtotal_minor: Int8;
+  tenant_id: string;
+  title: string;
+  total_minor: Int8;
+  updated_at: Generated<Timestamp>;
+  valid_until: Timestamp;
+  vat_minor: Int8;
+  vat_rate_bp: Int8;
+}
+
 export interface VaultCredentials {
   auth_tag: Buffer;
   ciphertext: Buffer;
@@ -585,5 +729,12 @@ export interface DB {
   'core.tenants': CoreTenants;
   'core.users': CoreUsers;
   'onboarding.requirement_statuses': OnboardingRequirementStatuses;
+  'pipeline.accounts': PipelineAccounts;
+  'pipeline.brand_settings': PipelineBrandSettings;
+  'pipeline.contacts': PipelineContacts;
+  'pipeline.deals': PipelineDeals;
+  'pipeline.outreach_drafts': PipelineOutreachDrafts;
+  'pipeline.proposal_lines': PipelineProposalLines;
+  'pipeline.proposals': PipelineProposals;
   'vault.credentials': VaultCredentials;
 }

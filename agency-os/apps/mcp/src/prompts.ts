@@ -1,6 +1,7 @@
 import { PROFILE_EXTRACT_INSTRUCTIONS } from '@agency-os/brand-brain/contract';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { registerPipelinePrompts } from './pipeline-prompts.js';
 
 /**
  * Prompts the AI client offers its user (ADR 0030 §4, ADR 0031, ADR 0034 §6). The drafting rules
@@ -158,4 +159,5 @@ export function registerPrompts(server: McpServer): void {
       ],
     }),
   );
+  registerPipelinePrompts(server);
 }

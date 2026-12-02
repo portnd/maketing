@@ -25,6 +25,12 @@ export interface ApprovalsServiceDependencies {
   readonly uow: ApprovalsUnitOfWork;
   readonly ids: IdGenerator;
   readonly clock: Clock;
+  /**
+   * Kinds whose requests are decided only through the module that owns them (e.g. the
+   * pipeline's outreach and proposals), because that module checks its own permission and
+   * updates its own record in the same transaction. A plain decision on one is refused.
+   */
+  readonly moduleDecidedKinds?: readonly string[];
 }
 
 export interface DecideApprovalCommand {
@@ -33,6 +39,11 @@ export interface DecideApprovalCommand {
   readonly decision: Decision;
   readonly decidedBy: UserId;
   readonly note?: string;
+  /**
+   * The kind the caller expects. A module deciding its own requests passes it: a request of
+   * another kind is then NOT_FOUND, and only with it can a module-decided kind be decided.
+   */
+  readonly kind?: string;
 }
 
 export interface ListPendingQuery {
@@ -73,6 +84,7 @@ function auditMetadata(request: ApprovalRequest) {
 const target = (request: ApprovalRequest) => ({ type: 'approval_request', id: request.id });
 
 export function createApprovalsService(deps: ApprovalsServiceDependencies): ApprovalsService {
+  const moduleDecided = new Set(deps.moduleDecidedKinds ?? []);
   async function markExpired(
     tx: ApprovalTransaction,
     expired: ApprovalRequest,
@@ -136,8 +148,15 @@ export function createApprovalsService(deps: ApprovalsServiceDependencies): Appr
     decide: (command) =>
       deps.uow.run({ tenantId: command.tenantId, userId: command.decidedBy }, async (tx) => {
         const current = await tx.approvals.findForUpdate(command.approvalId);
-        if (!current) {
+        if (!current || (command.kind !== undefined && command.kind !== current.kind)) {
           return err(new AppError('NOT_FOUND', 'Approval request not found'));
+        }
+        if (command.kind === undefined && moduleDecided.has(current.kind)) {
+          return err(
+            new AppError('CONFLICT', 'This approval is decided in the module that owns it', {
+              details: { reason: 'decided_in_module', kind: current.kind },
+            }),
+          );
         }
         const now = deps.clock.now();
 

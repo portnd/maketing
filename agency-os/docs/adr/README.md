@@ -52,6 +52,7 @@ Source decisions: `ACTION_PLAN.md` §2.2 (A1–A22). Rules: `ENGINEERING_STANDAR
 | [0032](0032-booking-engine.md)                                                   | Booking Engine v1: no double booking in the database, encrypted customers, reminders as events               | Accepted                                        | 2026-12-02 |
 | [0033](0033-web-engine-design-directions-site-workspaces-and-hosting-targets.md) | Web Engine: design directions as data, one site workspace per brand, pluggable hosting targets               | Proposed                                        | 2026-12-02 |
 | [0034](0034-reporting-engine.md)                                                 | Reporting Engine v1: deterministic weekly summary and anomaly detection, written up in agent chat            | Accepted                                        | 2026-12-02 |
+| [0036](0036-b2b-pipeline.md)                                                     | B2B Pipeline v1: records and rules in Agency OS, drafting in chat, approval and sending by a person          | Accepted                                        | 2026-12-02 |
 
 ## Open verification items (from the ADRs above)
 

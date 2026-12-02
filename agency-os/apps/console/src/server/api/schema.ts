@@ -2889,6 +2889,2131 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/accounts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A brand's accounts, oldest first */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+          limit?: number;
+          status?: 'prospect' | 'researching' | 'engaged' | 'customer' | 'disqualified';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: date-time */
+                createdAt: string;
+                fitReason?: string;
+                fitScore?: number;
+                /** Format: uuid */
+                id: string;
+                industry?: string;
+                name: string;
+                region?: string;
+                /** @enum {string} */
+                sizeBand?:
+                  '1_10' | '11_50' | '51_200' | '201_500' | '501_1000' | '1001_5000' | '5001_plus';
+                /** @enum {string} */
+                source:
+                  'referral' | 'inbound' | 'event' | 'public_website' | 'linkedin_manual' | 'other';
+                sourceNote?: string;
+                /** @enum {string} */
+                status: 'prospect' | 'researching' | 'engaged' | 'customer' | 'disqualified';
+                /** Format: date-time */
+                updatedAt: string;
+                website?: string;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Add an account (organisation), with where the record came from
+     * @description source is required: referral, inbound, event, public_website (the organisation's own pages), linkedin_manual (looked up by a person, never scraped) or other (with a sourceNote). A fit score needs a reason. One account per name per brand (409).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            fitReason?: string;
+            fitScore?: number;
+            industry?: string;
+            name: string;
+            region?: string;
+            /** @enum {string} */
+            sizeBand?:
+              '1_10' | '11_50' | '51_200' | '201_500' | '501_1000' | '1001_5000' | '5001_plus';
+            /** @enum {string} */
+            source:
+              'referral' | 'inbound' | 'event' | 'public_website' | 'linkedin_manual' | 'other';
+            sourceNote?: string;
+            /** Format: uri */
+            website?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              createdAt: string;
+              fitReason?: string;
+              fitScore?: number;
+              /** Format: uuid */
+              id: string;
+              industry?: string;
+              name: string;
+              region?: string;
+              /** @enum {string} */
+              sizeBand?:
+                '1_10' | '11_50' | '51_200' | '201_500' | '501_1000' | '1001_5000' | '5001_plus';
+              /** @enum {string} */
+              source:
+                'referral' | 'inbound' | 'event' | 'public_website' | 'linkedin_manual' | 'other';
+              sourceNote?: string;
+              /** @enum {string} */
+              status: 'prospect' | 'researching' | 'engaged' | 'customer' | 'disqualified';
+              /** Format: date-time */
+              updatedAt: string;
+              website?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/accounts/{accountId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One account */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          accountId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              createdAt: string;
+              fitReason?: string;
+              fitScore?: number;
+              /** Format: uuid */
+              id: string;
+              industry?: string;
+              name: string;
+              region?: string;
+              /** @enum {string} */
+              sizeBand?:
+                '1_10' | '11_50' | '51_200' | '201_500' | '501_1000' | '1001_5000' | '5001_plus';
+              /** @enum {string} */
+              source:
+                'referral' | 'inbound' | 'event' | 'public_website' | 'linkedin_manual' | 'other';
+              sourceNote?: string;
+              /** @enum {string} */
+              status: 'prospect' | 'researching' | 'engaged' | 'customer' | 'disqualified';
+              /** Format: date-time */
+              updatedAt: string;
+              website?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Change an account's details, fit or status
+     * @description A field left out stays; null clears an optional one. fit sets score and reason together. Audited with the changed field names only.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          accountId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            fit?: {
+              reason: string | null;
+              score: number | null;
+            };
+            industry?: string | null;
+            name?: string;
+            region?: string | null;
+            sizeBand?:
+              | ('1_10' | '11_50' | '51_200' | '201_500' | '501_1000' | '1001_5000' | '5001_plus')
+              | null;
+            /** @enum {string} */
+            status?: 'prospect' | 'researching' | 'engaged' | 'customer' | 'disqualified';
+            website?: string | null;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              createdAt: string;
+              fitReason?: string;
+              fitScore?: number;
+              /** Format: uuid */
+              id: string;
+              industry?: string;
+              name: string;
+              region?: string;
+              /** @enum {string} */
+              sizeBand?:
+                '1_10' | '11_50' | '51_200' | '201_500' | '501_1000' | '1001_5000' | '5001_plus';
+              /** @enum {string} */
+              source:
+                'referral' | 'inbound' | 'event' | 'public_website' | 'linkedin_manual' | 'other';
+              sourceNote?: string;
+              /** @enum {string} */
+              status: 'prospect' | 'researching' | 'engaged' | 'customer' | 'disqualified';
+              /** Format: date-time */
+              updatedAt: string;
+              website?: string;
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/accounts/{accountId}/contacts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The contacts at an account (personal data) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          accountId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: uuid */
+                accountId: string;
+                /** Format: date-time */
+                createdAt: string;
+                email?: string;
+                fullName: string;
+                /** Format: uuid */
+                id: string;
+                optedOut: boolean;
+                /** Format: date-time */
+                optedOutAt?: string;
+                phone?: string;
+                role?: string;
+                /** @enum {string} */
+                source:
+                  'referral' | 'inbound' | 'event' | 'public_website' | 'linkedin_manual' | 'other';
+                sourceNote?: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Add a contact at an account, with where the record came from
+     * @description Business email and phone only. The audit log records the contact id and source, never the name, email or phone. The same email twice at one account is refused (409).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          accountId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            email?: string;
+            fullName: string;
+            phone?: string;
+            role?: string;
+            /** @enum {string} */
+            source:
+              'referral' | 'inbound' | 'event' | 'public_website' | 'linkedin_manual' | 'other';
+            sourceNote?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              accountId: string;
+              /** Format: date-time */
+              createdAt: string;
+              email?: string;
+              fullName: string;
+              /** Format: uuid */
+              id: string;
+              optedOut: boolean;
+              /** Format: date-time */
+              optedOutAt?: string;
+              phone?: string;
+              role?: string;
+              /** @enum {string} */
+              source:
+                'referral' | 'inbound' | 'event' | 'public_website' | 'linkedin_manual' | 'other';
+              sourceNote?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/contacts/{contactId}/opt-out': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record that a contact asked not to be contacted (one-way)
+     * @description From then on no outreach can be drafted, submitted, approved or marked sent for them. Repeating it keeps the first time. Opting back in needs recorded consent (not in v1).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          contactId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              accountId: string;
+              /** Format: date-time */
+              createdAt: string;
+              email?: string;
+              fullName: string;
+              /** Format: uuid */
+              id: string;
+              optedOut: boolean;
+              /** Format: date-time */
+              optedOutAt?: string;
+              phone?: string;
+              role?: string;
+              /** @enum {string} */
+              source:
+                'referral' | 'inbound' | 'event' | 'public_website' | 'linkedin_manual' | 'other';
+              sourceNote?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/deals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A brand's deals, oldest first, optionally by stage or account */
+    get: {
+      parameters: {
+        query?: {
+          accountId?: string;
+          cursor?: string;
+          limit?: number;
+          stage?: 'lead' | 'contacted' | 'proposal_sent' | 'negotiating' | 'won' | 'lost';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: uuid */
+                accountId: string;
+                /** Format: date-time */
+                createdAt: string;
+                currency: string;
+                /** Format: date */
+                expectedCloseDate?: string;
+                /** Format: uuid */
+                id: string;
+                lostNote?: string;
+                /** @enum {string} */
+                lostReason?:
+                  | 'no_budget'
+                  | 'timing'
+                  | 'no_response'
+                  | 'chose_competitor'
+                  | 'not_a_fit'
+                  | 'other';
+                offerName?: string;
+                offerText?: string;
+                /** @enum {string} */
+                stage: 'lead' | 'contacted' | 'proposal_sent' | 'negotiating' | 'won' | 'lost';
+                /** Format: date-time */
+                stageChangedAt: string;
+                title: string;
+                /** Format: date-time */
+                updatedAt: string;
+                valueMinor: number;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Open a deal with an account; it starts as a lead
+     * @description valueMinor is in minor units (satang). offerName, when given, must be an offer of the brand's approved profile. Currency defaults to THB and never changes afterwards.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: uuid */
+            accountId: string;
+            currency?: string;
+            /** Format: date */
+            expectedCloseDate?: string;
+            offerName?: string;
+            offerText?: string;
+            title: string;
+            valueMinor: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              accountId: string;
+              /** Format: date-time */
+              createdAt: string;
+              currency: string;
+              /** Format: date */
+              expectedCloseDate?: string;
+              /** Format: uuid */
+              id: string;
+              lostNote?: string;
+              /** @enum {string} */
+              lostReason?:
+                'no_budget' | 'timing' | 'no_response' | 'chose_competitor' | 'not_a_fit' | 'other';
+              offerName?: string;
+              offerText?: string;
+              /** @enum {string} */
+              stage: 'lead' | 'contacted' | 'proposal_sent' | 'negotiating' | 'won' | 'lost';
+              /** Format: date-time */
+              stageChangedAt: string;
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+              valueMinor: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/deals/{dealId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One deal */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          dealId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              accountId: string;
+              /** Format: date-time */
+              createdAt: string;
+              currency: string;
+              /** Format: date */
+              expectedCloseDate?: string;
+              /** Format: uuid */
+              id: string;
+              lostNote?: string;
+              /** @enum {string} */
+              lostReason?:
+                'no_budget' | 'timing' | 'no_response' | 'chose_competitor' | 'not_a_fit' | 'other';
+              offerName?: string;
+              offerText?: string;
+              /** @enum {string} */
+              stage: 'lead' | 'contacted' | 'proposal_sent' | 'negotiating' | 'won' | 'lost';
+              /** Format: date-time */
+              stageChangedAt: string;
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+              valueMinor: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Change an open deal's title, offer, value or expected close date
+     * @description A won or lost deal no longer changes (409). null clears an optional field.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          dealId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            expectedCloseDate?: string | null;
+            offerName?: string | null;
+            offerText?: string | null;
+            title?: string;
+            valueMinor?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              accountId: string;
+              /** Format: date-time */
+              createdAt: string;
+              currency: string;
+              /** Format: date */
+              expectedCloseDate?: string;
+              /** Format: uuid */
+              id: string;
+              lostNote?: string;
+              /** @enum {string} */
+              lostReason?:
+                'no_budget' | 'timing' | 'no_response' | 'chose_competitor' | 'not_a_fit' | 'other';
+              offerName?: string;
+              offerText?: string;
+              /** @enum {string} */
+              stage: 'lead' | 'contacted' | 'proposal_sent' | 'negotiating' | 'won' | 'lost';
+              /** Format: date-time */
+              stageChangedAt: string;
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+              valueMinor: number;
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/deals/{dealId}/stage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Move a deal to another stage
+     * @description Allowed: lead → contacted; contacted → proposal_sent or back to lead; proposal_sent → negotiating or won; negotiating → won or back to proposal_sent; any open stage → lost (with lostReason). won and lost are final. Other moves are 409. Audited and published as `pipeline.deal_stage_changed` (ids and stages only).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          dealId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            lostNote?: string;
+            /** @enum {string} */
+            lostReason?:
+              'no_budget' | 'timing' | 'no_response' | 'chose_competitor' | 'not_a_fit' | 'other';
+            /** @enum {string} */
+            stage: 'lead' | 'contacted' | 'proposal_sent' | 'negotiating' | 'won' | 'lost';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              accountId: string;
+              /** Format: date-time */
+              createdAt: string;
+              currency: string;
+              /** Format: date */
+              expectedCloseDate?: string;
+              /** Format: uuid */
+              id: string;
+              lostNote?: string;
+              /** @enum {string} */
+              lostReason?:
+                'no_budget' | 'timing' | 'no_response' | 'chose_competitor' | 'not_a_fit' | 'other';
+              offerName?: string;
+              offerText?: string;
+              /** @enum {string} */
+              stage: 'lead' | 'contacted' | 'proposal_sent' | 'negotiating' | 'won' | 'lost';
+              /** Format: date-time */
+              stageChangedAt: string;
+              title: string;
+              /** Format: date-time */
+              updatedAt: string;
+              valueMinor: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/forecast': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Weighted pipeline per month and won this year, per currency
+     * @description An open deal counts at value × its stage probability in the month of its expected close date (past dates count in the current month); without a date it is unscheduled. Each bucket is Σ(value × probability) / 100 rounded down. Won to date: deals won since 1 January (Bangkok) at full value. Amounts in minor units.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date */
+              asOf: string;
+              currencies: {
+                currency: string;
+                months: {
+                  dealCount: number;
+                  month: string;
+                  openMinor: number;
+                  weightedMinor: number;
+                }[];
+                openTotalMinor: number;
+                unscheduled: {
+                  dealCount: number;
+                  openMinor: number;
+                  weightedMinor: number;
+                };
+                weightedTotalMinor: number;
+                wonCount: number;
+                wonToDateMinor: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/icp': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A brand's ICP and the win probability of each open deal stage
+     * @description `configured: false` with an empty ICP and the default probabilities until saved.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              configured: boolean;
+              icp: {
+                industries: string[];
+                notes?: string;
+                regions: string[];
+                roles: string[];
+                sizeBands: (
+                  '1_10' | '11_50' | '51_200' | '201_500' | '501_1000' | '1001_5000' | '5001_plus'
+                )[];
+              };
+              stageProbabilities: {
+                contacted: number;
+                lead: number;
+                negotiating: number;
+                proposal_sent: number;
+              };
+            };
+          };
+        };
+      };
+    };
+    /**
+     * Replace a brand's ICP and stage probabilities
+     * @description Labels are trimmed and deduplicated. Probabilities are whole percents that never fall from one stage to the next; left out, they are the defaults (10/20/50/70).
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            industries: string[];
+            notes?: string;
+            regions: string[];
+            roles: string[];
+            sizeBands: (
+              '1_10' | '11_50' | '51_200' | '201_500' | '501_1000' | '1001_5000' | '5001_plus'
+            )[];
+            stageProbabilities?: {
+              contacted: number;
+              lead: number;
+              negotiating: number;
+              proposal_sent: number;
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              configured: boolean;
+              icp: {
+                industries: string[];
+                notes?: string;
+                regions: string[];
+                roles: string[];
+                sizeBands: (
+                  '1_10' | '11_50' | '51_200' | '201_500' | '501_1000' | '1001_5000' | '5001_plus'
+                )[];
+              };
+              stageProbabilities: {
+                contacted: number;
+                lead: number;
+                negotiating: number;
+                proposal_sent: number;
+              };
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/outreach': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Outreach drafts, oldest first, optionally by status or account */
+    get: {
+      parameters: {
+        query?: {
+          accountId?: string;
+          cursor?: string;
+          limit?: number;
+          status?: 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'sent';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: uuid */
+                accountId: string;
+                /** Format: uuid */
+                approvalId?: string;
+                body: string;
+                /** @enum {string} */
+                channel: 'email' | 'linkedin' | 'phone_script';
+                /** Format: uuid */
+                contactId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** Format: uuid */
+                dealId?: string;
+                /** Format: date-time */
+                decidedAt?: string;
+                /** Format: uuid */
+                decidedBy?: string;
+                decisionNote?: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                sentAt?: string;
+                /** Format: uuid */
+                sentBy?: string;
+                /** @enum {string} */
+                status: 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'sent';
+                subject?: string;
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Save an outreach draft for one contact
+     * @description Refused (409) when the contact opted out. An email needs a subject; LinkedIn bodies stop at 1,900 characters, email and call scripts at 5,000. The deal, when given, must be with the same account. Nothing is sent: submit it for approval next.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            body: string;
+            /** @enum {string} */
+            channel: 'email' | 'linkedin' | 'phone_script';
+            /** Format: uuid */
+            contactId: string;
+            /** Format: uuid */
+            dealId?: string;
+            subject?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              accountId: string;
+              /** Format: uuid */
+              approvalId?: string;
+              body: string;
+              /** @enum {string} */
+              channel: 'email' | 'linkedin' | 'phone_script';
+              /** Format: uuid */
+              contactId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              dealId?: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              decisionNote?: string;
+              /** Format: uuid */
+              id: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** Format: uuid */
+              sentBy?: string;
+              /** @enum {string} */
+              status: 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'sent';
+              subject?: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/outreach/{draftId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One outreach draft */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          draftId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              accountId: string;
+              /** Format: uuid */
+              approvalId?: string;
+              body: string;
+              /** @enum {string} */
+              channel: 'email' | 'linkedin' | 'phone_script';
+              /** Format: uuid */
+              contactId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              dealId?: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              decisionNote?: string;
+              /** Format: uuid */
+              id: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** Format: uuid */
+              sentBy?: string;
+              /** @enum {string} */
+              status: 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'sent';
+              subject?: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/outreach/{draftId}/decision': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve or reject a submitted draft (exactly once)
+     * @description Approval is refused (409) once the contact opted out; rejection is not.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          draftId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            decision: 'approve' | 'reject';
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              accountId: string;
+              /** Format: uuid */
+              approvalId?: string;
+              body: string;
+              /** @enum {string} */
+              channel: 'email' | 'linkedin' | 'phone_script';
+              /** Format: uuid */
+              contactId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              dealId?: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              decisionNote?: string;
+              /** Format: uuid */
+              id: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** Format: uuid */
+              sentBy?: string;
+              /** @enum {string} */
+              status: 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'sent';
+              subject?: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/outreach/{draftId}/sent': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record that a person sent an approved draft
+     * @description The system sends nothing; this records who sent it and when.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          draftId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              accountId: string;
+              /** Format: uuid */
+              approvalId?: string;
+              body: string;
+              /** @enum {string} */
+              channel: 'email' | 'linkedin' | 'phone_script';
+              /** Format: uuid */
+              contactId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              dealId?: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              decisionNote?: string;
+              /** Format: uuid */
+              id: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** Format: uuid */
+              sentBy?: string;
+              /** @enum {string} */
+              status: 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'sent';
+              subject?: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/outreach/{draftId}/submission': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Submit a draft for approval
+     * @description Opens a `pipeline.outreach` approval request in the same transaction. Decided only through the decision route below (the generic approvals route refuses it).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          draftId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              accountId: string;
+              /** Format: uuid */
+              approvalId?: string;
+              body: string;
+              /** @enum {string} */
+              channel: 'email' | 'linkedin' | 'phone_script';
+              /** Format: uuid */
+              contactId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              dealId?: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              decisionNote?: string;
+              /** Format: uuid */
+              id: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** Format: uuid */
+              sentBy?: string;
+              /** @enum {string} */
+              status: 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'sent';
+              subject?: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/proposals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Proposals, oldest first, optionally by status or deal */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+          dealId?: string;
+          limit?: number;
+          status?:
+            | 'draft'
+            | 'pending_approval'
+            | 'approved'
+            | 'rejected'
+            | 'sent'
+            | 'accepted'
+            | 'declined';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: uuid */
+                approvalId?: string;
+                bodyMarkdown: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                currency: string;
+                /** Format: uuid */
+                dealId: string;
+                /** Format: date-time */
+                decidedAt?: string;
+                /** Format: uuid */
+                decidedBy?: string;
+                decisionNote?: string;
+                discountMinor: number;
+                /** Format: uuid */
+                id: string;
+                lines: {
+                  description: string;
+                  lineTotalMinor: number;
+                  quantity: number;
+                  unitPriceMinor: number;
+                }[];
+                /** Format: date-time */
+                outcomeAt?: string;
+                /** Format: date-time */
+                sentAt?: string;
+                /** Format: uuid */
+                sentBy?: string;
+                /** @enum {string} */
+                status:
+                  | 'draft'
+                  | 'pending_approval'
+                  | 'approved'
+                  | 'rejected'
+                  | 'sent'
+                  | 'accepted'
+                  | 'declined';
+                subtotalMinor: number;
+                title: string;
+                totalMinor: number;
+                /** Format: date-time */
+                updatedAt: string;
+                /** Format: date */
+                validUntil: string;
+                vatMinor: number;
+                vatRateBp: number;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Save a proposal for an open deal; the system computes the totals
+     * @description Line totals, subtotal, discount (before VAT), VAT (rate in basis points, Thai 7% = 700 when left out, rounded half up to the satang on the taxable amount) and total are computed here in integer minor units. Currency is the deal's. Valid from today to a year ahead (Bangkok).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            bodyMarkdown: string;
+            /** Format: uuid */
+            dealId: string;
+            discountMinor?: number;
+            lines: {
+              description: string;
+              quantity: number;
+              unitPriceMinor: number;
+            }[];
+            title: string;
+            /** Format: date */
+            validUntil: string;
+            vatRateBp?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              approvalId?: string;
+              bodyMarkdown: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              dealId: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              decisionNote?: string;
+              discountMinor: number;
+              /** Format: uuid */
+              id: string;
+              lines: {
+                description: string;
+                lineTotalMinor: number;
+                quantity: number;
+                unitPriceMinor: number;
+              }[];
+              /** Format: date-time */
+              outcomeAt?: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** Format: uuid */
+              sentBy?: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'sent'
+                | 'accepted'
+                | 'declined';
+              subtotalMinor: number;
+              title: string;
+              totalMinor: number;
+              /** Format: date-time */
+              updatedAt: string;
+              /** Format: date */
+              validUntil: string;
+              vatMinor: number;
+              vatRateBp: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/proposals/{proposalId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One proposal */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              approvalId?: string;
+              bodyMarkdown: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              dealId: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              decisionNote?: string;
+              discountMinor: number;
+              /** Format: uuid */
+              id: string;
+              lines: {
+                description: string;
+                lineTotalMinor: number;
+                quantity: number;
+                unitPriceMinor: number;
+              }[];
+              /** Format: date-time */
+              outcomeAt?: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** Format: uuid */
+              sentBy?: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'sent'
+                | 'accepted'
+                | 'declined';
+              subtotalMinor: number;
+              title: string;
+              totalMinor: number;
+              /** Format: date-time */
+              updatedAt: string;
+              /** Format: date */
+              validUntil: string;
+              vatMinor: number;
+              vatRateBp: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/proposals/{proposalId}/decision': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve or reject a submitted proposal (exactly once)
+     * @description Approval of a proposal past its validity date is refused (409).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            decision: 'approve' | 'reject';
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              approvalId?: string;
+              bodyMarkdown: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              dealId: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              decisionNote?: string;
+              discountMinor: number;
+              /** Format: uuid */
+              id: string;
+              lines: {
+                description: string;
+                lineTotalMinor: number;
+                quantity: number;
+                unitPriceMinor: number;
+              }[];
+              /** Format: date-time */
+              outcomeAt?: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** Format: uuid */
+              sentBy?: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'sent'
+                | 'accepted'
+                | 'declined';
+              subtotalMinor: number;
+              title: string;
+              totalMinor: number;
+              /** Format: date-time */
+              updatedAt: string;
+              /** Format: date */
+              validUntil: string;
+              vatMinor: number;
+              vatRateBp: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/proposals/{proposalId}/outcome': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record the client's answer to a sent proposal */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            outcome: 'accepted' | 'declined';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              approvalId?: string;
+              bodyMarkdown: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              dealId: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              decisionNote?: string;
+              discountMinor: number;
+              /** Format: uuid */
+              id: string;
+              lines: {
+                description: string;
+                lineTotalMinor: number;
+                quantity: number;
+                unitPriceMinor: number;
+              }[];
+              /** Format: date-time */
+              outcomeAt?: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** Format: uuid */
+              sentBy?: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'sent'
+                | 'accepted'
+                | 'declined';
+              subtotalMinor: number;
+              title: string;
+              totalMinor: number;
+              /** Format: date-time */
+              updatedAt: string;
+              /** Format: date */
+              validUntil: string;
+              vatMinor: number;
+              vatRateBp: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/proposals/{proposalId}/sent': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record that a person sent an approved proposal */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              approvalId?: string;
+              bodyMarkdown: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              dealId: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              decisionNote?: string;
+              discountMinor: number;
+              /** Format: uuid */
+              id: string;
+              lines: {
+                description: string;
+                lineTotalMinor: number;
+                quantity: number;
+                unitPriceMinor: number;
+              }[];
+              /** Format: date-time */
+              outcomeAt?: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** Format: uuid */
+              sentBy?: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'sent'
+                | 'accepted'
+                | 'declined';
+              subtotalMinor: number;
+              title: string;
+              totalMinor: number;
+              /** Format: date-time */
+              updatedAt: string;
+              /** Format: date */
+              validUntil: string;
+              vatMinor: number;
+              vatRateBp: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/proposals/{proposalId}/submission': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Submit a proposal for approval
+     * @description Opens a `pipeline.proposal` approval request; refused (409) once expired.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          proposalId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              approvalId?: string;
+              bodyMarkdown: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              dealId: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              decisionNote?: string;
+              discountMinor: number;
+              /** Format: uuid */
+              id: string;
+              lines: {
+                description: string;
+                lineTotalMinor: number;
+                quantity: number;
+                unitPriceMinor: number;
+              }[];
+              /** Format: date-time */
+              outcomeAt?: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** Format: uuid */
+              sentBy?: string;
+              /** @enum {string} */
+              status:
+                | 'draft'
+                | 'pending_approval'
+                | 'approved'
+                | 'rejected'
+                | 'sent'
+                | 'accepted'
+                | 'declined';
+              subtotalMinor: number;
+              title: string;
+              totalMinor: number;
+              /** Format: date-time */
+              updatedAt: string;
+              /** Format: date */
+              validUntil: string;
+              vatMinor: number;
+              vatRateBp: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/profile-extractions': {
     parameters: {
       query?: never;
