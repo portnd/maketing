@@ -63,6 +63,14 @@ pnpm dev:down     # stop everything (data stays in the volumes)
 - After changing dependencies (`pnpm-lock.yaml`), run `pnpm dev:app` again.
 - AI features (search, profile drafts) need model keys: put `ANTHROPIC_API_KEY` and
   `VOYAGE_API_KEY` in `.env.dev` (gitignored; the dev containers read only this file).
+- Booking customer data (ADR 0032) is encrypted with keys from `.env.dev`. Without them the
+  customer routes fail closed. Create local keys once:
+
+  ```bash
+  printf 'BOOKING_DATA_KEYS=dev-1:%s\nBOOKING_DATA_ACTIVE_KEY_ID=dev-1\nBOOKING_LOOKUP_KEY=%s\n' \
+    "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" >> .env.dev
+  ```
+
 - Search Console and GA4 syncs use the dev-only service account
   `agency-os-sync-dev@agency-os-516418.iam.gserviceaccount.com`. Its key never goes into Git.
   To set it up on a new machine:

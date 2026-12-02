@@ -178,10 +178,6 @@ services:
       OIDC_ISSUER: http://keycloak.localhost:58180/realms/agency-os
       OIDC_AUDIENCE: agency-os-api
       OIDC_JWKS_URL: http://keycloak.localhost:58180/realms/agency-os/protocol/openid-connect/certs
-      # Booking customer data (ADR 0032 §5): fixed 32-byte keys, local development only.
-      BOOKING_DATA_KEYS: dev-1:Qk9PS0lOR0RBVEFLRVlMT0NBTE9OTFkxMjM0NTY3ODk=
-      BOOKING_DATA_ACTIVE_KEY_ID: dev-1
-      BOOKING_LOOKUP_KEY: Qk9PS0lOR0xPT0tVUEtFWUxPQ0FMT05MWTEyMzQ1Njc=
     ports:
       - '127.0.0.1:${AGENCY_OS_API_PORT:-58080}:8080'
     depends_on:
