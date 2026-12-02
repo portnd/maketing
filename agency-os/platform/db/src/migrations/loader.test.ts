@@ -66,6 +66,8 @@ describe('loadMigrations', () => {
       'analytics_anomalies',
       'pipeline_foundation',
       'content_foundation',
+      'feedback_foundation',
+      'media_foundation',
     ]);
   });
 });

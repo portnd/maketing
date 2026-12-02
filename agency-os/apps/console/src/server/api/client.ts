@@ -1,4 +1,5 @@
 import createClient from 'openapi-fetch';
+import { createFeedbackClient, type FeedbackClient } from './feedback-client';
 import { createPipelineClient, type PipelineClient } from './pipeline-client';
 import { ApiProblem } from './problem';
 import type { paths } from './schema';
@@ -289,6 +290,8 @@ export interface ApiClient {
   ) => Promise<ReadinessRequirement>;
   /** The B2B pipeline (ADR 0036). */
   readonly pipeline: PipelineClient;
+  /** The Feedback Loop (ADR 0038). */
+  readonly feedback: FeedbackClient;
   /** Content items of a brand, newest first; without a status, everything but archived. */
   readonly listContent: (
     tenantId: string,
@@ -517,6 +520,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
   return {
     pipeline: createPipelineClient(client),
+    feedback: createFeedbackClient(client),
 
     async me(): Promise<Me> {
       return unwrap(await client.GET('/v1/me'));

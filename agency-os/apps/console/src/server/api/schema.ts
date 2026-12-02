@@ -29,29 +29,8 @@ export type paths = {
           content: {
             'application/json': {
               memberships: {
-                /** @description What the role may do in this tenant (ADR 0039). Clients use it only to hide what the API would refuse; the API checks every call. */
-                permissions: (
-                  | 'tenant.read'
-                  | 'audit.verify'
-                  | 'approval.read'
-                  | 'approval.decide'
-                  | 'brand.read'
-                  | 'brand.write'
-                  | 'brand.profile.approve'
-                  | 'brand.erase'
-                  | 'analytics.read'
-                  | 'analytics.manage'
-                  | 'booking.read'
-                  | 'booking.write'
-                  | 'booking.manage'
-                  | 'booking.customer.read'
-                  | 'pipeline.read'
-                  | 'pipeline.write'
-                  | 'pipeline.approve'
-                  | 'content.read'
-                  | 'content.write'
-                  | 'content.approve'
-                )[];
+                /** @description What the role may do in this tenant (ADR 0039). Clients use it only to hide what the API would refuse; the API checks every call. New values may appear: ignore unknown ones. */
+                permissions: string[];
                 /** @enum {string} */
                 role:
                   | 'agency_owner'
@@ -5094,6 +5073,1411 @@ export type paths = {
     };
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Gap documents of a brand, newest first */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+          limit?: number;
+          status?: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'discarded';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                allowedActions: ('submit' | 'approve' | 'request_changes' | 'discard')[];
+                body: string;
+                /** Format: uuid */
+                brandDocumentId?: string;
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                decision?: {
+                  /** Format: date-time */
+                  at: string;
+                  /** Format: uuid */
+                  by: string;
+                  comment?: string;
+                  /** @enum {string} */
+                  outcome: 'approved' | 'changes_requested';
+                };
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: 'service_doc' | 'website' | 'faq' | 'policy' | 'note';
+                review?: {
+                  /** Format: uuid */
+                  approvalId: string;
+                  /** Format: date-time */
+                  submittedAt: string;
+                  submittedBy: {
+                    id: string;
+                    /** @enum {string} */
+                    type: 'user' | 'agent' | 'system';
+                  };
+                };
+                sourceQuestionIds: string[];
+                /** @enum {string} */
+                status: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'discarded';
+                title: string;
+                /** Format: uuid */
+                topicId: string;
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Draft a gap document for an open topic
+     * @description Markdown body (at most 20,000 characters) citing the questions it answers, which must be assigned to the topic. One draft per topic at a time (409). Kinds are Brand Brain's, without testimonial. Nothing enters Brand Brain until a person approves it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            body: string;
+            /** @enum {string} */
+            kind: 'service_doc' | 'website' | 'faq' | 'policy' | 'note';
+            sourceQuestionIds: string[];
+            title: string;
+            /** Format: uuid */
+            topicId: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('submit' | 'approve' | 'request_changes' | 'discard')[];
+              body: string;
+              /** Format: uuid */
+              brandDocumentId?: string;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'service_doc' | 'website' | 'faq' | 'policy' | 'note';
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              sourceQuestionIds: string[];
+              /** @enum {string} */
+              status: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'discarded';
+              title: string;
+              /** Format: uuid */
+              topicId: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents/{documentId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One gap document with its topic and the questions it cites */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          documentId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('submit' | 'approve' | 'request_changes' | 'discard')[];
+              body: string;
+              /** Format: uuid */
+              brandDocumentId?: string;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'service_doc' | 'website' | 'faq' | 'policy' | 'note';
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              sourceQuestionIds: string[];
+              sources: {
+                /** @enum {string} */
+                channel: 'claude_chat' | 'line' | 'web' | 'console' | 'other';
+                context?: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                occurredAt: string;
+                recordedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                redactedItems: number;
+                text: string;
+                /** Format: uuid */
+                topicId?: string;
+              }[];
+              /** @enum {string} */
+              status: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'discarded';
+              title: string;
+              topic: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @enum {string} */
+                status: 'open' | 'drafting' | 'in_review' | 'resolved' | 'dismissed';
+              };
+              /** Format: uuid */
+              topicId: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Change a gap document that is still being written
+     * @description Only draft and changes_requested documents (409 otherwise); fields left out stay.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          documentId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            body?: string;
+            /** @enum {string} */
+            kind?: 'service_doc' | 'website' | 'faq' | 'policy' | 'note';
+            sourceQuestionIds?: string[];
+            title?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('submit' | 'approve' | 'request_changes' | 'discard')[];
+              body: string;
+              /** Format: uuid */
+              brandDocumentId?: string;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'service_doc' | 'website' | 'faq' | 'policy' | 'note';
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              sourceQuestionIds: string[];
+              /** @enum {string} */
+              status: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'discarded';
+              title: string;
+              /** Format: uuid */
+              topicId: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents/{documentId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve a gap document: it enters Brand Brain and resolves its topic
+     * @description Decides the approval, adds the document to Brand Brain (embedded later by the worker) and resolves the topic, all in one transaction: if any step fails, none happens.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          documentId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            comment?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('submit' | 'approve' | 'request_changes' | 'discard')[];
+              body: string;
+              /** Format: uuid */
+              brandDocumentId?: string;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'service_doc' | 'website' | 'faq' | 'policy' | 'note';
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              sourceQuestionIds: string[];
+              /** @enum {string} */
+              status: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'discarded';
+              title: string;
+              /** Format: uuid */
+              topicId: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents/{documentId}/discard': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Discard a gap document that is still being written
+     * @description The topic goes back to open for a new draft. 409 when the document's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          documentId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('submit' | 'approve' | 'request_changes' | 'discard')[];
+              body: string;
+              /** Format: uuid */
+              brandDocumentId?: string;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'service_doc' | 'website' | 'faq' | 'policy' | 'note';
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              sourceQuestionIds: string[];
+              /** @enum {string} */
+              status: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'discarded';
+              title: string;
+              /** Format: uuid */
+              topicId: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents/{documentId}/request-changes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send a gap document back with what to change (in_review → changes_requested)
+     * @description The comment is required; the approval is rejected in the same transaction.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          documentId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            comment: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('submit' | 'approve' | 'request_changes' | 'discard')[];
+              body: string;
+              /** Format: uuid */
+              brandDocumentId?: string;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'service_doc' | 'website' | 'faq' | 'policy' | 'note';
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              sourceQuestionIds: string[];
+              /** @enum {string} */
+              status: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'discarded';
+              title: string;
+              /** Format: uuid */
+              topicId: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/documents/{documentId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Submit a gap document for review (draft or changes_requested → in_review)
+     * @description Opens a `feedback.gap_document` approval request and moves the topic to in_review, in one transaction. The generic approvals route refuses this kind: it is decided here. 409 when the document's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          documentId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('submit' | 'approve' | 'request_changes' | 'discard')[];
+              body: string;
+              /** Format: uuid */
+              brandDocumentId?: string;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+              };
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'service_doc' | 'website' | 'faq' | 'policy' | 'note';
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              sourceQuestionIds: string[];
+              /** @enum {string} */
+              status: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'discarded';
+              title: string;
+              /** Format: uuid */
+              topicId: string;
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/questions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record a question the agent could not answer from Brand Brain
+     * @description Text is de-identified before it is stored (emails, phone, national ID and card numbers and LINE IDs become placeholders): log the question, never who asked it. occurredAt defaults to now; at most 90 days back. Audited as `feedback.question_recorded`.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            channel: 'claude_chat' | 'line' | 'web' | 'console' | 'other';
+            context?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            text: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @enum {string} */
+              channel: 'claude_chat' | 'line' | 'web' | 'console' | 'other';
+              context?: string;
+              /** Format: uuid */
+              id: string;
+              /** Format: date-time */
+              occurredAt: string;
+              recordedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              redactedItems: number;
+              text: string;
+              /** Format: uuid */
+              topicId?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/questions/weekly': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A week's unanswered questions, grouped into near-identical ones
+     * @description The Monday-to-Sunday week, in Bangkok time, that contains `week` (default: this week). Groups join questions with the same normalised wording or a token-overlap similarity at or above the threshold; largest first. At most 500 questions are grouped (`truncated` says when there were more).
+     */
+    get: {
+      parameters: {
+        query?: {
+          week?: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              groups: {
+                count: number;
+                examples: string[];
+                /** Format: date-time */
+                firstAskedAt: string;
+                /** Format: uuid */
+                key: string;
+                label: string;
+                /** Format: date-time */
+                lastAskedAt: string;
+                questionIds: string[];
+                topicIds: string[];
+                unassigned: number;
+              }[];
+              topics: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @enum {string} */
+                status: 'open' | 'drafting' | 'in_review' | 'resolved' | 'dismissed';
+              }[];
+              total: number;
+              truncated: boolean;
+              week: {
+                /** Format: date */
+                end: string;
+                /** Format: date */
+                start: string;
+              };
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/topics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Gap topics of a brand, newest first, with their question counts */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+          limit?: number;
+          status?: 'open' | 'drafting' | 'in_review' | 'resolved' | 'dismissed';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                allowedActions: ('dismiss' | 'reopen')[];
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** Format: uuid */
+                id: string;
+                name: string;
+                notes?: string;
+                questionCount: number;
+                /** Format: date-time */
+                resolvedAt?: string;
+                /** Format: uuid */
+                resolvedDocumentId?: string;
+                /** @enum {string} */
+                status: 'open' | 'drafting' | 'in_review' | 'resolved' | 'dismissed';
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Name a gap topic, optionally with the questions (a weekly group) it covers
+     * @description Names are unique per brand, ignoring case (409). Questions already in another topic move to this one. Audited as `feedback.topic_created` and `feedback.questions_assigned`.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            name: string;
+            notes?: string;
+            questionIds?: string[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('dismiss' | 'reopen')[];
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              id: string;
+              name: string;
+              notes?: string;
+              questionCount: number;
+              /** Format: date-time */
+              resolvedAt?: string;
+              /** Format: uuid */
+              resolvedDocumentId?: string;
+              /** @enum {string} */
+              status: 'open' | 'drafting' | 'in_review' | 'resolved' | 'dismissed';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/topics/{topicId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One gap topic with its most recent questions and its drafts */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+          topicId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('dismiss' | 'reopen')[];
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              documents: {
+                allowedActions: ('submit' | 'approve' | 'request_changes' | 'discard')[];
+                body: string;
+                /** Format: uuid */
+                brandDocumentId?: string;
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                decision?: {
+                  /** Format: date-time */
+                  at: string;
+                  /** Format: uuid */
+                  by: string;
+                  comment?: string;
+                  /** @enum {string} */
+                  outcome: 'approved' | 'changes_requested';
+                };
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: 'service_doc' | 'website' | 'faq' | 'policy' | 'note';
+                review?: {
+                  /** Format: uuid */
+                  approvalId: string;
+                  /** Format: date-time */
+                  submittedAt: string;
+                  submittedBy: {
+                    id: string;
+                    /** @enum {string} */
+                    type: 'user' | 'agent' | 'system';
+                  };
+                };
+                sourceQuestionIds: string[];
+                /** @enum {string} */
+                status: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'discarded';
+                title: string;
+                /** Format: uuid */
+                topicId: string;
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+              /** Format: uuid */
+              id: string;
+              name: string;
+              notes?: string;
+              questionCount: number;
+              questions: {
+                /** @enum {string} */
+                channel: 'claude_chat' | 'line' | 'web' | 'console' | 'other';
+                context?: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                occurredAt: string;
+                recordedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                redactedItems: number;
+                text: string;
+                /** Format: uuid */
+                topicId?: string;
+              }[];
+              /** Format: date-time */
+              resolvedAt?: string;
+              /** Format: uuid */
+              resolvedDocumentId?: string;
+              /** @enum {string} */
+              status: 'open' | 'drafting' | 'in_review' | 'resolved' | 'dismissed';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Rename a gap topic or change its notes
+     * @description null clears the notes. 409 for a resolved topic or a name already taken.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+          topicId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            name?: string;
+            notes?: string | null;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('dismiss' | 'reopen')[];
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              id: string;
+              name: string;
+              notes?: string;
+              questionCount: number;
+              /** Format: date-time */
+              resolvedAt?: string;
+              /** Format: uuid */
+              resolvedDocumentId?: string;
+              /** @enum {string} */
+              status: 'open' | 'drafting' | 'in_review' | 'resolved' | 'dismissed';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/topics/{topicId}/dismiss': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Dismiss an open gap topic (not a real gap, or out of scope)
+     * @description 409 when the topic's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+          topicId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('dismiss' | 'reopen')[];
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              id: string;
+              name: string;
+              notes?: string;
+              questionCount: number;
+              /** Format: date-time */
+              resolvedAt?: string;
+              /** Format: uuid */
+              resolvedDocumentId?: string;
+              /** @enum {string} */
+              status: 'open' | 'drafting' | 'in_review' | 'resolved' | 'dismissed';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/topics/{topicId}/questions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Assign questions to a gap topic (merge groups)
+     * @description Questions in another topic move here. 409 for a resolved or dismissed topic; 404 when a question is not one of the brand’s.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+          topicId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            questionIds: string[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('dismiss' | 'reopen')[];
+              assigned: number;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              id: string;
+              name: string;
+              notes?: string;
+              questionCount: number;
+              /** Format: date-time */
+              resolvedAt?: string;
+              /** Format: uuid */
+              resolvedDocumentId?: string;
+              /** @enum {string} */
+              status: 'open' | 'drafting' | 'in_review' | 'resolved' | 'dismissed';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/feedback/topics/{topicId}/reopen': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reopen a dismissed gap topic
+     * @description 409 when the topic's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+          topicId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: ('dismiss' | 'reopen')[];
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              id: string;
+              name: string;
+              notes?: string;
+              questionCount: number;
+              /** Format: date-time */
+              resolvedAt?: string;
+              /** Format: uuid */
+              resolvedDocumentId?: string;
+              /** @enum {string} */
+              status: 'open' | 'drafting' | 'in_review' | 'resolved' | 'dismissed';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;

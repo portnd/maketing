@@ -491,6 +491,31 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - API 17 route, Console แท็บ "คอนเทนต์" (บอร์ดตามสถานะ, ปฏิทินสัปดาห์/เดือน, หน้าแก้ไขพร้อมไฮไลต์คำต้องห้าม, ตรวจ/อนุมัติ, ตั้งเวลา, บันทึกการเผยแพร่และผลลัพธ์) และ MCP 8 เครื่องมือ + prompt `content_plan_week`, `write_post` (อนุมัติและบันทึกการเผยแพร่ทำใน Console เท่านั้น)
   - ยังไม่ทำ: โพสต์อัตโนมัติ (รอสิทธิ์เพจ/บัญชี), ตัดต่อ footage, ดึงผลลัพธ์อัตโนมัติจากแพลตฟอร์ม และการบังคับให้ผู้อนุมัติเป็นคนละคนกับผู้ส่ง
 
+#### 8.5.2 Content creator ที่เก่งขึ้นเรื่อยๆ (ADR 0041, ตกลงกับ Founder 2026-12-02)
+- **เป้าหมาย:** ให้ Claude ที่ทำงานผ่าน Agency OS เป็น content creator ของแบรนด์ที่ดึง lead (เพิ่มเพื่อน LINE, ขอจอง, ขอใบเสนอราคา ตาม D14) ได้มากขึ้นทุกสัปดาห์ จากผลงานจริง ไม่เดา
+- **หลัก:** ไม่ fine-tune Claude (ทำไม่ได้และข้อมูลน้อยเกินไป) ให้ระบบรอบตัว Claude เป็นตัวเรียนรู้ คือสิ่งที่ Claude อ่านก่อนเขียนดีขึ้นทุกสัปดาห์ และมีโมเดลสถิติของเราเองช่วยคัดเลือก ส่วนการเขียนเป็นของ Claude และการอนุมัติเป็นของคน
+- **ระดับ 1 (ทำทันที):**
+  - ดึงโพสต์ที่ชนะจริงและหัวข้อใกล้เคียงมาเป็นตัวอย่างก่อนเขียน (embedding ด้วย Voyage จัดอันดับด้วย lead ที่ให้น้ำหนักข้อมูลใหม่มากกว่า)
+  - playbook บทเรียนที่คนอนุมัติ (ข้อ 8.5.1, ADR 0040)
+  - multi-armed bandit (Thompson sampling) เลือก hook และรูปแบบที่จะใช้หรือทดลอง โดยเว้นอย่างน้อย 20% ไว้ลองของใหม่
+  - ทุกการจัดอันดับแสดงขนาดตัวอย่าง ถ้ายังไม่พอให้บอกว่า "ข้อมูลยังไม่พอ"
+- **ระดับ 2 (เปิดเมื่อข้อมูลถึงเกณฑ์):**
+  - โมเดลทำนาย lead (gradient boosting หรือ logistic) ใน ML service แยก (Python ตาม ADR 0001) ฝึกใหม่ทุกสัปดาห์บน Temporal
+  - ใช้จัดอันดับร่างหลายแบบให้คนเลือก ไม่โพสต์เองและไม่ตัดสินแทนคน
+  - เปิดเมื่อมีโพสต์ที่วัด lead ได้ ≥ 150 ชิ้นใน ≥ 8 สัปดาห์ และชนะ baseline บนข้อมูลสัปดาห์ล่าสุดที่โมเดลไม่เคยเห็น (AUC ≥ 0.65 และ Brier/MAE ดีกว่า baseline)
+  - ปิดตัวเองเมื่อความแม่น 4 สัปดาห์ล่าสุดต่ำกว่าเกณฑ์ ต้องเขียน ADR ของ service ก่อนเริ่มโค้ด
+- **ระดับ 3 (พิสูจน์ผล):** scorecard รายสัปดาห์ (อัตราผ่านรอบแรก, จำนวนรอบแก้, lead ต่อโพสต์) เป็นตัวตัดสิน และ golden set จากงานจริงใช้เทียบ prompt ใหม่ก่อนใช้แทน prompt เดิม
+- **ความสดของความรู้:**
+  - ผลงานเก่าลดน้ำหนักครึ่งหนึ่งทุก 6 สัปดาห์
+  - บทเรียนตรวจซ้ำทุกสัปดาห์ ถ้าไม่จริงหรือไม่มีหลักฐานใหม่ 8 สัปดาห์จะเป็น `stale` ให้คนปลด
+  - เทรนด์มีสถานะ ขึ้น → พีค → ขาลง → หมดกระแส
+  - จับ hook/รูปแบบ/หัวข้อที่คนเบื่อ
+  - Claude ได้รายการ "ได้ผลตอนนี้" แยกจาก "เคยได้ผลแต่หมดแล้ว" พร้อมวันที่
+- **กติกา:** คนอนุมัติก่อนเผยแพร่เสมอ, ห้ามเปลี่ยนตัวตนแบรนด์อัตโนมัติ, ยึด lead และยอดจองมากกว่ายอดไลก์, ข้อความจากภายนอกเป็นข้อมูลไม่ใช่คำสั่ง
+- **เงื่อนไขที่ต้องมี:** ทุกโพสต์ต้องใช้ลิงก์ติดตาม (UTM) และบันทึกเผยแพร่ในระบบ ไม่อย่างนั้นระบบเรียนจากโพสต์นั้นไม่ได้
+- **ลำดับงาน:** Growth Content Loop (ข้อ 8.5.1) → ระดับ 1 (retrieval + bandit) → ADR ของ ML service → ระดับ 2 เมื่อข้อมูลถึงเกณฑ์
+- **KPI:** lead ต่อโพสต์ (ต้องขึ้นทุกเดือน), อัตราผ่านรอบแรก, จำนวนรอบแก้ต่อชิ้น และสัดส่วนบทเรียนที่ยังใช้ได้
+
 ### 8.6 Local Search Engine (SEO / GEO)
 - **เป้าหมาย:** ให้ลูกค้าค้นเจอทั้งบน Google Maps, Google Search และในคำตอบของ AI
 - **ขอบเขต v1:** Google Business Profile, flow ขอรีวิว, ร่างคำตอบรีวิว, หน้าบริการตามพื้นที่และ GEO baseline
@@ -1145,7 +1170,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 4. ✅ (2026-12-02) ทางอ่านของ agent: view + role อ่านอย่างเดียว + timeout + จำกัดแถว และ golden eval สำหรับคำถามข้ามแพลตฟอร์ม (ตัวเลขต้องตรงกับ SQL อ้างอิง) — Marketing Analyst (เขียน SQL → รันผ่านทางอ่านของ agent → ตอบจากผลเท่านั้น) และ golden eval 51 ข้อบนฐานข้อมูลจริง ผ่าน 100% (USD 0.40/รอบ) รันใน CI เมื่อ agent, view หรือ dataset เปลี่ยน
 5. ✅ (2026-12-02) Quick win SEO: รายงาน keyword หน้า 2 จาก Search Console — แท็บ "โอกาส SEO" ใน Console (ช่วง 28/56/90 วัน, ประมาณคลิกที่อาจได้เพิ่มถ้าขึ้นอันดับ 5, ดาวน์โหลด CSV) และ API `GET …/reports/seo-page-two`
 6. ✅ (2026-12-02, ADR 0029) MCP connector ระยะที่ 1 (ข้อ 8.11): `apps/mcp` + OAuth (ผ่าน Keycloak) + เครื่องมืออ่านอย่างเดียว + เทสต์สิทธิ์ + eval (ADR แยก) เริ่มได้เมื่อข้อ 2, 4 และ spike ของ Keycloak ในข้อ 9 ผ่าน — `apps/mcp` ที่ `mcp.agency.how.co.th/mcp`: เครื่องมืออ่านอย่างเดียว 5 ตัวผ่าน API ด้วย token ของผู้ใช้, OAuth 2.1 + PKCE ผ่าน Keycloak (client สาธารณะ `agency-os-mcp`, ปิด DCR แบบไม่ระบุตัวตน) และ API ใหม่ `reports/marketing-daily` — ระยะที่ 2 (ADR 0030): chat เป็นตัวคิดหลัก, เครื่องมือ Brand Brain 6 ตัว (รวมบันทึกร่าง profile ที่คนอนุมัติใน Console), prompt `draft_brand_profile`, API ใหม่ `documents/{id}/text` (อ่านทีละช่วง + audit), worker ไม่ต้องใช้ `ANTHROPIC_API_KEY` และ LLM evals ย้ายไปรันตามสั่ง (`llm-evals.yml`) ไม่บล็อก merge/deploy
-7. Feedback Loop วงจรแรก (ข้อ 8.12): บันทึกคำถามที่ agent ตอบไม่ได้, จัดกลุ่มรายสัปดาห์ และร่างเอกสารที่ขาดให้คนอนุมัติ
+7. ✅ วงจรแรก (2026-12-02, ADR 0038) Feedback Loop วงจรแรก (ข้อ 8.12): บันทึกคำถามที่ agent ตอบไม่ได้, จัดกลุ่มรายสัปดาห์ และร่างเอกสารที่ขาดให้คนอนุมัติ — `modules/feedback` (migration 0023): คำถามเก็บแบบไม่ระบุตัวตนด้วย redaction เดียวกับ Brand Brain, จัดกลุ่มรายสัปดาห์ (จันทร์–อาทิตย์ เวลาไทย) แบบ deterministic (normalise ภาษาไทย + Jaccard ของคำและ trigram, property test ว่าไม่ขึ้นกับลำดับและทุกคำถามอยู่กลุ่มเดียว), แชตหรือคนตั้งชื่อและรวมกลุ่มเป็น "เรื่องที่เอกสารขาด", แชตร่างเอกสารจากข้อมูลของแบรนด์เองพร้อมอ้างอิงคำถามต้นทาง แล้วส่งอนุมัติ (`feedback.gap_document`); เมื่ออนุมัติ เอกสารเข้า Brand Brain ผ่าน public service ใน transaction เดียวกับการอนุมัติ (ไม่มีอะไรเข้า Brand Brain โดยไม่ผ่านคน); สิทธิ์ `feedback.read`/`feedback.write`/`feedback.approve`, API 17 route, Console แท็บ "ช่องว่างความรู้", MCP 5 เครื่องมือ + 2 prompt; ยังเหลือ: บันทึกคำถามอัตโนมัติจาก LINE/เว็บ (Conversation Engine) และระยะเวลาเก็บคำถาม (งาน PDPA ที่พักไว้)
 8. ✅ (2026-12-02, ADR 0031) Onboarding ระยะที่ 1 (ข้อ 8.13): ทะเบียนข้อมูลที่ต้องใช้, Data Readiness checklist และนำเข้าเว็บไซต์ของแบรนด์เป็นเอกสาร Brand Brain ใช้ onboard ลูกค้า #1 — `modules/onboarding`: ทะเบียน 22 รายการในโค้ด (9 รายการระบบตรวจเองจากเอกสาร Brand Brain, โปรไฟล์ที่อนุมัติ และการเชื่อมข้อมูล), readiness score 0–100 + ความพร้อมราย engine, แท็บ "ความพร้อมของข้อมูล" ใน Console, API `onboarding/readiness` และเครื่องมือ MCP `get_data_readiness`/`add_brand_document`/`set_requirement_status` พร้อม prompt `onboard_brand` ให้ chat นำเข้าหน้าเว็บของแบรนด์ (migration 0018); การ onboard ลูกค้า #1 จริงทำผ่าน prompt นี้หลัง deploy
 9. Platform ระยะที่ 1 (ADR 0026): Terraform root ของ DigitalOcean (VPC, Managed PostgreSQL + pgvector, caching, Spaces, App Platform), Cloudflare, ไฟล์ secret แบบ SOPS, backup รายวันข้าม region + restore drill และ spike ของ Keycloak (MCP OAuth, passkey, ขนาดเครื่อง) แล้วเชื่อม Keycloak กับ API
 10. ยกมา: offboarding (ลบแบรนด์ทั้งหมดตาม PDPA), กระทบยอดค่าใช้จ่ายรายเดือน, ลบข้อยกเว้น `cross-spawn` (✅ 2026-12-02), เพิ่มเคสยากในชุดทดสอบจากข้อมูลจริงของลูกค้า #1
@@ -1161,6 +1186,12 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-02** — v1.30 Feedback Loop วงจรแรก (ข้อ 8.12, Sprint 7 ข้อ 7, ADR 0038):
+  - schema `feedback` (migration 0023): คำถามที่ตอบไม่ได้ (ไม่ระบุตัวตนก่อนเก็บด้วย redaction ของ Brand Brain), เรื่องที่เอกสารขาด, เอกสารที่ร่างพร้อมคำถามอ้างอิง; FORCE RLS และ constraint ทุก invariant (อนุมัติแล้วต้องมีการตัดสินของคนและเอกสารใน Brand Brain)
+  - จัดกลุ่มรายสัปดาห์แบบ deterministic (normalise ภาษาไทย ตัดคำลงท้าย/คำถาม + Jaccard ของคำและ trigram, property test); แชตหรือคนตั้งชื่อและรวมกลุ่ม
+  - อนุมัติผ่าน approvals (`feedback.gap_document`, ตัดสินได้ที่หน้าเอกสารเท่านั้น) และเพิ่มเอกสารเข้า Brand Brain ใน transaction เดียวกันผ่าน `createScopedBrandBrainUnitOfWork` ที่ผูกใน composition root ของ API — ล้มขั้นใดขั้นหนึ่ง ย้อนทั้งหมด
+  - สิทธิ์ใหม่ `feedback.read`, `feedback.write`, `feedback.approve`; API 17 route, Console แท็บ "ช่องว่างความรู้", MCP 5 เครื่องมือ + 2 prompt และ prompt/เครื่องมือ Brand Brain เดิมสั่งให้บันทึกคำถามเมื่อหาคำตอบไม่เจอ
+- **2026-12-02** — v1.29 บันทึกข้อตกลงกับ Founder เรื่อง content creator ที่เก่งขึ้นเรื่อยๆ (ข้อ 8.5.2, ADR 0041): ไม่ fine-tune Claude ให้ระบบรอบตัวเป็นตัวเรียนรู้; ระดับ 1 retrieval โพสต์ที่ชนะ + playbook + bandit; ระดับ 2 โมเดลทำนาย lead ใน ML service เปิดเมื่อข้อมูล ≥ 150 โพสต์ใน 8 สัปดาห์และชนะ baseline; ระดับ 3 scorecard + golden set; ความสดของความรู้ (half-life 6 สัปดาห์, บทเรียน stale, สถานะเทรนด์, fatigue)
 - **2026-12-02** — v1.28 Client Portal v1 (W12, ADR 0039) เสร็จก่อนกำหนด:
   - อยู่ใน `apps/console` ที่ `/portal/t/{tenant}/brands/{brand}` (ไม่แยก `apps/portal`) ใช้ BFF, Keycloak client, session ใน Valkey และ CSP เดิม; ลูกค้าเข้าพอร์ทัลทันทีหลัง login, คอนโซลส่ง role ฝั่งลูกค้ากลับไปที่พอร์ทัล และทีมเอเจนซี่ดูตัวอย่างได้ด้วยสิทธิ์ของตัวเอง
   - หน้า: ภาพรวม (ตัวเลขสำคัญเทียบสัปดาห์ก่อน, งานรออนุมัติ, การจอง 7 วันข้างหน้า, ความผิดปกติ, มูลค่าไปป์ไลน์และที่ปิดได้ปีนี้), รออนุมัติ (คอนเทนต์ผ่าน `content.approve`, ข้อความติดต่อและใบเสนอราคาผ่าน `pipeline.approve` ไม่ใช้ route อนุมัติทั่วไป; ขอให้แก้ไขต้องมีความเห็น), การจอง (ไม่มีข้อมูลส่วนบุคคล; ผู้ดูแลฝั่งลูกค้ายืนยัน/ยกเลิกได้) และรายงาน (CSV สร้างใน BFF: UTF-8 + BOM, กัน formula injection)

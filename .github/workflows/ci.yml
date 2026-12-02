@@ -64,10 +64,13 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
+          # Intentional breaking changes are listed, one oasdiff message per line, in
+          # apps/api/openapi-breaking-allowlist.txt; each entry is reviewed in its pull request.
           if git show "origin/$BASE_REF:agency-os/apps/api/openapi.json" > "$RUNNER_TEMP/base-openapi.json" 2>/dev/null; then
             docker run --rm -v "$RUNNER_TEMP:/base:ro" -v "$PWD/apps/api:/head:ro" \
               tufin/oasdiff@sha256:12c79a50de1d58514c2961d2a41cf5b47cede5fc9b30697f5010518ef1195cc9 \
-              breaking /base/base-openapi.json /head/openapi.json --fail-on ERR
+              breaking /base/base-openapi.json /head/openapi.json --fail-on ERR \
+              --err-ignore /head/openapi-breaking-allowlist.txt
           else
             echo "Base branch has no contract yet; skipping breaking-change check."
           fi

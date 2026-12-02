@@ -34,6 +34,9 @@ export const PERMISSIONS = [
   'content.read',
   'content.write',
   'content.approve',
+  'feedback.read',
+  'feedback.write',
+  'feedback.approve',
   'media.read',
   'media.write',
   'media.approve',
@@ -96,6 +99,19 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   Brand Profile (brand.profile.approve): the Creative Director side (agency_owner, creative)
  *   and the client side (client_admin, client_approver).
  *
+ * Feedback Loop (ADR 0038). Questions are stored de-identified; an approved gap document becomes
+ * knowledge Brand Brain answers customers from:
+ * - feedback.read: everyone who reads the brand sees the weekly groups, topics and drafts.
+ * - feedback.write: records unanswered questions, names and merges topics, drafts and submits gap
+ *   documents: the people who author brand material (as brand.write) and ops, who answer
+ *   customers on LINE and at the booking desk and so hear what the documents lack.
+ * - feedback.approve: lets a drafted document into Brand Brain. A new permission rather than
+ *   brand.write: brand.write is the authors' permission (strategist and client_admin draft with
+ *   it), while this is a sign-off on facts and claims the agent will repeat to customers. It
+ *   mirrors brand.profile.approve and content.approve: the Creative Director side (agency_owner,
+ *   creative) and the client side (client_admin, client_approver), whose business it describes.
+ *   client_approver signs off without being able to write, as for the Brand Profile.
+ *
  * Media Engine L1 (ADR 0042, D7: recommend only; nothing writes to an ad platform). Budgets are the
  * client's money, so who may move a proposal forward is narrower than who may read it:
  * - media.read: everyone on the account sees the campaign performance view, the guardrails, the
@@ -151,6 +167,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'feedback.read',
+    'feedback.write',
+    'feedback.approve',
     'media.read',
     'media.write',
     'media.approve',
@@ -170,6 +189,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.approve',
     'content.read',
     'content.write',
+    'feedback.read',
+    'feedback.write',
     'media.read',
     'media.write',
   ],
@@ -185,6 +206,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'feedback.read',
+    'feedback.write',
+    'feedback.approve',
     'media.read',
   ],
   // Engineers operate the platform; they do not approve or author client-facing material.
@@ -196,6 +220,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'analytics.read',
     'booking.read',
     'content.read',
+    'feedback.read',
     'media.read',
   ],
   performance: [
@@ -207,6 +232,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'analytics.manage',
     'booking.read',
     'content.read',
+    'feedback.read',
     'media.read',
     'media.write',
     'media.approve',
@@ -227,6 +253,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.read',
     'pipeline.write',
     'content.read',
+    'feedback.read',
+    'feedback.write',
     'media.read',
   ],
   client_admin: [
@@ -250,6 +278,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'feedback.read',
+    'feedback.write',
+    'feedback.approve',
     'media.read',
     'media.write',
     'media.approve',
@@ -267,6 +298,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'pipeline.approve',
     'content.read',
     'content.approve',
+    'feedback.read',
+    'feedback.approve',
     'media.read',
   ],
   client_viewer: [
@@ -277,6 +310,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'booking.read',
     'pipeline.read',
     'content.read',
+    'feedback.read',
     'media.read',
   ],
 };

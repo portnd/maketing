@@ -563,6 +563,84 @@ export interface CoreUsers {
   updated_at: Generated<Timestamp>;
 }
 
+export interface FeedbackGapDocuments {
+  body: string;
+  /**
+   * The brand_brain.documents row added on approval (may since have been erased).
+   */
+  brand_document_id: string | null;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision: string | null;
+  /**
+   * Free text from the reviewer (may name people); never copied into audit metadata.
+   */
+  decision_comment: string | null;
+  id: string;
+  kind: string;
+  review_approval_id: string | null;
+  status: string;
+  submitted_at: Timestamp | null;
+  submitted_by_id: string | null;
+  submitted_by_type: string | null;
+  tenant_id: string;
+  title: string;
+  topic_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface FeedbackGapDocumentSources {
+  created_at: Generated<Timestamp>;
+  document_id: string;
+  question_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface FeedbackGapTopics {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  name: string;
+  notes: string | null;
+  resolved_at: Timestamp | null;
+  /**
+   * The brand_brain.documents row the approved gap document became (may since have been erased).
+   */
+  resolved_document_id: string | null;
+  status: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface FeedbackQuestions {
+  brand_id: string;
+  channel: string;
+  context: string | null;
+  created_at: Generated<Timestamp>;
+  id: string;
+  occurred_at: Timestamp;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  /**
+   * How many identifiers redaction removed from the text and context (count only, never the items).
+   */
+  redacted_items: Generated<Int8>;
+  tenant_id: string;
+  /**
+   * Customer wording with emails, phone, ID, card numbers and LINE IDs replaced by placeholders.
+   */
+  text: string;
+  topic_id: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface MediaBudgetProposalChanges {
   campaign_id: string;
   campaign_name: string;
@@ -861,6 +939,10 @@ export interface DB {
   'core.tenant_budgets': CoreTenantBudgets;
   'core.tenants': CoreTenants;
   'core.users': CoreUsers;
+  'feedback.gap_document_sources': FeedbackGapDocumentSources;
+  'feedback.gap_documents': FeedbackGapDocuments;
+  'feedback.gap_topics': FeedbackGapTopics;
+  'feedback.questions': FeedbackQuestions;
   'media.budget_proposal_changes': MediaBudgetProposalChanges;
   'media.budget_proposals': MediaBudgetProposals;
   'media.guardrails': MediaGuardrails;

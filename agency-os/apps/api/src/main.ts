@@ -32,6 +32,11 @@ import {
   createKyselyContentUnitOfWork,
 } from '@agency-os/content';
 import {
+  createFeedbackService,
+  createKyselyFeedbackUnitOfWork,
+  GAP_DOCUMENT_REVIEW_KIND,
+} from '@agency-os/feedback';
+import {
   createKyselyMediaUnitOfWork,
   createMediaService,
   MEDIA_PROPOSAL_KIND,
@@ -57,6 +62,11 @@ import { createBookingAdapter } from './adapters/booking.js';
 import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
 import { createContentAdapter, createContentBrandSource } from './adapters/content.js';
+import {
+  createFeedbackAdapter,
+  createFeedbackBrandSource,
+  createFeedbackKnowledge,
+} from './adapters/feedback.js';
 import {
   createMediaAdapter,
   createMediaBrandSource,
@@ -160,18 +170,20 @@ const connections = createConnectionsService({
   clock: systemClock,
 });
 
+// Without a key (local dev only; production config requires it) search fails closed.
+const embedder = createEmbedder({
+  gateway:
+    config.VOYAGE_API_KEY === undefined
+      ? createUnconfiguredEmbeddingGateway()
+      : createVoyageGateway({ apiKey: config.VOYAGE_API_KEY.reveal() }),
+  spend: createLedgerSpendGuard(db, uuidV7Generator, systemClock),
+  clock: systemClock,
+  ids: uuidV7Generator,
+});
+
 const brandBrain = createBrandBrainService({
   uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),
-  // Without a key (local dev only; production config requires it) search fails closed.
-  embedder: createEmbedder({
-    gateway:
-      config.VOYAGE_API_KEY === undefined
-        ? createUnconfiguredEmbeddingGateway()
-        : createVoyageGateway({ apiKey: config.VOYAGE_API_KEY.reveal() }),
-    spend: createLedgerSpendGuard(db, uuidV7Generator, systemClock),
-    clock: systemClock,
-    ids: uuidV7Generator,
-  }),
+  embedder,
   ids: uuidV7Generator,
   clock: systemClock,
 });
@@ -199,8 +211,14 @@ const app = await buildApp({
       ids: uuidV7Generator,
       clock: systemClock,
       // Decided with their own record, under their own permission: the pipeline's outreach and
-      // proposals (ADR 0036), content reviews (ADR 0037) and budget proposals (ADR 0042).
-      moduleDecidedKinds: [...PIPELINE_APPROVAL_KINDS, CONTENT_REVIEW_KIND, MEDIA_PROPOSAL_KIND],
+      // proposals (ADR 0036), content reviews (ADR 0037), gap documents (ADR 0038) and budget
+      // proposals (ADR 0042).
+      moduleDecidedKinds: [
+        ...PIPELINE_APPROVAL_KINDS,
+        CONTENT_REVIEW_KIND,
+        GAP_DOCUMENT_REVIEW_KIND,
+        MEDIA_PROPOSAL_KIND,
+      ],
     }),
   ),
   analytics: createAnalyticsAdapter(
@@ -269,6 +287,23 @@ const app = await buildApp({
     createContentService({
       uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
       brands: createContentBrandSource(brandBrain),
+      ids: uuidV7Generator,
+      clock: systemClock,
+    }),
+  ),
+  feedback: createFeedbackAdapter(
+    createFeedbackService({
+      uow: createKyselyFeedbackUnitOfWork({
+        db,
+        ids: uuidV7Generator,
+        clock: systemClock,
+        knowledgeIn: createFeedbackKnowledge({
+          ids: uuidV7Generator,
+          clock: systemClock,
+          embedder,
+        }),
+      }),
+      brands: createFeedbackBrandSource(brandBrain),
       ids: uuidV7Generator,
       clock: systemClock,
     }),
