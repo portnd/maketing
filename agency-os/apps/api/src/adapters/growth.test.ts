@@ -20,8 +20,8 @@ import {
 
 const TENANT = '01938f3e-0000-7000-8000-000000000001' as TenantId;
 const BRAND = '01938f3e-0000-7000-8000-000000000003' as BrandId;
-const USER = '01938f3e-0000-7000-8000-0000000000a1' as UserId;
-const SCOPE = { tenantId: TENANT, userId: USER };
+const MEMBER_ID = '01938f3e-0000-7000-8000-0000000000a1' as UserId;
+const SCOPE = { tenantId: TENANT, userId: MEMBER_ID };
 const AT = new Date('2026-12-02T03:00:00.000Z');
 
 const signal: TrendSignal = {
@@ -83,7 +83,7 @@ const lesson: Lesson = {
   lastCheck: { ...evaluation, outcome: 'does_not_hold' },
   staleReason: 'effect_gone',
   staleSince: AT,
-  decidedBy: USER,
+  decidedBy: MEMBER_ID,
   decidedAt: AT,
   createdBy: { type: 'agent', id: 'chat' },
   createdAt: AT,
@@ -265,7 +265,7 @@ describe('createGrowthAdapter', () => {
     return { mocks, fake: mocks as unknown as GrowthService };
   }
   const ref = { tenantId: TENANT, brandId: BRAND };
-  const user = { type: 'user', id: USER };
+  const user = { type: 'user', id: MEMBER_ID };
 
   it('acts as the signed-in user on every call', async () => {
     const { mocks, fake } = service();
@@ -318,7 +318,7 @@ describe('createGrowthAdapter', () => {
       user,
     );
     await adapter.decideLesson(SCOPE, BRAND, lesson.id, 'reject', 'note');
-    expect(mocks.decideLesson).toHaveBeenCalledWith(ref, lesson.id, 'reject', USER, 'note');
+    expect(mocks.decideLesson).toHaveBeenCalledWith(ref, lesson.id, 'reject', MEMBER_ID, 'note');
     await adapter.proposeRetirement(SCOPE, BRAND, lesson.id);
     expect(mocks.proposeRetirement).toHaveBeenCalledWith(ref, lesson.id, user);
     expect(await adapter.getSettings(SCOPE, BRAND)).toMatchObject({

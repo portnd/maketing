@@ -138,6 +138,7 @@ describe('ensureGrowthSchedules', () => {
     const daily = await client.schedule.getHandle(GROWTH_TREND_SCHEDULE_ID).describe();
     expect(daily.action).toMatchObject({
       workflowType: 'growthTrendScan',
+      workflowId: 'growth-trend-scan',
       taskQueue: 'growth-schedule-test',
     });
     expect(daily.spec.timezone).toBe('Asia/Bangkok');

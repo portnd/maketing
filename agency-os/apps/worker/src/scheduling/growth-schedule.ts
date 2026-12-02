@@ -19,6 +19,7 @@ export async function ensureGrowthSchedules(
 ): Promise<{ readonly trends: 'created' | 'exists'; readonly lessons: 'created' | 'exists' }> {
   const ensure = async (
     scheduleId: string,
+    workflowId: string,
     workflowType: string,
     calendar: { hour: number; minute: number; dayOfWeek?: 'MONDAY'; comment: string },
   ): Promise<'created' | 'exists'> => {
@@ -29,7 +30,7 @@ export async function ensureGrowthSchedules(
         action: {
           type: 'startWorkflow',
           workflowType,
-          workflowId: scheduleId.replace(/-(daily|weekly)$/, ''),
+          workflowId,
           taskQueue,
           args: [],
         },
@@ -42,16 +43,21 @@ export async function ensureGrowthSchedules(
     }
   };
   return {
-    trends: await ensure(GROWTH_TREND_SCHEDULE_ID, 'growthTrendScan', {
+    trends: await ensure(GROWTH_TREND_SCHEDULE_ID, 'growth-trend-scan', 'growthTrendScan', {
       hour: 9,
       minute: 30,
       comment: 'every day at 09:30',
     }),
-    lessons: await ensure(GROWTH_RECHECK_SCHEDULE_ID, 'growthLessonRecheck', {
-      dayOfWeek: 'MONDAY',
-      hour: 10,
-      minute: 0,
-      comment: 'every Monday at 10:00',
-    }),
+    lessons: await ensure(
+      GROWTH_RECHECK_SCHEDULE_ID,
+      'growth-lesson-recheck',
+      'growthLessonRecheck',
+      {
+        dayOfWeek: 'MONDAY',
+        hour: 10,
+        minute: 0,
+        comment: 'every Monday at 10:00',
+      },
+    ),
   };
 }
