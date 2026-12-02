@@ -49,6 +49,7 @@ Source decisions: `ACTION_PLAN.md` §2.2 (A1–A22). Rules: `ENGINEERING_STANDAR
 | [0029](0029-mcp-connector-read-only-over-the-api.md)                             | MCP connector, phase 1: read-only tools over the existing API                                                | Accepted; phase 2 in 0030                       | 2026-12-02 |
 | [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md)                       | Agent chat over MCP as the reasoning layer; server-side model calls optional                                 | Accepted; amends 0015, 0019, 0025               | 2026-12-02 |
 | [0031](0031-onboarding-data-readiness.md)                                        | Client onboarding, phase 1: a data requirement registry in code and a readiness score                        | Accepted                                        | 2026-12-02 |
+| [0032](0032-web-engine-design-directions-site-workspaces-and-hosting-targets.md) | Web Engine: design directions as data, one site workspace per brand, pluggable hosting targets               | Proposed                                        | 2026-12-02 |
 
 ## Open verification items (from the ADRs above)
 
@@ -63,4 +64,6 @@ Source decisions: `ACTION_PLAN.md` §2.2 (A1–A22). Rules: `ENGINEERING_STANDAR
 | Langfuse self-hosting dependencies                                                                                                                                                                                      | 0018                               | at setup              |
 | Web Vitals CI gate (none yet)                                                                                                                                                                                           | 0017                               | before W12            |
 | OpenAPI breaking-change detection tool                                                                                                                                                                                  | 0003                               | W1                    |
+| Private package registry for `@agency-os/site-kit`                                                                                                                                                                      | 0032                               | Web sprint 1          |
+| GitHub App minimum permissions for per-site repositories; App Platform app/custom-domain limits and cost per site; Cloudflare custom hostname cost                                                                      | 0032                               | Web sprint 2          |
 | Corepack bundling in future Node.js majors                                                                                                                                                                              | 0021                               | next Node LTS upgrade |
