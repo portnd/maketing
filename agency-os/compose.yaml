@@ -27,6 +27,7 @@ x-dev-volumes: &dev-volumes
   - dev-nm-modules-approvals:/repo/modules/approvals/node_modules
   - dev-nm-modules-booking:/repo/modules/booking/node_modules
   - dev-nm-modules-brand-brain:/repo/modules/brand-brain/node_modules
+  - dev-nm-modules-onboarding:/repo/modules/onboarding/node_modules
   - dev-nm-platform-agent-runtime:/repo/platform/agent-runtime/node_modules
   - dev-nm-platform-audit:/repo/platform/audit/node_modules
   - dev-nm-platform-config:/repo/platform/config/node_modules
@@ -265,6 +266,7 @@ volumes:
   dev-nm-modules-approvals:
   dev-nm-modules-booking:
   dev-nm-modules-brand-brain:
+  dev-nm-modules-onboarding:
   dev-nm-platform-agent-runtime:
   dev-nm-platform-audit:
   dev-nm-platform-config:
