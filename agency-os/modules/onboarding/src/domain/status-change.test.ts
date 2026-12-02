@@ -43,7 +43,7 @@ describe('validateStatusChange', () => {
     const result = validateStatusChange({
       key: KEY,
       status: 'provided',
-      evidenceUrl: 'HTTPS://Drive.Example.com/a b'.replace(' ', '%20'),
+      evidenceUrl: 'HTTPS://Drive.Example.com/a%20b',
     });
     expect(result).toMatchObject({
       ok: true,

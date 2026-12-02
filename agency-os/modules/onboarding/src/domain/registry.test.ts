@@ -95,6 +95,7 @@ describe('data requirement registry', () => {
     [`media.${'x'.repeat(61)}`, true],
     [`media.${'x'.repeat(62)}`, false],
   ])('key format accepts %s: %s', (key, valid) => {
+    // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- anchored pattern without nested quantifiers: linear time
     expect(REQUIREMENT_KEY_FORMAT.test(key)).toBe(valid);
   });
 });
