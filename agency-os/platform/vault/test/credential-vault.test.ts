@@ -144,14 +144,33 @@ describe('credential vault (PostgreSQL)', () => {
       ),
     );
     const events = await withClient(adminUrl, (client) =>
-      client.query<{ action: string; actor_id: string; metadata: unknown }>(
-        'SELECT action, actor_id, metadata FROM core.audit_events WHERE tenant_id = $1 ORDER BY seq',
+      client.query<{
+        action: string;
+        actor_id: string;
+        target_type: string;
+        target_id: string;
+        metadata: unknown;
+      }>(
+        `SELECT action, actor_id, target_type, target_id, metadata
+           FROM core.audit_events WHERE tenant_id = $1 ORDER BY seq`,
         [tenantId],
       ),
     );
-    expect(events.rows.map((event) => [event.action, event.actor_id])).toEqual([
-      ['vault.credential_stored', 'user-1'],
-      ['vault.credential_decrypted', 'worker'],
+    expect(events.rows).toEqual([
+      {
+        action: 'vault.credential_stored',
+        actor_id: 'user-1',
+        target_type: 'credential',
+        target_id: credentialId,
+        metadata: { provider: 'meta', purpose: 'read' },
+      },
+      {
+        action: 'vault.credential_decrypted',
+        actor_id: 'worker',
+        target_type: 'credential',
+        target_id: credentialId,
+        metadata: { provider: 'meta', purpose: 'read', reason: 'sync' },
+      },
     ]);
     expect(JSON.stringify(events.rows)).not.toContain(SECRET);
   });
@@ -282,6 +301,37 @@ describe('credential vault (PostgreSQL)', () => {
       ok: false,
       error: { code: 'VALIDATION_FAILED', details: { field } },
     });
+  });
+
+  it('stores what the table allows at its limits: 200-character labels and 32 KiB secrets', async () => {
+    const tenantId = await newTenant();
+    const secret = 'ก'.repeat(10_922) + 'xx'; // 32768 UTF-8 bytes
+    const label = '🔑'.repeat(200); // 200 characters for char_length, 400 UTF-16 units
+    const stored = await inTenant(tenantId, (trx) =>
+      storeCredential(
+        trx,
+        {
+          tenantId,
+          provider: 'meta',
+          purpose: 'write',
+          label,
+          secret: new Secret(secret),
+          createdBy: actor,
+        },
+        { ids, clock, key: k1.publicKey },
+      ),
+    );
+    if (!stored.ok) throw stored.error;
+    const revealed = await inTenant(tenantId, (trx) =>
+      revealCredential(
+        trx,
+        { tenantId, credentialId: stored.value },
+        { actor: worker, reason: 'x' },
+        { ids, clock, keys: k1.opener },
+      ),
+    );
+    expect(revealed.ok && revealed.value.secret.reveal()).toBe(secret);
+    expect(revealed).toMatchObject({ ok: true, value: { purpose: 'write' } });
   });
 
   it('stores nothing without a valid actor to audit', async () => {

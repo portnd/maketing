@@ -88,6 +88,39 @@ describe('envelope encryption', () => {
     expect(JSON.stringify(result)).not.toContain('secret-value');
   });
 
+  it('gives no oracle: every integrity failure is the same vague error, without details', () => {
+    const sealed = seal('secret-value', AAD, first.publicKey);
+    const flip = (bytes: Buffer) => {
+      const altered = Buffer.from(bytes);
+      altered[altered.length - 1] = (altered.at(-1) ?? 0) ^ 0x01;
+      return altered;
+    };
+    const failures = [
+      open({ ...sealed, ciphertext: flip(sealed.ciphertext) }, AAD, keys),
+      open({ ...sealed, authTag: flip(sealed.authTag) }, AAD, keys),
+      open({ ...sealed, iv: flip(sealed.iv) }, AAD, keys),
+      open({ ...sealed, wrappedKey: flip(sealed.wrappedKey) }, AAD, keys),
+      open(sealed, OTHER_AAD, keys),
+      open(sealed, AAD, new Map([['k1', second.privateKey]])),
+    ];
+    for (const failure of failures) {
+      expect(failure.ok).toBe(false);
+      if (failure.ok) continue;
+      expect(failure.error.code).toBe('INTERNAL');
+      expect(failure.error.message).toBe('A stored credential failed its integrity check');
+      expect(failure.error.details).toBeUndefined();
+    }
+  });
+
+  it.each([4, 8, 12, 15])(
+    'refuses an auth tag truncated to %i bytes (no forgery with a short tag)',
+    (length) => {
+      const sealed = seal('secret-value', AAD, first.publicKey);
+      const truncated = { ...sealed, authTag: sealed.authTag.subarray(0, length) };
+      expect(open(truncated, AAD, keys)).toMatchObject({ ok: false, error: { code: 'INTERNAL' } });
+    },
+  );
+
   it('does not decrypt under another binding (a row copied elsewhere)', () => {
     const sealed = seal('secret-value', AAD, first.publicKey);
     expect(open(sealed, OTHER_AAD, keys)).toMatchObject({ ok: false, error: { code: 'INTERNAL' } });
@@ -97,7 +130,24 @@ describe('envelope encryption', () => {
     const sealed = seal('secret-value', AAD, first.publicKey);
     expect(open(sealed, AAD, new Map([['k2', second.privateKey]]))).toMatchObject({
       ok: false,
+      error: {
+        code: 'CONFIG_INVALID',
+        message: 'The vault key for this credential is not configured',
+        details: { keyId: 'k1' },
+      },
+    });
+  });
+
+  it('looks keys up by the id stored with the secret, not by trying every key', () => {
+    const sealed = seal('secret-value', AAD, first.publicKey);
+    // The right private key exists, but under another id: refused, never decrypted.
+    expect(open(sealed, AAD, new Map([['k2', first.privateKey]]))).toMatchObject({
+      ok: false,
       error: { code: 'CONFIG_INVALID', details: { keyId: 'k1' } },
+    });
+    expect(open({ ...sealed, keyId: 'k2' }, AAD, keys)).toMatchObject({
+      ok: false,
+      error: { code: 'INTERNAL' },
     });
   });
 

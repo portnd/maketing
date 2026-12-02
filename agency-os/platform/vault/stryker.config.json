@@ -5,7 +5,13 @@
   "vitest": {
     "configFile": "vitest.mutation.config.ts"
   },
-  "mutate": ["src/domain/**/*.ts", "!src/**/*.test.ts", "!src/**/index.ts"],
+  "mutate": [
+    "src/domain/**/*.ts",
+    "src/infrastructure/envelope.ts",
+    "src/infrastructure/keys.ts",
+    "!src/**/*.test.ts",
+    "!src/**/index.ts"
+  ],
   "thresholds": {
     "high": 90,
     "low": 80,
