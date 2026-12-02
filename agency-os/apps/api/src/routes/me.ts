@@ -1,13 +1,22 @@
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { ROLES } from '../auth/permissions.js';
+import { grantedPermissions, isRole, PERMISSIONS, ROLES } from '../auth/permissions.js';
 import { access, requirePrincipal } from '../http/access.js';
 import type { IdentityDirectory } from '../ports.js';
 
 const meResponse = z.object({
   userId: z.uuid(),
   memberships: z.array(
-    z.object({ tenantId: z.uuid(), tenantName: z.string(), role: z.enum(ROLES) }),
+    z.object({
+      tenantId: z.uuid(),
+      tenantName: z.string(),
+      role: z.enum(ROLES),
+      permissions: z
+        .array(z.enum(PERMISSIONS))
+        .describe(
+          'What the role may do in this tenant (ADR 0039). Clients use it only to hide what the API would refuse; the API checks every call.',
+        ),
+    }),
   ),
 });
 
@@ -28,9 +37,14 @@ export const meRoutes: FastifyPluginCallbackZod<{ identity: IdentityDirectory }>
     },
     async (request) => {
       const principal = requirePrincipal(request.principal);
+      const memberships = await options.identity.listMemberships(principal.userId);
       return {
         userId: principal.userId,
-        memberships: await options.identity.listMemberships(principal.userId),
+        memberships: memberships.map((membership) => ({
+          ...membership,
+          // An unknown role fails the response schema below, so it never reaches a client.
+          permissions: isRole(membership.role) ? grantedPermissions(membership.role) : [],
+        })),
       };
     },
   );

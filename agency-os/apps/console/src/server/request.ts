@@ -3,7 +3,7 @@ import { readProcessEnvironment } from '@agency-os/config';
 import { cookies, headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
-import { createApiClient, type ApiClient } from './api/client';
+import { createApiClient, type ApiClient, type Me, type Membership } from './api/client';
 import { ApiProblem } from './api/problem';
 import { sessionCookie } from './auth/cookies';
 import { REQUESTED_PATH_HEADER } from './requested-path';
@@ -60,4 +60,18 @@ export async function load<T>(returnTo: string, read: () => Promise<T>): Promise
     if (error instanceof ApiProblem && error.status === 401) redirect(await loginUrl(returnTo));
     throw error;
   }
+}
+
+/** The signed-in user and their memberships, read once per request (layouts and pages share it). */
+export const currentMe = cache(async (): Promise<Me> => {
+  const api = await requireApi('/');
+  return load('/', () => api.me());
+});
+
+/** The user's membership of a tenant, or the not-found page for a tenant they do not belong to. */
+export async function membershipOf(tenantId: string): Promise<Membership> {
+  const me = await currentMe();
+  const membership = me.memberships.find((item) => item.tenantId === tenantId);
+  if (membership === undefined) notFound();
+  return membership;
 }
