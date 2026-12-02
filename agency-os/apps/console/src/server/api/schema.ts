@@ -425,6 +425,1730 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/areas': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Service areas of a brand with their travel time */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                active: boolean;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                travelMinutes: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Add a service area; travelMinutes is blocked before and after every session there */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            active: boolean;
+            name: string;
+            travelMinutes: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              active: boolean;
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: uuid */
+              id: string;
+              name: string;
+              travelMinutes: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/areas/{areaId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Replace a service area */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          areaId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            active: boolean;
+            name: string;
+            travelMinutes: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              active: boolean;
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: uuid */
+              id: string;
+              name: string;
+              travelMinutes: number;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/availability': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Free slots for a service in an area over local dates (at most 14 days)
+     * @description Every 15 minutes, per provider who delivers the service. A slot fits when travel to the area, the session, the buffer and travel back all lie inside one working window and clear of time off and other bookings. Dates are Asia/Bangkok calendar days.
+     */
+    get: {
+      parameters: {
+        query: {
+          areaId: string;
+          from: string;
+          providerId?: string;
+          serviceId: string;
+          to: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: date-time */
+                endsAt: string;
+                /** Format: uuid */
+                providerId: string;
+                /** Format: date-time */
+                startsAt: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bookings starting in [from, to) (at most 62 days), by start time, paged
+     * @description `status` filters by a comma-separated list. Bookings show a customer id only; personal data needs booking.customer.read.
+     */
+    get: {
+      parameters: {
+        query: {
+          cursor?: string;
+          from: string;
+          limit?: number;
+          providerId?: string;
+          status?: string;
+          to: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: uuid */
+                areaId: string;
+                /** Format: date-time */
+                blockedFrom: string;
+                /** Format: date-time */
+                blockedUntil: string;
+                cancellation?: {
+                  /** Format: date-time */
+                  at: string;
+                  late: boolean;
+                  /** @enum {string} */
+                  reason:
+                    | 'customer_request'
+                    | 'customer_unreachable'
+                    | 'provider_unavailable'
+                    | 'emergency'
+                    | 'duplicate'
+                    | 'other';
+                };
+                /** @enum {string} */
+                channel: 'console' | 'chat' | 'line' | 'web';
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                currency: string;
+                /** Format: uuid */
+                customerId?: string;
+                /** Format: date-time */
+                endsAt: string;
+                /** Format: uuid */
+                id: string;
+                notes?: string;
+                priceMinor: number;
+                /** Format: uuid */
+                providerId: string;
+                /** Format: uuid */
+                serviceId: string;
+                /** Format: date-time */
+                startsAt: string;
+                /** @enum {string} */
+                status: 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Request a booking (status requested); a person confirms it
+     * @description Answers 409 CONFLICT when the provider is already booked at that time (also when two requests race: the database refuses the second). `customerId` may follow at confirmation.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: uuid */
+            areaId: string;
+            /** @enum {string} */
+            channel: 'console' | 'chat' | 'line' | 'web';
+            /** Format: uuid */
+            customerId?: string;
+            notes?: string;
+            /** Format: uuid */
+            providerId: string;
+            /** Format: uuid */
+            serviceId: string;
+            /** Format: date-time */
+            startsAt: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              areaId: string;
+              /** Format: date-time */
+              blockedFrom: string;
+              /** Format: date-time */
+              blockedUntil: string;
+              cancellation?: {
+                /** Format: date-time */
+                at: string;
+                late: boolean;
+                /** @enum {string} */
+                reason:
+                  | 'customer_request'
+                  | 'customer_unreachable'
+                  | 'provider_unavailable'
+                  | 'emergency'
+                  | 'duplicate'
+                  | 'other';
+              };
+              /** @enum {string} */
+              channel: 'console' | 'chat' | 'line' | 'web';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              customerId?: string;
+              /** Format: date-time */
+              endsAt: string;
+              /** Format: uuid */
+              id: string;
+              notes?: string;
+              priceMinor: number;
+              /** Format: uuid */
+              providerId: string;
+              /** Format: uuid */
+              serviceId: string;
+              /** Format: date-time */
+              startsAt: string;
+              /** @enum {string} */
+              status: 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings/{bookingId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One booking */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookingId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              areaId: string;
+              /** Format: date-time */
+              blockedFrom: string;
+              /** Format: date-time */
+              blockedUntil: string;
+              cancellation?: {
+                /** Format: date-time */
+                at: string;
+                late: boolean;
+                /** @enum {string} */
+                reason:
+                  | 'customer_request'
+                  | 'customer_unreachable'
+                  | 'provider_unavailable'
+                  | 'emergency'
+                  | 'duplicate'
+                  | 'other';
+              };
+              /** @enum {string} */
+              channel: 'console' | 'chat' | 'line' | 'web';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              customerId?: string;
+              /** Format: date-time */
+              endsAt: string;
+              /** Format: uuid */
+              id: string;
+              notes?: string;
+              priceMinor: number;
+              /** Format: uuid */
+              providerId: string;
+              /** Format: uuid */
+              serviceId: string;
+              /** Format: date-time */
+              startsAt: string;
+              /** @enum {string} */
+              status: 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings/{bookingId}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cancel a booking with a reason; flags it late by the brand's policy */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookingId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            reason:
+              | 'customer_request'
+              | 'customer_unreachable'
+              | 'provider_unavailable'
+              | 'emergency'
+              | 'duplicate'
+              | 'other';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              areaId: string;
+              /** Format: date-time */
+              blockedFrom: string;
+              /** Format: date-time */
+              blockedUntil: string;
+              cancellation?: {
+                /** Format: date-time */
+                at: string;
+                late: boolean;
+                /** @enum {string} */
+                reason:
+                  | 'customer_request'
+                  | 'customer_unreachable'
+                  | 'provider_unavailable'
+                  | 'emergency'
+                  | 'duplicate'
+                  | 'other';
+              };
+              /** @enum {string} */
+              channel: 'console' | 'chat' | 'line' | 'web';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              customerId?: string;
+              /** Format: date-time */
+              endsAt: string;
+              /** Format: uuid */
+              id: string;
+              notes?: string;
+              priceMinor: number;
+              /** Format: uuid */
+              providerId: string;
+              /** Format: uuid */
+              serviceId: string;
+              /** Format: date-time */
+              startsAt: string;
+              /** @enum {string} */
+              status: 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings/{bookingId}/complete': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark a confirmed booking completed (once it has started) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookingId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              areaId: string;
+              /** Format: date-time */
+              blockedFrom: string;
+              /** Format: date-time */
+              blockedUntil: string;
+              cancellation?: {
+                /** Format: date-time */
+                at: string;
+                late: boolean;
+                /** @enum {string} */
+                reason:
+                  | 'customer_request'
+                  | 'customer_unreachable'
+                  | 'provider_unavailable'
+                  | 'emergency'
+                  | 'duplicate'
+                  | 'other';
+              };
+              /** @enum {string} */
+              channel: 'console' | 'chat' | 'line' | 'web';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              customerId?: string;
+              /** Format: date-time */
+              endsAt: string;
+              /** Format: uuid */
+              id: string;
+              notes?: string;
+              priceMinor: number;
+              /** Format: uuid */
+              providerId: string;
+              /** Format: uuid */
+              serviceId: string;
+              /** Format: date-time */
+              startsAt: string;
+              /** @enum {string} */
+              status: 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings/{bookingId}/confirm': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Confirm a requested booking; it needs a customer (given here or before) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookingId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: uuid */
+            customerId?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              areaId: string;
+              /** Format: date-time */
+              blockedFrom: string;
+              /** Format: date-time */
+              blockedUntil: string;
+              cancellation?: {
+                /** Format: date-time */
+                at: string;
+                late: boolean;
+                /** @enum {string} */
+                reason:
+                  | 'customer_request'
+                  | 'customer_unreachable'
+                  | 'provider_unavailable'
+                  | 'emergency'
+                  | 'duplicate'
+                  | 'other';
+              };
+              /** @enum {string} */
+              channel: 'console' | 'chat' | 'line' | 'web';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              customerId?: string;
+              /** Format: date-time */
+              endsAt: string;
+              /** Format: uuid */
+              id: string;
+              notes?: string;
+              priceMinor: number;
+              /** Format: uuid */
+              providerId: string;
+              /** Format: uuid */
+              serviceId: string;
+              /** Format: date-time */
+              startsAt: string;
+              /** @enum {string} */
+              status: 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings/{bookingId}/no-show': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark a confirmed booking as a no-show (once it has started) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookingId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              areaId: string;
+              /** Format: date-time */
+              blockedFrom: string;
+              /** Format: date-time */
+              blockedUntil: string;
+              cancellation?: {
+                /** Format: date-time */
+                at: string;
+                late: boolean;
+                /** @enum {string} */
+                reason:
+                  | 'customer_request'
+                  | 'customer_unreachable'
+                  | 'provider_unavailable'
+                  | 'emergency'
+                  | 'duplicate'
+                  | 'other';
+              };
+              /** @enum {string} */
+              channel: 'console' | 'chat' | 'line' | 'web';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              customerId?: string;
+              /** Format: date-time */
+              endsAt: string;
+              /** Format: uuid */
+              id: string;
+              notes?: string;
+              priceMinor: number;
+              /** Format: uuid */
+              providerId: string;
+              /** Format: uuid */
+              serviceId: string;
+              /** Format: date-time */
+              startsAt: string;
+              /** @enum {string} */
+              status: 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings/{bookingId}/reschedule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Move a requested or confirmed booking (optionally to another provider) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          bookingId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: uuid */
+            providerId?: string;
+            /** Format: date-time */
+            startsAt: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              areaId: string;
+              /** Format: date-time */
+              blockedFrom: string;
+              /** Format: date-time */
+              blockedUntil: string;
+              cancellation?: {
+                /** Format: date-time */
+                at: string;
+                late: boolean;
+                /** @enum {string} */
+                reason:
+                  | 'customer_request'
+                  | 'customer_unreachable'
+                  | 'provider_unavailable'
+                  | 'emergency'
+                  | 'duplicate'
+                  | 'other';
+              };
+              /** @enum {string} */
+              channel: 'console' | 'chat' | 'line' | 'web';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              currency: string;
+              /** Format: uuid */
+              customerId?: string;
+              /** Format: date-time */
+              endsAt: string;
+              /** Format: uuid */
+              id: string;
+              notes?: string;
+              priceMinor: number;
+              /** Format: uuid */
+              providerId: string;
+              /** Format: uuid */
+              serviceId: string;
+              /** Format: date-time */
+              startsAt: string;
+              /** @enum {string} */
+              status: 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/customers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add a customer; their data is encrypted and not returned
+     * @description Needs a phone number (Thai numbers as typed, or +country code) or a LINE ID. The answer is the id only: reading the data back needs booking.customer.read.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            address?: string;
+            lineId?: string;
+            name: string;
+            phone?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: uuid */
+              id: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/customers/{customerId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A customer's personal data (decrypted; every read is audited) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          customerId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              address?: string;
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: uuid */
+              id: string;
+              lineId?: string;
+              name: string;
+              phone?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/customers/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Find customers by phone number (decrypted; every customer shown is audited)
+     * @description A POST so the phone number never appears in a URL or an access log. Matching uses a keyed hash, never the stored data.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            phone: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                address?: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: uuid */
+                id: string;
+                lineId?: string;
+                name: string;
+                phone?: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Providers (practitioners) of a brand with the services each delivers */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                active: boolean;
+                /** Format: date-time */
+                createdAt: string;
+                displayName: string;
+                /** Format: uuid */
+                id: string;
+                serviceIds: string[];
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Add a provider and the services they deliver */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            active: boolean;
+            displayName: string;
+            serviceIds: string[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              active: boolean;
+              /** Format: date-time */
+              createdAt: string;
+              displayName: string;
+              /** Format: uuid */
+              id: string;
+              serviceIds: string[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Replace a provider (name, active, services delivered) */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          providerId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            active: boolean;
+            displayName: string;
+            serviceIds: string[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              active: boolean;
+              /** Format: date-time */
+              createdAt: string;
+              displayName: string;
+              /** Format: uuid */
+              id: string;
+              serviceIds: string[];
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}/time-off': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A provider's absences that have not ended, earliest first */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          providerId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                endsAt: string;
+                /** Format: uuid */
+                id: string;
+                note?: string;
+                /** Format: uuid */
+                providerId: string;
+                /** Format: date-time */
+                startsAt: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Add an absence [startsAt, endsAt) for a provider (at most 366 days) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          providerId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: date-time */
+            endsAt: string;
+            note?: string;
+            /** Format: date-time */
+            startsAt: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: date-time */
+              endsAt: string;
+              /** Format: uuid */
+              id: string;
+              note?: string;
+              /** Format: uuid */
+              providerId: string;
+              /** Format: date-time */
+              startsAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}/time-off/{timeOffId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove an absence */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          providerId: string;
+          tenantId: string;
+          timeOffId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}/weekly-hours': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A provider's recurring working hours: ISO weekday (1 = Monday) and minutes after local midnight (Asia/Bangkok) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          providerId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              windows: {
+                endMinute: number;
+                startMinute: number;
+                weekday: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    /** Replace a provider's whole week of working hours */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          providerId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            windows: {
+              endMinute: number;
+              startMinute: number;
+              weekday: number;
+            }[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              windows: {
+                endMinute: number;
+                startMinute: number;
+                weekday: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/services': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Bookable services of a brand (active and inactive), oldest first */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                active: boolean;
+                /** @enum {string} */
+                audience: 'b2c' | 'b2b';
+                bufferMinutes: number;
+                /** Format: date-time */
+                createdAt: string;
+                currency: string;
+                durationMinutes: number;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                priceMinor: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Add a bookable service; the price is in minor units (satang) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            active: boolean;
+            /** @enum {string} */
+            audience: 'b2c' | 'b2b';
+            bufferMinutes: number;
+            currency: string;
+            durationMinutes: number;
+            name: string;
+            priceMinor: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              active: boolean;
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              bufferMinutes: number;
+              /** Format: date-time */
+              createdAt: string;
+              currency: string;
+              durationMinutes: number;
+              /** Format: uuid */
+              id: string;
+              name: string;
+              priceMinor: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/services/{serviceId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Replace a service; set active=false to stop offering it (bookings keep it) */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          serviceId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            active: boolean;
+            /** @enum {string} */
+            audience: 'b2c' | 'b2b';
+            bufferMinutes: number;
+            currency: string;
+            durationMinutes: number;
+            name: string;
+            priceMinor: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              active: boolean;
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              bufferMinutes: number;
+              /** Format: date-time */
+              createdAt: string;
+              currency: string;
+              durationMinutes: number;
+              /** Format: uuid */
+              id: string;
+              name: string;
+              priceMinor: number;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The brand's cancellation policy (default: late within 24 hours) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              lateCancellationHours: number;
+            };
+          };
+        };
+      };
+    };
+    /** Set the brand's cancellation policy */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            lateCancellationHours: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              lateCancellationHours: number;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/connections': {
     parameters: {
       query?: never;

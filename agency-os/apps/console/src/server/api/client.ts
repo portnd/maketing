@@ -68,6 +68,73 @@ export type ErasureReason = NonNullable<
   paths['/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}']['delete']['parameters']['query']
 >['reason'];
 
+export type BookableService = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/services',
+  'get',
+  200
+>['items'][number];
+export type BookingProvider = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers',
+  'get',
+  200
+>['items'][number];
+export type ServiceArea = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/areas',
+  'get',
+  200
+>['items'][number];
+export type WeeklyWindow = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}/weekly-hours',
+  'get',
+  200
+>['windows'][number];
+export type TimeOff = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}/time-off',
+  'get',
+  200
+>['items'][number];
+export type BookingSettings = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/settings',
+  'get',
+  200
+>;
+export type FreeSlot = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/availability',
+  'get',
+  200
+>['items'][number];
+export type Booking = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings',
+  'get',
+  200
+>['items'][number];
+export type BookingStatus = Booking['status'];
+export type CancellationReason = NonNullable<Booking['cancellation']>['reason'];
+export type Customer = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/booking/customers/{customerId}',
+  'get',
+  200
+>;
+export type ServiceInput = Omit<BookableService, 'id' | 'createdAt'>;
+export type ProviderInput = Omit<BookingProvider, 'id' | 'createdAt'>;
+export type AreaInput = Omit<ServiceArea, 'id' | 'createdAt'>;
+
+export interface NewBooking {
+  readonly serviceId: string;
+  readonly areaId: string;
+  readonly providerId: string;
+  readonly startsAt: string;
+  readonly customerId?: string;
+  readonly notes?: string;
+}
+
+export interface NewCustomer {
+  readonly name: string;
+  readonly phone?: string;
+  readonly lineId?: string;
+  readonly address?: string;
+}
+
 export interface NewDocument {
   readonly kind: DocumentKind;
   readonly title: string;
@@ -179,6 +246,111 @@ export interface ApiClient {
     brandId: string,
     days: number,
   ) => Promise<PageTwoReport>;
+  readonly listServices: (tenantId: string, brandId: string) => Promise<readonly BookableService[]>;
+  readonly saveService: (
+    tenantId: string,
+    brandId: string,
+    service: ServiceInput,
+    serviceId?: string,
+  ) => Promise<BookableService>;
+  readonly listProviders: (
+    tenantId: string,
+    brandId: string,
+  ) => Promise<readonly BookingProvider[]>;
+  readonly saveProvider: (
+    tenantId: string,
+    brandId: string,
+    provider: ProviderInput,
+    providerId?: string,
+  ) => Promise<BookingProvider>;
+  readonly listAreas: (tenantId: string, brandId: string) => Promise<readonly ServiceArea[]>;
+  readonly saveArea: (
+    tenantId: string,
+    brandId: string,
+    area: AreaInput,
+    areaId?: string,
+  ) => Promise<ServiceArea>;
+  readonly getWeeklyHours: (
+    tenantId: string,
+    brandId: string,
+    providerId: string,
+  ) => Promise<readonly WeeklyWindow[]>;
+  readonly replaceWeeklyHours: (
+    tenantId: string,
+    brandId: string,
+    providerId: string,
+    windows: readonly WeeklyWindow[],
+  ) => Promise<void>;
+  readonly listTimeOff: (
+    tenantId: string,
+    brandId: string,
+    providerId: string,
+  ) => Promise<readonly TimeOff[]>;
+  readonly addTimeOff: (
+    tenantId: string,
+    brandId: string,
+    providerId: string,
+    timeOff: { readonly startsAt: string; readonly endsAt: string; readonly note?: string },
+  ) => Promise<void>;
+  readonly removeTimeOff: (
+    tenantId: string,
+    brandId: string,
+    providerId: string,
+    timeOffId: string,
+  ) => Promise<void>;
+  readonly getBookingSettings: (tenantId: string, brandId: string) => Promise<BookingSettings>;
+  readonly updateBookingSettings: (
+    tenantId: string,
+    brandId: string,
+    settings: BookingSettings,
+  ) => Promise<void>;
+  readonly findAvailability: (
+    tenantId: string,
+    brandId: string,
+    query: {
+      readonly serviceId: string;
+      readonly areaId: string;
+      readonly from: string;
+      readonly to: string;
+    },
+  ) => Promise<readonly FreeSlot[]>;
+  /** Bookings starting in [from, to) (ISO timestamps), first page of up to 200. */
+  readonly listBookings: (
+    tenantId: string,
+    brandId: string,
+    range: { readonly from: string; readonly to: string },
+  ) => Promise<readonly Booking[]>;
+  readonly requestBooking: (
+    tenantId: string,
+    brandId: string,
+    booking: NewBooking,
+  ) => Promise<Booking>;
+  readonly confirmBooking: (
+    tenantId: string,
+    brandId: string,
+    bookingId: string,
+    customerId?: string,
+  ) => Promise<void>;
+  readonly completeBooking: (tenantId: string, brandId: string, bookingId: string) => Promise<void>;
+  readonly markNoShow: (tenantId: string, brandId: string, bookingId: string) => Promise<void>;
+  readonly cancelBooking: (
+    tenantId: string,
+    brandId: string,
+    bookingId: string,
+    reason: CancellationReason,
+  ) => Promise<void>;
+  /** Seals the customer's data in the API; answers with the id only. */
+  readonly createCustomer: (
+    tenantId: string,
+    brandId: string,
+    customer: NewCustomer,
+  ) => Promise<{ readonly id: string }>;
+  /** Decrypted; the API audits every read. */
+  readonly getCustomer: (
+    tenantId: string,
+    brandId: string,
+    customerId: string,
+  ) => Promise<Customer>;
 }
 
 /**
@@ -397,6 +569,223 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
             ...(change.note === undefined ? {} : { note: change.note }),
             ...(change.evidenceUrl === undefined ? {} : { evidenceUrl: change.evidenceUrl }),
           },
+        }),
+      );
+    },
+
+    async listServices(tenantId, brandId) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/booking/services', {
+          params: brandPath(tenantId, brandId),
+        }),
+      ).items;
+    },
+
+    async saveService(tenantId, brandId, service, serviceId) {
+      return serviceId === undefined
+        ? unwrap(
+            await client.POST('/v1/tenants/{tenantId}/brands/{brandId}/booking/services', {
+              params: brandPath(tenantId, brandId),
+              body: service,
+            }),
+          )
+        : unwrap(
+            await client.PUT(
+              '/v1/tenants/{tenantId}/brands/{brandId}/booking/services/{serviceId}',
+              { params: { path: { tenantId, brandId, serviceId } }, body: service },
+            ),
+          );
+    },
+
+    async listProviders(tenantId, brandId) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/booking/providers', {
+          params: brandPath(tenantId, brandId),
+        }),
+      ).items;
+    },
+
+    async saveProvider(tenantId, brandId, provider, providerId) {
+      const body = { ...provider, serviceIds: [...provider.serviceIds] };
+      return providerId === undefined
+        ? unwrap(
+            await client.POST('/v1/tenants/{tenantId}/brands/{brandId}/booking/providers', {
+              params: brandPath(tenantId, brandId),
+              body,
+            }),
+          )
+        : unwrap(
+            await client.PUT(
+              '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}',
+              { params: { path: { tenantId, brandId, providerId } }, body },
+            ),
+          );
+    },
+
+    async listAreas(tenantId, brandId) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/booking/areas', {
+          params: brandPath(tenantId, brandId),
+        }),
+      ).items;
+    },
+
+    async saveArea(tenantId, brandId, area, areaId) {
+      return areaId === undefined
+        ? unwrap(
+            await client.POST('/v1/tenants/{tenantId}/brands/{brandId}/booking/areas', {
+              params: brandPath(tenantId, brandId),
+              body: area,
+            }),
+          )
+        : unwrap(
+            await client.PUT('/v1/tenants/{tenantId}/brands/{brandId}/booking/areas/{areaId}', {
+              params: { path: { tenantId, brandId, areaId } },
+              body: area,
+            }),
+          );
+    },
+
+    async getWeeklyHours(tenantId, brandId, providerId) {
+      return unwrap(
+        await client.GET(
+          '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}/weekly-hours',
+          { params: { path: { tenantId, brandId, providerId } } },
+        ),
+      ).windows;
+    },
+
+    async replaceWeeklyHours(tenantId, brandId, providerId, windows) {
+      unwrap(
+        await client.PUT(
+          '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}/weekly-hours',
+          { params: { path: { tenantId, brandId, providerId } }, body: { windows: [...windows] } },
+        ),
+      );
+    },
+
+    async listTimeOff(tenantId, brandId, providerId) {
+      return unwrap(
+        await client.GET(
+          '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}/time-off',
+          { params: { path: { tenantId, brandId, providerId } } },
+        ),
+      ).items;
+    },
+
+    async addTimeOff(tenantId, brandId, providerId, timeOff) {
+      unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}/time-off',
+          { params: { path: { tenantId, brandId, providerId } }, body: timeOff },
+        ),
+      );
+    },
+
+    async removeTimeOff(tenantId, brandId, providerId, timeOffId) {
+      expectNoContent(
+        await client.DELETE(
+          '/v1/tenants/{tenantId}/brands/{brandId}/booking/providers/{providerId}/time-off/{timeOffId}',
+          { params: { path: { tenantId, brandId, providerId, timeOffId } } },
+        ),
+      );
+    },
+
+    async getBookingSettings(tenantId, brandId) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/booking/settings', {
+          params: brandPath(tenantId, brandId),
+        }),
+      );
+    },
+
+    async updateBookingSettings(tenantId, brandId, settings) {
+      unwrap(
+        await client.PUT('/v1/tenants/{tenantId}/brands/{brandId}/booking/settings', {
+          params: brandPath(tenantId, brandId),
+          body: settings,
+        }),
+      );
+    },
+
+    async findAvailability(tenantId, brandId, query) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/booking/availability', {
+          params: { path: { tenantId, brandId }, query },
+        }),
+      ).items;
+    },
+
+    async listBookings(tenantId, brandId, range) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings', {
+          params: { path: { tenantId, brandId }, query: { ...range, limit: 200 } },
+        }),
+      ).items;
+    },
+
+    async requestBooking(tenantId, brandId, booking) {
+      return unwrap(
+        await client.POST('/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings', {
+          params: brandPath(tenantId, brandId),
+          body: { ...booking, channel: 'console' },
+        }),
+      );
+    },
+
+    async confirmBooking(tenantId, brandId, bookingId, customerId) {
+      unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings/{bookingId}/confirm',
+          {
+            params: { path: { tenantId, brandId, bookingId } },
+            body: customerId === undefined ? {} : { customerId },
+          },
+        ),
+      );
+    },
+
+    async completeBooking(tenantId, brandId, bookingId) {
+      unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings/{bookingId}/complete',
+          { params: { path: { tenantId, brandId, bookingId } } },
+        ),
+      );
+    },
+
+    async markNoShow(tenantId, brandId, bookingId) {
+      unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings/{bookingId}/no-show',
+          { params: { path: { tenantId, brandId, bookingId } } },
+        ),
+      );
+    },
+
+    async cancelBooking(tenantId, brandId, bookingId, reason) {
+      unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/booking/bookings/{bookingId}/cancel',
+          { params: { path: { tenantId, brandId, bookingId } }, body: { reason } },
+        ),
+      );
+    },
+
+    async createCustomer(tenantId, brandId, customer) {
+      const created = unwrap(
+        await client.POST('/v1/tenants/{tenantId}/brands/{brandId}/booking/customers', {
+          params: brandPath(tenantId, brandId),
+          body: customer,
+        }),
+      );
+      return { id: created.id };
+    },
+
+    async getCustomer(tenantId, brandId, customerId) {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/booking/customers/{customerId}', {
+          params: { path: { tenantId, brandId, customerId } },
         }),
       );
     },
