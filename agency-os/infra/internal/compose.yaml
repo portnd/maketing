@@ -191,6 +191,10 @@ services:
       # Seals Meta tokens into the vault; the API never holds the private key (ADR 0028 §4).
       VAULT_PUBLIC_KEYS: ${VAULT_PUBLIC_KEYS:?}
       VAULT_ACTIVE_KEY_ID: ${VAULT_ACTIVE_KEY_ID:?}
+      # Seals and opens booking customer data (ADR 0032 §5); only the API holds these keys.
+      BOOKING_DATA_KEYS: ${BOOKING_DATA_KEYS:?}
+      BOOKING_DATA_ACTIVE_KEY_ID: ${BOOKING_DATA_ACTIVE_KEY_ID:?}
+      BOOKING_LOOKUP_KEY: ${BOOKING_LOOKUP_KEY:?}
     depends_on:
       db-roles: { condition: service_completed_successfully }
       valkey: { condition: service_healthy }
