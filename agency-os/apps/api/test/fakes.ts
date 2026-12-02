@@ -16,6 +16,7 @@ import type {
   ConnectionViewDto,
   BrandDocumentView,
   BrandView,
+  DocumentTextView,
   ProfileExtractionView,
   ProfileView,
   MembershipView,
@@ -103,6 +104,18 @@ export const documentView = (id = DOCUMENT_1): BrandDocumentView => ({
   createdAt: '2026-12-01T03:00:00.000Z',
 });
 
+export const documentTextView = (): DocumentTextView => ({
+  documentId: DOCUMENT_1,
+  kind: 'service_doc',
+  title: 'Private Session ที่บ้าน',
+  totalChunks: 3,
+  chunks: [
+    { ordinal: 0, content: 'session ส่วนตัว 90 นาที' },
+    { ordinal: 1, content: 'ราคา 3,500 บาท' },
+  ],
+  nextChunk: 2,
+});
+
 export const profileView = (version = 1): ProfileView => ({
   version,
   status: 'draft',
@@ -165,6 +178,7 @@ export function fakeBrandBrain(): BrandBrainPort & {
     addDocument: (...args) =>
       answer('addDocument', args, { document: documentView(), created: true }),
     eraseDocument: (...args) => answer('eraseDocument', args, undefined),
+    readDocumentText: (...args) => answer('readDocumentText', args, documentTextView()),
     search: (...args) =>
       answer('search', args, [
         {

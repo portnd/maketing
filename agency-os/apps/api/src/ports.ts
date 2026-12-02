@@ -115,6 +115,18 @@ export interface BrandDocumentView {
   readonly createdAt: string;
 }
 
+/** A page of one document's stored (already redacted) text, in chunk order. */
+export interface DocumentTextView {
+  readonly documentId: string;
+  readonly kind: DocumentKind;
+  readonly title: string;
+  readonly sourceUri?: string;
+  readonly totalChunks: number;
+  readonly chunks: readonly { readonly ordinal: number; readonly content: string }[];
+  /** Present when more chunks follow; pass it back as `fromChunk`. */
+  readonly nextChunk?: number;
+}
+
 export interface SearchHitView {
   readonly documentId: string;
   readonly documentTitle: string;
@@ -174,6 +186,12 @@ export interface BrandBrainPort {
     documentId: string,
     reason: ErasureReason,
   ): Promise<Result<void, AppError>>;
+  readDocumentText(
+    scope: TenantAccessScope,
+    brandId: string,
+    documentId: string,
+    window: { readonly fromChunk: number; readonly maxChunks: number },
+  ): Promise<Result<DocumentTextView, AppError>>;
   search(
     scope: TenantAccessScope,
     brandId: string,

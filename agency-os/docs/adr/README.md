@@ -46,6 +46,8 @@ Source decisions: `ACTION_PLAN.md` §2.2 (A1–A22). Rules: `ENGINEERING_STANDAR
 | [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md)       | Stage 1 platform on DigitalOcean, with a self-hosted Keycloak identity provider                              | Accepted                                        | 2026-12-01 |
 | [0027](0027-ops-console-as-a-nextjs-backend-for-frontend.md)                     | Ops Console as a Next.js backend-for-frontend; tokens stay on the server, sessions in Valkey                 | Accepted                                        | 2026-12-01 |
 | [0028](0028-data-foundation-analytics-warehouse-and-credential-vault.md)         | Data foundation: analytics warehouse fed by scheduled syncs; credential vault the API can write but not read | Accepted                                        | 2026-12-01 |
+| [0029](0029-mcp-connector-read-only-over-the-api.md)                             | MCP connector, phase 1: read-only tools over the existing API                                                | Accepted; phase 2 in 0030                       | 2026-12-02 |
+| [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md)                       | Agent chat over MCP as the reasoning layer; server-side model calls optional                                 | Accepted; amends 0015, 0019, 0025               | 2026-12-02 |
 
 ## Open verification items (from the ADRs above)
 

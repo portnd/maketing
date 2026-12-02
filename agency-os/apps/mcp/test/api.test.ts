@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, createAgencyApi } from '../src/api.js';
-import { BRAND, TENANT } from './fixtures.js';
+import { BRAND, DOCUMENT, PROFILE, TENANT } from './fixtures.js';
 
-function api(respond: (url: URL) => Response) {
-  const requests: { url: URL; authorization: string | null }[] = [];
+function api(respond: (url: URL, init?: RequestInit) => Response) {
+  const requests: {
+    url: URL;
+    method: string;
+    authorization: string | null;
+    contentType: string | null;
+    body: unknown;
+  }[] = [];
   const fetch = (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    requests.push({ url, authorization: new Headers(init?.headers).get('authorization') });
-    return Promise.resolve(respond(url));
+    const headers = new Headers(init?.headers);
+    requests.push({
+      url,
+      method: init?.method ?? 'GET',
+      authorization: headers.get('authorization'),
+      contentType: headers.get('content-type'),
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+    });
+    return Promise.resolve(respond(url, init));
   };
   return {
     requests,
@@ -47,6 +60,100 @@ describe('Agency OS API client', () => {
       `/v1/tenants/${TENANT}/brands/${BRAND}/reports/seo-page-two?days=56&limit=100`,
     ]);
     expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
+  });
+
+  it('reads and writes Brand Brain with the caller token', async () => {
+    const version = {
+      version: 3,
+      status: 'draft',
+      createdBy: { type: 'user', id: 'u' },
+      createdAt: '2026-12-01T00:00:00.000Z',
+    };
+    const { requests, client } = api((url, init) => {
+      if (url.pathname.endsWith('/documents')) return Response.json({ items: [] });
+      if (url.pathname.endsWith('/text'))
+        return Response.json({
+          documentId: DOCUMENT,
+          kind: 'faq',
+          title: 'FAQ',
+          totalChunks: 1,
+          chunks: [{ ordinal: 0, content: 'x' }],
+        });
+      if (url.pathname.endsWith('/search')) return Response.json({ hits: [] });
+      if (url.pathname.endsWith('/profiles') && init?.method === 'GET')
+        return Response.json({ items: [version] });
+      return Response.json({ ...version, profile: PROFILE });
+    });
+    await client.brandDocuments('t1', TENANT, BRAND);
+    expect(
+      await client.documentText('t1', TENANT, BRAND, DOCUMENT, { fromChunk: 4, maxChunks: 10 }),
+    ).toMatchObject({ totalChunks: 1 });
+    await client.searchBrand('t1', TENANT, BRAND, { text: 'ราคา', limit: 5 });
+    expect(await client.brandProfiles('t1', TENANT, BRAND)).toEqual([version]);
+    await client.brandProfile('t1', TENANT, BRAND);
+    await client.brandProfile('t1', TENANT, BRAND, 7);
+    expect(await client.saveProfileDraft('t1', TENANT, BRAND, PROFILE)).toMatchObject({
+      version: 3,
+      profile: PROFILE,
+    });
+
+    const brand = `/v1/tenants/${TENANT}/brands/${BRAND}`;
+    expect(requests.map((r) => [r.method, `${r.url.pathname}${r.url.search}`])).toEqual([
+      ['GET', `${brand}/documents?limit=100`],
+      ['GET', `${brand}/documents/${DOCUMENT}/text?fromChunk=4&maxChunks=10`],
+      ['POST', `${brand}/search`],
+      ['GET', `${brand}/profiles`],
+      ['GET', `${brand}/profiles/approved`],
+      ['GET', `${brand}/profiles/7`],
+      ['POST', `${brand}/profiles`],
+    ]);
+    expect(requests[2]).toMatchObject({
+      contentType: 'application/json',
+      body: { query: 'ราคา', limit: 5 },
+    });
+    expect(requests[6]?.body).toEqual({ profile: PROFILE });
+    expect(requests[0]?.contentType).toBeNull();
+    expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
+  });
+
+  it('refuses a stored profile outside the schema and a bad version or document id', async () => {
+    const { requests, client } = api(() =>
+      Response.json({
+        version: 1,
+        status: 'approved',
+        createdBy: { type: 'user', id: 'u' },
+        createdAt: '2026-12-01T00:00:00.000Z',
+        profile: { identity: {} },
+      }),
+    );
+    await expect(client.brandProfile('t', TENANT, BRAND)).rejects.toMatchObject({
+      code: 'UNEXPECTED_RESPONSE',
+    });
+    requests.length = 0;
+    await expect(client.brandProfile('t', TENANT, BRAND, 0)).rejects.toThrow();
+    await expect(
+      client.documentText('t', TENANT, BRAND, '../x', { fromChunk: 0, maxChunks: 1 }),
+    ).rejects.toThrow();
+    expect(requests).toEqual([]);
+  });
+
+  it('keeps the rejected field paths, never the values', async () => {
+    const { client } = api(() =>
+      Response.json(
+        {
+          code: 'VALIDATION_FAILED',
+          issues: Array.from({ length: 12 }, (_, i) => ({ path: `/p${String(i)}`, message: 'm' })),
+        },
+        { status: 400 },
+      ),
+    );
+    const error = await client
+      .saveProfileDraft('t', TENANT, BRAND, PROFILE)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).paths).toEqual(
+      Array.from({ length: 10 }, (_, i) => `/p${String(i)}`),
+    );
   });
 
   it('turns a problem response into an ApiError with its code', async () => {

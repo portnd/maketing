@@ -1,0 +1,78 @@
+# Golden LLM evals, run on demand (ADR 0030).
+#
+# Day-to-day reasoning happens in agent chat over the MCP connector, so no server-side agent runs
+# in production and these suites no longer gate merges or deploys. Run them by hand, against the
+# real model, before turning a server-side agent on, or after changing an agent's prompt, its
+# dataset or the agent runtime:
+#   gh workflow run llm-evals.yml -f suites=all
+# They need the ANTHROPIC_API_KEY repository secret (an API key with credit) and fail without it.
+name: llm-evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      suites:
+        description: Which suites to run
+        type: choice
+        default: all
+        options:
+          - all
+          - brand
+          - profile
+          - analyst
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm-evals
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: agency-os
+
+jobs:
+  llm-evals:
+    name: LLM evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SUITES: ${{ inputs.suites }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the API key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error title=No ANTHROPIC_API_KEY::Add the ANTHROPIC_API_KEY repository secret (a key with credit) to run the golden evals."
+            exit 1
+          fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: agency-os/.nvmrc
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      # Approximate cost per run: brand USD 0.75, profile USD 1.70, analyst USD 0.40.
+      - name: Golden evals — claims checker and answer agent (≥ 50 cases each)
+        if: env.SUITES == 'all' || env.SUITES == 'brand'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Per suite; the suites run in parallel.
+          EVAL_MAX_USD: '2'
+        run: pnpm --filter @agency-os/brand-brain run "/^eval:(claims|answer)$/"
+      - name: Golden eval — profile extractor (50 cases)
+        if: env.SUITES == 'all' || env.SUITES == 'profile'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_PROFILE_MAX_USD: '4'
+        run: pnpm --filter @agency-os/brand-brain eval:profile
+      - name: Golden eval — marketing analyst (51 cases, real database in a container)
+        if: env.SUITES == 'all' || env.SUITES == 'analyst'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_MAX_USD: '2'
+        run: pnpm --filter @agency-os/analytics eval

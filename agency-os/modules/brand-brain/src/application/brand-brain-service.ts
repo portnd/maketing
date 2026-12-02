@@ -24,6 +24,7 @@ import {
   type BrandDocumentId,
   type BrandId,
   type DocumentInput,
+  type DocumentKind,
   type DocumentStatus,
 } from '../domain/document.js';
 import { normalizeText } from '../domain/text.js';
@@ -32,6 +33,7 @@ import type {
   BrandBrainTransaction,
   BrandBrainUnitOfWork,
   BrandRecord,
+  DocumentChunkText,
   DocumentRecord,
   SearchHit,
 } from './ports.js';
@@ -57,6 +59,12 @@ export const ERASURE_REASONS = [
   'ingested_in_error',
 ] as const;
 export type ErasureReason = (typeof ERASURE_REASONS)[number];
+
+/** Chunks returned by one document text read; 50 × 4,000 characters keeps a page under ~600 KB. */
+export const MAX_TEXT_CHUNKS = 50;
+export const DEFAULT_TEXT_CHUNKS = 20;
+/** Upper bound for `fromChunk`, far beyond the largest document (≈ 700 chunks). */
+export const MAX_TEXT_FROM_CHUNK = 1_000_000;
 
 export const EMBED_PURPOSE = 'brand_brain.document_embed';
 export const SEARCH_PURPOSE = 'brand_brain.search';
@@ -134,6 +142,28 @@ export interface EraseDocumentCommand {
   readonly reason: ErasureReason;
 }
 
+export interface ReadDocumentTextQuery {
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+  readonly documentId: BrandDocumentId;
+  readonly actor: Actor;
+  /** First chunk ordinal to return, 0–MAX_TEXT_FROM_CHUNK, default 0. */
+  readonly fromChunk?: number;
+  /** 1–MAX_TEXT_CHUNKS, default DEFAULT_TEXT_CHUNKS. */
+  readonly maxChunks?: number;
+}
+
+export interface DocumentTextPage {
+  readonly documentId: BrandDocumentId;
+  readonly kind: DocumentKind;
+  readonly title: string;
+  readonly sourceUri?: string;
+  readonly totalChunks: number;
+  readonly chunks: readonly DocumentChunkText[];
+  /** Present when more chunks follow; pass it back as `fromChunk`. */
+  readonly nextChunk?: number;
+}
+
 export interface ExtractionRef {
   readonly tenantId: TenantId;
   readonly brandId: BrandId;
@@ -174,6 +204,12 @@ export interface BrandBrainService {
   eraseDocument(
     command: EraseDocumentCommand,
   ): Promise<Result<{ readonly documentId: BrandDocumentId }, AppError>>;
+  /**
+   * Reads a page of a document's stored text, in chunk order, so an AI client can work from it.
+   * Every read is audited in the same transaction (PDPA): client text leaving for an AI tool
+   * must leave a trail.
+   */
+  readDocumentText(query: ReadDocumentTextQuery): Promise<Result<DocumentTextPage, AppError>>;
   listProfiles(ref: BrandRef): Promise<Result<readonly BrandProfileVersion[], AppError>>;
   getProfile(
     ref: BrandRef & { readonly version: number },
@@ -278,6 +314,20 @@ async function readPage<T extends { readonly id: string }>(
   const items = rows.slice(0, limit);
   const last = items.at(-1);
   return rows.length > limit && last !== undefined ? { items, nextAfter: last.id } : { items };
+}
+
+function textWindow(
+  query: ReadDocumentTextQuery,
+): Result<{ readonly fromChunk: number; readonly maxChunks: number }, AppError> {
+  const fromChunk = query.fromChunk ?? 0;
+  if (!Number.isInteger(fromChunk) || fromChunk < 0 || fromChunk > MAX_TEXT_FROM_CHUNK) {
+    return err(invalid('fromChunk', `fromChunk must be 0–${String(MAX_TEXT_FROM_CHUNK)}`));
+  }
+  const maxChunks = query.maxChunks ?? DEFAULT_TEXT_CHUNKS;
+  if (!Number.isInteger(maxChunks) || maxChunks < 1 || maxChunks > MAX_TEXT_CHUNKS) {
+    return err(invalid('maxChunks', `maxChunks must be 1–${String(MAX_TEXT_CHUNKS)}`));
+  }
+  return ok({ fromChunk, maxChunks });
 }
 
 function invalid(field: string, message: string): AppError {
@@ -614,6 +664,38 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
         );
         return ok({ documentId: document.id });
       }),
+
+    async readDocumentText(query) {
+      const window = textWindow(query);
+      if (!window.ok) return window;
+      const { fromChunk, maxChunks } = window.value;
+      return deps.uow.run({ tenantId: query.tenantId }, async (tx) => {
+        const document = await tx.store.findDocument(query.documentId);
+        if (document?.brandId !== query.brandId) return err(notFound('Document'));
+        // One chunk past the page tells whether another page follows.
+        const rows = await tx.store.listDocumentChunks(document.id, fromChunk, maxChunks + 1);
+        const chunks = rows.slice(0, maxChunks);
+        const last = chunks.at(-1);
+        expectOk(
+          await tx.effects.audit({
+            occurredAt: deps.clock.now(),
+            actor: query.actor,
+            action: 'brand_document.text_read',
+            target: documentTarget(document),
+            metadata: { brandId: document.brandId, fromChunk, chunks: chunks.length },
+          }),
+        );
+        return ok({
+          documentId: document.id,
+          kind: document.kind,
+          title: document.title,
+          ...(document.sourceUri !== undefined && { sourceUri: document.sourceUri }),
+          totalChunks: document.chunkCount,
+          chunks,
+          ...(rows.length > maxChunks && last !== undefined && { nextChunk: last.ordinal + 1 }),
+        });
+      });
+    },
 
     listProfiles: (ref) =>
       deps.uow.run({ tenantId: ref.tenantId }, async (tx) => {

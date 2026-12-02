@@ -785,6 +785,62 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}/text': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A page of a document's stored text in chunk order, for AI clients (untrusted client content); every read is audited */
+    get: {
+      parameters: {
+        query?: {
+          fromChunk?: number;
+          maxChunks?: number;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          documentId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              chunks: {
+                content: string;
+                ordinal: number;
+              }[];
+              /** Format: uuid */
+              documentId: string;
+              /** @enum {string} */
+              kind: 'service_doc' | 'website' | 'faq' | 'testimonial' | 'policy' | 'note';
+              nextChunk?: number;
+              sourceUri?: string;
+              title: string;
+              totalChunks: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/profile-extractions': {
     parameters: {
       query?: never;

@@ -1,6 +1,6 @@
 # 0025. AI profile extraction as background jobs, and testimonial redaction at ingest
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md) (the worker key is optional; profiles are drafted in agent chat over MCP)
 - **Date:** 2026-12-01
 - **Deciders:** Founder, Claude
 - **Related:** ACTION_PLAN §8.1; ENGINEERING_STANDARDS §4.4, §5, §6; ADR [0006](0006-temporal-cloud-for-durable-workflows.md), [0015](0015-claude-via-anthropic-api-with-model-routing-and-bedrock-fallback.md), [0024](0024-brand-brain-http-api-authorization-and-erasure.md); `docs/data-catalog.md`

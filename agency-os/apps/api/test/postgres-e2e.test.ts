@@ -411,6 +411,20 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         items: [{ id: documentId, status: 'embedded', embeddingModel: 'local-hash-v1' }],
       });
 
+      const text = await call(
+        seeded.subject,
+        'GET',
+        `${base}/${brandId}/documents/${documentId}/text?maxChunks=5`,
+      );
+      expect(text.statusCode).toBe(200);
+      expect(text.json()).toEqual({
+        documentId,
+        kind: 'service_doc',
+        title: 'Private Session ที่บ้าน',
+        totalChunks: 1,
+        chunks: [{ ordinal: 0, content: document.text }],
+      });
+
       const search = await call(seeded.subject, 'POST', `${base}/${brandId}/search`, {
         query: 'session ที่บ้านราคาเท่าไหร่',
       });
@@ -456,6 +470,12 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         query: 'session ที่บ้านราคาเท่าไหร่',
       });
       expect(afterErasure.json()).toEqual({ hits: [] });
+      const textAfterErasure = await call(
+        seeded.subject,
+        'GET',
+        `${base}/${brandId}/documents/${documentId}/text`,
+      );
+      expect(textAfterErasure.statusCode).toBe(404);
 
       const actions = await withClient(adminUrl, async (client) => {
         const result = await client.query<{ action: string; actor_id: string }>(
@@ -468,6 +488,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         'brand.created',
         'brand_document.added',
         'brand_document.embedded',
+        'brand_document.text_read',
         'brand_profile.drafted',
         'brand_profile.approved',
         'brand_document.erased',

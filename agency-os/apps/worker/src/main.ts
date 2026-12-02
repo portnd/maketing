@@ -142,7 +142,9 @@ const brandBrain = createBrandBrainService({
 });
 
 if (config.ANTHROPIC_API_KEY === undefined) {
-  logger.warn('ANTHROPIC_API_KEY is not set: AI profile extraction jobs will fail');
+  logger.info(
+    'ANTHROPIC_API_KEY is not set: server-side profile extraction is off; draft profiles in agent chat over MCP',
+  );
 }
 const profileExtractionRunner = createProfileExtractionRunner({
   uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),

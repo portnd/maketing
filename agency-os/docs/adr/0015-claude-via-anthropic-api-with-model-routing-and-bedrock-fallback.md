@@ -1,6 +1,6 @@
 # 0015. Claude via the Anthropic API with model routing; Amazon Bedrock as fallback
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md) (agent chat over MCP does the reasoning; server-side calls are optional)
 - **Date:** 2026-12-01
 - **Deciders:** Founder, Claude
 - **Related:** ACTION_PLAN §2.2 A15, §4.4, §11 R2/R5/R8; ENGINEERING_STANDARDS §5.1, §6 (LLM eval), §7; ADR [0001](0001-typescript-on-nodejs-24-lts.md), [0006](0006-temporal-cloud-for-durable-workflows.md), [0008](0008-aws-region-thailand-with-singapore-fallback.md), [0018](0018-opentelemetry-sentry-langfuse-observability.md)

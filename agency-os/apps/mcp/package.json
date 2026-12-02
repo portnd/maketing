@@ -2,7 +2,7 @@
   "name": "@agency-os/mcp",
   "version": "0.0.0",
   "private": true,
-  "description": "Agency OS MCP server (ADR 0029): read-only marketing tools over the Agency OS API, for AI clients, with OAuth 2.1 through Keycloak.",
+  "description": "Agency OS MCP server (ADR 0029, ADR 0030): marketing and Brand Brain tools over the Agency OS API, for AI clients, with OAuth 2.1 through Keycloak.",
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -13,6 +13,7 @@
     "dev": "tsx watch --conditions=@agency-os/source --clear-screen=false src/main.ts"
   },
   "dependencies": {
+    "@agency-os/brand-brain": "workspace:*",
     "@agency-os/config": "workspace:*",
     "@agency-os/kernel": "workspace:*",
     "@agency-os/observability": "workspace:*",

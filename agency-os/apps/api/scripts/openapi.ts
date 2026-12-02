@@ -28,6 +28,7 @@ const app = await buildApp({
     listDocuments: unused,
     addDocument: unused,
     eraseDocument: unused,
+    readDocumentText: unused,
     search: unused,
     listProfiles: unused,
     saveProfileDraft: unused,
