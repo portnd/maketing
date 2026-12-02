@@ -382,3 +382,301 @@ export interface OnboardingPort {
     change: RequirementStatusChange,
   ): Promise<Result<ReadinessRequirementDto, AppError>>;
 }
+
+// ---- Booking (ADR 0032) -------------------------------------------------------------------
+
+export type BookingStatusDto = 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+export type BookingChannelDto = 'console' | 'chat' | 'line' | 'web';
+export type CancellationReasonDto =
+  | 'customer_request'
+  | 'customer_unreachable'
+  | 'provider_unavailable'
+  | 'emergency'
+  | 'duplicate'
+  | 'other';
+
+export interface BookableServiceInput {
+  readonly name: string;
+  readonly durationMinutes: number;
+  readonly bufferMinutes: number;
+  readonly priceMinor: number;
+  readonly currency: string;
+  readonly audience: 'b2c' | 'b2b';
+  readonly active: boolean;
+}
+
+export interface BookableServiceDto extends BookableServiceInput {
+  readonly id: string;
+  readonly createdAt: string;
+}
+
+export interface ProviderInputDto {
+  readonly displayName: string;
+  readonly active: boolean;
+  readonly serviceIds: readonly string[];
+}
+
+export interface ProviderDto extends ProviderInputDto {
+  readonly serviceIds: string[];
+  readonly id: string;
+  readonly createdAt: string;
+}
+
+export interface AreaInputDto {
+  readonly name: string;
+  readonly travelMinutes: number;
+  readonly active: boolean;
+}
+
+export interface AreaDto extends AreaInputDto {
+  readonly id: string;
+  readonly createdAt: string;
+}
+
+export interface WeeklyWindowDto {
+  readonly weekday: number;
+  readonly startMinute: number;
+  readonly endMinute: number;
+}
+
+export interface TimeOffDto {
+  readonly id: string;
+  readonly providerId: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly note?: string;
+  readonly createdAt: string;
+}
+
+export interface BookingSettingsDto {
+  readonly lateCancellationHours: number;
+}
+
+export interface FreeSlotDto {
+  readonly providerId: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+}
+
+/** A booking as the API shows it: a customer id, never the customer's personal data. */
+export interface BookingDto {
+  readonly id: string;
+  readonly serviceId: string;
+  readonly providerId: string;
+  readonly areaId: string;
+  readonly customerId?: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly blockedFrom: string;
+  readonly blockedUntil: string;
+  readonly status: BookingStatusDto;
+  readonly channel: BookingChannelDto;
+  readonly notes?: string;
+  readonly priceMinor: number;
+  readonly currency: string;
+  readonly cancellation?: {
+    readonly reason: CancellationReasonDto;
+    readonly at: string;
+    readonly late: boolean;
+  };
+  readonly createdBy: { readonly type: 'user' | 'agent' | 'system'; readonly id: string };
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface BookingCursorDto {
+  readonly startsAt: Date;
+  readonly id: string;
+}
+
+export interface CustomerInputDto {
+  readonly name: string;
+  readonly phone?: string | undefined;
+  readonly lineId?: string | undefined;
+  readonly address?: string | undefined;
+}
+
+/** Decrypted customer data: only for `booking.customer.read`, every read audited. */
+export interface CustomerDto {
+  readonly id: string;
+  readonly name: string;
+  readonly phone?: string;
+  readonly lineId?: string;
+  readonly address?: string;
+  readonly createdAt: string;
+}
+
+/** Booking Engine as the HTTP layer sees it: ids already validated as UUIDs. */
+export interface BookingPort {
+  listServices(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<readonly BookableServiceDto[], AppError>>;
+  createService(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: BookableServiceInput,
+  ): Promise<Result<BookableServiceDto, AppError>>;
+  updateService(
+    scope: TenantAccessScope,
+    brandId: string,
+    serviceId: string,
+    input: BookableServiceInput,
+  ): Promise<Result<BookableServiceDto, AppError>>;
+  listProviders(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<readonly ProviderDto[], AppError>>;
+  createProvider(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: ProviderInputDto,
+  ): Promise<Result<ProviderDto, AppError>>;
+  updateProvider(
+    scope: TenantAccessScope,
+    brandId: string,
+    providerId: string,
+    input: ProviderInputDto,
+  ): Promise<Result<ProviderDto, AppError>>;
+  listAreas(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<readonly AreaDto[], AppError>>;
+  createArea(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: AreaInputDto,
+  ): Promise<Result<AreaDto, AppError>>;
+  updateArea(
+    scope: TenantAccessScope,
+    brandId: string,
+    areaId: string,
+    input: AreaInputDto,
+  ): Promise<Result<AreaDto, AppError>>;
+  getWeeklyHours(
+    scope: TenantAccessScope,
+    brandId: string,
+    providerId: string,
+  ): Promise<Result<readonly WeeklyWindowDto[], AppError>>;
+  replaceWeeklyHours(
+    scope: TenantAccessScope,
+    brandId: string,
+    providerId: string,
+    windows: readonly WeeklyWindowDto[],
+  ): Promise<Result<readonly WeeklyWindowDto[], AppError>>;
+  listTimeOff(
+    scope: TenantAccessScope,
+    brandId: string,
+    providerId: string,
+  ): Promise<Result<readonly TimeOffDto[], AppError>>;
+  addTimeOff(
+    scope: TenantAccessScope,
+    brandId: string,
+    providerId: string,
+    input: {
+      readonly startsAt: string;
+      readonly endsAt: string;
+      readonly note?: string | undefined;
+    },
+  ): Promise<Result<TimeOffDto, AppError>>;
+  removeTimeOff(
+    scope: TenantAccessScope,
+    brandId: string,
+    providerId: string,
+    timeOffId: string,
+  ): Promise<Result<void, AppError>>;
+  getSettings(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<BookingSettingsDto, AppError>>;
+  updateSettings(
+    scope: TenantAccessScope,
+    brandId: string,
+    settings: BookingSettingsDto,
+  ): Promise<Result<BookingSettingsDto, AppError>>;
+  findAvailability(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: {
+      readonly serviceId: string;
+      readonly areaId: string;
+      readonly from: string;
+      readonly to: string;
+      readonly providerId?: string | undefined;
+    },
+  ): Promise<Result<readonly FreeSlotDto[], AppError>>;
+  listBookings(
+    scope: TenantAccessScope,
+    brandId: string,
+    filter: {
+      readonly from: string;
+      readonly to: string;
+      readonly statuses?: readonly BookingStatusDto[] | undefined;
+      readonly providerId?: string | undefined;
+    },
+    page: { readonly limit: number; readonly after?: BookingCursorDto | undefined },
+  ): Promise<
+    Result<{ readonly items: readonly BookingDto[]; readonly next?: BookingCursorDto }, AppError>
+  >;
+  getBooking(
+    scope: TenantAccessScope,
+    brandId: string,
+    bookingId: string,
+  ): Promise<Result<BookingDto, AppError>>;
+  requestBooking(
+    scope: TenantAccessScope,
+    brandId: string,
+    request: {
+      readonly serviceId: string;
+      readonly areaId: string;
+      readonly providerId: string;
+      readonly startsAt: string;
+      readonly channel: BookingChannelDto;
+      readonly customerId?: string | undefined;
+      readonly notes?: string | undefined;
+    },
+  ): Promise<Result<BookingDto, AppError>>;
+  rescheduleBooking(
+    scope: TenantAccessScope,
+    brandId: string,
+    bookingId: string,
+    change: { readonly startsAt: string; readonly providerId?: string | undefined },
+  ): Promise<Result<BookingDto, AppError>>;
+  confirmBooking(
+    scope: TenantAccessScope,
+    brandId: string,
+    bookingId: string,
+    change: { readonly customerId?: string | undefined },
+  ): Promise<Result<BookingDto, AppError>>;
+  completeBooking(
+    scope: TenantAccessScope,
+    brandId: string,
+    bookingId: string,
+  ): Promise<Result<BookingDto, AppError>>;
+  markNoShow(
+    scope: TenantAccessScope,
+    brandId: string,
+    bookingId: string,
+  ): Promise<Result<BookingDto, AppError>>;
+  cancelBooking(
+    scope: TenantAccessScope,
+    brandId: string,
+    bookingId: string,
+    reason: CancellationReasonDto,
+  ): Promise<Result<BookingDto, AppError>>;
+  createCustomer(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: CustomerInputDto,
+  ): Promise<Result<{ readonly id: string; readonly createdAt: string }, AppError>>;
+  readCustomer(
+    scope: TenantAccessScope,
+    brandId: string,
+    customerId: string,
+  ): Promise<Result<CustomerDto, AppError>>;
+  findCustomersByPhone(
+    scope: TenantAccessScope,
+    brandId: string,
+    phone: string,
+  ): Promise<Result<readonly CustomerDto[], AppError>>;
+}

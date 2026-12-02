@@ -257,6 +257,9 @@ importers:
       '@agency-os/audit':
         specifier: workspace:*
         version: link:../../platform/audit
+      '@agency-os/booking':
+        specifier: workspace:*
+        version: link:../../modules/booking
       '@agency-os/brand-brain':
         specifier: workspace:*
         version: link:../../modules/brand-brain
@@ -492,6 +495,9 @@ importers:
       '@agency-os/approvals':
         specifier: workspace:*
         version: link:../../modules/approvals
+      '@agency-os/booking':
+        specifier: workspace:*
+        version: link:../../modules/booking
       '@agency-os/brand-brain':
         specifier: workspace:*
         version: link:../../modules/brand-brain

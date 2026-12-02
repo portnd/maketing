@@ -29,6 +29,7 @@
     "@agency-os/analytics": "workspace:*",
     "@agency-os/approvals": "workspace:*",
     "@agency-os/audit": "workspace:*",
+    "@agency-os/booking": "workspace:*",
     "@agency-os/brand-brain": "workspace:*",
     "@agency-os/config": "workspace:*",
     "@agency-os/db": "workspace:*",

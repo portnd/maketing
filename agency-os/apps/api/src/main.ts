@@ -23,7 +23,18 @@ import {
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
 import { createBrandBrainService, createKyselyBrandBrainUnitOfWork } from '@agency-os/brand-brain';
 import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
+import {
+  BOOKING_TIME_ZONE,
+  createBookingService,
+  createCatalogueService,
+  createCustomerCipher,
+  createCustomerService,
+  createKyselyBookingUnitOfWork,
+  createUnconfiguredCustomerCipher,
+  DEFAULT_SLOT_STEP_MINUTES,
+} from '@agency-os/booking';
 import { createApprovalsAdapter } from './adapters/approvals.js';
+import { createBookingAdapter } from './adapters/booking.js';
 import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
 import {
@@ -85,6 +96,24 @@ const vaultKey = (() => {
   return active.value;
 })();
 
+// Customer data is sealed and opened only here (ADR 0032 §5). The config already checked the three
+// settings come together and the active id is among the keys; without them (local development
+// only) customer routes fail closed.
+const customerCipher =
+  config.BOOKING_DATA_KEYS === undefined ||
+  config.BOOKING_DATA_ACTIVE_KEY_ID === undefined ||
+  config.BOOKING_LOOKUP_KEY === undefined
+    ? createUnconfiguredCustomerCipher()
+    : createCustomerCipher({
+        dataKeys: config.BOOKING_DATA_KEYS,
+        activeKeyId: config.BOOKING_DATA_ACTIVE_KEY_ID,
+        lookupKey: config.BOOKING_LOOKUP_KEY,
+      });
+if (config.BOOKING_DATA_KEYS === undefined) {
+  logger.warn('BOOKING_DATA_KEYS is not set: booking customer data cannot be stored or read');
+}
+const bookingUow = createKyselyBookingUnitOfWork(db, uuidV7Generator);
+
 const valkey =
   config.VALKEY_URL === undefined
     ? undefined
@@ -144,6 +173,26 @@ const app = await buildApp({
     createMarketingDailyService({ store: createMarketingDailyStore({ db }) }),
     createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) }),
   ),
+  booking: createBookingAdapter({
+    catalogue: createCatalogueService({
+      uow: bookingUow,
+      ids: uuidV7Generator,
+      clock: systemClock,
+    }),
+    bookings: createBookingService({
+      uow: bookingUow,
+      ids: uuidV7Generator,
+      clock: systemClock,
+      timeZone: BOOKING_TIME_ZONE,
+      slotStepMinutes: DEFAULT_SLOT_STEP_MINUTES,
+    }),
+    customers: createCustomerService({
+      uow: bookingUow,
+      cipher: customerCipher,
+      ids: uuidV7Generator,
+      clock: systemClock,
+    }),
+  }),
   brandBrain: createBrandBrainAdapter(brandBrain),
   onboarding: createOnboardingAdapter(
     createOnboardingService({

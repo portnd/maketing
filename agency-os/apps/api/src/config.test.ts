@@ -1,4 +1,5 @@
 import { loadConfig } from '@agency-os/config';
+import { generateBookingKey } from '@agency-os/booking';
 import { generateVaultKey } from '@agency-os/vault';
 import { describe, expect, it } from 'vitest';
 import { apiConfigSchema } from './config.js';
@@ -9,6 +10,12 @@ const minimal = {
   OIDC_ISSUER: 'http://localhost:8081/',
   OIDC_AUDIENCE: 'agency-os-api',
   OIDC_JWKS_URL: 'http://localhost:8081/.well-known/jwks.json',
+};
+
+const BOOKING_KEYS = {
+  BOOKING_DATA_KEYS: `b1:${generateBookingKey()}`,
+  BOOKING_DATA_ACTIVE_KEY_ID: 'b1',
+  BOOKING_LOOKUP_KEY: generateBookingKey(),
 };
 
 const issuesOf = (environment: Record<string, string>) => {
@@ -50,6 +57,7 @@ describe('apiConfigSchema', () => {
   it('requires database TLS and https identity endpoints in production', () => {
     const paths = issuesOf({ ...minimal, NODE_ENV: 'production' }).map((issue) => issue.path);
     expect(paths.sort()).toEqual([
+      'BOOKING_DATA_KEYS',
       'DATABASE_TLS_CA',
       'OIDC_ISSUER',
       'OIDC_JWKS_URL',
@@ -67,6 +75,7 @@ describe('apiConfigSchema', () => {
       OIDC_JWKS_URL: 'https://auth.agency-os.example/.well-known/jwks.json',
       VALKEY_URL: 'rediss://cache.agency-os.internal:6379',
       VOYAGE_API_KEY: 'pa-test-not-a-real-key',
+      ...BOOKING_KEYS,
     });
     expect(result.ok).toBe(true);
   });
@@ -87,6 +96,7 @@ describe('apiConfigSchema', () => {
       OIDC_JWKS_URL: 'https://auth.agency-os.example/.well-known/jwks.json',
       VALKEY_URL: 'redis://cache:6379',
       VOYAGE_API_KEY: 'pa-test-not-a-real-key',
+      ...BOOKING_KEYS,
     }).map((issue) => issue.path);
     expect(paths).toEqual(['VALKEY_URL']);
   });
@@ -127,6 +137,55 @@ describe('apiConfigSchema', () => {
           ),
         ).toContain('VAULT_PUBLIC_KEYS');
       }
+    });
+  });
+
+  describe('booking data keys (customer personal data)', () => {
+    it('parses the data keys, the active id and the lookup key together', () => {
+      const result = loadConfig(apiConfigSchema, { ...minimal, ...BOOKING_KEYS });
+      expect(result.ok && result.value.BOOKING_DATA_KEYS?.has('b1')).toBe(true);
+      expect(result.ok && result.value.BOOKING_LOOKUP_KEY?.type).toBe('secret');
+    });
+
+    it('is optional outside production', () => {
+      const result = loadConfig(apiConfigSchema, minimal);
+      expect(result.ok && result.value.BOOKING_DATA_KEYS).toBeUndefined();
+    });
+
+    it.each([
+      [{ BOOKING_DATA_KEYS: BOOKING_KEYS.BOOKING_DATA_KEYS }],
+      [{ BOOKING_LOOKUP_KEY: BOOKING_KEYS.BOOKING_LOOKUP_KEY }],
+      [{ ...BOOKING_KEYS, BOOKING_LOOKUP_KEY: undefined }],
+    ])('refuses part of the configuration (%#)', (extra) => {
+      const environment = Object.fromEntries(
+        Object.entries({ ...minimal, ...extra }).filter(
+          (entry): entry is [string, string] => entry[1] !== undefined,
+        ),
+      );
+      expect(issuesOf(environment)).toEqual([
+        expect.objectContaining({ path: 'BOOKING_DATA_KEYS' }),
+      ]);
+    });
+
+    it('refuses an active id that is not among the keys', () => {
+      expect(issuesOf({ ...minimal, ...BOOKING_KEYS, BOOKING_DATA_ACTIVE_KEY_ID: 'b2' })).toEqual([
+        expect.objectContaining({ path: 'BOOKING_DATA_ACTIVE_KEY_ID' }),
+      ]);
+    });
+
+    it('refuses keys of the wrong size without echoing them', () => {
+      const short = Buffer.alloc(16, 1).toString('base64');
+      const issues = issuesOf({
+        ...minimal,
+        ...BOOKING_KEYS,
+        BOOKING_DATA_KEYS: `b1:${short}`,
+        BOOKING_LOOKUP_KEY: short,
+      });
+      expect(issues.map((issue) => issue.path).sort()).toEqual([
+        'BOOKING_DATA_KEYS',
+        'BOOKING_LOOKUP_KEY',
+      ]);
+      expect(JSON.stringify(issues)).not.toContain(short);
     });
   });
 });
