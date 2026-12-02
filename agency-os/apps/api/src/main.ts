@@ -31,6 +31,11 @@ import {
   createContentService,
   createKyselyContentUnitOfWork,
 } from '@agency-os/content';
+import {
+  createKyselyMediaUnitOfWork,
+  createMediaService,
+  MEDIA_PROPOSAL_KIND,
+} from '@agency-os/media';
 import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
 import {
   BOOKING_TIME_ZONE,
@@ -52,6 +57,11 @@ import { createBookingAdapter } from './adapters/booking.js';
 import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
 import { createContentAdapter, createContentBrandSource } from './adapters/content.js';
+import {
+  createMediaAdapter,
+  createMediaBrandSource,
+  createMediaPerformanceSource,
+} from './adapters/media.js';
 import {
   createAnalyticsFacts,
   createBrandBrainFacts,
@@ -166,6 +176,8 @@ const brandBrain = createBrandBrainService({
   clock: systemClock,
 });
 
+const metaAdsReport = createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) });
+
 const app = await buildApp({
   logger,
   version: config.SERVICE_VERSION,
@@ -187,15 +199,15 @@ const app = await buildApp({
       ids: uuidV7Generator,
       clock: systemClock,
       // Decided with their own record, under their own permission: the pipeline's outreach and
-      // proposals (ADR 0036) and content reviews (ADR 0037).
-      moduleDecidedKinds: [...PIPELINE_APPROVAL_KINDS, CONTENT_REVIEW_KIND],
+      // proposals (ADR 0036), content reviews (ADR 0037) and budget proposals (ADR 0042).
+      moduleDecidedKinds: [...PIPELINE_APPROVAL_KINDS, CONTENT_REVIEW_KIND, MEDIA_PROPOSAL_KIND],
     }),
   ),
   analytics: createAnalyticsAdapter(
     connections,
     createSeoReportsService({ store: createSeoReportStore({ db }) }),
     createMarketingDailyService({ store: createMarketingDailyStore({ db }) }),
-    createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) }),
+    metaAdsReport,
     {
       weekly: createWeeklyReportService({
         store: createWeeklyReportStore({ db }),
@@ -257,6 +269,15 @@ const app = await buildApp({
     createContentService({
       uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
       brands: createContentBrandSource(brandBrain),
+      ids: uuidV7Generator,
+      clock: systemClock,
+    }),
+  ),
+  media: createMediaAdapter(
+    createMediaService({
+      uow: createKyselyMediaUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+      brands: createMediaBrandSource(brandBrain),
+      performance: createMediaPerformanceSource(metaAdsReport),
       ids: uuidV7Generator,
       clock: systemClock,
     }),

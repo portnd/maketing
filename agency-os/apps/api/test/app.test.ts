@@ -143,6 +143,16 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/documents',
       '/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}',
       '/v1/tenants/{tenantId}/brands/{brandId}/documents/{documentId}/text',
+      '/v1/tenants/{tenantId}/brands/{brandId}/media/guardrails',
+      '/v1/tenants/{tenantId}/brands/{brandId}/media/kill-switch',
+      '/v1/tenants/{tenantId}/brands/{brandId}/media/performance',
+      '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals',
+      '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/preview',
+      '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/{proposalId}',
+      '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/{proposalId}/approve',
+      '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/{proposalId}/mark-applied',
+      '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/{proposalId}/reject',
+      '/v1/tenants/{tenantId}/brands/{brandId}/media/proposals/{proposalId}/submit',
       '/v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness',
       '/v1/tenants/{tenantId}/brands/{brandId}/onboarding/requirements/{key}',
       '/v1/tenants/{tenantId}/brands/{brandId}/pipeline/accounts',
@@ -269,6 +279,8 @@ describe('GET /v1/me', () => {
             'pipeline.approve',
             'content.read',
             'content.write',
+            'media.read',
+            'media.write',
           ],
         },
       ],
@@ -295,6 +307,7 @@ describe('GET /v1/me', () => {
       'booking.read',
       'pipeline.read',
       'content.read',
+      'media.read',
     ]);
   });
 

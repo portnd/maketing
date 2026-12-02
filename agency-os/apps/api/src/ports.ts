@@ -17,6 +17,13 @@ import type {
 } from '@agency-os/content';
 import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
 import type {
+  KillSwitchState,
+  ProposalAction as MediaProposalAction,
+  ProposalStatus as MediaProposalStatus,
+  ViolationCode,
+  WindowDays,
+} from '@agency-os/media/contract';
+import type {
   Engine,
   Level,
   Owner,
@@ -1264,4 +1271,215 @@ export interface ContentPort {
     brandId: string,
     range: { readonly from: string; readonly to: string },
   ): Promise<Result<readonly ContentSummaryRowDto[], AppError>>;
+}
+
+/** Media Engine (ADR 0042). Money is in minor units; ratios and changes in basis points. */
+export interface KillSwitchDto {
+  readonly state: KillSwitchState;
+  readonly reason?: string;
+  readonly changedBy?: string;
+  readonly changedAt?: string;
+}
+
+export interface SpendCapDto {
+  readonly currency: string;
+  readonly dailyCapMinor: number;
+  readonly monthlyCapMinor: number;
+}
+
+export interface GuardrailSettingsDto {
+  readonly maxChangeBp: number;
+  readonly proposalValidityDays: number;
+  readonly spendCaps: readonly SpendCapDto[];
+  readonly allowedCampaignIds: readonly string[];
+}
+
+export interface GuardrailsDto {
+  readonly configured: boolean;
+  readonly maxChangeBp: number;
+  readonly proposalValidityDays: number;
+  readonly spendCaps: SpendCapDto[];
+  readonly allowedCampaignIds: string[];
+  readonly killSwitch: KillSwitchDto;
+  readonly settingsUpdatedBy?: string;
+  readonly settingsUpdatedAt?: string;
+}
+
+export interface PeriodMetricsDto {
+  readonly spendMinor: number;
+  readonly leads: number;
+  readonly purchases: number;
+  readonly purchaseValueMinor: number;
+  readonly cplMinor: number | null;
+  readonly roasBp: number | null;
+}
+
+export interface TrendDto {
+  readonly spendBp: number | null;
+  readonly leadsBp: number | null;
+  readonly purchasesBp: number | null;
+  readonly cplBp: number | null;
+  readonly roasBp: number | null;
+}
+
+export interface CampaignPerformanceDto {
+  readonly campaignId: string;
+  readonly campaignName: string;
+  readonly currency: string;
+  readonly current: PeriodMetricsDto;
+  readonly previous: PeriodMetricsDto;
+  readonly trend: TrendDto;
+  readonly averageDailySpendMinor: number;
+}
+
+export interface CurrencyPerformanceDto {
+  readonly currency: string;
+  readonly current: PeriodMetricsDto;
+  readonly previous: PeriodMetricsDto;
+  readonly trend: TrendDto;
+  readonly monthToDateSpendMinor: number;
+}
+
+export interface PerformanceViewDto {
+  readonly windowDays: number;
+  readonly asOf: string;
+  readonly current: { readonly from: string; readonly to: string };
+  readonly previous: { readonly from: string; readonly to: string };
+  readonly budgetMonth: { readonly month: string; readonly remainingDays: number };
+  readonly campaigns: CampaignPerformanceDto[];
+  readonly currencies: CurrencyPerformanceDto[];
+  readonly complete: boolean;
+}
+
+export interface PerformanceReportDto extends Omit<PerformanceViewDto, 'campaigns'> {
+  readonly campaigns: (CampaignPerformanceDto & { readonly automationAllowed: boolean })[];
+  readonly guardrailsConfigured: boolean;
+  readonly killSwitch: KillSwitchDto;
+}
+
+export interface BudgetChangeDto {
+  readonly campaignId: string;
+  readonly campaignName: string;
+  readonly currency: string;
+  readonly currentDailyBudgetMinor: number;
+  readonly proposedDailyBudgetMinor: number;
+  readonly deltaMinor: number;
+  readonly changeBp: number;
+}
+
+export interface CurrencyProjectionDto {
+  readonly currency: string;
+  readonly proposedDailyMinor: number;
+  readonly otherCampaignsDailyMinor: number;
+  readonly projectedDailyMinor: number;
+  readonly dailyCapMinor: number | null;
+  readonly monthToDateSpendMinor: number;
+  readonly remainingDays: number;
+  readonly projectedMonthlyMinor: number;
+  readonly monthlyCapMinor: number | null;
+}
+
+export interface ViolationDto {
+  readonly code: ViolationCode;
+  readonly campaignId?: string;
+  readonly currency?: string;
+  readonly limit?: number;
+  readonly actual?: number;
+}
+
+export interface ProposalInputDto {
+  readonly windowDays: WindowDays;
+  readonly changes: readonly {
+    readonly campaignId: string;
+    readonly currentDailyBudgetMinor: number;
+    readonly proposedDailyBudgetMinor: number;
+  }[];
+  readonly rationale: string;
+}
+
+export interface ProposalPreviewDto {
+  readonly windowDays: number;
+  readonly asOf: string;
+  readonly allowed: boolean;
+  readonly changes: (BudgetChangeDto & { readonly cited: CampaignPerformanceDto | null })[];
+  readonly projections: CurrencyProjectionDto[];
+  readonly violations: ViolationDto[];
+  readonly killSwitch: KillSwitchDto;
+}
+
+export interface BudgetProposalDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly status: MediaProposalStatus;
+  readonly windowDays: number;
+  readonly asOf: string;
+  /** Each change with the campaign's numbers from the stored snapshot: what the proposal cites. */
+  readonly changes: (BudgetChangeDto & { readonly cited: CampaignPerformanceDto | null })[];
+  readonly projections: CurrencyProjectionDto[];
+  readonly rationale: string;
+  readonly submission?: {
+    readonly approvalId: string;
+    readonly submittedAt: string;
+    readonly submittedBy: ActorDto;
+    readonly expiresAt: string;
+  };
+  readonly decision?: {
+    readonly outcome: 'approved' | 'rejected';
+    readonly by: string;
+    readonly at: string;
+    readonly note?: string;
+  };
+  readonly application?: { readonly by: string; readonly at: string; readonly note: string };
+  readonly expiredAt?: string;
+  readonly allowedActions: MediaProposalAction[];
+  readonly createdBy: ActorDto;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface BudgetProposalDetailsDto extends BudgetProposalDto {
+  /** The whole performance view as of drafting. */
+  readonly snapshot: PerformanceViewDto;
+  readonly killSwitch: KillSwitchDto;
+}
+
+export interface ProposalPageDto {
+  readonly items: BudgetProposalDto[];
+  readonly nextBefore?: string;
+  readonly killSwitch: KillSwitchDto;
+}
+
+/** The Media Engine as the HTTP layer sees it (ADR 0042): ids validated as UUIDs, ISO dates out. */
+export interface MediaPort {
+  readonly getGuardrails: Scoped<[], GuardrailsDto>;
+  readonly updateGuardrails: Scoped<[settings: GuardrailSettingsDto], GuardrailsDto>;
+  readonly setKillSwitch: Scoped<
+    [change: { readonly state: KillSwitchState; readonly reason: string }],
+    GuardrailsDto
+  >;
+  readonly performance: Scoped<[windowDays: WindowDays], PerformanceReportDto>;
+  readonly previewProposal: Scoped<[input: ProposalInputDto], ProposalPreviewDto>;
+  readonly listProposals: Scoped<
+    [
+      query: {
+        readonly status?: MediaProposalStatus | undefined;
+        readonly limit: number;
+        readonly before?: string | undefined;
+      },
+    ],
+    ProposalPageDto
+  >;
+  readonly draftProposal: Scoped<[input: ProposalInputDto], BudgetProposalDto>;
+  readonly getProposal: Scoped<[proposalId: string], BudgetProposalDetailsDto>;
+  readonly updateProposal: Scoped<[proposalId: string, input: ProposalInputDto], BudgetProposalDto>;
+  readonly deleteProposal: Scoped<[proposalId: string], null>;
+  readonly submitProposal: Scoped<[proposalId: string], BudgetProposalDto>;
+  readonly decideProposal: Scoped<
+    [
+      proposalId: string,
+      decision: { readonly decision: 'approve' | 'reject'; readonly note?: string | undefined },
+    ],
+    BudgetProposalDto
+  >;
+  readonly markApplied: Scoped<[proposalId: string, note: string], BudgetProposalDto>;
 }

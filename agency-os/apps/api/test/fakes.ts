@@ -41,6 +41,7 @@ import type {
   WeeklySummaryDto,
 } from '../src/ports.js';
 import { fakeBooking } from './booking-fakes.js';
+import { fakeMedia } from './media-fakes.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
 
 export const TENANT_A = '00000000-0000-7000-8000-00000000000a' as TenantId;
@@ -819,6 +820,7 @@ export interface TestApi {
   pipelinePort: ReturnType<typeof fakePipeline>;
   bookingPort: ReturnType<typeof fakeBooking>;
   contentPort: ReturnType<typeof fakeContent>;
+  mediaPort: ReturnType<typeof fakeMedia>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
   issuer: TestIssuer;
@@ -852,6 +854,7 @@ export async function createTestApi(
   const pipelinePort = fakePipeline();
   const bookingPort = fakeBooking();
   const contentPort = fakeContent();
+  const mediaPort = fakeMedia();
   const app = await buildApp({
     logger,
     version: '1.0.0-test',
@@ -884,6 +887,7 @@ export async function createTestApi(
     booking: bookingPort,
     pipeline: pipelinePort,
     content: contentPort,
+    media: mediaPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
       max: 1_000,
@@ -905,6 +909,7 @@ export async function createTestApi(
     pipelinePort,
     bookingPort,
     contentPort,
+    mediaPort,
     approvalsPort,
     brandBrainPort,
     issuer,
