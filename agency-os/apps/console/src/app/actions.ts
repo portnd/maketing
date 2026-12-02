@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormState } from '../server/actions/form-state';
 import * as content from '../server/actions/content-handlers';
+import * as feedback from '../server/actions/feedback-handlers';
 import * as handlers from '../server/actions/handlers';
 import * as pipeline from '../server/actions/pipeline-handlers';
 import { requireApi } from '../server/request';
@@ -370,5 +371,39 @@ export async function recordContentMetricsAction(
 ): Promise<FormState> {
   return finish(
     await content.recordContentMetrics(await requireApi('/'), tenantId, brandId, itemId, form),
+  );
+}
+
+// Feedback Loop (ADR 0038).
+
+export async function createGapTopicAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await feedback.createTopic(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function moveGapTopicAction(
+  tenantId: string,
+  brandId: string,
+  topicId: string,
+  move: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await feedback.moveTopic(await requireApi('/'), tenantId, brandId, topicId, move));
+}
+
+export async function reviewGapDocumentAction(
+  tenantId: string,
+  brandId: string,
+  documentId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await feedback.reviewGapDocument(await requireApi('/'), tenantId, brandId, documentId, form),
   );
 }

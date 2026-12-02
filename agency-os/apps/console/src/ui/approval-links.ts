@@ -10,7 +10,9 @@ const asId = (value: unknown): string | undefined =>
  * instead of deciding blind (the API refuses a generic decision on these kinds anyway):
  * - pipeline outreach and proposals (ADR 0036): their page, under `pipeline.approve`;
  * - content reviews (ADR 0037): the item's page, which shows the words with the guardrail
- *   findings marked, under `content.approve`.
+ *   findings marked, under `content.approve`;
+ * - gap documents (ADR 0038): the draft's page, with the questions it answers, under
+ *   `feedback.approve`.
  * Undefined for every other kind. The payload is data from the API; only well-formed ids make
  * it into a link.
  */
@@ -29,6 +31,10 @@ export function moduleDecisionHref(tenantId: string, approval: Approval): string
   if (approval.kind === 'content.review') {
     const itemId = asId(approval.subject.id);
     return itemId === undefined ? undefined : `${brand}/content/${itemId}`;
+  }
+  if (approval.kind === 'feedback.gap_document') {
+    const documentId = asId(approval.subject.id);
+    return documentId === undefined ? undefined : `${brand}/feedback/documents/${documentId}`;
   }
   return undefined;
 }

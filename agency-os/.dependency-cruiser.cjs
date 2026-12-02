@@ -78,6 +78,8 @@ module.exports = {
           '^modules/pipeline/src/contract\\.ts$',
           // The Content Engine's dependency-free contract subpath for AI clients (ADR 0037).
           '^modules/content/src/contract\\.ts$',
+          // The Feedback Loop's dependency-free contract subpath for AI clients (ADR 0038).
+          '^modules/feedback/src/contract\\.ts$',
           '^platform/testing/src/',
         ],
       },

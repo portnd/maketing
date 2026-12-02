@@ -148,6 +148,7 @@ export {
 } from './domain/text.js';
 export {
   createKyselyBrandBrainUnitOfWork,
+  createScopedBrandBrainUnitOfWork,
   HNSW_EF_SEARCH,
   toVectorLiteral,
 } from './infrastructure/kysely-brand-brain.js';

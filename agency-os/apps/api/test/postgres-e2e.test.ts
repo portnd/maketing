@@ -79,6 +79,16 @@ import {
   createKyselyContentUnitOfWork,
 } from '@agency-os/content';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
+import {
+  createFeedbackAdapter,
+  createFeedbackBrandSource,
+  createFeedbackKnowledge,
+} from '../src/adapters/feedback.js';
+import {
+  createFeedbackService,
+  createKyselyFeedbackUnitOfWork,
+  GAP_DOCUMENT_REVIEW_KIND,
+} from '@agency-os/feedback';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiServer } from '../src/http/app.js';
@@ -203,7 +213,11 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
           ids: uuidV7Generator,
           clock: { now: () => NOW },
-          moduleDecidedKinds: [...PIPELINE_APPROVAL_KINDS, CONTENT_REVIEW_KIND],
+          moduleDecidedKinds: [
+            ...PIPELINE_APPROVAL_KINDS,
+            CONTENT_REVIEW_KIND,
+            GAP_DOCUMENT_REVIEW_KIND,
+          ],
         }),
       ),
       brandBrain: createBrandBrainAdapter(brandBrain),
@@ -274,6 +288,29 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             clock: { now: () => NOW },
           }),
           brands: createContentBrandSource(brandBrain),
+          ids: uuidV7Generator,
+          clock: { now: () => NOW },
+        }),
+      ),
+      feedback: createFeedbackAdapter(
+        createFeedbackService({
+          uow: createKyselyFeedbackUnitOfWork({
+            db,
+            ids: uuidV7Generator,
+            clock: { now: () => NOW },
+            knowledgeIn: createFeedbackKnowledge({
+              ids: uuidV7Generator,
+              clock: { now: () => NOW },
+              embedder: createEmbedder({
+                gateway: createLocalHashEmbeddingGateway(),
+                model: 'local-hash-v1',
+                spend: createLedgerSpendGuard(db, uuidV7Generator, { now: () => NOW }),
+                clock: { now: () => NOW },
+                ids: uuidV7Generator,
+              }),
+            }),
+          }),
+          brands: createFeedbackBrandSource(brandBrain),
           ids: uuidV7Generator,
           clock: { now: () => NOW },
         }),
@@ -1193,6 +1230,108 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         { metadata: { key: 'media.approved_budget', status: 'verified' } },
       ]);
     });
+    it('runs the feedback loop: questions, a weekly group, a topic and an approved gap document in Brand Brain', async () => {
+      const owner = await seed('agency_owner');
+      const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (
+        await call(owner.subject, 'POST', ownerBase, { name: 'Feedback Brand' })
+      ).json<{ id: string }>().id;
+      const feedback = `${ownerBase}/${brandId}/feedback`;
+      const asked = [];
+      for (const text of ['มีที่จอดรถไหมคะ โทร 081-234-5678', 'มีที่จอดรถมั้ยครับ']) {
+        const recorded = await call(owner.subject, 'POST', `${feedback}/questions`, {
+          channel: 'claude_chat',
+          text,
+        });
+        expect(recorded.statusCode).toBe(201);
+        asked.push(recorded.json<{ id: string; text: string }>());
+      }
+      expect(asked[0]?.text).toBe('มีที่จอดรถไหมคะ โทร [redacted-phone]');
+
+      const week = await call(owner.subject, 'GET', `${feedback}/questions/weekly`);
+      const group = week.json<{ groups: { questionIds: string[]; count: number }[] }>().groups[0];
+      expect(group?.count).toBe(2);
+      const topic = (
+        await call(owner.subject, 'POST', `${feedback}/topics`, {
+          name: 'ที่จอดรถ',
+          questionIds: group?.questionIds,
+        })
+      ).json<{ id: string; questionCount: number }>();
+      expect(topic.questionCount).toBe(2);
+      const drafted = await call(owner.subject, 'POST', `${feedback}/documents`, {
+        topicId: topic.id,
+        title: 'ที่จอดรถ',
+        kind: 'faq',
+        body: '## จอดรถได้ที่ไหน\n\nชั้น B1 ของอาคาร',
+        sourceQuestionIds: group?.questionIds,
+      });
+      expect(drafted.statusCode).toBe(201);
+      const documentUrl = `${feedback}/documents/${drafted.json<{ id: string }>().id}`;
+      const submitted = await call(owner.subject, 'POST', `${documentUrl}/submit`);
+      const approvalId = submitted.json<{ review: { approvalId: string } }>().review.approvalId;
+
+      // In the approvals queue, but decided only by the feedback routes.
+      const queue = await call(owner.subject, 'GET', `/v1/tenants/${owner.tenantId}/approvals`);
+      expect(queue.json()).toMatchObject({
+        items: [{ id: approvalId, kind: 'feedback.gap_document' }],
+      });
+      const generic = await call(
+        owner.subject,
+        'POST',
+        `/v1/tenants/${owner.tenantId}/approvals/${approvalId}/decision`,
+        { decision: 'approve' },
+      );
+      expect(generic.statusCode).toBe(409);
+      const before = await call(owner.subject, 'GET', `${ownerBase}/${brandId}/documents`);
+      expect(before.json()).toMatchObject({ items: [] });
+
+      const strategist = await seed('strategist');
+      await withClient(adminUrl, (client) =>
+        client.query(
+          'INSERT INTO core.memberships (id, tenant_id, user_id, role) VALUES ($1, $2, $3, $4)',
+          [uuidV7Generator.next(), owner.tenantId, strategist.userId, 'strategist'],
+        ),
+      );
+      expect(
+        (await call(strategist.subject, 'POST', `${documentUrl}/approve`, {})).statusCode,
+      ).toBe(403);
+
+      const approved = await call(owner.subject, 'POST', `${documentUrl}/approve`, {
+        comment: 'ถูกต้อง',
+      });
+      expect(approved.statusCode).toBe(200);
+      const brandDocumentId = approved.json<{ brandDocumentId: string }>().brandDocumentId;
+      const after = await call(owner.subject, 'GET', `${ownerBase}/${brandId}/documents`);
+      expect(after.json()).toMatchObject({
+        items: [{ id: brandDocumentId, kind: 'faq', title: 'ที่จอดรถ', status: 'pending' }],
+      });
+      const resolved = await call(owner.subject, 'GET', `${feedback}/topics/${topic.id}`);
+      expect(resolved.json()).toMatchObject({
+        status: 'resolved',
+        resolvedDocumentId: brandDocumentId,
+      });
+
+      const outsider = await seed('agency_owner');
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${outsider.tenantId}/brands/${brandId}/feedback/topics`,
+          )
+        ).statusCode,
+      ).toBe(404);
+      const audit = await withClient(adminUrl, (client) =>
+        client.query<{ action: string; metadata: unknown }>(
+          "SELECT action, metadata FROM core.audit_events WHERE tenant_id = $1 AND action LIKE 'feedback.%' ORDER BY seq",
+          [owner.tenantId],
+        ),
+      );
+      expect(audit.rows.map((row) => row.action)).toContain('feedback.gap_document_approved');
+      const text = JSON.stringify(audit.rows);
+      for (const words of ['จอดรถ', '081', 'ถูกต้อง']) expect(text).not.toContain(words);
+    });
+
     it('runs content from draft to published with a review, guardrails, results and RLS', async () => {
       const owner = await seed('agency_owner');
       const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
