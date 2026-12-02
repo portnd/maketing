@@ -2,18 +2,22 @@ import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { homeRedirect, tenantHome } from '../server/portal/access';
 import { load, requireApi } from '../server/request';
 import { Card, EmptyState } from '../ui/components';
 import { roleLabel } from '../ui/labels';
 
 export const metadata: Metadata = { title: 'เลือก tenant' };
 
-/** Home: straight to the only tenant, or a choice when the user belongs to several. */
+/**
+ * Home: straight to the only tenant, or a choice when the user belongs to several. Each tenant
+ * opens in the user's own area there: the Client Portal for a client role, the console otherwise.
+ */
 export default async function HomePage(): Promise<ReactNode> {
   const api = await requireApi('/');
   const me = await load('/', () => api.me());
-  const [only] = me.memberships;
-  if (me.memberships.length === 1 && only !== undefined) redirect(`/t/${only.tenantId}`);
+  const home = homeRedirect(me.memberships);
+  if (home !== undefined) redirect(home);
 
   return (
     <main className="mx-auto mt-16 max-w-xl px-4">
@@ -26,7 +30,7 @@ export default async function HomePage(): Promise<ReactNode> {
             {me.memberships.map((membership) => (
               <li key={membership.tenantId}>
                 <Link
-                  href={`/t/${membership.tenantId}`}
+                  href={tenantHome(membership)}
                   className="flex items-center justify-between py-3 hover:text-slate-600"
                 >
                   <span className="font-medium">{membership.tenantName}</span>

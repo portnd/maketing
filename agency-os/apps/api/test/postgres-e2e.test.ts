@@ -80,6 +80,7 @@ import {
 } from '@agency-os/content';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
+import { PERMISSIONS } from '../src/auth/permissions.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiServer } from '../src/http/app.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
@@ -306,7 +307,13 @@ describe('API end to end (PostgreSQL + RLS)', () => {
     expect(response.json()).toEqual({
       userId: seeded.userId,
       memberships: [
-        { tenantId: seeded.tenantId, tenantName: 'Sound Healing Studio', role: 'client_admin' },
+        {
+          tenantId: seeded.tenantId,
+          tenantName: 'Sound Healing Studio',
+          role: 'client_admin',
+          // The client's admin holds every permission (permissions.ts).
+          permissions: [...PERMISSIONS],
+        },
       ],
     });
   });
