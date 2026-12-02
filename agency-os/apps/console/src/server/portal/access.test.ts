@@ -85,7 +85,23 @@ describe('portalAccess', () => {
       approveContent: false,
       approvePipeline: false,
       seeApprovals: true,
+      seeMedia: false,
+      stopAds: false,
     });
+  });
+
+  it('offers the ads kill switch only with media.kill and the read that shows its state', () => {
+    expect(
+      portalAccess(membership('client_admin', [...ADMIN, 'media.read', 'media.kill'])),
+    ).toMatchObject({
+      seeMedia: true,
+      stopAds: true,
+    });
+    expect(portalAccess(membership('client_viewer', [...VIEWER, 'media.read']))).toMatchObject({
+      seeMedia: true,
+      stopAds: false,
+    });
+    expect(portalAccess(membership('client_admin', ['media.kill'])).stopAds).toBe(false);
   });
 
   it('lets a client approver decide content and pipeline items but not bookings', () => {

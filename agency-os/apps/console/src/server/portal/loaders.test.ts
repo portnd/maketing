@@ -39,6 +39,11 @@ function stubApi() {
         { id: 'c-old', createdAt: '2026-11-01T00:00:00Z' },
       ]),
     ),
+    media: {
+      getGuardrails: vi.fn(() =>
+        Promise.resolve({ killSwitch: { state: 'stopped', reason: 'overspend' } }),
+      ),
+    },
     pipeline: {
       listOutreach: vi.fn(() => Promise.resolve([{ id: 'o1', createdAt: '2026-11-20T00:00:00Z' }])),
       listProposals: vi.fn(() => Promise.resolve([])),
@@ -119,5 +124,13 @@ describe('loadDashboard', () => {
     expect(api.listAnomalies).not.toHaveBeenCalled();
     expect(api.listBookings).not.toHaveBeenCalled();
     expect(api.pipeline.forecast).not.toHaveBeenCalled();
+    expect(api.media.getGuardrails).not.toHaveBeenCalled();
+  });
+
+  it('reads the ads kill switch for a role that reads media', async () => {
+    const { api, client } = stubApi();
+    const dashboard = await loadDashboard(client, T, B, { ...NOTHING, seeMedia: true }, NOW);
+    expect(api.media.getGuardrails).toHaveBeenCalledWith(T, B);
+    expect(dashboard.killSwitch).toEqual({ state: 'stopped', reason: 'overspend' });
   });
 });

@@ -13,7 +13,7 @@ import { failure, refusal, run } from './tool-results.js';
 /**
  * Media Engine L1 tools (ADR 0042, D7 level L1: recommend only). The chat reads the campaign
  * performance view and the guardrails, drafts a budget proposal that cites the numbers and
- * submits it. A person approves it in the Ops Console or the Client Portal and then changes the
+ * submits it. A person approves it in the Ops Console and then changes the
  * budgets in Meta Ads Manager by hand: nothing here, or anywhere in Agency OS v1, writes to an ad
  * platform. Approving, marking applied and the kill switch are deliberately not tools.
  */
@@ -45,7 +45,7 @@ const MONEY_NOTE =
   ' Money is in minor units of the currency (satang for THB: 150000 = 1,500 baht); rates are basis points (10,000 = 100%, ROAS 10,000 = 1.00×).';
 
 const NO_WRITES =
-  'Nothing changes at Meta: after a person approves it in the Ops Console or the Client Portal, they change the budgets in Ads Manager themselves.';
+  'Nothing changes at Meta: after a person approves it in the Ops Console ("โฆษณา" tab), they change the budgets in Ads Manager themselves.';
 
 /** Why a check failed, as the user should hear it: one line per broken rule. */
 export function describeViolations(check: Pick<ProposalCheck, 'violations'>): string {
@@ -296,7 +296,7 @@ export function registerMediaTools(server: McpServer, api: AgencyApi, token: str
     'submit_budget_proposal',
     {
       title: 'Submit a budget proposal',
-      description: `Sends a draft budget proposal for approval. The server checks the guardrails and the kill switch again and opens an approval request that expires after the guardrails' validity. A person with approval rights approves or rejects it in the Ops Console or the Client Portal: tell the user that, and never call it approved. ${NO_WRITES}`,
+      description: `Sends a draft budget proposal for approval. The server checks the guardrails and the kill switch again and opens an approval request that expires after the guardrails' validity. A person with approval rights approves or rejects it in the Ops Console ("โฆษณา" tab): tell the user that, and never call it approved. ${NO_WRITES}`,
       inputSchema: { tenantId, brandId, proposalId },
       outputSchema: proposalOutput,
       annotations: ADDS,

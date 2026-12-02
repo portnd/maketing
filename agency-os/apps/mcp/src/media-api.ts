@@ -5,7 +5,7 @@ import { z } from 'zod';
  * The Media Engine L1 part of the Agency OS API (ADR 0042), as the MCP server reads it: the
  * performance view, the guardrails and kill switch, and drafting and submitting budget proposals.
  * Approving, marking applied and the kill switch are not here: a person does them in the Ops
- * Console or the Client Portal. Who changed what is dropped while parsing; the chat never needs it.
+ * Console. Who changed what is dropped while parsing; the chat never needs it.
  */
 
 const uuid = z.uuid();
