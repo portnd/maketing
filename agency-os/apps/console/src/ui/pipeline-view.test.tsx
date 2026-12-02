@@ -387,7 +387,8 @@ describe('views', () => {
     expect(table.getByText('ภาษีมูลค่าเพิ่ม 7.00%')).toBeTruthy();
     expect(table.getByText('52,430.00 THB')).toBeTruthy();
     expect(container.querySelector('script')).toBeNull();
-    expect(screen.getByText(/<script>/)).toBeTruthy();
+    // The Markdown's literal tag is shown as text.
+    expect(screen.getByText((text) => text.includes('<script>'))).toBeTruthy();
     expect(screen.getByText(/ส่งแล้ว/)).toBeTruthy();
   });
 });
