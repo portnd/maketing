@@ -21,6 +21,7 @@ export default mergeConfig(
     plugins: [react()],
     test: {
       include: ['src/**/*.test.{ts,tsx}', 'test/**/*.test.{ts,tsx}'],
+      setupFiles: ['test/setup.ts'],
       coverage: { include: ['src/**/*.{ts,tsx}'], exclude: ['src/**/*.test.{ts,tsx}'] },
     },
   },
