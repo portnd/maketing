@@ -841,6 +841,171 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A brand's Data Readiness report: score, engine readiness and every requirement
+     * @description An engine is ready when all its blockers are provided, verified or not applicable. The score (0–100) weighs blockers 5, important 3, nice-to-have 1, and credits verified 100%, provided 80%, missing or requested 0; not-applicable items are left out. `source: auto` items are derived from Brand Brain and the data connections.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              engines: {
+                /** @enum {string} */
+                engine:
+                  | 'brand_brain'
+                  | 'reporting'
+                  | 'media'
+                  | 'conversation'
+                  | 'local_search'
+                  | 'booking'
+                  | 'compliance';
+                label: string;
+                openBlockers: string[];
+                ready: boolean;
+                score: number;
+              }[];
+              requirements: {
+                /** @enum {string} */
+                engine:
+                  | 'brand_brain'
+                  | 'reporting'
+                  | 'media'
+                  | 'conversation'
+                  | 'local_search'
+                  | 'booking'
+                  | 'compliance';
+                evidenceUrl?: string;
+                howToObtain: string;
+                key: string;
+                label: string;
+                /** @enum {string} */
+                level: 'blocker' | 'important' | 'nice_to_have';
+                note?: string;
+                /** @enum {string} */
+                owner: 'agency' | 'client';
+                /** @enum {string} */
+                source: 'auto' | 'manual';
+                /** @enum {string} */
+                status: 'missing' | 'requested' | 'provided' | 'verified' | 'not_applicable';
+                /** Format: date-time */
+                updatedAt?: string;
+              }[];
+              score: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/onboarding/requirements/{key}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Record the status, owner and evidence of a manual data requirement
+     * @description Replaces what was recorded: a field left out is cleared (the owner falls back to the requirement's default). `verified` needs a note or an evidence link. Automatic requirements are derived and cannot be set (400); an unknown key is 404. Audited as `onboarding.requirement_status_changed` with the key and status only.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          key: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: uri */
+            evidenceUrl?: string;
+            note?: string;
+            /** @enum {string} */
+            owner?: 'agency' | 'client';
+            /** @enum {string} */
+            status: 'missing' | 'requested' | 'provided' | 'verified' | 'not_applicable';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @enum {string} */
+              engine:
+                | 'brand_brain'
+                | 'reporting'
+                | 'media'
+                | 'conversation'
+                | 'local_search'
+                | 'booking'
+                | 'compliance';
+              evidenceUrl?: string;
+              howToObtain: string;
+              key: string;
+              label: string;
+              /** @enum {string} */
+              level: 'blocker' | 'important' | 'nice_to_have';
+              note?: string;
+              /** @enum {string} */
+              owner: 'agency' | 'client';
+              /** @enum {string} */
+              source: 'auto' | 'manual';
+              /** @enum {string} */
+              status: 'missing' | 'requested' | 'provided' | 'verified' | 'not_applicable';
+              /** Format: date-time */
+              updatedAt?: string;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/profile-extractions': {
     parameters: {
       query?: never;

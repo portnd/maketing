@@ -1,7 +1,16 @@
 /**
- * The Brand Brain contract for AI clients (ADR 0030): the BrandProfile shape and the drafting
- * instructions, with no database or model code behind them. The MCP server imports this subpath
- * so the profile a chat drafts is checked against the same schema the API enforces.
+ * The Brand Brain contract for AI clients (ADR 0030): the BrandProfile shape, the drafting
+ * instructions and the document limits, with no database or model code behind them. The MCP
+ * server imports this subpath so what a chat drafts or imports is checked against the same
+ * schema the API enforces.
  */
 export { brandProfileSchema, type BrandProfile } from './domain/brand-profile.js';
+// The document limits the API enforces, so a chat importing pages is refused before the call.
+export {
+  DOCUMENT_KINDS,
+  MAX_DOCUMENT_CHARS,
+  MAX_SOURCE_URI_LENGTH,
+  MAX_TITLE_LENGTH,
+  type DocumentKind,
+} from './domain/document.js';
 export { PROFILE_EXTRACT_INSTRUCTIONS } from './application/profile-extractor.js';

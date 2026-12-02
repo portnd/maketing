@@ -114,3 +114,15 @@ export async function setConnectionStatusAction(
     ),
   );
 }
+
+export async function setRequirementStatusAction(
+  tenantId: string,
+  brandId: string,
+  key: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await handlers.setRequirementStatus(await requireApi('/'), tenantId, brandId, key, form),
+  );
+}

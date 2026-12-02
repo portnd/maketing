@@ -149,3 +149,53 @@ export function parseConnectionForm(
   const schema = provider === 'ga4' ? ga4Form : searchConsoleForm;
   return schema.safeParse({ property: field(form, 'property') });
 }
+
+/** A data requirement key (`engine.name`), as the API checks it. Bound to the action, so untrusted. */
+export const requirementKey = z
+  .string()
+  .regex(/^[a-z][a-z_]{1,30}\.[a-z][a-z0-9_]{1,60}$/, { error: 'รหัสอ้างอิงไม่ถูกต้อง' });
+
+export const REQUIREMENT_STATUSES = [
+  'missing',
+  'requested',
+  'provided',
+  'verified',
+  'not_applicable',
+] as const;
+
+export const REQUIREMENT_OWNERS = ['agency', 'client'] as const;
+
+const requirementStatusForm = z
+  .object({
+    status: z.enum(REQUIREMENT_STATUSES, { error: 'กรุณาเลือกสถานะ' }),
+    owner: z.enum(REQUIREMENT_OWNERS, { error: 'กรุณาเลือกผู้รับผิดชอบ' }),
+    note: z
+      .string()
+      .trim()
+      .max(1000, 'หมายเหตุยาวได้ไม่เกิน 1,000 ตัวอักษร')
+      .transform((value) => (value === '' ? undefined : value)),
+    evidenceUrl: z
+      .union([
+        z.literal(''),
+        z
+          .url({ protocol: /^https$/, error: 'ลิงก์หลักฐานต้องขึ้นต้นด้วย https://' })
+          .max(2048, 'ลิงก์หลักฐานยาวได้ไม่เกิน 2,048 ตัวอักษร'),
+      ])
+      .transform((value) => (value === '' ? undefined : value)),
+  })
+  .refine(
+    (value) =>
+      value.status !== 'verified' || value.note !== undefined || value.evidenceUrl !== undefined,
+    { path: ['evidenceUrl'], error: 'สถานะ "ตรวจแล้ว" ต้องมีหมายเหตุหรือลิงก์หลักฐาน' },
+  );
+
+export function parseRequirementStatusForm(
+  form: FormData,
+): ReturnType<typeof requirementStatusForm.safeParse> {
+  return requirementStatusForm.safeParse({
+    status: field(form, 'status'),
+    owner: field(form, 'owner'),
+    note: field(form, 'note'),
+    evidenceUrl: field(form, 'evidenceUrl').trim(),
+  });
+}

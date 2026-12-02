@@ -1,0 +1,268 @@
+import {
+  ENGINE_LABELS,
+  ENGINES,
+  type AutoFact,
+  type DocumentKindFact,
+  type Engine,
+  type Level,
+  type Owner,
+  type ProviderFact,
+  type Requirement,
+  type RequirementSource,
+} from './registry.js';
+
+/**
+ * - `missing`: nobody has it yet
+ * - `requested`: asked for (usually of the client), not received
+ * - `provided`: received or connected, not yet checked
+ * - `verified`: checked by a person, or proven by the system (the documents are stored, a sync
+ *   read data, a person approved the profile)
+ * - `not_applicable`: this brand does not need it (e.g. no home sessions, so no service area)
+ */
+export const STATUSES = ['missing', 'requested', 'provided', 'verified', 'not_applicable'] as const;
+export type RequirementStatus = (typeof STATUSES)[number];
+
+/** Statuses that no longer hold an engine back. */
+const SATISFIED: ReadonlySet<RequirementStatus> = new Set([
+  'provided',
+  'verified',
+  'not_applicable',
+]);
+
+export function isSatisfied(status: RequirementStatus): boolean {
+  return SATISFIED.has(status);
+}
+
+/**
+ * The readiness score (ADR 0031 §3), an integer 0–100:
+ *
+ *   score = floor( Σ weight(level) × credit(status) / Σ weight(level) )
+ *
+ * over every requirement that applies (`not_applicable` is left out of both sums), with
+ *   weight:  blocker 5, important 3, nice_to_have 1
+ *   credit:  verified 100, provided 80, requested 0, missing 0
+ *
+ * Only `verified` everywhere reaches 100: floor never rounds a gap up, and provided data counts
+ * for less until someone checks it. Asking for data earns nothing; having it does. With nothing
+ * applicable the brand needs nothing, so the score is 100. Integer arithmetic throughout.
+ */
+export const LEVEL_WEIGHTS: Readonly<Record<Level, number>> = {
+  blocker: 5,
+  important: 3,
+  nice_to_have: 1,
+};
+
+export const STATUS_CREDIT: Readonly<Record<Exclude<RequirementStatus, 'not_applicable'>, number>> =
+  {
+    missing: 0,
+    requested: 0,
+    provided: 80,
+    verified: 100,
+  };
+
+export interface Scorable {
+  readonly level: Level;
+  readonly status: RequirementStatus;
+}
+
+export function readinessScore(items: readonly Scorable[]): number {
+  let weighted = 0;
+  let weights = 0;
+  for (const item of items) {
+    if (item.status === 'not_applicable') continue;
+    const weight = LEVEL_WEIGHTS[item.level];
+    weighted += weight * STATUS_CREDIT[item.status];
+    weights += weight;
+  }
+  return weights === 0 ? 100 : Math.floor(weighted / weights);
+}
+
+/** What the system knows about a brand, gathered from other modules through ports. */
+export interface BrandFacts {
+  /** Documents per kind that are stored and not failed (pending or embedded). */
+  readonly documents: Readonly<Partial<Record<DocumentKindFact, number>>>;
+  readonly approvedProfileVersion: number | null;
+}
+
+export interface ConnectionFact {
+  readonly provider: ProviderFact;
+  readonly status: 'active' | 'paused' | 'needs_attention' | 'revoked';
+  /** Last day with synced data (YYYY-MM-DD), or null before the first successful sync. */
+  readonly syncedThrough: string | null;
+}
+
+export interface AutoFacts extends BrandFacts {
+  readonly connections: readonly ConnectionFact[];
+}
+
+/** What a person recorded about a manual requirement. */
+export interface RecordedStatus {
+  readonly key: string;
+  readonly status: RequirementStatus;
+  readonly owner: Owner;
+  readonly note: string | null;
+  readonly evidenceUrl: string | null;
+  readonly updatedAt: Date;
+}
+
+export interface Derived {
+  readonly status: RequirementStatus;
+  /** Thai, short: what the system found. */
+  readonly note: string | null;
+}
+
+/** Ranks a connection's evidence: the best connection of a provider decides the status. */
+function connectionStatus(connection: ConnectionFact): Derived & { readonly rank: number } {
+  switch (connection.status) {
+    case 'active':
+      return connection.syncedThrough === null
+        ? { status: 'provided', note: 'เชื่อมแล้ว รอดึงข้อมูลครั้งแรก', rank: 3 }
+        : {
+            status: 'verified',
+            note: `เชื่อมแล้ว มีข้อมูลถึง ${connection.syncedThrough}`,
+            rank: 4,
+          };
+    case 'paused':
+      return { status: 'provided', note: 'เชื่อมแล้ว แต่หยุดดึงข้อมูลไว้', rank: 2 };
+    case 'needs_attention':
+      return { status: 'missing', note: 'สิทธิ์เข้าถึงมีปัญหา ต้องให้ลูกค้าแก้', rank: 1 };
+    case 'revoked':
+      return { status: 'missing', note: 'ลูกค้าถอนสิทธิ์แล้ว', rank: 0 };
+  }
+}
+
+/** The status of an automatic requirement, from the facts alone. */
+export function deriveStatus(fact: AutoFact, facts: AutoFacts): Derived {
+  switch (fact.kind) {
+    case 'documents': {
+      const count = facts.documents[fact.documentKind] ?? 0;
+      // The system holds the material itself, which is the proof that it was provided.
+      return count > 0
+        ? { status: 'verified', note: `พบเอกสาร ${String(count)} ฉบับ` }
+        : { status: 'missing', note: null };
+    }
+    case 'approved_profile':
+      return facts.approvedProfileVersion === null
+        ? { status: 'missing', note: null }
+        : {
+            status: 'verified',
+            note: `อนุมัติแล้ว (เวอร์ชัน ${String(facts.approvedProfileVersion)})`,
+          };
+    case 'connection': {
+      let best: (Derived & { readonly rank: number }) | undefined;
+      for (const connection of facts.connections) {
+        if (connection.provider !== fact.provider) continue;
+        const candidate = connectionStatus(connection);
+        if (best === undefined || candidate.rank > best.rank) best = candidate;
+      }
+      return best === undefined
+        ? { status: 'missing', note: null }
+        : { status: best.status, note: best.note };
+    }
+  }
+}
+
+export interface RequirementReadiness {
+  readonly key: string;
+  readonly engine: Engine;
+  readonly label: string;
+  readonly howToObtain: string;
+  readonly level: Level;
+  readonly source: RequirementSource;
+  readonly status: RequirementStatus;
+  readonly owner: Owner;
+  readonly note: string | null;
+  readonly evidenceUrl: string | null;
+  /** When a person last recorded it; null for automatic requirements and unrecorded ones. */
+  readonly updatedAt: Date | null;
+}
+
+export interface EngineReadiness {
+  readonly engine: Engine;
+  readonly label: string;
+  /** Every blocker of the engine is provided, verified or not applicable. */
+  readonly ready: boolean;
+  readonly score: number;
+  /** Keys of the blockers still holding it back, in registry order. */
+  readonly openBlockers: readonly string[];
+}
+
+export interface ReadinessReport {
+  readonly score: number;
+  readonly engines: readonly EngineReadiness[];
+  readonly requirements: readonly RequirementReadiness[];
+}
+
+/** One requirement's readiness: derived for automatic ones, as recorded (or missing) otherwise. */
+export function requirementReadiness(
+  requirement: Requirement,
+  recorded: RecordedStatus | undefined,
+  facts: AutoFacts,
+): RequirementReadiness {
+  const base = {
+    key: requirement.key,
+    engine: requirement.engine,
+    label: requirement.label,
+    howToObtain: requirement.howToObtain,
+    level: requirement.level,
+    source: requirement.source,
+  };
+  if (requirement.source === 'auto') {
+    const derived = deriveStatus(requirement.fact, facts);
+    return {
+      ...base,
+      status: derived.status,
+      owner: requirement.defaultOwner,
+      note: derived.note,
+      evidenceUrl: null,
+      updatedAt: null,
+    };
+  }
+  return {
+    ...base,
+    status: recorded?.status ?? 'missing',
+    owner: recorded?.owner ?? requirement.defaultOwner,
+    note: recorded?.note ?? null,
+    evidenceUrl: recorded?.evidenceUrl ?? null,
+    updatedAt: recorded?.updatedAt ?? null,
+  };
+}
+
+/** The readiness of one engine from its requirements. */
+export function engineReadiness(
+  engine: Engine,
+  requirements: readonly RequirementReadiness[],
+): EngineReadiness {
+  const own = requirements.filter((requirement) => requirement.engine === engine);
+  const openBlockers = own
+    .filter((requirement) => requirement.level === 'blocker' && !isSatisfied(requirement.status))
+    .map((requirement) => requirement.key);
+  return {
+    engine,
+    label: ENGINE_LABELS[engine],
+    ready: openBlockers.length === 0,
+    score: readinessScore(own),
+    openBlockers,
+  };
+}
+
+/**
+ * The Data Readiness report (§8.13 step 4): the registry compared with what people recorded and
+ * what the system holds. Recorded rows for keys that are not manual requirements (a requirement
+ * since removed or made automatic) are ignored.
+ */
+export function assessReadiness(
+  registry: readonly Requirement[],
+  recorded: readonly RecordedStatus[],
+  facts: AutoFacts,
+): ReadinessReport {
+  const byKey = new Map(recorded.map((row) => [row.key, row]));
+  const requirements = registry.map((requirement) =>
+    requirementReadiness(requirement, byKey.get(requirement.key), facts),
+  );
+  return {
+    score: readinessScore(requirements),
+    engines: ENGINES.map((engine) => engineReadiness(engine, requirements)),
+    requirements,
+  };
+}

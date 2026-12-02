@@ -15,7 +15,7 @@ import {
   type SeededTenant,
 } from './support.js';
 
-const APPLICATION_SCHEMAS = ['brand_brain', 'core'];
+const APPLICATION_SCHEMAS = ['brand_brain', 'core', 'onboarding'];
 
 interface TableSecurity {
   table: string;
@@ -60,6 +60,7 @@ describe('structural guarantees (every table)', () => {
       'core.tenant_budgets',
       'core.tenants',
       'core.users',
+      'onboarding.requirement_statuses',
     ]);
   });
 
@@ -189,6 +190,11 @@ describe('behavioural guarantees', () => {
           `INSERT INTO core.tenant_budgets (tenant_id, monthly_cap_micros, currency) VALUES ($1, 100000000, 'USD')`,
           [tenant.tenantId],
         );
+        await client.query(
+          `INSERT INTO onboarding.requirement_statuses (tenant_id, brand_id, requirement_key, status, owner, updated_by_type, updated_by_id)
+           VALUES ($1, $2, 'media.approved_budget', 'requested', 'client', 'system', 'seed')`,
+          [tenant.tenantId, brandId],
+        );
       }
     });
   });
@@ -207,6 +213,7 @@ describe('behavioural guarantees', () => {
     'core.cost_entries',
     'core.outbox_events',
     'core.tenant_budgets',
+    'onboarding.requirement_statuses',
   ] as const;
 
   it.each(TENANT_TABLES)('%s: a tenant sees only its own rows', async (table) => {
@@ -340,6 +347,8 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM brand_brain.brands'],
     ['DELETE FROM brand_brain.profiles'],
     ['DELETE FROM brand_brain.profile_extractions'],
+    // Requirement statuses change; they are never deleted (migration 0018).
+    ['DELETE FROM onboarding.requirement_statuses'],
   ])('denies the application role privileges it was never granted: %s', async (statement) => {
     const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
       await sql.raw(statement).execute(trx);

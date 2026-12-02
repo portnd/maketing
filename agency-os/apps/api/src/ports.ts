@@ -5,6 +5,13 @@ import type {
   ErasureReason,
 } from '@agency-os/brand-brain';
 import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
+import type {
+  Engine,
+  Level,
+  Owner,
+  RequirementSource,
+  RequirementStatus,
+} from '@agency-os/onboarding';
 import type { Role } from './auth/permissions.js';
 
 export interface UserRecord {
@@ -328,4 +335,50 @@ export interface AnalyticsPort {
     brandId: string,
     range: { readonly from: string; readonly to: string },
   ): Promise<Result<readonly MetaAdsCampaignDayDto[], AppError>>;
+}
+
+/** One data requirement in a brand's readiness report (ADR 0031). */
+export interface ReadinessRequirementDto {
+  readonly key: string;
+  readonly engine: Engine;
+  readonly label: string;
+  readonly howToObtain: string;
+  readonly level: Level;
+  readonly source: RequirementSource;
+  readonly status: RequirementStatus;
+  readonly owner: Owner;
+  readonly note?: string;
+  readonly evidenceUrl?: string;
+  readonly updatedAt?: string;
+}
+
+export interface ReadinessEngineDto {
+  readonly engine: Engine;
+  readonly label: string;
+  readonly ready: boolean;
+  readonly score: number;
+  readonly openBlockers: readonly string[];
+}
+
+export interface ReadinessDto {
+  readonly score: number;
+  readonly engines: readonly ReadinessEngineDto[];
+  readonly requirements: readonly ReadinessRequirementDto[];
+}
+
+export interface RequirementStatusChange {
+  readonly status: RequirementStatus;
+  readonly owner?: Owner | undefined;
+  readonly note?: string | undefined;
+  readonly evidenceUrl?: string | undefined;
+}
+
+export interface OnboardingPort {
+  getReadiness(scope: TenantAccessScope, brandId: string): Promise<Result<ReadinessDto, AppError>>;
+  setRequirementStatus(
+    scope: TenantAccessScope,
+    brandId: string,
+    key: string,
+    change: RequirementStatusChange,
+  ): Promise<Result<ReadinessRequirementDto, AppError>>;
 }

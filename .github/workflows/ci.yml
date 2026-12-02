@@ -45,6 +45,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
+        env:
+          # One ESLint process type-checks the whole workspace; the default heap is too small for it.
+          NODE_OPTIONS: --max-old-space-size=8192
       - run: pnpm depcruise
       - run: pnpm lint:migrations
       - run: pnpm typecheck

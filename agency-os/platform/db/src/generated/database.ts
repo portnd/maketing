@@ -362,6 +362,23 @@ export interface CoreUsers {
   updated_at: Generated<Timestamp>;
 }
 
+export interface OnboardingRequirementStatuses {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  evidence_url: string | null;
+  /**
+   * Free text from the team (may name people); never copied into audit metadata.
+   */
+  note: string | null;
+  owner: string;
+  requirement_key: string;
+  status: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  updated_by_id: string;
+  updated_by_type: string;
+}
+
 export interface VaultCredentials {
   auth_tag: Buffer;
   ciphertext: Buffer;
@@ -406,5 +423,6 @@ export interface DB {
   'core.tenant_budgets': CoreTenantBudgets;
   'core.tenants': CoreTenants;
   'core.users': CoreUsers;
+  'onboarding.requirement_statuses': OnboardingRequirementStatuses;
   'vault.credentials': VaultCredentials;
 }

@@ -8,8 +8,10 @@ import {
   parseDocumentForm,
   parseErasureForm,
   parseConnectionForm,
+  parseRequirementStatusForm,
   parseSearchForm,
   profileVersion,
+  requirementKey,
 } from './inputs';
 
 /**
@@ -239,4 +241,28 @@ export async function setConnectionStatus(
     rawStatus === 'paused' ? 'หยุดดึงข้อมูลแล้ว' : 'กลับมาดึงข้อมูลแล้ว ระบบจะซิงก์ในรอบถัดไป',
   );
   return { state, revalidate: dataPath(tenantId, brandId) };
+}
+
+export async function setRequirementStatus(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  rawKey: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId);
+  const key = requirementKey.safeParse(rawKey);
+  if (checked === undefined || !key.success) return BAD_REFERENCE;
+  const [tenantId = '', brandId = ''] = checked;
+  const input = parseRequirementStatusForm(form);
+  if (!input.success) return { state: invalidForm(input.error) };
+  const { note, evidenceUrl, ...rest } = input.data;
+  const state = await attempt(async () => {
+    await api.setRequirementStatus(tenantId, brandId, key.data, {
+      ...rest,
+      ...(note === undefined ? {} : { note }),
+      ...(evidenceUrl === undefined ? {} : { evidenceUrl }),
+    });
+  }, 'บันทึกสถานะแล้ว');
+  return { state, revalidate: `${brandPath(tenantId, brandId)}/readiness` };
 }

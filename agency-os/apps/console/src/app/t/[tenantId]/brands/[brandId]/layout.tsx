@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { load, requireApi } from '../../../../../server/request';
 
-/** One brand: its name and the Brand Brain sections. */
+/** One brand: its name and its sections (Brand Brain, data, SEO, readiness). */
 export default async function BrandLayout({
   children,
   params,
@@ -20,6 +20,7 @@ export default async function BrandLayout({
     { href: `${base}/profiles`, label: 'โปรไฟล์แบรนด์' },
     { href: `${base}/data`, label: 'ข้อมูลการตลาด' },
     { href: `${base}/seo`, label: 'โอกาส SEO' },
+    { href: `${base}/readiness`, label: 'ความพร้อมของข้อมูล' },
   ];
   return (
     <>

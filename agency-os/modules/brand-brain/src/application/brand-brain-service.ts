@@ -34,6 +34,7 @@ import type {
   BrandBrainUnitOfWork,
   BrandRecord,
   DocumentChunkText,
+  DocumentCount,
   DocumentRecord,
   SearchHit,
 } from './ports.js';
@@ -170,6 +171,11 @@ export interface ExtractionRef {
   readonly extractionId: ProfileExtractionId;
 }
 
+export interface BrandSummary {
+  readonly documents: readonly DocumentCount[];
+  readonly approvedProfileVersion: number | null;
+}
+
 export interface BrandBrainService {
   createBrand(command: CreateBrandCommand): Promise<Result<BrandRecord, AppError>>;
   /**
@@ -197,6 +203,12 @@ export interface BrandBrainService {
   ): Promise<Result<Page<BrandRecord>, AppError>>;
   getBrand(ref: BrandRef): Promise<Result<BrandRecord, AppError>>;
   listDocuments(query: BrandRef & PageQuery): Promise<Result<Page<DocumentRecord>, AppError>>;
+  /**
+   * What the brand holds, without any text: documents per kind and status, and the approved
+   * profile version (null if none). For onboarding's readiness check. `NOT_FOUND` for an
+   * unknown brand.
+   */
+  summarizeBrand(ref: BrandRef): Promise<Result<BrandSummary, AppError>>;
   /**
    * PDPA erasure: deletes the document with its chunks and embeddings, audited in the same
    * transaction. Derived data is not touched: re-extract the profile if it relied on the text.
@@ -629,6 +641,14 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
         );
       });
     },
+
+    summarizeBrand: (ref) =>
+      deps.uow.run({ tenantId: ref.tenantId }, async (tx) => {
+        if (!(await tx.store.brandExists(ref.brandId))) return err(notFound('Brand'));
+        const documents = await tx.store.countDocuments(ref.brandId);
+        const approved = await tx.store.findProfile(ref.brandId, { status: 'approved' });
+        return ok({ documents, approvedProfileVersion: approved?.version ?? null });
+      }),
 
     eraseDocument: (command) =>
       deps.uow.run({ tenantId: command.tenantId }, async (tx) => {

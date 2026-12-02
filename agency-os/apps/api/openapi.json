@@ -3083,6 +3083,249 @@
           }
         }
       }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness": {
+      "get": {
+        "summary": "A brand's Data Readiness report: score, engine readiness and every requirement",
+        "tags": ["onboarding"],
+        "description": "An engine is ready when all its blockers are provided, verified or not applicable. The score (0–100) weighs blockers 5, important 3, nice-to-have 1, and credits verified 100%, provided 80%, missing or requested 0; not-applicable items are left out. `source: auto` items are derived from Brand Brain and the data connections.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+                    "engines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "engine": {
+                            "type": "string",
+                            "enum": [
+                              "brand_brain",
+                              "reporting",
+                              "media",
+                              "conversation",
+                              "local_search",
+                              "booking",
+                              "compliance"
+                            ]
+                          },
+                          "label": { "type": "string" },
+                          "ready": { "type": "boolean" },
+                          "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+                          "openBlockers": { "type": "array", "items": { "type": "string" } }
+                        },
+                        "required": ["engine", "label", "ready", "score", "openBlockers"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "requirements": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": { "type": "string" },
+                          "engine": {
+                            "type": "string",
+                            "enum": [
+                              "brand_brain",
+                              "reporting",
+                              "media",
+                              "conversation",
+                              "local_search",
+                              "booking",
+                              "compliance"
+                            ]
+                          },
+                          "label": { "type": "string" },
+                          "howToObtain": { "type": "string" },
+                          "level": {
+                            "type": "string",
+                            "enum": ["blocker", "important", "nice_to_have"]
+                          },
+                          "source": { "type": "string", "enum": ["auto", "manual"] },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "missing",
+                              "requested",
+                              "provided",
+                              "verified",
+                              "not_applicable"
+                            ]
+                          },
+                          "owner": { "type": "string", "enum": ["agency", "client"] },
+                          "note": { "type": "string" },
+                          "evidenceUrl": { "type": "string" },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "engine",
+                          "label",
+                          "howToObtain",
+                          "level",
+                          "source",
+                          "status",
+                          "owner"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["score", "engines", "requirements"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/onboarding/requirements/{key}": {
+      "put": {
+        "summary": "Record the status, owner and evidence of a manual data requirement",
+        "tags": ["onboarding"],
+        "description": "Replaces what was recorded: a field left out is cleared (the owner falls back to the requirement's default). `verified` needs a note or an evidence link. Automatic requirements are derived and cannot be set (400); an unknown key is 404. Audited as `onboarding.requirement_status_changed` with the key and status only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["missing", "requested", "provided", "verified", "not_applicable"]
+                  },
+                  "owner": { "type": "string", "enum": ["agency", "client"] },
+                  "note": { "type": "string", "maxLength": 1000 },
+                  "evidenceUrl": { "type": "string", "maxLength": 2048, "format": "uri" }
+                },
+                "required": ["status"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z_]{1,30}\\.[a-z][a-z0-9_]{1,60}$"
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": { "type": "string" },
+                    "engine": {
+                      "type": "string",
+                      "enum": [
+                        "brand_brain",
+                        "reporting",
+                        "media",
+                        "conversation",
+                        "local_search",
+                        "booking",
+                        "compliance"
+                      ]
+                    },
+                    "label": { "type": "string" },
+                    "howToObtain": { "type": "string" },
+                    "level": { "type": "string", "enum": ["blocker", "important", "nice_to_have"] },
+                    "source": { "type": "string", "enum": ["auto", "manual"] },
+                    "status": {
+                      "type": "string",
+                      "enum": ["missing", "requested", "provided", "verified", "not_applicable"]
+                    },
+                    "owner": { "type": "string", "enum": ["agency", "client"] },
+                    "note": { "type": "string" },
+                    "evidenceUrl": { "type": "string" },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "engine",
+                    "label",
+                    "howToObtain",
+                    "level",
+                    "source",
+                    "status",
+                    "owner"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "security": [{ "bearerAuth": [] }]

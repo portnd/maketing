@@ -38,6 +38,12 @@ import {
 import { createAnalyticsAdapter } from '../src/adapters/analytics.js';
 import { createApprovalsAdapter } from '../src/adapters/approvals.js';
 import { createBrandBrainAdapter } from '../src/adapters/brand-brain.js';
+import {
+  createAnalyticsFacts,
+  createBrandBrainFacts,
+  createOnboardingAdapter,
+} from '../src/adapters/onboarding.js';
+import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiServer } from '../src/http/app.js';
@@ -126,6 +132,15 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       ids: uuidV7Generator,
       clock: { now: () => NOW },
     });
+    const connections = createConnectionsService({
+      store: createConnectionsStore({
+        db,
+        ids: uuidV7Generator,
+        now: () => NOW,
+        vaultKey: VAULT_KEY,
+      }),
+      clock: { now: () => NOW },
+    });
     app = await buildApp({
       logger: createLogger({ service: 'api-e2e', level: 'silent', environment: 'test' }),
       version: 'e2e',
@@ -146,18 +161,17 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       ),
       brandBrain: createBrandBrainAdapter(brandBrain),
       analytics: createAnalyticsAdapter(
-        createConnectionsService({
-          store: createConnectionsStore({
-            db,
-            ids: uuidV7Generator,
-            now: () => NOW,
-            vaultKey: VAULT_KEY,
-          }),
-          clock: { now: () => NOW },
-        }),
+        connections,
         createSeoReportsService({ store: createSeoReportStore({ db }) }),
         createMarketingDailyService({ store: createMarketingDailyStore({ db }) }),
         createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) }),
+      ),
+      onboarding: createOnboardingAdapter(
+        createOnboardingService({
+          store: createRequirementStatusStore({ db, ids: uuidV7Generator, now: () => NOW }),
+          brandFacts: createBrandBrainFacts(brandBrain),
+          connectionFacts: createAnalyticsFacts(connections),
+        }),
       ),
       rateLimit: { max: 1_000, timeWindowMs: 60_000 },
       trustProxy: false,
@@ -849,6 +863,86 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           },
         ],
       });
+    });
+
+    it('reports data readiness from real Brand Brain and connection facts, and records manual statuses', async () => {
+      const owner = await seed('agency_owner');
+      const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', ownerBase, { name: 'Ready Brand' })).json<{
+        id: string;
+      }>().id;
+      const onboarding = `${ownerBase}/${brandId}/onboarding`;
+      interface Report {
+        score: number;
+        engines: { engine: string; ready: boolean }[];
+        requirements: { key: string; status: string; note?: string }[];
+      }
+      const statusOf = (report: Report, key: string) =>
+        report.requirements.find((requirement) => requirement.key === key);
+
+      const empty = (await call(owner.subject, 'GET', `${onboarding}/readiness`)).json<Report>();
+      expect(empty.score).toBe(0);
+      expect(empty.engines.every((engine) => !engine.ready)).toBe(true);
+
+      await call(owner.subject, 'POST', `${ownerBase}/${brandId}/documents`, {
+        kind: 'service_doc',
+        title: 'บริการ',
+        text: 'Sound bath 60 นาที 2,500 บาท',
+        sourceUri: 'https://example.com/services',
+      });
+      await call(owner.subject, 'POST', `${ownerBase}/${brandId}/connections`, {
+        provider: 'ga4',
+        externalAccount: '123456789',
+      });
+      const recorded = await app.inject({
+        method: 'PUT',
+        url: `${onboarding}/requirements/media.approved_budget`,
+        headers: { authorization: `Bearer ${await issuer.sign({ sub: owner.subject })}` },
+        payload: { status: 'verified', note: 'อนุมัติทางอีเมล' },
+      });
+      expect(recorded.statusCode).toBe(200);
+      expect(recorded.json()).toMatchObject({
+        key: 'media.approved_budget',
+        status: 'verified',
+        owner: 'client',
+        note: 'อนุมัติทางอีเมล',
+      });
+      const automatic = await app.inject({
+        method: 'PUT',
+        url: `${onboarding}/requirements/reporting.ga4`,
+        headers: { authorization: `Bearer ${await issuer.sign({ sub: owner.subject })}` },
+        payload: { status: 'verified', note: 'x' },
+      });
+      expect(automatic.statusCode).toBe(400);
+
+      const report = (await call(owner.subject, 'GET', `${onboarding}/readiness`)).json<Report>();
+      expect(statusOf(report, 'brand_brain.services_pricing')).toMatchObject({
+        status: 'verified',
+        note: 'พบเอกสาร 1 ฉบับ',
+      });
+      expect(statusOf(report, 'reporting.ga4')).toMatchObject({ status: 'provided' });
+      expect(statusOf(report, 'media.approved_budget')).toMatchObject({ status: 'verified' });
+      expect(report.score).toBeGreaterThan(0);
+
+      const outsider = await seed('agency_owner');
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${outsider.tenantId}/brands/${brandId}/onboarding/readiness`,
+          )
+        ).statusCode,
+      ).toBe(404);
+      const audited = await withClient(adminUrl, (client) =>
+        client.query<{ metadata: unknown }>(
+          "SELECT metadata FROM core.audit_events WHERE tenant_id = $1 AND action = 'onboarding.requirement_status_changed'",
+          [owner.tenantId],
+        ),
+      );
+      expect(audited.rows).toEqual([
+        { metadata: { key: 'media.approved_budget', status: 'verified' } },
+      ]);
     });
   });
 });

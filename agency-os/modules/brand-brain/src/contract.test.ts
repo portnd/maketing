@@ -1,10 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { brandProfileSchema, PROFILE_EXTRACT_INSTRUCTIONS } from './contract.js';
+import {
+  brandProfileSchema,
+  DOCUMENT_KINDS,
+  MAX_DOCUMENT_CHARS,
+  MAX_SOURCE_URI_LENGTH,
+  MAX_TITLE_LENGTH,
+  PROFILE_EXTRACT_INSTRUCTIONS,
+} from './contract.js';
 import { brandProfileSchema as domainSchema } from './domain/brand-profile.js';
+import * as document from './domain/document.js';
 
 describe('Brand Brain contract subpath', () => {
   it('exposes the same profile schema the API enforces', () => {
     expect(brandProfileSchema).toBe(domainSchema);
+  });
+
+  it('exposes the document kinds and limits the API enforces', () => {
+    expect(DOCUMENT_KINDS).toBe(document.DOCUMENT_KINDS);
+    expect([MAX_TITLE_LENGTH, MAX_SOURCE_URI_LENGTH, MAX_DOCUMENT_CHARS]).toEqual([
+      document.MAX_TITLE_LENGTH,
+      document.MAX_SOURCE_URI_LENGTH,
+      document.MAX_DOCUMENT_CHARS,
+    ]);
   });
 
   it('carries the drafting rules, including the health-claim guardrail', () => {

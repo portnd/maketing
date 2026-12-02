@@ -199,6 +199,39 @@ describe('createApiClient', () => {
     });
   });
 
+  it('reads the readiness report and records a requirement status with PUT', async () => {
+    const report = { score: 40, engines: [], requirements: [] };
+    const requirement = { key: 'media.approved_budget', status: 'verified' };
+    const { api, calls } = fakeApi((request) =>
+      request.method === 'GET' ? Response.json(report) : Response.json(requirement),
+    );
+    expect(await api.getReadiness(TENANT, BRAND)).toEqual(report);
+    await api.setRequirementStatus(TENANT, BRAND, 'media.approved_budget', {
+      status: 'verified',
+      owner: 'client',
+      note: 'อนุมัติแล้ว',
+      evidenceUrl: 'https://drive.example.com/a',
+    });
+    await api.setRequirementStatus(TENANT, BRAND, 'booking.services', {
+      status: 'requested',
+      owner: 'agency',
+    });
+    expect(calls[0]?.url.pathname).toBe(
+      `/v1/tenants/${TENANT}/brands/${BRAND}/onboarding/readiness`,
+    );
+    expect(calls[1]?.method).toBe('PUT');
+    expect(calls[1]?.url.pathname).toBe(
+      `/v1/tenants/${TENANT}/brands/${BRAND}/onboarding/requirements/media.approved_budget`,
+    );
+    expect(calls[1]?.body).toEqual({
+      status: 'verified',
+      owner: 'client',
+      note: 'อนุมัติแล้ว',
+      evidenceUrl: 'https://drive.example.com/a',
+    });
+    expect(calls[2]?.body).toEqual({ status: 'requested', owner: 'agency' });
+  });
+
   it('asks for the page-two report over the chosen days, the whole list at once', async () => {
     const report = { targetPosition: 5, items: [] };
     const { api, calls } = fakeApi(() => Response.json(report));

@@ -7,6 +7,7 @@ import type {
   BrandBrainStore,
   BrandBrainUnitOfWork,
   BrandRecord,
+  DocumentCount,
   DocumentRecord,
   DocumentSource,
   SearchHit,
@@ -519,6 +520,22 @@ function store(trx: ScopedTransaction): BrandBrainStore {
         .set({ status: 'failed', failure_reason: reason, completed_at: at })
         .where('id', '=', extractionId)
         .execute();
+    },
+
+    async countDocuments(brandId) {
+      const rows = await trx
+        .selectFrom('brand_brain.documents')
+        .select((eb) => ['kind', 'status', eb.fn.countAll<string>().as('count')])
+        .where('brand_id', '=', brandId)
+        .groupBy(['kind', 'status'])
+        .orderBy('kind')
+        .orderBy('status')
+        .execute();
+      return rows.map((row): DocumentCount => ({
+        kind: narrow(DOCUMENT_KINDS, row.kind, 'document kind'),
+        status: narrow(DOCUMENT_STATUSES, row.status, 'document status'),
+        count: Number(row.count),
+      }));
     },
 
     async documentTotals(brandId) {

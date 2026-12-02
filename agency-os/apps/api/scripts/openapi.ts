@@ -46,6 +46,7 @@ const app = await buildApp({
     marketingDaily: unused,
     metaAdsDaily: unused,
   },
+  onboarding: { getReadiness: unused, setRequirementStatus: unused },
   readiness: { isReady: () => Promise.resolve(true) },
   rateLimit: { max: 1, timeWindowMs: 1 },
   trustProxy: false,
