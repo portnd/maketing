@@ -4,6 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { RECORD_GAPS, registerFeedbackPrompts } from './feedback-prompts.js';
 import { registerGrowthPrompts } from './growth-prompts.js';
+import { PERSONA_GUIDANCE, registerInsightPrompts } from './insight-prompts.js';
 import { registerMediaPrompts } from './media-prompts.js';
 import { registerPipelinePrompts } from './pipeline-prompts.js';
 
@@ -136,6 +137,8 @@ Steps:
 3. Draft with create_content_draft (goal, hook, hookType, trendSignalIds, variants), fix every guardrail finding with update_content_draft, and put the trackingLink in the call to action.
 4. Show the user the result, the trends and lessons used, and ask before submitting with submit_content_for_review.
 
+${PERSONA_GUIDANCE}
+
 ${CONTENT_RULES}`;
 }
 
@@ -157,6 +160,8 @@ Steps:
 5. Propose 5–10 posts across the week: for each, the day and time (Bangkok), format, channel, audience, language, the lead goal, a working title, the hook and its hookType, the angle in one line, which brand facts it uses, which trend signals and lessons it builds on, and why (a result, a trend, a season, a gap). At most one post per channel per day; mark the pairs that are A/B variants.
 6. Ask the user which to make. For each chosen post, draft it with the write_post rules and save it with create_content_draft (goal, hook, hookType, trendSignalIds, variantGroup and variantLabel, plannedAt); report the guardrail findings and fix them with update_content_draft, and put the returned trackingLink in the call to action.
 7. Submit only what the user asks you to submit, with submit_content_for_review, and remind them that a person with approval rights approves it in the Ops Console.
+
+${PERSONA_GUIDANCE}
 
 ${CONTENT_RULES}`;
 }
@@ -181,6 +186,8 @@ Steps:
 3. Suggest at most 10 relevant hashtags and the footage to use in mediaNotes (real session footage over stock).
 4. Save it with create_content_draft with its goal, hook, hookType, trendSignalIds and, for an A/B pair, variantGroup and variantLabel. If it reports guardrail findings (the exact text found) or missing disclaimers, rewrite those parts and save again with update_content_draft until there are none, or explain any finding you believe is a false alarm. Put the returned trackingLink in the call to action.
 5. Show the user the final text, the trends and lessons it used, and ask whether to submit it for review.
+
+${PERSONA_GUIDANCE}
 
 ${CONTENT_RULES}`;
 }
@@ -337,4 +344,5 @@ export function registerPrompts(server: McpServer): void {
   registerPipelinePrompts(server);
   registerFeedbackPrompts(server);
   registerMediaPrompts(server);
+  registerInsightPrompts(server);
 }

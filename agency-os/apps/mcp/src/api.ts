@@ -2,6 +2,7 @@ import { brandProfileSchema, type BrandProfile } from '@agency-os/brand-brain/co
 import { z } from 'zod';
 import { createFeedbackApi, type FeedbackApi } from './feedback-api.js';
 import { createGrowthApi, type GrowthApi } from './growth-api.js';
+import { createInsightApi, type InsightApi } from './insight-api.js';
 import { createMediaApi, type MediaApi } from './media-api.js';
 import { createPipelineApi, type PipelineApi } from './pipeline-api.js';
 
@@ -341,6 +342,7 @@ const contentItemSchema = z.object({
   trendSignalIds: z.array(z.string()).default([]),
   variantGroup: z.string().optional(),
   variantLabel: z.string().optional(),
+  personaId: z.string().optional(),
   campaign: z.string().optional(),
   trackingLink: z.string().optional(),
   createdAt: z.string(),
@@ -438,6 +440,8 @@ export interface ContentFields {
   readonly trendSignalIds?: readonly string[] | undefined;
   readonly variantGroup?: string | null | undefined;
   readonly variantLabel?: string | null | undefined;
+  /** A confirmed persona of the brand (ADR 0035); null clears it on update. */
+  readonly personaId?: string | null | undefined;
 }
 
 export interface NewContentMetrics {
@@ -484,10 +488,10 @@ export class ApiError extends Error {
 
 /**
  * The API as the MCP tools use it; the B2B pipeline part lives in pipeline-api.ts, the Feedback
- * Loop part in feedback-api.ts, the Growth Content Loop part in growth-api.ts and the Media
- * Engine part in media-api.ts.
+ * Loop part in feedback-api.ts, the Growth Content Loop part in growth-api.ts, the Media
+ * Engine part in media-api.ts and the insight part in insight-api.ts.
  */
-export interface AgencyApi extends PipelineApi, FeedbackApi, GrowthApi, MediaApi {
+export interface AgencyApi extends PipelineApi, FeedbackApi, GrowthApi, MediaApi, InsightApi {
   workspaces(token: string): Promise<Workspaces>;
   brands(token: string, tenantId: string): Promise<Brands>;
   dataConnections(token: string, tenantId: string, brandId: string): Promise<DataConnections>;
@@ -750,6 +754,7 @@ export function createAgencyApi(deps: {
     ...createFeedbackApi(call),
     ...createGrowthApi(call),
     ...createMediaApi(call),
+    ...createInsightApi(call),
 
     async workspaces(token) {
       return (await get(token, '/v1/me', {}, meSchema)).memberships;

@@ -490,6 +490,77 @@ export const MEDIA_PROPOSAL_RECORD = {
 };
 
 /** Records calls; answers with fixed data. */
+export const EVIDENCE = '01938f3e-0000-7000-8000-0000000000e1';
+export const FINDING = '01938f3e-0000-7000-8000-0000000000e2';
+export const PERSONA = '01938f3e-0000-7000-8000-0000000000e3';
+
+export const INSIGHT_EVIDENCE = {
+  id: EVIDENCE,
+  sourceType: 'pantip',
+  method: 'chat_web',
+  sourceUrl: 'https://pantip.com/topic/42424242',
+  excerpt: 'คนถามว่าซาวด์บาธที่บ้านปลอดภัยไหม',
+  redactedItems: 0,
+  observedOn: '2026-12-01',
+};
+
+export const INSIGHT_FINDING = {
+  id: FINDING,
+  kind: 'objection',
+  audience: 'b2c',
+  statement: 'กังวลเรื่องความปลอดภัยเมื่อมีคนมาที่บ้าน',
+  evidenceIds: [EVIDENCE],
+  strength: { evidence: 1, sourceTypes: 1, newestObservedOn: '2026-12-01', label: 'weak' },
+};
+
+export const INSIGHT_PERSONA = {
+  id: PERSONA,
+  name: 'คนทำงานที่อยากพักผ่อนที่บ้าน',
+  audience: 'b2c',
+  description: 'ทำงานหนัก อยากพักผ่อนอย่างลึก',
+  leadGoal: 'booking_request',
+  cta: 'จองเซสชันที่บ้าน',
+  status: 'pending_confirmation',
+  strength: { evidence: 1, sourceTypes: 1, newestObservedOn: '2026-12-01', label: 'weak' },
+  freshUntil: '2027-01-26',
+  findings: [INSIGHT_FINDING],
+};
+
+export const OWNED_AUDIENCE = {
+  from: '2026-09-04',
+  to: '2026-12-02',
+  searchConsole: {
+    totalQueries: 1,
+    droppedForPersonalData: 0,
+    topQueries: [
+      { query: 'sound bath ราคา', impressions: 300, clicks: 20, mentionsHealthCondition: false },
+    ],
+    intents: [{ theme: 'price', queries: 1, impressions: 300, clicks: 20 }],
+    tokens: [],
+  },
+  ga4: { channels: [], devices: [], landingPages: [] },
+  metaAds: { campaigns: [] },
+  booking: { available: false },
+};
+
+export const PERSONA_LEADS = {
+  from: '2026-09-04',
+  to: '2026-12-02',
+  attributionDays: 30,
+  personas: [
+    {
+      personaId: PERSONA,
+      name: 'คนทำงานที่อยากพักผ่อนที่บ้าน',
+      status: 'confirmed',
+      items: 2,
+      sessions: 40,
+      keyEvents: 3,
+      metaLeads: 2,
+      leads: 5,
+    },
+  ],
+};
+
 export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[] }[] } {
   const calls: { method: string; args: unknown[] }[] = [];
   const record = <T>(method: string, args: unknown[], value: T) => {
@@ -975,6 +1046,15 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         },
         allowedActions: ['approve', 'reject'],
       }),
+    recordEvidence: (...args) => record('recordEvidence', args, INSIGHT_EVIDENCE),
+    listEvidence: (...args) => record('listEvidence', args, [INSIGHT_EVIDENCE]),
+    proposeFinding: (...args) => record('proposeFinding', args, INSIGHT_FINDING),
+    addFindingEvidence: (...args) => record('addFindingEvidence', args, INSIGHT_FINDING),
+    listFindings: (...args) => record('listFindings', args, [INSIGHT_FINDING]),
+    proposePersona: (...args) => record('proposePersona', args, INSIGHT_PERSONA),
+    listPersonas: (...args) => record('listPersonas', args, [INSIGHT_PERSONA]),
+    ownedAudience: (...args) => record('ownedAudience', args, OWNED_AUDIENCE),
+    personaLeads: (...args) => record('personaLeads', args, PERSONA_LEADS),
     saveProfileDraft: (...args) =>
       record('saveProfileDraft', args, {
         version: 3,
