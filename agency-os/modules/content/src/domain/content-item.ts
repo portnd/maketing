@@ -158,6 +158,8 @@ export interface ContentFields {
   /** A/B test: items sharing a group are variants; the label names this one. */
   readonly variantGroup: string | null;
   readonly variantLabel: string | null;
+  /** The confirmed insight persona the item is written for (ADR 0035), lower-case, or null. */
+  readonly personaId: string | null;
 }
 
 export interface ReviewRecord {
@@ -213,6 +215,8 @@ export interface ContentFieldsInput {
   /** null leaves the A/B test (and drops the label). */
   readonly variantGroup?: string | null | undefined;
   readonly variantLabel?: string | null | undefined;
+  /** null clears the persona. */
+  readonly personaId?: string | null | undefined;
 }
 
 function invalid(field: string, message: string): AppError {
@@ -320,6 +324,7 @@ interface Brief {
   readonly trendSignalIds: readonly string[];
   readonly variantGroup: string | null;
   readonly variantLabel: string | null;
+  readonly personaId: string | null;
 }
 
 function validateBrief(input: ContentFieldsInput, base?: ContentFields): Result<Brief, AppError> {
@@ -346,6 +351,10 @@ function validateBrief(input: ContentFieldsInput, base?: ContentFields): Result<
       invalid('variantLabel', 'a variant label is 1–20 lower-case letters or digits, in a group'),
     );
   }
+  const personaId = pick(input.personaId, base?.personaId)?.trim().toLowerCase() ?? null;
+  if (personaId !== null && UUID_PATTERN.exec(personaId) === null) {
+    return err(invalid('personaId', 'a persona id is a UUID'));
+  }
   return ok({
     goal,
     hook: hook === '' ? null : hook,
@@ -353,6 +362,7 @@ function validateBrief(input: ContentFieldsInput, base?: ContentFields): Result<
     trendSignalIds: trends.value,
     variantGroup: group,
     variantLabel: label,
+    personaId,
   });
 }
 

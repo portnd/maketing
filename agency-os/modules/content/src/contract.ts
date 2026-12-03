@@ -29,3 +29,15 @@ export {
   type HookType,
 } from './domain/content-item.js';
 export { MAX_METRIC_VALUE } from './domain/metrics.js';
+/**
+ * The deterministic guardrail matcher (pure, no I/O): Thai and English normalisation and literal
+ * term matching. Other modules reuse it for their own word lists (the insight module's
+ * health-condition guard, ADR 0035).
+ */
+export {
+  checkGuardrails,
+  normalizeForMatching,
+  type GuardrailCheck,
+  type GuardrailFinding,
+  type GuardrailRules,
+} from './domain/guardrails.js';

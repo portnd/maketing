@@ -19,7 +19,7 @@ const hookTypeOf = (value: string | null) =>
   value === null ? null : narrow(HOOK_TYPES, value, 'hook type');
 
 /**
- * Read-only queries for the growth loop (ADR 0040) on PostgreSQL, as agency_app in the tenant's
+ * Read-only queries for the growth loop (ADR 0040) and leads per persona (ADR 0035) on PostgreSQL, as agency_app in the tenant's
  * scope (RLS). They read the brief and the review history, never the words.
  */
 export function createContentInsightsReader(deps: { readonly db: Database }): ContentInsights {
@@ -65,6 +65,34 @@ export function createContentInsightsReader(deps: { readonly db: Database }): Co
                 trendSignalIds: row.trend_signal_ids,
                 variantGroup: row.variant_group,
                 variantLabel: row.variant_label,
+                publishedAt: row.published_at,
+              },
+            ],
+      );
+    },
+
+    async personaItems(ref, window, limit) {
+      const rows = await withAccessScope(deps.db, { tenantId: ref.tenantId }, (trx) =>
+        trx
+          .selectFrom('content.items')
+          .select(['id', 'persona_id', 'published_at'])
+          .where('tenant_id', '=', ref.tenantId)
+          .where('brand_id', '=', ref.brandId)
+          .where('persona_id', 'is not', null)
+          .where('published_at', '>=', window.start)
+          .where('published_at', '<', window.end)
+          .orderBy('published_at')
+          .orderBy('id')
+          .limit(limit)
+          .execute(),
+      );
+      return rows.flatMap((row) =>
+        row.persona_id === null || row.published_at === null
+          ? /* v8 ignore next -- the WHERE clause excludes it */ []
+          : [
+              {
+                itemId: row.id as ContentItemId,
+                personaId: row.persona_id,
                 publishedAt: row.published_at,
               },
             ],

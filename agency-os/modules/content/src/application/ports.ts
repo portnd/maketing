@@ -154,6 +154,26 @@ export interface TrendSignalCheck {
   unknownSignals(ref: BrandRef, ids: readonly string[]): Promise<readonly string[]>;
 }
 
+/** What the insight module says about naming a persona on an item (ADR 0035). */
+export type PersonaUse =
+  | { readonly usable: true; readonly audience: ContentAudience }
+  | { readonly usable: false; readonly reason: 'not_found' | 'not_confirmed' };
+
+/**
+ * Whether an item may newly name a persona (modules/insight, through the composition root): only
+ * a confirmed persona of the brand (founder rule: a person confirms every persona before use).
+ */
+export interface PersonaCheck {
+  personaUse(ref: BrandRef, personaId: string): Promise<PersonaUse>;
+}
+
+/** An item published for a persona: what leads per persona reads (ADR 0035 §6). */
+export interface PersonaItemFacts {
+  readonly itemId: ContentItemId;
+  readonly personaId: string;
+  readonly publishedAt: Date;
+}
+
 /** What the growth loop reads about a published item (ADR 0040): the brief, never the words. */
 export interface PublishedItemFacts {
   readonly id: ContentItemId;
@@ -203,4 +223,6 @@ export interface ContentInsights {
   itemsUsingTrends(ref: BrandRef, limit: number): Promise<PlannedTrendUse[]>;
   /** Rounds submitted or decided in [start, end), earliest submission first, at most `limit`. */
   reviewRounds(ref: BrandRef, window: SummaryWindow, limit: number): Promise<ReviewRoundFacts[]>;
+  /** Items with a persona published in [start, end), earliest first, at most `limit`. */
+  personaItems(ref: BrandRef, window: SummaryWindow, limit: number): Promise<PersonaItemFacts[]>;
 }
