@@ -215,7 +215,8 @@ describe('brand brain (PostgreSQL + pgvector)', () => {
         return rows.rows[0]?.metadata;
       });
       expect(metadata).toMatchObject({ kind: 'testimonial', redactedItems: 1 });
-      expect(JSON.stringify(metadata)).not.toContain('081');
+      // The whole number, not a fragment: ids in the metadata are random.
+      expect(JSON.stringify(metadata)).not.toContain('0812345678');
       const stored = await admin(async (client) => {
         const rows = await client.query<{ content: string }>(
           `SELECT c.content FROM brand_brain.document_chunks c

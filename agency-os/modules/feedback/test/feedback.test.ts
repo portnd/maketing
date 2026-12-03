@@ -307,7 +307,8 @@ describe('feedback (PostgreSQL)', () => {
       'feedback.gap_document_approved',
     ]);
     // Ids, statuses and counts reach the audit log; customers' and reviewers' words do not.
-    for (const words of ['จอดรถ', 'ถูกต้อง', '081', '[redacted']) {
+    // The whole phone number, not a fragment: ids and timestamps in the rows are random.
+    for (const words of ['จอดรถ', 'ถูกต้อง', '081-234-5678', '0812345678', '[redacted']) {
       expect(JSON.stringify(audit.filter((e) => e.action.startsWith('feedback.')))).not.toContain(
         words,
       );
