@@ -388,8 +388,6 @@ describe('createLaunchAdapter', () => {
     requestPerformanceRun: vi.fn(() =>
       Promise.resolve(ok({ ...run, status: 'requested' as const })),
     ),
-    measureRun: vi.fn(),
-    failRunAfterRetries: vi.fn(),
   } satisfies ResearchService;
   const port = createLaunchAdapter(launches, research);
 
