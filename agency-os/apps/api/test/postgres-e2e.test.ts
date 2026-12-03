@@ -16,9 +16,17 @@ import {
   createWeeklyReportService,
   createWeeklyReportStore,
   createGrowthDataStore,
+  createAudienceDataStore,
   type BrandId,
   type LocalDate,
 } from '@agency-os/analytics';
+import {
+  createBrandFacts as createInsightBrandFacts,
+  createInsightReadModels,
+  createInsightService,
+  createKyselyInsightUnitOfWork,
+  PERSONA_APPROVAL_KIND,
+} from '@agency-os/insight';
 import { appendAuditEvent } from '@agency-os/audit';
 import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
 import { ok, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
@@ -89,6 +97,12 @@ import {
   LESSON_APPROVAL_KIND,
 } from '@agency-os/growth';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
+import {
+  createInsightAdapter,
+  createOwnedAudienceSource,
+  createPersonaCheck,
+  createPersonaLeadSource,
+} from '../src/adapters/insight.js';
 import {
   createFeedbackAdapter,
   createFeedbackBrandSource,
@@ -232,6 +246,56 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       ids: uuidV7Generator,
       clock: { now: () => NOW },
     });
+    const fixedClock = { now: () => NOW };
+    const insightUow = createKyselyInsightUnitOfWork({
+      db,
+      ids: uuidV7Generator,
+      clock: fixedClock,
+    });
+    const insightBrands = createInsightBrandFacts(brandBrain);
+    const insight = createInsightService({
+      uow: insightUow,
+      brands: insightBrands,
+      ids: uuidV7Generator,
+      clock: fixedClock,
+    });
+    const insightBookingUow = createKyselyBookingUnitOfWork(db, uuidV7Generator);
+    const insightReadModels = createInsightReadModels({
+      uow: insightUow,
+      brands: insightBrands,
+      owned: createOwnedAudienceSource({
+        analytics: createAudienceDataStore({ db }),
+        catalogue: createCatalogueService({
+          uow: insightBookingUow,
+          ids: uuidV7Generator,
+          clock: fixedClock,
+        }),
+        bookings: createBookingService({
+          uow: insightBookingUow,
+          ids: uuidV7Generator,
+          clock: fixedClock,
+          timeZone: BOOKING_TIME_ZONE,
+          slotStepMinutes: 15,
+        }),
+        pipeline: createPipelineService({
+          uow: createKyselyPipelineUnitOfWork({
+            db,
+            ids: uuidV7Generator,
+            approvalsIn: createPipelineApprovals({ ids: uuidV7Generator, clock: fixedClock }),
+          }),
+          brands: createBrandDirectory(brandBrain),
+          offers: createOfferCatalog(brandBrain),
+          ids: uuidV7Generator,
+          clock: fixedClock,
+        }),
+      }),
+      leads: createPersonaLeadSource({
+        content: createContentInsightsReader({ db }),
+        analytics: createGrowthDataStore({ db }),
+      }),
+      containsPersonalData: (text) => text.includes('@'),
+      clock: fixedClock,
+    });
     app = await buildApp({
       logger: createLogger({ service: 'api-e2e', level: 'silent', environment: 'test' }),
       version: 'e2e',
@@ -254,6 +318,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             GAP_DOCUMENT_REVIEW_KIND,
             LESSON_APPROVAL_KIND,
             MEDIA_PROPOSAL_KIND,
+            PERSONA_APPROVAL_KIND,
           ],
         }),
       ),
@@ -326,6 +391,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           }),
           brands: createContentBrandSource(brandBrain),
           trendSignals: createTrendSignalCheck(growth),
+          personas: createPersonaCheck(insight),
           ids: uuidV7Generator,
           clock: { now: () => NOW },
         }),
@@ -355,6 +421,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         }),
       ),
       growth: createGrowthAdapter(growth),
+      insight: createInsightAdapter(insight, insightReadModels),
       media: createMediaAdapter(
         createMediaService({
           uow: createKyselyMediaUnitOfWork({
@@ -402,8 +469,9 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           tenantId: seeded.tenantId,
           tenantName: 'Sound Healing Studio',
           role: 'client_admin',
-          // The client's admin holds every permission (permissions.ts).
-          permissions: [...PERMISSIONS],
+          // The client's admin holds every permission but insight.write: the agency researches
+          // and proposes personas; the client confirms them (permissions.ts, ADR 0035).
+          permissions: PERMISSIONS.filter((permission) => permission !== 'insight.write'),
         },
       ],
     });
@@ -1709,6 +1777,140 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             outsider.subject,
             'GET',
             `/v1/tenants/${outsider.tenantId}/brands/${brandId}/growth/trends`,
+          )
+        ).statusCode,
+      ).toBe(404);
+    });
+
+    it('runs insight: evidence, a supported finding, a persona confirmed in its module and used by content', async () => {
+      const owner = await seed('agency_owner');
+      const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (
+        await call(owner.subject, 'POST', ownerBase, { name: 'Insight Brand' })
+      ).json<{ id: string }>().id;
+      const insightBase = `${ownerBase}/${brandId}/insight`;
+      const record = (body: Record<string, unknown>) =>
+        call(owner.subject, 'POST', `${insightBase}/evidence`, {
+          sourceType: 'pantip',
+          method: 'chat_web',
+          sourceUrl: `https://pantip.com/topic/${String(randomBytes(3).readUIntBE(0, 3))}`,
+          excerpt: 'คนถามว่าซาวด์บาธที่บ้านปลอดภัยไหม',
+          observedOn: '2026-11-30',
+          ...body,
+        });
+      const evidenceIds: string[] = [];
+      for (const body of [
+        {},
+        {},
+        {
+          sourceType: 'search_console',
+          method: 'first_party',
+          sourceUrl: undefined,
+          dataset: 'Search Console 90 days',
+          metric: { label: 'impressions', value: 1200 },
+        },
+      ]) {
+        const recorded = await record(body);
+        expect(recorded.statusCode).toBe(201);
+        evidenceIds.push(recorded.json<{ id: string }>().id);
+      }
+      const handle = await record({ excerpt: 'รีวิวจาก @someone' });
+      expect(handle.statusCode).toBe(409);
+      expect(handle.json()).toMatchObject({ details: { reason: 'personal_data_in_evidence' } });
+      const wrongMethod = await record({ method: 'api' });
+      expect(wrongMethod.json()).toMatchObject({
+        details: { reason: 'method_not_allowed_for_source' },
+      });
+
+      const finding = await call(owner.subject, 'POST', `${insightBase}/findings`, {
+        kind: 'objection',
+        audience: 'b2c',
+        statement: 'กังวลเรื่องความปลอดภัยเมื่อมีคนมาที่บ้าน',
+        evidenceIds,
+      });
+      expect(finding.statusCode).toBe(201);
+      expect(finding.json()).toMatchObject({ strength: { label: 'supported', evidence: 3 } });
+      const health = await call(owner.subject, 'POST', `${insightBase}/findings`, {
+        kind: 'pain_point',
+        statement: 'กลุ่มคนเป็นโรคนอนไม่หลับ',
+        evidenceIds,
+      });
+      expect(health.statusCode).toBe(409);
+      expect(health.json()).toMatchObject({
+        details: { reason: 'health_condition_segmentation' },
+      });
+
+      const proposed = await call(owner.subject, 'POST', `${insightBase}/personas`, {
+        name: 'คนทำงานที่อยากพักผ่อนที่บ้าน',
+        audience: 'b2c',
+        description: 'ทำงานหนัก อยากพักผ่อนอย่างลึกโดยไม่ต้องออกจากบ้าน',
+        leadGoal: 'booking_request',
+        cta: 'จองเซสชันที่บ้าน',
+        findingIds: [finding.json<{ id: string }>().id],
+        submit: true,
+      });
+      expect(proposed.statusCode).toBe(201);
+      const persona = proposed.json<{ id: string; status: string; openApprovalId: string }>();
+      expect(persona.status).toBe('pending_confirmation');
+
+      // Generic approvals cannot decide it: only the insight routes can.
+      const generic = await call(
+        owner.subject,
+        'POST',
+        `/v1/tenants/${owner.tenantId}/approvals/${persona.openApprovalId}/decision`,
+        { decision: 'approve' },
+      );
+      expect(generic.statusCode).toBe(409);
+      expect(generic.json()).toMatchObject({ details: { reason: 'decided_in_module' } });
+
+      const content = `${ownerBase}/${brandId}/content/items`;
+      const draft = {
+        format: 'caption',
+        channel: 'instagram',
+        audience: 'b2c',
+        language: 'th',
+        title: 'พักใจที่บ้าน',
+        body: 'เสียงชามร้องที่บ้านคุณ',
+        personaId: persona.id,
+      };
+      const early = await call(owner.subject, 'POST', content, draft);
+      expect(early.statusCode).toBe(409);
+      expect(early.json()).toMatchObject({ details: { reason: 'persona_not_confirmed' } });
+
+      const confirmed = await call(
+        owner.subject,
+        'POST',
+        `${insightBase}/personas/${persona.id}/confirm`,
+        { note: 'ตรงกับลูกค้าจริง' },
+      );
+      expect(confirmed.statusCode).toBe(200);
+      expect(confirmed.json()).toMatchObject({ status: 'confirmed', decidedBy: owner.userId });
+
+      const item = await call(owner.subject, 'POST', content, draft);
+      expect(item.statusCode).toBe(201);
+      expect(item.json()).toMatchObject({ personaId: persona.id });
+
+      const leads = await call(owner.subject, 'GET', `${insightBase}/persona-leads?days=30`);
+      expect(leads.json()).toMatchObject({
+        attributionDays: 30,
+        personas: [{ personaId: persona.id, items: 0, leads: 0, status: 'confirmed' }],
+      });
+      const owned = await call(owner.subject, 'GET', `${insightBase}/owned-audience`);
+      expect(owned.statusCode).toBe(200);
+      expect(owned.json()).toMatchObject({
+        searchConsole: { totalQueries: 0 },
+        booking: { available: false },
+      });
+      const listed = await call(owner.subject, 'GET', `${insightBase}/personas`);
+      expect(listed.json<{ items: unknown[] }>().items).toHaveLength(1);
+
+      const outsider = await seed('agency_owner');
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${outsider.tenantId}/brands/${brandId}/insight/evidence`,
           )
         ).statusCode,
       ).toBe(404);

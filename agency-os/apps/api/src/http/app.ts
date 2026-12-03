@@ -35,6 +35,7 @@ import type {
   FeedbackPort,
   GrowthPort,
   IdentityDirectory,
+  InsightPort,
   MediaPort,
   OnboardingPort,
   PipelinePort,
@@ -57,6 +58,7 @@ import { contentRoutes } from '../routes/content.js';
 import { feedbackRoutes } from '../routes/feedback.js';
 import { growthRoutes } from '../routes/growth.js';
 import { healthRoutes } from '../routes/health.js';
+import { insightRoutes } from '../routes/insight.js';
 import { mediaRoutes } from '../routes/media.js';
 import { meRoutes } from '../routes/me.js';
 import { onboardingRoutes } from '../routes/onboarding.js';
@@ -85,6 +87,7 @@ export interface ApiDependencies {
   readonly media: MediaPort;
   readonly feedback: FeedbackPort;
   readonly growth: GrowthPort;
+  readonly insight: InsightPort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
     readonly max: number;
@@ -296,6 +299,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(mediaRoutes, { media: deps.media });
   await app.register(feedbackRoutes, { feedback: deps.feedback });
   await app.register(growthRoutes, { growth: deps.growth });
+  await app.register(insightRoutes, { insight: deps.insight });
 
   return app;
 }

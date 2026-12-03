@@ -119,6 +119,7 @@ export function toContentItemDto(
     trendSignalIds: [...item.trendSignalIds],
     ...(item.variantGroup !== null && { variantGroup: item.variantGroup }),
     ...(item.variantLabel !== null && { variantLabel: item.variantLabel }),
+    ...(item.personaId !== null && { personaId: item.personaId }),
     campaign: campaignCode(item.id),
     ...(link !== null && { trackingLink: link }),
     createdBy: item.createdBy,
@@ -160,6 +161,7 @@ export function toFieldsInput(dto: ContentFieldsDto): ContentFieldsInput {
     trendSignalIds: dto.trendSignalIds,
     variantGroup: dto.variantGroup,
     variantLabel: dto.variantLabel,
+    personaId: dto.personaId,
   };
 }
 

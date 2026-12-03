@@ -38,7 +38,13 @@ export const SEARCH_INTENTS = {
   ],
 } as const;
 export type SearchIntent = keyof typeof SEARCH_INTENTS;
-export const SEARCH_INTENT_NAMES = Object.keys(SEARCH_INTENTS) as SearchIntent[];
+export const SEARCH_INTENT_NAMES = [
+  'price',
+  'local',
+  'reviews',
+  'learn',
+  'corporate',
+] as const satisfies readonly SearchIntent[];
 
 /** Words that say nothing about a theme on their own. */
 const STOP_TOKENS = new Set([

@@ -18,7 +18,13 @@ import type {
   ConnectionViewDto,
   ContentItemDto,
   ContentPort,
+  EvidenceDto,
+  FindingDto,
   GrowthPort,
+  InsightPort,
+  OwnedAudienceDto,
+  PersonaDto,
+  PersonaLeadsDto,
   GrowthScorecardDto,
   LessonDto,
   TrendSignalDto,
@@ -961,6 +967,165 @@ export function fakeGrowth(): GrowthPort & {
   return Object.assign(port, methods);
 }
 
+export const EVIDENCE_1 = '00000000-0000-7000-8000-0000000000e1';
+export const FINDING_1 = '00000000-0000-7000-8000-0000000000e2';
+export const PERSONA_1 = '00000000-0000-7000-8000-0000000000e3';
+
+export function evidenceDto(overrides: Partial<EvidenceDto> = {}): EvidenceDto {
+  return {
+    id: EVIDENCE_1,
+    brandId: BRAND_ID,
+    sourceType: 'pantip',
+    method: 'chat_web',
+    sourceUrl: 'https://pantip.com/topic/42424242',
+    excerpt: 'คนถามว่าซาวด์บาธที่บ้านปลอดภัยไหม',
+    redactedItems: 0,
+    observedOn: '2026-12-01',
+    recordedBy: { type: 'user', id: ALICE },
+    createdAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function findingDto(overrides: Partial<FindingDto> = {}): FindingDto {
+  return {
+    id: FINDING_1,
+    brandId: BRAND_ID,
+    kind: 'objection',
+    audience: 'b2c',
+    statement: 'กังวลเรื่องความปลอดภัยเมื่อมีคนมาที่บ้าน',
+    evidenceIds: [EVIDENCE_1],
+    strength: { evidence: 1, sourceTypes: 1, newestObservedOn: '2026-12-01', label: 'weak' },
+    createdBy: { type: 'user', id: ALICE },
+    createdAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function personaDto(overrides: Partial<PersonaDto> = {}): PersonaDto {
+  return {
+    id: PERSONA_1,
+    brandId: BRAND_ID,
+    name: 'คนทำงานที่อยากพักผ่อนที่บ้าน',
+    audience: 'b2c',
+    description: 'ทำงานหนัก อยากพักผ่อนอย่างลึก',
+    leadGoal: 'booking_request',
+    cta: 'จองเซสชันที่บ้าน',
+    findingIds: [FINDING_1],
+    status: 'draft',
+    strength: { evidence: 1, sourceTypes: 1, newestObservedOn: '2026-12-01', label: 'weak' },
+    freshUntil: '2027-01-26',
+    findings: [findingDto()],
+    createdBy: { type: 'user', id: ALICE },
+    createdAt: '2026-12-02T03:00:00.000Z',
+    updatedAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function ownedAudienceDto(): OwnedAudienceDto {
+  return {
+    from: '2026-09-04',
+    to: '2026-12-02',
+    searchConsole: {
+      totalQueries: 1,
+      droppedForPersonalData: 0,
+      topQueries: [
+        { query: 'sound bath ราคา', impressions: 300, clicks: 20, mentionsHealthCondition: false },
+      ],
+      intents: [{ theme: 'price', queries: 1, impressions: 300, clicks: 20 }],
+      tokens: [],
+    },
+    ga4: {
+      channels: [{ value: 'Organic Search', sessions: 10, keyEvents: 1 }],
+      devices: [],
+      landingPages: [],
+    },
+    metaAds: { campaigns: [] },
+    booking: {
+      available: true,
+      total: 5,
+      services: [{ label: 'Sound bath at home', count: 5 }],
+      areas: [{ label: 'other', count: 5 }],
+      repeat: { identifiedCustomers: 4, repeatCustomers: 1, rate: 0.25 },
+    },
+    b2bIcp: { industries: ['Tech'], sizeBands: ['51_200'], regions: ['Bangkok'], roles: ['HR'] },
+  };
+}
+
+export function personaLeadsDto(): PersonaLeadsDto {
+  return {
+    from: '2026-09-04',
+    to: '2026-12-02',
+    attributionDays: 30,
+    personas: [
+      {
+        personaId: PERSONA_1,
+        name: 'คนทำงานที่อยากพักผ่อนที่บ้าน',
+        status: 'confirmed',
+        items: 2,
+        sessions: 40,
+        keyEvents: 3,
+        metaLeads: 2,
+        leads: 5,
+      },
+    ],
+  };
+}
+
+interface InsightCall {
+  method: keyof InsightPort;
+  args: unknown[];
+}
+
+/** A scripted insight port that records its calls; `next` fails the next call once. */
+export function fakeInsight(): InsightPort & {
+  calls: InsightCall[];
+  next: { ok: false; error: AppError } | undefined;
+} {
+  const port = {
+    calls: [] as InsightCall[],
+    next: undefined as { ok: false; error: AppError } | undefined,
+  };
+  const answer = <T>(method: keyof InsightPort, args: unknown[], value: T) => {
+    port.calls.push({ method, args });
+    const failure = port.next;
+    port.next = undefined;
+    return Promise.resolve(failure ?? ok(value));
+  };
+  const methods: InsightPort = {
+    listEvidence: (...args) => answer('listEvidence', args, [evidenceDto()]),
+    recordEvidence: (...args) => answer('recordEvidence', args, evidenceDto()),
+    listFindings: (...args) => answer('listFindings', args, [findingDto()]),
+    proposeFinding: (...args) => answer('proposeFinding', args, findingDto()),
+    addFindingEvidence: (...args) => answer('addFindingEvidence', args, findingDto()),
+    listPersonas: (...args) => answer('listPersonas', args, [personaDto()]),
+    getPersona: (...args) => answer('getPersona', args, personaDto()),
+    proposePersona: (...args) => answer('proposePersona', args, personaDto()),
+    submitPersona: (...args) =>
+      answer(
+        'submitPersona',
+        args,
+        personaDto({ status: 'pending_confirmation', openApprovalId: EVIDENCE_1 }),
+      ),
+    decidePersona: (...args) =>
+      answer(
+        'decidePersona',
+        args,
+        personaDto({ status: 'confirmed', lastConfirmedAt: '2026-12-02T04:00:00.000Z' }),
+      ),
+    retirePersona: (...args) =>
+      answer(
+        'retirePersona',
+        args,
+        personaDto({ status: 'retired', retiredAt: '2026-12-02T04:00:00.000Z' }),
+      ),
+    ownedAudience: (...args) => answer('ownedAudience', args, ownedAudienceDto()),
+    personaLeads: (...args) => answer('personaLeads', args, personaLeadsDto()),
+  };
+  return Object.assign(port, methods);
+}
+
 export interface TestApi {
   app: ApiServer;
   analyticsPort: ReturnType<typeof fakeAnalytics>;
@@ -971,6 +1136,7 @@ export interface TestApi {
   mediaPort: ReturnType<typeof fakeMedia>;
   feedbackPort: ReturnType<typeof fakeFeedback>;
   growthPort: ReturnType<typeof fakeGrowth>;
+  insightPort: ReturnType<typeof fakeInsight>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
   issuer: TestIssuer;
@@ -1007,6 +1173,7 @@ export async function createTestApi(
   const mediaPort = fakeMedia();
   const feedbackPort = fakeFeedback();
   const growthPort = fakeGrowth();
+  const insightPort = fakeInsight();
   const app = await buildApp({
     logger,
     version: '1.0.0-test',
@@ -1042,6 +1209,7 @@ export async function createTestApi(
     media: mediaPort,
     feedback: feedbackPort,
     growth: growthPort,
+    insight: insightPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
       max: 1_000,
@@ -1066,6 +1234,7 @@ export async function createTestApi(
     mediaPort,
     feedbackPort,
     growthPort,
+    insightPort,
     approvalsPort,
     brandBrainPort,
     issuer,
