@@ -11,7 +11,10 @@ import {
 
 afterEach(cleanup);
 
-const arm = (value: string, overrides: Partial<NextTests['families']['format']['arms'][number]> = {}) => ({
+const arm = (
+  value: string,
+  overrides: Partial<NextTests['families']['format']['arms'][number]> = {},
+) => ({
   value,
   items: 8,
   leadItems: 6,
@@ -120,7 +123,9 @@ const found: WinningExamples = {
 describe('NextTestsView', () => {
   it('shows each slot with its pick and whether it exploits or explores', () => {
     render(<NextTestsView next={next} />);
-    const slots = within(screen.getAllByRole('table')[0] as HTMLElement).getAllByRole('row');
+    const [slotTable] = screen.getAllByRole('table');
+    if (slotTable === undefined) throw new Error('no slot table');
+    const slots = within(slotTable).getAllByRole('row');
     expect(slots[1]?.textContent).toContain('ใช้สิ่งที่ได้ผล');
     expect(slots[2]?.textContent).toContain('ลองของใหม่');
     expect(screen.getByText(/สัปดาห์นี้ 1 ช่อง/)).toBeDefined();
@@ -211,13 +216,11 @@ describe('ExampleLookupForm', () => {
       />,
     );
     expect(container.querySelector('form')?.getAttribute('method')).toBe('get');
-    expect((screen.getByLabelText('หัวข้อที่จะเขียน') as HTMLInputElement).value).toBe('นอน');
-    expect((screen.getByLabelText('รูปแบบ (ไม่บังคับ)') as HTMLSelectElement).value).toBe('story');
-    expect((screen.getByLabelText('เป้าหมายลีด (ไม่บังคับ)') as HTMLSelectElement).value).toBe(
-      'line_add',
-    );
+    expect(screen.getByLabelText<HTMLInputElement>('หัวข้อที่จะเขียน').value).toBe('นอน');
+    expect(screen.getByLabelText<HTMLSelectElement>('รูปแบบ (ไม่บังคับ)').value).toBe('story');
+    expect(screen.getByLabelText<HTMLSelectElement>('เป้าหมายลีด (ไม่บังคับ)').value).toBe('line_add');
     cleanup();
     render(<ExampleLookupForm brief={undefined} formats={['caption']} goals={['line_add']} />);
-    expect((screen.getByLabelText('รูปแบบ (ไม่บังคับ)') as HTMLSelectElement).value).toBe('');
+    expect(screen.getByLabelText<HTMLSelectElement>('รูปแบบ (ไม่บังคับ)').value).toBe('');
   });
 });

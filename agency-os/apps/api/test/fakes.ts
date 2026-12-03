@@ -984,8 +984,16 @@ export function nextTestsDto(): NextTestsDto {
       },
     ],
     families: {
-      format: { trials: 16, effectiveTrials: 12.4, arms: [arm('reel_script', 0.7), arm('story', 0.3)] },
-      hookType: { trials: 16, effectiveTrials: 12.4, arms: [arm('question', 0.8), arm('myth', 0.2)] },
+      format: {
+        trials: 16,
+        effectiveTrials: 12.4,
+        arms: [arm('reel_script', 0.7), arm('story', 0.3)],
+      },
+      hookType: {
+        trials: 16,
+        effectiveTrials: 12.4,
+        arms: [arm('question', 0.8), arm('myth', 0.2)],
+      },
     },
   };
 }

@@ -494,7 +494,8 @@ export function registerLearningTools(server: McpServer, api: AgencyApi, token: 
         const structured = {
           status: found.status,
           rankedBy: found.rankedBy,
-          note: found.status === 'embeddings_not_configured' ? `${NOT_CONFIGURED_TEXT}.` : found.note,
+          note:
+            found.status === 'embeddings_not_configured' ? `${NOT_CONFIGURED_TEXT}.` : found.note,
           halfLifeWeeks: found.halfLifeWeeks,
           sample: found.sample,
           examples: found.examples,

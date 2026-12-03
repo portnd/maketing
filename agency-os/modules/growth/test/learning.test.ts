@@ -1,14 +1,7 @@
 /** Level 1 learning (ADR 0043): winning examples and the bandit, with growth on PostgreSQL. */
 import type { EmbedCall, Embedder, EmbedResult } from '@agency-os/agent-runtime';
 import { createDatabase, type Database } from '@agency-os/db';
-import {
-  AppError,
-  err,
-  ok,
-  uuidV7Generator,
-  type Result,
-  type TenantId,
-} from '@agency-os/kernel';
+import { AppError, err, ok, uuidV7Generator, type Result, type TenantId } from '@agency-os/kernel';
 import { ManualClock, withClient } from '@agency-os/testing';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
@@ -123,7 +116,9 @@ describe('learning: winning examples and next tests', () => {
     searchQueryWindows: () => Promise.resolve([]),
     contentCampaignDays: (ref, range) =>
       Promise.resolve(
-        (ga4.get(ref.brandId) ?? []).filter((row) => row.date >= range.from && row.date <= range.to),
+        (ga4.get(ref.brandId) ?? []).filter(
+          (row) => row.date >= range.from && row.date <= range.to,
+        ),
       ),
     metaCampaignDays: () => Promise.resolve([]),
   };
@@ -330,7 +325,13 @@ describe('learning: winning examples and next tests', () => {
       });
       // `myth` hooks: leads in the baseline, none in the last four weeks → fatigued.
       for (const daysAgo of [50, 60, 70]) {
-        publish(ref.brandId, { title: 'สมาธิ', daysAgo, leads: 3, hookType: 'myth', format: 'story' });
+        publish(ref.brandId, {
+          title: 'สมาธิ',
+          daysAgo,
+          leads: 3,
+          hookType: 'myth',
+          format: 'story',
+        });
       }
       for (const daysAgo of [8, 15, 25]) {
         publish(ref.brandId, {
@@ -511,7 +512,9 @@ describe('learning: winning examples and next tests', () => {
         lowData: true,
       });
       expect(
-        result.slots.filter((slot) => slot.format.mode === 'exploit').map((slot) => slot.format.value),
+        result.slots
+          .filter((slot) => slot.format.mode === 'exploit')
+          .map((slot) => slot.format.value),
       ).toContain('reel_script');
       expect(result.note).toMatch(/2 slot\(s\) explore/);
       // Same brand, same week, same data: the same suggestion for everyone.

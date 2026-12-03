@@ -490,7 +490,10 @@ describe('growth over MCP', () => {
       Promise.reject(new ApiError(400, 'VALIDATION_FAILED', ['topic'], 'personal_data'));
     expect(
       textOf(
-        await client.callTool({ name: 'find_winning_examples', arguments: { ...brand, topic: 'x' } }),
+        await client.callTool({
+          name: 'find_winning_examples',
+          arguments: { ...brand, topic: 'x' },
+        }),
       ),
     ).toContain('holds personal data');
     api.winningExamples = () => Promise.reject(new ApiError(503, 'DEPENDENCY_UNAVAILABLE'));

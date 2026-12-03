@@ -49,7 +49,9 @@ export interface ItemEmbeddingService {
   /** Embeds a published item, unless its current text already has a vector. */
   embedItem(ref: ItemEmbeddingRef): Promise<Result<EmbedOutcome, AppError>>;
   /** Records why an item could not be embedded; a vector of its current text is kept. */
-  failItem(ref: ItemEmbeddingRef & { readonly reason: string }): Promise<Result<FailOutcome, AppError>>;
+  failItem(
+    ref: ItemEmbeddingRef & { readonly reason: string },
+  ): Promise<Result<FailOutcome, AppError>>;
   /** Embeds up to `limit` published items of the tenant that have no vector yet. */
   embedPending(tenantId: TenantId, limit: number): Promise<Result<PendingOutcome, AppError>>;
 }

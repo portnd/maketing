@@ -92,15 +92,16 @@ export function NextTestsView({ next }: { readonly next: NextTests }): ReactNode
       {next.status === 'not_enough_data' ? (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
           ข้อมูลยังไม่พอ: มีชิ้นที่เผยแพร่และนับได้ {formatNumber(next.trials)} จาก{' '}
-          {formatNumber(next.rule.minTrials)} ชิ้นที่ต้องการ แนวทางส่วนใหญ่จึงเป็นการลองของใหม่ ยังไม่ใช่ผู้ชนะที่พิสูจน์แล้ว
+          {formatNumber(next.rule.minTrials)} ชิ้นที่ต้องการ แนวทางส่วนใหญ่จึงเป็นการลองของใหม่
+          ยังไม่ใช่ผู้ชนะที่พิสูจน์แล้ว
         </p>
       ) : null}
       <p className="text-sm text-slate-600">
-        ข้อเสนอสำหรับสัปดาห์ที่เริ่ม {formatDate(next.week)} จากชิ้นที่เผยแพร่แล้ว{' '}
-        {formatNumber(next.trials)} ชิ้น (นับเมื่อเผยแพร่ครบ {formatNumber(next.rule.maturityDays)} วัน
-        หรือได้ลีดแล้ว) ผลใหม่มีน้ำหนักมากกว่า (ครึ่งชีวิต {formatNumber(next.halfLifeWeeks)} สัปดาห์)
-        เว้นอย่างน้อย {percent(next.rule.explorationShare)} ไว้ลองตัวเลือกที่ข้อมูลยังน้อย (สัปดาห์นี้{' '}
-        {formatNumber(explore)} ช่อง) เป็นข้อเสนอเท่านั้น แผนเป็นของทีมและคนอนุมัติก่อนเผยแพร่เสมอ · คำนวณเมื่อ{' '}
+        ข้อเสนอสำหรับสัปดาห์ที่เริ่ม {formatDate(next.week)} จากชิ้นที่เผยแพร่แล้ว {formatNumber(next.trials)} ชิ้น
+        (นับเมื่อเผยแพร่ครบ {formatNumber(next.rule.maturityDays)} วัน หรือได้ลีดแล้ว) ผลใหม่มีน้ำหนักมากกว่า
+        (ครึ่งชีวิต {formatNumber(next.halfLifeWeeks)} สัปดาห์) เว้นอย่างน้อย{' '}
+        {percent(next.rule.explorationShare)} ไว้ลองตัวเลือกที่ข้อมูลยังน้อย (สัปดาห์นี้ {formatNumber(explore)}{' '}
+        ช่อง) เป็นข้อเสนอเท่านั้น แผนเป็นของทีมและคนอนุมัติก่อนเผยแพร่เสมอ · คำนวณเมื่อ{' '}
         {formatDateTime(next.generatedAt)}
       </p>
       <div className="overflow-x-auto">

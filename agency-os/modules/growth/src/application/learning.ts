@@ -32,13 +32,7 @@ import { DEFAULT_SETTINGS } from '../domain/settings.js';
 import { ageInDays, bangkokDate, weekStart } from '../domain/time.js';
 import type { TrendSignal } from '../domain/trend-signal.js';
 import { loadPerformance } from './performance.js';
-import type {
-  BrandFacts,
-  BrandRef,
-  ContentFacts,
-  GrowthUnitOfWork,
-  OwnedData,
-} from './ports.js';
+import type { BrandFacts, BrandRef, ContentFacts, GrowthUnitOfWork, OwnedData } from './ports.js';
 
 /**
  * Level 1 of the learning content creator (ADR 0041 §2, ADR 0043): the brand's winning examples
@@ -175,9 +169,7 @@ const FACET_VALUES: Readonly<Record<keyof BriefFacets, readonly string[]>> = {
 function validateBrief(brief: ExampleBrief) {
   const topic = brief.topic.replace(/\s+/g, ' ').trim();
   if (topic === '' || Array.from(topic).length > EXAMPLE_RULE.maxTopicChars) {
-    return err(
-      invalid('topic', `the topic is 1–${String(EXAMPLE_RULE.maxTopicChars)} characters`),
-    );
+    return err(invalid('topic', `the topic is 1–${String(EXAMPLE_RULE.maxTopicChars)} characters`));
   }
   const limit = brief.limit ?? EXAMPLE_RULE.defaultResults;
   if (
@@ -391,7 +383,11 @@ export function createLearning(deps: LearningDependencies): Learning {
 
     async recommendNextTests(ref, query) {
       const slots = query.slots ?? BANDIT_RULE.defaultSlots;
-      if (!Number.isInteger(slots) || slots < BANDIT_RULE.minSlots || slots > BANDIT_RULE.maxSlots) {
+      if (
+        !Number.isInteger(slots) ||
+        slots < BANDIT_RULE.minSlots ||
+        slots > BANDIT_RULE.maxSlots
+      ) {
         return err(
           invalid(
             'slots',
@@ -477,7 +473,11 @@ export function createLearning(deps: LearningDependencies): Learning {
           hookType: pickAt(hookType.picks, index),
         })),
         families: {
-          format: { trials: format.trials, effectiveTrials: format.effectiveTrials, arms: format.arms },
+          format: {
+            trials: format.trials,
+            effectiveTrials: format.effectiveTrials,
+            arms: format.arms,
+          },
           hookType: {
             trials: hookType.trials,
             effectiveTrials: hookType.effectiveTrials,

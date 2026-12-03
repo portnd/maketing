@@ -10,9 +10,7 @@ describe('embeddingSource', () => {
       'หัวข้อ\n\nนอนไม่หลับ?\n\nเนื้อหา',
     );
     expect(embeddingSource({ title: 'หัวข้อ', hook: null, body: '' }, keep).text).toBe('หัวข้อ');
-    expect(embeddingSource({ title: 'หัวข้อ', hook: '  ', body: 'b' }, keep).text).toBe(
-      'หัวข้อ\n\nb',
-    );
+    expect(embeddingSource({ title: 'หัวข้อ', hook: '  ', body: 'b' }, keep).text).toBe('หัวข้อ\n\nb');
   });
 
   it('redacts before hashing, so the hash is of what the provider receives', () => {

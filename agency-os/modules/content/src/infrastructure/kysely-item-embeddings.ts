@@ -2,11 +2,7 @@ import type { Database, ScopedTransaction } from '@agency-os/db';
 import type { TenantId } from '@agency-os/kernel';
 import { sql } from 'kysely';
 import type { ItemEmbeddingStore } from '../application/ports.js';
-import {
-  CONTENT_STATUSES,
-  type BrandId,
-  type ContentItemId,
-} from '../domain/content-item.js';
+import { CONTENT_STATUSES, type BrandId, type ContentItemId } from '../domain/content-item.js';
 import { narrow } from './narrow.js';
 
 /** pgvector's text form of a vector: `[x,y,…]`. */

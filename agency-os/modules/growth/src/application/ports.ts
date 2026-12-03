@@ -175,7 +175,9 @@ export interface ContentFacts {
     limit: number,
   ): Promise<readonly SimilarItemFacts[]>;
   /** Published items of the brand, and how many of them have a vector. */
-  embeddingCoverage(ref: BrandRef): Promise<{ readonly published: number; readonly embedded: number }>;
+  embeddingCoverage(
+    ref: BrandRef,
+  ): Promise<{ readonly published: number; readonly embedded: number }>;
 }
 
 /** A published item close in topic to a brief, with the words an example needs. */

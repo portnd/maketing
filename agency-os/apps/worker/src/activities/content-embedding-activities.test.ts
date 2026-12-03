@@ -11,15 +11,15 @@ const TENANT = '00000000-0000-7000-8000-000000000001';
 const ITEM = '00000000-0000-7000-8000-0000000000a1';
 
 function activities(overrides: Partial<ItemEmbeddingService> = {}, tenants: string[] = [TENANT]) {
-  const embeddings: ItemEmbeddingService = {
+  const mocks = {
     embedItem: vi.fn(() => Promise.resolve(ok('embedded' as const))),
     failItem: vi.fn(() => Promise.resolve(ok('failed' as const))),
     embedPending: vi.fn(() => Promise.resolve(ok({ embedded: 2, failed: 0 }))),
-    ...overrides,
   };
+  const embeddings: ItemEmbeddingService = { ...mocks, ...overrides };
   const withPublishedItems = vi.fn(() => Promise.resolve(tenants as TenantId[]));
   return {
-    embeddings,
+    mocks,
     withPublishedItems,
     run: createContentEmbeddingActivities({
       embeddings,
@@ -40,13 +40,17 @@ async function failureOf(promise: Promise<unknown>): Promise<ApplicationFailure>
 
 describe('content embedding activities', () => {
   it('embeds and fails items in their tenant, and reports items that are gone', async () => {
-    const { embeddings, run } = activities();
+    const { mocks, run } = activities();
     expect(await run.embedContentItem({ tenantId: TENANT, itemId: ITEM })).toBe('embedded');
-    expect(embeddings.embedItem).toHaveBeenCalledWith({ tenantId: TENANT, itemId: ITEM });
+    expect(mocks.embedItem).toHaveBeenCalledWith({ tenantId: TENANT, itemId: ITEM });
     expect(
       await run.failContentItemEmbedding({ tenantId: TENANT, itemId: ITEM, reason: 'r' }),
     ).toBe('failed');
-    expect(embeddings.failItem).toHaveBeenCalledWith({ tenantId: TENANT, itemId: ITEM, reason: 'r' });
+    expect(mocks.failItem).toHaveBeenCalledWith({
+      tenantId: TENANT,
+      itemId: ITEM,
+      reason: 'r',
+    });
     const gone = activities({
       embedItem: () => Promise.resolve(err(new AppError('NOT_FOUND', 'gone'))),
     });
@@ -70,7 +74,7 @@ describe('content embedding activities', () => {
   });
 
   it('pages tenants with published items and back-fills one tenant per activity', async () => {
-    const { embeddings, withPublishedItems, run } = activities();
+    const { mocks, withPublishedItems, run } = activities();
     expect(await run.listEmbeddingTenants({})).toEqual({ tenantIds: [TENANT] });
     expect(withPublishedItems).toHaveBeenLastCalledWith({ limit: EMBEDDING_TENANT_PAGE });
     await run.listEmbeddingTenants({ after: TENANT });
@@ -90,13 +94,13 @@ describe('content embedding activities', () => {
       embedded: 2,
       failed: 0,
     });
-    expect(embeddings.embedPending).toHaveBeenCalledWith(TENANT, 25);
+    expect(mocks.embedPending).toHaveBeenCalledWith(TENANT, 25);
     const broken = activities({
       embedPending: () => Promise.resolve(err(new AppError('INTERNAL', 'db'))),
     });
-    expect(await failureOf(broken.run.embedPendingContentItems({ tenantId: TENANT }))).toMatchObject(
-      { type: 'INTERNAL', nonRetryable: true },
-    );
+    expect(
+      await failureOf(broken.run.embedPendingContentItems({ tenantId: TENANT })),
+    ).toMatchObject({ type: 'INTERNAL', nonRetryable: true });
   });
 
   it.each([

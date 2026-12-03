@@ -22,7 +22,10 @@ import {
   GROWTH_RECHECK_SCHEDULE_ID,
   GROWTH_TREND_SCHEDULE_ID,
 } from '../src/scheduling/growth-schedule.js';
-import { contentEmbeddingBackfill, contentItemEmbedding } from '../src/workflows/embed-content-item.js';
+import {
+  contentEmbeddingBackfill,
+  contentItemEmbedding,
+} from '../src/workflows/embed-content-item.js';
 import { growthLessonRecheck, growthTrendScan } from '../src/workflows/growth.js';
 import { testWorkflowBundle } from './workflow-bundle.js';
 
@@ -102,7 +105,11 @@ const fakeEmbeddings = (failures: string[]): ItemEmbeddingService => ({
   embedPending: (tenantId) => {
     if (tenantId === T2) return Promise.resolve(err(new AppError('INTERNAL', 'database down')));
     return Promise.resolve(
-      ok(tenantId === T1 ? { embedded: 3, failed: 1 } : { embedded: 0, failed: 0, stopped: 'CONFIG_INVALID' as const }),
+      ok(
+        tenantId === T1
+          ? { embedded: 3, failed: 1 }
+          : { embedded: 0, failed: 0, stopped: 'CONFIG_INVALID' as const },
+      ),
     );
   },
 });

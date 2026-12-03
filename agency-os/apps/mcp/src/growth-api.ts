@@ -239,7 +239,11 @@ const armSchema = z.object({
   fatigued: z.boolean(),
 });
 const pickSchema = z.object({ value: z.string(), mode: z.string() });
-const familySchema = z.object({ trials: int, effectiveTrials: z.number(), arms: z.array(armSchema) });
+const familySchema = z.object({
+  trials: int,
+  effectiveTrials: z.number(),
+  arms: z.array(armSchema),
+});
 
 export const nextTestsSchema = z.object({
   status: z.string(),

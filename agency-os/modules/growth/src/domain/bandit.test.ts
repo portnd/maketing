@@ -88,7 +88,13 @@ describe('posteriors', () => {
       lowData: true,
       fatigued: false,
     });
-    expect(number).toMatchObject({ items: 0, alpha: 1, beta: 1, posteriorMean: 0.5, fatigued: true });
+    expect(number).toMatchObject({
+      items: 0,
+      alpha: 1,
+      beta: 1,
+      posteriorMean: 0.5,
+      fatigued: true,
+    });
   });
 
   it('keeps every posterior within bounds (property)', () => {
@@ -124,9 +130,7 @@ describe('recommendFamily', () => {
           expect(explore.length).toBeGreaterThanOrEqual(explorationSlots(slots));
           // Exploration slots go to arms with little data whenever such arms exist.
           const low = new Set(result.arms.filter((arm) => arm.lowData).map((arm) => arm.value));
-          if (low.size > 0) {
-            for (const pick of explore) expect(low.has(pick.value)).toBe(true);
-          }
+          expect(explore.every((pick) => low.size === 0 || low.has(pick.value))).toBe(true);
           const share = result.arms.reduce((sum, arm) => sum + arm.probabilityBest, 0);
           expect(share).toBeCloseTo(1, 2);
           for (const arm of result.arms) {

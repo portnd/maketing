@@ -111,7 +111,10 @@ export function rankExamples<T extends ExampleCandidate>(
 }
 
 export interface StaleMarks {
-  readonly fatigued: readonly { readonly dimension: FatigueFlag['dimension']; readonly value: string }[];
+  readonly fatigued: readonly {
+    readonly dimension: FatigueFlag['dimension'];
+    readonly value: string;
+  }[];
   readonly fadedTrendIds: readonly string[];
 }
 

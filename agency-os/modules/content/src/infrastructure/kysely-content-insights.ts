@@ -160,7 +160,7 @@ export function createContentInsightsReader(deps: { readonly db: Database }): Co
                 hook: row.hook,
                 bodyExcerpt: row.excerpt,
                 bodyTruncated: row.truncated,
-                similarity: 1 - Number(row.distance),
+                similarity: 1 - row.distance,
               },
             ],
       );

@@ -14,9 +14,7 @@ import {
   brandDocumentEmbedding,
   type EmbedBrandDocumentInput,
 } from '../workflows/embed-brand-document.js';
-import {
-  contentItemEmbedding,
-} from '../workflows/embed-content-item.js';
+import { contentItemEmbedding } from '../workflows/embed-content-item.js';
 import type { ContentItemInput } from '../activities/content-embedding-activities.js';
 import {
   brandProfileExtraction,

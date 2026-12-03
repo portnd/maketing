@@ -296,7 +296,11 @@ describe('createGrowthAdapter', () => {
     rule: { explorationShare: 0.2, lowDataTrials: 3, minTrials: 10, maturityDays: 7 },
     trials: 3,
     slots: [
-      { slot: 1, format: { value: 'caption', mode: 'explore' }, hookType: { value: 'question', mode: 'explore' } },
+      {
+        slot: 1,
+        format: { value: 'caption', mode: 'explore' },
+        hookType: { value: 'question', mode: 'explore' },
+      },
     ],
     families: {
       format: { trials: 3, effectiveTrials: 2.5, arms: [{ ...arm, value: 'caption' }] },
@@ -319,7 +323,11 @@ describe('createGrowthAdapter', () => {
         goal: 'line_add',
       })),
     });
-    expect(withHook.examples[0]).toMatchObject({ hook: 'h', hookType: 'question', goal: 'line_add' });
+    expect(withHook.examples[0]).toMatchObject({
+      hook: 'h',
+      hookType: 'question',
+      goal: 'line_add',
+    });
     const next = toNextTestsDto(nextTests);
     expect(next).not.toHaveProperty('channel');
     expect(next).toMatchObject({ generatedAt: AT.toISOString(), slots: [{ slot: 1 }] });

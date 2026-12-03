@@ -113,12 +113,15 @@ describe('rankExamples', () => {
           { ...options, useLeads },
         );
         expect(ranked).toHaveLength(rows.length);
-        for (const [index, item] of ranked.entries()) {
+        for (const item of ranked) {
           expect(item.score).toBeGreaterThanOrEqual(0);
           expect(item.score).toBeLessThanOrEqual(1);
           expect(item.leadScore).toBeLessThanOrEqual(1);
-          if (index > 0) expect(item.score).toBeLessThanOrEqual(ranked[index - 1]?.score ?? 1);
         }
+        const sorted = ranked.every(
+          (item, index) => index === 0 || item.score <= (ranked[index - 1]?.score ?? 1),
+        );
+        expect(sorted).toBe(true);
       }),
     );
   });

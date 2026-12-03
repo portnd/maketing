@@ -1958,7 +1958,11 @@ export interface NextTestsDto {
     readonly hookType: SlotPickDto;
   }[];
   readonly families: {
-    readonly format: { readonly trials: number; readonly effectiveTrials: number; readonly arms: ArmDto[] };
+    readonly format: {
+      readonly trials: number;
+      readonly effectiveTrials: number;
+      readonly arms: ArmDto[];
+    };
     readonly hookType: {
       readonly trials: number;
       readonly effectiveTrials: number;

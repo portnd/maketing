@@ -242,9 +242,7 @@ describe('item embeddings (PostgreSQL + pgvector)', () => {
       'not_published',
     );
     expect(
-      value(
-        await embeddings.failItem({ tenantId: ref.tenantId, itemId: draft.id, reason: 'x' }),
-      ),
+      value(await embeddings.failItem({ tenantId: ref.tenantId, itemId: draft.id, reason: 'x' })),
     ).toBe('not_published');
     expect(embedder.calls).toHaveLength(0);
     const missing = ids.next<'ContentItemId'>();
@@ -274,7 +272,9 @@ describe('item embeddings (PostgreSQL + pgvector)', () => {
     });
     expect(await rowOf(item.id)).toBeUndefined();
     expect(
-      value(await embeddings.failItem({ ...itemRef, reason: ' embedding_failed: CONFIG_INVALID ' })),
+      value(
+        await embeddings.failItem({ ...itemRef, reason: ' embedding_failed: CONFIG_INVALID ' }),
+      ),
     ).toBe('failed');
     expect(await rowOf(item.id)).toMatchObject({
       status: 'failed',
@@ -299,9 +299,10 @@ describe('item embeddings (PostgreSQL + pgvector)', () => {
     const ref = await brand();
     const item = await published(ref);
     embedder.vectors = 0;
-    expect(
-      await embeddings.embedItem({ tenantId: ref.tenantId, itemId: item.id }),
-    ).toMatchObject({ ok: false, error: { code: 'INTERNAL' } });
+    expect(await embeddings.embedItem({ tenantId: ref.tenantId, itemId: item.id })).toMatchObject({
+      ok: false,
+      error: { code: 'INTERNAL' },
+    });
     expect(await rowOf(item.id)).toBeUndefined();
   });
 
@@ -444,10 +445,7 @@ describe('item embeddings (PostgreSQL + pgvector)', () => {
       ),
     ).rejects.toThrow(/item_embeddings_item_fk/);
     await expect(
-      admin(
-        `UPDATE content.item_embeddings SET status = 'failed' WHERE item_id = $1`,
-        [item.id],
-      ),
+      admin(`UPDATE content.item_embeddings SET status = 'failed' WHERE item_id = $1`, [item.id]),
     ).rejects.toThrow(/item_embeddings_(embedded|failed)_consistent/);
     const reader = createContentInsightsReader({ db });
     expect(
