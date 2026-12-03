@@ -2,6 +2,8 @@
  * Fixture values for the end-to-end tests against the local stack (`compose.yaml` and
  * infra/dev/keycloak). Local development only: none of these is used in any deployment.
  */
+// CI reserves these ports (net.ipv4.ip_local_reserved_ports in .github/workflows/ci.yml):
+// change both together.
 const ports = {
   postgres: 55432,
   valkey: 56379,
