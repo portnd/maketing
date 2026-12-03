@@ -17,6 +17,7 @@ import {
   createWeeklyReportStore,
   createGrowthDataStore,
   createAudienceDataStore,
+  createSearchRankingStore,
   type BrandId,
   type LocalDate,
 } from '@agency-os/analytics';
@@ -97,6 +98,21 @@ import {
   LESSON_APPROVAL_KIND,
 } from '@agency-os/growth';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
+import {
+  createContentIdeas,
+  createLaunchAdapter,
+  createLaunchAnalytics,
+  createResearchSource,
+} from '../src/adapters/web.js';
+import {
+  createBrandFacts as createWebBrandFacts,
+  createKyselyLaunchUnitOfWork,
+  createLaunchService,
+  createResearchService,
+  createUnconfiguredKeywordPlanner,
+  createUnconfiguredYouTubeSource,
+  GATE_KINDS as LAUNCH_GATE_KINDS,
+} from '@agency-os/web';
 import {
   createInsightAdapter,
   createOwnedAudienceSource,
@@ -193,6 +209,26 @@ async function seed(role: string): Promise<Seeded> {
     );
   });
   return seeded;
+}
+
+/** Another member of an existing tenant, with its own sign-in subject. */
+async function seedMember(
+  tenantId: TenantId,
+  role: string,
+): Promise<{ readonly userId: UserId; readonly subject: string }> {
+  const suffix = randomBytes(5).toString('hex');
+  const member = { userId: uuidV7Generator.next<'UserId'>(), subject: `idp|e2e-${suffix}` };
+  await withClient(adminUrl, async (client) => {
+    await client.query(
+      'INSERT INTO core.users (id, idp_subject, email, display_name) VALUES ($1, $2, $3, $4)',
+      [member.userId, member.subject, `e2e-${suffix}@example.com`, 'E2E Member'],
+    );
+    await client.query(
+      'INSERT INTO core.memberships (id, tenant_id, user_id, role) VALUES ($1, $2, $3, $4)',
+      [uuidV7Generator.next(), tenantId, member.userId, role],
+    );
+  });
+  return member;
 }
 
 describe('API end to end (PostgreSQL + RLS)', () => {
@@ -296,6 +332,34 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       containsPersonalData: (text) => text.includes('@'),
       clock: fixedClock,
     });
+    const contentService = createContentService({
+      uow: createKyselyContentUnitOfWork({
+        db,
+        ids: uuidV7Generator,
+        clock: { now: () => NOW },
+      }),
+      brands: createContentBrandSource(brandBrain),
+      trendSignals: createTrendSignalCheck(growth),
+      personas: createPersonaCheck(insight),
+      ids: uuidV7Generator,
+      clock: { now: () => NOW },
+    });
+    const webDependencies = {
+      uow: createKyselyLaunchUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+      brands: createWebBrandFacts(brandBrain),
+      analytics: createLaunchAnalytics({
+        seo: createSeoReportStore({ db }),
+        daily: createMarketingDailyStore({ db }),
+        audience: createAudienceDataStore({ db }),
+        rankings: createSearchRankingStore({ db }),
+      }),
+      research: createResearchSource(insight, 200),
+      content: createContentIdeas(contentService),
+      keywordPlanner: createUnconfiguredKeywordPlanner(),
+      youtube: createUnconfiguredYouTubeSource(),
+      ids: uuidV7Generator,
+      clock: fixedClock,
+    };
     app = await buildApp({
       logger: createLogger({ service: 'api-e2e', level: 'silent', environment: 'test' }),
       version: 'e2e',
@@ -319,6 +383,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             LESSON_APPROVAL_KIND,
             MEDIA_PROPOSAL_KIND,
             PERSONA_APPROVAL_KIND,
+            ...Object.values(LAUNCH_GATE_KINDS),
           ],
         }),
       ),
@@ -382,20 +447,10 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           clock: { now: () => NOW },
         }),
       ),
-      content: createContentAdapter(
-        createContentService({
-          uow: createKyselyContentUnitOfWork({
-            db,
-            ids: uuidV7Generator,
-            clock: { now: () => NOW },
-          }),
-          brands: createContentBrandSource(brandBrain),
-          trendSignals: createTrendSignalCheck(growth),
-          personas: createPersonaCheck(insight),
-          ids: uuidV7Generator,
-          clock: { now: () => NOW },
-        }),
-        createLandingPageSource(growth),
+      content: createContentAdapter(contentService, createLandingPageSource(growth)),
+      launch: createLaunchAdapter(
+        createLaunchService(webDependencies),
+        createResearchService(webDependencies),
       ),
       feedback: createFeedbackAdapter(
         createFeedbackService({
@@ -469,9 +524,12 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           tenantId: seeded.tenantId,
           tenantName: 'Sound Healing Studio',
           role: 'client_admin',
-          // The client's admin holds every permission but insight.write: the agency researches
-          // and proposes personas; the client confirms them (permissions.ts, ADR 0035).
-          permissions: PERMISSIONS.filter((permission) => permission !== 'insight.write'),
+          // The client's admin holds every permission but insight.write and web.launch.manage:
+          // the agency researches, proposes personas and runs the launch; the client confirms
+          // (permissions.ts, ADR 0035, ADR 0044).
+          permissions: PERMISSIONS.filter(
+            (permission) => permission !== 'insight.write' && permission !== 'web.launch.manage',
+          ),
         },
       ],
     });
@@ -1911,6 +1969,139 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             outsider.subject,
             'GET',
             `/v1/tenants/${outsider.tenantId}/brands/${brandId}/insight/evidence`,
+          )
+        ).statusCode,
+      ).toBe(404);
+    });
+
+    it('runs a launch: intake with its baseline, cited research, an opportunity sent to content and the gates', async () => {
+      const owner = await seed('agency_owner');
+      const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (
+        await call(owner.subject, 'POST', ownerBase, { name: 'Launch Brand' })
+      ).json<{ id: string }>().id;
+      const launchBase = `${ownerBase}/${brandId}/launch`;
+      expect((await call(owner.subject, 'GET', launchBase)).json()).toMatchObject({
+        details: { reason: 'launch_project_not_found' },
+      });
+      const intake = await call(owner.subject, 'PUT', `${launchBase}/intake`, {
+        goals: ['เพิ่มการจอง session ที่บ้าน'],
+        audiences: [
+          {
+            audience: 'b2c',
+            primaryConversion: 'booking_request',
+            description: 'คนทำงานที่เครียดสะสม',
+          },
+        ],
+        currentSiteUrl: 'https://brand.example/',
+      });
+      expect(intake.statusCode).toBe(200);
+      expect(intake.json()).toMatchObject({
+        project: { stage: 'intake', briefVersion: 1 },
+        brief: { baseline: { windows: [{ days: 28 }, { days: 90 }] } },
+        next: { prompt: 'launch_intake' },
+      });
+      expect(
+        (await call(owner.subject, 'POST', `${launchBase}/intake/approve`)).json(),
+      ).toMatchObject({ project: { stage: 'research' } });
+
+      const evidence = await call(
+        owner.subject,
+        'POST',
+        `${ownerBase}/${brandId}/insight/evidence`,
+        {
+          sourceType: 'serp',
+          method: 'chat_web',
+          sourceUrl: 'https://www.google.com/search?q=sound+bath',
+          excerpt: 'หน้าแรกเป็นหน้าบริการและ Maps',
+          observedOn: '2026-11-30',
+        },
+      );
+      const evidenceId = evidence.json<{ id: string }>().id;
+      const keyword = await call(owner.subject, 'POST', `${launchBase}/keywords`, {
+        query: 'Sound Bath Bangkok',
+        language: 'en',
+        intent: 'local',
+        cluster: 'local',
+        source: 'chat_recorded',
+        volume: { min: 100, max: 1000, source: 'chat_recorded' },
+        evidenceId,
+      });
+      expect(keyword.statusCode).toBe(201);
+      expect(keyword.json()).toMatchObject({ query: 'sound bath bangkok', ranking: null });
+      const uncited = await call(owner.subject, 'POST', `${launchBase}/keywords`, {
+        query: 'gong bath',
+        language: 'en',
+        intent: 'local',
+        cluster: 'local',
+        source: 'search_console',
+      });
+      expect(uncited.json()).toMatchObject({ details: { reason: 'not_in_search_console' } });
+      // Fails closed: a 503 without calling anything (5xx carry no reason, ADR 0040).
+      const metrics = await call(owner.subject, 'POST', `${launchBase}/keyword-metrics`);
+      expect(metrics.statusCode).toBe(503);
+      expect(metrics.json()).toMatchObject({ code: 'DEPENDENCY_UNAVAILABLE' });
+
+      const opportunity = await call(owner.subject, 'POST', `${launchBase}/opportunities`, {
+        title: 'Sound bath ที่บ้าน ราคาเท่าไหร่',
+        cluster: 'local',
+        intent: 'transactional',
+        audience: 'b2c',
+        keywordIds: [keyword.json<{ id: string }>().id],
+        evidenceIds: [evidenceId],
+      });
+      expect(opportunity.statusCode).toBe(201);
+      expect(opportunity.json()).toMatchObject({ scoring: { demand: 3, gap: 2, intentFit: 3 } });
+      const sent = await call(
+        owner.subject,
+        'POST',
+        `${launchBase}/opportunities/${opportunity.json<{ id: string }>().id}/send-to-content`,
+      );
+      expect(sent.statusCode).toBe(200);
+      const itemId = sent.json<{ contentItemId: string }>().contentItemId;
+      const item = await call(
+        owner.subject,
+        'GET',
+        `${ownerBase}/${brandId}/content/items/${itemId}`,
+      );
+      expect(item.json()).toMatchObject({
+        status: 'idea',
+        format: 'blog_post',
+        channel: 'website',
+        goal: 'booking_request',
+      });
+
+      const dossier = await call(owner.subject, 'GET', `${launchBase}/dossier`);
+      expect(dossier.statusCode).toBe(200);
+      expect(dossier.json()).toMatchObject({
+        passed: false,
+        keywords: [{ query: 'sound bath bangkok' }],
+      });
+      const refused = await call(
+        owner.subject,
+        'POST',
+        `${launchBase}/gates/research_approved/submit`,
+      );
+      expect(refused.json()).toMatchObject({ details: { reason: 'dossier_checks_failed' } });
+
+      const client = await seedMember(owner.tenantId, 'client_approver');
+      expect((await call(client.subject, 'POST', `${launchBase}/intake/approve`)).statusCode).toBe(
+        403,
+      );
+      expect(
+        (
+          await call(client.subject, 'POST', `${launchBase}/gates/personas_confirmed/decide`, {
+            decision: 'approve',
+          })
+        ).json(),
+      ).toMatchObject({ details: { reason: 'personas_not_confirmed' } });
+      const outsider = await seed('agency_owner');
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${outsider.tenantId}/brands/${brandId}/launch`,
           )
         ).statusCode,
       ).toBe(404);

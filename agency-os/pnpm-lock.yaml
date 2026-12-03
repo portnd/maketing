@@ -299,6 +299,9 @@ importers:
       '@agency-os/vault':
         specifier: workspace:*
         version: link:../../platform/vault
+      '@agency-os/web':
+        specifier: workspace:*
+        version: link:../../modules/web
       '@fastify/helmet':
         specifier: 13.2.0
         version: 13.2.0

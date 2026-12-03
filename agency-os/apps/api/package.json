@@ -43,6 +43,7 @@
     "@agency-os/onboarding": "workspace:*",
     "@agency-os/pipeline": "workspace:*",
     "@agency-os/vault": "workspace:*",
+    "@agency-os/web": "workspace:*",
     "@fastify/helmet": "13.2.0",
     "@fastify/rate-limit": "11.3.0",
     "@fastify/swagger": "9.9.5",

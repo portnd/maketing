@@ -14,6 +14,7 @@ import {
   createWeeklyReportStore,
   createGrowthDataStore,
   createAudienceDataStore,
+  createSearchRankingStore,
 } from '@agency-os/analytics';
 import { loadConfig, readProcessEnvironment } from '@agency-os/config';
 import { createDatabase } from '@agency-os/db';
@@ -56,8 +57,18 @@ import {
   createInsightReadModels,
   createInsightService,
   createKyselyInsightUnitOfWork,
+  MAX_PAGE as INSIGHT_MAX_PAGE,
   PERSONA_APPROVAL_KIND,
 } from '@agency-os/insight';
+import {
+  createBrandFacts as createWebBrandFacts,
+  createKyselyLaunchUnitOfWork,
+  createLaunchService,
+  createResearchService,
+  createUnconfiguredKeywordPlanner,
+  createUnconfiguredYouTubeSource,
+  GATE_KINDS as LAUNCH_GATE_KINDS,
+} from '@agency-os/web';
 import {
   createKyselyMediaUnitOfWork,
   createMediaService,
@@ -100,6 +111,12 @@ import {
   createPersonaCheck,
   createPersonaLeadSource,
 } from './adapters/insight.js';
+import {
+  createContentIdeas,
+  createLaunchAdapter,
+  createLaunchAnalytics,
+  createResearchSource,
+} from './adapters/web.js';
 import {
   createMediaAdapter,
   createMediaBrandSource,
@@ -289,6 +306,35 @@ const insightReadModels = createInsightReadModels({
   clock: systemClock,
 });
 
+const content = createContentService({
+  uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+  brands: createContentBrandSource(brandBrain),
+  trendSignals: createTrendSignalCheck(growth),
+  personas: createPersonaCheck(insight),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+
+// Website launches (ADR 0044): research artefacts and gates; analytics, insight and content only
+// through their public services. Keyword Planner and YouTube fail closed until their credentials
+// exist; PageSpeed is measured by the worker, never here.
+const webDependencies = {
+  uow: createKyselyLaunchUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+  brands: createWebBrandFacts(brandBrain),
+  analytics: createLaunchAnalytics({
+    seo: createSeoReportStore({ db }),
+    daily: createMarketingDailyStore({ db }),
+    audience: createAudienceDataStore({ db }),
+    rankings: createSearchRankingStore({ db }),
+  }),
+  research: createResearchSource(insight, INSIGHT_MAX_PAGE),
+  content: createContentIdeas(content),
+  keywordPlanner: createUnconfiguredKeywordPlanner(),
+  youtube: createUnconfiguredYouTubeSource(),
+  ids: uuidV7Generator,
+  clock: systemClock,
+};
+
 const app = await buildApp({
   logger,
   version: config.SERVICE_VERSION,
@@ -311,7 +357,8 @@ const app = await buildApp({
       clock: systemClock,
       // Decided with their own record, under their own permission: the pipeline's outreach and
       // proposals (ADR 0036), content reviews (ADR 0037), gap documents (ADR 0038), playbook
-      // lessons (ADR 0040), budget proposals (ADR 0042) and persona confirmations (ADR 0035).
+      // lessons (ADR 0040), budget proposals (ADR 0042), persona confirmations (ADR 0035) and
+      // the launch research gates (ADR 0044).
       moduleDecidedKinds: [
         ...PIPELINE_APPROVAL_KINDS,
         CONTENT_REVIEW_KIND,
@@ -319,6 +366,7 @@ const app = await buildApp({
         LESSON_APPROVAL_KIND,
         MEDIA_PROPOSAL_KIND,
         PERSONA_APPROVAL_KIND,
+        ...Object.values(LAUNCH_GATE_KINDS),
       ],
     }),
   ),
@@ -362,17 +410,7 @@ const app = await buildApp({
     }),
   ),
   pipeline: createPipelineAdapter(pipeline),
-  content: createContentAdapter(
-    createContentService({
-      uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
-      brands: createContentBrandSource(brandBrain),
-      trendSignals: createTrendSignalCheck(growth),
-      personas: createPersonaCheck(insight),
-      ids: uuidV7Generator,
-      clock: systemClock,
-    }),
-    createLandingPageSource(growth),
-  ),
+  content: createContentAdapter(content, createLandingPageSource(growth)),
   feedback: createFeedbackAdapter(
     createFeedbackService({
       uow: createKyselyFeedbackUnitOfWork({
@@ -392,6 +430,10 @@ const app = await buildApp({
   ),
   growth: createGrowthAdapter(growth),
   insight: createInsightAdapter(insight, insightReadModels),
+  launch: createLaunchAdapter(
+    createLaunchService(webDependencies),
+    createResearchService(webDependencies),
+  ),
   media: createMediaAdapter(
     createMediaService({
       uow: createKyselyMediaUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
