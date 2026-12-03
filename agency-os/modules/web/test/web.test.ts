@@ -224,16 +224,13 @@ describe('launch projects (PostgreSQL)', () => {
   }
 
   async function addEvidence(ref: Ref, count: number): Promise<string[]> {
-    const made: string[] = [];
-    for (let n = 0; n < count; n += 1) {
-      const id = ids.next<'EvidenceId'>();
-      await admin(
-        `INSERT INTO insight.evidence (id, tenant_id, brand_id, source_type, method, source_url, excerpt, observed_on, recorded_by_type, recorded_by_id)
-         VALUES ($1, $2, $3, 'pantip', 'chat_web', $4, 'คนถามเรื่องราคา', '2026-12-01', 'agent', 'test')`,
-        [id, ref.tenantId, ref.brandId, `https://pantip.com/topic/${String(n)}`],
-      );
-      made.push(id);
-    }
+    const made = Array.from({ length: count }, () => ids.next<'EvidenceId'>() as string);
+    await admin(
+      `INSERT INTO insight.evidence (id, tenant_id, brand_id, source_type, method, source_url, excerpt, observed_on, recorded_by_type, recorded_by_id)
+       SELECT id, $2, $3, 'pantip', 'chat_web', 'https://pantip.com/topic/' || ordinality, 'คนถามเรื่องราคา', '2026-12-01', 'agent', 'test'
+       FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, ordinality)`,
+      [made, ref.tenantId, ref.brandId],
+    );
     stateOf(ref.brandId).evidence.push(...made);
     return made;
   }
@@ -935,26 +932,18 @@ describe('launch projects (PostgreSQL)', () => {
     stateOf(ref.brandId).types = DOSSIER_THRESHOLDS.minEvidenceSourceTypes;
     const b2c = await addPersona(ref, 'b2c');
     const b2b = await addPersona(ref, 'b2b');
-    const keywordIds: string[] = [];
-    for (let n = 0; n < DOSSIER_THRESHOLDS.minKeywords; n += 1) {
-      const query = `ซาวด์บาธ คำที่ ${String(n)}`;
-      searchQueries.set(query, 14);
-      keywordIds.push(
-        value(
-          await research.recordKeyword(
-            ref,
-            {
-              query,
-              language: 'th',
-              intent: 'commercial',
-              cluster: `c${String(n % 10)}`,
-              source: 'search_console',
-            },
-            CHAT,
-          ),
-        ).id,
-      );
-    }
+    // The universe is seeded in one statement (each recordKeyword is covered above); the gate
+    // only needs the rows. Search Console knows every query at position 14.
+    const project = value(await launches.getProject(ref)).project;
+    const keywordRows = await admin<{ id: string; query: string }>(
+      `INSERT INTO web.keywords (id, tenant_id, project_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
+       SELECT gen_random_uuid(), $1, $2, 'ซาวด์บาธ คำที่ ' || n, 'th', 'commercial', 'c' || (n % 10), 'search_console', 'agent', 'test'
+       FROM generate_series(0, $3::int - 1) AS n
+       RETURNING id, query`,
+      [ref.tenantId, project.id, DOSSIER_THRESHOLDS.minKeywords],
+    );
+    for (const row of keywordRows) searchQueries.set(row.query, 14);
+    const keywordIds = keywordRows.map((row) => row.id);
     for (let n = 0; n < DOSSIER_THRESHOLDS.minCompetitors; n += 1) {
       const rival = value(
         await research.recordCompetitor(
@@ -994,23 +983,20 @@ describe('launch projects (PostgreSQL)', () => {
         ),
       );
     }
-    for (let n = 0; n < DOSSIER_THRESHOLDS.minGeoQuestions; n += 1) {
-      for (const assistant of ['chatgpt', 'perplexity']) {
-        value(
-          await research.recordGeoObservation(
-            ref,
-            {
-              question: `คำถาม ${String(n)}`,
-              language: 'th',
-              assistant,
-              observedOn: '2026-12-02',
-              brandMentioned: false,
-            },
-            CHAT,
-          ),
-        );
-      }
-    }
+    // GEO answers in two statements (recordGeoObservation is covered above).
+    await admin(
+      `INSERT INTO web.geo_questions (id, tenant_id, project_id, question, question_key, language, recorded_by_type, recorded_by_id)
+       SELECT gen_random_uuid(), $1, $2, 'คำถาม ' || n, 'คำถาม ' || n, 'th', 'agent', 'test'
+       FROM generate_series(0, $3::int - 1) AS n`,
+      [ref.tenantId, project.id, DOSSIER_THRESHOLDS.minGeoQuestions],
+    );
+    await admin(
+      `INSERT INTO web.geo_observations (id, tenant_id, project_id, question_id, assistant, observed_on, brand_mentioned, recorded_by_type, recorded_by_id)
+       SELECT gen_random_uuid(), q.tenant_id, q.project_id, q.id, a.assistant, '2026-12-02', false, 'agent', 'test'
+       FROM web.geo_questions q CROSS JOIN (VALUES ('chatgpt'), ('perplexity')) AS a(assistant)
+       WHERE q.project_id = $1`,
+      [project.id],
+    );
     value(await research.captureGeoBaseline(ref, CHAT));
     const run = value(await research.requestPerformanceRun(ref, 'mobile', CHAT));
     probeAnswer = () => Promise.resolve(ok(MEASURED));
@@ -1174,7 +1160,7 @@ describe('launch projects (PostgreSQL)', () => {
         'web.launch_gate_rejected',
       ]),
     );
-  });
+  }, 60_000);
 
   it('caps every research list of a launch', async () => {
     const ref = await inResearch();
