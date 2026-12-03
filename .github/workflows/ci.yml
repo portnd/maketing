@@ -87,6 +87,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: agency-os/.nvmrc
+      # The e2e stack listens on fixed ports inside Linux's ephemeral range (32768-60999), so an
+      # outgoing connection can take one first (EADDRINUSE on 58080). Reserve them before anything
+      # starts. Keep this list in step with apps/console/e2e/env.ts.
+      - name: Reserve the e2e ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=53000,55432,56379,58080,58180
       - run: corepack enable pnpm
       - run: pnpm install --frozen-lockfile
       # PostgreSQL, Valkey and the development Keycloak realm (infra/dev/keycloak).
