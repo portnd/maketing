@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { RECORD_GAPS, registerFeedbackPrompts } from './feedback-prompts.js';
 import { registerGrowthPrompts } from './growth-prompts.js';
 import { PERSONA_GUIDANCE, registerInsightPrompts } from './insight-prompts.js';
+import { registerLaunchPrompts } from './launch-prompts.js';
 import { registerMediaPrompts } from './media-prompts.js';
 import { registerPipelinePrompts } from './pipeline-prompts.js';
 
@@ -350,4 +351,5 @@ export function registerPrompts(server: McpServer): void {
   registerFeedbackPrompts(server);
   registerMediaPrompts(server);
   registerInsightPrompts(server);
+  registerLaunchPrompts(server);
 }

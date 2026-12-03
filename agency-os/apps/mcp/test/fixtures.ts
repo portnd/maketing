@@ -636,6 +636,61 @@ export const PERSONA_LEADS = {
   ],
 };
 
+export const LAUNCH_PROJECT = '01938f3e-0000-7000-8000-00000000a501';
+export const LAUNCH_KEYWORD = '01938f3e-0000-7000-8000-00000000a502';
+export const LAUNCH_COMPETITOR = '01938f3e-0000-7000-8000-00000000a503';
+export const LAUNCH_OPPORTUNITY = '01938f3e-0000-7000-8000-00000000a504';
+
+export const LAUNCH_VIEW = {
+  project: { id: LAUNCH_PROJECT, stage: 'research', openGate: null, briefVersion: 1 },
+  next: {
+    stage: 'research_approved',
+    locked: false,
+    prompt: 'research_market_and_audience',
+    waitingOn: null,
+  },
+  progress: [{ check: 'keyword_universe', done: false, have: 1, need: 150 }],
+};
+export const LAUNCH_KEYWORD_RECORD = {
+  id: LAUNCH_KEYWORD,
+  query: 'ซาวด์บาธ ราคา',
+  intent: 'commercial',
+  cluster: 'price',
+  ranking: null,
+};
+export const LAUNCH_UNIVERSE = { stats: { total: 1 }, keywords: [LAUNCH_KEYWORD_RECORD] };
+export const LAUNCH_COMPETITOR_RECORD = {
+  id: LAUNCH_COMPETITOR,
+  name: 'Rival',
+  host: 'rival.example',
+};
+export const LAUNCH_GAP_RECORD = {
+  id: '01938f3e-0000-7000-8000-00000000a505',
+  competitorId: LAUNCH_COMPETITOR,
+  topic: 'ราคาแพ็กเกจองค์กร',
+};
+export const LAUNCH_OPPORTUNITY_RECORD = {
+  id: LAUNCH_OPPORTUNITY,
+  title: 'ซาวด์บาธที่บ้าน ราคาเท่าไหร่',
+  status: 'active',
+  scoring: { demand: 2, gap: 3, intentFit: 2, personaFit: 3, score: 36 },
+};
+export const LAUNCH_GEO_RECORDED = {
+  question: { id: '01938f3e-0000-7000-8000-00000000a506' },
+  observation: { id: '01938f3e-0000-7000-8000-00000000a507' },
+};
+export const LAUNCH_GEO_BOARD = { summary: { answers: 1, shareOfVoice: 0.5 }, baseline: null };
+export const LAUNCH_GEO_BASELINE = {
+  id: '01938f3e-0000-7000-8000-00000000a508',
+  capturedOn: '2026-12-03',
+};
+export const LAUNCH_DOSSIER = {
+  passed: false,
+  checks: [
+    { id: 'keyword_universe', pass: false, reason: 'Needs at least 150 keywords with intent' },
+  ],
+};
+
 export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[] }[] } {
   const calls: { method: string; args: unknown[] }[] = [];
   const record = <T>(method: string, args: unknown[], value: T) => {
@@ -1123,6 +1178,21 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         },
         allowedActions: ['approve', 'reject'],
       }),
+    getLaunchProject: (...args) => record('getLaunchProject', args, LAUNCH_VIEW),
+    saveLaunchIntake: (...args) => record('saveLaunchIntake', args, LAUNCH_VIEW),
+    recordKeyword: (...args) => record('recordKeyword', args, LAUNCH_KEYWORD_RECORD),
+    listKeywordUniverse: (...args) => record('listKeywordUniverse', args, LAUNCH_UNIVERSE),
+    recordCompetitor: (...args) => record('recordCompetitor', args, LAUNCH_COMPETITOR_RECORD),
+    recordCompetitorGap: (...args) => record('recordCompetitorGap', args, LAUNCH_GAP_RECORD),
+    recordOpportunity: (...args) => record('recordOpportunity', args, LAUNCH_OPPORTUNITY_RECORD),
+    listOpportunities: (...args) => record('listOpportunities', args, [LAUNCH_OPPORTUNITY_RECORD]),
+    sendOpportunityToContent: (...args) =>
+      record('sendOpportunityToContent', args, LAUNCH_OPPORTUNITY_RECORD),
+    recordGeoObservation: (...args) => record('recordGeoObservation', args, LAUNCH_GEO_RECORDED),
+    getGeoBaseline: (...args) => record('getGeoBaseline', args, LAUNCH_GEO_BOARD),
+    captureGeoBaseline: (...args) => record('captureGeoBaseline', args, LAUNCH_GEO_BASELINE),
+    getResearchDossier: (...args) => record('getResearchDossier', args, LAUNCH_DOSSIER),
+    submitResearchForApproval: (...args) => record('submitResearchForApproval', args, LAUNCH_VIEW),
     recordEvidence: (...args) => record('recordEvidence', args, INSIGHT_EVIDENCE),
     listEvidence: (...args) => record('listEvidence', args, [INSIGHT_EVIDENCE]),
     proposeFinding: (...args) => record('proposeFinding', args, INSIGHT_FINDING),

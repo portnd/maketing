@@ -503,6 +503,9 @@ importers:
       '@agency-os/pipeline':
         specifier: workspace:*
         version: link:../../modules/pipeline
+      '@agency-os/web':
+        specifier: workspace:*
+        version: link:../../modules/web
       '@fastify/rate-limit':
         specifier: 11.3.0
         version: 11.3.0
