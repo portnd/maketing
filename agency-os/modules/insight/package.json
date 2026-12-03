@@ -1,0 +1,47 @@
+{
+  "name": "@agency-os/insight",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Insight (ADR 0035): research evidence from approved sources, de-identified; findings with computed strength; personas a person confirms, never segmented by health condition and re-checked for freshness; owned-audience aggregates and leads per persona.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./contract": {
+      "@agency-os/source": "./src/contract.ts",
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/contract.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run"
+  },
+  "dependencies": {
+    "@agency-os/approvals": "workspace:*",
+    "@agency-os/audit": "workspace:*",
+    "@agency-os/brand-brain": "workspace:*",
+    "@agency-os/content": "workspace:*",
+    "@agency-os/db": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "@agency-os/outbox": "workspace:*",
+    "kysely": "0.29.9"
+  },
+  "devDependencies": {
+    "@agency-os/growth": "workspace:*",
+    "@agency-os/testing": "workspace:*",
+    "@types/pg": "8.23.1",
+    "fast-check": "4.11.0",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.2"
+  }
+}

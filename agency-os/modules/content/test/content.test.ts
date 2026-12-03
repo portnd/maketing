@@ -782,7 +782,14 @@ describe('content (PostgreSQL)', () => {
       await admin(
         `INSERT INTO insight.personas (id, tenant_id, brand_id, name, audience, description, lead_goal, cta, status, last_confirmed_at, decided_by, decided_at, created_by_type, created_by_id)
          VALUES ($1, $2, $3, 'Busy', $4, 'd', $5, 'Book', 'confirmed', now(), $6, now(), 'system', 'seed')`,
-        [id, ref.tenantId, ref.brandId, audience, audience === 'b2c' ? 'line_add' : 'b2b_quote', ref.reviewer],
+        [
+          id,
+          ref.tenantId,
+          ref.brandId,
+          audience,
+          audience === 'b2c' ? 'line_add' : 'b2b_quote',
+          ref.reviewer,
+        ],
       );
       return id;
     };
@@ -825,7 +832,10 @@ describe('content (PostgreSQL)', () => {
       error: { code: 'CONFLICT', details: { reason: 'persona_audience_mismatch' } },
     });
     // Without the insight check wired in, no persona can be named.
-    expect(await create(b2c, service)).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } });
+    expect(await create(b2c, service)).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED' },
+    });
     const item = value(await create(b2c.toUpperCase()));
     expect(item.personaId).toBe(b2c);
 
@@ -850,14 +860,22 @@ describe('content (PostgreSQL)', () => {
     const audit = await auditOf(ref.tenantId);
     expect(audit.at(-1)?.metadata).toMatchObject({ fields: ['personaId'] });
 
-    value(await withPersonas.updateItem({ ...ats, input: { personaId: b2b, audience: 'b2b', format: 'linkedin_post', channel: 'linkedin' } }));
+    value(
+      await withPersonas.updateItem({
+        ...ats,
+        input: { personaId: b2b, audience: 'b2b', format: 'linkedin_post', channel: 'linkedin' },
+      }),
+    );
     await admin(
       // The reader keys on the publication time only (the full publish flow is tested above).
       "UPDATE content.items SET published_at = $2, live_url = 'https://linkedin.com/p/1' WHERE id = $1",
       [item.id, NOW],
     );
     const reader = createContentInsightsReader({ db });
-    const window = { start: new Date('2026-11-01T00:00:00Z'), end: new Date('2027-01-01T00:00:00Z') };
+    const window = {
+      start: new Date('2026-11-01T00:00:00Z'),
+      end: new Date('2027-01-01T00:00:00Z'),
+    };
     expect(await reader.personaItems(ref, window, 10)).toEqual([
       { itemId: item.id, personaId: b2b, publishedAt: new Date(NOW) },
     ]);

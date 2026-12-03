@@ -234,7 +234,11 @@ describe('audience data store (PostgreSQL)', () => {
       device: 'mobile',
       page: '/home',
     });
-    await ga4Fact(brand, connection, '2026-12-04', 'x', { sessions: 999, keyEvents: 9, revenue: 0 });
+    await ga4Fact(brand, connection, '2026-12-04', 'x', {
+      sessions: 999,
+      keyEvents: 9,
+      revenue: 0,
+    });
 
     const breakdown = await createAudienceDataStore({ db }).ga4Breakdown(brand, range, 10);
     expect(breakdown).toEqual({
