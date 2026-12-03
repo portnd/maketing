@@ -1390,7 +1390,11 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       );
       expect(audit.rows.map((row) => row.action)).toContain('feedback.gap_document_approved');
       const text = JSON.stringify(audit.rows);
-      for (const words of ['จอดรถ', '081', 'ถูกต้อง']) expect(text).not.toContain(words);
+      // The whole phone number, not a fragment: ids and timestamps in the rows are random and
+      // can contain any three digits.
+      for (const words of ['จอดรถ', '081-234-5678', '0812345678', 'ถูกต้อง']) {
+        expect(text).not.toContain(words);
+      }
     });
 
     it('runs content from draft to published with a review, guardrails, results and RLS', async () => {
