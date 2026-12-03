@@ -22,9 +22,10 @@ import {
 } from '../src/application/item-embeddings.js';
 import type { BrandId, ContentFieldsInput, ContentItem } from '../src/domain/content-item.js';
 import { createKyselyContentUnitOfWork } from '../src/infrastructure/kysely-content.js';
+import { createPublishedTenantDirectory } from '../src/infrastructure/kysely-item-embeddings.js';
 import { createContentInsightsReader } from '../src/infrastructure/kysely-content-insights.js';
 
-const { adminUrl, appUrl } = inject('postgres');
+const { adminUrl, appUrl, relayUrl } = inject('postgres');
 const ids = uuidV7Generator;
 const WRITER = { type: 'agent' as const, id: 'claude-chat:user-1' };
 const DIMENSIONS = 1024;
@@ -456,5 +457,45 @@ describe('item embeddings (PostgreSQL + pgvector)', () => {
         5,
       ),
     ).toEqual([]);
+  });
+  it('lists tenants with published items for the back-fill, seeing nothing else', async () => {
+    const relay = createDatabase({
+      connectionString: relayUrl,
+      applicationName: 'content-embedding-relay',
+      maxConnections: 2,
+      connectionTimeoutMs: 5_000,
+      idleTimeoutMs: 1_000,
+      statementTimeoutMs: 10_000,
+      lockTimeoutMs: 2_000,
+      idleInTransactionTimeoutMs: 10_000,
+      tls: 'disabled',
+    });
+    try {
+      const withPost = await brand();
+      await published(withPost);
+      const draftsOnly = await brand();
+      await draftItem(draftsOnly);
+      const directory = createPublishedTenantDirectory(relay);
+      const all: string[] = [];
+      let after: TenantId | undefined;
+      for (;;) {
+        const page = await directory.withPublishedItems({
+          ...(after !== undefined && { after }),
+          limit: 50,
+        });
+        all.push(...page);
+        if (page.length < 50) break;
+        after = page.at(-1);
+      }
+      expect(all).toContain(withPost.tenantId);
+      expect(all).not.toContain(draftsOnly.tenantId);
+      expect([...all].sort()).toEqual(all);
+      // The scheduler role reads the tenant id and status only.
+      await expect(relay.selectFrom('content.items').select('title').execute()).rejects.toThrow(
+        /permission denied/,
+      );
+    } finally {
+      await relay.destroy();
+    }
   });
 });

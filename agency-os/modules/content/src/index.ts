@@ -121,3 +121,4 @@ export {
 } from './domain/metrics.js';
 export { createKyselyContentUnitOfWork } from './infrastructure/kysely-content.js';
 export { createContentInsightsReader } from './infrastructure/kysely-content-insights.js';
+export { createPublishedTenantDirectory } from './infrastructure/kysely-item-embeddings.js';

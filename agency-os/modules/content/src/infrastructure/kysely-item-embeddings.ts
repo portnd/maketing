@@ -1,4 +1,4 @@
-import type { ScopedTransaction } from '@agency-os/db';
+import type { Database, ScopedTransaction } from '@agency-os/db';
 import type { TenantId } from '@agency-os/kernel';
 import { sql } from 'kysely';
 import type { ItemEmbeddingStore } from '../application/ports.js';
@@ -109,6 +109,31 @@ export function itemEmbeddingStore(trx: ScopedTransaction, tenantId: TenantId): 
         .limit(limit)
         .execute();
       return rows.map((row) => row.id as ContentItemId);
+    },
+  };
+}
+
+/**
+ * Tenants with published items, by id (the worker's scheduler role, which sees only the tenant
+ * id and status of published rows): the daily embedding back-fill visits each in its own scope.
+ */
+export function createPublishedTenantDirectory(scheduler: Database): {
+  withPublishedItems(page: {
+    readonly after?: TenantId;
+    readonly limit: number;
+  }): Promise<TenantId[]>;
+} {
+  return {
+    async withPublishedItems(page) {
+      let query = scheduler
+        .selectFrom('content.items')
+        .select('tenant_id')
+        .distinct()
+        .where('status', '=', 'published')
+        .orderBy('tenant_id')
+        .limit(page.limit);
+      if (page.after !== undefined) query = query.where('tenant_id', '>', page.after);
+      return (await query.execute()).map((row) => row.tenant_id as TenantId);
     },
   };
 }

@@ -15,6 +15,10 @@ import {
   type EmbedBrandDocumentInput,
 } from '../workflows/embed-brand-document.js';
 import {
+  contentItemEmbedding,
+} from '../workflows/embed-content-item.js';
+import type { ContentItemInput } from '../activities/content-embedding-activities.js';
+import {
   brandProfileExtraction,
   type ExtractBrandProfileInput,
 } from '../workflows/extract-brand-profile.js';
@@ -23,10 +27,14 @@ export const approvalGateWorkflowId = (approvalId: string): string => `approval-
 export const brandDocumentEmbeddingWorkflowId = (documentId: string): string =>
   `brand-document-embedding-${documentId}`;
 
+export const contentItemEmbeddingWorkflowId = (itemId: string): string =>
+  `content-item-embedding-${itemId}`;
+
 export const brandProfileExtractionWorkflowId = (extractionId: string): string =>
   `brand-profile-extraction-${extractionId}`;
 
 const documentAddedPayload = z.object({ documentId: z.uuid(), brandId: z.uuid() });
+const contentPublishedPayload = z.object({ itemId: z.uuid(), brandId: z.uuid() });
 const extractionRequestedPayload = z.object({ extractionId: z.uuid(), brandId: z.uuid() });
 
 const requestedPayload = z.object({
@@ -109,6 +117,20 @@ export function createTemporalEventPublisher(options: TemporalPublisherOptions):
             options.workflows.start(brandDocumentEmbedding, {
               ...start,
               workflowId: brandDocumentEmbeddingWorkflowId(payload.documentId),
+              args: [input],
+            }),
+          );
+          return;
+        }
+        case 'content.published': {
+          // Published text never changes (publish → archive only), so one embedding per item;
+          // the daily back-fill covers a run that failed closed.
+          const payload = contentPublishedPayload.parse(event.payload);
+          const input: ContentItemInput = { tenantId: event.tenantId, itemId: payload.itemId };
+          await idempotently(() =>
+            options.workflows.start(contentItemEmbedding, {
+              ...start,
+              workflowId: contentItemEmbeddingWorkflowId(payload.itemId),
               args: [input],
             }),
           );
