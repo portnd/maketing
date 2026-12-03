@@ -267,6 +267,7 @@ describe('structural guarantees (every table)', () => {
       'brand_brain.documents',
       'brand_brain.profile_extractions',
       'brand_brain.profiles',
+      'content.item_embeddings',
       'content.item_metrics',
       'content.item_reviews',
       'content.items',
@@ -373,7 +374,7 @@ describe('structural guarantees (every table)', () => {
     ]);
   });
 
-  it('allows cross-tenant access only to the outbox relay: outbox events, confirmed bookings, due connections, live trends and approved lessons', async () => {
+  it('allows cross-tenant access only to the outbox relay: outbox events, confirmed bookings, due connections, published items, live trends and approved lessons', async () => {
     const crossTenant = await asAdmin(async (client) => {
       const result = await client.query<{ table: string; policy: string; roles: string[] }>(
         `SELECT schemaname || '.' || tablename AS table, policyname AS policy, roles::text[] AS roles
@@ -413,6 +414,12 @@ describe('structural guarantees (every table)', () => {
       {
         table: 'analytics.connections',
         policy: 'connections_scheduler_read',
+        roles: ['agency_outbox_relay'],
+      },
+      // The embedding back-fill (migration 0027): tenant ids of published content items only.
+      {
+        table: 'content.items',
+        policy: 'items_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
       // The growth scans (migration 0026): tenant ids of live trends and approved lessons only.
@@ -502,6 +509,8 @@ describe('structural guarantees (every table)', () => {
       'SELECT analytics.connections(id, last_synced_at, status, tenant_id)',
       // Reminder scan (migration 0019): no customer, price or provider.
       'SELECT booking.bookings(id, starts_at, status, tenant_id)',
+      // Embedding back-fill (migration 0027): which tenants have published items.
+      'SELECT content.items(status, tenant_id)',
       // Outbox delivery (migration 0005): reads events, writes only delivery bookkeeping.
       'SELECT core.outbox_events',
       // Growth scans (migration 0026): which tenants have live trends or approved lessons.
@@ -510,6 +519,7 @@ describe('structural guarantees (every table)', () => {
       'UPDATE core.outbox_events(attempts, dead_lettered_at, last_error, locked_until, next_attempt_at, published_at)',
       'USAGE SCHEMA analytics',
       'USAGE SCHEMA booking',
+      'USAGE SCHEMA content',
       'USAGE SCHEMA core',
       'USAGE SCHEMA growth',
     ]);
@@ -708,6 +718,11 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, 10, 1, 0, 0, 'system', 'seed')`,
           [tenant.tenantId, itemId],
         );
+        await client.query(
+          `INSERT INTO content.item_embeddings (tenant_id, brand_id, item_id, source_sha256, status, failure_reason)
+           VALUES ($1, $2, $3, repeat('a', 64), 'failed', 'embedding_failed: CONFIG_INVALID')`,
+          [tenant.tenantId, brandId, itemId],
+        );
         const topicId = uuidV7Generator.next();
         const questionId = uuidV7Generator.next();
         const gapDocumentId = uuidV7Generator.next();
@@ -818,6 +833,7 @@ describe('behavioural guarantees', () => {
     'brand_brain.documents',
     'brand_brain.profile_extractions',
     'brand_brain.profiles',
+    'content.item_embeddings',
     'content.item_metrics',
     'content.item_reviews',
     'content.items',
@@ -999,6 +1015,8 @@ describe('behavioural guarantees', () => {
     // Content is archived, never deleted (migration 0022).
     ['DELETE FROM content.items'],
     ['DELETE FROM content.item_metrics'],
+    // Vectors are replaced in place and go with their item (migration 0027).
+    ['DELETE FROM content.item_embeddings'],
     // Topics are dismissed and drafts discarded, never deleted; questions wait for the paused
     // PDPA retention work (migration 0023). Citations are added or removed, never changed.
     ['DELETE FROM feedback.questions'],
