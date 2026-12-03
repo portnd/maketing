@@ -583,7 +583,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
     - Console แท็บ "กลุ่มลูกค้า"
     - MCP 9 เครื่องมือ (ไม่มีเครื่องมือยืนยัน persona) และ prompt `research_audiences`
     - เพิ่มแนวทาง persona ใน `content_creator`, `content_plan_week`, `write_post`
-  - ยังไม่ทำ (ส่วนอื่นของ Web 0): `web.launch_projects` + ด่าน `research_approved`/`personas_confirmed`, keyword universe, ตาราง gap คู่แข่ง, content opportunity, GEO baseline, collector Keyword Planner/YouTube/PageSpeed และ eval `launch_research`
+  - ส่วนที่เหลือของ Web 0 สร้างแล้ว 2026-12-03 (ADR 0044) ดูข้อ 8.15.10
 
 ### 8.6 Local Search Engine (SEO / GEO)
 - **เป้าหมาย:** ให้ลูกค้าค้นเจอทั้งบน Google Maps, Google Search และในคำตอบของ AI
@@ -943,13 +943,36 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 | Sprint | งาน | Exit criteria |
 |---|---|---|
-| **Web 0 · Research foundation** | ADR 0035 + แก้ ADR 0033; module `insight` + migration + isolation suite; `launch_projects` + state machine + gate (ใช้ approvals เดิม); collector Keyword Planner (ถ้ามี token), YouTube, PageSpeed/CrUX; API + MCP สำหรับขั้น 0–1; prompt `launch_intake`, `research_market_and_audience`; Console หน้า Launch Project + Research Dossier; eval `launch_research`; data catalog | Research Dossier ของลูกค้า #1 ผ่านด่านคุณภาพอัตโนมัติ และผ่าน `research_approved` + `personas_confirmed` |
+| **Web 0 · Research foundation** (สร้างแล้ว 2026-12-03: ADR 0035 + ADR 0044, migration 0028–0031; รอ merge และการวิจัยจริงของลูกค้า #1) | ADR 0035 + แก้ ADR 0033; module `insight` + migration + isolation suite; `launch_projects` + state machine + gate (ใช้ approvals เดิม); collector Keyword Planner (ถ้ามี token), YouTube, PageSpeed/CrUX; API + MCP สำหรับขั้น 0–1; prompt `launch_intake`, `research_market_and_audience`; Console หน้า Launch Project + Research Dossier; eval `launch_research`; data catalog | Research Dossier ของลูกค้า #1 ผ่านด่านคุณภาพอัตโนมัติ และผ่าน `research_approved` + `personas_confirmed` |
 | **Web 1 · Strategy + site-kit + design** | Site Strategy (schema, prompt, ตรวจอัตโนมัติ, Console sitemap/page brief); site-kit v1 (ข้อ 8.14); design directions + renderer + ตรวจอัตโนมัติ + หน้าเปรียบเทียบ; eval `site_strategy` | strategy ผ่าน `strategy_approved` และลูกค้าเลือกดีไซน์ในระบบ |
 | **Web 2 · Content + workspace + staging** | `write_site_content` + ตรวจข้อเท็จจริงกับ Brand Brain; provision workspace + repo; schema `web` คอนเทนต์ + Content Delivery API; managed hosting + Cloudflare; staging; หน้ากฎหมายจาก template ทนาย; eval `site_content` | staging มีครบทุกหน้า ผ่าน `content_approved` |
 | **Web 3 · QA + launch** | Launch Readiness Report อัตโนมัติ; redirect/migration; monitoring + alert; runbook launch/rollback; go/no-go flow; แผนประกาศเปิดตัวผ่าน Content/Media + approval | เว็บลูกค้า #1 ขึ้น production, Readiness ผ่าน 100%, rollback ทดสอบจริงแล้ว |
 | **Web 4 · Hypercare + adapters + loop** | รายงาน hypercare/30/60/90 วัน; refresh วิจัยรายเดือน; Experiment จากสมมติฐาน; adapter `client_static` / `client_git` / `client_cms` + contract test | hypercare ปิด, รายงาน 30 วันเทียบ baseline ส่งถึงลูกค้า, adapter ผ่าน contract test ครบ |
 
-- **ความคืบหน้า Web 0 (2026-12-03):** ADR 0035 เขียนและแก้ ADR 0033 แล้ว รวมถึง module `insight` (หลักฐาน, ข้อค้นพบ, persona และด่านยืนยัน `insight.persona`), isolation suite, API + MCP + Console แท็บ "กลุ่มลูกค้า" และ data catalog ดูข้อ 8.5.3 ส่วนที่เหลือคือ `launch_projects` + state machine + ด่าน `research_approved`/`personas_confirmed`, collector, prompt `launch_intake`/`research_market_and_audience`, หน้า Research Dossier และ eval `launch_research`
+- **ความคืบหน้า Web 0 (2026-12-03, สร้างครบตามแถว Web 0 แล้ว รอ merge):** ส่วนแรกคือ ADR 0035 + module `insight` (ข้อ 8.5.3) ส่วนที่สองตาม ADR 0044:
+  - **module `web` + schema `web` (migration 0031, FORCE RLS, ไม่มี DELETE):** `launch_projects` หนึ่งโครงการต่อแบรนด์, ประวัติการเปลี่ยนขั้น, brief หลายเวอร์ชัน, keyword universe, คู่แข่ง + gap, content opportunity, GEO, การวัดความเร็วเว็บ และ dossier ที่ส่งอนุมัติ
+  - **state machine:** `intake` → `research` → `research_approved` → `personas_confirmed` → `strategy` (ขั้นหลังจากนั้นประกาศไว้แต่ล็อกด้วย CHECK จนถึง Web 1) มี property test
+    - ด่าน `web.launch.research_approved` (สิทธิ์ `web.launch.manage`) ส่งได้เมื่อ dossier ผ่านทุกข้อ เก็บ dossier ที่ส่งพร้อม SHA-256 และหยุดรับข้อมูลวิจัยระหว่างรอ
+    - ด่าน `web.launch.personas_confirmed` (สิทธิ์ `web.launch.approve_client`) ต้องมี persona ที่ยืนยันแล้วและไม่เก่าครบทุกกลุ่มใน brief ตรวจทั้งตอนส่งและตอนตัดสิน
+    - ย้อนขั้นได้พร้อมเหตุผลจากรายการที่กำหนด และ audit ทุกครั้ง
+  - **Intake (D14):** เป้าหมาย 1–3 ข้อ, กลุ่ม B2C/B2B พร้อม conversion หลัก, เว็บเดิม, ข้อจำกัด และ baseline 28/90 วันจาก analytics (sessions, key events, อัตรา, คลิก/impression/CTR, คำค้นใน 10 อันดับแรก, ลีด Meta)
+  - **Keyword universe:** intent 5 แบบ + cluster + แหล่ง (`search_console` ตรวจว่ามีในข้อมูลจริง, `chat_recorded` ต้องอ้างหลักฐาน, Keyword Planner ผ่าน collector เท่านั้น) ปริมาณค้นหาเก็บเป็นช่วงพร้อมแหล่ง และอันดับปัจจุบันจาก Search Console
+  - **คู่แข่งและ gap:** หัวข้อจากหน้าของคู่แข่งเอง (ตรวจโดเมน) อ้างหลักฐาน และตาราง gap ที่คำนวณเทียบอันดับของแบรนด์
+  - **Content opportunity:** คะแนน = demand × gap × intent fit × persona fit (ตัวละ 0–3 คำนวณจากข้อมูล) หัวข้อที่เป็นภาวะสุขภาพหรือต้องใช้คำกล่าวอ้างต้องห้ามไปอยู่ในรายการห้ามใช้พร้อมมุมทดแทน และส่งเป็นไอเดียเข้า Content Engine ได้ครั้งเดียว
+  - **GEO baseline:** ชุดคำถาม + คำตอบที่ chat บันทึกต่อ assistant ต่อวัน (ไม่มีการถาม AI อัตโนมัติ) สรุป share of voice เก็บเป็น baseline และเทียบที่ 30/90 วัน
+  - **ความเร็วเว็บ:** worker เรียก PageSpeed Insights (และ CrUX เมื่อมีคีย์) บน Temporal นอก transaction พร้อม backoff
+    - `GOOGLE_API_KEY` เป็นค่าตั้งเลือกได้ผ่าน `models.env` ถ้าไม่มีจะเรียก PageSpeed แบบไม่ใช้คีย์และข้าม CrUX API
+    - คีย์ส่งใน header ไม่อยู่ใน URL หรือ log
+    - สละ baseline ได้พร้อมเหตุผล
+  - **Collector:** YouTube และ Keyword Planner มี port + adapter ที่ปฏิเสธเสมอจนกว่าจะได้คีย์/token
+  - **Research Dossier:** ตรวจอัตโนมัติ 12 ข้อ แต่ละข้อมีผ่าน/ไม่ผ่านและเหตุผล
+  - **API + Console + MCP:**
+    - API 25 route และสิทธิ์ใหม่ 3 สิทธิ์
+    - Console แท็บ "เปิดตัวเว็บ" + หน้า dossier ที่พิมพ์ได้ + export CSV/Markdown
+    - MCP 14 เครื่องมือ (ไม่มีเครื่องมืออนุมัติด่าน) + prompt `launch_intake` และ `research_market_and_audience`
+  - **Eval `launch_research`:** 44 เคสพร้อมตัวตรวจแบบ deterministic ที่รันในเทสต์ปกติ ส่วนการรันกับโมเดลจริงทำเองผ่าน `llm-evals.yml`
+  - **ยังรอ:** token Keyword Planner ระดับ Basic (C5), คีย์ YouTube (C12), ตรวจ quota ของ PSI และ Web 1 (strategy + ปลดล็อกขั้นถัดไป)
+  - Exit criteria ของ Web 0 (dossier ของลูกค้า #1 ผ่านด่าน) ต้องใช้ข้อมูลวิจัยจริงของลูกค้า #1 ซึ่งทำใน chat หลัง merge
 - **Definition of Done ของทุก sprint:** ตาม ENGINEERING_STANDARDS ข้อ 10 (เทสต์ในการเปลี่ยนแปลงเดียวกัน, `pnpm verify` ผ่าน, isolation + authorization suite ผ่าน, Semgrep 0, อัปเดต OpenAPI, data catalog และข้อ 17+ ของแผนนี้พร้อมผลจริง)
 - **ก่อนเริ่ม Web 0 Founder ต้องตัดสิน/จัดหา:** D9, D13, D14 และ C12–C14 (ข้อ 5); D15–D16 ตัดสินได้ระหว่าง Web 0–2
 
@@ -1265,6 +1288,11 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-03** — v1.37 Web 0 ส่วนที่เหลือ: launch project, งานวิจัย และ Research Dossier (ข้อ 8.15.10, ADR 0044; แก้ ADR 0035):
+  - `modules/web` + schema `web` (migration 0031): state machine ของการเปิดตัวเว็บพร้อม property test, ด่าน `research_approved`/`personas_confirmed` ผ่าน approvals, brief ตาม D14 + baseline 28/90 วัน
+  - keyword universe, ตาราง gap คู่แข่ง, content opportunity ที่จัดอันดับด้วยสูตรที่เขียนไว้, GEO baseline, การวัด PageSpeed/CrUX บน Temporal (คีย์เลือกได้ ไม่อยู่ใน URL) และ collector YouTube/Keyword Planner แบบปฏิเสธเสมอ
+  - Research Dossier + ตรวจอัตโนมัติ 12 ข้อ; analytics เพิ่ม store อันดับคำค้น; insight เพิ่ม `evidenceSummary`/`knownEvidence`
+  - สิทธิ์ `web.launch.read`/`manage`/`approve_client`; API 25 route; Console แท็บ "เปิดตัวเว็บ" + dossier พิมพ์ได้ + export; MCP 14 เครื่องมือ + 2 prompt; eval `launch_research` 44 เคส
 - **2026-12-03** — v1.36 วิจัยกลุ่มลูกค้าและ persona (ข้อ 8.5.3, ส่วนแรกของ Web 0, ADR 0035; แก้ ADR 0033):
   - ADR 0035: ผลตรวจทุกแหล่ง TO VERIFY ในตารางข้อ 8.15.4 จากเอกสารทางการ (รายการที่ยังตรวจไม่ได้ระบุไว้ตรง ๆ), โมเดลหลักฐาน → ข้อค้นพบ → persona, วงจร persona และด่านคนยืนยัน, ตัวกันภาวะสุขภาพและข้อจำกัด
   - `modules/insight` + schema `insight` (migration 0028) และ `content.items.persona_id` (FK `NOT VALID` แล้ว validate ใน 0030, index แบบ concurrently ใน 0029); isolation suite ครอบคลุม schema ใหม่และสิทธิ์ 2 คอลัมน์ของ scheduler

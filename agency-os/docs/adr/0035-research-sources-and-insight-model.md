@@ -11,6 +11,11 @@
   this ADR), [0037](0037-content-engine.md), [0040](0040-growth-content-loop.md),
   [0041](0041-learning-content-creator.md).
 
+> **Amended by [ADR 0044](0044-web-launch-projects-and-research-foundation.md) (2026-12-03).** The
+> launch research artefacts (keyword universe, competitor gaps, content opportunities, GEO and
+> performance baselines) live in schema `web` with the launch project, citing this module's
+> evidence and personas; §6's "added to schema `insight`" no longer applies.
+
 ## Context
 
 ADR 0033 (Web Engine) and ACTION_PLAN §8.15.9 require this ADR before any Web 0 code. It must
