@@ -44,6 +44,15 @@ describe('dossier Markdown', () => {
     expect(text).not.toContain('<img');
   });
 
+  it('escapes backslashes so an escaped pipe in the input cannot split a cell', () => {
+    const base = dossier();
+    const text = dossierMarkdown({
+      ...base,
+      keywords: [{ ...base.keywords[0], query: 'a\\|b c\\d' } as (typeof base.keywords)[number]],
+    });
+    expect(text).toContain('| a\\\\\\|b c\\\\d |');
+  });
+
   it('writes a dossier without a brief or a run', () => {
     const base = dossier({ passed: true, brief: null });
     expect(dossierMarkdown(base)).toContain('ยังไม่มีโจทย์');

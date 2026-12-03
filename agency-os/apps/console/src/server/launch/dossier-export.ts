@@ -16,14 +16,23 @@ import {
  * CSV cells get the formula-injection guard of `csvDocument`.
  */
 
-/** What each character that could break a Markdown table cell or start HTML becomes. */
-const MARKDOWN_ESCAPES: Readonly<Record<string, string>> = { '|': '\\|', '<': '&lt;', '>': '&gt;' };
+/**
+ * What each character that could break a Markdown table cell or start HTML becomes. The
+ * backslash is escaped too, or a `\|` in the input would turn into an escaped backslash followed
+ * by a bare pipe that splits the cell.
+ */
+const MARKDOWN_ESCAPES: Readonly<Record<string, string>> = {
+  '\\': '\\\\',
+  '|': '\\|',
+  '<': '&lt;',
+  '>': '&gt;',
+};
 
 /** One line of text, safe in a Markdown table cell or list item. */
 function md(value: string): string {
   return value
     .replaceAll(/\s+/g, ' ')
-    .replaceAll(/[|<>]/g, (char) => MARKDOWN_ESCAPES[char] ?? char)
+    .replaceAll(/[\\|<>]/g, (char) => MARKDOWN_ESCAPES[char] ?? char)
     .trim();
 }
 
