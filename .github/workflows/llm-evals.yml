@@ -20,6 +20,7 @@ on:
           - brand
           - profile
           - analyst
+          - launch
 
 permissions:
   contents: read
@@ -56,7 +57,7 @@ jobs:
           node-version-file: agency-os/.nvmrc
       - run: corepack enable pnpm
       - run: pnpm install --frozen-lockfile
-      # Approximate cost per run: brand USD 0.75, profile USD 1.70, analyst USD 0.40.
+      # Approximate cost per run: brand USD 0.75, profile USD 1.70, analyst USD 0.40, launch USD 1.20.
       - name: Golden evals — claims checker and answer agent (≥ 50 cases each)
         if: env.SUITES == 'all' || env.SUITES == 'brand'
         env:
@@ -76,3 +77,9 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           EVAL_MAX_USD: '2'
         run: pnpm --filter @agency-os/analytics eval
+      - name: Golden eval — launch research (44 cases, D13 rules, ADR 0044)
+        if: env.SUITES == 'all' || env.SUITES == 'launch'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_MAX_USD: '2'
+        run: pnpm --filter @agency-os/web eval
