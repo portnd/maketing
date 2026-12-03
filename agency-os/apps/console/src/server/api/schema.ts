@@ -6814,6 +6814,126 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/examples': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * The brand's winning examples for a brief (read only)
+     * @description The 20 published items closest in topic (Voyage embeddings), re-ranked by score = 0.5·similarity + 0.4·ln(1+d)/ln(1+dMax) + 0.1·fit, where d is attributed leads × 0.5^(age / half-life) and fit the share of the given format, channel, audience and goal matched. Items on a fatigued hook type, format or topic, or on a faded trend, are left out unless includeComebacks is true (then flagged comeback). Below 10 items with attributed results the status is not_enough_data and the ranking is by topic only; without an embedding key it is embeddings_not_configured (200, no examples). POST only because the brief is a body: nothing is written. The topic must hold no personal data.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            audience?: 'b2c' | 'b2b';
+            /** @enum {string} */
+            channel?:
+              | 'instagram'
+              | 'facebook'
+              | 'tiktok'
+              | 'linkedin'
+              | 'google_business'
+              | 'website'
+              | 'line';
+            /** @enum {string} */
+            format?:
+              | 'carousel'
+              | 'reel_script'
+              | 'caption'
+              | 'story'
+              | 'blog_post'
+              | 'linkedin_post'
+              | 'gbp_post';
+            /** @enum {string} */
+            goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+            includeComebacks?: boolean;
+            limit?: number;
+            topic: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              examples: {
+                audience: string;
+                bodyExcerpt: string;
+                bodyTruncated: boolean;
+                channel: string;
+                comeback: boolean;
+                decayedLeads: number;
+                fadedTrends: {
+                  /** Format: uuid */
+                  signalId: string;
+                  topic: string;
+                }[];
+                fatigued: {
+                  dimension: string;
+                  value: string;
+                }[];
+                format: string;
+                goal?: string;
+                hook?: string;
+                hookType?: string;
+                /** Format: uuid */
+                itemId: string;
+                leads: number;
+                /** Format: date */
+                publishedOn: string;
+                score: number;
+                sessions: number;
+                similarity: number;
+                title: string;
+              }[];
+              /** Format: date-time */
+              generatedAt: string;
+              halfLifeWeeks: number;
+              includeComebacks: boolean;
+              note: string;
+              /** @enum {string} */
+              rankedBy: 'similarity_and_leads' | 'similarity';
+              sample: {
+                attributedItems: number;
+                candidates: number;
+                embeddedItems: number;
+                excludedAsStale: number;
+                minAttributedItems: number;
+                publishedItems: number;
+              };
+              /** @enum {string} */
+              status: 'ok' | 'not_enough_data' | 'embeddings_not_configured';
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons': {
     parameters: {
       query?: never;
@@ -7518,6 +7638,122 @@ export type paths = {
         };
       };
     };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/recommendations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * What to test next: hook types and formats for the next slots (a suggestion)
+     * @description Discounted Thompson sampling: per arm a Beta(1 + Σw·won, 1 + Σw·lost) posterior on "brought a lead", w = 0.5^(age / half-life), counting items once 7 days old (or with a lead). At least 20% of slots (rounded up) explore arms with under 3 effective trials; fatigued arms are not suggested. Draws are seeded per brand and week, so the suggestion is stable all week. Below 10 trials the status is not_enough_data. The plan stays the chat’s and the approval a person’s.
+     */
+    get: {
+      parameters: {
+        query?: {
+          channel?:
+            | 'instagram'
+            | 'facebook'
+            | 'tiktok'
+            | 'linkedin'
+            | 'google_business'
+            | 'website'
+            | 'line';
+          slots?: number;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              channel?: string;
+              families: {
+                format: {
+                  arms: {
+                    alpha: number;
+                    beta: number;
+                    effectiveTrials: number;
+                    fatigued: boolean;
+                    items: number;
+                    leadItems: number;
+                    lowData: boolean;
+                    posteriorMean: number;
+                    probabilityBest: number;
+                    value: string;
+                  }[];
+                  effectiveTrials: number;
+                  trials: number;
+                };
+                hookType: {
+                  arms: {
+                    alpha: number;
+                    beta: number;
+                    effectiveTrials: number;
+                    fatigued: boolean;
+                    items: number;
+                    leadItems: number;
+                    lowData: boolean;
+                    posteriorMean: number;
+                    probabilityBest: number;
+                    value: string;
+                  }[];
+                  effectiveTrials: number;
+                  trials: number;
+                };
+              };
+              /** Format: date-time */
+              generatedAt: string;
+              halfLifeWeeks: number;
+              note: string;
+              rule: {
+                explorationShare: number;
+                lowDataTrials: number;
+                maturityDays: number;
+                minTrials: number;
+              };
+              slots: {
+                format: {
+                  /** @enum {string} */
+                  mode: 'exploit' | 'explore';
+                  value: string;
+                };
+                hookType: {
+                  /** @enum {string} */
+                  mode: 'exploit' | 'explore';
+                  value: string;
+                };
+                slot: number;
+              }[];
+              /** @enum {string} */
+              status: 'ok' | 'not_enough_data';
+              trials: number;
+              /** Format: date */
+              week: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;

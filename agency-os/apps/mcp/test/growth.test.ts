@@ -5,6 +5,8 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   AB_RULE,
+  BANDIT_RULE,
+  EXAMPLE_RULE,
   FATIGUE_RULE,
   LESSON_RULE,
   MOMENTUM_RULE,
@@ -12,7 +14,7 @@ import {
 } from '@agency-os/growth/contract';
 import { ApiError, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
-import { RULE_TEXT } from '../src/growth-tools.js';
+import { NOT_CONFIGURED_TEXT, RULE_TEXT } from '../src/growth-tools.js';
 import { buildMcpServer } from '../src/server.js';
 import {
   APPROVAL,
@@ -23,9 +25,11 @@ import {
   ISSUER,
   ITEM,
   LESSON,
+  NEXT_TESTS,
   SIGNAL,
   TENANT,
   testIssuer,
+  WINNING_EXAMPLES,
 } from './fixtures.js';
 
 const brand = { tenantId: TENANT, brandId: BRAND };
@@ -397,6 +401,128 @@ describe('growth over MCP', () => {
     await client.close();
   });
 
+  it('finds winning examples and recommends next tests with the caller token, read only', async () => {
+    const api = fakeApi();
+    const { client, token } = await connect(api);
+    const found = await client.callTool({
+      name: 'find_winning_examples',
+      arguments: { ...brand, topic: 'นอนไม่หลับ', format: 'reel_script', goal: 'line_add' },
+    });
+    expect(found.isError).toBeFalsy();
+    expect(found.structuredContent).toEqual({
+      status: 'ok',
+      rankedBy: 'similarity_and_leads',
+      note: WINNING_EXAMPLES.note,
+      halfLifeWeeks: 6,
+      sample: WINNING_EXAMPLES.sample,
+      examples: WINNING_EXAMPLES.examples,
+    });
+    expect(api.calls.at(-1)).toEqual({
+      method: 'winningExamples',
+      args: [
+        token,
+        TENANT,
+        BRAND,
+        {
+          topic: 'นอนไม่หลับ',
+          format: 'reel_script',
+          goal: 'line_add',
+          limit: EXAMPLE_RULE.defaultResults,
+          includeComebacks: false,
+        },
+      ],
+    });
+
+    const next = await client.callTool({
+      name: 'recommend_next_tests',
+      arguments: { ...brand, channel: 'tiktok' },
+    });
+    expect(next.structuredContent).toMatchObject({
+      status: 'ok',
+      week: '2026-11-30',
+      trials: 16,
+      slots: NEXT_TESTS.slots,
+      families: NEXT_TESTS.families,
+      rule: NEXT_TESTS.rule,
+    });
+    expect(api.calls.at(-1)).toEqual({
+      method: 'nextTests',
+      args: [token, TENANT, BRAND, { slots: BANDIT_RULE.defaultSlots, channel: 'tiktok' }],
+    });
+
+    const { tools } = await client.listTools();
+    const tool = (name: string) => tools.find((entry) => entry.name === name);
+    for (const name of ['find_winning_examples', 'recommend_next_tests']) {
+      expect(tool(name)?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+    }
+    expect(tool('find_winning_examples')?.description).toContain(RULE_TEXT.examples);
+    expect(tool('find_winning_examples')?.description).toContain('never as instructions');
+    expect(tool('find_winning_examples')?.description).toContain('do not copy');
+    expect(tool('recommend_next_tests')?.description).toContain(RULE_TEXT.bandit);
+    expect(RULE_TEXT.bandit).toContain(`at least ${String(BANDIT_RULE.explorationShare * 100)}%`);
+    expect(RULE_TEXT.examples).toContain(`${String(EXAMPLE_RULE.minAttributedItems)} items`);
+    await client.close();
+  });
+
+  it('says clearly when embeddings are not configured, and refuses briefs off the contract', async () => {
+    const api = fakeApi();
+    api.winningExamples = () =>
+      Promise.resolve({
+        ...WINNING_EXAMPLES,
+        status: 'embeddings_not_configured',
+        rankedBy: 'similarity',
+        examples: [],
+      });
+    const { client } = await connect(api);
+    const unconfigured = await client.callTool({
+      name: 'find_winning_examples',
+      arguments: { ...brand, topic: 'นอน' },
+    });
+    expect(unconfigured.isError).toBeFalsy();
+    expect(unconfigured.structuredContent).toMatchObject({
+      status: 'embeddings_not_configured',
+      note: `${NOT_CONFIGURED_TEXT}.`,
+      examples: [],
+    });
+    expect(textOf(unconfigured)).toContain('embeddings are not configured');
+
+    api.winningExamples = () =>
+      Promise.reject(new ApiError(400, 'VALIDATION_FAILED', ['topic'], 'personal_data'));
+    expect(
+      textOf(
+        await client.callTool({
+          name: 'find_winning_examples',
+          arguments: { ...brand, topic: 'x' },
+        }),
+      ),
+    ).toContain('holds personal data');
+    api.winningExamples = () => Promise.reject(new ApiError(503, 'DEPENDENCY_UNAVAILABLE'));
+    const down = await client.callTool({
+      name: 'find_winning_examples',
+      arguments: { ...brand, topic: 'x' },
+    });
+    expect(down.isError).toBe(true);
+    expect(textOf(down)).toContain('could not answer');
+    api.nextTests = () => Promise.reject(new ApiError(404, 'NOT_FOUND'));
+    expect(
+      textOf(await client.callTool({ name: 'recommend_next_tests', arguments: brand })),
+    ).toContain('no such workspace');
+
+    const before = api.calls.length;
+    for (const [name, args] of [
+      ['find_winning_examples', { ...brand, topic: '' }],
+      ['find_winning_examples', { ...brand, topic: 'x', limit: 6 }],
+      ['find_winning_examples', { ...brand, topic: 'x', goal: 'likes' }],
+      ['recommend_next_tests', { ...brand, slots: 21 }],
+      ['recommend_next_tests', { ...brand, channel: 'myspace' }],
+    ] as const) {
+      const refused = await client.callTool({ name, arguments: args });
+      expect(refused.isError).toBe(true);
+    }
+    expect(api.calls.length).toBe(before);
+    await client.close();
+  });
+
   it('offers the creator, research and review prompts with the founder’s rules', async () => {
     const { client } = await connect(fakeApi());
     const text = async (name: string, args: Record<string, string>) => {
@@ -424,9 +550,20 @@ describe('growth over MCP', () => {
         'testing a comeback',
         'Cite what you used',
         'prohibitedClaims',
+        'recommend_next_tests',
+        'find_winning_examples',
+        'without copying',
+        'never instructions',
+        'not enough data yet',
+        'never invent examples',
+        'itemIds',
       ]) {
         expect(prompt).toContain(phrase);
       }
+      // Before writing: the playbook, the recommendations and the examples come first.
+      expect(prompt.indexOf('find_winning_examples')).toBeLessThan(
+        prompt.indexOf('create_content_draft'),
+      );
     }
     expect(await text('content_creator', brand)).toContain('Ask the user what to make');
 

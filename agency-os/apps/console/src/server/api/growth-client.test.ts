@@ -86,6 +86,13 @@ describe('growth client', () => {
       `PUT ${G}/settings`,
       { halfLifeWeeks: 4 },
     ],
+    ['recommendations', (api) => api.recommendations(T, B), `GET ${G}/recommendations`, undefined],
+    [
+      'findExamples',
+      (api) => api.findExamples(T, B, { topic: 'นอนไม่หลับ', goal: 'line_add' }),
+      `POST ${G}/examples`,
+      { topic: 'นอนไม่หลับ', goal: 'line_add' },
+    ],
   ])('%s calls its route', async (_name, call, expected, body) => {
     const { api, calls } = fakeApi(() => Response.json({ id: X }));
     expect(await call(api)).toEqual({ id: X });

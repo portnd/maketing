@@ -35,6 +35,7 @@ import { createBrandBrainActivities } from '../src/activities/brand-brain-activi
 import {
   approvalGateWorkflowId,
   brandDocumentEmbeddingWorkflowId,
+  contentItemEmbeddingWorkflowId,
   brandProfileExtractionWorkflowId,
   createTemporalEventPublisher,
 } from '../src/publishing/temporal-publisher.js';
@@ -335,6 +336,8 @@ describe('createTemporalEventPublisher', () => {
     worker = await startWorker(taskQueue, {
       ...fakeActivities().activities,
       ...fakeBrandActivities([]).activities,
+      embedContentItem: () => Promise.resolve('embedded'),
+      failContentItemEmbedding: () => Promise.resolve('failed'),
     });
   });
 
@@ -410,6 +413,16 @@ describe('createTemporalEventPublisher', () => {
     expect(description.workflowId).toBe(`brand-document-embedding-${documentId}`);
   });
 
+  it('starts one embedding per published content item, even when the event is delivered twice', async () => {
+    const itemId = randomUUID();
+    const published = event('content.published', { itemId, brandId: randomUUID() });
+    await publisher().publish(published);
+    await publisher().publish(published);
+    const handle = client.workflow.getHandle(contentItemEmbeddingWorkflowId(itemId));
+    expect((await handle.describe()).type).toBe('contentItemEmbedding');
+    expect(await handle.result()).toBe('embedded');
+  });
+
   it('starts one extraction per request, even when the event is delivered twice', async () => {
     const extractionId = randomUUID();
     const requested = event('brand_profile.extraction_requested', {
@@ -435,6 +448,7 @@ describe('createTemporalEventPublisher', () => {
     ['approval.requested', { approvalId: 'not-a-uuid', expiresAt: null }],
     ['approval.decided', { approvalId: randomUUID(), decision: 'maybe', decidedBy: randomUUID() }],
     ['brand_document.added', { documentId: 'not-a-uuid', brandId: randomUUID() }],
+    ['content.published', { itemId: 'not-a-uuid', brandId: randomUUID() }],
     ['brand_profile.extraction_requested', { extractionId: 'not-a-uuid', brandId: randomUUID() }],
   ])(
     'rejects a malformed %s payload so the relay retries and dead-letters it',

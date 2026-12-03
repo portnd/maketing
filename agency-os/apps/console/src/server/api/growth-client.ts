@@ -35,6 +35,12 @@ export type Lesson = Json<`${typeof G}/lessons`, 'get', 200>['items'][number];
 export type LessonStatus = Lesson['status'];
 export type GrowthSettings = Json<`${typeof G}/settings`, 'get', 200>;
 export type GrowthSettingsInput = Body<`${typeof G}/settings`, 'put'>;
+export type NextTests = Json<`${typeof G}/recommendations`, 'get', 200>;
+export type BanditArm = NextTests['families']['format']['arms'][number];
+export type NextTestSlot = NextTests['slots'][number];
+export type ExampleBrief = Body<`${typeof G}/examples`, 'post'>;
+export type WinningExamples = Json<`${typeof G}/examples`, 'post', 200>;
+export type WinningExample = WinningExamples['examples'][number];
 
 /** Lists show the first page only; the API caps a page at 200 items. */
 const PAGE_SIZE = 200;
@@ -84,6 +90,14 @@ export interface GrowthClient {
     brandId: string,
     settings: GrowthSettingsInput,
   ) => Promise<GrowthSettings>;
+  /** This week's suggestion of hook types and formats to use or test (ADR 0043). */
+  readonly recommendations: (tenantId: string, brandId: string) => Promise<NextTests>;
+  /** The brand's winning examples for a brief (a read, sent as POST for the body). */
+  readonly findExamples: (
+    tenantId: string,
+    brandId: string,
+    brief: ExampleBrief,
+  ) => Promise<WinningExamples>;
 }
 
 /** Plain functions over the typed client: safe to pass around unbound. */
@@ -146,6 +160,18 @@ export function createGrowthClient(client: Client<paths>): GrowthClient {
     async saveSettings(tenantId, brandId, settings) {
       return unwrap(
         await client.PUT(`${G}/settings`, { params: brand(tenantId, brandId), body: settings }),
+      );
+    },
+    async recommendations(tenantId, brandId) {
+      return unwrap(
+        await client.GET(`${G}/recommendations`, {
+          params: { ...brand(tenantId, brandId), query: {} },
+        }),
+      );
+    },
+    async findExamples(tenantId, brandId, brief) {
+      return unwrap(
+        await client.POST(`${G}/examples`, { params: brand(tenantId, brandId), body: brief }),
       );
     },
   };

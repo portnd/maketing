@@ -27,6 +27,7 @@
     "test:mutation": "stryker run"
   },
   "dependencies": {
+    "@agency-os/agent-runtime": "workspace:*",
     "@agency-os/approvals": "workspace:*",
     "@agency-os/audit": "workspace:*",
     "@agency-os/db": "workspace:*",
@@ -37,6 +38,7 @@
   "devDependencies": {
     "@agency-os/testing": "workspace:*",
     "@types/pg": "8.23.1",
+    "fast-check": "4.11.0",
     "pg": "8.23.1",
     "testcontainers": "12.2.2"
   }

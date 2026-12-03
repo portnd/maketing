@@ -8,6 +8,23 @@ export {
   type ContentServiceDependencies,
   type ItemPage,
 } from './application/content-service.js';
+export {
+  createItemEmbeddingService,
+  ITEM_EMBED_PURPOSE,
+  MAX_PENDING_BATCH,
+  STOP_CODES,
+  type EmbedOutcome,
+  type FailOutcome,
+  type ItemEmbeddingDependencies,
+  type ItemEmbeddingRef,
+  type ItemEmbeddingService,
+  type PendingOutcome,
+} from './application/item-embeddings.js';
+export {
+  EXAMPLE_EXCERPT_CHARS,
+  MAX_EMBED_SOURCE_CHARS,
+  embeddingSource,
+} from './domain/embedding-source.js';
 export type {
   BrandRef,
   BrandSource,
@@ -17,6 +34,9 @@ export type {
   ContentScope,
   ContentTransaction,
   ContentUnitOfWork,
+  EmbeddingSourceRow,
+  ItemEmbeddingState,
+  ItemEmbeddingStore,
   ItemListQuery,
   ItemRef,
   MetricsStore,
@@ -27,6 +47,7 @@ export type {
   ReviewRound,
   ReviewRoundFacts,
   ReviewRoundStore,
+  SimilarItem,
   TrendSignalCheck,
 } from './application/ports.js';
 export {
@@ -100,3 +121,4 @@ export {
 } from './domain/metrics.js';
 export { createKyselyContentUnitOfWork } from './infrastructure/kysely-content.js';
 export { createContentInsightsReader } from './infrastructure/kysely-content-insights.js';
+export { createPublishedTenantDirectory } from './infrastructure/kysely-item-embeddings.js';

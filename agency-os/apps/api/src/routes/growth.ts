@@ -6,7 +6,9 @@ import {
   HOOK_TYPES,
 } from '@agency-os/content/contract';
 import {
+  BANDIT_RULE,
   DEFAULT_SCORECARD_WEEKS,
+  EXAMPLE_RULE,
   IDENTITY_AREA,
   LESSON_AREAS,
   LESSON_DIRECTIONS,
@@ -233,6 +235,82 @@ const scorecardView = z.object({
   quality: z.object(quality),
 });
 
+const examplesView = z.object({
+  status: z.enum(['ok', 'not_enough_data', 'embeddings_not_configured']),
+  rankedBy: z.enum(['similarity_and_leads', 'similarity']),
+  note: z.string(),
+  generatedAt: z.iso.datetime(),
+  halfLifeWeeks: z.number().int(),
+  includeComebacks: z.boolean(),
+  sample: z.object({
+    publishedItems: z.number().int(),
+    embeddedItems: z.number().int(),
+    attributedItems: z.number().int(),
+    minAttributedItems: z.number().int(),
+    candidates: z.number().int(),
+    excludedAsStale: z.number().int(),
+  }),
+  examples: z.array(
+    z.object({
+      itemId: z.uuid(),
+      title: z.string(),
+      hook: z.string().optional(),
+      hookType: z.string().optional(),
+      format: z.string(),
+      channel: z.string(),
+      audience: z.string(),
+      goal: z.string().optional(),
+      bodyExcerpt: z.string(),
+      bodyTruncated: z.boolean(),
+      publishedOn: z.iso.date(),
+      similarity: z.number(),
+      leads: z.number().int(),
+      sessions: z.number().int(),
+      decayedLeads: z.number(),
+      score: z.number(),
+      comeback: z.boolean(),
+      fatigued: z.array(z.object({ dimension: z.string(), value: z.string() })),
+      fadedTrends: z.array(z.object({ signalId: z.uuid(), topic: z.string() })),
+    }),
+  ),
+});
+
+const armView = z.object({
+  value: z.string(),
+  items: z.number().int(),
+  leadItems: z.number().int(),
+  effectiveTrials: z.number(),
+  alpha: z.number(),
+  beta: z.number(),
+  posteriorMean: z.number(),
+  probabilityBest: z.number(),
+  lowData: z.boolean(),
+  fatigued: z.boolean(),
+});
+const slotPick = z.object({ value: z.string(), mode: z.enum(['exploit', 'explore']) });
+const familyView = z.object({
+  trials: z.number().int(),
+  effectiveTrials: z.number(),
+  arms: z.array(armView),
+});
+const recommendationsView = z.object({
+  status: z.enum(['ok', 'not_enough_data']),
+  note: z.string(),
+  generatedAt: z.iso.datetime(),
+  week: z.iso.date(),
+  halfLifeWeeks: z.number().int(),
+  channel: z.string().optional(),
+  rule: z.object({
+    explorationShare: z.number(),
+    lowDataTrials: z.number(),
+    minTrials: z.number().int(),
+    maturityDays: z.number().int(),
+  }),
+  trials: z.number().int(),
+  slots: z.array(z.object({ slot: z.number().int(), format: slotPick, hookType: slotPick })),
+  families: z.object({ format: familyView, hookType: familyView }),
+});
+
 const landingPagesView = z.object({
   default: z.string().nullable(),
   line_add: z.string().nullable(),
@@ -406,6 +484,88 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
           requireTenantScope(request.principal),
           request.params.brandId,
           request.query.weeks,
+        ),
+      ),
+  );
+
+  app.post(
+    `${base}/examples`,
+    {
+      config: { access: access.tenant('growth.read') },
+      schema: {
+        summary: "The brand's winning examples for a brief (read only)",
+        description:
+          `The ${String(EXAMPLE_RULE.candidates)} published items closest in topic (Voyage ` +
+          'embeddings), re-ranked by score = 0.5·similarity + 0.4·ln(1+d)/ln(1+dMax) + 0.1·fit, ' +
+          'where d is attributed leads × 0.5^(age / half-life) and fit the share of the given ' +
+          'format, channel, audience and goal matched. Items on a fatigued hook type, format or ' +
+          'topic, or on a faded trend, are left out unless includeComebacks is true (then ' +
+          `flagged comeback). Below ${String(EXAMPLE_RULE.minAttributedItems)} items with ` +
+          'attributed results the status is not_enough_data and the ranking is by topic only; ' +
+          'without an embedding key it is embeddings_not_configured (200, no examples). POST ' +
+          'only because the brief is a body: nothing is written. The topic must hold no ' +
+          'personal data.',
+        tags: ['growth'],
+        params: brandParams,
+        body: z.strictObject({
+          topic: z
+            .string()
+            .min(1)
+            .max(EXAMPLE_RULE.maxTopicChars * 2),
+          format: z.enum(CONTENT_FORMATS).optional(),
+          channel: z.enum(CONTENT_CHANNELS).optional(),
+          audience: z.enum(CONTENT_AUDIENCES).optional(),
+          goal: z.enum(CONTENT_GOALS).optional(),
+          limit: z.int().min(EXAMPLE_RULE.minResults).max(EXAMPLE_RULE.maxResults).optional(),
+          includeComebacks: z.boolean().optional(),
+        }),
+        response: { 200: examplesView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await growth.findWinningExamples(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.body,
+        ),
+      ),
+  );
+
+  app.get(
+    `${base}/recommendations`,
+    {
+      config: { access: access.tenant('growth.read') },
+      schema: {
+        summary: 'What to test next: hook types and formats for the next slots (a suggestion)',
+        description:
+          'Discounted Thompson sampling: per arm a Beta(1 + Σw·won, 1 + Σw·lost) posterior on ' +
+          '"brought a lead", w = 0.5^(age / half-life), counting items once 7 days old (or with a ' +
+          `lead). At least ${String(BANDIT_RULE.explorationShare * 100)}% of slots (rounded up) ` +
+          `explore arms with under ${String(BANDIT_RULE.lowDataTrials)} effective trials; fatigued ` +
+          'arms are not suggested. Draws are seeded per brand and week, so the suggestion is ' +
+          `stable all week. Below ${String(BANDIT_RULE.minTrials)} trials the status is ` +
+          'not_enough_data. The plan stays the chat’s and the approval a person’s.',
+        tags: ['growth'],
+        params: brandParams,
+        querystring: z.object({
+          slots: z.coerce
+            .number()
+            .int()
+            .min(BANDIT_RULE.minSlots)
+            .max(BANDIT_RULE.maxSlots)
+            .default(BANDIT_RULE.defaultSlots),
+          channel: z.enum(CONTENT_CHANNELS).optional(),
+        }),
+        response: { 200: recommendationsView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await growth.recommendNextTests(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          { slots: request.query.slots, channel: request.query.channel },
         ),
       ),
   );

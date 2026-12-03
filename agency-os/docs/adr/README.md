@@ -59,6 +59,7 @@ Source decisions: `ACTION_PLAN.md` §2.2 (A1–A22). Rules: `ENGINEERING_STANDAR
 | [0040](0040-growth-content-loop.md)                                              | Growth Content Loop: trend radar, tracked lead attribution and an evidence-checked playbook                                                           | Accepted                                        | 2026-12-02 |
 | [0041](0041-learning-content-creator.md)                                         | Content creator that improves from results: retrieval, bandits and a gated lead model; no fine-tuning                                                 | Accepted                                        | 2026-12-02 |
 | [0042](0042-media-engine-l1-proposals.md)                                        | Media Engine L1: guardrails, kill switch, a deterministic performance view and budget proposals a person approves and applies (no ad-platform writes) | Accepted                                        | 2026-12-03 |
+| [0043](0043-learning-level-1-retrieval-and-bandit.md)                            | Learning Level 1: winning examples by retrieval (similarity + recency-weighted leads) and a discounted Thompson bandit with 20% exploration           | Accepted                                        | 2026-12-03 |
 
 ## Open verification items (from the ADRs above)
 

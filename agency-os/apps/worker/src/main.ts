@@ -21,7 +21,13 @@ import {
   createGrowthDataStore,
   SCOPES,
 } from '@agency-os/analytics';
-import { createContentInsightsReader } from '@agency-os/content';
+import {
+  createContentInsightsReader,
+  createItemEmbeddingService,
+  createKyselyContentUnitOfWork,
+  createPublishedTenantDirectory,
+  MAX_PENDING_BATCH,
+} from '@agency-os/content';
 import {
   createBrandFacts,
   createContentFacts,
@@ -56,6 +62,7 @@ import { createAnalyticsActivities } from './activities/analytics-activities.js'
 import { createApprovalActivities } from './activities/approval-activities.js';
 import { createBookingActivities } from './activities/booking-activities.js';
 import { createBrandBrainActivities } from './activities/brand-brain-activities.js';
+import { createContentEmbeddingActivities } from './activities/content-embedding-activities.js';
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
 import { createGrowthActivities } from './activities/growth-activities.js';
 import { createReportingActivities } from './activities/reporting-activities.js';
@@ -148,20 +155,33 @@ const approvals = createApprovalsService({
 });
 
 if (config.VOYAGE_API_KEY === undefined) {
-  logger.warn('VOYAGE_API_KEY is not set: Brand Brain documents will fail to embed');
+  logger.warn(
+    'VOYAGE_API_KEY is not set: Brand Brain documents and content items will fail to embed',
+  );
 }
+// One embedder for Brand Brain documents and content items: budget-checked, costs to the ledger.
+const embedder = createEmbedder({
+  gateway:
+    config.VOYAGE_API_KEY === undefined
+      ? createUnconfiguredEmbeddingGateway()
+      : createVoyageGateway({ apiKey: config.VOYAGE_API_KEY.reveal() }),
+  spend: createLedgerSpendGuard(db, uuidV7Generator, systemClock),
+  clock: systemClock,
+  ids: uuidV7Generator,
+});
 const brandBrain = createBrandBrainService({
   uow: createKyselyBrandBrainUnitOfWork(db, uuidV7Generator),
-  embedder: createEmbedder({
-    gateway:
-      config.VOYAGE_API_KEY === undefined
-        ? createUnconfiguredEmbeddingGateway()
-        : createVoyageGateway({ apiKey: config.VOYAGE_API_KEY.reveal() }),
-    spend: createLedgerSpendGuard(db, uuidV7Generator, systemClock),
-    clock: systemClock,
-    ids: uuidV7Generator,
-  }),
+  embedder,
   ids: uuidV7Generator,
+  clock: systemClock,
+});
+
+// Published content items are embedded for winning-example retrieval (ADR 0043), personal
+// identifiers redacted first; without a key the job fails closed and the daily back-fill retries.
+const itemEmbeddings = createItemEmbeddingService({
+  uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+  embedder,
+  redact: (text) => redactPersonalData(text).text,
   clock: systemClock,
 });
 
@@ -265,6 +285,11 @@ const worker = await Worker.create({
     ...createBookingActivities({ reminders: bookingReminders, batchSize: 500 }),
     ...createReportingActivities({ anomalies }),
     ...createGrowthActivities({ growth }),
+    ...createContentEmbeddingActivities({
+      embeddings: itemEmbeddings,
+      tenants: createPublishedTenantDirectory(relayDb),
+      batchSize: MAX_PENDING_BATCH,
+    }),
   },
   ...(existsSync(bundlePath)
     ? { workflowBundle: { codePath: bundlePath } }

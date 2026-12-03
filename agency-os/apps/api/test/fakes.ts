@@ -20,6 +20,8 @@ import type {
   ContentPort,
   GrowthPort,
   GrowthScorecardDto,
+  NextTestsDto,
+  WinningExamplesDto,
   LessonDto,
   TrendSignalDto,
   GuardrailCheckDto,
@@ -906,6 +908,96 @@ export function scorecardDto(): GrowthScorecardDto {
   };
 }
 
+export function winningExamplesDto(): WinningExamplesDto {
+  return {
+    status: 'ok',
+    rankedBy: 'similarity_and_leads',
+    note: '3 examples from 12 items closest in topic.',
+    generatedAt: '2026-12-02T03:00:00.000Z',
+    halfLifeWeeks: 6,
+    includeComebacks: false,
+    sample: {
+      publishedItems: 30,
+      embeddedItems: 30,
+      attributedItems: 14,
+      minAttributedItems: 10,
+      candidates: 12,
+      excludedAsStale: 1,
+    },
+    examples: [
+      {
+        itemId: '0193a000-0000-7000-8000-0000000000e1',
+        title: 'นอนไม่หลับ ลองซาวด์บาธ',
+        hook: 'คืนนี้นอนหลับได้ไหม?',
+        hookType: 'question',
+        format: 'reel_script',
+        channel: 'tiktok',
+        audience: 'b2c',
+        goal: 'line_add',
+        bodyExcerpt: 'ฉากแรก: ...',
+        bodyTruncated: false,
+        publishedOn: '2026-11-20',
+        similarity: 0.91,
+        leads: 7,
+        sessions: 120,
+        decayedLeads: 6.1,
+        score: 0.93,
+        comeback: false,
+        fatigued: [],
+        fadedTrends: [],
+      },
+    ],
+  };
+}
+
+export function nextTestsDto(): NextTestsDto {
+  const arm = (value: string, probabilityBest: number) => ({
+    value,
+    items: 4,
+    leadItems: 2,
+    effectiveTrials: 3.5,
+    alpha: 2.9,
+    beta: 2.6,
+    posteriorMean: 0.53,
+    probabilityBest,
+    lowData: false,
+    fatigued: false,
+  });
+  return {
+    status: 'ok',
+    note: 'Suggestions for 5 slots from 16 published items.',
+    generatedAt: '2026-12-02T03:00:00.000Z',
+    week: '2026-11-30',
+    halfLifeWeeks: 6,
+    rule: { explorationShare: 0.2, lowDataTrials: 3, minTrials: 10, maturityDays: 7 },
+    trials: 16,
+    slots: [
+      {
+        slot: 1,
+        format: { value: 'reel_script', mode: 'exploit' },
+        hookType: { value: 'question', mode: 'exploit' },
+      },
+      {
+        slot: 2,
+        format: { value: 'story', mode: 'explore' },
+        hookType: { value: 'myth', mode: 'explore' },
+      },
+    ],
+    families: {
+      format: {
+        trials: 16,
+        effectiveTrials: 12.4,
+        arms: [arm('reel_script', 0.7), arm('story', 0.3)],
+      },
+      hookType: {
+        trials: 16,
+        effectiveTrials: 12.4,
+        arms: [arm('question', 0.8), arm('myth', 0.2)],
+      },
+    },
+  };
+}
+
 interface GrowthCall {
   method: keyof GrowthPort;
   args: unknown[];
@@ -957,6 +1049,8 @@ export function fakeGrowth(): GrowthPort & {
       answer('proposeRetirement', args, lessonDto({ status: 'approved', pendingAction: 'retire' })),
     getSettings: (...args) => answer('getSettings', args, settings),
     updateSettings: (...args) => answer('updateSettings', args, settings),
+    findWinningExamples: (...args) => answer('findWinningExamples', args, winningExamplesDto()),
+    recommendNextTests: (...args) => answer('recommendNextTests', args, nextTestsDto()),
   };
   return Object.assign(port, methods);
 }

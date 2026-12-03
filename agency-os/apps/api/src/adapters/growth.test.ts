@@ -1,5 +1,7 @@
 import type {
   BrandId,
+  NextTests,
+  WinningExamples,
   GrowthScorecard,
   GrowthService,
   Lesson,
@@ -14,8 +16,10 @@ import {
   createLandingPageSource,
   createTrendSignalCheck,
   toLessonDto,
+  toNextTestsDto,
   toScorecardDto,
   toTrendSignalDto,
+  toWinningExamplesDto,
 } from './growth.js';
 
 const TENANT = '01938f3e-0000-7000-8000-000000000001' as TenantId;
@@ -231,6 +235,105 @@ describe('growth DTOs', () => {
 });
 
 describe('createGrowthAdapter', () => {
+  const examples: WinningExamples = {
+    status: 'ok',
+    rankedBy: 'similarity_and_leads',
+    note: 'n',
+    generatedAt: AT,
+    halfLifeWeeks: 6,
+    includeComebacks: true,
+    sample: {
+      publishedItems: 20,
+      embeddedItems: 18,
+      attributedItems: 12,
+      minAttributedItems: 10,
+      candidates: 18,
+      excludedAsStale: 0,
+    },
+    examples: [
+      {
+        itemId: '01938f3e-0000-7000-8000-0000000000e1',
+        title: 't',
+        hook: null,
+        hookType: null,
+        format: 'caption',
+        channel: 'instagram',
+        audience: 'b2c',
+        goal: null,
+        bodyExcerpt: 'b',
+        bodyTruncated: true,
+        publishedOn: '2026-11-20',
+        similarity: 0.9,
+        leads: 3,
+        sessions: 40,
+        decayedLeads: 2.5,
+        score: 0.8,
+        comeback: true,
+        fatigued: [{ dimension: 'hookType', value: 'myth' }],
+        fadedTrends: [{ signalId: signal.id, topic: 'rain' }],
+      },
+    ],
+  };
+  const arm = {
+    value: 'question',
+    items: 3,
+    leadItems: 1,
+    effectiveTrials: 2.5,
+    alpha: 2,
+    beta: 2.5,
+    posteriorMean: 0.44,
+    lowData: true,
+    fatigued: false,
+    probabilityBest: 1,
+  };
+  const nextTests: NextTests = {
+    status: 'not_enough_data',
+    note: 'n',
+    generatedAt: AT,
+    week: '2026-11-30',
+    halfLifeWeeks: 6,
+    channel: null,
+    rule: { explorationShare: 0.2, lowDataTrials: 3, minTrials: 10, maturityDays: 7 },
+    trials: 3,
+    slots: [
+      {
+        slot: 1,
+        format: { value: 'caption', mode: 'explore' },
+        hookType: { value: 'question', mode: 'explore' },
+      },
+    ],
+    families: {
+      format: { trials: 3, effectiveTrials: 2.5, arms: [{ ...arm, value: 'caption' }] },
+      hookType: { trials: 3, effectiveTrials: 2.5, arms: [arm] },
+    },
+  };
+
+  it('maps winning examples and next tests, leaving absent values out', () => {
+    const dto = toWinningExamplesDto(examples);
+    expect(dto).toMatchObject({ generatedAt: AT.toISOString(), sample: { candidates: 18 } });
+    expect(dto.examples[0]).not.toHaveProperty('hook');
+    expect(dto.examples[0]).not.toHaveProperty('goal');
+    expect(dto.examples[0]).toMatchObject({ comeback: true, fadedTrends: [{ topic: 'rain' }] });
+    const withHook = toWinningExamplesDto({
+      ...examples,
+      examples: examples.examples.map((example) => ({
+        ...example,
+        hook: 'h',
+        hookType: 'question',
+        goal: 'line_add',
+      })),
+    });
+    expect(withHook.examples[0]).toMatchObject({
+      hook: 'h',
+      hookType: 'question',
+      goal: 'line_add',
+    });
+    const next = toNextTestsDto(nextTests);
+    expect(next).not.toHaveProperty('channel');
+    expect(next).toMatchObject({ generatedAt: AT.toISOString(), slots: [{ slot: 1 }] });
+    expect(toNextTestsDto({ ...nextTests, channel: 'tiktok' }).channel).toBe('tiktok');
+  });
+
   function service() {
     const mocks = {
       listTrends: vi.fn().mockResolvedValue(ok([signal])),
@@ -261,6 +364,8 @@ describe('createGrowthAdapter', () => {
         }),
       ),
       unknownSignals: vi.fn().mockResolvedValue(['x']),
+      findWinningExamples: vi.fn().mockResolvedValue(ok(examples)),
+      recommendNextTests: vi.fn().mockResolvedValue(ok(nextTests)),
     };
     return { mocks, fake: mocks as unknown as GrowthService };
   }
@@ -330,6 +435,16 @@ describe('createGrowthAdapter', () => {
       value: { halfLifeWeeks: 4, landingPages: { default: 'https://b.example/' } },
     });
     expect(mocks.updateSettings).toHaveBeenCalledWith(ref, { halfLifeWeeks: 4 }, user);
+    expect(await adapter.findWinningExamples(SCOPE, BRAND, { topic: 'นอน' })).toMatchObject({
+      ok: true,
+      value: { status: 'ok' },
+    });
+    expect(mocks.findWinningExamples).toHaveBeenCalledWith(ref, { topic: 'นอน' });
+    expect(await adapter.recommendNextTests(SCOPE, BRAND, { slots: 5 })).toMatchObject({
+      ok: true,
+      value: { status: 'not_enough_data' },
+    });
+    expect(mocks.recommendNextTests).toHaveBeenCalledWith(ref, { slots: 5 });
   });
 
   it('answers the content brief check and the landing pages for tracking links', async () => {
