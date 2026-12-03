@@ -6,3 +6,17 @@
       'Sarabun', 'Noto Sans Thai', 'Leelawadee UI', 'Thonburi', ui-sans-serif, system-ui, sans-serif;
   }
 }
+
+/* Printable pages (the Research Dossier, ADR 0044): print the document, not the navigation. */
+@media print {
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  .dossier {
+    font-size: 11pt;
+  }
+  .dossier section {
+    break-inside: avoid-page;
+  }
+}

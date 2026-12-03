@@ -5,6 +5,8 @@ const problemSchema = z.object({
   status: z.number().int(),
   code: z.string(),
   requestId: z.string().optional(),
+  // A short snake_case reason the API passes on for client errors (e.g. `brief_locked`).
+  details: z.object({ reason: z.string().regex(/^[a-z_]{1,64}$/) }).optional(),
 });
 
 /** An API call that did not succeed. Its message is safe to log; it carries no response body. */
@@ -12,20 +14,28 @@ export class ApiProblem extends Error {
   readonly status: number;
   readonly code: string;
   readonly requestId: string | undefined;
+  /** The API's machine reason for a client error, when it gave one. */
+  readonly reason: string | undefined;
 
-  constructor(status: number, code: string, requestId: string | undefined) {
+  constructor(status: number, code: string, requestId: string | undefined, reason?: string) {
     super(`API responded ${String(status)} ${code}`);
     this.name = 'ApiProblem';
     this.status = status;
     this.code = code;
     this.requestId = requestId;
+    this.reason = reason;
   }
 
   /** Builds the problem from a response, tolerating bodies that are not problem documents. */
   static from(response: Response, body: unknown): ApiProblem {
     const parsed = problemSchema.safeParse(body);
     if (parsed.success) {
-      return new ApiProblem(response.status, parsed.data.code, parsed.data.requestId);
+      return new ApiProblem(
+        response.status,
+        parsed.data.code,
+        parsed.data.requestId,
+        parsed.data.details?.reason,
+      );
     }
     return new ApiProblem(response.status, 'UNEXPECTED_RESPONSE', undefined);
   }

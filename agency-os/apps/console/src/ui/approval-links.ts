@@ -18,7 +18,9 @@ const asId = (value: unknown): string | undefined =>
  * - budget proposals (ADR 0042): the proposal's page, with the performance numbers it cites,
  *   under `media.approve`;
  * - persona confirmations (ADR 0035): the brand's audience tab, which shows the persona with its
- *   findings and evidence, under `brand.profile.approve`.
+ *   findings and evidence, under `brand.profile.approve`;
+ * - launch research gates (ADR 0044): the brand's launch tab, which shows the dossier and its
+ *   checks, under `web.launch.manage` (research) or `web.launch.approve_client` (personas).
  * Undefined for every other kind. The payload is data from the API; only well-formed ids make
  * it into a link.
  */
@@ -49,6 +51,12 @@ export function moduleDecisionHref(tenantId: string, approval: Approval): string
   if (approval.kind === 'insight.persona') {
     const personaId = asId(approval.subject.id);
     return personaId === undefined ? undefined : `${brand}/audience#persona-${personaId}`;
+  }
+  if (
+    approval.kind === 'web.launch.research_approved' ||
+    approval.kind === 'web.launch.personas_confirmed'
+  ) {
+    return `${brand}/launch#gates`;
   }
   if (approval.kind === 'media.budget_proposal') {
     const proposalId = asId(approval.subject.id);

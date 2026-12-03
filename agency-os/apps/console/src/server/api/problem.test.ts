@@ -11,6 +11,14 @@ describe('ApiProblem', () => {
     });
     expect(problem).toMatchObject({ status: 409, code: 'CONFLICT', requestId: 'r-1' });
     expect(problem.message).toBe('API responded 409 CONFLICT');
+    expect(problem.reason).toBeUndefined();
+    expect(
+      ApiProblem.from(new Response(null, { status: 409 }), {
+        status: 409,
+        code: 'CONFLICT',
+        details: { reason: 'brief_locked' },
+      }).reason,
+    ).toBe('brief_locked');
     expect(problem.name).toBe('ApiProblem');
   });
 
