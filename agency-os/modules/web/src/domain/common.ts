@@ -58,9 +58,9 @@ export function notFound(what: string): AppError {
 /** Characters as PostgreSQL counts them (code points, not UTF-16 units). */
 export const charLength = (value: string): number => Array.from(value).length;
 
-/** One line: NFC, invisible characters removed, whitespace runs become one space, trimmed. */
+/** One line: NFC, whitespace runs become one space, invisible characters removed, trimmed. */
 export function cleanLine(value: string): string {
-  return value.normalize('NFC').replaceAll(INVISIBLE, '').replaceAll(WHITESPACE, ' ').trim();
+  return value.normalize('NFC').replaceAll(WHITESPACE, ' ').replaceAll(INVISIBLE, '').trim();
 }
 
 /** A cleaned line of 1–max characters, or undefined. */

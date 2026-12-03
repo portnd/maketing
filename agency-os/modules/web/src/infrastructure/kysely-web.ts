@@ -6,13 +6,7 @@ import {
 } from '@agency-os/approvals';
 import { appendAuditEvent } from '@agency-os/audit';
 import { withAccessScope, type Database, type ScopedTransaction } from '@agency-os/db';
-import {
-  ok,
-  type Clock,
-  type IdGenerator,
-  type JsonObject,
-  type TenantId,
-} from '@agency-os/kernel';
+import { ok, type Clock, type IdGenerator, type TenantId } from '@agency-os/kernel';
 import { enqueueOutboxEvent } from '@agency-os/outbox';
 import { sql } from 'kysely';
 import type {
@@ -248,20 +242,18 @@ function launchStore(trx: ScopedTransaction, tenantId: TenantId): LaunchStore {
         .orderBy('id')
         .limit(limit)
         .execute();
-      return rows.map(
-        (row): StageChangeRecord => ({
-          id: row.id,
-          from: nullable(OPEN_STAGES, row.from_stage, 'launch stage'),
-          to: narrow(OPEN_STAGES, row.to_stage, 'launch stage'),
-          action: narrow(STAGE_ACTIONS, row.action, 'stage action'),
-          gate: nullable(GATES, row.gate, 'launch gate'),
-          approvalId: row.approval_id,
-          reason: nullable(REOPEN_REASONS, row.reason, 'reopen reason'),
-          note: row.note,
-          actor: actor(row.actor_type, row.actor_id),
-          occurredAt: row.occurred_at,
-        }),
-      );
+      return rows.map((row): StageChangeRecord => ({
+        id: row.id,
+        from: nullable(OPEN_STAGES, row.from_stage, 'launch stage'),
+        to: narrow(OPEN_STAGES, row.to_stage, 'launch stage'),
+        action: narrow(STAGE_ACTIONS, row.action, 'stage action'),
+        gate: nullable(GATES, row.gate, 'launch gate'),
+        approvalId: row.approval_id,
+        reason: nullable(REOPEN_REASONS, row.reason, 'reopen reason'),
+        note: row.note,
+        actor: actor(row.actor_type, row.actor_id),
+        occurredAt: row.occurred_at,
+      }));
     },
   };
 }
@@ -433,9 +425,9 @@ function keywordStore(trx: ScopedTransaction, tenantId: TenantId): KeywordStore 
       return toKeyword(row, tenantId);
     },
     async list(projectId, limit) {
-      return (await select(projectId).orderBy('cluster').orderBy('query').limit(limit).execute()).map(
-        (row) => toKeyword(row, tenantId),
-      );
+      return (
+        await select(projectId).orderBy('cluster').orderBy('query').limit(limit).execute()
+      ).map((row) => toKeyword(row, tenantId));
     },
     async byIds(projectId, ids) {
       if (ids.length === 0) return [];
@@ -578,21 +570,19 @@ function competitorStore(trx: ScopedTransaction, tenantId: TenantId): Competitor
         .orderBy('id')
         .limit(limit)
         .execute();
-      return rows.map(
-        (row): CompetitorGap => ({
-          id: row.id as CompetitorGapId,
-          tenantId,
-          projectId: row.project_id as LaunchProjectId,
-          competitorId: row.competitor_id as CompetitorId,
-          topic: row.topic,
-          cluster: row.cluster,
-          pageUrl: row.page_url,
-          evidenceId: row.evidence_id,
-          note: row.note,
-          recordedBy: actor(row.recorded_by_type, row.recorded_by_id),
-          createdAt: row.created_at,
-        }),
-      );
+      return rows.map((row): CompetitorGap => ({
+        id: row.id as CompetitorGapId,
+        tenantId,
+        projectId: row.project_id as LaunchProjectId,
+        competitorId: row.competitor_id as CompetitorId,
+        topic: row.topic,
+        cluster: row.cluster,
+        pageUrl: row.page_url,
+        evidenceId: row.evidence_id,
+        note: row.note,
+        recordedBy: actor(row.recorded_by_type, row.recorded_by_id),
+        createdAt: row.created_at,
+      }));
     },
     async gapExists(competitorId, topic) {
       const row = await trx
@@ -963,23 +953,21 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
         .orderBy('id', 'desc')
         .limit(limit)
         .execute();
-      return rows.map(
-        (row): GeoObservation => ({
-          id: row.id as GeoObservationId,
-          tenantId,
-          projectId: row.project_id as LaunchProjectId,
-          questionId: row.question_id as GeoQuestionId,
-          assistant: narrow(GEO_ASSISTANTS, row.assistant, 'assistant'),
-          observedOn: row.observed_on,
-          brandMentioned: row.brand_mentioned,
-          position: numOrNull(row.position),
-          citedUrls: row.cited_urls,
-          competitorsMentioned: row.competitors_mentioned,
-          summary: row.summary,
-          recordedBy: actor(row.recorded_by_type, row.recorded_by_id),
-          createdAt: row.created_at,
-        }),
-      );
+      return rows.map((row): GeoObservation => ({
+        id: row.id as GeoObservationId,
+        tenantId,
+        projectId: row.project_id as LaunchProjectId,
+        questionId: row.question_id as GeoQuestionId,
+        assistant: narrow(GEO_ASSISTANTS, row.assistant, 'assistant'),
+        observedOn: row.observed_on,
+        brandMentioned: row.brand_mentioned,
+        position: numOrNull(row.position),
+        citedUrls: row.cited_urls,
+        competitorsMentioned: row.competitors_mentioned,
+        summary: row.summary,
+        recordedBy: actor(row.recorded_by_type, row.recorded_by_id),
+        createdAt: row.created_at,
+      }));
     },
     async insertBaseline(projectId, baseline) {
       await trx
@@ -1256,25 +1244,8 @@ function dossierStore(trx: ScopedTransaction, tenantId: TenantId): DossierStore 
         .select(sql<string | null>`max(version)`.as('version'))
         .where('tenant_id', '=', tenantId)
         .where('project_id', '=', projectId)
-        .executeTakeFirst();
-      return row?.version === null || row === undefined ? 0 : num(row.version);
-    },
-    async find(projectId, version) {
-      const row = await trx
-        .selectFrom('web.research_dossiers')
-        .select(['version', 'sha256', 'content', 'created_by_type', 'created_by_id', 'created_at'])
-        .where('tenant_id', '=', tenantId)
-        .where('project_id', '=', projectId)
-        .where('version', '=', String(version))
-        .executeTakeFirst();
-      if (row === undefined) return undefined;
-      return {
-        version: num(row.version),
-        sha256: row.sha256,
-        content: row.content as JsonObject,
-        createdBy: actor(row.created_by_type, row.created_by_id),
-        createdAt: row.created_at,
-      };
+        .executeTakeFirstOrThrow();
+      return row.version === null ? 0 : num(row.version);
     },
   };
 }

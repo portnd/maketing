@@ -167,7 +167,10 @@ export function createPageSpeedProbe(options: {
       response = await send(CRUX_URL, {
         method: 'POST',
         headers: { ...headers, 'content-type': 'application/json' },
-        body: JSON.stringify({ ...request, formFactor: strategy === 'mobile' ? 'PHONE' : 'DESKTOP' }),
+        body: JSON.stringify({
+          ...request,
+          formFactor: strategy === 'mobile' ? 'PHONE' : 'DESKTOP',
+        }),
         signal: AbortSignal.timeout(CRUX_TIMEOUT_MS),
       });
     } catch {
@@ -187,7 +190,10 @@ export function createPageSpeedProbe(options: {
   }
 
   /** CrUX for the page, then its origin; null when CrUX has nothing or is unavailable. */
-  async function cruxField(url: string, strategy: PerformanceStrategy): Promise<FieldMetrics | null> {
+  async function cruxField(
+    url: string,
+    strategy: PerformanceStrategy,
+  ): Promise<FieldMetrics | null> {
     const page = await crux({ url }, strategy);
     if (page !== 'not_found') return page;
     const origin = await crux({ origin: new URL(url).origin }, strategy);

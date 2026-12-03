@@ -127,7 +127,6 @@ export interface StoredDossier {
 export interface DossierStore {
   insert(projectId: LaunchProjectId, id: string, dossier: StoredDossier): Promise<void>;
   latestVersion(projectId: LaunchProjectId): Promise<number>;
-  find(projectId: LaunchProjectId, version: number): Promise<StoredDossier | undefined>;
 }
 
 /** The two research gates as approvals (modules/approvals), inside the project's transaction. */
@@ -269,8 +268,7 @@ export interface ContentIdeas {
 
 /** Whether a collector can run, and why not (ADR 0044 §5). */
 export type CollectorStatus =
-  | { readonly state: 'ready' }
-  | { readonly state: 'not_configured'; readonly reason: string };
+  { readonly state: 'ready' } | { readonly state: 'not_configured'; readonly reason: string };
 
 /** Google Ads Keyword Planner (`KeywordPlanIdeaService`): blocked until a Basic token (C5). */
 export interface KeywordMetricsProvider {

@@ -34,7 +34,10 @@ describe('dossier checks', () => {
   });
 
   it('fails without a brief, and the persona check with it', () => {
-    expect(failing({ ...base(), brief: null })).toEqual(['brief_complete', 'personas_per_audience']);
+    expect(failing({ ...base(), brief: null })).toEqual([
+      'brief_complete',
+      'personas_per_audience',
+    ]);
   });
 
   it('needs 30 evidence rows from 4 source types', () => {
@@ -47,7 +50,10 @@ describe('dossier checks', () => {
         ...inputs,
         evidence: {
           total: 40,
-          bySourceType: [...inputs.evidence.bySourceType.slice(0, 3), { sourceType: 'ga4', count: 0 }],
+          bySourceType: [
+            ...inputs.evidence.bySourceType.slice(0, 3),
+            { sourceType: 'ga4', count: 0 },
+          ],
         },
       }),
     ).toEqual(['evidence_volume']);
@@ -90,7 +96,9 @@ describe('dossier checks', () => {
       detail: { missing: 'b2b' },
     });
     expect(
-      uncoveredAudiences(inputs.brief?.audiences ?? [], [{ audience: 'b2c', status: 'pending_confirmation' }]),
+      uncoveredAudiences(inputs.brief?.audiences ?? [], [
+        { audience: 'b2c', status: 'pending_confirmation' },
+      ]),
     ).toEqual(['b2c', 'b2b']);
   });
 
@@ -116,14 +124,17 @@ describe('dossier checks', () => {
     const [first, ...rest] = inputs.opportunities;
     if (first === undefined) throw new Error('fixture');
     expect(
-      failing({ ...inputs, opportunities: [{ ...first, scoring: { ...first.scoring, score: 0 } }, ...rest] }),
+      failing({
+        ...inputs,
+        opportunities: [{ ...first, scoring: { ...first.scoring, score: 0 } }, ...rest],
+      }),
     ).toEqual(['opportunities_ranked']);
     expect(
       failing({ ...inputs, opportunities: [{ ...first, status: 'excluded' }, ...rest] }),
     ).toEqual(['opportunities_ranked']);
-    expect(
-      failing({ ...inputs, opportunities: [{ ...first, evidenceIds: [] }, ...rest] }),
-    ).toEqual(['opportunities_cited']);
+    expect(failing({ ...inputs, opportunities: [{ ...first, evidenceIds: [] }, ...rest] })).toEqual(
+      ['opportunities_cited'],
+    );
     expect(failing({ ...inputs, opportunities: [] })).toEqual([
       'opportunities_ranked',
       'opportunities_cited',
@@ -172,21 +183,30 @@ describe('dossier checks', () => {
     }
     const health = (changed: DossierInputs) =>
       dossierChecks(changed).find((row) => row.id === 'no_health_segmentation');
-    expect(health({ ...inputs, personas: [{ ...persona, cta: 'แก้นอนไม่หลับ' }, ...personas] })).toMatchObject({
+    expect(
+      health({ ...inputs, personas: [{ ...persona, cta: 'แก้นอนไม่หลับ' }, ...personas] }),
+    ).toMatchObject({
       pass: false,
       detail: { places: 1 },
     });
-    expect(health({ ...inputs, findings: [{ ...finding, statement: 'people with insomnia' }, ...findings] })?.pass).toBe(
-      false,
-    );
     expect(
       health({
         ...inputs,
-        brief: { ...brief, audiences: [{ ...brief.audiences[0], description: 'ผู้ป่วยซึมเศร้า' } as never] },
+        findings: [{ ...finding, statement: 'people with insomnia' }, ...findings],
       })?.pass,
     ).toBe(false);
     expect(
-      health({ ...inputs, opportunities: [{ ...topic, angle: 'for depression' }, ...topics] })?.pass,
+      health({
+        ...inputs,
+        brief: {
+          ...brief,
+          audiences: [{ ...brief.audiences[0], description: 'ผู้ป่วยซึมเศร้า' } as never],
+        },
+      })?.pass,
+    ).toBe(false);
+    expect(
+      health({ ...inputs, opportunities: [{ ...topic, angle: 'for depression' }, ...topics] })
+        ?.pass,
     ).toBe(false);
     expect(
       health({

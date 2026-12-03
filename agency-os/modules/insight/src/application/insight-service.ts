@@ -67,6 +67,18 @@ export interface FindingView extends Finding {
   readonly strength: Strength;
 }
 
+/** How much evidence the brand has, per source type (the Research Dossier's volume check). */
+export interface EvidenceSummary {
+  readonly total: number;
+  readonly bySourceType: readonly {
+    readonly sourceType: EvidenceSourceType;
+    readonly count: number;
+  }[];
+}
+
+/** Evidence ids one `knownEvidence` call checks at most. */
+export const MAX_KNOWN_EVIDENCE = 200;
+
 export interface PersonaView extends Persona {
   /** Over the evidence behind all its findings: supported, or weak (a hypothesis). */
   readonly strength: Strength;
@@ -120,6 +132,12 @@ export interface InsightService {
     evidenceIds: readonly string[],
     actor: Actor,
   ): Promise<Result<FindingView, AppError>>;
+  evidenceSummary(ref: BrandRef): Promise<Result<EvidenceSummary, AppError>>;
+  /** Which of these ids are the brand's evidence (for other modules that cite it). */
+  knownEvidence(
+    ref: BrandRef,
+    ids: readonly string[],
+  ): Promise<Result<readonly string[], AppError>>;
   listFindings(
     ref: BrandRef,
     query: { readonly kind?: FindingKind | undefined; readonly limit: number },
@@ -387,6 +405,43 @@ export function createInsightService(deps: InsightServiceDependencies): InsightS
       withBrand(ref, async () =>
         ok(await deps.uow.run(scope(ref.tenantId), (tx) => tx.evidence.list(ref.brandId, query))),
       ),
+
+    evidenceSummary: (ref) =>
+      withBrand(ref, async () => {
+        const bySourceType = await deps.uow.run(scope(ref.tenantId), (tx) =>
+          tx.evidence.countBySourceType(ref.brandId),
+        );
+        return ok({
+          total: bySourceType.reduce((sum, row) => sum + row.count, 0),
+          bySourceType,
+        });
+      }),
+
+    knownEvidence: (ref, ids) => {
+      const wanted = evidenceIdsOf(ids);
+      if (wanted === undefined || wanted.length > MAX_KNOWN_EVIDENCE) {
+        return Promise.resolve(
+          err(
+            new AppError(
+              'VALIDATION_FAILED',
+              `Invalid evidence ids: at most ${String(MAX_KNOWN_EVIDENCE)} UUIDs`,
+              { details: { field: 'evidenceIds' } },
+            ),
+          ),
+        );
+      }
+      return withBrand(ref, async () =>
+        ok(
+          wanted.length === 0
+            ? []
+            : (
+                await deps.uow.run(scope(ref.tenantId), (tx) =>
+                  tx.evidence.byIds(ref.brandId, wanted),
+                )
+              ).map((row) => row.id),
+        ),
+      );
+    },
 
     proposeFinding: (ref, input, actor) =>
       withBrand(ref, () => {

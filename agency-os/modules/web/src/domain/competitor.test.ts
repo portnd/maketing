@@ -22,7 +22,10 @@ const base = {
 const competitorContext = { ...base, id: '0190a000-0000-7000-8000-0000000000c1' as CompetitorId };
 const gapContext = { ...base, id: '0190a000-0000-7000-8000-0000000000a1' as CompetitorGapId };
 
-function competitor(name = 'Rival Studio', siteUrl = 'https://www.Rival.example/about?x=1'): Competitor {
+function competitor(
+  name = 'Rival Studio',
+  siteUrl = 'https://www.Rival.example/about?x=1',
+): Competitor {
   const result = prepareCompetitor({ name, siteUrl }, competitorContext);
   if (!result.ok) throw result.error;
   return result.value;
@@ -58,7 +61,11 @@ describe('prepareCompetitor', () => {
   it.each([
     ['a blank name', { name: ' ', siteUrl: 'https://a.example' }, 'name'],
     ['an http site', { name: 'A', siteUrl: 'http://a.example' }, 'siteUrl'],
-    ['a malformed evidence id', { name: 'A', siteUrl: 'https://a.example', evidenceId: 'x' }, 'evidenceId'],
+    [
+      'a malformed evidence id',
+      { name: 'A', siteUrl: 'https://a.example', evidenceId: 'x' },
+      'evidenceId',
+    ],
   ])('refuses %s', (_name, input, field) => {
     expect(reasonOf(prepareCompetitor(input, competitorContext))).toBe(field);
   });
@@ -96,7 +103,9 @@ describe('prepareGap', () => {
 
   it('refuses a page on another site', () => {
     expect(
-      reasonOf(prepareGap(gapInput({ pageUrl: 'https://other.example/x' }), competitor(), gapContext)),
+      reasonOf(
+        prepareGap(gapInput({ pageUrl: 'https://other.example/x' }), competitor(), gapContext),
+      ),
     ).toBe('page_not_on_competitor_site');
     expect(
       reasonOf(
@@ -143,7 +152,10 @@ const view = (query: string, cluster: string, position: number | null): KeywordV
 describe('gap view', () => {
   it('rates coverage from the best position of the cluster’s keywords', () => {
     expect(coverageOf([])).toEqual({ coverage: 'absent', bestPosition: null });
-    expect(coverageOf([view('a', 'x', null)])).toEqual({ coverage: 'unranked', bestPosition: null });
+    expect(coverageOf([view('a', 'x', null)])).toEqual({
+      coverage: 'unranked',
+      bestPosition: null,
+    });
     expect(coverageOf([view('a', 'x', 14), view('b', 'x', 8)])).toEqual({
       coverage: 'top_10',
       bestPosition: 8,

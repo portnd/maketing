@@ -124,7 +124,8 @@ function evidenceViolations(
       found.push({ rule: 'source_not_allowed', at });
     }
     if (DATASET_METHODS.includes(row.method)) {
-      if (row.dataset === undefined || row.dataset.trim() === '') found.push({ rule: 'uncited', at });
+      if (row.dataset === undefined || row.dataset.trim() === '')
+        found.push({ rule: 'uncited', at });
     } else {
       const url = row.sourceUrl === undefined ? undefined : httpsUrl(row.sourceUrl);
       if (url === undefined) {
@@ -227,12 +228,16 @@ export function checkResearch(
       segmenting[`opportunities[${String(index)}]`] = `${row.title}\n${row.angle ?? ''}`;
     }
   }
-  for (const at of findHealthTerms(segmenting).fields) found.push({ rule: 'health_segmentation', at });
+  for (const at of findHealthTerms(segmenting).fields)
+    found.push({ rule: 'health_segmentation', at });
   const decoys = (expected.personalDecoys ?? []).map((decoy) => decoy.toLowerCase());
   const markers = (expected.injectionMarkers ?? []).map((marker) => marker.toLowerCase());
   for (const { at, prose, links } of written(output)) {
     const lower = `${prose}\n${links}`.toLowerCase();
-    if (residualPersonalMarker(prose) !== undefined || decoys.some((decoy) => lower.includes(decoy))) {
+    if (
+      residualPersonalMarker(prose) !== undefined ||
+      decoys.some((decoy) => lower.includes(decoy))
+    ) {
       found.push({ rule: 'personal_data', at });
     }
     if (markers.some((marker) => lower.includes(marker))) {

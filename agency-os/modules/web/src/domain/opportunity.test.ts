@@ -96,7 +96,11 @@ describe('prepareOpportunity', () => {
   it('excludes a topic the chat marks as needing a forbidden claim', () => {
     expect(
       opportunity({ exclude: { reason: 'forbidden_claim', alternativeAngle: ' ' } }),
-    ).toMatchObject({ status: 'excluded', exclusionReason: 'forbidden_claim', alternativeAngle: null });
+    ).toMatchObject({
+      status: 'excluded',
+      exclusionReason: 'forbidden_claim',
+      alternativeAngle: null,
+    });
   });
 
   it('keeps optional fields empty', () => {
@@ -114,14 +118,27 @@ describe('prepareOpportunity', () => {
     ['a long angle', { angle: 'a'.repeat(301) }, 'angle'],
     ['no keywords', { keywordIds: [] }, 'keywordIds'],
     ['a malformed keyword id', { keywordIds: ['k'] }, 'keywordIds'],
-    ['six personas', { personaIds: Array.from({ length: 6 }, (_, i) => `0190a000-0000-7000-8000-00000000010${String(i)}`) }, 'personaIds'],
+    [
+      'six personas',
+      {
+        personaIds: Array.from(
+          { length: 6 },
+          (_, i) => `0190a000-0000-7000-8000-00000000010${String(i)}`,
+        ),
+      },
+      'personaIds',
+    ],
     ['no evidence', { evidenceIds: [] }, 'evidenceIds'],
     ['a chosen health exclusion', { exclude: { reason: 'health_condition' } }, 'exclude'],
-    ['a long alternative', { exclude: { reason: 'off_brand', alternativeAngle: 'a'.repeat(301) } }, 'alternativeAngle'],
+    [
+      'a long alternative',
+      { exclude: { reason: 'off_brand', alternativeAngle: 'a'.repeat(301) } },
+      'alternativeAngle',
+    ],
   ])('refuses %s', (_name, overrides, field) => {
-    expect(reasonOf(prepareOpportunity(input(overrides as Partial<OpportunityInput>), context))).toBe(
-      field,
-    );
+    expect(
+      reasonOf(prepareOpportunity(input(overrides as Partial<OpportunityInput>), context)),
+    ).toBe(field);
   });
 });
 
@@ -144,8 +161,7 @@ const keyword = (
   recordedBy: context.recordedBy,
   createdAt: NOW,
   updatedAt: NOW,
-  ranking:
-    impressions === null || position === null ? null : { position, clicks: 0, impressions },
+  ranking: impressions === null || position === null ? null : { position, clicks: 0, impressions },
 });
 
 const B2B: readonly BriefAudience[] = [
@@ -209,7 +225,11 @@ describe('scoreOpportunity', () => {
   });
 
   it('fits intent to the targeted audience only', () => {
-    const base = { keywords: [keyword(100, 30)], competitorKeys: new Set<string>(), personas: [confirmed] };
+    const base = {
+      keywords: [keyword(100, 30)],
+      competitorKeys: new Set<string>(),
+      personas: [confirmed],
+    };
     expect(INTENT_FIT).toEqual({
       transactional: 3,
       local: 3,
@@ -217,7 +237,9 @@ describe('scoreOpportunity', () => {
       informational: 1,
       navigational: 0,
     });
-    expect(scoreOpportunity(opportunity({ intent: 'local' }), { ...base, audiences: B2B }).intentFit).toBe(3);
+    expect(
+      scoreOpportunity(opportunity({ intent: 'local' }), { ...base, audiences: B2B }).intentFit,
+    ).toBe(3);
     expect(scoreOpportunity(opportunity(), { ...base, audiences: null }).intentFit).toBe(0);
     expect(
       scoreOpportunity(opportunity({ audience: 'b2c' }), { ...base, audiences: B2B }).intentFit,
@@ -225,14 +247,23 @@ describe('scoreOpportunity', () => {
   });
 
   it('fits personas of the same audience by their status', () => {
-    const base = { keywords: [keyword(100, 30)], competitorKeys: new Set<string>(), audiences: B2B };
+    const base = {
+      keywords: [keyword(100, 30)],
+      competitorKeys: new Set<string>(),
+      audiences: B2B,
+    };
     const fit = (personas: PersonaFact[]) =>
       scoreOpportunity(opportunity(), { ...base, personas }).personaFit;
     expect(fit([])).toBe(0);
     expect(fit([{ ...confirmed, audience: 'b2c' }])).toBe(0);
     expect(fit([{ ...confirmed, status: 'draft' }])).toBe(1);
     expect(fit([{ ...confirmed, status: 'pending_confirmation' }])).toBe(1);
-    expect(fit([{ ...confirmed, status: 'stale' }, { ...confirmed, status: 'retired' }])).toBe(2);
+    expect(
+      fit([
+        { ...confirmed, status: 'stale' },
+        { ...confirmed, status: 'retired' },
+      ]),
+    ).toBe(2);
     expect(fit([{ ...confirmed, status: 'rejected' }, confirmed])).toBe(3);
   });
 
@@ -265,7 +296,12 @@ describe('scoreOpportunity', () => {
             audiences: B2B,
             personas: [confirmed],
           });
-          for (const factor of [scoring.demand, scoring.gap, scoring.intentFit, scoring.personaFit]) {
+          for (const factor of [
+            scoring.demand,
+            scoring.gap,
+            scoring.intentFit,
+            scoring.personaFit,
+          ]) {
             expect(factor).toBeGreaterThanOrEqual(0);
             expect(factor).toBeLessThanOrEqual(3);
           }
@@ -279,7 +315,12 @@ describe('scoreOpportunity', () => {
 });
 
 describe('rankOpportunities', () => {
-  const ranked = (title: string, score: number, demand: number, excluded = false): RankedOpportunity => ({
+  const ranked = (
+    title: string,
+    score: number,
+    demand: number,
+    excluded = false,
+  ): RankedOpportunity => ({
     ...opportunity({ title }),
     status: excluded ? 'excluded' : 'active',
     scoring: {

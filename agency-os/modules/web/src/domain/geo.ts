@@ -147,7 +147,10 @@ export function prepareGeoObservation(
   if (input.brandMentioned !== (position !== null)) {
     return err(invalid(entity, 'position', 'a position exactly when the brand is mentioned'));
   }
-  if (position !== null && (!Number.isInteger(position) || position < 1 || position > MAX_POSITION)) {
+  if (
+    position !== null &&
+    (!Number.isInteger(position) || position < 1 || position > MAX_POSITION)
+  ) {
     return err(invalid(entity, 'position', `1–${String(MAX_POSITION)}`));
   }
   const citedUrls: string[] = [];
@@ -314,7 +317,8 @@ export function geoSummary(
     competitorMentions: competitorMentions.slice(0, TOP_COMPETITORS),
     shareOfVoice: ratio(mentioned.length, mentioned.length + competitorTotal),
     latestObservedOn: answers.reduce<string | null>(
-      (latest, answer) => (latest === null || answer.observedOn > latest ? answer.observedOn : latest),
+      (latest, answer) =>
+        latest === null || answer.observedOn > latest ? answer.observedOn : latest,
       null,
     ),
     byAssistant,

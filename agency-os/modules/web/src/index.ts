@@ -42,7 +42,13 @@ export type {
   LaunchBrief,
   LaunchBriefInput,
 } from './domain/brief.js';
-export type { Competitor, CompetitorGap, CompetitorInput, GapInput, GapRow } from './domain/competitor.js';
+export type {
+  Competitor,
+  CompetitorGap,
+  CompetitorInput,
+  GapInput,
+  GapRow,
+} from './domain/competitor.js';
 export type {
   AssistantSummary,
   GeoBaseline,
@@ -63,7 +69,11 @@ export type {
 } from './domain/performance.js';
 export type { DossierCheck, ResearchDossier } from './domain/dossier.js';
 export type { LaunchProject } from './domain/stage.js';
-export { checkResearch, type ResearchOutput, type ResearchExpectations } from './domain/research-check.js';
+export {
+  checkResearch,
+  type ResearchOutput,
+  type ResearchExpectations,
+} from './domain/research-check.js';
 export {
   createBrandFacts,
   createUnconfiguredKeywordPlanner,

@@ -149,6 +149,20 @@ function evidenceStore(trx: ScopedTransaction, tenantId: TenantId): EvidenceStor
           .execute()
       ).map(toEvidence);
     },
+    async countBySourceType(brandId) {
+      const rows = await trx
+        .selectFrom('insight.evidence')
+        .select(['source_type', sql<string>`count(*)`.as('count')])
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .groupBy('source_type')
+        .orderBy('source_type')
+        .execute();
+      return rows.map((row) => ({
+        sourceType: narrow(EVIDENCE_SOURCE_TYPES, row.source_type, 'evidence source type'),
+        count: Number(row.count),
+      }));
+    },
   };
 }
 

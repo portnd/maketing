@@ -9,7 +9,12 @@ import type { GapRow } from './competitor.js';
 import type { GeoComparison, GeoSummary } from './geo.js';
 import type { KeywordRanking, KeywordSource, VolumeRange } from './keyword.js';
 import type { ExclusionReason, OpportunityFormat, ScoreBreakdown } from './opportunity.js';
-import type { FieldMetrics, CategoryScores, LabMetrics, PerformanceStrategy } from './performance.js';
+import type {
+  FieldMetrics,
+  CategoryScores,
+  LabMetrics,
+  PerformanceStrategy,
+} from './performance.js';
 import type { OpenStage } from './stage.js';
 
 /**

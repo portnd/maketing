@@ -1,10 +1,4 @@
-import {
-  AppError,
-  err,
-  ok,
-  type Result,
-  type TenantId,
-} from '@agency-os/kernel';
+import { AppError, err, ok, type Result, type TenantId } from '@agency-os/kernel';
 import {
   addDays,
   bangkokDate,
@@ -15,7 +9,6 @@ import {
   type Actor,
   type CompetitorId,
   type Intent,
-
   type PerformanceRunId,
 } from '../domain/common.js';
 import {
@@ -201,7 +194,9 @@ export function createResearchService(
     work: (tx: LaunchTransaction, project: LaunchProject) => Promise<Result<T, AppError>>,
   ): Promise<Result<T, AppError>> {
     return withProject(deps, ref, { forUpdate: true }, (tx, project) =>
-      canRecordResearch(project) ? work(tx, project) : Promise.resolve(err(researchClosed(project))),
+      canRecordResearch(project)
+        ? work(tx, project)
+        : Promise.resolve(err(researchClosed(project))),
     );
   }
 
@@ -390,7 +385,9 @@ export function createResearchService(
         });
         if (!prepared.ok) return prepared;
         const competitor = prepared.value;
-        if (!(await citesKnown(ref, competitor.evidenceId === null ? [] : [competitor.evidenceId]))) {
+        if (
+          !(await citesKnown(ref, competitor.evidenceId === null ? [] : [competitor.evidenceId]))
+        ) {
           return err(unknownEvidence());
         }
         return write(ref, async (tx, locked) => {
@@ -824,4 +821,3 @@ export function createResearchService(
         : Promise.resolve(err(notFound('Performance run'))),
   };
 }
-

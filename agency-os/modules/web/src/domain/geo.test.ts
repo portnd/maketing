@@ -48,8 +48,14 @@ const fieldOf = (result: ReturnType<typeof prepareGeoObservation>) =>
 describe('GEO questions and observations', () => {
   it('keys a question lower-cased and cleaned', () => {
     expect(
-      prepareGeoQuestion({ question: ' Best  SOUND bath? ', language: 'en' }, { ...base, id: 'q' as GeoQuestionId }),
-    ).toMatchObject({ ok: true, value: { question: 'Best SOUND bath?', questionKey: 'best sound bath?' } });
+      prepareGeoQuestion(
+        { question: ' Best  SOUND bath? ', language: 'en' },
+        { ...base, id: 'q' as GeoQuestionId },
+      ),
+    ).toMatchObject({
+      ok: true,
+      value: { question: 'Best SOUND bath?', questionKey: 'best sound bath?' },
+    });
     expect(
       prepareGeoQuestion({ question: ' ', language: 'en' }, { ...base, id: 'q' as GeoQuestionId }),
     ).toMatchObject({ ok: false, error: { details: { field: 'question' } } });
@@ -75,7 +81,13 @@ describe('GEO questions and observations', () => {
   it('keeps an answer that does not mention the brand, without a position or summary', () => {
     expect(
       prepareGeoObservation(
-        input({ brandMentioned: false, position: null, citedUrls: undefined, competitorsMentioned: undefined, summary: ' ' }),
+        input({
+          brandMentioned: false,
+          position: null,
+          citedUrls: undefined,
+          competitorsMentioned: undefined,
+          summary: ' ',
+        }),
         question(),
         observationContext,
       ),
@@ -93,13 +105,23 @@ describe('GEO questions and observations', () => {
     ['position 51', { position: 51 }, 'position'],
     ['a fractional position', { position: 1.5 }, 'position'],
     ['an http citation', { citedUrls: ['http://a.example/'] }, 'citedUrls'],
-    ['eleven citations', { citedUrls: Array.from({ length: 11 }, (_, i) => `https://a.example/${String(i)}`) }, 'citedUrls'],
+    [
+      'eleven citations',
+      { citedUrls: Array.from({ length: 11 }, (_, i) => `https://a.example/${String(i)}`) },
+      'citedUrls',
+    ],
     ['a blank competitor', { competitorsMentioned: [''] }, 'competitorsMentioned'],
-    ['21 competitors', { competitorsMentioned: Array.from({ length: 21 }, (_, i) => `C${String(i)}`) }, 'competitorsMentioned'],
+    [
+      '21 competitors',
+      { competitorsMentioned: Array.from({ length: 21 }, (_, i) => `C${String(i)}`) },
+      'competitorsMentioned',
+    ],
     ['a long summary', { summary: 's'.repeat(301) }, 'summary'],
     ['a summary naming a handle', { summary: 'ตอบว่าให้ไปถาม @guru' }, 'personal_data_in_summary'],
   ])('refuses %s', (_name, overrides, field) => {
-    expect(fieldOf(prepareGeoObservation(input(overrides), question(), observationContext))).toBe(field);
+    expect(fieldOf(prepareGeoObservation(input(overrides), question(), observationContext))).toBe(
+      field,
+    );
   });
 
   it('accepts a day 90 days back', () => {
@@ -150,7 +172,14 @@ describe('share of voice', () => {
     const summary = geoSummary(
       questions,
       [
-        answer('q-1', 'chatgpt', '2026-12-01', 1, ['Rival', 'Gong House'], ['https://www.brand.example/x']),
+        answer(
+          'q-1',
+          'chatgpt',
+          '2026-12-01',
+          1,
+          ['Rival', 'Gong House'],
+          ['https://www.brand.example/x'],
+        ),
         answer('q-2', 'chatgpt', '2026-12-01', null, ['rival']),
         answer('q-1', 'gemini', '2026-12-02', 4, [], ['https://other.example/']),
         answer('q-2', 'gemini', '2026-11-20', null, ['Gong House']),
@@ -174,8 +203,22 @@ describe('share of voice', () => {
       shareOfVoice: 0.3333,
       latestObservedOn: '2026-12-02',
       byAssistant: [
-        { assistant: 'chatgpt', answered: 2, mentions: 1, mentionRate: 0.5, averagePosition: 1, citations: 1 },
-        { assistant: 'gemini', answered: 2, mentions: 1, mentionRate: 0.5, averagePosition: 4, citations: 0 },
+        {
+          assistant: 'chatgpt',
+          answered: 2,
+          mentions: 1,
+          mentionRate: 0.5,
+          averagePosition: 1,
+          citations: 1,
+        },
+        {
+          assistant: 'gemini',
+          answered: 2,
+          mentions: 1,
+          mentionRate: 0.5,
+          averagePosition: 4,
+          citations: 0,
+        },
       ],
     });
   });
@@ -190,16 +233,26 @@ describe('share of voice', () => {
       byAssistant: [],
     });
     expect(
-      geoSummary(questions, [answer('q-1', 'claude', '2026-12-01', 1, [], ['https://brand.example/'])], null)
-        .brandCitations,
+      geoSummary(
+        questions,
+        [answer('q-1', 'claude', '2026-12-01', 1, [], ['https://brand.example/'])],
+        null,
+      ).brandCitations,
     ).toBe(0);
   });
 
   it('compares the current summary with the baseline and says which points are due', () => {
-    const then = geoSummary(questions, [answer('q-1', 'chatgpt', '2026-11-01', null, ['Rival'])], null);
+    const then = geoSummary(
+      questions,
+      [answer('q-1', 'chatgpt', '2026-11-01', null, ['Rival'])],
+      null,
+    );
     const now = geoSummary(
       questions,
-      [answer('q-1', 'chatgpt', '2026-12-02', 2, ['Rival']), answer('q-1', 'perplexity', '2026-12-02', 1)],
+      [
+        answer('q-1', 'chatgpt', '2026-12-02', 2, ['Rival']),
+        answer('q-1', 'perplexity', '2026-12-02', 1),
+      ],
       null,
     );
     expect(compareGeo({ capturedOn: '2026-11-01', summary: then }, now, '2026-12-03')).toEqual({
@@ -213,12 +266,18 @@ describe('share of voice', () => {
         { assistant: 'perplexity', mentionRateDelta: null },
       ],
     });
-    expect(compareGeo({ capturedOn: '2026-12-03', summary: then }, then, '2026-12-03')).toMatchObject({
+    expect(
+      compareGeo({ capturedOn: '2026-12-03', summary: then }, then, '2026-12-03'),
+    ).toMatchObject({
       due: [],
       shareOfVoiceDelta: 0,
     });
     expect(
-      compareGeo({ capturedOn: '2026-08-01', summary: geoSummary(questions, [], null) }, now, '2026-12-03'),
+      compareGeo(
+        { capturedOn: '2026-08-01', summary: geoSummary(questions, [], null) },
+        now,
+        '2026-12-03',
+      ),
     ).toMatchObject({ due: [30, 90], mentionRateDelta: null });
   });
 });

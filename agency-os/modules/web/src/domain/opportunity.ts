@@ -291,8 +291,7 @@ export function scoreOpportunity(opportunity: Opportunity, inputs: ScoreInputs):
       .filter((persona) => persona.audience === opportunity.audience)
       .map((persona) => PERSONA_FIT[persona.status] ?? 0),
   );
-  const score =
-    opportunity.status === 'excluded' ? 0 : demand * gap * intentFit * personaFit;
+  const score = opportunity.status === 'excluded' ? 0 : demand * gap * intentFit * personaFit;
   return {
     demand,
     gap,

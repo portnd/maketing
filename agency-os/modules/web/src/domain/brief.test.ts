@@ -87,7 +87,11 @@ describe('validateBrief', () => {
       'audiences',
     ],
     ['an http site', { currentSiteUrl: 'http://brand.example/' }, 'currentSiteUrl'],
-    ['eleven constraints', { constraints: Array.from({ length: 11 }, (_, i) => `c${String(i)}`) }, 'constraints'],
+    [
+      'eleven constraints',
+      { constraints: Array.from({ length: 11 }, (_, i) => `c${String(i)}`) },
+      'constraints',
+    ],
   ])('refuses %s', (_name, overrides, field) => {
     expect(reasonOf(validateBrief(input(overrides as Partial<LaunchBriefInput>)))).toBe(field);
   });
@@ -109,9 +113,7 @@ describe('validateBrief', () => {
   it('refuses an audience or goal segmented by a health condition', () => {
     const result = validateBrief(
       input({
-        audiences: [
-          { audience: 'b2c', primaryConversion: 'line_add', description: 'คนที่นอนไม่หลับ' },
-        ],
+        audiences: [{ audience: 'b2c', primaryConversion: 'line_add', description: 'คนที่นอนไม่หลับ' }],
       }),
     );
     expect(result).toMatchObject({

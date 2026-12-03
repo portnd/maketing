@@ -267,9 +267,9 @@ describe('stages', () => {
         },
       },
     });
-    expect(
-      step(strategy, { type: 'reopen', to: 'intake', reason: 'brief_changed' }),
-    ).toMatchObject({ stage: 'intake', approvedBriefVersion: null, approvedDossierVersion: null });
+    expect(step(strategy, { type: 'reopen', to: 'intake', reason: 'brief_changed' })).toMatchObject(
+      { stage: 'intake', approvedBriefVersion: null, approvedDossierVersion: null },
+    );
     expect(reason(at('research'), { type: 'reopen', to: 'research', reason: 'new_evidence' })).toBe(
       'invalid_stage_transition',
     );
@@ -289,14 +289,16 @@ describe('stages', () => {
 
 const commandArb: fc.Arbitrary<StageCommand> = fc.oneof(
   fc.constant({ type: 'approve_intake' } as const),
-  fc.record({
-    type: fc.constant('submit_gate' as const),
-    gate: fc.constantFrom(...GATES),
-    approvalId: fc.uuid(),
-    dossierVersion: fc.option(fc.integer({ min: 1, max: 9 }), { nil: undefined }),
-  }).map(({ dossierVersion, ...rest }): StageCommand =>
-    dossierVersion === undefined ? rest : { ...rest, dossierVersion },
-  ),
+  fc
+    .record({
+      type: fc.constant('submit_gate' as const),
+      gate: fc.constantFrom(...GATES),
+      approvalId: fc.uuid(),
+      dossierVersion: fc.option(fc.integer({ min: 1, max: 9 }), { nil: undefined }),
+    })
+    .map(({ dossierVersion, ...rest }): StageCommand =>
+      dossierVersion === undefined ? rest : { ...rest, dossierVersion },
+    ),
   fc.record({
     type: fc.constant('decide_gate' as const),
     gate: fc.constantFrom(...GATES),
@@ -414,5 +416,4 @@ describe('state machine properties', () => {
       }),
     );
   });
-
 });

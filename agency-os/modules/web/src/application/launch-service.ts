@@ -707,7 +707,9 @@ export function createLaunchService(deps: WebDependencies): LaunchService {
           const stored = await tx.launches.update({ ...project, performanceWaiver: waiver });
           await emit(tx, {
             action:
-              waiver === null ? 'web.launch_performance_waiver_cleared' : 'web.launch_performance_waived',
+              waiver === null
+                ? 'web.launch_performance_waiver_cleared'
+                : 'web.launch_performance_waived',
             actor,
             target: { type: 'launch_project', id: stored.id },
             metadata: { projectId: stored.id, brandId: stored.brandId },
@@ -719,4 +721,3 @@ export function createLaunchService(deps: WebDependencies): LaunchService {
       }),
   };
 }
-

@@ -43,18 +43,27 @@ export async function readSnapshot(
   tx: LaunchTransaction,
   project: LaunchProject,
 ): Promise<ResearchSnapshot> {
-  const [brief, keywords, competitors, gaps, opportunities, questions, observations, baseline, runs] =
-    [
-      await tx.briefs.latest(project.id),
-      await tx.keywords.list(project.id, MAX_READ),
-      await tx.competitors.list(project.id),
-      await tx.competitors.listGaps(project.id, MAX_READ),
-      await tx.opportunities.list(project.id, MAX_READ),
-      await tx.geo.listQuestions(project.id),
-      await tx.geo.listObservations(project.id, MAX_READ),
-      await tx.geo.latestBaseline(project.id),
-      await tx.performance.list(project.id, SNAPSHOT_RUNS),
-    ];
+  const [
+    brief,
+    keywords,
+    competitors,
+    gaps,
+    opportunities,
+    questions,
+    observations,
+    baseline,
+    runs,
+  ] = [
+    await tx.briefs.latest(project.id),
+    await tx.keywords.list(project.id, MAX_READ),
+    await tx.competitors.list(project.id),
+    await tx.competitors.listGaps(project.id, MAX_READ),
+    await tx.opportunities.list(project.id, MAX_READ),
+    await tx.geo.listQuestions(project.id),
+    await tx.geo.listObservations(project.id, MAX_READ),
+    await tx.geo.latestBaseline(project.id),
+    await tx.performance.list(project.id, SNAPSHOT_RUNS),
+  ];
   return {
     project,
     brief: brief ?? null,
@@ -75,7 +84,10 @@ export async function rankedKeywords(
   ref: BrandRef,
   keywords: readonly Keyword[],
 ): Promise<{ readonly views: KeywordView[]; readonly range: { from: string; to: string } }> {
-  const range = rankingRange(await deps.analytics.searchConsoleSyncedThrough(ref), deps.clock.now());
+  const range = rankingRange(
+    await deps.analytics.searchConsoleSyncedThrough(ref),
+    deps.clock.now(),
+  );
   const rows =
     keywords.length === 0
       ? []
@@ -148,4 +160,3 @@ export function latestMeasured(snapshot: ResearchSnapshot): PerformanceRun | nul
     snapshot.runs.find((run) => run.status === 'succeeded' && siteHost(run.url) === host) ?? null
   );
 }
-

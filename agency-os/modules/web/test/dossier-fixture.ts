@@ -58,7 +58,11 @@ export function passingDossierInputs(): DossierInputs {
           primaryConversion: 'booking_request',
           description: 'คนทำงานที่เครียดสะสมและอยากพักผ่อน',
         },
-        { audience: 'b2b', primaryConversion: 'b2b_quote', description: 'ฝ่าย HR ที่จัดกิจกรรม wellbeing' },
+        {
+          audience: 'b2b',
+          primaryConversion: 'b2b_quote',
+          description: 'ฝ่าย HR ที่จัดกิจกรรม wellbeing',
+        },
       ],
       currentSiteUrl: 'https://brand.example/',
       constraints: [],

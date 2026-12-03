@@ -71,9 +71,7 @@ export interface KeywordInput {
   readonly cluster: string;
   readonly source: string;
   readonly volume?:
-    | { readonly min: number; readonly max: number; readonly source: string }
-    | null
-    | undefined;
+    { readonly min: number; readonly max: number; readonly source: string } | null | undefined;
   readonly evidenceId?: string | null | undefined;
 }
 
@@ -109,7 +107,13 @@ function volumeOf(
   const source = pickOne(VOLUME_SOURCES, input.volume.source);
   if (source === undefined) return err(invalid(entity, 'volume', 'unknown volume source'));
   if (source === 'keyword_planner' && !fromCollector) return err(collectorOnly());
-  if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || min > max || max > MAX_VOLUME) {
+  if (
+    !Number.isInteger(min) ||
+    !Number.isInteger(max) ||
+    min < 0 ||
+    min > max ||
+    max > MAX_VOLUME
+  ) {
     return err(invalid(entity, 'volume', 'a range of whole numbers, 0 ≤ min ≤ max'));
   }
   return ok({ min, max, source });

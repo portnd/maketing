@@ -89,12 +89,18 @@ describe('prepareKeyword', () => {
     );
     expect(
       reasonOf(
-        prepareKeyword(input({ volume: { min: 10, max: 100, source: 'keyword_planner' } }), context),
+        prepareKeyword(
+          input({ volume: { min: 10, max: 100, source: 'keyword_planner' } }),
+          context,
+        ),
       ),
     ).toBe('collector_only_source');
     expect(
       prepareKeyword(
-        input({ source: 'keyword_planner', volume: { min: 10, max: 100, source: 'keyword_planner' } }),
+        input({
+          source: 'keyword_planner',
+          volume: { min: 10, max: 100, source: 'keyword_planner' },
+        }),
         { ...context, fromCollector: true },
       ),
     ).toMatchObject({ ok: true, value: { source: 'keyword_planner' } });
@@ -122,10 +128,26 @@ describe('prepareKeyword', () => {
     ['a blank cluster', { cluster: '' }, 'cluster'],
     ['an unknown source', { source: 'ahrefs' }, 'source'],
     ['an unknown volume source', { volume: { min: 1, max: 2, source: 'semrush' } }, 'volume'],
-    ['an inverted range', { volume: { min: 5, max: 2, source: 'chat_recorded' }, evidenceId: EVIDENCE }, 'volume'],
-    ['a negative range', { volume: { min: -1, max: 2, source: 'chat_recorded' }, evidenceId: EVIDENCE }, 'volume'],
-    ['a fractional range', { volume: { min: 1.5, max: 2, source: 'chat_recorded' }, evidenceId: EVIDENCE }, 'volume'],
-    ['a huge range', { volume: { min: 1, max: 2e10, source: 'chat_recorded' }, evidenceId: EVIDENCE }, 'volume'],
+    [
+      'an inverted range',
+      { volume: { min: 5, max: 2, source: 'chat_recorded' }, evidenceId: EVIDENCE },
+      'volume',
+    ],
+    [
+      'a negative range',
+      { volume: { min: -1, max: 2, source: 'chat_recorded' }, evidenceId: EVIDENCE },
+      'volume',
+    ],
+    [
+      'a fractional range',
+      { volume: { min: 1.5, max: 2, source: 'chat_recorded' }, evidenceId: EVIDENCE },
+      'volume',
+    ],
+    [
+      'a huge range',
+      { volume: { min: 1, max: 2e10, source: 'chat_recorded' }, evidenceId: EVIDENCE },
+      'volume',
+    ],
     ['a malformed evidence id', { evidenceId: 'e-1' }, 'evidenceId'],
   ])('refuses %s', (_name, overrides, field) => {
     expect(reasonOf(prepareKeyword(input(overrides as Partial<KeywordInput>), context))).toBe(
