@@ -298,10 +298,9 @@ const insight = createInsightService({
 
 // Site performance baselines (ADR 0044 §5): PageSpeed Insights, plus CrUX with a key. Without a
 // key PageSpeed runs keyless at a low shared quota; the key goes in a header, never a URL or a log.
-logger.info(
-  { pagespeed: config.GOOGLE_API_KEY === undefined ? 'keyless' : 'keyed' },
-  'site performance probe ready',
-);
+if (config.GOOGLE_API_KEY === undefined) {
+  logger.info('GOOGLE_API_KEY is not set: PageSpeed runs keyless and the CrUX API is skipped');
+}
 const performanceMeasurer = createPerformanceMeasurer({
   uow: createKyselyLaunchUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
   probe: createPageSpeedProbe({ apiKey: config.GOOGLE_API_KEY?.reveal() }),
