@@ -51,3 +51,5 @@ export {
 export { ATTRIBUTION_DAYS } from './domain/attribution.js';
 export { DEFAULT_HALF_LIFE_WEEKS } from './domain/decay.js';
 export { DEFAULT_STALE_AFTER_WEEKS } from './domain/settings.js';
+export { BANDIT_RULE, BANDIT_FAMILIES } from './domain/bandit.js';
+export { EXAMPLE_RULE, BRIEF_FACETS } from './domain/examples.js';

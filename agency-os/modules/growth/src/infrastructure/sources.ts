@@ -21,6 +21,8 @@ export function createContentFacts(reader: ContentInsights): ContentFacts {
     publishedItems: (ref, window, limit) => reader.publishedItems(ref, window, limit),
     itemsUsingTrends: (ref, limit) => reader.itemsUsingTrends(ref, limit),
     reviewRounds: (ref, window, limit) => reader.reviewRounds(ref, window, limit),
+    similarPublished: (ref, vector, limit) => reader.similarPublished(ref, vector, limit),
+    embeddingCoverage: (ref) => reader.embeddingCoverage(ref),
   };
 }
 

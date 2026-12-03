@@ -1,4 +1,6 @@
+import type { Embedder } from '@agency-os/agent-runtime';
 import type { Clock, IdGenerator, TenantId } from '@agency-os/kernel';
+import { createLearning, type Learning } from './learning.js';
 import { createPlaybook, type Playbook } from './playbook.js';
 import type {
   BrandFacts,
@@ -22,6 +24,11 @@ export interface GrowthServiceDependencies {
   readonly owned: OwnedData;
   /** True when text holds personal identifiers; such text is never stored. */
   readonly containsPersonalData: (text: string) => boolean;
+  /**
+   * Embeds briefs for winning-example search (ADR 0043). Without it, or without a provider key,
+   * the search answers "embeddings not configured" and nothing else changes.
+   */
+  readonly embedder?: Embedder;
   /** The scheduler's cross-tenant lists; only the worker has them. */
   readonly tenants?: GrowthTenantDirectory;
   readonly ids: IdGenerator;
@@ -34,7 +41,8 @@ export interface TenantPage {
 }
 
 export type GrowthService = TrendOperations &
-  Playbook & {
+  Playbook &
+  Learning & {
     scorecard(ref: BrandRef, weeks: number): Promise<Result<GrowthScorecard, AppError>>;
     /** Tenants for the daily trend scan: owned data or live trends, merged by id. */
     listTrendScanTenants(after?: TenantId): Promise<TenantPage>;
@@ -69,6 +77,7 @@ export function createGrowthService(deps: GrowthServiceDependencies): GrowthServ
   return {
     ...createTrendOperations(deps),
     ...createPlaybook(deps),
+    ...createLearning(deps),
     scorecard: createScorecard(deps),
     async listTrendScanTenants(after) {
       const tenants = directory();

@@ -16,6 +16,19 @@ export {
   type TrendScanOutcome,
 } from './application/trends.js';
 export {
+  BANDIT_HOOK_TYPES,
+  EXAMPLE_SEARCH_PURPOSE,
+  type ExampleBrief,
+  type ExamplesStatus,
+  type FamilyView,
+  type NextTests,
+  type RecommendationQuery,
+  type WinningExample,
+  type WinningExamples,
+} from './application/learning.js';
+export type { ArmPosterior, SlotMode, SlotPick } from './domain/bandit.js';
+export { seededRandom, seedFrom, type Random } from './domain/random.js';
+export {
   MAX_LESSON_PAGE,
   MAX_RECHECK_LESSONS,
   SCOPE_VOCABULARY,
@@ -42,6 +55,7 @@ export type {
   OwnedData,
   SettingsStore,
   SignalListQuery,
+  SimilarItemFacts,
   StoredObservation,
   TrendSignalStore,
   TrendStateChange,
