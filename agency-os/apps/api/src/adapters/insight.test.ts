@@ -30,8 +30,8 @@ import {
 
 const TENANT = '01938f3e-0000-7000-8000-000000000001' as TenantId;
 const BRAND = '01938f3e-0000-7000-8000-000000000003' as BrandId;
-const USER = '01938f3e-0000-7000-8000-0000000000a1' as UserId;
-const SCOPE = { tenantId: TENANT, userId: USER };
+const MEMBER = '01938f3e-0000-7000-8000-0000000000a1' as UserId;
+const SCOPE = { tenantId: TENANT, userId: MEMBER };
 const REF = { tenantId: TENANT, brandId: BRAND };
 const AT = new Date('2026-12-02T03:00:00.000Z');
 
@@ -47,7 +47,7 @@ const evidence: Evidence = {
   redactedItems: 0,
   metric: { label: 'impressions', value: 1200 },
   observedOn: '2026-12-01',
-  recordedBy: { type: 'user', id: USER },
+  recordedBy: { type: 'user', id: MEMBER },
   createdAt: AT,
 };
 
@@ -60,7 +60,7 @@ const finding: FindingView = {
   statement: 'Wants clear prices',
   evidenceIds: [evidence.id],
   strength: { evidence: 1, sourceTypes: 1, newestObservedOn: null, label: 'weak' },
-  createdBy: { type: 'user', id: USER },
+  createdBy: { type: 'user', id: MEMBER },
   createdAt: AT,
 };
 
@@ -77,7 +77,7 @@ const persona: PersonaView = {
   status: 'confirmed',
   openApprovalId: null,
   lastConfirmedAt: AT,
-  decidedBy: USER,
+  decidedBy: MEMBER,
   decidedAt: AT,
   staleSince: null,
   retiredAt: null,
@@ -123,7 +123,7 @@ describe('insight DTOs', () => {
       redactedItems: 0,
       metric: { label: 'impressions', value: 1200 },
       observedOn: '2026-12-01',
-      recordedBy: { type: 'user', id: USER },
+      recordedBy: { type: 'user', id: MEMBER },
       createdAt: AT.toISOString(),
     });
     expect(
@@ -133,7 +133,7 @@ describe('insight DTOs', () => {
     expect(toFindingDto(finding).strength).toEqual({ evidence: 1, sourceTypes: 1, label: 'weak' });
     expect(toPersonaDto(persona)).toMatchObject({
       lastConfirmedAt: AT.toISOString(),
-      decidedBy: USER,
+      decidedBy: MEMBER,
       freshUntil: '2027-01-26',
       findings: [{ id: finding.id }],
     });
@@ -183,7 +183,7 @@ describe('createInsightAdapter', () => {
   };
   const models = modelFns as unknown as InsightReadModels;
   const adapter = createInsightAdapter(service, models);
-  const user = { type: 'user', id: USER };
+  const user = { type: 'user', id: MEMBER };
 
   it('acts as the calling user on the brand and maps every result', async () => {
     expect(await adapter.listEvidence(SCOPE, BRAND, { limit: 5 })).toMatchObject({ ok: true });
@@ -221,7 +221,7 @@ describe('createInsightAdapter', () => {
     await adapter.submitPersona(SCOPE, BRAND, persona.id);
     expect(fns.submitPersona).toHaveBeenCalledWith(REF, persona.id, user);
     await adapter.decidePersona(SCOPE, BRAND, persona.id, 'reject', 'note');
-    expect(fns.decidePersona).toHaveBeenCalledWith(REF, persona.id, 'reject', USER, 'note');
+    expect(fns.decidePersona).toHaveBeenCalledWith(REF, persona.id, 'reject', MEMBER, 'note');
     expect(await adapter.retirePersona(SCOPE, BRAND, persona.id)).toMatchObject({
       ok: false,
       error: { code: 'CONFLICT' },

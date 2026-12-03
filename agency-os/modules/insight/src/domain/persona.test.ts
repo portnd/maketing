@@ -22,7 +22,7 @@ import {
 const NOW = new Date('2026-12-03T03:00:00Z');
 const LATER = new Date('2026-12-04T03:00:00Z');
 const TODAY = '2026-12-03';
-const USER = '01938f3e-0000-7000-8000-0000000000cc' as UserId;
+const MEMBER = '01938f3e-0000-7000-8000-0000000000cc' as UserId;
 const APPROVAL = '01938f3e-0000-7000-8000-0000000000dd';
 const F1 = '01938f3e-0000-7000-8000-0000000000f1';
 const F2 = '01938f3e-0000-7000-8000-0000000000f2';
@@ -58,15 +58,15 @@ const withStatus = (status: PersonaStatus): Persona => {
     case 'pending_confirmation':
       return { ...base, status, openApprovalId: APPROVAL };
     case 'confirmed':
-      return { ...base, status, lastConfirmedAt: NOW, decidedBy: USER, decidedAt: NOW };
+      return { ...base, status, lastConfirmedAt: NOW, decidedBy: MEMBER, decidedAt: NOW };
     case 'rejected':
-      return { ...base, status, decidedBy: USER, decidedAt: NOW };
+      return { ...base, status, decidedBy: MEMBER, decidedAt: NOW };
     case 'stale':
       return {
         ...base,
         status,
         lastConfirmedAt: NOW,
-        decidedBy: USER,
+        decidedBy: MEMBER,
         decidedAt: NOW,
         staleSince: NOW,
       };
@@ -203,17 +203,17 @@ describe('persona lifecycle', () => {
 
   it('confirms or rejects only what is pending', () => {
     const pending = withStatus('pending_confirmation');
-    expect(decidePersona(pending, 'approve', USER, LATER)).toMatchObject({
+    expect(decidePersona(pending, 'approve', MEMBER, LATER)).toMatchObject({
       ok: true,
       value: {
         status: 'confirmed',
         openApprovalId: null,
         lastConfirmedAt: LATER,
-        decidedBy: USER,
+        decidedBy: MEMBER,
         decidedAt: LATER,
       },
     });
-    expect(decidePersona(pending, 'reject', USER, LATER)).toMatchObject({
+    expect(decidePersona(pending, 'reject', MEMBER, LATER)).toMatchObject({
       ok: true,
       value: { status: 'rejected', openApprovalId: null, retiredAt: null },
     });
@@ -226,11 +226,11 @@ describe('persona lifecycle', () => {
       staleSince: null,
       openApprovalId: APPROVAL,
     };
-    expect(decidePersona(reconfirming, 'reject', USER, LATER)).toMatchObject({
+    expect(decidePersona(reconfirming, 'reject', MEMBER, LATER)).toMatchObject({
       ok: true,
       value: { status: 'retired', retiredAt: LATER, staleSince: null },
     });
-    expect(decidePersona(reconfirming, 'approve', USER, LATER)).toMatchObject({
+    expect(decidePersona(reconfirming, 'approve', MEMBER, LATER)).toMatchObject({
       ok: true,
       value: { status: 'confirmed', lastConfirmedAt: LATER },
     });
@@ -261,12 +261,12 @@ describe('persona lifecycle', () => {
         expect(submitPersona(persona, APPROVAL, '2026-12-01', TODAY, LATER).ok).toBe(
           submittable.includes(status),
         );
-        expect(decidePersona(persona, 'approve', USER, LATER).ok).toBe(
+        expect(decidePersona(persona, 'approve', MEMBER, LATER).ok).toBe(
           status === 'pending_confirmation',
         );
         expect(retirePersona(persona, LATER).ok).toBe(retirable.includes(status));
         expect(isUsable(persona)).toBe(status === 'confirmed');
-        const refused = decidePersona(persona, 'reject', USER, LATER);
+        const refused = decidePersona(persona, 'reject', MEMBER, LATER);
         expect(refused.ok ? undefined : refused.error).toMatchObject(
           status === 'pending_confirmation'
             ? {}
