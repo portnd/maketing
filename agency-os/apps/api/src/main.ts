@@ -13,6 +13,7 @@ import {
   createWeeklyReportService,
   createWeeklyReportStore,
   createGrowthDataStore,
+  createAudienceDataStore,
 } from '@agency-os/analytics';
 import { loadConfig, readProcessEnvironment } from '@agency-os/config';
 import { createDatabase } from '@agency-os/db';
@@ -51,6 +52,13 @@ import {
   LESSON_APPROVAL_KIND,
 } from '@agency-os/growth';
 import {
+  createBrandFacts as createInsightBrandFacts,
+  createInsightReadModels,
+  createInsightService,
+  createKyselyInsightUnitOfWork,
+  PERSONA_APPROVAL_KIND,
+} from '@agency-os/insight';
+import {
   createKyselyMediaUnitOfWork,
   createMediaService,
   MEDIA_PROPOSAL_KIND,
@@ -86,6 +94,12 @@ import {
   createLandingPageSource,
   createTrendSignalCheck,
 } from './adapters/growth.js';
+import {
+  createInsightAdapter,
+  createOwnedAudienceSource,
+  createPersonaCheck,
+  createPersonaLeadSource,
+} from './adapters/insight.js';
 import {
   createMediaAdapter,
   createMediaBrandSource,
@@ -221,6 +235,60 @@ const growth = createGrowthService({
 });
 const metaAdsReport = createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) });
 
+const containsPersonalData = (text: string) =>
+  Object.values(redactPersonalData(text).counts).some((count) => count > 0);
+const contentInsights = createContentInsightsReader({ db });
+const catalogue = createCatalogueService({
+  uow: bookingUow,
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+const bookings = createBookingService({
+  uow: bookingUow,
+  ids: uuidV7Generator,
+  clock: systemClock,
+  timeZone: BOOKING_TIME_ZONE,
+  slotStepMinutes: DEFAULT_SLOT_STEP_MINUTES,
+});
+const pipeline = createPipelineService({
+  uow: createKyselyPipelineUnitOfWork({
+    db,
+    ids: uuidV7Generator,
+    approvalsIn: createPipelineApprovals({ ids: uuidV7Generator, clock: systemClock }),
+  }),
+  brands: createBrandDirectory(brandBrain),
+  offers: createOfferCatalog(brandBrain),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+
+// Insight (ADR 0035): evidence, findings and personas; owned data through each module's public
+// API, never another module's tables.
+const insightUow = createKyselyInsightUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock });
+const insightBrands = createInsightBrandFacts(brandBrain);
+const insight = createInsightService({
+  uow: insightUow,
+  brands: insightBrands,
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+const insightReadModels = createInsightReadModels({
+  uow: insightUow,
+  brands: insightBrands,
+  owned: createOwnedAudienceSource({
+    analytics: createAudienceDataStore({ db }),
+    catalogue,
+    bookings,
+    pipeline,
+  }),
+  leads: createPersonaLeadSource({
+    content: contentInsights,
+    analytics: createGrowthDataStore({ db }),
+  }),
+  containsPersonalData,
+  clock: systemClock,
+});
+
 const app = await buildApp({
   logger,
   version: config.SERVICE_VERSION,
@@ -243,13 +311,14 @@ const app = await buildApp({
       clock: systemClock,
       // Decided with their own record, under their own permission: the pipeline's outreach and
       // proposals (ADR 0036), content reviews (ADR 0037), gap documents (ADR 0038), playbook
-      // lessons (ADR 0040) and budget proposals (ADR 0042).
+      // lessons (ADR 0040), budget proposals (ADR 0042) and persona confirmations (ADR 0035).
       moduleDecidedKinds: [
         ...PIPELINE_APPROVAL_KINDS,
         CONTENT_REVIEW_KIND,
         GAP_DOCUMENT_REVIEW_KIND,
         LESSON_APPROVAL_KIND,
         MEDIA_PROPOSAL_KIND,
+        PERSONA_APPROVAL_KIND,
       ],
     }),
   ),
@@ -271,18 +340,8 @@ const app = await buildApp({
     },
   ),
   booking: createBookingAdapter({
-    catalogue: createCatalogueService({
-      uow: bookingUow,
-      ids: uuidV7Generator,
-      clock: systemClock,
-    }),
-    bookings: createBookingService({
-      uow: bookingUow,
-      ids: uuidV7Generator,
-      clock: systemClock,
-      timeZone: BOOKING_TIME_ZONE,
-      slotStepMinutes: DEFAULT_SLOT_STEP_MINUTES,
-    }),
+    catalogue,
+    bookings,
     customers: createCustomerService({
       uow: bookingUow,
       cipher: customerCipher,
@@ -302,24 +361,13 @@ const app = await buildApp({
       connectionFacts: createAnalyticsFacts(connections),
     }),
   ),
-  pipeline: createPipelineAdapter(
-    createPipelineService({
-      uow: createKyselyPipelineUnitOfWork({
-        db,
-        ids: uuidV7Generator,
-        approvalsIn: createPipelineApprovals({ ids: uuidV7Generator, clock: systemClock }),
-      }),
-      brands: createBrandDirectory(brandBrain),
-      offers: createOfferCatalog(brandBrain),
-      ids: uuidV7Generator,
-      clock: systemClock,
-    }),
-  ),
+  pipeline: createPipelineAdapter(pipeline),
   content: createContentAdapter(
     createContentService({
       uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
       brands: createContentBrandSource(brandBrain),
       trendSignals: createTrendSignalCheck(growth),
+      personas: createPersonaCheck(insight),
       ids: uuidV7Generator,
       clock: systemClock,
     }),
@@ -343,6 +391,7 @@ const app = await buildApp({
     }),
   ),
   growth: createGrowthAdapter(growth),
+  insight: createInsightAdapter(insight, insightReadModels),
   media: createMediaAdapter(
     createMediaService({
       uow: createKyselyMediaUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),

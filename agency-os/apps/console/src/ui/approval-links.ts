@@ -16,7 +16,9 @@ const asId = (value: unknown): string | undefined =>
  * - playbook lessons (ADR 0040): the brand's growth tab, which shows the lesson with its
  *   evidence, under `content.approve`;
  * - budget proposals (ADR 0042): the proposal's page, with the performance numbers it cites,
- *   under `media.approve`.
+ *   under `media.approve`;
+ * - persona confirmations (ADR 0035): the brand's audience tab, which shows the persona with its
+ *   findings and evidence, under `brand.profile.approve`.
  * Undefined for every other kind. The payload is data from the API; only well-formed ids make
  * it into a link.
  */
@@ -43,6 +45,10 @@ export function moduleDecisionHref(tenantId: string, approval: Approval): string
   if (approval.kind === 'growth.lesson') {
     const lessonId = asId(approval.subject.id);
     return lessonId === undefined ? undefined : `${brand}/growth#lesson-${lessonId}`;
+  }
+  if (approval.kind === 'insight.persona') {
+    const personaId = asId(approval.subject.id);
+    return personaId === undefined ? undefined : `${brand}/audience#persona-${personaId}`;
   }
   if (approval.kind === 'media.budget_proposal') {
     const proposalId = asId(approval.subject.id);

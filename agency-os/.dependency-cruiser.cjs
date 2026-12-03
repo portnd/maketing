@@ -82,6 +82,8 @@ module.exports = {
           '^modules/feedback/src/contract\\.ts$',
           // The Growth Content Loop's dependency-free contract subpath for AI clients (ADR 0040).
           '^modules/growth/src/contract\\.ts$',
+          // The insight module's dependency-free contract subpath for AI clients (ADR 0035).
+          '^modules/insight/src/contract\\.ts$',
           // The Media Engine's dependency-free contract subpath for AI clients (ADR 0042).
           '^modules/media/src/contract\\.ts$',
           '^platform/testing/src/',

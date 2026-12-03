@@ -209,3 +209,12 @@ export {
   type SearchConsoleBrand,
 } from './application/growth-data.js';
 export { createGrowthDataStore } from './infrastructure/kysely-growth-data-store.js';
+export type {
+  AudienceDataStore,
+  CampaignTotals,
+  DateRange,
+  DimensionTotals,
+  Ga4Breakdown,
+  QueryTotals,
+} from './application/audience-data.js';
+export { createAudienceDataStore } from './infrastructure/kysely-audience-data-store.js';

@@ -475,6 +475,10 @@ export interface ContentItems {
   live_url: string | null;
   media_links: Generated<string[]>;
   media_notes: string | null;
+  /**
+   * The confirmed insight.personas row the item is written for (ADR 0035); checked by the API.
+   */
+  persona_id: string | null;
   planned_at: Timestamp | null;
   published_at: Timestamp | null;
   review_approval_id: string | null;
@@ -783,6 +787,76 @@ export interface GrowthTrendStateChanges {
   signal_id: string;
   tenant_id: string;
   to_state: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface InsightEvidence {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  dataset: string | null;
+  excerpt: string;
+  id: string;
+  method: string;
+  metric_label: string | null;
+  metric_value: number | null;
+  observed_on: Timestamp;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  redacted_items: Generated<Int8>;
+  source_type: string;
+  source_url: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface InsightFindingEvidence {
+  created_at: Generated<Timestamp>;
+  evidence_id: string;
+  finding_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface InsightFindings {
+  audience: string | null;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  kind: string;
+  statement: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface InsightPersonaFindings {
+  created_at: Generated<Timestamp>;
+  finding_id: string;
+  persona_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface InsightPersonas {
+  audience: string;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  cta: string;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  description: string;
+  id: string;
+  last_confirmed_at: Timestamp | null;
+  lead_goal: string;
+  name: string;
+  open_approval_id: string | null;
+  retired_at: Timestamp | null;
+  stale_since: Timestamp | null;
+  status: string;
+  tenant_id: string;
   updated_at: Generated<Timestamp>;
 }
 
@@ -1096,6 +1170,11 @@ export interface DB {
   'growth.trend_observations': GrowthTrendObservations;
   'growth.trend_signals': GrowthTrendSignals;
   'growth.trend_state_changes': GrowthTrendStateChanges;
+  'insight.evidence': InsightEvidence;
+  'insight.finding_evidence': InsightFindingEvidence;
+  'insight.findings': InsightFindings;
+  'insight.persona_findings': InsightPersonaFindings;
+  'insight.personas': InsightPersonas;
   'media.budget_proposal_changes': MediaBudgetProposalChanges;
   'media.budget_proposals': MediaBudgetProposals;
   'media.guardrails': MediaGuardrails;

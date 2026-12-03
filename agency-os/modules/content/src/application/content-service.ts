@@ -33,6 +33,8 @@ import {
 import type {
   BrandRef,
   BrandSource,
+  PersonaCheck,
+  PersonaUse,
   TrendSignalCheck,
   ContentTransaction,
   ContentUnitOfWork,
@@ -50,6 +52,8 @@ export interface ContentServiceDependencies {
   readonly brands: BrandSource;
   /** Checks trend signal ids against modules/growth; without it any well-formed id is kept. */
   readonly trendSignals?: TrendSignalCheck;
+  /** Checks persona ids against modules/insight; without it no item may name a persona. */
+  readonly personas?: PersonaCheck;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }
@@ -139,6 +143,7 @@ const CHANGED_FIELDS = [
   'trendSignalIds',
   'variantGroup',
   'variantLabel',
+  'personaId',
 ] as const;
 
 function changedFields(before: ContentItem, after: ContentItem): string[] {
@@ -302,6 +307,48 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
         );
   }
 
+  /** What insight says about the persona an input names; undefined when it names none. */
+  async function personaUseOf(
+    ref: BrandRef,
+    personaId: string | null | undefined,
+  ): Promise<PersonaUse | undefined> {
+    if (personaId === undefined || personaId === null) return undefined;
+    if (deps.personas === undefined) return { usable: false, reason: 'not_found' };
+    return deps.personas.personaUse(ref, personaId.trim().toLowerCase());
+  }
+
+  /**
+   * Refuses naming a persona that is not confirmed (CONFLICT `persona_not_confirmed`), unknown
+   * (VALIDATION_FAILED) or for the other audience (CONFLICT `persona_audience_mismatch`). An item
+   * that already names the persona keeps it, even after the persona turns stale or is retired,
+   * as long as its audience stays the same.
+   */
+  async function personaProblem(
+    ref: BrandRef,
+    item: ContentItem,
+    before: ContentItem | undefined,
+  ): Promise<AppError | undefined> {
+    if (item.personaId === null) return undefined;
+    if (before?.personaId === item.personaId && before.audience === item.audience) return undefined;
+    const use = await personaUseOf(ref, item.personaId);
+    /* v8 ignore next -- the item names a persona, so there is an answer */
+    if (use === undefined) return undefined;
+    if (!use.usable) {
+      return use.reason === 'not_found'
+        ? new AppError('VALIDATION_FAILED', 'Invalid content item: unknown persona', {
+            details: { field: 'personaId' },
+          })
+        : new AppError('CONFLICT', 'Only a confirmed persona can be chosen for content', {
+            details: { reason: 'persona_not_confirmed', field: 'personaId' },
+          });
+    }
+    return use.audience === item.audience
+      ? undefined
+      : new AppError('CONFLICT', "The persona is for the other audience than the item's", {
+          details: { reason: 'persona_audience_mismatch', field: 'personaId' },
+        });
+  }
+
   return {
     async createItem(command) {
       const now = deps.clock.now();
@@ -318,6 +365,8 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
       const trends = await unknownTrends(command, created.value.trendSignalIds);
       if (!trends.ok) return trends;
       const item = created.value;
+      const personaIssue = await personaProblem(command, item, undefined);
+      if (personaIssue !== undefined) return err(personaIssue);
       return deps.uow.run(scopeOf(command), async (tx) => {
         await tx.items.insert(item);
         expectOk(
@@ -369,6 +418,8 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
         const now = deps.clock.now();
         const edited = editContentItem(item, command.input, now);
         if (!edited.ok) return edited;
+        const personaIssue = await personaProblem(command, edited.value, item);
+        if (personaIssue !== undefined) return err(personaIssue);
         const changed = changedFields(item, edited.value);
         if (changed.length === 0) return ok(item);
         const stored = await tx.items.update(edited.value);

@@ -60,6 +60,16 @@ import type {
   ProposalStatus,
   SizeBand,
 } from '@agency-os/pipeline/contract';
+import type {
+  Audience,
+  EvidenceMethod,
+  EvidenceSourceType,
+  FindingKind as InsightFindingKind,
+  LeadGoal,
+  PersonaStatus,
+  SearchIntent,
+  StrengthLabel,
+} from '@agency-os/insight/contract';
 import type { Role } from './auth/permissions.js';
 
 export interface UserRecord {
@@ -1168,6 +1178,8 @@ export interface ContentItemDto {
   readonly trendSignalIds: string[];
   readonly variantGroup?: string;
   readonly variantLabel?: string;
+  /** The insight persona the item is written for (ADR 0035). */
+  readonly personaId?: string;
   /** The UTM campaign (`ct-<12 hex>`) GA4 and Meta results are attributed by. */
   readonly campaign: string;
   /** The tagged landing-page link; absent for website items or without a landing page. */
@@ -1226,6 +1238,8 @@ export interface ContentFieldsDto {
   readonly trendSignalIds?: readonly string[] | undefined;
   readonly variantGroup?: string | null | undefined;
   readonly variantLabel?: string | null | undefined;
+  /** A confirmed insight persona of the brand (ADR 0035); null clears it. */
+  readonly personaId?: string | null | undefined;
 }
 
 /** Transitions that take no input beyond the item. */
@@ -2086,4 +2100,247 @@ export interface MediaPort {
     BudgetProposalDto
   >;
   readonly markApplied: Scoped<[proposalId: string, note: string], BudgetProposalDto>;
+}
+
+/** Insight (ADR 0035): evidence, findings and personas, as the HTTP layer sees them. */
+export interface EvidenceDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly sourceType: EvidenceSourceType;
+  readonly method: EvidenceMethod;
+  readonly sourceUrl?: string;
+  readonly dataset?: string;
+  readonly excerpt: string;
+  readonly redactedItems: number;
+  readonly metric?: { readonly label: string; readonly value: number };
+  readonly observedOn: string;
+  readonly recordedBy: ActorDto;
+  readonly createdAt: string;
+}
+
+export interface EvidenceInputDto {
+  readonly sourceType: string;
+  readonly method: string;
+  readonly sourceUrl?: string | undefined;
+  readonly dataset?: string | undefined;
+  readonly excerpt: string;
+  readonly metric?: { readonly label: string; readonly value: number } | undefined;
+  readonly observedOn: string;
+}
+
+export interface StrengthDto {
+  readonly evidence: number;
+  readonly sourceTypes: number;
+  readonly newestObservedOn?: string;
+  readonly label: StrengthLabel;
+}
+
+export interface FindingDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly kind: InsightFindingKind;
+  readonly audience?: Audience;
+  readonly statement: string;
+  readonly evidenceIds: string[];
+  readonly strength: StrengthDto;
+  readonly createdBy: ActorDto;
+  readonly createdAt: string;
+}
+
+export interface FindingInputDto {
+  readonly kind: string;
+  readonly audience?: string | undefined;
+  readonly statement: string;
+  readonly evidenceIds: readonly string[];
+}
+
+export interface PersonaDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly name: string;
+  readonly audience: Audience;
+  readonly description: string;
+  readonly leadGoal: LeadGoal;
+  readonly cta: string;
+  readonly findingIds: string[];
+  readonly status: PersonaStatus;
+  readonly openApprovalId?: string;
+  readonly lastConfirmedAt?: string;
+  readonly decidedBy?: string;
+  readonly decidedAt?: string;
+  readonly staleSince?: string;
+  readonly retiredAt?: string;
+  readonly strength: StrengthDto;
+  readonly freshUntil?: string;
+  readonly findings: FindingDto[];
+  readonly createdBy: ActorDto;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface PersonaInputDto {
+  readonly name: string;
+  readonly audience: string;
+  readonly description: string;
+  readonly leadGoal: string;
+  readonly cta: string;
+  readonly findingIds: readonly string[];
+}
+
+export interface ThemeDto {
+  readonly theme: string;
+  readonly queries: number;
+  readonly impressions: number;
+  readonly clicks: number;
+}
+
+export interface DimensionDto {
+  readonly value: string;
+  readonly sessions: number;
+  readonly keyEvents: number;
+}
+
+export interface CountDto {
+  readonly label: string;
+  readonly count: number;
+}
+
+export interface OwnedAudienceDto {
+  readonly from: string;
+  readonly to: string;
+  readonly searchConsole: {
+    readonly totalQueries: number;
+    readonly droppedForPersonalData: number;
+    readonly topQueries: {
+      readonly query: string;
+      readonly impressions: number;
+      readonly clicks: number;
+      readonly mentionsHealthCondition: boolean;
+    }[];
+    readonly intents: (ThemeDto & { readonly theme: SearchIntent })[];
+    readonly tokens: ThemeDto[];
+  };
+  readonly ga4: {
+    readonly channels: DimensionDto[];
+    readonly devices: DimensionDto[];
+    readonly landingPages: DimensionDto[];
+  };
+  readonly metaAds: {
+    readonly campaigns: {
+      readonly campaignName: string;
+      readonly impressions: number;
+      readonly clicks: number;
+      readonly leads: number;
+      readonly spendMinor: number;
+      readonly currency: string;
+    }[];
+  };
+  readonly booking:
+    | { readonly available: false }
+    | {
+        readonly available: true;
+        readonly total: number;
+        readonly services: CountDto[];
+        readonly areas: CountDto[];
+        readonly repeat: {
+          readonly identifiedCustomers: number;
+          readonly repeatCustomers: number;
+          readonly rate?: number;
+        };
+      };
+  readonly b2bIcp?: {
+    readonly industries: string[];
+    readonly sizeBands: string[];
+    readonly regions: string[];
+    readonly roles: string[];
+    readonly notes?: string;
+  };
+}
+
+export interface PersonaLeadsDto {
+  readonly from: string;
+  readonly to: string;
+  readonly attributionDays: number;
+  readonly personas: {
+    readonly personaId: string;
+    readonly name: string;
+    readonly status: PersonaStatus;
+    readonly items: number;
+    readonly sessions: number;
+    readonly keyEvents: number;
+    readonly metaLeads: number;
+    readonly leads: number;
+  }[];
+}
+
+export interface InsightPort {
+  listEvidence(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: { readonly sourceType?: EvidenceSourceType | undefined; readonly limit: number },
+  ): Promise<Result<EvidenceDto[], AppError>>;
+  recordEvidence(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: EvidenceInputDto,
+  ): Promise<Result<EvidenceDto, AppError>>;
+  listFindings(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: { readonly kind?: InsightFindingKind | undefined; readonly limit: number },
+  ): Promise<Result<FindingDto[], AppError>>;
+  proposeFinding(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: FindingInputDto,
+  ): Promise<Result<FindingDto, AppError>>;
+  addFindingEvidence(
+    scope: TenantAccessScope,
+    brandId: string,
+    findingId: string,
+    evidenceIds: readonly string[],
+  ): Promise<Result<FindingDto, AppError>>;
+  listPersonas(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: { readonly status?: PersonaStatus | undefined; readonly limit: number },
+  ): Promise<Result<PersonaDto[], AppError>>;
+  getPersona(
+    scope: TenantAccessScope,
+    brandId: string,
+    personaId: string,
+  ): Promise<Result<PersonaDto, AppError>>;
+  proposePersona(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: PersonaInputDto,
+    submit: boolean,
+  ): Promise<Result<PersonaDto, AppError>>;
+  submitPersona(
+    scope: TenantAccessScope,
+    brandId: string,
+    personaId: string,
+  ): Promise<Result<PersonaDto, AppError>>;
+  decidePersona(
+    scope: TenantAccessScope,
+    brandId: string,
+    personaId: string,
+    decision: 'approve' | 'reject',
+    note?: string,
+  ): Promise<Result<PersonaDto, AppError>>;
+  retirePersona(
+    scope: TenantAccessScope,
+    brandId: string,
+    personaId: string,
+  ): Promise<Result<PersonaDto, AppError>>;
+  ownedAudience(
+    scope: TenantAccessScope,
+    brandId: string,
+    days: number,
+  ): Promise<Result<OwnedAudienceDto, AppError>>;
+  personaLeads(
+    scope: TenantAccessScope,
+    brandId: string,
+    days: number,
+  ): Promise<Result<PersonaLeadsDto, AppError>>;
 }

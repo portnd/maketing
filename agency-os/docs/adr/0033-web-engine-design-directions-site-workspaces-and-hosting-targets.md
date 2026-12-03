@@ -1,9 +1,17 @@
 # 0033. Web Engine: design directions as data, one site workspace per brand, pluggable hosting targets
 
-- **Status:** Accepted (2026-12-02, founder decision D9)
+- **Status:** Accepted (2026-12-02, founder decision D9); the research stage is amended by
+  [0035](0035-research-sources-and-insight-model.md) (2026-12-03)
 - **Date:** 2026-12-02
 - **Deciders:** Founder (approved 2026-12-02, D9), Claude
 - **Related:** ACTION_PLAN §8.14 (new), §8.5, §8.6, §8.11, §9.5; ENGINEERING_STANDARDS §2, §3, §5, §7; ADR [0016](0016-provider-abstraction-for-creative-generation.md), [0017](0017-nextjs-react-tailwind-shadcn-frontend.md), [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md), [0028](0028-data-foundation-analytics-warehouse-and-credential-vault.md), [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md)
+
+> **Amended by [ADR 0035](0035-research-sources-and-insight-model.md) (2026-12-03).** The research
+> stage that comes before design (ACTION_PLAN §8.15.4) has its own decision. It covers the research
+> sources and their verified conditions, the evidence → finding → persona model in `modules/insight`,
+> the `insight.persona` confirmation gate, and how the Research Dossier and the
+> `research_approved` / `personas_confirmed` launch gates read that model. The design directions in
+> §3 below must cite confirmed personas.
 
 ## Context
 

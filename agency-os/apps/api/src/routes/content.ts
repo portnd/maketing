@@ -90,6 +90,7 @@ const itemView = z.object({
   trendSignalIds: z.array(z.uuid()),
   variantGroup: z.string().optional(),
   variantLabel: z.string().optional(),
+  personaId: z.uuid().optional(),
   campaign: z.string().describe('The UTM campaign results are attributed by: ct-<12 hex>'),
   trackingLink: z
     .string()
@@ -131,6 +132,7 @@ const fields = {
   trendSignalIds: z.array(z.uuid()).max(MAX_TREND_SIGNALS),
   variantGroup: z.string().max(60).nullable(),
   variantLabel: z.string().max(20).nullable(),
+  personaId: z.uuid().nullable(),
 };
 
 /** The creator brief (ADR 0040), the same on create and update. */
@@ -141,6 +143,7 @@ const briefFields = {
   trendSignalIds: fields.trendSignalIds.optional(),
   variantGroup: fields.variantGroup.optional(),
   variantLabel: fields.variantLabel.optional(),
+  personaId: fields.personaId.optional(),
 };
 
 const FIELDS_DESCRIPTION =
@@ -149,7 +152,8 @@ const FIELDS_DESCRIPTION =
   'Hashtags are stored without # and unique ignoring case (at most 30); media links are https. ' +
   'The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 ' +
   'trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case ' +
-  'letters, digits and hyphens) with a label.';
+  'letters, digits and hyphens) with a label. A persona (ADR 0035) must be confirmed and for the ' +
+  "item's audience (409 otherwise; 400 when unknown); an item keeps it after the persona ages.";
 
 /**
  * Content Engine v1 (ADR 0037): content items per brand, their review (autonomy L1: a person

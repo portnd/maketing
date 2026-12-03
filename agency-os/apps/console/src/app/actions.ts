@@ -6,6 +6,7 @@ import type { FormState } from '../server/actions/form-state';
 import * as content from '../server/actions/content-handlers';
 import * as feedback from '../server/actions/feedback-handlers';
 import * as growth from '../server/actions/growth-handlers';
+import * as insight from '../server/actions/insight-handlers';
 import * as handlers from '../server/actions/handlers';
 import * as media from '../server/actions/media-handlers';
 import * as pipeline from '../server/actions/pipeline-handlers';
@@ -500,4 +501,28 @@ export async function markBudgetProposalAppliedAction(
   return finish(
     await media.markProposalApplied(await requireApi('/'), tenantId, brandId, proposalId, form),
   );
+}
+
+// Insight (ADR 0035).
+
+export async function decidePersonaAction(
+  tenantId: string,
+  brandId: string,
+  personaId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await insight.decidePersona(await requireApi('/'), tenantId, brandId, personaId, form),
+  );
+}
+
+export async function retirePersonaAction(
+  tenantId: string,
+  brandId: string,
+  personaId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await insight.retirePersona(await requireApi('/'), tenantId, brandId, personaId));
 }

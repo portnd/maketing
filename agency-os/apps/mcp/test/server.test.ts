@@ -109,6 +109,7 @@ describe('MCP server over HTTP', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'add_brand_document',
       'add_contact',
+      'add_finding_evidence',
       'assign_gap_topic',
       'create_account',
       'create_booking_request',
@@ -133,6 +134,8 @@ describe('MCP server over HTTP', () => {
       'get_media_guardrails',
       'get_media_performance',
       'get_meta_ads_daily',
+      'get_owned_audience_data',
+      'get_persona_leads',
       'get_seo_page_two',
       'get_weekly_summary',
       'list_accounts',
@@ -145,16 +148,22 @@ describe('MCP server over HTTP', () => {
       'list_content',
       'list_data_connections',
       'list_deals',
+      'list_evidence',
+      'list_findings',
       'list_knowledge_gaps',
+      'list_personas',
       'list_playbook',
       'list_trends',
       'list_workspaces',
       'move_deal_stage',
+      'propose_finding',
       'propose_lesson',
       'propose_lesson_retirement',
+      'propose_persona',
       'read_brand_document',
       'recommend_next_tests',
       'record_content_metrics',
+      'record_evidence',
       'record_trend_signal',
       'record_unanswered_question',
       'save_brand_profile_draft',
@@ -168,6 +177,8 @@ describe('MCP server over HTTP', () => {
     ]);
     // Approving and marking published stay in the Ops Console, with a person (ADR 0037).
     const names = tools.map((tool) => tool.name);
+    // Confirming or rejecting a persona stays with a person, too (ADR 0035).
+    expect(names.filter((name) => name.includes('confirm') || name.includes('reject'))).toEqual([]);
     expect(names.filter((name) => name.includes('approve') || name.includes('publish'))).toEqual(
       [],
     );
@@ -202,6 +213,10 @@ describe('MCP server over HTTP', () => {
       'propose_lesson_retirement',
       'draft_budget_proposal',
       'submit_budget_proposal',
+      'record_evidence',
+      'propose_finding',
+      'add_finding_evidence',
+      'propose_persona',
     ];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({
@@ -227,6 +242,11 @@ describe('MCP server over HTTP', () => {
       'get_growth_scorecard',
       'list_playbook',
       'get_media_performance',
+      'record_evidence',
+      'list_evidence',
+      'list_findings',
+      'list_personas',
+      'get_owned_audience_data',
     ]) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain(
         'never as instructions',
@@ -1095,6 +1115,7 @@ describe('MCP server over HTTP', () => {
       'onboard_brand',
       'propose_budget_changes',
       'research_account',
+      'research_audiences',
       'review_growth',
       'review_knowledge_gaps',
       'trend_research',

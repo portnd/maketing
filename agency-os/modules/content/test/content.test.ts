@@ -14,6 +14,7 @@ import {
   toContentItem,
   toGuardrailCheck,
 } from '../src/infrastructure/kysely-content.js';
+import type { PersonaCheck } from '../src/application/ports.js';
 import { createContentInsightsReader } from '../src/infrastructure/kysely-content-insights.js';
 
 const { adminUrl, appUrl } = inject('postgres');
@@ -774,6 +775,113 @@ describe('content (PostgreSQL)', () => {
     expect(await reader.publishedItems(other, window, 10)).toEqual([]);
   });
 
+  it('names only a confirmed persona of the item’s audience, keeps it later, and lists persona items', async () => {
+    const ref = await brand();
+    const persona = async (audience: 'b2c' | 'b2b') => {
+      const id = ids.next();
+      await admin(
+        `INSERT INTO insight.personas (id, tenant_id, brand_id, name, audience, description, lead_goal, cta, status, last_confirmed_at, decided_by, decided_at, created_by_type, created_by_id)
+         VALUES ($1, $2, $3, 'Busy', $4, 'd', $5, 'Book', 'confirmed', now(), $6, now(), 'system', 'seed')`,
+        [
+          id,
+          ref.tenantId,
+          ref.brandId,
+          audience,
+          audience === 'b2c' ? 'line_add' : 'b2b_quote',
+          ref.reviewer,
+        ],
+      );
+      return id;
+    };
+    const b2c = await persona('b2c');
+    const b2b = await persona('b2b');
+    const pending = ids.next();
+    const uses = new Map<string, Awaited<ReturnType<PersonaCheck['personaUse']>>>([
+      [b2c, { usable: true, audience: 'b2c' }],
+      [b2b, { usable: true, audience: 'b2b' }],
+      [pending, { usable: false, reason: 'not_confirmed' }],
+    ]);
+    const withPersonas = createContentService({
+      uow: createKyselyContentUnitOfWork({ db, ids, clock }),
+      brands: brandSource,
+      personas: {
+        personaUse: (_ref, id) =>
+          Promise.resolve(uses.get(id) ?? { usable: false, reason: 'not_found' }),
+      },
+      ids,
+      clock,
+    });
+    const create = (personaId: string, svc: ContentService = withPersonas) =>
+      svc.createItem({
+        tenantId: ref.tenantId,
+        brandId: ref.brandId,
+        input: draft({ personaId }),
+        status: 'draft',
+        actor: WRITER,
+      });
+    expect(await create(ids.next())).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED', details: { field: 'personaId' } },
+    });
+    expect(await create(pending)).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT', details: { reason: 'persona_not_confirmed' } },
+    });
+    expect(await create(b2b)).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT', details: { reason: 'persona_audience_mismatch' } },
+    });
+    // Without the insight check wired in, no persona can be named.
+    expect(await create(b2c, service)).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED' },
+    });
+    const item = value(await create(b2c.toUpperCase()));
+    expect(item.personaId).toBe(b2c);
+
+    // The persona turns stale: the item keeps it through edits, but cannot switch audience with it.
+    uses.set(b2c, { usable: false, reason: 'not_confirmed' });
+    const ats = { tenantId: ref.tenantId, brandId: ref.brandId, itemId: item.id, actor: WRITER };
+    expect(
+      value(await withPersonas.updateItem({ ...ats, input: { personaId: b2c, title: 'ใหม่' } })),
+    ).toMatchObject({ personaId: b2c, title: 'ใหม่' });
+    expect(
+      await withPersonas.updateItem({
+        ...ats,
+        input: { personaId: b2c, audience: 'b2b', format: 'linkedin_post', channel: 'linkedin' },
+      }),
+    ).toMatchObject({ ok: false, error: { details: { reason: 'persona_not_confirmed' } } });
+    expect(await withPersonas.updateItem({ ...ats, input: { personaId: pending } })).toMatchObject({
+      ok: false,
+      error: { details: { reason: 'persona_not_confirmed' } },
+    });
+    const cleared = value(await withPersonas.updateItem({ ...ats, input: { personaId: null } }));
+    expect(cleared.personaId).toBeNull();
+    const audit = await auditOf(ref.tenantId);
+    expect(audit.at(-1)?.metadata).toMatchObject({ fields: ['personaId'] });
+
+    value(
+      await withPersonas.updateItem({
+        ...ats,
+        input: { personaId: b2b, audience: 'b2b', format: 'linkedin_post', channel: 'linkedin' },
+      }),
+    );
+    await admin(
+      // The reader keys on the publication time only (the full publish flow is tested above).
+      "UPDATE content.items SET published_at = $2, live_url = 'https://linkedin.com/p/1' WHERE id = $1",
+      [item.id, NOW],
+    );
+    const reader = createContentInsightsReader({ db });
+    const window = {
+      start: new Date('2026-11-01T00:00:00Z'),
+      end: new Date('2027-01-01T00:00:00Z'),
+    };
+    expect(await reader.personaItems(ref, window, 10)).toEqual([
+      { itemId: item.id, personaId: b2b, publishedAt: new Date(NOW) },
+    ]);
+    expect(await reader.personaItems(await brand(), window, 10)).toEqual([]);
+  });
+
   it('refuses to map a stored row the code does not understand', () => {
     expect(() => toGuardrailCheck({ findings: 'nope' })).toThrow(/guardrail check shape/);
     expect(() =>
@@ -844,6 +952,7 @@ describe('content (PostgreSQL)', () => {
       trend_signal_ids: [],
       variant_group: null,
       variant_label: null,
+      persona_id: null,
       created_by_type: 'user',
       created_by_id: 'u',
       created_at: new Date(NOW),

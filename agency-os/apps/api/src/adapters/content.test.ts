@@ -57,6 +57,7 @@ function item(overrides: Partial<ContentItem> = {}): ContentItem {
     trendSignalIds: [],
     variantGroup: null,
     variantLabel: null,
+    personaId: null,
     createdBy: { type: 'user', id: MEMBER_ID },
     createdAt: AT,
     updatedAt: AT,
@@ -193,6 +194,7 @@ describe('the creator brief and the tracking link (ADR 0040)', () => {
         trendSignalIds: ['01938f3e-0000-7000-8000-0000000000f1'],
         variantGroup: 'g1',
         variantLabel: 'a',
+        personaId: '01938f3e-0000-7000-8000-0000000000e3',
       }),
       pages,
     );
@@ -203,6 +205,7 @@ describe('the creator brief and the tracking link (ADR 0040)', () => {
       trendSignalIds: ['01938f3e-0000-7000-8000-0000000000f1'],
       variantGroup: 'g1',
       variantLabel: 'a',
+      personaId: '01938f3e-0000-7000-8000-0000000000e3',
       campaign: 'ct-0000000000c1',
       trackingLink:
         'https://brand.example/book?utm_source=instagram&utm_medium=social&utm_campaign=ct-0000000000c1&utm_content=a',
@@ -211,6 +214,7 @@ describe('the creator brief and the tracking link (ADR 0040)', () => {
       toContentItemDto(item({ channel: 'website', format: 'blog_post' }), pages),
     ).not.toHaveProperty('trackingLink');
     expect(toContentItemDto(item(), null)).not.toHaveProperty('trackingLink');
+    expect(toContentItemDto(item(), null)).not.toHaveProperty('personaId');
   });
 
   it('passes the brief through as input', () => {
@@ -222,8 +226,10 @@ describe('the creator brief and the tracking link (ADR 0040)', () => {
         trendSignalIds: ['x'],
         variantGroup: null,
         variantLabel: 'b',
+        personaId: null,
       }),
     ).toMatchObject({
+      personaId: null,
       goal: 'line_add',
       hook: null,
       hookType: 'story',

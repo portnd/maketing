@@ -316,6 +316,19 @@ describe('labels and links', () => {
         approval({ kind: 'growth.lesson', subject: { type: 'lesson', id: 'nope' } }),
       ),
     ).toBeUndefined();
+    const persona = '01938f3e-0000-7000-8000-0000000000e3';
+    expect(
+      moduleDecisionHref(
+        T,
+        approval({ kind: 'insight.persona', subject: { type: 'persona', id: persona } }),
+      ),
+    ).toBe(`/t/${T}/brands/${B}/audience#persona-${persona}`);
+    expect(
+      moduleDecisionHref(
+        T,
+        approval({ kind: 'insight.persona', subject: { type: 'persona', id: 'nope' } }),
+      ),
+    ).toBeUndefined();
     expect(moduleDecisionHref(T, approval({ payload: { brandId: '../x' } }))).toBeUndefined();
     expect(moduleDecisionHref(T, approval({ payload: {} }))).toBeUndefined();
     expect(

@@ -31,8 +31,11 @@ describe('roleGrants', () => {
   // content.read, content.write, content.approve,
   // feedback.read, feedback.write, feedback.approve,
   // growth.read, growth.write,
+  // insight.read, insight.write,
   // media.read, media.write, media.approve, media.kill
   type Row = [
+    boolean,
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -94,6 +97,8 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      T,
     ],
     strategist: [
       T,
@@ -123,6 +128,8 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      T,
       F,
       F,
     ],
@@ -144,6 +151,8 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      T,
+      T,
       T,
       T,
       T,
@@ -185,6 +194,8 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      T,
+      F,
       F,
       F,
     ],
@@ -215,11 +226,45 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      F,
+      T,
       T,
       T,
       T,
     ],
-    ops: [T, F, T, T, T, F, F, F, T, F, T, T, T, T, T, T, F, T, F, F, T, T, F, T, F, T, F, F, F],
+    ops: [
+      T,
+      F,
+      T,
+      T,
+      T,
+      F,
+      F,
+      F,
+      T,
+      F,
+      T,
+      T,
+      T,
+      T,
+      T,
+      T,
+      F,
+      T,
+      F,
+      F,
+      T,
+      T,
+      F,
+      T,
+      F,
+      T,
+      F,
+      T,
+      F,
+      F,
+      F,
+    ],
     client_admin: [
       T,
       T,
@@ -246,6 +291,8 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      F,
       T,
       T,
       T,
@@ -275,6 +322,8 @@ describe('roleGrants', () => {
       T,
       F,
       T,
+      T,
+      F,
       T,
       F,
       T,
@@ -310,13 +359,15 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      T,
+      F,
       F,
       F,
     ],
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(29);
+    expect(PERMISSIONS).toHaveLength(31);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [
@@ -352,6 +403,7 @@ describe('grantedPermissions', () => {
       'content.read',
       'feedback.read',
       'growth.read',
+      'insight.read',
       'media.read',
     ]);
   });
@@ -418,5 +470,26 @@ describe('client portal capabilities', () => {
     ['media.approve', ['client_admin']],
   ] as const)('%s is held by %j', (permission, roles) => {
     expect(holders(permission)).toEqual(roles);
+  });
+});
+
+describe('insight grants (ADR 0035)', () => {
+  const holders = (permission: Permission) => ROLES.filter((role) => roleGrants(role, permission));
+
+  it('lets every role read evidence, findings, personas and leads per persona', () => {
+    expect(holders('insight.read')).toEqual([...ROLES]);
+  });
+
+  it('lets the people who research and author strategy record and propose', () => {
+    expect(holders('insight.write')).toEqual(['agency_owner', 'strategist', 'creative']);
+  });
+
+  it('has personas confirmed by the profile approvers: the Creative Director side and the client', () => {
+    expect(holders('brand.profile.approve')).toEqual([
+      'agency_owner',
+      'creative',
+      'client_admin',
+      'client_approver',
+    ]);
   });
 });

@@ -1,0 +1,877 @@
+/** Insight against PostgreSQL 17: evidence, findings, personas, the gate, freshness, RLS. */
+import { createDatabase, type Database } from '@agency-os/db';
+import { campaignCode as growthCampaignCode } from '@agency-os/growth';
+import { AppError, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
+import { ManualClock, withClient } from '@agency-os/testing';
+import { randomBytes } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import {
+  createInsightService,
+  INSIGHT_TENANT_PAGE,
+  type InsightService,
+} from '../src/application/insight-service.js';
+import type { OwnedAudienceSource, PersonaLeadSource } from '../src/application/ports.js';
+import { createInsightReadModels } from '../src/application/read-models.js';
+import type { BrandId } from '../src/domain/common.js';
+import type { EvidenceInput } from '../src/domain/evidence.js';
+import type { PersonaInput } from '../src/domain/persona.js';
+import { campaignCode } from '../src/domain/persona-leads.js';
+import {
+  createInsightTenantDirectory,
+  createKyselyInsightUnitOfWork,
+  narrow,
+  toEvidence,
+  toFinding,
+  toPersona,
+} from '../src/infrastructure/kysely-insight.js';
+import { createBrandFacts } from '../src/infrastructure/sources.js';
+
+const { adminUrl, appUrl, relayUrl } = inject('postgres');
+const ids = uuidV7Generator;
+const NOW = '2026-12-03T03:00:00.000Z';
+const DAY = 86_400_000;
+const CHAT = { type: 'agent' as const, id: 'claude-chat:user-1' };
+
+interface Ref {
+  tenantId: TenantId;
+  brandId: BrandId;
+  reviewer: UserId;
+}
+
+const admin = <T>(sql: string, params: unknown[]) =>
+  withClient(adminUrl, async (client) => (await client.query<T & object>(sql, params)).rows);
+
+async function newBrand(tenantId?: TenantId): Promise<Ref> {
+  const tenant = tenantId ?? ids.next<'TenantId'>();
+  const brandId = ids.next<'BrandId'>();
+  const reviewer = ids.next<'UserId'>();
+  const suffix = randomBytes(5).toString('hex');
+  await withClient(adminUrl, async (client) => {
+    if (tenantId === undefined) {
+      await client.query('INSERT INTO core.tenants (id, slug, name) VALUES ($1, $2, $2)', [
+        tenant,
+        `in-${suffix}`,
+      ]);
+    }
+    await client.query('INSERT INTO brand_brain.brands (id, tenant_id, name) VALUES ($1, $2, $3)', [
+      brandId,
+      tenant,
+      `Brand ${suffix}`,
+    ]);
+    await client.query(
+      'INSERT INTO core.users (id, idp_subject, email, display_name) VALUES ($1, $2, $3, $4)',
+      [reviewer, `idp|${suffix}`, `${suffix}@example.com`, 'Reviewer'],
+    );
+  });
+  return { tenantId: tenant, brandId, reviewer };
+}
+
+const auditOf = (tenantId: TenantId) =>
+  admin<{ action: string; metadata: Record<string, unknown> }>(
+    'SELECT action, metadata FROM core.audit_events WHERE tenant_id = $1 ORDER BY seq',
+    [tenantId],
+  );
+
+const outboxOf = (tenantId: TenantId) =>
+  admin<{ event_type: string; payload: Record<string, unknown> }>(
+    'SELECT event_type, payload FROM core.outbox_events WHERE tenant_id = $1 ORDER BY created_at, id',
+    [tenantId],
+  );
+
+function value<T>(result: { ok: true; value: T } | { ok: false; error: Error }): T {
+  if (!result.ok) throw result.error;
+  return result.value;
+}
+
+const evidence = (overrides: Partial<EvidenceInput> = {}): EvidenceInput => ({
+  sourceType: 'pantip',
+  method: 'chat_web',
+  sourceUrl: `https://pantip.com/topic/${String(randomBytes(3).readUIntBE(0, 3))}`,
+  excerpt: 'คนถามว่าซาวด์บาธที่บ้านปลอดภัยไหม และราคาเท่าไหร่',
+  observedOn: '2026-12-01',
+  ...overrides,
+});
+
+describe('insight (PostgreSQL)', () => {
+  let db: Database;
+  let relay: Database;
+  let service: InsightService;
+  const clock = new ManualClock(NOW);
+  const brands = new Set<string>();
+
+  beforeAll(() => {
+    const options = {
+      applicationName: 'insight-tests',
+      maxConnections: 6,
+      connectionTimeoutMs: 5_000,
+      idleTimeoutMs: 1_000,
+      statementTimeoutMs: 10_000,
+      lockTimeoutMs: 2_000,
+      idleInTransactionTimeoutMs: 10_000,
+      tls: 'disabled' as const,
+    };
+    db = createDatabase({ connectionString: appUrl, ...options });
+    relay = createDatabase({ connectionString: relayUrl, ...options });
+    service = createInsightService({
+      uow: createKyselyInsightUnitOfWork({ db, ids, clock }),
+      brands: createBrandFacts({
+        getBrand: (ref) =>
+          Promise.resolve(
+            brands.has(ref.brandId)
+              ? { ok: true as const, value: {} }
+              : { ok: false as const, error: new AppError('NOT_FOUND', 'no') },
+          ),
+      }),
+      tenants: createInsightTenantDirectory(relay),
+      ids,
+      clock,
+    });
+  });
+
+  afterAll(async () => {
+    await db.destroy();
+    await relay.destroy();
+  });
+
+  async function brand(tenantId?: TenantId): Promise<Ref> {
+    const ref = await newBrand(tenantId);
+    brands.add(ref.brandId);
+    return ref;
+  }
+
+  /** Three evidence rows from two source types and a supported finding over them. */
+  async function supportedFinding(ref: Ref, audience: 'b2c' | 'b2b' = 'b2c') {
+    const rows = [
+      value(await service.recordEvidence(ref, evidence(), CHAT)),
+      value(await service.recordEvidence(ref, evidence(), CHAT)),
+      value(
+        await service.recordEvidence(
+          ref,
+          evidence({
+            sourceType: 'search_console',
+            method: 'first_party',
+            sourceUrl: undefined,
+            dataset: 'Search Console 90 days',
+            metric: { label: 'impressions', value: 1200 },
+          }),
+          CHAT,
+        ),
+      ),
+    ];
+    const finding = value(
+      await service.proposeFinding(
+        ref,
+        {
+          kind: 'objection',
+          audience,
+          statement: 'กังวลเรื่องความปลอดภัยเมื่อมีคนมาที่บ้าน',
+          evidenceIds: rows.map((row) => row.id),
+        },
+        CHAT,
+      ),
+    );
+    return { rows, finding };
+  }
+
+  const personaInput = (findingIds: string[], overrides: Partial<PersonaInput> = {}) => ({
+    name: 'คนทำงานที่เครียดสะสม',
+    audience: 'b2c',
+    description: 'ทำงานหนัก อยากพักผ่อนอย่างลึกที่บ้าน',
+    leadGoal: 'booking_request',
+    cta: 'จองเซสชันที่บ้าน',
+    findingIds,
+    ...overrides,
+  });
+
+  it('records de-identified evidence with audit and outbox, newest observation first', async () => {
+    const ref = await brand();
+    const first = value(
+      await service.recordEvidence(
+        ref,
+        evidence({ excerpt: 'ลูกค้าโทร 081-234-5678 ถามราคา', observedOn: '2026-11-01' }),
+        CHAT,
+      ),
+    );
+    expect(first).toMatchObject({ excerpt: 'ลูกค้าโทร [redacted-phone] ถามราคา', redactedItems: 1 });
+    const second = value(await service.recordEvidence(ref, evidence(), CHAT));
+    expect(value(await service.listEvidence(ref, { limit: 10 })).map((row) => row.id)).toEqual([
+      second.id,
+      first.id,
+    ]);
+    expect(await service.listEvidence(ref, { sourceType: 'youtube', limit: 10 })).toEqual({
+      ok: true,
+      value: [],
+    });
+    expect(await auditOf(ref.tenantId)).toContainEqual({
+      action: 'insight.evidence_recorded',
+      metadata: {
+        evidenceId: first.id,
+        brandId: ref.brandId,
+        sourceType: 'pantip',
+        method: 'chat_web',
+        redactedItems: 1,
+      },
+    });
+    expect((await outboxOf(ref.tenantId)).map((row) => row.event_type)).toContain(
+      'insight.evidence_recorded',
+    );
+    expect(
+      await service.recordEvidence(ref, evidence({ excerpt: 'จาก @someone' }), CHAT),
+    ).toMatchObject({ ok: false, error: { details: { reason: 'personal_data_in_evidence' } } });
+    const stranger = { ...ref, brandId: ids.next<'BrandId'>() };
+    expect(await service.recordEvidence(stranger, evidence(), CHAT)).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    expect(await service.listEvidence(stranger, { limit: 10 })).toMatchObject({ ok: false });
+    expect(await service.listEvidence(ref, { limit: 0 })).toMatchObject({
+      ok: false,
+      error: { details: { field: 'limit' } },
+    });
+  });
+
+  it('proposes findings on the brand’s own evidence and computes their strength', async () => {
+    const ref = await brand();
+    const other = await brand(ref.tenantId);
+    const foreign = value(await service.recordEvidence(other, evidence(), CHAT));
+    const own = value(await service.recordEvidence(ref, evidence(), CHAT));
+    expect(
+      await service.proposeFinding(
+        ref,
+        { kind: 'desire', statement: 'อยากรู้ราคาชัดเจน', evidenceIds: [own.id, foreign.id] },
+        CHAT,
+      ),
+    ).toMatchObject({ ok: false, error: { details: { field: 'evidenceIds' } } });
+    const weak = value(
+      await service.proposeFinding(
+        ref,
+        { kind: 'desire', statement: 'อยากรู้ราคาชัดเจน', evidenceIds: [own.id] },
+        CHAT,
+      ),
+    );
+    expect(weak.strength).toEqual({
+      evidence: 1,
+      sourceTypes: 1,
+      newestObservedOn: '2026-12-01',
+      label: 'weak',
+    });
+    const more = [
+      value(await service.recordEvidence(ref, evidence(), CHAT)),
+      value(
+        await service.recordEvidence(
+          ref,
+          evidence({ sourceType: 'serp', sourceUrl: 'https://www.google.com/search?q=sound+bath' }),
+          CHAT,
+        ),
+      ),
+    ];
+    const added = value(
+      await service.addFindingEvidence(ref, weak.id, [...more.map((row) => row.id), own.id], CHAT),
+    );
+    expect(added.evidenceIds).toHaveLength(3);
+    expect(added.strength.label).toBe('supported');
+    expect(await service.addFindingEvidence(ref, weak.id, [foreign.id], CHAT)).toMatchObject({
+      ok: false,
+      error: { details: { field: 'evidenceIds' } },
+    });
+    expect(await service.addFindingEvidence(ref, ids.next(), [own.id], CHAT)).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    expect(await service.addFindingEvidence(ref, 'nope', [own.id], CHAT)).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    expect(await service.addFindingEvidence(ref, weak.id, ['x'], CHAT)).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED' },
+    });
+    const listed = value(await service.listFindings(ref, { limit: 10 }));
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.strength.label).toBe('supported');
+    expect(value(await service.listFindings(ref, { kind: 'channel', limit: 10 }))).toEqual([]);
+    expect(
+      await service.proposeFinding(
+        ref,
+        { kind: 'pain_point', statement: 'ผู้ป่วยไมเกรนเรื้อรัง', evidenceIds: [own.id] },
+        CHAT,
+      ),
+    ).toMatchObject({ ok: false, error: { details: { reason: 'health_condition_segmentation' } } });
+    expect(await auditOf(ref.tenantId)).toContainEqual(
+      expect.objectContaining({ action: 'insight.finding_evidence_added' }),
+    );
+  });
+
+  it('refuses a finding with more than 20 evidence rows once evidence is added', async () => {
+    const ref = await brand();
+    const rows = [];
+    for (let i = 0; i < 21; i += 1)
+      rows.push(value(await service.recordEvidence(ref, evidence(), CHAT)));
+    const finding = value(
+      await service.proposeFinding(
+        ref,
+        {
+          kind: 'language',
+          statement: 'ใช้คำว่าพักใจ',
+          evidenceIds: rows.slice(0, 20).map((row) => row.id),
+        },
+        CHAT,
+      ),
+    );
+    expect(
+      await service.addFindingEvidence(ref, finding.id, [rows[20]?.id ?? ''], CHAT),
+    ).toMatchObject({ ok: false, error: { details: { field: 'evidenceIds' } } });
+  });
+
+  it('takes a persona through confirmation with an insight.persona approval in its transaction', async () => {
+    const ref = await brand();
+    const { finding } = await supportedFinding(ref);
+    const draft = value(
+      await service.proposePersona(ref, personaInput([finding.id]), CHAT, { submit: false }),
+    );
+    expect(draft).toMatchObject({
+      status: 'draft',
+      strength: { label: 'supported', evidence: 3, sourceTypes: 2 },
+      freshUntil: '2027-01-26',
+      findings: [{ id: finding.id }],
+    });
+    const pending = value(await service.submitPersona(ref, draft.id, CHAT));
+    expect(pending.status).toBe('pending_confirmation');
+    const [approval] = await admin<{
+      kind: string;
+      status: string;
+      subject_id: string;
+      payload: Record<string, unknown>;
+    }>('SELECT kind, status, subject_id, payload FROM core.approval_requests WHERE id = $1', [
+      pending.openApprovalId,
+    ]);
+    expect(approval).toEqual({
+      kind: 'insight.persona',
+      status: 'pending',
+      subject_id: draft.id,
+      payload: {
+        personaId: draft.id,
+        brandId: ref.brandId,
+        name: draft.name,
+        audience: 'b2c',
+        leadGoal: 'booking_request',
+        findings: 1,
+        strength: 'supported',
+      },
+    });
+    expect(await service.personaUse(ref, draft.id)).toEqual({
+      usable: false,
+      status: 'pending_confirmation',
+    });
+    expect(await service.submitPersona(ref, draft.id, CHAT)).toMatchObject({
+      ok: false,
+      error: { details: { reason: 'invalid_persona_transition' } },
+    });
+
+    clock.advance(DAY);
+    const confirmed = value(
+      await service.decidePersona(ref, draft.id, 'approve', ref.reviewer, 'ok'),
+    );
+    expect(confirmed).toMatchObject({
+      status: 'confirmed',
+      openApprovalId: null,
+      decidedBy: ref.reviewer,
+      lastConfirmedAt: clock.now(),
+    });
+    const [decided] = await admin<{ status: string; decided_by: string }>(
+      'SELECT status, decided_by FROM core.approval_requests WHERE id = $1',
+      [pending.openApprovalId],
+    );
+    expect(decided).toEqual({ status: 'approved', decided_by: ref.reviewer });
+    expect(await service.personaUse(ref, draft.id)).toEqual({
+      usable: true,
+      name: draft.name,
+      audience: 'b2c',
+    });
+    expect(await service.decidePersona(ref, draft.id, 'approve', ref.reviewer)).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT' },
+    });
+    expect(value(await service.getPersona(ref, draft.id)).status).toBe('confirmed');
+    expect(value(await service.listPersonas(ref, { status: 'confirmed', limit: 10 }))).toHaveLength(
+      1,
+    );
+    const actions = (await auditOf(ref.tenantId)).map((event) => event.action);
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        'insight.persona_proposed',
+        'insight.persona_submitted',
+        'approval.requested',
+        'approval.approved',
+        'insight.persona_confirmed',
+      ]),
+    );
+    expect((await outboxOf(ref.tenantId)).map((row) => row.event_type)).toContain(
+      'insight.persona_confirmed',
+    );
+  });
+
+  it('proposes and submits in one step, and rejects or retires', async () => {
+    const ref = await brand();
+    const { finding } = await supportedFinding(ref);
+    const pending = value(
+      await service.proposePersona(ref, personaInput([finding.id]), CHAT, { submit: true }),
+    );
+    expect(pending.status).toBe('pending_confirmation');
+    const rejected = value(
+      await service.decidePersona(ref, pending.id, 'reject', ref.reviewer, 'ยังกว้างไป'),
+    );
+    expect(rejected.status).toBe('rejected');
+    const retired = value(await service.retirePersona(ref, pending.id, CHAT));
+    expect(retired).toMatchObject({ status: 'retired', retiredAt: clock.now() });
+    expect(await service.retirePersona(ref, pending.id, CHAT)).toMatchObject({ ok: false });
+    expect(await service.personaUse(ref, pending.id)).toEqual({ usable: false, status: 'retired' });
+  });
+
+  it('refuses personas on unknown, foreign or other-audience findings and health segmentation', async () => {
+    const ref = await brand();
+    const { finding } = await supportedFinding(ref, 'b2b');
+    expect(
+      await service.proposePersona(ref, personaInput([ids.next()]), CHAT, { submit: false }),
+    ).toMatchObject({
+      ok: false,
+      error: { details: { field: 'findingIds' } },
+    });
+    expect(
+      await service.proposePersona(ref, personaInput([finding.id]), CHAT, { submit: false }),
+    ).toMatchObject({
+      ok: false,
+      error: { details: { reason: 'finding_audience_mismatch' } },
+    });
+    expect(
+      await service.proposePersona(
+        ref,
+        personaInput([finding.id], { name: 'คนเป็นโรคเครียด' }),
+        CHAT,
+        {
+          submit: false,
+        },
+      ),
+    ).toMatchObject({ ok: false, error: { details: { reason: 'health_condition_segmentation' } } });
+    expect(
+      await service.proposePersona(
+        { ...ref, brandId: ids.next<'BrandId'>() },
+        personaInput([finding.id]),
+        CHAT,
+        {
+          submit: false,
+        },
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+  });
+
+  it('refuses to submit on stale evidence and saves nothing when proposing with submit', async () => {
+    const ref = await brand();
+    const old = value(
+      await service.recordEvidence(ref, evidence({ observedOn: '2026-08-01' }), CHAT),
+    );
+    const finding = value(
+      await service.proposeFinding(
+        ref,
+        { kind: 'trigger', statement: 'ช่วงปีใหม่', evidenceIds: [old.id] },
+        CHAT,
+      ),
+    );
+    expect(
+      await service.proposePersona(ref, personaInput([finding.id]), CHAT, { submit: true }),
+    ).toMatchObject({
+      ok: false,
+      error: { details: { reason: 'needs_fresh_evidence' } },
+    });
+    expect(value(await service.listPersonas(ref, { limit: 10 }))).toEqual([]);
+  });
+
+  it('turns confirmed personas stale at the weekly re-check and re-confirms them on fresh evidence', async () => {
+    const recheckClock = new ManualClock(NOW);
+    const local = createInsightService({
+      uow: createKyselyInsightUnitOfWork({ db, ids, clock: recheckClock }),
+      brands: { brandExists: (r) => Promise.resolve(brands.has(r.brandId)) },
+      tenants: createInsightTenantDirectory(relay),
+      ids,
+      clock: recheckClock,
+    });
+    const ref = await brand();
+    const { finding } = await supportedFinding(ref);
+    const pending = value(
+      await local.proposePersona(ref, personaInput([finding.id]), CHAT, { submit: true }),
+    );
+    value(await local.decidePersona(ref, pending.id, 'approve', ref.reviewer));
+
+    expect(await local.recheckTenant(ref.tenantId)).toEqual({ checked: 1, stale: 0 });
+    expect((await local.listRecheckTenants()).tenantIds).toContain(ref.tenantId);
+
+    recheckClock.advance(9 * 7 * DAY);
+    expect(await local.recheckTenant(ref.tenantId)).toEqual({ checked: 1, stale: 1 });
+    const stale = value(await local.getPersona(ref, pending.id));
+    expect(stale).toMatchObject({ status: 'stale', staleSince: recheckClock.now() });
+    expect(await local.personaUse(ref, pending.id)).toEqual({ usable: false, status: 'stale' });
+    expect(await auditOf(ref.tenantId)).toContainEqual({
+      action: 'insight.persona_stale',
+      metadata: { personaId: pending.id, brandId: ref.brandId, newestObservedOn: '2026-12-01' },
+    });
+    expect(await local.submitPersona(ref, pending.id, CHAT)).toMatchObject({
+      ok: false,
+      error: { details: { reason: 'needs_fresh_evidence' } },
+    });
+
+    const fresh = value(
+      await local.recordEvidence(ref, evidence({ observedOn: '2027-02-01' }), CHAT),
+    );
+    value(await local.addFindingEvidence(ref, finding.id, [fresh.id], CHAT));
+    const reconfirming = value(await local.submitPersona(ref, pending.id, CHAT));
+    expect(reconfirming.status).toBe('pending_confirmation');
+    const [approval] = await admin<{ payload: Record<string, unknown> }>(
+      'SELECT payload FROM core.approval_requests WHERE id = $1',
+      [reconfirming.openApprovalId],
+    );
+    expect(approval?.payload).toMatchObject({ reconfirmation: true });
+    const retired = value(await local.decidePersona(ref, pending.id, 'reject', ref.reviewer));
+    expect(retired.status).toBe('retired');
+  });
+
+  it('pages the scheduler’s tenant list and fails closed without it', async () => {
+    const directory = createInsightTenantDirectory(relay);
+    // Seed one tenant with a confirmed persona so the list cannot be empty.
+    const ref = await brand();
+    const { finding } = await supportedFinding(ref);
+    const pending = value(
+      await service.proposePersona(ref, personaInput([finding.id]), CHAT, { submit: true }),
+    );
+    value(await service.decidePersona(ref, pending.id, 'approve', ref.reviewer));
+    const page = await directory.withConfirmedPersonas({ limit: 1 });
+    expect(page).toHaveLength(1);
+    const first = page[0] ?? ('' as TenantId);
+    const rest = await directory.withConfirmedPersonas({ after: first, limit: 1000 });
+    expect(rest.every((id) => id > first)).toBe(true);
+    const unscheduled = createInsightService({
+      uow: createKyselyInsightUnitOfWork({ db, ids, clock }),
+      brands: { brandExists: () => Promise.resolve(true) },
+      ids,
+      clock,
+    });
+    await expect(unscheduled.listRecheckTenants()).rejects.toThrow(/not configured/);
+    const full = createInsightService({
+      uow: createKyselyInsightUnitOfWork({ db, ids, clock }),
+      brands: { brandExists: () => Promise.resolve(true) },
+      tenants: {
+        withConfirmedPersonas: () =>
+          Promise.resolve(
+            Array.from(
+              { length: INSIGHT_TENANT_PAGE },
+              (_, i) => `t-${String(i).padStart(4, '0')}` as TenantId,
+            ),
+          ),
+      },
+      ids,
+      clock,
+    });
+    expect((await full.listRecheckTenants('t-0' as TenantId)).next).toBe('t-0199');
+  });
+
+  it('keeps every tenant’s research to itself', async () => {
+    const ref = await brand();
+    const intruder = await brand();
+    const row = value(await service.recordEvidence(ref, evidence(), CHAT));
+    const hijack = { tenantId: intruder.tenantId, brandId: ref.brandId };
+    brands.add(ref.brandId);
+    expect(value(await service.listEvidence(hijack, { limit: 10 }))).toEqual([]);
+    expect(
+      await service.proposeFinding(
+        hijack,
+        { kind: 'desire', statement: 'x', evidenceIds: [row.id] },
+        CHAT,
+      ),
+    ).toMatchObject({ ok: false, error: { details: { field: 'evidenceIds' } } });
+    expect(await service.getPersona(ref, 'not-a-uuid')).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    expect(await service.getPersona(ref, ids.next())).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    expect(await service.personaUse(ref, 'x')).toEqual({ usable: false, status: 'not_found' });
+    expect(await service.personaUse(ref, ids.next())).toEqual({
+      usable: false,
+      status: 'not_found',
+    });
+    expect(await service.submitPersona(ref, ids.next(), CHAT)).toMatchObject({ ok: false });
+    expect(await service.retirePersona(ref, ids.next(), CHAT)).toMatchObject({ ok: false });
+    expect(await service.decidePersona(ref, ids.next(), 'approve', ref.reviewer)).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it('builds the owned-audience read model from the owning modules’ data', async () => {
+    const ref = await brand();
+    const seen: { from: string; to: string }[] = [];
+    const owned: OwnedAudienceSource = {
+      searchQueries: (_ref, range) => {
+        seen.push(range);
+        return Promise.resolve([
+          { query: 'sound bath ราคา', impressions: 300, clicks: 20 },
+          { query: 'sound bath 0812345678', impressions: 10, clicks: 0 },
+        ]);
+      },
+      ga4Breakdown: () =>
+        Promise.resolve({
+          channels: [{ value: 'Organic Search', sessions: 10, keyEvents: 1 }],
+          devices: [],
+          landingPages: [],
+        }),
+      metaCampaigns: () =>
+        Promise.resolve([
+          {
+            campaignName: 'Leads',
+            impressions: 1,
+            clicks: 1,
+            leads: 1,
+            spendMinor: 100,
+            currency: 'THB',
+          },
+        ]),
+      bookings: (r) =>
+        Promise.resolve(
+          r.brandId === ref.brandId
+            ? {
+                total: 7,
+                services: [
+                  { label: 'Sound bath at home', count: 5 },
+                  { label: 'Couple session', count: 2 },
+                ],
+                areas: [{ label: 'Sathorn', count: 7 }],
+                customerIds: ['a', 'a', 'b', 'c', 'c', null, 'd'],
+              }
+            : null,
+        ),
+      icp: () => Promise.resolve(null),
+    };
+    const models = createInsightReadModels({
+      uow: createKyselyInsightUnitOfWork({ db, ids, clock: new ManualClock(NOW) }),
+      brands: { brandExists: (r) => Promise.resolve(brands.has(r.brandId)) },
+      owned,
+      leads: {
+        personaItems: () => Promise.resolve([]),
+        contentCampaignDays: () => Promise.resolve([]),
+        metaCampaignDays: () => Promise.resolve([]),
+      },
+      containsPersonalData: (text) => text.includes('0812345678'),
+      clock: new ManualClock(NOW),
+    });
+    const audience = value(await models.ownedAudience(ref, 90));
+    expect(seen).toEqual([{ from: '2026-09-04', to: '2026-12-02' }]);
+    expect(audience).toMatchObject({
+      from: '2026-09-04',
+      to: '2026-12-02',
+      searchConsole: { droppedForPersonalData: 1, intents: [{ theme: 'price', queries: 1 }] },
+      metaAds: { campaigns: [{ campaignName: 'Leads' }] },
+      booking: {
+        available: true,
+        total: 7,
+        services: [
+          { label: 'Sound bath at home', count: 5 },
+          { label: 'other', count: 2 },
+        ],
+        repeat: { identifiedCustomers: 4, repeatCustomers: 2, rate: 0.5 },
+      },
+      b2bIcp: null,
+    });
+    const other = await brand(ref.tenantId);
+    expect(value(await models.ownedAudience(other, 30)).booking).toEqual({ available: false });
+    expect(await models.ownedAudience(ref, 6)).toMatchObject({
+      ok: false,
+      error: { details: { field: 'days' } },
+    });
+    expect(
+      await models.ownedAudience({ ...ref, brandId: ids.next<'BrandId'>() }, 30),
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+  });
+
+  it('reports attributed leads per persona, with the growth module’s campaign codes', async () => {
+    const ref = await brand();
+    const { finding } = await supportedFinding(ref);
+    const persona = value(
+      await service.proposePersona(ref, personaInput([finding.id]), CHAT, { submit: false }),
+    );
+    const quiet = value(
+      await service.proposePersona(
+        ref,
+        personaInput([finding.id], { name: 'พ่อแม่มือใหม่ที่อยากพัก' }),
+        CHAT,
+        {
+          submit: false,
+        },
+      ),
+    );
+    const itemId = ids.next();
+    expect(campaignCode(itemId)).toBe(growthCampaignCode(itemId));
+    const windows: { start: Date; end: Date }[] = [];
+    const leads: PersonaLeadSource = {
+      personaItems: (_ref, window) => {
+        windows.push(window);
+        return Promise.resolve([
+          { itemId, personaId: persona.id, publishedAt: new Date('2026-11-20T03:00:00Z') },
+        ]);
+      },
+      contentCampaignDays: () =>
+        Promise.resolve([
+          { date: '2026-11-21', campaign: campaignCode(itemId), sessions: 40, keyEvents: 3 },
+        ]),
+      metaCampaignDays: () =>
+        Promise.resolve([
+          { date: '2026-11-22', campaignName: `Boost ${campaignCode(itemId)}`, leads: 2 },
+        ]),
+    };
+    const models = createInsightReadModels({
+      uow: createKyselyInsightUnitOfWork({ db, ids, clock }),
+      brands: { brandExists: (r) => Promise.resolve(brands.has(r.brandId)) },
+      owned: {} as OwnedAudienceSource,
+      leads,
+      containsPersonalData: () => false,
+      clock: new ManualClock(NOW),
+    });
+    const report = value(await models.personaLeads(ref, 30));
+    expect(windows[0]?.start.toISOString()).toBe('2026-11-03T17:00:00.000Z');
+    expect(report).toEqual({
+      from: '2026-11-04',
+      to: '2026-12-03',
+      attributionDays: 30,
+      personas: [
+        {
+          personaId: persona.id,
+          name: persona.name,
+          status: 'draft',
+          items: 1,
+          sessions: 40,
+          keyEvents: 3,
+          metaLeads: 2,
+          leads: 5,
+        },
+        {
+          personaId: quiet.id,
+          name: quiet.name,
+          status: 'draft',
+          items: 0,
+          sessions: 0,
+          keyEvents: 0,
+          metaLeads: 0,
+          leads: 0,
+        },
+      ],
+    });
+    expect(await models.personaLeads(ref, 181)).toMatchObject({ ok: false });
+    expect(await models.personaLeads({ ...ref, brandId: ids.next<'BrandId'>() }, 30)).toMatchObject(
+      {
+        ok: false,
+        error: { code: 'NOT_FOUND' },
+      },
+    );
+  });
+
+  it('propagates Brand Brain failures other than NOT_FOUND', async () => {
+    const facts = createBrandFacts({
+      getBrand: () =>
+        Promise.resolve({ ok: false as const, error: new AppError('INTERNAL', 'down') }),
+    });
+    await expect(facts.brandExists({ tenantId: ids.next(), brandId: ids.next() })).rejects.toThrow(
+      'down',
+    );
+  });
+
+  it('refuses to map stored values the code does not understand', () => {
+    expect(() => narrow(['a'] as const, 'b', 'thing')).toThrow(/thing/);
+    expect(() => narrow(['a'] as const, 1, 'thing')).toThrow(/thing/);
+    const base = {
+      id: ids.next(),
+      tenant_id: ids.next(),
+      brand_id: ids.next(),
+      created_by_type: 'robot',
+      created_by_id: 'x',
+      created_at: new Date(NOW),
+    };
+    expect(() =>
+      toEvidence({
+        ...base,
+        source_type: 'pantip',
+        method: 'chat_web',
+        source_url: null,
+        dataset: null,
+        excerpt: 'x',
+        redacted_items: '0',
+        metric_label: null,
+        metric_value: null,
+        recorded_by_type: 'robot',
+        recorded_by_id: 'x',
+        observed_on: '2026-12-01',
+      }),
+    ).toThrow(/actor type/);
+    expect(() =>
+      toFinding({ ...base, kind: 'gossip', audience: null, statement: 'x' }, []),
+    ).toThrow(/finding kind/);
+    expect(() =>
+      toPersona(
+        {
+          ...base,
+          created_by_type: 'user',
+          name: 'n',
+          audience: 'b2c',
+          description: 'd',
+          lead_goal: 'line_add',
+          cta: 'c',
+          status: 'zombie',
+          open_approval_id: null,
+          last_confirmed_at: null,
+          decided_by: null,
+          decided_at: null,
+          stale_since: null,
+          retired_at: null,
+          updated_at: new Date(NOW),
+        },
+        [],
+      ),
+    ).toThrow(/persona status/);
+  });
+
+  it('constrains the tables beyond the domain: source and method pairs, citations, goals', async () => {
+    const ref = await brand();
+    const insert = (
+      sourceType: string,
+      method: string,
+      url: string | null,
+      dataset: string | null,
+    ) =>
+      admin(
+        `INSERT INTO insight.evidence (id, tenant_id, brand_id, source_type, method, source_url, dataset, excerpt, observed_on, recorded_by_type, recorded_by_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'x', '2026-12-01', 'system', 't')`,
+        [ids.next(), ref.tenantId, ref.brandId, sourceType, method, url, dataset],
+      );
+    await expect(insert('pantip', 'api', 'https://pantip.com/topic/1', null)).rejects.toThrow(
+      /evidence_source_method_valid/,
+    );
+    await expect(insert('pantip', 'chat_web', null, 'x')).rejects.toThrow(/evidence_cited/);
+    await expect(insert('ga4', 'first_party', null, null)).rejects.toThrow(/evidence_cited/);
+    await expect(insert('serp', 'chat_web', 'http://x.com', null)).rejects.toThrow(/https/);
+    await expect(
+      admin(
+        `INSERT INTO insight.personas (id, tenant_id, brand_id, name, audience, description, lead_goal, cta, status, created_by_type, created_by_id)
+         VALUES ($1, $2, $3, 'n', 'b2b', 'd', 'line_add', 'c', 'draft', 'system', 't')`,
+        [ids.next(), ref.tenantId, ref.brandId],
+      ),
+    ).rejects.toThrow(/personas_goal_fits_audience/);
+    await expect(
+      admin(
+        `INSERT INTO insight.personas (id, tenant_id, brand_id, name, audience, description, lead_goal, cta, status, created_by_type, created_by_id)
+         VALUES ($1, $2, $3, 'n', 'b2c', 'd', 'line_add', 'c', 'confirmed', 'system', 't')`,
+        [ids.next(), ref.tenantId, ref.brandId],
+      ),
+    ).rejects.toThrow(/personas_confirmed_by_person/);
+  });
+});

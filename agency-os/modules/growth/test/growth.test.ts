@@ -169,6 +169,7 @@ describe('growth (PostgreSQL)', () => {
     reviewRounds: (ref) => Promise.resolve((content.rounds.get(ref.brandId) ?? []) as never),
     similarPublished: () => Promise.resolve([]),
     embeddingCoverage: () => Promise.resolve({ published: 0, embedded: 0 }),
+    personaItems: () => Promise.resolve([]),
   });
   const warehouse = {
     searchBrands: new Map<string, { brandId: BrandId; syncedThrough: string }[]>(),

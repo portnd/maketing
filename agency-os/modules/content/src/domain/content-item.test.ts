@@ -96,6 +96,7 @@ describe('validateContentFields', () => {
         trendSignalIds: [],
         variantGroup: null,
         variantLabel: null,
+        personaId: null,
       },
     });
   });
@@ -452,6 +453,7 @@ describe('the creator brief (ADR 0040)', () => {
     trendSignalIds: item.trendSignalIds,
     variantGroup: item.variantGroup,
     variantLabel: item.variantLabel,
+    personaId: item.personaId,
   });
   const EMPTY = {
     goal: null,
@@ -460,6 +462,7 @@ describe('the creator brief (ADR 0040)', () => {
     trendSignalIds: [],
     variantGroup: null,
     variantLabel: null,
+    personaId: null,
   };
 
   it('is empty by default and normalises what it is given', () => {
@@ -471,6 +474,7 @@ describe('the creator brief (ADR 0040)', () => {
       trendSignalIds: [TREND.toUpperCase(), ` ${TREND} `],
       variantGroup: ' Dec-Sleep ',
       variantLabel: 'B',
+      personaId: ` ${TREND.toUpperCase()} `,
     });
     expect(briefOf(item)).toEqual({
       goal: 'line_add',
@@ -479,6 +483,7 @@ describe('the creator brief (ADR 0040)', () => {
       trendSignalIds: [TREND],
       variantGroup: 'dec-sleep',
       variantLabel: 'b',
+      personaId: TREND,
     });
   });
 
@@ -489,12 +494,17 @@ describe('the creator brief (ADR 0040)', () => {
       hookType: 'how_to',
       variantGroup: 'g1',
       variantLabel: 'a',
+      personaId: TREND,
     });
     const kept = editContentItem(item, { title: 'ใหม่' }, LATER);
-    expect(kept.ok && briefOf(kept.value)).toMatchObject({ goal: 'b2b_quote', variantLabel: 'a' });
+    expect(kept.ok && briefOf(kept.value)).toMatchObject({
+      goal: 'b2b_quote',
+      variantLabel: 'a',
+      personaId: TREND,
+    });
     const cleared = editContentItem(
       item,
-      { goal: null, hook: null, hookType: null, variantGroup: null },
+      { goal: null, hook: null, hookType: null, variantGroup: null, personaId: null },
       LATER,
     );
     expect(cleared.ok && briefOf(cleared.value)).toEqual(EMPTY);
@@ -520,6 +530,7 @@ describe('the creator brief (ADR 0040)', () => {
     [{ variantGroup: 'x'.repeat(61) }, 'variantGroup'],
     [{ variantLabel: 'a' }, 'variantLabel'],
     [{ variantGroup: 'g1', variantLabel: 'a-b' }, 'variantLabel'],
+    [{ personaId: 'not-a-uuid' }, 'personaId'],
   ] as const)('refuses %o (%s)', (overrides, field) => {
     const result = validateContentFields(input(overrides));
     expect(result).toMatchObject({ ok: false, error: { details: { field } } });

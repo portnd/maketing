@@ -115,6 +115,11 @@ const briefShape = {
     .string()
     .regex(/^[a-z0-9]{1,20}$/)
     .describe('This variant inside its group, e.g. "a" or "b"'),
+  personaId: z
+    .uuid()
+    .describe(
+      'The confirmed persona the post is written for, from list_personas: same audience, status confirmed (ADR 0035)',
+    ),
 };
 
 const findingOutput = z.object({
@@ -209,6 +214,7 @@ function briefOf(item: ContentItem) {
     trendSignalIds: item.trendSignalIds,
     ...(item.variantGroup !== undefined && { variantGroup: item.variantGroup }),
     ...(item.variantLabel !== undefined && { variantLabel: item.variantLabel }),
+    ...(item.personaId !== undefined && { personaId: item.personaId }),
     ...(item.campaign !== undefined && { campaign: item.campaign }),
     ...(item.trackingLink !== undefined && { trackingLink: item.trackingLink }),
   };
@@ -221,6 +227,7 @@ const briefOutput = {
   trendSignalIds: z.array(z.string()),
   variantGroup: z.string().optional(),
   variantLabel: z.string().optional(),
+  personaId: z.string().optional(),
   campaign: z.string().optional(),
   trackingLink: z.string().optional(),
 };
@@ -363,6 +370,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
         trendSignalIds: briefShape.trendSignalIds.optional(),
         variantGroup: briefShape.variantGroup.optional(),
         variantLabel: briefShape.variantLabel.optional(),
+        personaId: briefShape.personaId.optional(),
       },
       outputSchema: draftOutput,
       annotations: ADDS,
@@ -392,7 +400,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
     {
       title: 'Update a content draft',
       description:
-        'Changes the words or the plan of an item that is still being written (idea, draft or changes_requested); fields left out stay as they are. Then checks it against the guardrails again. Items in review, approved, scheduled or published cannot be edited here. null clears goal, hook, hookType or the variant (leaving the group drops the label).' +
+        'Changes the words or the plan of an item that is still being written (idea, draft or changes_requested); fields left out stay as they are. Then checks it against the guardrails again. Items in review, approved, scheduled or published cannot be edited here. null clears goal, hook, hookType, the persona or the variant (leaving the group drops the label).' +
         TRACKING_NOTE,
       inputSchema: {
         tenantId,
@@ -414,6 +422,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
         trendSignalIds: briefShape.trendSignalIds.optional(),
         variantGroup: briefShape.variantGroup.nullable().optional(),
         variantLabel: briefShape.variantLabel.nullable().optional(),
+        personaId: briefShape.personaId.nullable().optional(),
       },
       outputSchema: draftOutput,
       annotations: ADDS_IDEMPOTENT,

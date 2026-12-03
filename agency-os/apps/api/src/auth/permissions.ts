@@ -39,6 +39,8 @@ export const PERMISSIONS = [
   'feedback.approve',
   'growth.read',
   'growth.write',
+  'insight.read',
+  'insight.write',
   'media.read',
   'media.write',
   'media.approve',
@@ -155,6 +157,18 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   (content.write) plus performance, who read the results and propose what to learn from them.
  * - Approving a lesson (or its retirement) needs content.approve: a lesson steers every future
  *   post, so it is signed off by the people who sign the posts off. No new permission.
+ *
+ * Insight (ADR 0035): research evidence, findings and personas. Evidence is de-identified public
+ * text or aggregates of the brand's own data; personas never segment by health condition.
+ * - insight.read: every role (as content.read and growth.read): the evidence list, findings with
+ *   their strength, personas, the owned-audience read model and leads per persona.
+ * - insight.write: records evidence, proposes findings and personas, submits personas for
+ *   confirmation and retires them: the people who research and author the brand's strategy
+ *   (ACTION_PLAN §8.15.9): agency_owner, strategist and creative. Not client_admin: the client
+ *   confirms personas rather than authoring the research behind them.
+ * - Confirming or rejecting a persona needs brand.profile.approve: a persona is brand knowledge
+ *   like the profile, signed off by the Creative Director side and the client (§8.15.4: the client
+ *   confirms personas). No new permission: it would hold exactly the same roles.
  */
 const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
   agency_owner: [
@@ -183,6 +197,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.approve',
     'growth.read',
     'growth.write',
+    'insight.read',
+    'insight.write',
     'media.read',
     'media.write',
     'media.approve',
@@ -206,6 +222,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.write',
     'growth.read',
     'growth.write',
+    'insight.read',
+    'insight.write',
     'media.read',
     'media.write',
   ],
@@ -226,6 +244,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.approve',
     'growth.read',
     'growth.write',
+    'insight.read',
+    'insight.write',
     'media.read',
   ],
   // Engineers operate the platform; they do not approve or author client-facing material.
@@ -239,6 +259,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'feedback.read',
     'growth.read',
+    'insight.read',
     'media.read',
   ],
   performance: [
@@ -253,6 +274,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.read',
     'growth.read',
     'growth.write',
+    'insight.read',
     'media.read',
     'media.write',
     'media.approve',
@@ -276,6 +298,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.read',
     'feedback.write',
     'growth.read',
+    'insight.read',
     'media.read',
   ],
   client_admin: [
@@ -304,6 +327,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.approve',
     'growth.read',
     'growth.write',
+    'insight.read',
     'media.read',
     'media.write',
     'media.approve',
@@ -324,6 +348,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.read',
     'feedback.approve',
     'growth.read',
+    'insight.read',
     'media.read',
   ],
   client_viewer: [
@@ -336,6 +361,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'feedback.read',
     'growth.read',
+    'insight.read',
     'media.read',
   ],
 };
