@@ -230,6 +230,55 @@ describe('insight (PostgreSQL)', () => {
     });
   });
 
+  it('summarises the brand’s evidence per source type and says which cited ids it has', async () => {
+    const ref = await brand();
+    const other = await brand(ref.tenantId);
+    const pantip = value(await service.recordEvidence(ref, evidence(), CHAT));
+    value(await service.recordEvidence(ref, evidence(), CHAT));
+    const own = value(
+      await service.recordEvidence(
+        ref,
+        evidence({
+          sourceType: 'search_console',
+          method: 'first_party',
+          sourceUrl: undefined,
+          dataset: 'Search Console 90 days',
+        }),
+        CHAT,
+      ),
+    );
+    const foreign = value(await service.recordEvidence(other, evidence(), CHAT));
+    expect(value(await service.evidenceSummary(ref))).toEqual({
+      total: 3,
+      bySourceType: [
+        { sourceType: 'pantip', count: 2 },
+        { sourceType: 'search_console', count: 1 },
+      ],
+    });
+    expect(value(await service.evidenceSummary(await brand()))).toEqual({
+      total: 0,
+      bySourceType: [],
+    });
+    const known = value(
+      await service.knownEvidence(ref, [own.id, foreign.id, pantip.id.toUpperCase()]),
+    );
+    expect([...known].sort()).toEqual([own.id, pantip.id].sort());
+    expect(value(await service.knownEvidence(ref, []))).toEqual([]);
+    expect(await service.knownEvidence(ref, ['nope'])).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED' },
+    });
+    expect(
+      await service.knownEvidence(
+        ref,
+        Array.from({ length: 201 }, () => ids.next<'EvidenceId'>()),
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } });
+    expect(await service.evidenceSummary({ ...ref, brandId: ids.next<'BrandId'>() })).toMatchObject(
+      { ok: false, error: { code: 'NOT_FOUND' } },
+    );
+  });
+
   it('proposes findings on the brand’s own evidence and computes their strength', async () => {
     const ref = await brand();
     const other = await brand(ref.tenantId);

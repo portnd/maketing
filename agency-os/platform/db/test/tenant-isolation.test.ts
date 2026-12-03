@@ -30,6 +30,7 @@ const APPLICATION_SCHEMAS = [
   'onboarding',
   'pipeline',
   'vault',
+  'web',
 ];
 
 /**
@@ -163,6 +164,95 @@ async function grantsTo(role: string, schemas?: readonly string[]): Promise<stri
 }
 
 /** One row in every booking table for a tenant's brand (migration 0019). */
+/**
+ * One row in every web table for a tenant's brand (migration 0031): a launch project in research
+ * with its stage change and brief, research artefacts, a performance run and a dossier.
+ */
+async function seedWeb(
+  client: AdminClient,
+  tenantId: string,
+  brandId: string,
+  links: { readonly evidenceId: string; readonly personaId: string; readonly itemId: string },
+): Promise<void> {
+  const projectId = uuidV7Generator.next();
+  const keywordId = uuidV7Generator.next();
+  const competitorId = uuidV7Generator.next();
+  const opportunityId = uuidV7Generator.next();
+  const questionId = uuidV7Generator.next();
+  await client.query(
+    `INSERT INTO web.launch_projects (id, tenant_id, brand_id, stage, brief_version, approved_brief_version, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 'research', 1, 1, 'system', 'seed')`,
+    [projectId, tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO web.launch_stage_changes (id, tenant_id, project_id, to_stage, action, actor_type, actor_id, occurred_at)
+     VALUES ($1, $2, $3, 'intake', 'created', 'system', 'seed', now())`,
+    [uuidV7Generator.next(), tenantId, projectId],
+  );
+  await client.query(
+    `INSERT INTO web.launch_briefs (id, tenant_id, project_id, version, goals, audiences, baseline, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 1, '{More bookings}', '[{"audience":"b2c"}]', '{}', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, projectId],
+  );
+  await client.query(
+    `INSERT INTO web.keywords (id, tenant_id, project_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, 'sound bath bangkok', 'en', 'local', 'sound bath', 'search_console', 'system', 'seed')`,
+    [keywordId, tenantId, projectId],
+  );
+  await client.query(
+    `INSERT INTO web.competitors (id, tenant_id, project_id, name, site_url, host, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, 'Rival', 'https://rival.example/', 'rival.example', 'system', 'seed')`,
+    [competitorId, tenantId, projectId],
+  );
+  await client.query(
+    `INSERT INTO web.competitor_gaps (id, tenant_id, project_id, competitor_id, topic, page_url, evidence_id, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, $4, 'Prices', 'https://rival.example/prices', $5, 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, projectId, competitorId, links.evidenceId],
+  );
+  await client.query(
+    `INSERT INTO web.content_opportunities (id, tenant_id, project_id, title, cluster, intent, audience, status, content_item_id, sent_at, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, 'Prices explained', 'sound bath', 'commercial', 'b2c', 'active', $4, now(), 'system', 'seed')`,
+    [opportunityId, tenantId, projectId, links.itemId],
+  );
+  await client.query(
+    `INSERT INTO web.opportunity_keywords (tenant_id, opportunity_id, keyword_id) VALUES ($1, $2, $3)`,
+    [tenantId, opportunityId, keywordId],
+  );
+  await client.query(
+    `INSERT INTO web.opportunity_personas (tenant_id, opportunity_id, persona_id) VALUES ($1, $2, $3)`,
+    [tenantId, opportunityId, links.personaId],
+  );
+  await client.query(
+    `INSERT INTO web.opportunity_evidence (tenant_id, opportunity_id, evidence_id) VALUES ($1, $2, $3)`,
+    [tenantId, opportunityId, links.evidenceId],
+  );
+  await client.query(
+    `INSERT INTO web.geo_questions (id, tenant_id, project_id, question, question_key, language, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, 'Best sound bath?', 'best sound bath?', 'en', 'system', 'seed')`,
+    [questionId, tenantId, projectId],
+  );
+  await client.query(
+    `INSERT INTO web.geo_observations (id, tenant_id, project_id, question_id, assistant, observed_on, brand_mentioned, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, $4, 'gemini', '2026-12-01', false, 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, projectId, questionId],
+  );
+  await client.query(
+    `INSERT INTO web.geo_baselines (id, tenant_id, project_id, captured_on, summary, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, '2026-12-01', '{}', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, projectId],
+  );
+  await client.query(
+    `INSERT INTO web.performance_runs (id, tenant_id, project_id, url, strategy, status, requested_by_type, requested_by_id, requested_at)
+     VALUES ($1, $2, $3, 'https://brand.example/', 'mobile', 'requested', 'system', 'seed', now())`,
+    [uuidV7Generator.next(), tenantId, projectId],
+  );
+  await client.query(
+    `INSERT INTO web.research_dossiers (id, tenant_id, project_id, version, content, sha256, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 1, '{}', repeat('a', 64), 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, projectId],
+  );
+}
+
 async function seedBooking(client: AdminClient, tenantId: string, brandId: string): Promise<void> {
   const [serviceId, providerId, areaId, customerId, bookingId] = Array.from({ length: 5 }, () =>
     uuidV7Generator.next(),
@@ -308,6 +398,21 @@ describe('structural guarantees (every table)', () => {
       'pipeline.proposal_lines',
       'pipeline.proposals',
       'vault.credentials',
+      'web.competitor_gaps',
+      'web.competitors',
+      'web.content_opportunities',
+      'web.geo_baselines',
+      'web.geo_observations',
+      'web.geo_questions',
+      'web.keywords',
+      'web.launch_briefs',
+      'web.launch_projects',
+      'web.launch_stage_changes',
+      'web.opportunity_evidence',
+      'web.opportunity_keywords',
+      'web.opportunity_personas',
+      'web.performance_runs',
+      'web.research_dossiers',
     ]);
   });
 
@@ -823,6 +928,7 @@ describe('behavioural guarantees', () => {
           `INSERT INTO insight.persona_findings (tenant_id, persona_id, finding_id) VALUES ($1, $2, $3)`,
           [tenant.tenantId, personaId, findingId],
         );
+        await seedWeb(client, tenant.tenantId, brandId, { evidenceId, personaId, itemId });
         await client.query(
           `INSERT INTO media.guardrails (tenant_id, brand_id, max_change_bp, proposal_validity_days, allowed_campaign_ids)
            VALUES ($1, $2, 3000, 7, '{120000000001}')`,
@@ -909,6 +1015,21 @@ describe('behavioural guarantees', () => {
     'pipeline.proposal_lines',
     'pipeline.proposals',
     'vault.credentials',
+    'web.competitor_gaps',
+    'web.competitors',
+    'web.content_opportunities',
+    'web.geo_baselines',
+    'web.geo_observations',
+    'web.geo_questions',
+    'web.keywords',
+    'web.launch_briefs',
+    'web.launch_projects',
+    'web.launch_stage_changes',
+    'web.opportunity_evidence',
+    'web.opportunity_keywords',
+    'web.opportunity_personas',
+    'web.performance_runs',
+    'web.research_dossiers',
   ] as const;
 
   it.each(TENANT_TABLES)('%s: a tenant sees only its own rows', async (table) => {
@@ -1084,6 +1205,15 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM insight.finding_evidence'],
     ['DELETE FROM insight.persona_findings'],
     ['DELETE FROM insight.personas'],
+    // Web launches (migration 0031): no DELETE anywhere; research artefacts are append-only.
+    ['DELETE FROM web.launch_projects'],
+    ['DELETE FROM web.keywords'],
+    ['DELETE FROM web.content_opportunities'],
+    ['DELETE FROM web.performance_runs'],
+    ["UPDATE web.launch_briefs SET goals = '{x}'"],
+    ["UPDATE web.competitors SET name = 'x'"],
+    ['DELETE FROM web.geo_observations'],
+    ['DELETE FROM web.research_dossiers'],
     // The kill switch and its history stay with the brand; a draft's changes are replaced as a
     // set, never updated (migration 0024).
     ['DELETE FROM media.guardrails'],

@@ -36,6 +36,7 @@ import {
   approvalGateWorkflowId,
   brandDocumentEmbeddingWorkflowId,
   contentItemEmbeddingWorkflowId,
+  sitePerformanceWorkflowId,
   brandProfileExtractionWorkflowId,
   createTemporalEventPublisher,
 } from '../src/publishing/temporal-publisher.js';
@@ -338,6 +339,8 @@ describe('createTemporalEventPublisher', () => {
       ...fakeBrandActivities([]).activities,
       embedContentItem: () => Promise.resolve('embedded'),
       failContentItemEmbedding: () => Promise.resolve('failed'),
+      measureSitePerformance: () => Promise.resolve('succeeded'),
+      failSitePerformance: () => Promise.resolve('failed'),
     });
   });
 
@@ -438,6 +441,20 @@ describe('createTemporalEventPublisher', () => {
     expect(description.type).toBe('brandProfileExtraction');
   });
 
+  it('starts one measurement per requested performance run, even when delivered twice', async () => {
+    const runId = randomUUID();
+    const requested = event('web.performance_run_requested', {
+      runId,
+      projectId: randomUUID(),
+      brandId: randomUUID(),
+    });
+    await publisher().publish(requested);
+    await publisher().publish(requested);
+    const handle = client.workflow.getHandle(sitePerformanceWorkflowId(runId));
+    expect((await handle.describe()).type).toBe('sitePerformanceMeasurement');
+    expect(await handle.result()).toBe('succeeded');
+  });
+
   it('acknowledges events nobody here subscribes to', async () => {
     await expect(
       publisher().publish(event('booking.created', { approvalId: 'n/a' })),
@@ -450,6 +467,7 @@ describe('createTemporalEventPublisher', () => {
     ['brand_document.added', { documentId: 'not-a-uuid', brandId: randomUUID() }],
     ['content.published', { itemId: 'not-a-uuid', brandId: randomUUID() }],
     ['brand_profile.extraction_requested', { extractionId: 'not-a-uuid', brandId: randomUUID() }],
+    ['web.performance_run_requested', { runId: 'not-a-uuid', projectId: randomUUID() }],
   ])(
     'rejects a malformed %s payload so the relay retries and dead-letters it',
     async (type, payload) => {

@@ -28,7 +28,7 @@ export default async function TenantLayout({
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-slate-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-6 px-4 py-3">
           <Link href={here} className="font-semibold">
             Agency OS

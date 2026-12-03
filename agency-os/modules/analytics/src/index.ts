@@ -218,3 +218,9 @@ export type {
   QueryTotals,
 } from './application/audience-data.js';
 export { createAudienceDataStore } from './infrastructure/kysely-audience-data-store.js';
+export {
+  MAX_RANKING_ROWS,
+  type QueryRanking,
+  type SearchRankingStore,
+} from './application/search-ranking.js';
+export { createSearchRankingStore } from './infrastructure/kysely-search-ranking-store.js';

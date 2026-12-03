@@ -33,6 +33,29 @@ import type {
   TrendState,
   TrendStatus,
 } from '@agency-os/growth/contract';
+import type { Gate, Intent } from '@agency-os/web/contract';
+import type {
+  CompetitorBoardDto,
+  CompetitorBody,
+  CompetitorDto,
+  DossierDto,
+  GapBody,
+  GapDto,
+  GeoBaselineDto,
+  GeoBoardDto,
+  GeoObservationBody,
+  GeoRecordedDto,
+  IntakeBody,
+  KeywordBody,
+  KeywordDto,
+  OpportunityBody,
+  OpportunityDto,
+  PerformanceBoardDto,
+  ProjectViewDto,
+  ReopenBody,
+  RunDto,
+  UniverseDto,
+} from './routes/launch-schemas.js';
 import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
 import type {
   KillSwitchState,
@@ -2343,4 +2366,114 @@ export interface InsightPort {
     brandId: string,
     days: number,
   ): Promise<Result<PersonaLeadsDto, AppError>>;
+}
+
+/**
+ * Launch projects (ADR 0044): the stage machine, the research gates, the research artefacts and
+ * the Research Dossier, as the HTTP layer sees them. DTO types come from the route schemas.
+ */
+export interface LaunchPort {
+  getProject(scope: TenantAccessScope, brandId: string): Promise<Result<ProjectViewDto, AppError>>;
+  saveIntake(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: IntakeBody,
+  ): Promise<Result<ProjectViewDto, AppError>>;
+  approveIntake(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<ProjectViewDto, AppError>>;
+  reopen(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: ReopenBody,
+  ): Promise<Result<ProjectViewDto, AppError>>;
+  startStrategy(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<ProjectViewDto, AppError>>;
+  setPerformanceWaiver(
+    scope: TenantAccessScope,
+    brandId: string,
+    reason: string | null,
+  ): Promise<Result<ProjectViewDto, AppError>>;
+  dossier(scope: TenantAccessScope, brandId: string): Promise<Result<DossierDto, AppError>>;
+  submitGate(
+    scope: TenantAccessScope,
+    brandId: string,
+    gate: Gate,
+  ): Promise<Result<ProjectViewDto, AppError>>;
+  decideGate(
+    scope: TenantAccessScope,
+    brandId: string,
+    gate: Gate,
+    decision: 'approve' | 'reject',
+    note?: string,
+  ): Promise<Result<ProjectViewDto, AppError>>;
+  listKeywords(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: {
+      readonly cluster?: string | undefined;
+      readonly intent?: Intent | undefined;
+      readonly limit: number;
+    },
+  ): Promise<Result<UniverseDto, AppError>>;
+  recordKeyword(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: KeywordBody,
+  ): Promise<Result<KeywordDto, AppError>>;
+  requestKeywordMetrics(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<never, AppError>>;
+  listCompetitors(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<CompetitorBoardDto, AppError>>;
+  recordCompetitor(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: CompetitorBody,
+  ): Promise<Result<CompetitorDto, AppError>>;
+  recordGap(
+    scope: TenantAccessScope,
+    brandId: string,
+    competitorId: string,
+    input: GapBody,
+  ): Promise<Result<GapDto, AppError>>;
+  listOpportunities(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<OpportunityDto[], AppError>>;
+  recordOpportunity(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: OpportunityBody,
+  ): Promise<Result<OpportunityDto, AppError>>;
+  sendToContent(
+    scope: TenantAccessScope,
+    brandId: string,
+    opportunityId: string,
+  ): Promise<Result<OpportunityDto, AppError>>;
+  geo(scope: TenantAccessScope, brandId: string): Promise<Result<GeoBoardDto, AppError>>;
+  recordGeoObservation(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: GeoObservationBody,
+  ): Promise<Result<GeoRecordedDto, AppError>>;
+  captureGeoBaseline(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<GeoBaselineDto, AppError>>;
+  performance(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<PerformanceBoardDto, AppError>>;
+  requestPerformanceRun(
+    scope: TenantAccessScope,
+    brandId: string,
+    strategy: 'mobile' | 'desktop',
+  ): Promise<Result<RunDto, AppError>>;
 }

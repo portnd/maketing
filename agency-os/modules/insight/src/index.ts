@@ -2,8 +2,10 @@ export * from './contract.js';
 export {
   createInsightService,
   INSIGHT_TENANT_PAGE,
+  MAX_KNOWN_EVIDENCE,
   MAX_PAGE,
   MAX_RECHECK_PERSONAS,
+  type EvidenceSummary,
   type FindingView,
   type InsightService,
   type InsightServiceDependencies,

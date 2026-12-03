@@ -20,6 +20,8 @@ import {
   brandProfileExtraction,
   type ExtractBrandProfileInput,
 } from '../workflows/extract-brand-profile.js';
+import type { SitePerformanceInput } from '../activities/web-activities.js';
+import { sitePerformanceMeasurement } from '../workflows/site-performance.js';
 
 export const approvalGateWorkflowId = (approvalId: string): string => `approval-gate-${approvalId}`;
 export const brandDocumentEmbeddingWorkflowId = (documentId: string): string =>
@@ -31,9 +33,16 @@ export const contentItemEmbeddingWorkflowId = (itemId: string): string =>
 export const brandProfileExtractionWorkflowId = (extractionId: string): string =>
   `brand-profile-extraction-${extractionId}`;
 
+export const sitePerformanceWorkflowId = (runId: string): string => `site-performance-${runId}`;
+
 const documentAddedPayload = z.object({ documentId: z.uuid(), brandId: z.uuid() });
 const contentPublishedPayload = z.object({ itemId: z.uuid(), brandId: z.uuid() });
 const extractionRequestedPayload = z.object({ extractionId: z.uuid(), brandId: z.uuid() });
+const performanceRequestedPayload = z.object({
+  runId: z.uuid(),
+  projectId: z.uuid(),
+  brandId: z.uuid(),
+});
 
 const requestedPayload = z.object({
   approvalId: z.uuid(),
@@ -144,6 +153,19 @@ export function createTemporalEventPublisher(options: TemporalPublisherOptions):
             options.workflows.start(brandProfileExtraction, {
               ...start,
               workflowId: brandProfileExtractionWorkflowId(payload.extractionId),
+              args: [input],
+            }),
+          );
+          return;
+        }
+        case 'web.performance_run_requested': {
+          // One measurement per requested run (ADR 0044 §5); the run settles it once.
+          const payload = performanceRequestedPayload.parse(event.payload);
+          const input: SitePerformanceInput = { tenantId: event.tenantId, runId: payload.runId };
+          await idempotently(() =>
+            options.workflows.start(sitePerformanceMeasurement, {
+              ...start,
+              workflowId: sitePerformanceWorkflowId(payload.runId),
               args: [input],
             }),
           );

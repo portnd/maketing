@@ -22,6 +22,10 @@ export interface EvidenceStore {
     query: { readonly sourceType?: EvidenceSourceType | undefined; readonly limit: number },
   ): Promise<Evidence[]>;
   byIds(brandId: BrandId, ids: readonly string[]): Promise<Evidence[]>;
+  /** Rows per source type for the brand (types with rows only). */
+  countBySourceType(
+    brandId: BrandId,
+  ): Promise<readonly { readonly sourceType: EvidenceSourceType; readonly count: number }[]>;
 }
 
 /** Findings and their evidence links; a finding's statement never changes. */

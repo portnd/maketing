@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createFeedbackApi, type FeedbackApi } from './feedback-api.js';
 import { createGrowthApi, type GrowthApi } from './growth-api.js';
 import { createInsightApi, type InsightApi } from './insight-api.js';
+import { createLaunchApi, type LaunchApi } from './launch-api.js';
 import { createMediaApi, type MediaApi } from './media-api.js';
 import { createPipelineApi, type PipelineApi } from './pipeline-api.js';
 
@@ -489,9 +490,11 @@ export class ApiError extends Error {
 /**
  * The API as the MCP tools use it; the B2B pipeline part lives in pipeline-api.ts, the Feedback
  * Loop part in feedback-api.ts, the Growth Content Loop part in growth-api.ts, the Media
- * Engine part in media-api.ts and the insight part in insight-api.ts.
+ * Engine part in media-api.ts, the insight part in insight-api.ts and the website launch part in
+ * launch-api.ts.
  */
-export interface AgencyApi extends PipelineApi, FeedbackApi, GrowthApi, MediaApi, InsightApi {
+export interface AgencyApi
+  extends PipelineApi, FeedbackApi, GrowthApi, MediaApi, InsightApi, LaunchApi {
   workspaces(token: string): Promise<Workspaces>;
   brands(token: string, tenantId: string): Promise<Brands>;
   dataConnections(token: string, tenantId: string, brandId: string): Promise<DataConnections>;
@@ -755,6 +758,7 @@ export function createAgencyApi(deps: {
     ...createGrowthApi(call),
     ...createMediaApi(call),
     ...createInsightApi(call),
+    ...createLaunchApi(call),
 
     async workspaces(token) {
       return (await get(token, '/v1/me', {}, meSchema)).memberships;

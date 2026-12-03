@@ -23,6 +23,7 @@
     "@agency-os/media": "workspace:*",
     "@agency-os/observability": "workspace:*",
     "@agency-os/pipeline": "workspace:*",
+    "@agency-os/web": "workspace:*",
     "@fastify/rate-limit": "11.3.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "fastify": "5.12.8",

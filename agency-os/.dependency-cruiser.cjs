@@ -86,6 +86,8 @@ module.exports = {
           '^modules/insight/src/contract\\.ts$',
           // The Media Engine's dependency-free contract subpath for AI clients (ADR 0042).
           '^modules/media/src/contract\\.ts$',
+          // The Web Engine's dependency-free launch contract subpath for AI clients (ADR 0044).
+          '^modules/web/src/contract\\.ts$',
           '^platform/testing/src/',
         ],
       },

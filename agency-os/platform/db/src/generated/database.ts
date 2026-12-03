@@ -1121,6 +1121,239 @@ export interface VaultCredentials {
   wrapped_key: Buffer;
 }
 
+export interface WebCompetitorGaps {
+  cluster: string | null;
+  competitor_id: string;
+  created_at: Generated<Timestamp>;
+  evidence_id: string;
+  id: string;
+  note: string | null;
+  page_url: string;
+  project_id: string;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  tenant_id: string;
+  topic: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebCompetitors {
+  created_at: Generated<Timestamp>;
+  evidence_id: string | null;
+  host: string;
+  id: string;
+  name: string;
+  project_id: string;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  site_url: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebContentOpportunities {
+  alternative_angle: string | null;
+  angle: string | null;
+  audience: string;
+  cluster: string;
+  content_item_id: string | null;
+  created_at: Generated<Timestamp>;
+  exclusion_reason: string | null;
+  format: string | null;
+  id: string;
+  intent: string;
+  project_id: string;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  sent_at: Timestamp | null;
+  status: string;
+  tenant_id: string;
+  title: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebGeoBaselines {
+  captured_on: Timestamp;
+  created_at: Generated<Timestamp>;
+  id: string;
+  project_id: string;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  summary: Json;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebGeoObservations {
+  assistant: string;
+  brand_mentioned: boolean;
+  cited_urls: Generated<string[]>;
+  competitors_mentioned: Generated<string[]>;
+  created_at: Generated<Timestamp>;
+  id: string;
+  observed_on: Timestamp;
+  position: Int8 | null;
+  project_id: string;
+  question_id: string;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  summary: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebGeoQuestions {
+  created_at: Generated<Timestamp>;
+  id: string;
+  language: string;
+  project_id: string;
+  question: string;
+  question_key: string;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebKeywords {
+  cluster: string;
+  created_at: Generated<Timestamp>;
+  evidence_id: string | null;
+  id: string;
+  intent: string;
+  language: string;
+  mentions_health: Generated<boolean>;
+  project_id: string;
+  query: string;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  source: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  volume_max: Int8 | null;
+  volume_min: Int8 | null;
+  volume_source: string | null;
+}
+
+export interface WebLaunchBriefs {
+  audiences: Json;
+  baseline: Json;
+  constraints: Generated<string[]>;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  current_site_url: string | null;
+  goals: string[];
+  id: string;
+  project_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  version: Int8;
+}
+
+export interface WebLaunchProjects {
+  approved_brief_version: Int8 | null;
+  approved_dossier_version: Int8 | null;
+  brand_id: string;
+  brief_version: Generated<Int8>;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  open_approval_id: string | null;
+  open_gate: string | null;
+  performance_waiver: string | null;
+  stage: string;
+  submitted_dossier_version: Int8 | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebLaunchStageChanges {
+  action: string;
+  actor_id: string;
+  actor_type: string;
+  approval_id: string | null;
+  created_at: Generated<Timestamp>;
+  from_stage: string | null;
+  gate: string | null;
+  id: string;
+  note: string | null;
+  occurred_at: Timestamp;
+  project_id: string;
+  reason: string | null;
+  tenant_id: string;
+  to_stage: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebOpportunityEvidence {
+  created_at: Generated<Timestamp>;
+  evidence_id: string;
+  opportunity_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebOpportunityKeywords {
+  created_at: Generated<Timestamp>;
+  keyword_id: string;
+  opportunity_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebOpportunityPersonas {
+  created_at: Generated<Timestamp>;
+  opportunity_id: string;
+  persona_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebPerformanceRuns {
+  accessibility_score: Int8 | null;
+  analysed_at: Timestamp | null;
+  best_practices_score: Int8 | null;
+  completed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  failure_code: string | null;
+  field_cls_p75: Numeric | null;
+  field_inp_p75_ms: Int8 | null;
+  field_lcp_p75_ms: Int8 | null;
+  field_source: string | null;
+  id: string;
+  key_mode: string | null;
+  lab_cls: Numeric | null;
+  lab_fcp_ms: Int8 | null;
+  lab_lcp_ms: Int8 | null;
+  lab_tbt_ms: Int8 | null;
+  performance_score: Int8 | null;
+  project_id: string;
+  requested_at: Timestamp;
+  requested_by_id: string;
+  requested_by_type: string;
+  seo_score: Int8 | null;
+  status: string;
+  strategy: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  url: string;
+}
+
+export interface WebResearchDossiers {
+  content: Json;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  project_id: string;
+  sha256: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  version: Int8;
+}
+
 export interface DB {
   'analytics_read.ga4_daily': AnalyticsReadGa4Daily;
   'analytics_read.marketing_daily': AnalyticsReadMarketingDaily;
@@ -1188,4 +1421,19 @@ export interface DB {
   'pipeline.proposal_lines': PipelineProposalLines;
   'pipeline.proposals': PipelineProposals;
   'vault.credentials': VaultCredentials;
+  'web.competitor_gaps': WebCompetitorGaps;
+  'web.competitors': WebCompetitors;
+  'web.content_opportunities': WebContentOpportunities;
+  'web.geo_baselines': WebGeoBaselines;
+  'web.geo_observations': WebGeoObservations;
+  'web.geo_questions': WebGeoQuestions;
+  'web.keywords': WebKeywords;
+  'web.launch_briefs': WebLaunchBriefs;
+  'web.launch_projects': WebLaunchProjects;
+  'web.launch_stage_changes': WebLaunchStageChanges;
+  'web.opportunity_evidence': WebOpportunityEvidence;
+  'web.opportunity_keywords': WebOpportunityKeywords;
+  'web.opportunity_personas': WebOpportunityPersonas;
+  'web.performance_runs': WebPerformanceRuns;
+  'web.research_dossiers': WebResearchDossiers;
 }

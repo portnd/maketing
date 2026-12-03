@@ -32,8 +32,12 @@ describe('roleGrants', () => {
   // feedback.read, feedback.write, feedback.approve,
   // growth.read, growth.write,
   // insight.read, insight.write,
-  // media.read, media.write, media.approve, media.kill
+  // media.read, media.write, media.approve, media.kill,
+  // web.launch.read, web.launch.manage, web.launch.approve_client
   type Row = [
+    boolean,
+    boolean,
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -99,6 +103,9 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      T,
+      F,
     ],
     strategist: [
       T,
@@ -132,6 +139,9 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      T,
+      T,
+      F,
     ],
     creative: [
       T,
@@ -163,6 +173,9 @@ describe('roleGrants', () => {
       T,
       T,
       F,
+      F,
+      F,
+      T,
       F,
       F,
     ],
@@ -198,6 +211,9 @@ describe('roleGrants', () => {
       F,
       F,
       F,
+      T,
+      F,
+      F,
     ],
     performance: [
       T,
@@ -231,6 +247,9 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      F,
+      F,
     ],
     ops: [
       T,
@@ -262,6 +281,9 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      F,
+      F,
+      T,
       F,
       F,
     ],
@@ -297,6 +319,9 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      F,
+      T,
     ],
     client_approver: [
       T,
@@ -330,6 +355,9 @@ describe('roleGrants', () => {
       F,
       F,
       F,
+      T,
+      F,
+      T,
     ],
     client_viewer: [
       T,
@@ -363,11 +391,14 @@ describe('roleGrants', () => {
       F,
       F,
       F,
+      T,
+      F,
+      F,
     ],
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(31);
+    expect(PERMISSIONS).toHaveLength(34);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [
@@ -405,6 +436,7 @@ describe('grantedPermissions', () => {
       'growth.read',
       'insight.read',
       'media.read',
+      'web.launch.read',
     ]);
   });
 });
@@ -491,5 +523,21 @@ describe('insight grants (ADR 0035)', () => {
       'client_admin',
       'client_approver',
     ]);
+  });
+});
+
+describe('web launch grants (ADR 0044)', () => {
+  const holders = (permission: Permission) => ROLES.filter((role) => roleGrants(role, permission));
+
+  it('lets every role read the launch project, its research and the dossier', () => {
+    expect(holders('web.launch.read')).toEqual([...ROLES]);
+  });
+
+  it('lets the people who run the launch manage it and decide the research gate (§8.15.9)', () => {
+    expect(holders('web.launch.manage')).toEqual(['agency_owner', 'strategist']);
+  });
+
+  it('leaves confirming the personas of a launch to the client (§8.15.9)', () => {
+    expect(holders('web.launch.approve_client')).toEqual(['client_admin', 'client_approver']);
   });
 });

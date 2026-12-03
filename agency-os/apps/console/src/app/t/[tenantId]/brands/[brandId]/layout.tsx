@@ -23,6 +23,7 @@ export default async function BrandLayout({
     { href: `${base}/feedback`, label: 'ช่องว่างความรู้' },
     { href: `${base}/growth`, label: 'เติบโต' },
     { href: `${base}/audience`, label: 'กลุ่มลูกค้า' },
+    { href: `${base}/launch`, label: 'เปิดตัวเว็บ' },
     { href: `${base}/media`, label: 'โฆษณา' },
     { href: `${base}/data`, label: 'ข้อมูลการตลาด' },
     { href: `${base}/seo`, label: 'โอกาส SEO' },
@@ -33,13 +34,13 @@ export default async function BrandLayout({
   ];
   return (
     <>
-      <p className="mb-1 text-sm">
+      <p className="mb-1 text-sm print:hidden">
         <Link href={`/t/${tenantId}`} className="text-slate-500 hover:text-slate-800">
           แบรนด์
         </Link>
         <span className="text-slate-400"> / </span>
       </p>
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 print:hidden">
         <h1 className="text-2xl font-semibold">{brand.name}</h1>
         <Link
           href={portalBrandPath(tenantId, brandId)}

@@ -8,6 +8,7 @@ import * as feedback from '../server/actions/feedback-handlers';
 import * as growth from '../server/actions/growth-handlers';
 import * as insight from '../server/actions/insight-handlers';
 import * as handlers from '../server/actions/handlers';
+import * as launch from '../server/actions/launch-handlers';
 import * as media from '../server/actions/media-handlers';
 import * as pipeline from '../server/actions/pipeline-handlers';
 import { requireApi } from '../server/request';
@@ -525,4 +526,110 @@ export async function retirePersonaAction(
   _form: FormData,
 ): Promise<FormState> {
   return finish(await insight.retirePersona(await requireApi('/'), tenantId, brandId, personaId));
+}
+
+// Website launches (ADR 0044).
+
+export async function saveLaunchIntakeAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await launch.saveIntake(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function approveLaunchIntakeAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await launch.approveIntake(await requireApi('/'), tenantId, brandId));
+}
+
+export async function submitLaunchGateAction(
+  tenantId: string,
+  brandId: string,
+  gate: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await launch.submitGate(await requireApi('/'), tenantId, brandId, gate));
+}
+
+export async function decideLaunchGateAction(
+  tenantId: string,
+  brandId: string,
+  gate: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await launch.decideGate(await requireApi('/'), tenantId, brandId, gate, form));
+}
+
+export async function reopenLaunchAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await launch.reopen(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function startLaunchStrategyAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await launch.startStrategy(await requireApi('/'), tenantId, brandId));
+}
+
+export async function setLaunchWaiverAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await launch.setWaiver(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function clearLaunchWaiverAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await launch.clearWaiver(await requireApi('/'), tenantId, brandId));
+}
+
+export async function sendOpportunityToContentAction(
+  tenantId: string,
+  brandId: string,
+  opportunityId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await launch.sendToContent(await requireApi('/'), tenantId, brandId, opportunityId),
+  );
+}
+
+export async function captureGeoBaselineAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await launch.captureGeoBaseline(await requireApi('/'), tenantId, brandId));
+}
+
+export async function requestPerformanceRunAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await launch.requestPerformanceRun(await requireApi('/'), tenantId, brandId, form));
 }

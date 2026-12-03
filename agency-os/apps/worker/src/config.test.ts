@@ -49,6 +49,14 @@ describe('workerConfigSchema', () => {
     expect(result.ok && result.value.GOOGLE_SERVICE_ACCOUNT_KEY).toBeUndefined();
   });
 
+  it('runs PageSpeed keyless without a Google API key and keeps a configured one secret', () => {
+    const keyless = loadConfig(workerConfigSchema, minimal);
+    expect(keyless.ok && keyless.value.GOOGLE_API_KEY).toBeUndefined();
+    const keyed = loadConfig(workerConfigSchema, { ...minimal, GOOGLE_API_KEY: 'test-only-key' });
+    expect(keyed.ok && String(keyed.value.GOOGLE_API_KEY)).toBe('[REDACTED]');
+    expect(keyed.ok && keyed.value.GOOGLE_API_KEY?.reveal()).toBe('test-only-key');
+  });
+
   it('accepts a service account key file and keeps it secret', () => {
     const key = JSON.stringify({
       type: 'service_account',

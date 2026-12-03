@@ -1,0 +1,51 @@
+{
+  "name": "@agency-os/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Web Engine, Web 0 (ADR 0044): one launch project per brand with its stage machine and research gates; the intake brief and analytics baseline; keyword universe, competitor gaps, ranked content opportunities, GEO baseline and site performance; the Research Dossier and its quality checks.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./contract": {
+      "@agency-os/source": "./src/contract.ts",
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/contract.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
+    "eval": "tsx --conditions=@agency-os/source scripts/eval-launch-research.ts"
+  },
+  "dependencies": {
+    "@agency-os/approvals": "workspace:*",
+    "@agency-os/audit": "workspace:*",
+    "@agency-os/db": "workspace:*",
+    "@agency-os/insight": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "@agency-os/outbox": "workspace:*",
+    "kysely": "0.29.9",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@agency-os/agent-runtime": "workspace:*",
+    "@agency-os/config": "workspace:*",
+    "@agency-os/evals": "workspace:*",
+    "@agency-os/testing": "workspace:*",
+    "@types/pg": "8.23.1",
+    "fast-check": "4.11.0",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.2",
+    "tsx": "4.23.15"
+  }
+}

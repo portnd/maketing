@@ -105,6 +105,13 @@ connector (ADR 0030).
 To use real models, create `deploy/models.env` (mode 600) on the server yourself with
 `ANTHROPIC_API_KEY=…` and/or `VOYAGE_API_KEY=…` lines, then `docker compose up -d`.
 
+The same file may hold `GOOGLE_API_KEY=…` for the website launch performance baseline (ADR 0044):
+a Google Cloud API key restricted to the PageSpeed Insights API and the Chrome UX Report API (and,
+in Cloud Console, to the server's IP). Only the worker reads it, and it travels in a request header,
+never in a URL or a log. Without it the worker calls PageSpeed keyless (Google's shared, low quota,
+retried with backoff) and takes field data from PageSpeed's own CrUX section; the CrUX API is
+skipped. `generate-env.sh` does not create it.
+
 ## DNS and HTTPS
 
 The `how.co.th` zone is on DigitalOcean DNS. Two A records point at the server:
