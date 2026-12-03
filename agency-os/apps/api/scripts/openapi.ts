@@ -167,6 +167,8 @@ const app = await buildApp({
     proposeRetirement: unused,
     getSettings: unused,
     updateSettings: unused,
+    findWinningExamples: unused,
+    recommendNextTests: unused,
   },
   insight: {
     listEvidence: unused,

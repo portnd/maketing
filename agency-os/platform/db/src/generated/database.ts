@@ -404,6 +404,20 @@ export interface BrandBrainProfiles {
   version: Int8;
 }
 
+export interface ContentItemEmbeddings {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  embedded_at: Timestamp | null;
+  embedding: string | null;
+  embedding_model: string | null;
+  failure_reason: string | null;
+  item_id: string;
+  source_sha256: string;
+  status: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ContentItemMetrics {
   bookings: Int8;
   created_at: Generated<Timestamp>;
@@ -1134,6 +1148,7 @@ export interface DB {
   'brand_brain.documents': BrandBrainDocuments;
   'brand_brain.profile_extractions': BrandBrainProfileExtractions;
   'brand_brain.profiles': BrandBrainProfiles;
+  'content.item_embeddings': ContentItemEmbeddings;
   'content.item_metrics': ContentItemMetrics;
   'content.item_reviews': ContentItemReviews;
   'content.items': ContentItems;

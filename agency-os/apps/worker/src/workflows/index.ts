@@ -7,4 +7,5 @@ export { analyticsConnectionSync, analyticsDueConnectionsSync } from './analytic
 export { bookingRemindersDue } from './booking-reminders.js';
 export { reportingAnomalyScan } from './reporting-anomaly-scan.js';
 export { growthLessonRecheck, growthTrendScan } from './growth.js';
+export { contentEmbeddingBackfill, contentItemEmbedding } from './embed-content-item.js';
 export { insightPersonaRecheck } from './insight.js';

@@ -770,6 +770,9 @@ importers:
 
   modules/content:
     dependencies:
+      '@agency-os/agent-runtime':
+        specifier: workspace:*
+        version: link:../../platform/agent-runtime
       '@agency-os/approvals':
         specifier: workspace:*
         version: link:../approvals
@@ -795,6 +798,9 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -841,6 +847,9 @@ importers:
 
   modules/growth:
     dependencies:
+      '@agency-os/agent-runtime':
+        specifier: workspace:*
+        version: link:../../platform/agent-runtime
       '@agency-os/analytics':
         specifier: workspace:*
         version: link:../analytics

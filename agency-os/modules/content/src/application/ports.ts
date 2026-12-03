@@ -118,11 +118,53 @@ export interface ContentEffects {
   publish(event: Omit<OutboxEventInput, 'tenantId'>): Promise<Result<OutboxEventId, AppError>>;
 }
 
+/** What an item's embedding is made from, read inside the tenant's transaction. */
+export interface EmbeddingSourceRow {
+  readonly itemId: ContentItemId;
+  readonly brandId: BrandId;
+  readonly status: ContentStatus;
+  readonly title: string;
+  readonly hook: string | null;
+  readonly body: string;
+}
+
+/** The stored embedding state of an item (never the vector itself). */
+export interface ItemEmbeddingState {
+  readonly status: 'embedded' | 'failed';
+  readonly sourceSha256: string;
+}
+
+/**
+ * Vectors of published items (ADR 0043), one row per item, replaced in place. The brand of a
+ * row is always the item's own, taken from the item row by the write itself.
+ */
+export interface ItemEmbeddingStore {
+  /** The item's text and status; `forUpdate` locks the item row. */
+  source(itemId: ContentItemId, forUpdate: boolean): Promise<EmbeddingSourceRow | undefined>;
+  find(itemId: ContentItemId): Promise<ItemEmbeddingState | undefined>;
+  saveEmbedded(
+    itemId: ContentItemId,
+    embedding: {
+      readonly sourceSha256: string;
+      readonly model: string;
+      readonly vector: readonly number[];
+      readonly at: Date;
+    },
+  ): Promise<void>;
+  saveFailed(itemId: ContentItemId, sourceSha256: string, reason: string): Promise<void>;
+  /**
+   * Published items with no vector yet, at most `limit`: never tried first (by id), then the
+   * oldest failures, so one item that keeps failing cannot hold the rest back.
+   */
+  pending(limit: number): Promise<ContentItemId[]>;
+}
+
 export interface ContentTransaction {
   readonly items: ContentItemStore;
   readonly metrics: MetricsStore;
   readonly reviews: ReviewGate;
   readonly rounds: ReviewRoundStore;
+  readonly embeddings: ItemEmbeddingStore;
   readonly effects: ContentEffects;
 }
 
@@ -211,8 +253,27 @@ export interface ReviewRoundFacts extends ReviewRound {
   readonly priorApprovals: number;
 }
 
+/** A published item close in topic to a query vector, with the words an example needs. */
+export interface SimilarItem extends PublishedItemFacts {
+  readonly hook: string | null;
+  /** The body's opening (`EXAMPLE_EXCERPT_CHARS`, 1,500 characters). */
+  readonly bodyExcerpt: string;
+  readonly bodyTruncated: boolean;
+  /** Cosine similarity in [-1, 1]; higher is closer. */
+  readonly similarity: number;
+}
+
 /** Read-only queries for the growth loop, in the tenant's scope (RLS). */
 export interface ContentInsights {
+  /**
+   * The brand's published, embedded items closest to `vector`, closest first, at most `limit`
+   * (ADR 0043). Archived items are left out.
+   */
+  similarPublished(ref: BrandRef, vector: readonly number[], limit: number): Promise<SimilarItem[]>;
+  /** How many of the brand's published items there are, and how many have a vector. */
+  embeddingCoverage(
+    ref: BrandRef,
+  ): Promise<{ readonly published: number; readonly embedded: number }>;
   /** Items published in [start, end), earliest first, at most `limit`. */
   publishedItems(
     ref: BrandRef,

@@ -11,7 +11,12 @@ import {
   type BrandId,
   type ContentItemId,
 } from '../domain/content-item.js';
-import { narrow } from './kysely-content.js';
+import { EXAMPLE_EXCERPT_CHARS } from '../domain/embedding-source.js';
+import { toVectorLiteral } from './kysely-item-embeddings.js';
+import { narrow } from './narrow.js';
+
+/** HNSW candidate list per search; iterative scans extend it until enough rows pass the filter. */
+export const HNSW_EF_SEARCH = 100;
 
 const goalOf = (value: string | null) =>
   value === null ? null : narrow(CONTENT_GOALS, value, 'goal');
@@ -19,8 +24,10 @@ const hookTypeOf = (value: string | null) =>
   value === null ? null : narrow(HOOK_TYPES, value, 'hook type');
 
 /**
- * Read-only queries for the growth loop (ADR 0040) and leads per persona (ADR 0035) on PostgreSQL, as agency_app in the tenant's
- * scope (RLS). They read the brief and the review history, never the words.
+ * Read-only queries for the growth loop (ADR 0040) and leads per persona (ADR 0035) on
+ * PostgreSQL, as agency_app in the tenant's scope (RLS). They read the brief and the review
+ * history; only the example search (ADR 0043) returns words: the title, the hook and the
+ * body's opening.
  */
 export function createContentInsightsReader(deps: { readonly db: Database }): ContentInsights {
   return {
@@ -119,6 +126,95 @@ export function createContentInsightsReader(deps: { readonly db: Database }): Co
         trendSignalIds: row.trend_signal_ids,
         plannedAt: row.planned_at,
       }));
+    },
+
+    async similarPublished(ref, vector, limit) {
+      const query = toVectorLiteral(vector);
+      const rows = await withAccessScope(deps.db, { tenantId: ref.tenantId }, async (trx) => {
+        // Filtered HNSW search: iterative scans keep returning candidates until `limit` rows
+        // pass the brand and status filter (pgvector ≥ 0.8), in exact distance order.
+        await sql`SET LOCAL hnsw.iterative_scan = strict_order`.execute(trx);
+        await sql`SELECT set_config('hnsw.ef_search', ${String(HNSW_EF_SEARCH)}, true)`.execute(
+          trx,
+        );
+        const result = await sql<{
+          id: string;
+          title: string;
+          hook: string | null;
+          excerpt: string;
+          truncated: boolean;
+          format: string;
+          channel: string;
+          audience: string;
+          goal: string | null;
+          hook_type: string | null;
+          trend_signal_ids: string[];
+          variant_group: string | null;
+          variant_label: string | null;
+          published_at: Date | null;
+          distance: number;
+        }>`
+          SELECT i.id, i.title, i.hook,
+                 left(i.body, ${EXAMPLE_EXCERPT_CHARS}) AS excerpt,
+                 char_length(i.body) > ${EXAMPLE_EXCERPT_CHARS} AS truncated,
+                 i.format, i.channel, i.audience, i.goal, i.hook_type, i.trend_signal_ids,
+                 i.variant_group, i.variant_label, i.published_at,
+                 e.embedding OPERATOR(extensions.<=>) ${query}::extensions.vector AS distance
+            FROM content.item_embeddings AS e
+            JOIN content.items AS i ON i.tenant_id = e.tenant_id AND i.id = e.item_id
+           WHERE e.tenant_id = ${ref.tenantId}
+             AND e.brand_id = ${ref.brandId}
+             AND e.status = 'embedded'
+             AND i.status = 'published'
+           ORDER BY e.embedding OPERATOR(extensions.<=>) ${query}::extensions.vector
+           LIMIT ${limit}`.execute(trx);
+        return result.rows;
+      });
+      return rows.flatMap((row) =>
+        row.published_at === null
+          ? /* v8 ignore next -- a published item always has its time (CHECK) */ []
+          : [
+              {
+                id: row.id as ContentItemId,
+                title: row.title,
+                format: narrow(CONTENT_FORMATS, row.format, 'format'),
+                channel: narrow(CONTENT_CHANNELS, row.channel, 'channel'),
+                audience: narrow(CONTENT_AUDIENCES, row.audience, 'audience'),
+                goal: goalOf(row.goal),
+                hookType: hookTypeOf(row.hook_type),
+                trendSignalIds: row.trend_signal_ids,
+                variantGroup: row.variant_group,
+                variantLabel: row.variant_label,
+                publishedAt: row.published_at,
+                hook: row.hook,
+                bodyExcerpt: row.excerpt,
+                bodyTruncated: row.truncated,
+                similarity: 1 - row.distance,
+              },
+            ],
+      );
+    },
+
+    async embeddingCoverage(ref) {
+      const row = await withAccessScope(deps.db, { tenantId: ref.tenantId }, (trx) =>
+        trx
+          .selectFrom('content.items as i')
+          .leftJoin('content.item_embeddings as e', (join) =>
+            join
+              .onRef('e.tenant_id', '=', 'i.tenant_id')
+              .onRef('e.item_id', '=', 'i.id')
+              .on('e.status', '=', 'embedded'),
+          )
+          .select([
+            sql<number>`count(*)::int`.as('published'),
+            sql<number>`count(e.item_id)::int`.as('embedded'),
+          ])
+          .where('i.tenant_id', '=', ref.tenantId)
+          .where('i.brand_id', '=', ref.brandId)
+          .where('i.status', '=', 'published')
+          .executeTakeFirstOrThrow(),
+      );
+      return { published: row.published, embedded: row.embedded };
     },
 
     async reviewRounds(ref, window, limit) {

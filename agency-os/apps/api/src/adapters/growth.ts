@@ -11,6 +11,8 @@ import type {
   TrendRef,
   TrendSignal,
   TrendSignalId,
+  NextTests,
+  WinningExamples,
 } from '@agency-os/growth';
 import type { TrendSignalCheck } from '@agency-os/content';
 import { map } from '@agency-os/kernel';
@@ -24,6 +26,8 @@ import type {
   TenantAccessScope,
   TrendRefDto,
   TrendSignalDto,
+  NextTestsDto,
+  WinningExamplesDto,
 } from '../ports.js';
 
 /** Adds `key: value` only when the value is present (the DTOs leave absent values out). */
@@ -182,6 +186,63 @@ const toSettingsDto = (settings: GrowthSettings): GrowthSettingsDto => ({
   staleAfterWeeks: settings.staleAfterWeeks,
 });
 
+export function toWinningExamplesDto(found: WinningExamples): WinningExamplesDto {
+  return {
+    status: found.status,
+    rankedBy: found.rankedBy,
+    note: found.note,
+    generatedAt: found.generatedAt.toISOString(),
+    halfLifeWeeks: found.halfLifeWeeks,
+    includeComebacks: found.includeComebacks,
+    sample: { ...found.sample },
+    examples: found.examples.map((example) => ({
+      itemId: example.itemId,
+      title: example.title,
+      ...present('hook', example.hook),
+      ...present('hookType', example.hookType),
+      format: example.format,
+      channel: example.channel,
+      audience: example.audience,
+      ...present('goal', example.goal),
+      bodyExcerpt: example.bodyExcerpt,
+      bodyTruncated: example.bodyTruncated,
+      publishedOn: example.publishedOn,
+      similarity: example.similarity,
+      leads: example.leads,
+      sessions: example.sessions,
+      decayedLeads: example.decayedLeads,
+      score: example.score,
+      comeback: example.comeback,
+      fatigued: example.fatigued.map((flag) => ({ ...flag })),
+      fadedTrends: example.fadedTrends.map((trend) => ({ ...trend })),
+    })),
+  };
+}
+
+export function toNextTestsDto(next: NextTests): NextTestsDto {
+  const family = (view: NextTests['families']['format']) => ({
+    trials: view.trials,
+    effectiveTrials: view.effectiveTrials,
+    arms: view.arms.map((arm) => ({ ...arm })),
+  });
+  return {
+    status: next.status,
+    note: next.note,
+    generatedAt: next.generatedAt.toISOString(),
+    week: next.week,
+    halfLifeWeeks: next.halfLifeWeeks,
+    ...present('channel', next.channel),
+    rule: { ...next.rule },
+    trials: next.trials,
+    slots: next.slots.map((slot) => ({
+      slot: slot.slot,
+      format: { ...slot.format },
+      hookType: { ...slot.hookType },
+    })),
+    families: { format: family(next.families.format), hookType: family(next.families.hookType) },
+  };
+}
+
 /** Adapts the growth service to the HTTP layer's port. Every call acts as the signed-in user. */
 export function createGrowthAdapter(service: GrowthService): GrowthPort {
   const brand = (scope: TenantAccessScope, brandId: string) => ({
@@ -255,6 +316,15 @@ export function createGrowthAdapter(service: GrowthService): GrowthPort {
         await service.updateSettings(brand(scope, brandId), input, user(scope)),
         toSettingsDto,
       );
+    },
+    async findWinningExamples(scope, brandId, brief) {
+      return map(
+        await service.findWinningExamples(brand(scope, brandId), brief),
+        toWinningExamplesDto,
+      );
+    },
+    async recommendNextTests(scope, brandId, query) {
+      return map(await service.recommendNextTests(brand(scope, brandId), query), toNextTestsDto);
     },
   };
 }

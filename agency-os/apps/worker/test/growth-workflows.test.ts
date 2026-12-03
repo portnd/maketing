@@ -12,12 +12,20 @@ import { randomBytes } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ItemEmbeddingService } from '@agency-os/content';
+import { AppError, err, ok } from '@agency-os/kernel';
+import { createContentEmbeddingActivities } from '../src/activities/content-embedding-activities.js';
 import { createGrowthActivities } from '../src/activities/growth-activities.js';
 import {
+  CONTENT_EMBEDDING_SCHEDULE_ID,
   ensureGrowthSchedules,
   GROWTH_RECHECK_SCHEDULE_ID,
   GROWTH_TREND_SCHEDULE_ID,
 } from '../src/scheduling/growth-schedule.js';
+import {
+  contentEmbeddingBackfill,
+  contentItemEmbedding,
+} from '../src/workflows/embed-content-item.js';
 import { growthLessonRecheck, growthTrendScan } from '../src/workflows/growth.js';
 import { testWorkflowBundle } from './workflow-bundle.js';
 
@@ -77,7 +85,36 @@ const fakeGrowth = () => ({
       : Promise.resolve({ checked: 3, confirmed: 2, stale: 1 }),
 });
 
-async function startWorker() {
+const ITEM_OK = '00000000-0000-7000-8000-0000000000a1';
+const ITEM_NO_KEY = '00000000-0000-7000-8000-0000000000a2';
+const ITEM_GONE = '00000000-0000-7000-8000-0000000000a3';
+
+/** Embedding outcomes per item and per tenant; T2's back-fill keeps failing. */
+const fakeEmbeddings = (failures: string[]): ItemEmbeddingService => ({
+  embedItem: (ref) => {
+    if (ref.itemId === ITEM_GONE) return Promise.resolve(err(new AppError('NOT_FOUND', 'gone')));
+    if (ref.itemId === ITEM_NO_KEY) {
+      return Promise.resolve(err(new AppError('CONFIG_INVALID', 'No embedding provider')));
+    }
+    return Promise.resolve(ok('embedded' as const));
+  },
+  failItem: (ref) => {
+    failures.push(`${ref.itemId}:${ref.reason}`);
+    return Promise.resolve(ok('failed' as const));
+  },
+  embedPending: (tenantId) => {
+    if (tenantId === T2) return Promise.resolve(err(new AppError('INTERNAL', 'database down')));
+    return Promise.resolve(
+      ok(
+        tenantId === T1
+          ? { embedded: 3, failed: 1 }
+          : { embedded: 0, failed: 0, stopped: 'CONFIG_INVALID' as const },
+      ),
+    );
+  },
+});
+
+async function startWorker(failures: string[] = []) {
   const taskQueue = `growth-${randomBytes(4).toString('hex')}`;
   const worker = await Worker.create({
     connection: native,
@@ -86,7 +123,17 @@ async function startWorker() {
     workflowBundle: await testWorkflowBundle(),
     shutdownGraceTime: '1s',
     shutdownForceTime: '5s',
-    activities: createGrowthActivities({ growth: fakeGrowth() }),
+    activities: {
+      ...createGrowthActivities({ growth: fakeGrowth() }),
+      ...createContentEmbeddingActivities({
+        embeddings: fakeEmbeddings(failures),
+        tenants: {
+          withPublishedItems: (page) =>
+            Promise.resolve(page.after === undefined ? [T1, T2, T3] : []),
+        },
+        batchSize: 50,
+      }),
+    },
   });
   const running = worker.run();
   return {
@@ -125,15 +172,73 @@ describe('growth workflows', () => {
   }, 120_000);
 });
 
+describe('content embedding workflows', () => {
+  it('embeds a published item, fails closed without a key and ends quietly when it is gone', async () => {
+    const failures: string[] = [];
+    const worker = await startWorker(failures);
+    try {
+      const run = (itemId: string) =>
+        client.workflow.execute(contentItemEmbedding, {
+          taskQueue: worker.taskQueue,
+          workflowId: `content-embed-${randomBytes(4).toString('hex')}`,
+          args: [{ tenantId: T1, itemId }],
+        });
+      expect(await run(ITEM_OK)).toBe('embedded');
+      expect(await run(ITEM_NO_KEY)).toBe('failed');
+      expect(failures).toEqual([`${ITEM_NO_KEY}:embedding_failed: CONFIG_INVALID`]);
+      expect(await run(ITEM_GONE)).toBe('erased');
+    } finally {
+      await worker.stop();
+    }
+  }, 120_000);
+
+  it('back-fills every tenant with published items, counting stops and failures', async () => {
+    const worker = await startWorker();
+    try {
+      const handle = await client.workflow.start(contentEmbeddingBackfill, {
+        taskQueue: worker.taskQueue,
+        workflowId: `content-backfill-${randomBytes(4).toString('hex')}`,
+      });
+      expect(await handle.result()).toEqual({
+        tenants: 3,
+        failed: 1,
+        embedded: 3,
+        itemsFailed: 1,
+        stopped: 1,
+      });
+      await expect(
+        Worker.runReplayHistory(
+          { workflowBundle: await testWorkflowBundle() },
+          await handle.fetchHistory(),
+          handle.workflowId,
+        ),
+      ).resolves.toBeUndefined();
+    } finally {
+      await worker.stop();
+    }
+  }, 180_000);
+});
+
 describe('ensureGrowthSchedules', () => {
   it('creates the daily scan and the Monday re-check once, in Bangkok time', async () => {
     expect(await ensureGrowthSchedules(client.schedule, 'growth-schedule-test')).toEqual({
       trends: 'created',
       lessons: 'created',
+      embeddings: 'created',
     });
     expect(await ensureGrowthSchedules(client.schedule, 'growth-schedule-test')).toEqual({
       trends: 'exists',
       lessons: 'exists',
+      embeddings: 'exists',
+    });
+    const backfill = await client.schedule.getHandle(CONTENT_EMBEDDING_SCHEDULE_ID).describe();
+    expect(backfill.action).toMatchObject({
+      workflowType: 'contentEmbeddingBackfill',
+      workflowId: 'content-embedding-backfill',
+    });
+    expect(backfill.spec.calendars?.[0]).toMatchObject({
+      hour: [{ start: 3, end: 3, step: 1 }],
+      minute: [{ start: 30, end: 30, step: 1 }],
     });
     const daily = await client.schedule.getHandle(GROWTH_TREND_SCHEDULE_ID).describe();
     expect(daily.action).toMatchObject({

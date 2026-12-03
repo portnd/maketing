@@ -1881,6 +1881,110 @@ export interface GrowthScorecardDto {
   readonly quality: QualityDto;
 }
 
+/** A brief to find the brand's winning examples for (ADR 0043). */
+export interface ExampleBriefDto {
+  readonly topic: string;
+  readonly format?: string | undefined;
+  readonly channel?: string | undefined;
+  readonly audience?: string | undefined;
+  readonly goal?: string | undefined;
+  readonly limit?: number | undefined;
+  readonly includeComebacks?: boolean | undefined;
+}
+
+export interface WinningExampleDto {
+  readonly itemId: string;
+  readonly title: string;
+  readonly hook?: string;
+  readonly hookType?: string;
+  readonly format: string;
+  readonly channel: string;
+  readonly audience: string;
+  readonly goal?: string;
+  readonly bodyExcerpt: string;
+  readonly bodyTruncated: boolean;
+  readonly publishedOn: string;
+  readonly similarity: number;
+  readonly leads: number;
+  readonly sessions: number;
+  readonly decayedLeads: number;
+  readonly score: number;
+  readonly comeback: boolean;
+  readonly fatigued: { readonly dimension: string; readonly value: string }[];
+  readonly fadedTrends: { readonly signalId: string; readonly topic: string }[];
+}
+
+/** Winning examples for a brief, with the sample they rest on (ADR 0043). */
+export interface WinningExamplesDto {
+  readonly status: 'ok' | 'not_enough_data' | 'embeddings_not_configured';
+  readonly rankedBy: 'similarity_and_leads' | 'similarity';
+  readonly note: string;
+  readonly generatedAt: string;
+  readonly halfLifeWeeks: number;
+  readonly includeComebacks: boolean;
+  readonly sample: {
+    readonly publishedItems: number;
+    readonly embeddedItems: number;
+    readonly attributedItems: number;
+    readonly minAttributedItems: number;
+    readonly candidates: number;
+    readonly excludedAsStale: number;
+  };
+  readonly examples: WinningExampleDto[];
+}
+
+export interface ArmDto {
+  readonly value: string;
+  readonly items: number;
+  readonly leadItems: number;
+  readonly effectiveTrials: number;
+  readonly alpha: number;
+  readonly beta: number;
+  readonly posteriorMean: number;
+  readonly probabilityBest: number;
+  readonly lowData: boolean;
+  readonly fatigued: boolean;
+}
+
+export interface SlotPickDto {
+  readonly value: string;
+  readonly mode: 'exploit' | 'explore';
+}
+
+/** The bandit's suggestion for the next slots (ADR 0043): a suggestion, never a plan. */
+export interface NextTestsDto {
+  readonly status: 'ok' | 'not_enough_data';
+  readonly note: string;
+  readonly generatedAt: string;
+  readonly week: string;
+  readonly halfLifeWeeks: number;
+  readonly channel?: string;
+  readonly rule: {
+    readonly explorationShare: number;
+    readonly lowDataTrials: number;
+    readonly minTrials: number;
+    readonly maturityDays: number;
+  };
+  readonly trials: number;
+  readonly slots: {
+    readonly slot: number;
+    readonly format: SlotPickDto;
+    readonly hookType: SlotPickDto;
+  }[];
+  readonly families: {
+    readonly format: {
+      readonly trials: number;
+      readonly effectiveTrials: number;
+      readonly arms: ArmDto[];
+    };
+    readonly hookType: {
+      readonly trials: number;
+      readonly effectiveTrials: number;
+      readonly arms: ArmDto[];
+    };
+  };
+}
+
 /** The Growth Content Loop as the HTTP layer sees it (ADR 0040). */
 export interface GrowthPort {
   listTrends(
@@ -1939,6 +2043,16 @@ export interface GrowthPort {
     brandId: string,
     input: GrowthSettingsInputDto,
   ): Promise<Result<GrowthSettingsDto, AppError>>;
+  findWinningExamples(
+    scope: TenantAccessScope,
+    brandId: string,
+    brief: ExampleBriefDto,
+  ): Promise<Result<WinningExamplesDto, AppError>>;
+  recommendNextTests(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: { readonly slots: number; readonly channel?: string | undefined },
+  ): Promise<Result<NextTestsDto, AppError>>;
 }
 
 export interface BudgetProposalDetailsDto extends BudgetProposalDto {

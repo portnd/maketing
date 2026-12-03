@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type { AgencyApi } from './api.js';
 import { registerContentTools } from './content-tools.js';
 import { registerFeedbackTools } from './feedback-tools.js';
-import { registerGrowthTools } from './growth-tools.js';
+import { registerGrowthTools, registerLearningTools } from './growth-tools.js';
 import { registerInsightTools } from './insight-tools.js';
 import { registerMediaTools } from './media-tools.js';
 import { registerPipelineTools } from './pipeline-tools.js';
@@ -892,6 +892,7 @@ export function registerTools(server: McpServer, api: AgencyApi, token: string):
   registerContentTools(server, api, token);
   registerFeedbackTools(server, api, token);
   registerGrowthTools(server, api, token);
+  registerLearningTools(server, api, token);
   registerMediaTools(server, api, token);
   registerInsightTools(server, api, token);
 }

@@ -165,6 +165,27 @@ export interface ContentFacts {
     window: { start: Date; end: Date },
     limit: number,
   ): Promise<readonly (RoundFacts & ScopedFacts)[]>;
+  /**
+   * The brand's published, embedded items closest to `vector`, closest first (ADR 0043). The only
+   * read that returns words: the title, the hook and the body's opening, as examples to learn from.
+   */
+  similarPublished(
+    ref: BrandRef,
+    vector: readonly number[],
+    limit: number,
+  ): Promise<readonly SimilarItemFacts[]>;
+  /** Published items of the brand, and how many of them have a vector. */
+  embeddingCoverage(
+    ref: BrandRef,
+  ): Promise<{ readonly published: number; readonly embedded: number }>;
+}
+
+/** A published item close in topic to a brief, with the words an example needs. */
+export interface SimilarItemFacts extends ItemFacts {
+  readonly hook: string | null;
+  readonly bodyExcerpt: string;
+  readonly bodyTruncated: boolean;
+  readonly similarity: number;
 }
 
 /** What the growth loop reads from modules/analytics (aggregates only). */

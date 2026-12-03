@@ -37,7 +37,7 @@ export interface LessonRecheckRunOutcome extends GrowthRunOutcome {
 }
 
 /** Runs `work` for every tenant the pages list; a tenant that keeps failing is counted, skipped. */
-async function forEachTenant(
+export async function forEachTenant(
   list: (input: { after?: string }) => Promise<GrowthTenantPage>,
   work: (tenantId: string) => Promise<void>,
 ): Promise<GrowthRunOutcome> {

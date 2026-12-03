@@ -489,6 +489,81 @@ export const MEDIA_PROPOSAL_RECORD = {
   updatedAt: '2026-12-03T03:00:00.000Z',
 };
 
+export const WINNING_EXAMPLES = {
+  status: 'ok',
+  rankedBy: 'similarity_and_leads',
+  note: '3 examples from 12 items closest in topic.',
+  halfLifeWeeks: 6,
+  includeComebacks: false,
+  sample: {
+    publishedItems: 30,
+    embeddedItems: 30,
+    attributedItems: 14,
+    minAttributedItems: 10,
+    candidates: 12,
+    excludedAsStale: 1,
+  },
+  examples: [
+    {
+      itemId: '01938f3e-0000-7000-8000-0000000000e1',
+      title: 'นอนไม่หลับ ลองซาวด์บาธ',
+      hook: 'คืนนี้นอนหลับได้ไหม?',
+      hookType: 'question',
+      format: 'reel_script',
+      channel: 'tiktok',
+      audience: 'b2c',
+      goal: 'line_add',
+      bodyExcerpt: 'ฉากแรก: เตียงนอนตอนตีสอง',
+      bodyTruncated: false,
+      publishedOn: '2026-11-20',
+      similarity: 0.91,
+      leads: 7,
+      sessions: 120,
+      decayedLeads: 6.1,
+      score: 0.93,
+      comeback: false,
+      fatigued: [],
+      fadedTrends: [],
+    },
+  ],
+};
+
+const arm = (value: string, probabilityBest: number) => ({
+  value,
+  items: 8,
+  leadItems: 5,
+  effectiveTrials: 6.2,
+  posteriorMean: 0.66,
+  probabilityBest,
+  lowData: false,
+  fatigued: false,
+});
+
+export const NEXT_TESTS = {
+  status: 'ok',
+  note: 'Suggestions for 5 slots from 16 published items.',
+  week: '2026-11-30',
+  halfLifeWeeks: 6,
+  rule: { explorationShare: 0.2, lowDataTrials: 3, minTrials: 10, maturityDays: 7 },
+  trials: 16,
+  slots: [
+    {
+      slot: 1,
+      format: { value: 'reel_script', mode: 'exploit' },
+      hookType: { value: 'question', mode: 'exploit' },
+    },
+    {
+      slot: 2,
+      format: { value: 'story', mode: 'explore' },
+      hookType: { value: 'myth', mode: 'explore' },
+    },
+  ],
+  families: {
+    format: { trials: 16, effectiveTrials: 12, arms: [arm('reel_script', 0.8), arm('story', 0.2)] },
+    hookType: { trials: 16, effectiveTrials: 12, arms: [arm('question', 0.9), arm('myth', 0.1)] },
+  },
+};
+
 /** Records calls; answers with fixed data. */
 export const EVIDENCE = '01938f3e-0000-7000-8000-0000000000e1';
 export const FINDING = '01938f3e-0000-7000-8000-0000000000e2';
@@ -1032,6 +1107,8 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         halfLifeWeeks: 6,
         staleAfterWeeks: 8,
       }),
+    winningExamples: (...args) => record('winningExamples', args, WINNING_EXAMPLES),
+    nextTests: (...args) => record('nextTests', args, NEXT_TESTS),
     mediaPerformance: (...args) => record('mediaPerformance', args, MEDIA_PERFORMANCE),
     mediaGuardrails: (...args) => record('mediaGuardrails', args, MEDIA_GUARDRAILS),
     previewBudgetProposal: (...args) => record('previewBudgetProposal', args, MEDIA_PREVIEW),

@@ -14,6 +14,8 @@ import {
 import { ok, type Clock, type IdGenerator, type TenantId, type UserId } from '@agency-os/kernel';
 import { enqueueOutboxEvent } from '@agency-os/outbox';
 import { sql, type Selectable } from 'kysely';
+import { itemEmbeddingStore } from './kysely-item-embeddings.js';
+import { narrow } from './narrow.js';
 import type {
   ContentItemStore,
   ContentTransaction,
@@ -88,13 +90,7 @@ const COLUMNS = [
 
 const ACTOR_TYPES: readonly ActorType[] = ['user', 'agent', 'system'];
 
-/** The database constrains these values with CHECKs; a mismatch is a bug, so it throws. */
-export function narrow<T extends string>(allowed: readonly T[], value: unknown, what: string): T {
-  if (typeof value !== 'string' || !(allowed as readonly string[]).includes(value)) {
-    throw new Error(`Unexpected ${what} value from database`);
-  }
-  return value as T;
-}
+export { narrow } from './narrow.js';
 
 export const actor = (type: string, id: string): Actor => ({
   type: narrow(ACTOR_TYPES, type, 'actor type'),
@@ -516,6 +512,7 @@ export function createKyselyContentUnitOfWork(deps: {
           metrics: metricsStore(trx, scope.tenantId),
           reviews: reviewGate(trx, scope, deps.ids, deps.clock),
           rounds: roundStore(trx, scope.tenantId),
+          embeddings: itemEmbeddingStore(trx, scope.tenantId),
           effects: {
             audit: (event) =>
               appendAuditEvent(trx, { ...event, tenantId: scope.tenantId }, deps.ids),
