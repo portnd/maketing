@@ -546,6 +546,9 @@ importers:
       '@agency-os/growth':
         specifier: workspace:*
         version: link:../../modules/growth
+      '@agency-os/insight':
+        specifier: workspace:*
+        version: link:../../modules/insight
       '@agency-os/kernel':
         specifier: workspace:*
         version: link:../../platform/kernel

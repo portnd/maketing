@@ -30,6 +30,12 @@ import {
   createKyselyGrowthUnitOfWork,
   createOwnedData,
 } from '@agency-os/growth';
+import {
+  createBrandFacts as createInsightBrandFacts,
+  createInsightService,
+  createInsightTenantDirectory,
+  createKyselyInsightUnitOfWork,
+} from '@agency-os/insight';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
 import {
   createKyselyBookingUnitOfWork,
@@ -58,6 +64,7 @@ import { createBookingActivities } from './activities/booking-activities.js';
 import { createBrandBrainActivities } from './activities/brand-brain-activities.js';
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
 import { createGrowthActivities } from './activities/growth-activities.js';
+import { createInsightActivities } from './activities/insight-activities.js';
 import { createReportingActivities } from './activities/reporting-activities.js';
 import { workflowBundlerOptions, workflowsPath } from './bundler.js';
 import { workerConfigSchema } from './config.js';
@@ -66,6 +73,7 @@ import { createTemporalEventPublisher } from './publishing/temporal-publisher.js
 import { ensureAnalyticsSchedule } from './scheduling/analytics-schedule.js';
 import { ensureBookingReminderSchedule } from './scheduling/booking-reminder-schedule.js';
 import { ensureGrowthSchedules } from './scheduling/growth-schedule.js';
+import { ensureInsightSchedule } from './scheduling/insight-schedule.js';
 import { ensureReportingSchedule } from './scheduling/reporting-schedule.js';
 
 const loaded = loadConfig(workerConfigSchema, readProcessEnvironment());
@@ -252,6 +260,16 @@ const growth = createGrowthService({
   clock: systemClock,
 });
 
+// The weekly persona freshness re-check (ADR 0035 §4): tenants with confirmed personas are listed
+// as the scheduler role; each tenant's personas are re-checked in its own scope.
+const insight = createInsightService({
+  uow: createKyselyInsightUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+  brands: createInsightBrandFacts(brandBrain),
+  tenants: createInsightTenantDirectory(relayDb),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+
 const bundlePath = fileURLToPath(new URL('./workflow-bundle.js', import.meta.url));
 const worker = await Worker.create({
   connection: nativeConnection,
@@ -265,6 +283,7 @@ const worker = await Worker.create({
     ...createBookingActivities({ reminders: bookingReminders, batchSize: 500 }),
     ...createReportingActivities({ anomalies }),
     ...createGrowthActivities({ growth }),
+    ...createInsightActivities({ insight }),
   },
   ...(existsSync(bundlePath)
     ? { workflowBundle: { codePath: bundlePath } }
@@ -298,6 +317,8 @@ if (config.ANALYTICS_SCHEDULE_ENABLED) {
   logger.info({ schedule: reporting }, 'anomaly scan schedule ready');
   const growthSchedules = await ensureGrowthSchedules(client.schedule, config.TEMPORAL_TASK_QUEUE);
   logger.info({ schedules: growthSchedules }, 'growth schedules ready');
+  const insightSchedule = await ensureInsightSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
+  logger.info({ schedule: insightSchedule }, 'persona re-check schedule ready');
 }
 if (config.BOOKING_REMINDER_SCHEDULE_ENABLED) {
   const schedule = await ensureBookingReminderSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
