@@ -25,6 +25,7 @@ const APPLICATION_SCHEMAS = [
   'core',
   'feedback',
   'growth',
+  'insight',
   'media',
   'onboarding',
   'pipeline',
@@ -288,6 +289,11 @@ describe('structural guarantees (every table)', () => {
       'growth.trend_observations',
       'growth.trend_signals',
       'growth.trend_state_changes',
+      'insight.evidence',
+      'insight.finding_evidence',
+      'insight.findings',
+      'insight.persona_findings',
+      'insight.personas',
       'media.budget_proposal_changes',
       'media.budget_proposals',
       'media.guardrails',
@@ -373,7 +379,7 @@ describe('structural guarantees (every table)', () => {
     ]);
   });
 
-  it('allows cross-tenant access only to the outbox relay: outbox events, confirmed bookings, due connections, live trends and approved lessons', async () => {
+  it('allows cross-tenant access only to the outbox relay: outbox events, confirmed bookings, due connections, live trends, approved lessons and confirmed personas', async () => {
     const crossTenant = await asAdmin(async (client) => {
       const result = await client.query<{ table: string; policy: string; roles: string[] }>(
         `SELECT schemaname || '.' || tablename AS table, policyname AS policy, roles::text[] AS roles
@@ -429,6 +435,12 @@ describe('structural guarantees (every table)', () => {
       {
         table: 'core.outbox_events',
         policy: 'outbox_events_relay_update',
+        roles: ['agency_outbox_relay'],
+      },
+      // The persona freshness re-check (migration 0027): tenant ids of confirmed personas only.
+      {
+        table: 'insight.personas',
+        policy: 'personas_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
       {
@@ -507,11 +519,14 @@ describe('structural guarantees (every table)', () => {
       // Growth scans (migration 0026): which tenants have live trends or approved lessons.
       'SELECT growth.lessons(status, tenant_id)',
       'SELECT growth.trend_signals(state, tenant_id)',
+      // Persona re-check (migration 0027): which tenants have confirmed personas.
+      'SELECT insight.personas(status, tenant_id)',
       'UPDATE core.outbox_events(attempts, dead_lettered_at, last_error, locked_until, next_attempt_at, published_at)',
       'USAGE SCHEMA analytics',
       'USAGE SCHEMA booking',
       'USAGE SCHEMA core',
       'USAGE SCHEMA growth',
+      'USAGE SCHEMA insight',
     ]);
   });
 
@@ -767,6 +782,32 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, $3, 'Lesson', 'hook', 'leads_per_item', 'higher', 'caption', '{}', '2026-11-01', '2026-11-30', '{}', 'rejected', 'system', 'seed')`,
           [uuidV7Generator.next(), tenant.tenantId, brandId],
         );
+        const evidenceId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO insight.evidence (id, tenant_id, brand_id, source_type, method, dataset, excerpt, observed_on, recorded_by_type, recorded_by_id)
+           VALUES ($1, $2, $3, 'search_console', 'first_party', 'Search Console 90 days', 'Price queries lead', '2026-12-01', 'system', 'seed')`,
+          [evidenceId, tenant.tenantId, brandId],
+        );
+        const findingId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO insight.findings (id, tenant_id, brand_id, kind, statement, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, 'desire', 'Wants clear prices', 'system', 'seed')`,
+          [findingId, tenant.tenantId, brandId],
+        );
+        await client.query(
+          `INSERT INTO insight.finding_evidence (tenant_id, finding_id, evidence_id) VALUES ($1, $2, $3)`,
+          [tenant.tenantId, findingId, evidenceId],
+        );
+        const personaId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO insight.personas (id, tenant_id, brand_id, name, audience, description, lead_goal, cta, status, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, 'Busy professional', 'b2c', 'Works long hours', 'booking_request', 'Book a session', 'draft', 'system', 'seed')`,
+          [personaId, tenant.tenantId, brandId],
+        );
+        await client.query(
+          `INSERT INTO insight.persona_findings (tenant_id, persona_id, finding_id) VALUES ($1, $2, $3)`,
+          [tenant.tenantId, personaId, findingId],
+        );
         await client.query(
           `INSERT INTO media.guardrails (tenant_id, brand_id, max_change_bp, proposal_validity_days, allowed_campaign_ids)
            VALUES ($1, $2, 3000, 7, '{120000000001}')`,
@@ -834,6 +875,11 @@ describe('behavioural guarantees', () => {
     'growth.trend_observations',
     'growth.trend_signals',
     'growth.trend_state_changes',
+    'insight.evidence',
+    'insight.finding_evidence',
+    'insight.findings',
+    'insight.persona_findings',
+    'insight.personas',
     'media.budget_proposal_changes',
     'media.budget_proposals',
     'media.guardrails',
@@ -1012,6 +1058,14 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM growth.lessons'],
     ['DELETE FROM growth.settings'],
     ['UPDATE growth.trend_state_changes SET momentum = 1'],
+    // Evidence, findings and their links are written once; personas are retired (0027).
+    ["UPDATE insight.evidence SET excerpt = 'x'"],
+    ['DELETE FROM insight.evidence'],
+    ["UPDATE insight.findings SET statement = 'x'"],
+    ['DELETE FROM insight.findings'],
+    ['DELETE FROM insight.finding_evidence'],
+    ['DELETE FROM insight.persona_findings'],
+    ['DELETE FROM insight.personas'],
     // The kill switch and its history stay with the brand; a draft's changes are replaced as a
     // set, never updated (migration 0024).
     ['DELETE FROM media.guardrails'],

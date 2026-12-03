@@ -70,6 +70,9 @@ describe('loadMigrations', () => {
       'analytics_agent_scope',
       'media_foundation',
       'growth_content_loop',
+      'insight_foundation',
+      'content_items_persona_index',
+      'content_items_persona_validate',
     ]);
   });
 });
