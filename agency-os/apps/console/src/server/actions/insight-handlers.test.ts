@@ -4,7 +4,9 @@ import { ApiProblem } from '../api/problem';
 import {
   audiencePath,
   decidePersona,
+  decidePlannerExport,
   parsePersonaDecisionForm,
+  parsePlannerExportDecisionForm,
   retirePersona,
 } from './insight-handlers';
 
@@ -15,7 +17,12 @@ const PAGE = `/t/${T}/brands/${B}/audience`;
 
 function stubApi(overrides: Record<string, unknown> = {}) {
   const ok = () => Promise.resolve(undefined);
-  const insight = { decidePersona: vi.fn(ok), retirePersona: vi.fn(ok), ...overrides };
+  const insight = {
+    decidePersona: vi.fn(ok),
+    retirePersona: vi.fn(ok),
+    decidePlannerExport: vi.fn(ok),
+    ...overrides,
+  };
   return { api: { insight } as unknown as ApiClient, insight };
 }
 
@@ -82,5 +89,47 @@ describe('insight handlers', () => {
     expect(
       parsePersonaDecisionForm(form({ decision: 'approve', note: 'ก'.repeat(2001) })).success,
     ).toBe(false);
+    expect(
+      parsePlannerExportDecisionForm(form({ decision: 'reject', note: 'ก'.repeat(2001) })).success,
+    ).toBe(false);
+  });
+
+  it('approves or rejects a planner export with its note, and refuses a bad form or reference', async () => {
+    const { api, insight } = stubApi();
+    expect(
+      await decidePlannerExport(api, T, B, X, form({ decision: 'approve', note: '' })),
+    ).toEqual({
+      state: {
+        status: 'success',
+        message: 'อนุมัติแล้ว บันทึกเป็นหลักฐานและนับปริมาณการค้นหาเป็นดีมานด์',
+      },
+      revalidate: PAGE,
+    });
+    expect(insight.decidePlannerExport).toHaveBeenCalledWith(T, B, X, 'approve', undefined);
+    const rejected = await decidePlannerExport(
+      api,
+      T,
+      B,
+      X,
+      form({ decision: 'reject', note: ' ช่วงเวลาผิด ' }),
+    );
+    expect(rejected.state).toMatchObject({ message: 'บันทึกว่าไม่อนุมัติแล้ว' });
+    expect(insight.decidePlannerExport).toHaveBeenLastCalledWith(T, B, X, 'reject', 'ช่วงเวลาผิด');
+    expect(
+      (await decidePlannerExport(api, T, B, X, form({ decision: 'maybe' }))).state,
+    ).toMatchObject({ fieldErrors: { decision: 'กรุณาเลือกอนุมัติหรือไม่อนุมัติ' } });
+    expect(await decidePlannerExport(api, T, B, '../x', form({ decision: 'approve' }))).toEqual(
+      BAD_REFERENCE,
+    );
+    expect(insight.decidePlannerExport).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a refused planner decision (no approval rights, already decided) as an error', async () => {
+    const { api } = stubApi({
+      decidePlannerExport: vi.fn(() => Promise.reject(new ApiProblem(409, 'CONFLICT', 'req-2'))),
+    });
+    const refused = await decidePlannerExport(api, T, B, X, form({ decision: 'approve' }));
+    expect(refused.state).toMatchObject({ status: 'error' });
+    expect(refused.revalidate).toBe(PAGE);
   });
 });

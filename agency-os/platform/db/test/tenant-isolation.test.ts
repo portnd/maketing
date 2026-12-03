@@ -385,6 +385,8 @@ describe('structural guarantees (every table)', () => {
       'insight.findings',
       'insight.persona_findings',
       'insight.personas',
+      'insight.planner_export_rows',
+      'insight.planner_exports',
       'media.budget_proposal_changes',
       'media.budget_proposals',
       'media.guardrails',
@@ -928,6 +930,17 @@ describe('behavioural guarantees', () => {
           `INSERT INTO insight.persona_findings (tenant_id, persona_id, finding_id) VALUES ($1, $2, $3)`,
           [tenant.tenantId, personaId, findingId],
         );
+        const plannerExportId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO insight.planner_exports (id, tenant_id, brand_id, label, exported_on, period_from, period_to, locations, language, row_count, status, requested_by_type, requested_by_id, decided_by, decided_at)
+           VALUES ($1, $2, $3, 'Seed keywords', '2026-12-01', '2025-12-01', '2026-11-30', 'Thailand', 'Thai', 1, 'rejected', 'system', 'seed', $4, now())`,
+          [plannerExportId, tenant.tenantId, brandId, tenant.userId],
+        );
+        await client.query(
+          `INSERT INTO insight.planner_export_rows (tenant_id, export_id, query, shown, volume_min, volume_max)
+           VALUES ($1, $2, 'sound bath', '1K – 10K', 1000, 10000)`,
+          [tenant.tenantId, plannerExportId],
+        );
         await seedWeb(client, tenant.tenantId, brandId, { evidenceId, personaId, itemId });
         await client.query(
           `INSERT INTO media.guardrails (tenant_id, brand_id, max_change_bp, proposal_validity_days, allowed_campaign_ids)
@@ -1002,6 +1015,8 @@ describe('behavioural guarantees', () => {
     'insight.findings',
     'insight.persona_findings',
     'insight.personas',
+    'insight.planner_export_rows',
+    'insight.planner_exports',
     'media.budget_proposal_changes',
     'media.budget_proposals',
     'media.guardrails',
@@ -1205,6 +1220,10 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM insight.finding_evidence'],
     ['DELETE FROM insight.persona_findings'],
     ['DELETE FROM insight.personas'],
+    // Keyword Planner exports are decided, never deleted; their rows never change (0032).
+    ['DELETE FROM insight.planner_exports'],
+    ['DELETE FROM insight.planner_export_rows'],
+    ["UPDATE insight.planner_export_rows SET shown = 'x'"],
     // Web launches (migration 0031): no DELETE anywhere; research artefacts are append-only.
     ['DELETE FROM web.launch_projects'],
     ['DELETE FROM web.keywords'],

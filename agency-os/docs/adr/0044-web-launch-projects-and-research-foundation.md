@@ -13,6 +13,12 @@
   artefacts live), [0037](0037-content-engine.md), [0040](0040-growth-content-loop.md),
   [0041](0041-learning-content-creator.md), [0043](0043-learning-level-1-retrieval-and-bandit.md).
 
+> **Amended by [ADR 0045](0045-keyword-planner-volumes-from-a-founder-export.md) (2026-12-03).** A
+> keyword's `keyword_planner` volume also comes from the newest approved Planner export of its
+> query, read when the universe is read; a `keyword_planner` keyword recorded from the chat cites
+> that export's evidence. §3's "only through its collector" no longer applies. Thresholds and the
+> scoring formula are unchanged.
+
 ## Context
 
 ADR 0035 built the shared research model (`modules/insight`: evidence, findings, personas a person

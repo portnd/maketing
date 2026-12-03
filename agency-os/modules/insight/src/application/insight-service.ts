@@ -47,6 +47,20 @@ import {
   type PersonaInput,
   type PersonaStatus,
 } from '../domain/persona.js';
+import {
+  decidePlannerExport,
+  MAX_PENDING_PLANNER_EXPORTS,
+  MAX_PLANNER_ROWS,
+  plannerEvidenceInput,
+  preparePlannerExport,
+  queryKey,
+  type PlannerExport,
+  type PlannerExportId,
+  type PlannerExportInput,
+  type PlannerExportWithRows,
+  type PlannerVolume,
+} from '../domain/planner-export.js';
+import { MAX_EVIDENCE_AGE_DAYS } from '../domain/evidence.js';
 import type {
   BrandFacts,
   BrandRef,
@@ -172,6 +186,36 @@ export interface InsightService {
   ): Promise<Result<readonly PersonaView[], AppError>>;
   /** For the Content Engine: may an item newly name this persona? */
   personaUse(ref: BrandRef, personaId: string): Promise<PersonaUse>;
+  /**
+   * Submits a person's own Keyword Planner export (ADR 0045): always pending until a person
+   * approves it in the Console.
+   */
+  recordPlannerExport(
+    ref: BrandRef,
+    input: PlannerExportInput,
+    actor: Actor,
+  ): Promise<Result<PlannerExportWithRows, AppError>>;
+  listPlannerExports(
+    ref: BrandRef,
+    query: { readonly limit: number },
+  ): Promise<Result<readonly PlannerExport[], AppError>>;
+  getPlannerExport(
+    ref: BrandRef,
+    exportId: string,
+  ): Promise<Result<PlannerExportWithRows, AppError>>;
+  /** A person's decision: approval records the export's evidence in the same transaction. */
+  decidePlannerExport(
+    ref: BrandRef,
+    exportId: string,
+    decision: 'approve' | 'reject',
+    userId: UserId,
+    note?: string,
+  ): Promise<Result<PlannerExportWithRows, AppError>>;
+  /** The newest approved, fresh Planner row of each query (for the keyword universe). */
+  plannerVolumes(
+    ref: BrandRef,
+    queries: readonly string[],
+  ): Promise<Result<readonly PlannerVolume[], AppError>>;
   /** The weekly freshness re-check for one tenant (ADR 0035 §4). */
   recheckTenant(tenantId: TenantId): Promise<RecheckOutcome>;
   listRecheckTenants(after?: TenantId): Promise<TenantPage>;
@@ -204,6 +248,21 @@ function summaryOf(view: PersonaView): JsonObject {
     ...(view.lastConfirmedAt !== null && { reconfirmation: true }),
   };
 }
+
+const plannerIds = (plannerExport: PlannerExport): JsonObject => ({
+  plannerExportId: plannerExport.id,
+  brandId: plannerExport.brandId,
+});
+
+/** What the approvals queue and the audit trail show: ids, label, counts and dates, no rows. */
+const plannerSummary = (plannerExport: PlannerExport): JsonObject => ({
+  ...plannerIds(plannerExport),
+  label: plannerExport.label,
+  rows: plannerExport.rowCount,
+  exportedOn: plannerExport.exportedOn,
+  periodFrom: plannerExport.periodFrom,
+  periodTo: plannerExport.periodTo,
+});
 
 /** Insight (ADR 0035): research evidence, findings and personas confirmed by a person. */
 export function createInsightService(deps: InsightServiceDependencies): InsightService {
@@ -360,6 +419,17 @@ export function createInsightService(deps: InsightServiceDependencies): InsightS
       now,
     });
     return ok({ ...view, ...stored });
+  }
+
+  async function lockPlannerExport(
+    tx: InsightTransaction,
+    ref: BrandRef,
+    exportId: string,
+    forUpdate: boolean,
+  ): Promise<PlannerExport | undefined> {
+    return isUuid(exportId)
+      ? tx.plannerExports.find(ref.brandId, exportId as PlannerExportId, forUpdate)
+      : undefined;
   }
 
   const listCheck = <T>(limit: number): Promise<Result<T, AppError>> | undefined => {
@@ -650,6 +720,181 @@ export function createInsightService(deps: InsightServiceDependencies): InsightS
         });
         return ok(await oneView(tx, stored));
       }),
+
+    recordPlannerExport: (ref, input, actor) =>
+      withBrand(ref, () => {
+        const now = deps.clock.now();
+        const today = bangkokDate(now);
+        const approvalId = deps.ids.next<'ApprovalId'>();
+        const prepared = preparePlannerExport(input, {
+          id: deps.ids.next<'PlannerExportId'>(),
+          tenantId: ref.tenantId,
+          brandId: ref.brandId,
+          approvalId,
+          requestedBy: actor,
+          today,
+          now,
+        });
+        if (!prepared.ok) return Promise.resolve(prepared);
+        const plannerExport = prepared.value;
+        // The evidence its approval will record must be valid now, not only when approved.
+        const evidence = prepareEvidence(plannerEvidenceInput(plannerExport), {
+          id: deps.ids.next<'EvidenceId'>(),
+          tenantId: ref.tenantId,
+          brandId: ref.brandId,
+          recordedBy: actor,
+          today,
+          now,
+          viaPlannerExport: true,
+        });
+        if (!evidence.ok) return Promise.resolve(evidence);
+        return deps.uow.run(scope(ref.tenantId), async (tx) => {
+          if ((await tx.plannerExports.countPending(ref.brandId)) >= MAX_PENDING_PLANNER_EXPORTS) {
+            return err(
+              new AppError(
+                'CONFLICT',
+                `At most ${String(MAX_PENDING_PLANNER_EXPORTS)} Keyword Planner exports wait for a decision at once`,
+                { details: { reason: 'too_many_pending', limit: MAX_PENDING_PLANNER_EXPORTS } },
+              ),
+            );
+          }
+          // Opened before the export points at it (foreign key); a failure rolls everything back.
+          expectOk(
+            await tx.plannerGate.open({
+              approvalId,
+              plannerExport,
+              requestedBy: actor,
+              summary: plannerSummary(plannerExport),
+            }),
+          );
+          await tx.plannerExports.insert(plannerExport);
+          await emit(tx, {
+            action: 'insight.planner_export_submitted',
+            actor,
+            target: { type: 'planner_export', id: plannerExport.id },
+            metadata: { ...plannerSummary(plannerExport), approvalId },
+            now,
+          });
+          return ok(plannerExport);
+        });
+      }),
+
+    listPlannerExports: (ref, query) =>
+      listCheck<readonly PlannerExport[]>(query.limit) ??
+      withBrand(ref, async () =>
+        ok(
+          await deps.uow.run(scope(ref.tenantId), (tx) =>
+            tx.plannerExports.list(ref.brandId, query.limit),
+          ),
+        ),
+      ),
+
+    getPlannerExport: (ref, exportId) =>
+      withBrand(ref, () =>
+        deps.uow.run(scope(ref.tenantId), async (tx) => {
+          const plannerExport = await lockPlannerExport(tx, ref, exportId, false);
+          if (plannerExport === undefined) return err(notFound('Keyword Planner export'));
+          return ok({ ...plannerExport, rows: await tx.plannerExports.rows(plannerExport.id) });
+        }),
+      ),
+
+    decidePlannerExport: (ref, exportId, decision, userId, note) =>
+      deps.uow.run(scope(ref.tenantId, userId), async (tx) => {
+        const plannerExport = await lockPlannerExport(tx, ref, exportId, true);
+        if (plannerExport === undefined) return err(notFound('Keyword Planner export'));
+        const now = deps.clock.now();
+        const by: Actor = { type: 'user', id: userId };
+        let evidence: Evidence | null = null;
+        if (decision === 'approve' && plannerExport.status === 'pending_approval') {
+          const prepared = prepareEvidence(plannerEvidenceInput(plannerExport), {
+            id: deps.ids.next<'EvidenceId'>(),
+            tenantId: ref.tenantId,
+            brandId: ref.brandId,
+            recordedBy: by,
+            today: bangkokDate(now),
+            now,
+            viaPlannerExport: true,
+          });
+          if (!prepared.ok) return prepared;
+          evidence = prepared.value;
+        }
+        const decided = decidePlannerExport(
+          plannerExport,
+          decision,
+          userId,
+          evidence?.id ?? null,
+          now,
+        );
+        if (!decided.ok) return decided;
+        /* v8 ignore next 3 -- a pending export always has its request (domain rule and CHECK) */
+        if (plannerExport.openApprovalId === null) {
+          throw new Error(`Planner export ${plannerExport.id} is pending without an approval`);
+        }
+        const gated = await tx.plannerGate.decide({
+          approvalId: plannerExport.openApprovalId,
+          decision,
+          by: userId,
+          note,
+        });
+        if (!gated.ok) return gated;
+        if (evidence !== null) {
+          await tx.evidence.insert(evidence);
+          await emit(tx, {
+            action: 'insight.evidence_recorded',
+            actor: by,
+            target: { type: 'evidence', id: evidence.id },
+            metadata: {
+              evidenceId: evidence.id,
+              brandId: evidence.brandId,
+              sourceType: evidence.sourceType,
+              method: evidence.method,
+              redactedItems: evidence.redactedItems,
+            },
+            now,
+          });
+        }
+        const stored = await tx.plannerExports.update(decided.value);
+        await emit(tx, {
+          action:
+            stored.status === 'approved'
+              ? 'insight.planner_export_approved'
+              : 'insight.planner_export_rejected',
+          actor: by,
+          target: { type: 'planner_export', id: stored.id },
+          metadata: {
+            ...plannerSummary(stored),
+            approvalId: plannerExport.openApprovalId,
+            ...(stored.evidenceId !== null && { evidenceId: stored.evidenceId }),
+          },
+          now,
+        });
+        return ok({ ...stored, rows: await tx.plannerExports.rows(stored.id) });
+      }),
+
+    plannerVolumes: (ref, queries) => {
+      const keys = [...new Set(queries.map(queryKey))].filter((key) => key !== '');
+      if (keys.length > MAX_PLANNER_ROWS) {
+        return Promise.resolve(
+          err(
+            new AppError(
+              'VALIDATION_FAILED',
+              `Invalid queries: at most ${String(MAX_PLANNER_ROWS)}`,
+              { details: { field: 'queries' } },
+            ),
+          ),
+        );
+      }
+      const since = addDays(bangkokDate(deps.clock.now()), -MAX_EVIDENCE_AGE_DAYS);
+      return withBrand(ref, async () =>
+        ok(
+          keys.length === 0
+            ? []
+            : await deps.uow.run(scope(ref.tenantId), (tx) =>
+                tx.plannerExports.volumes(ref.brandId, keys, since),
+              ),
+        ),
+      );
+    },
 
     retirePersona: (ref, personaId, actor) =>
       withBrand(ref, () =>

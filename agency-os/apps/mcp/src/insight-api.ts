@@ -2,9 +2,10 @@ import { z } from 'zod';
 
 /**
  * The insight part of the Agency OS API (ADR 0035), as the MCP server reads it: evidence, findings,
- * personas, the owned-audience read model and leads per persona. Confirming or rejecting a persona
- * is not here: a person does it in the Ops Console. Who recorded or decided what is dropped while
- * parsing; the chat never needs it.
+ * personas, the owned-audience read model, leads per persona and Keyword Planner exports (ADR
+ * 0045). Confirming or rejecting a persona, and approving or rejecting an export, is not here: a
+ * person does it in the Ops Console. Who recorded or decided what is dropped while parsing; the
+ * chat never needs it.
  */
 
 const uuid = z.uuid();
@@ -165,7 +166,26 @@ export const personaLeadsSchema = z
   })
   .strip();
 
+export const plannerExportSchema = z
+  .object({
+    id: uuid,
+    label: z.string(),
+    exportedOn: z.string(),
+    periodFrom: z.string(),
+    periodTo: z.string(),
+    locations: z.string(),
+    language: z.string(),
+    rowCount: int,
+    status: z.string(),
+    evidenceId: uuid.optional(),
+    rows: z
+      .array(z.object({ query: z.string(), shown: z.string(), min: int, max: int }).strip())
+      .optional(),
+  })
+  .strip();
+
 export type Evidence = z.output<typeof evidenceSchema>;
+export type PlannerExport = z.output<typeof plannerExportSchema>;
 export type Finding = z.output<typeof findingSchema>;
 export type Persona = z.output<typeof personaSchema>;
 export type OwnedAudience = z.output<typeof ownedAudienceSchema>;
@@ -195,6 +215,16 @@ export interface PersonaDraft {
   readonly leadGoal: string;
   readonly cta: string;
   readonly findingIds: readonly string[];
+}
+
+export interface PlannerExportDraft {
+  readonly label: string;
+  readonly exportedOn: string;
+  readonly periodFrom: string;
+  readonly periodTo: string;
+  readonly locations: string;
+  readonly language: string;
+  readonly rows: readonly { readonly query: string; readonly shown: string }[];
 }
 
 export type InsightSend = <S extends z.ZodType>(
@@ -265,6 +295,19 @@ export interface InsightApi {
     brandId: string,
     days: number,
   ): Promise<PersonaLeads>;
+  /** Submits a person's Keyword Planner export; it stays pending until a person approves it. */
+  recordPlannerExport(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    draft: PlannerExportDraft,
+  ): Promise<PlannerExport>;
+  listPlannerExports(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    limit: number,
+  ): Promise<readonly PlannerExport[]>;
 }
 
 const page = <S extends z.ZodType>(item: S) => z.object({ items: z.array(item) }).strip();
@@ -369,5 +412,25 @@ export function createInsightApi(send: InsightSend): InsightApi {
         },
         personaLeadsSchema,
       ),
+
+    recordPlannerExport: (token, tenantId, brandId, draft) =>
+      send(
+        token,
+        { method: 'POST', path: `${base(tenantId, brandId)}/planner-exports`, body: draft },
+        plannerExportSchema,
+      ),
+
+    async listPlannerExports(token, tenantId, brandId, limit) {
+      const result = await send(
+        token,
+        {
+          method: 'GET',
+          path: `${base(tenantId, brandId)}/planner-exports`,
+          query: { limit: String(limit) },
+        },
+        page(plannerExportSchema),
+      );
+      return result.items;
+    },
   };
 }

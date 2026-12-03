@@ -15,7 +15,7 @@ import type {
 } from '../domain/common.js';
 import type { Competitor, CompetitorGap } from '../domain/competitor.js';
 import type { GeoBaseline, GeoObservation, GeoQuestion } from '../domain/geo.js';
-import type { Keyword, RankingRow } from '../domain/keyword.js';
+import type { Keyword, PlannerVolumeRow, RankingRow } from '../domain/keyword.js';
 import type { Opportunity } from '../domain/opportunity.js';
 import type { Measurement, PerformanceRun, PerformanceStrategy } from '../domain/performance.js';
 import type { Gate, LaunchProject, StageChange } from '../domain/stage.js';
@@ -244,6 +244,11 @@ export interface ResearchSource {
   knownEvidence(ref: BrandRef, ids: readonly string[]): Promise<readonly string[]>;
   findings(ref: BrandRef, limit: number): Promise<readonly ResearchFinding[]>;
   personas(ref: BrandRef, limit: number): Promise<readonly ResearchPersona[]>;
+  /**
+   * The newest approved, fresh Keyword Planner row of each query, from a person's own exports
+   * (ADR 0045). One call for the whole universe.
+   */
+  plannerVolumes(ref: BrandRef, queries: readonly string[]): Promise<readonly PlannerVolumeRow[]>;
 }
 
 /** An idea for the Content Engine, from a content opportunity. */

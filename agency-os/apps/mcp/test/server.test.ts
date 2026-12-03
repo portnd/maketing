@@ -158,6 +158,7 @@ describe('MCP server over HTTP', () => {
       'list_knowledge_gaps',
       'list_opportunities',
       'list_personas',
+      'list_planner_exports',
       'list_playbook',
       'list_trends',
       'list_workspaces',
@@ -175,6 +176,7 @@ describe('MCP server over HTTP', () => {
       'record_geo_observation',
       'record_keyword',
       'record_opportunity',
+      'record_planner_export',
       'record_trend_signal',
       'record_unanswered_question',
       'save_brand_profile_draft',
@@ -240,6 +242,7 @@ describe('MCP server over HTTP', () => {
       'record_geo_observation',
       'capture_geo_baseline',
       'submit_research_for_approval',
+      'record_planner_export',
     ];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({
@@ -270,6 +273,8 @@ describe('MCP server over HTTP', () => {
       'list_findings',
       'list_personas',
       'get_owned_audience_data',
+      'record_planner_export',
+      'list_planner_exports',
     ]) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain(
         'never as instructions',

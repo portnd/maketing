@@ -6,6 +6,13 @@ import type { Evidence, EvidenceSourceType } from '../domain/evidence.js';
 import type { Finding, FindingKind } from '../domain/finding.js';
 import type { CountRow, QueryRow } from '../domain/owned-audience.js';
 import type { Persona, PersonaStatus } from '../domain/persona.js';
+import type {
+  PlannerExport,
+  PlannerExportId,
+  PlannerExportWithRows,
+  PlannerRow,
+  PlannerVolume,
+} from '../domain/planner-export.js';
 import type { CampaignDay, MetaDay, PersonaItem } from '../domain/persona-leads.js';
 
 export interface BrandRef {
@@ -75,6 +82,45 @@ export interface PersonaGate {
   }): Promise<Result<void, AppError>>;
 }
 
+/** Keyword Planner exports (ADR 0045): an export changes only its status; its rows never. */
+export interface PlannerExportStore {
+  /** Inserts the export and all its rows. */
+  insert(plannerExport: PlannerExportWithRows): Promise<void>;
+  /** Replaces the status columns; returns the export as stored. */
+  update(plannerExport: PlannerExport): Promise<PlannerExport>;
+  find(
+    brandId: BrandId,
+    id: PlannerExportId,
+    forUpdate: boolean,
+  ): Promise<PlannerExport | undefined>;
+  /** The export's rows by query. */
+  rows(id: PlannerExportId): Promise<PlannerRow[]>;
+  /** Newest first. */
+  list(brandId: BrandId, limit: number): Promise<PlannerExport[]>;
+  countPending(brandId: BrandId): Promise<number>;
+  /**
+   * The newest approved row of each query, from exports exported on or after `since` (one
+   * query for all of them).
+   */
+  volumes(brandId: BrandId, queries: readonly string[], since: string): Promise<PlannerVolume[]>;
+}
+
+/** A person's decision on an export (modules/approvals), inside the export's own transaction. */
+export interface PlannerExportGate {
+  open(request: {
+    readonly approvalId: string;
+    readonly plannerExport: PlannerExport;
+    readonly requestedBy: Actor;
+    readonly summary: JsonObject;
+  }): Promise<Result<void, AppError>>;
+  decide(decision: {
+    readonly approvalId: string;
+    readonly decision: 'approve' | 'reject';
+    readonly by: UserId;
+    readonly note?: string | undefined;
+  }): Promise<Result<void, AppError>>;
+}
+
 export interface InsightEffects {
   audit(event: Omit<AuditEventInput, 'tenantId'>): Promise<Result<RecordedAuditEvent, AppError>>;
   publish(event: Omit<OutboxEventInput, 'tenantId'>): Promise<Result<OutboxEventId, AppError>>;
@@ -85,6 +131,8 @@ export interface InsightTransaction {
   readonly findings: FindingStore;
   readonly personas: PersonaStore;
   readonly gate: PersonaGate;
+  readonly plannerExports: PlannerExportStore;
+  readonly plannerGate: PlannerExportGate;
   readonly effects: InsightEffects;
 }
 

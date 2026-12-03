@@ -13,6 +13,7 @@ import {
   PERSONA_1,
   personaDto,
   personaLeadsDto,
+  plannerExportDto,
   TENANT_A,
   TENANT_B,
   type TestApi,
@@ -52,6 +53,16 @@ const PERSONA = {
   leadGoal: 'booking_request',
   cta: 'จองเซสชันที่บ้าน',
   findingIds: [FINDING_1],
+};
+
+const PLANNER_EXPORT = {
+  label: 'Seed keywords',
+  exportedOn: '2026-12-01',
+  periodFrom: '2025-12-01',
+  periodTo: '2026-11-30',
+  locations: 'Thailand',
+  language: 'Thai',
+  rows: [{ query: 'sound bath', shown: '1K – 10K' }],
 };
 
 /** Every insight route with a valid request and the permission it must require. */
@@ -133,6 +144,40 @@ const ROUTES: readonly RouteCase[] = [
     method: 'GET',
     url: `${BASE}/persona-leads`,
     permission: 'insight.read',
+  },
+  {
+    name: 'submit planner export',
+    method: 'POST',
+    url: `${BASE}/planner-exports`,
+    permission: 'insight.write',
+    payload: PLANNER_EXPORT,
+    status: 201,
+  },
+  {
+    name: 'list planner exports',
+    method: 'GET',
+    url: `${BASE}/planner-exports`,
+    permission: 'insight.read',
+  },
+  {
+    name: 'get planner export',
+    method: 'GET',
+    url: `${BASE}/planner-exports/${EVIDENCE_1}`,
+    permission: 'insight.read',
+  },
+  {
+    name: 'approve planner export',
+    method: 'POST',
+    url: `${BASE}/planner-exports/${EVIDENCE_1}/approve`,
+    permission: 'brand.profile.approve',
+    payload: {},
+  },
+  {
+    name: 'reject planner export',
+    method: 'POST',
+    url: `${BASE}/planner-exports/${EVIDENCE_1}/reject`,
+    permission: 'brand.profile.approve',
+    payload: { note: 'ตัวเลขไม่ตรง' },
   },
 ];
 
@@ -306,6 +351,64 @@ describe('insight routes', () => {
         400,
       );
     }
+  });
+
+  it('submits Planner exports as sent and decides them with a note (ADR 0045)', async () => {
+    const submitted = await send({
+      method: 'POST',
+      url: `${BASE}/planner-exports`,
+      payload: PLANNER_EXPORT,
+    });
+    expect(submitted.statusCode).toBe(201);
+    expect(submitted.json()).toEqual(plannerExportDto());
+    expect(api.insightPort.calls[0]).toEqual({
+      method: 'recordPlannerExport',
+      args: [SCOPE, BRAND_ID, PLANNER_EXPORT],
+    });
+    const listed = await send({ method: 'GET', url: `${BASE}/planner-exports?limit=5` });
+    expect(listed.json()).toMatchObject({ items: [{ id: EVIDENCE_1, rowCount: 1 }] });
+    expect(listed.json<{ items: object[] }>().items[0]).not.toHaveProperty('rows');
+    expect(api.insightPort.calls[1]).toEqual({
+      method: 'listPlannerExports',
+      args: [SCOPE, BRAND_ID, 5],
+    });
+    await send({ method: 'GET', url: `${BASE}/planner-exports` });
+    expect(api.insightPort.calls[2]?.args[2]).toBe(50);
+    const approved = await send({
+      method: 'POST',
+      url: `${BASE}/planner-exports/${EVIDENCE_1}/approve`,
+      payload: { note: 'ตรงกับไฟล์' },
+    });
+    expect(approved.json()).toMatchObject({ status: 'approved', evidenceId: EVIDENCE_1 });
+    expect(api.insightPort.calls[3]).toEqual({
+      method: 'decidePlannerExport',
+      args: [SCOPE, BRAND_ID, EVIDENCE_1, 'approve', 'ตรงกับไฟล์'],
+    });
+  });
+
+  it('validates Planner exports at the edge', async () => {
+    for (const payload of [
+      { ...PLANNER_EXPORT, rows: [] },
+      { ...PLANNER_EXPORT, rows: Array.from({ length: 2_001 }, () => PLANNER_EXPORT.rows[0]) },
+      { ...PLANNER_EXPORT, exportedOn: '1 Dec 2026' },
+      { ...PLANNER_EXPORT, extra: true },
+      { ...PLANNER_EXPORT, rows: [{ query: 'q', shown: '10', min: 1 }] },
+    ]) {
+      const response = await send({ method: 'POST', url: `${BASE}/planner-exports`, payload });
+      expect(response.statusCode).toBe(400);
+    }
+    const badId = await send({ method: 'GET', url: `${BASE}/planner-exports/not-a-uuid` });
+    expect(badId.statusCode).toBe(400);
+    expect(api.insightPort.calls).toHaveLength(0);
+    api.insightPort.next = err(
+      new AppError('CONFLICT', 'pending', { details: { reason: 'too_many_pending' } }),
+    );
+    const conflict = await send({
+      method: 'POST',
+      url: `${BASE}/planner-exports`,
+      payload: PLANNER_EXPORT,
+    });
+    expect(conflict.statusCode).toBe(409);
   });
 
   it('validates the read-model spans and passes their defaults', async () => {

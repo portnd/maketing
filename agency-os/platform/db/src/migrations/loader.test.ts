@@ -75,6 +75,8 @@ describe('loadMigrations', () => {
       'content_items_persona_index',
       'content_items_persona_validate',
       'web_launch_research',
+      'insight_planner_exports',
+      'insight_evidence_method_validate',
     ]);
   });
 });

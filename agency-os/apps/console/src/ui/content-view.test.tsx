@@ -329,6 +329,25 @@ describe('labels and links', () => {
         approval({ kind: 'insight.persona', subject: { type: 'persona', id: 'nope' } }),
       ),
     ).toBeUndefined();
+    const plannerExport = '01938f3e-0000-7000-8000-0000000000f7';
+    expect(
+      moduleDecisionHref(
+        T,
+        approval({
+          kind: 'insight.planner_export',
+          subject: { type: 'planner_export', id: plannerExport },
+        }),
+      ),
+    ).toBe(`/t/${T}/brands/${B}/audience#planner-export-${plannerExport}`);
+    expect(
+      moduleDecisionHref(
+        T,
+        approval({
+          kind: 'insight.planner_export',
+          subject: { type: 'planner_export', id: '../x#y' },
+        }),
+      ),
+    ).toBeUndefined();
     for (const kind of ['web.launch.research_approved', 'web.launch.personas_confirmed']) {
       expect(
         moduleDecisionHref(T, approval({ kind, subject: { type: 'launch_project', id: persona } })),

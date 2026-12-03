@@ -99,14 +99,41 @@ describe('prepareEvidence', () => {
         fc.constantFrom(...EVIDENCE_SOURCE_TYPES),
         fc.constantFrom(...EVIDENCE_METHODS),
         (sourceType, method) => {
-          const result = prepareEvidence(
-            pantip({ sourceType, method, dataset: 'Our dataset' }),
-            CONTEXT,
-          );
+          const result = prepareEvidence(pantip({ sourceType, method, dataset: 'Our dataset' }), {
+            ...CONTEXT,
+            viaPlannerExport: true,
+          });
           expect(result.ok).toBe(SOURCE_METHODS[sourceType].includes(method));
         },
       ),
     );
+  });
+
+  it('records manual Keyword Planner evidence only when a person approves an export', () => {
+    const planner = pantip({
+      sourceType: 'keyword_planner',
+      method: 'manual',
+      sourceUrl: undefined,
+      dataset: 'Keyword Planner export "seed", 2025-12-01–2026-11-30',
+    });
+    expect(prepareEvidence(planner, CONTEXT)).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT', details: { reason: 'planner_export_required' } },
+    });
+    expect(prepareEvidence(planner, { ...CONTEXT, viaPlannerExport: false })).toMatchObject({
+      ok: false,
+    });
+    expect(prepareEvidence(planner, { ...CONTEXT, viaPlannerExport: true })).toMatchObject({
+      ok: true,
+      value: { sourceType: 'keyword_planner', method: 'manual', sourceUrl: null },
+    });
+    // The collector's own method needs no export.
+    expect(
+      prepareEvidence(
+        { ...planner, method: 'api', sourceUrl: 'https://ads.google.com/aw/keywordplanner' },
+        CONTEXT,
+      ),
+    ).toMatchObject({ ok: true });
   });
 
   it('needs a page for public sources and a dataset for first-party ones', () => {

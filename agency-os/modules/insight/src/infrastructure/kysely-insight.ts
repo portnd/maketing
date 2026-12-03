@@ -11,6 +11,7 @@ import {
   type InsightEvidence,
   type InsightFindings,
   type InsightPersonas,
+  type InsightPlannerExports,
   type ScopedTransaction,
 } from '@agency-os/db';
 import { ok, type Clock, type IdGenerator, type TenantId, type UserId } from '@agency-os/kernel';
@@ -24,6 +25,8 @@ import type {
   InsightUnitOfWork,
   PersonaGate,
   PersonaStore,
+  PlannerExportGate,
+  PlannerExportStore,
 } from '../application/ports.js';
 import {
   AUDIENCES,
@@ -41,6 +44,12 @@ import {
   PERSONA_STATUSES,
   type Persona,
 } from '../domain/persona.js';
+import {
+  PLANNER_EXPORT_APPROVAL_KIND,
+  PLANNER_EXPORT_STATUSES,
+  type PlannerExport,
+  type PlannerExportId,
+} from '../domain/planner-export.js';
 
 /** The database constrains these values with CHECKs; a mismatch is a bug, so it throws. */
 export function narrow<T extends string>(allowed: readonly T[], value: unknown, what: string): T {
@@ -489,6 +498,258 @@ function personaGate(
   };
 }
 
+const PLANNER_EXPORT_COLUMNS = [
+  'id',
+  'tenant_id',
+  'brand_id',
+  'label',
+  'locations',
+  'language',
+  'row_count',
+  'status',
+  'open_approval_id',
+  'evidence_id',
+  'requested_by_type',
+  'requested_by_id',
+  'decided_by',
+  'decided_at',
+  'created_at',
+  'updated_at',
+] as const;
+
+type PlannerExportRow = Pick<
+  Selectable<InsightPlannerExports>,
+  (typeof PLANNER_EXPORT_COLUMNS)[number]
+> & { exported_on: string; period_from: string; period_to: string };
+
+const plannerExportSelection = [
+  ...PLANNER_EXPORT_COLUMNS,
+  sql<string>`exported_on::text`.as('exported_on'),
+  sql<string>`period_from::text`.as('period_from'),
+  sql<string>`period_to::text`.as('period_to'),
+] as const;
+
+export function toPlannerExport(row: PlannerExportRow): PlannerExport {
+  return {
+    id: row.id as PlannerExportId,
+    tenantId: row.tenant_id as TenantId,
+    brandId: row.brand_id as BrandId,
+    label: row.label,
+    exportedOn: row.exported_on,
+    periodFrom: row.period_from,
+    periodTo: row.period_to,
+    locations: row.locations,
+    language: row.language,
+    rowCount: Number(row.row_count),
+    status: narrow(PLANNER_EXPORT_STATUSES, row.status, 'planner export status'),
+    openApprovalId: row.open_approval_id,
+    evidenceId: row.evidence_id as EvidenceId | null,
+    requestedBy: actor(row.requested_by_type, row.requested_by_id),
+    decidedBy: row.decided_by as UserId | null,
+    decidedAt: row.decided_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function plannerExportStore(trx: ScopedTransaction, tenantId: TenantId): PlannerExportStore {
+  const select = (brandId: BrandId) =>
+    trx
+      .selectFrom('insight.planner_exports')
+      .select(plannerExportSelection)
+      .where('tenant_id', '=', tenantId)
+      .where('brand_id', '=', brandId);
+  return {
+    async insert(plannerExport) {
+      await trx
+        .insertInto('insight.planner_exports')
+        .values({
+          id: plannerExport.id,
+          tenant_id: tenantId,
+          brand_id: plannerExport.brandId,
+          label: plannerExport.label,
+          exported_on: plannerExport.exportedOn,
+          period_from: plannerExport.periodFrom,
+          period_to: plannerExport.periodTo,
+          locations: plannerExport.locations,
+          language: plannerExport.language,
+          row_count: plannerExport.rowCount,
+          status: plannerExport.status,
+          open_approval_id: plannerExport.openApprovalId,
+          evidence_id: plannerExport.evidenceId,
+          requested_by_type: plannerExport.requestedBy.type,
+          requested_by_id: plannerExport.requestedBy.id,
+          decided_by: plannerExport.decidedBy,
+          decided_at: plannerExport.decidedAt,
+          created_at: plannerExport.createdAt,
+          updated_at: plannerExport.updatedAt,
+        })
+        .execute();
+      await trx
+        .insertInto('insight.planner_export_rows')
+        .values(
+          plannerExport.rows.map((row) => ({
+            tenant_id: tenantId,
+            export_id: plannerExport.id,
+            query: row.query,
+            shown: row.shown,
+            volume_min: row.min,
+            volume_max: row.max,
+            created_at: plannerExport.createdAt,
+            updated_at: plannerExport.createdAt,
+          })),
+        )
+        .execute();
+    },
+    async update(plannerExport) {
+      const row = await trx
+        .updateTable('insight.planner_exports')
+        .set({
+          status: plannerExport.status,
+          open_approval_id: plannerExport.openApprovalId,
+          evidence_id: plannerExport.evidenceId,
+          decided_by: plannerExport.decidedBy,
+          decided_at: plannerExport.decidedAt,
+          updated_at: plannerExport.updatedAt,
+        })
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', plannerExport.id)
+        .returning(plannerExportSelection)
+        .executeTakeFirstOrThrow();
+      return toPlannerExport(row);
+    },
+    async find(brandId, id, forUpdate) {
+      let query = select(brandId).where('id', '=', id);
+      if (forUpdate) query = query.forUpdate();
+      const row = await query.executeTakeFirst();
+      return row === undefined ? undefined : toPlannerExport(row);
+    },
+    async rows(id) {
+      const rows = await trx
+        .selectFrom('insight.planner_export_rows')
+        .select(['query', 'shown', 'volume_min', 'volume_max'])
+        .where('tenant_id', '=', tenantId)
+        .where('export_id', '=', id)
+        .orderBy('query')
+        .execute();
+      return rows.map((row) => ({
+        query: row.query,
+        shown: row.shown,
+        min: Number(row.volume_min),
+        max: Number(row.volume_max),
+      }));
+    },
+    async list(brandId, limit) {
+      return (
+        await select(brandId)
+          .orderBy('created_at', 'desc')
+          .orderBy('id', 'desc')
+          .limit(limit)
+          .execute()
+      ).map(toPlannerExport);
+    },
+    async countPending(brandId) {
+      const row = await trx
+        .selectFrom('insight.planner_exports')
+        .select(sql<string>`count(*)`.as('count'))
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .where('status', '=', 'pending_approval')
+        .executeTakeFirstOrThrow();
+      return Number(row.count);
+    },
+    async volumes(brandId, queries, since) {
+      if (queries.length === 0) return [];
+      const rows = await trx
+        .selectFrom('insight.planner_export_rows as r')
+        .innerJoin('insight.planner_exports as e', (join) =>
+          join.onRef('e.tenant_id', '=', 'r.tenant_id').onRef('e.id', '=', 'r.export_id'),
+        )
+        .distinctOn('r.query')
+        .select([
+          'r.query',
+          'r.shown',
+          'r.volume_min',
+          'r.volume_max',
+          'e.id as export_id',
+          'e.evidence_id',
+          'e.label',
+          sql<string>`e.exported_on::text`.as('exported_on'),
+          sql<string>`e.period_from::text`.as('period_from'),
+          sql<string>`e.period_to::text`.as('period_to'),
+        ])
+        .where('r.tenant_id', '=', tenantId)
+        .where('e.brand_id', '=', brandId)
+        .where('e.status', '=', 'approved')
+        .where(sql<boolean>`e.exported_on >= ${since}::date`)
+        .where('r.query', 'in', [...queries])
+        .orderBy('r.query')
+        .orderBy('e.exported_on', 'desc')
+        .orderBy('e.decided_at', 'desc')
+        .orderBy('e.id', 'desc')
+        .execute();
+      return rows.flatMap((row) =>
+        /* v8 ignore next -- an approved export always links its evidence (CHECK) */
+        row.evidence_id === null
+          ? []
+          : [
+              {
+                query: row.query,
+                shown: row.shown,
+                min: Number(row.volume_min),
+                max: Number(row.volume_max),
+                exportId: row.export_id as PlannerExportId,
+                evidenceId: row.evidence_id as EvidenceId,
+                label: row.label,
+                exportedOn: row.exported_on,
+                periodFrom: row.period_from,
+                periodTo: row.period_to,
+              },
+            ],
+      );
+    },
+  };
+}
+
+/** Planner export decisions as `insight.planner_export` approvals (ADR 0045), as personas do. */
+function plannerGate(
+  trx: ScopedTransaction,
+  scope: ApprovalScope,
+  ids: IdGenerator,
+  clock: Clock,
+): PlannerExportGate {
+  const approvals = createApprovalsService({
+    uow: createScopedApprovalsUnitOfWork(trx, scope, ids),
+    ids,
+    clock,
+    moduleDecidedKinds: [PLANNER_EXPORT_APPROVAL_KIND],
+  });
+  return {
+    async open(request) {
+      const opened = await approvals.request({
+        id: request.approvalId as ApprovalId,
+        tenantId: scope.tenantId,
+        kind: PLANNER_EXPORT_APPROVAL_KIND,
+        subject: { type: 'planner_export', id: request.plannerExport.id },
+        requestedBy: request.requestedBy,
+        payload: request.summary,
+      });
+      return opened.ok ? ok(undefined) : opened;
+    },
+    async decide(decision) {
+      const decided = await approvals.decide({
+        tenantId: scope.tenantId,
+        approvalId: decision.approvalId as ApprovalId,
+        kind: PLANNER_EXPORT_APPROVAL_KIND,
+        decision: decision.decision,
+        decidedBy: decision.by,
+        ...(decision.note !== undefined && { note: decision.note }),
+      });
+      return decided.ok ? ok(undefined) : decided;
+    },
+  };
+}
+
 /** One transaction per unit of work: evidence, findings, personas, approvals, audit and outbox. */
 export function createKyselyInsightUnitOfWork(deps: {
   readonly db: Database;
@@ -503,6 +764,8 @@ export function createKyselyInsightUnitOfWork(deps: {
           findings: findingStore(trx, scope.tenantId),
           personas: personaStore(trx, scope.tenantId),
           gate: personaGate(trx, scope, deps.ids, deps.clock),
+          plannerExports: plannerExportStore(trx, scope.tenantId),
+          plannerGate: plannerGate(trx, scope, deps.ids, deps.clock),
           effects: {
             audit: (event) =>
               appendAuditEvent(trx, { ...event, tenantId: scope.tenantId }, deps.ids),

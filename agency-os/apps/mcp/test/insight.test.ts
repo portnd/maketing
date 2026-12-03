@@ -7,7 +7,7 @@ import { ApiError, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
 import { createInsightApi, type InsightSend } from '../src/insight-api.js';
 import { PERSONA_GUIDANCE, researchAudiencesPrompt } from '../src/insight-prompts.js';
-import { evidenceProblem } from '../src/insight-tools.js';
+import { evidenceProblem, plannerRowsProblem } from '../src/insight-tools.js';
 import { contentCreatorPrompt, contentPlanWeekPrompt, writePostPrompt } from '../src/prompts.js';
 import { buildMcpServer } from '../src/server.js';
 import {
@@ -23,6 +23,7 @@ import {
   OWNED_AUDIENCE,
   PERSONA,
   PERSONA_LEADS,
+  PLANNER_EXPORT,
   TENANT,
   testIssuer,
 } from './fixtures.js';
@@ -46,6 +47,17 @@ const PERSONA_ARGS = {
   leadGoal: 'booking_request',
   cta: 'จองเซสชันที่บ้าน',
   findingIds: [FINDING],
+};
+
+const PLANNER_ARGS = {
+  ...brand,
+  label: 'Seed keywords',
+  exportedOn: '2026-12-01',
+  periodFrom: '2025-12-01',
+  periodTo: '2026-11-30',
+  locations: 'Thailand',
+  language: 'Thai',
+  rows: [{ query: 'sound bath', shown: '1K – 10K' }],
 };
 
 const textOf = (result: Awaited<ReturnType<Client['callTool']>>): string => {
@@ -209,6 +221,69 @@ describe('insight over MCP', () => {
     await client.close();
   });
 
+  it('submits a person’s Planner export for approval and lists exports (ADR 0045)', async () => {
+    const api = fakeApi();
+    const { client, token } = await connect(api);
+    const submitted = await client.callTool({
+      name: 'record_planner_export',
+      arguments: PLANNER_ARGS,
+    });
+    const { rows: _rows, ...summary } = PLANNER_EXPORT;
+    expect(submitted.structuredContent).toEqual(summary);
+    const { tenantId: _t, brandId: _b, ...draft } = PLANNER_ARGS;
+    expect(api.calls[0]).toEqual({
+      method: 'recordPlannerExport',
+      args: [token, TENANT, BRAND, draft],
+    });
+    const listed = await client.callTool({ name: 'list_planner_exports', arguments: brand });
+    expect(listed.structuredContent).toMatchObject({
+      items: [{ id: PLANNER_EXPORT.id, status: 'approved', evidenceId: EVIDENCE }],
+    });
+    expect(api.calls[1]?.args.slice(3)).toEqual([20]);
+    const tools = (await client.listTools()).tools;
+    const description = tools.find((tool) => tool.name === 'record_planner_export')?.description;
+    expect(description).toContain('Only use rows the person gave you');
+    expect(description).toContain('approves it in the Ops Console');
+    // Deciding an export stays with a person: no tool approves or rejects one.
+    expect(tools.map((tool) => tool.name).filter((name) => name.includes('planner'))).toEqual([
+      'record_planner_export',
+      'list_planner_exports',
+    ]);
+    await client.close();
+  });
+
+  it('refuses Planner rows it cannot read before the call, and explains the API’s refusals', async () => {
+    const api = fakeApi();
+    const { client } = await connect(api);
+    for (const [rows, says] of [
+      [[{ query: 'sound bath', shown: 'about 1000' }], 'not what Planner shows'],
+      [
+        [
+          { query: 'Sound Bath', shown: '10' },
+          { query: 'sound  bath', shown: '20' },
+        ],
+        'repeats the query "sound bath"',
+      ],
+    ] as const) {
+      const refused = await client.callTool({
+        name: 'record_planner_export',
+        arguments: { ...PLANNER_ARGS, rows },
+      });
+      expect(refused.isError).toBe(true);
+      expect(textOf(refused)).toContain(says);
+    }
+    expect(api.calls).toHaveLength(0);
+    api.recordPlannerExport = () =>
+      Promise.reject(new ApiError(409, 'CONFLICT', [], 'too_many_pending'));
+    const pending = await client.callTool({
+      name: 'record_planner_export',
+      arguments: PLANNER_ARGS,
+    });
+    expect(textOf(pending)).toContain('approve or reject the pending ones');
+    expect(plannerRowsProblem([{ query: 'a', shown: '1 พัน – 1 หมื่น' }])).toBeUndefined();
+    await client.close();
+  });
+
   it('passes other API failures through as short reasons', async () => {
     const api = fakeApi();
     api.recordEvidence = () => Promise.reject(new ApiError(403, 'FORBIDDEN'));
@@ -287,6 +362,8 @@ describe('insight API client', () => {
       { items: [INSIGHT_PERSONA] },
       OWNED_AUDIENCE,
       PERSONA_LEADS,
+      PLANNER_EXPORT,
+      { items: [{ ...PLANNER_EXPORT, rows: undefined }] },
     ];
     const send: InsightSend = (_token, request, schema) => {
       requests.push(request);
@@ -321,6 +398,9 @@ describe('insight API client', () => {
     await api.listPersonas('t', TENANT, BRAND, { status: undefined, limit: 5 });
     await api.ownedAudience('t', TENANT, BRAND, 90);
     await api.personaLeads('t', TENANT, BRAND, 30);
+    const { tenantId: _t, brandId: _b, ...plannerDraft } = PLANNER_ARGS;
+    expect(await api.recordPlannerExport('t', TENANT, BRAND, plannerDraft)).toEqual(PLANNER_EXPORT);
+    expect(await api.listPlannerExports('t', TENANT, BRAND, 7)).toHaveLength(1);
     const base = `/v1/tenants/${TENANT}/brands/${BRAND}/insight`;
     expect(requests).toEqual([
       {
@@ -362,6 +442,8 @@ describe('insight API client', () => {
       { method: 'GET', path: `${base}/personas`, query: { limit: '5' } },
       { method: 'GET', path: `${base}/owned-audience`, query: { days: '90' } },
       { method: 'GET', path: `${base}/persona-leads`, query: { days: '30' } },
+      { method: 'POST', path: `${base}/planner-exports`, body: plannerDraft },
+      { method: 'GET', path: `${base}/planner-exports`, query: { limit: '7' } },
     ]);
     expect(() => api.addFindingEvidence('t', TENANT, BRAND, 'not-a-uuid', [])).toThrow();
     expect(PERSONA).toBe(INSIGHT_PERSONA.id);

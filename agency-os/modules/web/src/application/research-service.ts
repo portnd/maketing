@@ -264,6 +264,17 @@ export function createResearchService(deps: WebDependencies): ResearchService {
         if (!(await citesKnown(ref, keyword.evidenceId === null ? [] : [keyword.evidenceId]))) {
           return err(unknownEvidence());
         }
+        if (keyword.source === 'keyword_planner') {
+          // Only a query the cited, approved export holds (ADR 0045 §3).
+          const [row] = await deps.research.plannerVolumes(ref, [keyword.query]);
+          if (row?.evidenceId !== keyword.evidenceId) {
+            return err(
+              conflictOf('The query is not in the approved Keyword Planner export it cites', {
+                reason: 'not_in_planner_export',
+              }),
+            );
+          }
+        }
         const stored = await write(ref, async (tx, locked) => {
           const exists = await tx.keywords.exists(locked.id, keyword.query);
           if (!exists && (await tx.keywords.count(locked.id)) >= MAX_KEYWORDS) {

@@ -23,11 +23,19 @@ import {
   MAX_PERSONA_DESCRIPTION_CHARS,
   MAX_PERSONA_FINDINGS,
   MAX_PERSONA_NAME_CHARS,
+  MAX_PLANNER_LABEL_CHARS,
+  MAX_PLANNER_QUERY_CHARS,
+  MAX_PLANNER_ROWS,
+  MAX_PLANNER_SHOWN_CHARS,
+  MAX_PLANNER_TARGETING_CHARS,
+  MAX_PENDING_PLANNER_EXPORTS,
   MAX_URL_LENGTH,
   MIN_LEAD_DAYS,
   MIN_OWNED_DAYS,
   PERSONA_FRESHNESS,
   PERSONA_STATUSES,
+  parseShownVolume,
+  queryKey,
   residualPersonalMarker,
   SOURCE_METHODS,
   type EvidenceMethod,
@@ -37,15 +45,16 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { ApiError, type AgencyApi } from './api.js';
-import type { Evidence, Finding, Persona } from './insight-api.js';
+import type { Evidence, Finding, Persona, PlannerExport } from './insight-api.js';
 import { failure, refusal, result } from './tool-results.js';
 
 /**
  * Insight tools (ADR 0035): the chat researches approved sources one page at a time (D13), records
  * de-identified evidence, proposes findings and personas, and reads the brand's own aggregates and
- * leads per persona. A person confirms every persona in the Ops Console: there is no tool to
- * confirm or reject one. The same contract the API enforces is checked first, so the chat hears
- * why before anything is sent.
+ * leads per persona. It also submits a person's own Keyword Planner export (ADR 0045). A person
+ * confirms every persona and approves every export in the Ops Console: there is no tool to decide
+ * either. The same contract the API enforces is checked first, so the chat hears why before
+ * anything is sent.
  */
 
 const READ_ONLY = {
@@ -82,7 +91,31 @@ const CONFLICTS: Readonly<Record<string, string>> = {
   finding_audience_mismatch: 'a persona is built only from findings about its own audience',
   needs_fresh_evidence: `confirmation needs evidence from the last ${String(PERSONA_FRESHNESS.staleAfterWeeks)} weeks; record fresh evidence and add it to the persona's findings first`,
   invalid_persona_transition: 'the persona is not in a state that allows this',
+  planner_export_required:
+    'Keyword Planner volumes a person exported are submitted with record_planner_export, never recorded as evidence directly',
+  duplicate_query: 'a query appears once per export; keep one row per query',
+  too_many_pending: `at most ${String(MAX_PENDING_PLANNER_EXPORTS)} Keyword Planner exports wait for a decision at once; ask the founder to approve or reject the pending ones in the Ops Console first`,
 };
+
+const PLANNER_APPROVAL_NOTE =
+  'It stays pending until a person with Brand Profile approval rights approves it in the Ops Console ("กลุ่มลูกค้า" tab, card "ปริมาณการค้นหาจาก Keyword Planner"); you cannot. Only then is it evidence and do its volumes count as demand.';
+
+/** Why an export's rows would be refused, before the call; undefined when they would not. */
+export function plannerRowsProblem(
+  rows: readonly { readonly query: string; readonly shown: string }[],
+): string | undefined {
+  const seen = new Set<string>();
+  for (const [index, row] of rows.entries()) {
+    const key = queryKey(row.query);
+    if (seen.has(key))
+      return `rows[${String(index)}] repeats the query "${key}": keep one row per query`;
+    seen.add(key);
+    if (parseShownVolume(row.shown) === undefined) {
+      return `rows[${String(index)}].shown "${row.shown}" is not what Planner shows: copy the Avg. monthly searches cell exactly, a count (1300, 1.3K) or a range (10 – 100, 1K – 10K); leave out rows Planner showed no number for`;
+    }
+  }
+  return undefined;
+}
 
 async function run<T extends Record<string, unknown>>(
   work: () => Promise<T>,
@@ -129,6 +162,7 @@ export function evidenceProblem(draft: {
 }
 
 const evidenceView = (row: Evidence) => ({ ...row });
+const plannerExportView = (row: PlannerExport) => ({ ...row });
 const findingView = (row: Finding) => ({ ...row });
 const personaView = (row: Persona) => ({ ...row });
 
@@ -156,6 +190,21 @@ const findingOutput = z.object({
   statement: z.string(),
   evidenceIds: z.array(z.string()),
   strength: strengthOutput,
+});
+const plannerExportOutput = z.object({
+  id: z.string(),
+  label: z.string(),
+  exportedOn: z.string(),
+  periodFrom: z.string(),
+  periodTo: z.string(),
+  locations: z.string(),
+  language: z.string(),
+  rowCount: z.number(),
+  status: z.string(),
+  evidenceId: z.string().optional(),
+  rows: z
+    .array(z.object({ query: z.string(), shown: z.string(), min: z.number(), max: z.number() }))
+    .optional(),
 });
 const personaOutput = z.object({
   id: z.string(),
@@ -343,6 +392,80 @@ export function registerInsightTools(server: McpServer, api: AgencyApi, token: s
         items: (await api.listPersonas(token, tenant, brand, { status, limit: count })).map(
           personaView,
         ),
+      })),
+  );
+
+  server.registerTool(
+    'record_planner_export',
+    {
+      title: 'Submit a Keyword Planner export',
+      description: `Submits search volumes a person exported from their own Google Ads Keyword Planner (ADR 0045), for a brand with no other source of demand (no Search Console, no Planner collector). Only use rows the person gave you (a pasted table or an attached CSV): never numbers you guessed or found elsewhere. Copy each keyword and its "Avg. monthly searches" cell exactly as Planner shows it (a range such as 10 – 100 or 1K – 10K, or a count such as 1,300); the server parses it. Leave out rows Planner showed no number for. Give the day it was exported, the period Planner averaged over (from the export's header, e.g. Dec 2025 – Nov 2026 → 2025-12-01 to 2026-11-30), and the locations and language it targeted as Planner showed them. Up to ${String(MAX_PLANNER_ROWS)} rows, each query once. ${PLANNER_APPROVAL_NOTE} After approval, its volumes attach to the keyword universe on their own; record the export's queries that are not in the universe yet with record_keyword, source keyword_planner, citing the export's evidenceId (from list_planner_exports).${UNTRUSTED}`,
+      inputSchema: {
+        tenantId,
+        brandId,
+        label: z
+          .string()
+          .min(1)
+          .max(MAX_PLANNER_LABEL_CHARS)
+          .describe('A short name for this export, e.g. "Seed keywords: sound healing, Thai"'),
+        exportedOn: z.iso.date().describe('The day the person exported it (YYYY-MM-DD)'),
+        periodFrom: z.iso.date().describe('First day of the period Planner averaged over'),
+        periodTo: z.iso.date().describe('Last day of that period (on or before exportedOn)'),
+        locations: z
+          .string()
+          .min(1)
+          .max(MAX_PLANNER_TARGETING_CHARS)
+          .describe('Locations as Planner showed them, e.g. "Thailand" or "Bangkok"'),
+        language: z
+          .string()
+          .min(1)
+          .max(MAX_PLANNER_TARGETING_CHARS)
+          .describe('Language as Planner showed it, e.g. "Thai"'),
+        rows: z
+          .array(
+            z.object({
+              query: z.string().min(1).max(MAX_PLANNER_QUERY_CHARS),
+              shown: z
+                .string()
+                .min(1)
+                .max(MAX_PLANNER_SHOWN_CHARS)
+                .describe('The Avg. monthly searches cell exactly as shown'),
+            }),
+          )
+          .min(1)
+          .max(MAX_PLANNER_ROWS),
+      },
+      outputSchema: plannerExportOutput.shape,
+      annotations: ADDS,
+    },
+    async ({ tenantId: tenant, brandId: brand, ...draft }) => {
+      const problem = plannerRowsProblem(draft.rows);
+      if (problem !== undefined) return refusal(problem);
+      return run(async () => {
+        const submitted = await api.recordPlannerExport(token, tenant, brand, draft);
+        // The rows echo what was sent; the chat needs the status and the counts, not them again.
+        const { rows: _rows, ...summary } = plannerExportView(submitted);
+        return summary;
+      });
+    },
+  );
+
+  server.registerTool(
+    'list_planner_exports',
+    {
+      title: 'List Keyword Planner exports',
+      description: `The brand's Keyword Planner exports, newest first, with their status (pending_approval, approved, rejected) and, once approved, the evidenceId a keyword with source keyword_planner cites. Pending ones wait for a person in the Ops Console.${UNTRUSTED}`,
+      inputSchema: {
+        tenantId,
+        brandId,
+        limit: z.int().min(1).max(200).default(20).describe('Exports to return (1–200)'),
+      },
+      outputSchema: { items: z.array(plannerExportOutput) },
+      annotations: READ_ONLY,
+    },
+    async ({ tenantId: tenant, brandId: brand, limit: count }) =>
+      run(async () => ({
+        items: (await api.listPlannerExports(token, tenant, brand, count)).map(plannerExportView),
       })),
   );
 

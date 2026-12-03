@@ -24,6 +24,7 @@ import {
 import type { LaunchBriefInput } from '../src/domain/brief.js';
 import type { BrandId } from '../src/domain/common.js';
 import { DOSSIER_THRESHOLDS } from '../src/domain/dossier.js';
+import type { PlannerVolumeRow } from '../src/domain/keyword.js';
 import type { Measurement } from '../src/domain/performance.js';
 import {
   createBrandFacts,
@@ -67,6 +68,8 @@ interface InsightState {
   findings: ResearchFinding[];
   personas: ResearchPersona[];
   types: number;
+  /** Approved Keyword Planner rows insight would report (ADR 0045). */
+  planner?: PlannerVolumeRow[];
 }
 
 const brief = (overrides: Partial<LaunchBriefInput> = {}): LaunchBriefInput => ({
@@ -143,6 +146,10 @@ describe('launch projects (PostgreSQL)', () => {
       Promise.resolve(wanted.filter((id) => stateOf(ref.brandId).evidence.includes(id))),
     findings: (ref) => Promise.resolve(stateOf(ref.brandId).findings),
     personas: (ref) => Promise.resolve(stateOf(ref.brandId).personas),
+    plannerVolumes: (ref, queries) =>
+      Promise.resolve(
+        (stateOf(ref.brandId).planner ?? []).filter((row) => queries.includes(row.query)),
+      ),
   };
 
   const probe: SitePerformanceProbe = { measure: () => probeAnswer() };
@@ -486,8 +493,18 @@ describe('launch projects (PostgreSQL)', () => {
       reasonOf(await research.recordKeyword(ref, { ...chat, evidenceId: ids.next() }, CHAT)),
     ).toBe('unknown_evidence');
     expect(
-      reasonOf(await research.recordKeyword(ref, { ...chat, source: 'keyword_planner' }, CHAT)),
+      reasonOf(
+        await research.recordKeyword(
+          ref,
+          { ...chat, volume: { min: 1, max: 2, source: 'keyword_planner' } },
+          CHAT,
+        ),
+      ),
     ).toBe('collector_only_source');
+    // A Planner keyword cites an approved export that holds the query; none does yet.
+    expect(
+      reasonOf(await research.recordKeyword(ref, { ...chat, source: 'keyword_planner' }, CHAT)),
+    ).toBe('not_in_planner_export');
     value(await research.recordKeyword(ref, chat, CHAT));
     const replaced = value(
       await research.recordKeyword(ref, { ...chat, intent: 'transactional', volume: null }, CHAT),
@@ -513,6 +530,84 @@ describe('launch projects (PostgreSQL)', () => {
     expect(
       (await auditOf(ref.tenantId)).filter((row) => row.action === 'web.keyword_recorded'),
     ).toHaveLength(3);
+  });
+
+  it('reads volumes from a person’s approved Planner export and cites it (ADR 0045)', async () => {
+    const ref = await inResearch();
+    const [pageEvidence = '', exportEvidence = ''] = await addEvidence(ref, 2);
+    const exportId = ids.next();
+    const planned = (query: string, shown: string, min: number, max: number) => ({
+      query,
+      shown,
+      min,
+      max,
+      exportId,
+      evidenceId: exportEvidence,
+      label: 'Seed keywords',
+      exportedOn: '2026-12-01',
+      periodFrom: '2025-12-01',
+      periodTo: '2026-11-30',
+    });
+    stateOf(ref.brandId).planner = [
+      planned('sound bath bangkok', '1K – 10K', 1_000, 10_000),
+      planned('ซาวด์บาธ องค์กร', '10 – 100', 10, 100),
+    ];
+    const seen = value(
+      await research.recordKeyword(
+        ref,
+        {
+          query: 'Sound Bath Bangkok',
+          language: 'en',
+          intent: 'local',
+          cluster: 'local',
+          source: 'chat_recorded',
+          volume: { min: 5, max: 50, source: 'chat_recorded' },
+          evidenceId: pageEvidence,
+        },
+        CHAT,
+      ),
+    );
+    // Planner wins over the range the chat saw on a page, and says where it came from.
+    expect(seen).toMatchObject({
+      volume: { min: 1_000, max: 10_000, source: 'keyword_planner' },
+      evidenceId: pageEvidence,
+      plannerExport: { exportId, evidenceId: exportEvidence, shown: '1K – 10K' },
+    });
+    const suggested = {
+      query: 'ซาวด์บาธ องค์กร',
+      language: 'th',
+      intent: 'commercial',
+      cluster: 'corporate',
+      source: 'keyword_planner',
+      evidenceId: exportEvidence,
+    };
+    expect(
+      reasonOf(await research.recordKeyword(ref, { ...suggested, evidenceId: undefined }, CHAT)),
+    ).toBe('evidence_required');
+    expect(
+      reasonOf(await research.recordKeyword(ref, { ...suggested, evidenceId: pageEvidence }, CHAT)),
+    ).toBe('not_in_planner_export');
+    expect(
+      reasonOf(
+        await research.recordKeyword(ref, { ...suggested, query: 'not in the export' }, CHAT),
+      ),
+    ).toBe('not_in_planner_export');
+    expect(value(await research.recordKeyword(ref, suggested, CHAT))).toMatchObject({
+      source: 'keyword_planner',
+      evidenceId: exportEvidence,
+      volume: { min: 10, max: 100, source: 'keyword_planner' },
+      plannerExport: { shown: '10 – 100', label: 'Seed keywords' },
+    });
+    const universe = value(await research.listKeywords(ref, { limit: 100 }));
+    expect(universe.stats).toMatchObject({ total: 2, withVolume: 2, withPlannerVolume: 2 });
+    // A rejected or expired export disappears from the read; the stored keyword is unchanged.
+    stateOf(ref.brandId).planner = [];
+    const after = value(await research.listKeywords(ref, { limit: 100 }));
+    expect(after.stats).toMatchObject({ withVolume: 1, withPlannerVolume: 0 });
+    expect(after.keywords.find((row) => row.query === 'sound bath bangkok')).toMatchObject({
+      volume: { min: 5, max: 50, source: 'chat_recorded' },
+      plannerExport: null,
+    });
   });
 
   it('records competitors and the topics their own pages cover, with the gap table', async () => {

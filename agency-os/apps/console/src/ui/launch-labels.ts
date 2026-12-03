@@ -143,6 +143,28 @@ export const runStatusLabel = (value: string): string => lookup(RUN_STATUS, valu
 export const strategyLabel = (value: string): string => lookup(STRATEGY, value);
 export const conversionLabel = (value: string): string => lookup(CONVERSION, value);
 
+/** How a volume read from an approved Keyword Planner export is marked (ADR 0045). */
+export const PLANNER_EXPORT_MARK = 'Planner (export)';
+
+/** The part of a keyword's `plannerExport` that its marking shows. */
+export interface PlannerExportMark {
+  readonly shown: string;
+  readonly label: string;
+  readonly exportedOn: string;
+}
+
+/**
+ * "Planner (export): 1K – 10K · <label> · ส่งออกเมื่อ <day>": the text exactly as Planner showed
+ * it, the export's label and its export day. `day` formats the date (ISO as-is by default, for
+ * files).
+ */
+export function plannerExportNote(
+  mark: PlannerExportMark,
+  day: (date: string) => string = (date) => date,
+): string {
+  return `${PLANNER_EXPORT_MARK}: ${mark.shown} · ${mark.label} · ส่งออกเมื่อ ${day(mark.exportedOn)}`;
+}
+
 /** The reopen reasons, in the order the form offers them. */
 export const REOPEN_REASONS = Object.keys(REOPEN);
 

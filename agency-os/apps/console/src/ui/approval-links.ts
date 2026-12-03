@@ -19,6 +19,8 @@ const asId = (value: unknown): string | undefined =>
  *   under `media.approve`;
  * - persona confirmations (ADR 0035): the brand's audience tab, which shows the persona with its
  *   findings and evidence, under `brand.profile.approve`;
+ * - Keyword Planner exports (ADR 0045): the brand's audience tab, which shows every row exactly as
+ *   Planner showed it, under `brand.profile.approve`;
  * - launch research gates (ADR 0044): the brand's launch tab, which shows the dossier and its
  *   checks, under `web.launch.manage` (research) or `web.launch.approve_client` (personas).
  * Undefined for every other kind. The payload is data from the API; only well-formed ids make
@@ -51,6 +53,10 @@ export function moduleDecisionHref(tenantId: string, approval: Approval): string
   if (approval.kind === 'insight.persona') {
     const personaId = asId(approval.subject.id);
     return personaId === undefined ? undefined : `${brand}/audience#persona-${personaId}`;
+  }
+  if (approval.kind === 'insight.planner_export') {
+    const exportId = asId(approval.subject.id);
+    return exportId === undefined ? undefined : `${brand}/audience#planner-export-${exportId}`;
   }
   if (
     approval.kind === 'web.launch.research_approved' ||

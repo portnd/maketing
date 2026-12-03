@@ -62,7 +62,8 @@ export const SOURCE_METHODS: Readonly<Record<EvidenceSourceType, readonly Eviden
   brand_conversations: ['first_party'],
   brand_reviews: ['first_party', 'chat_web'],
   client_interview: ['manual'],
-  keyword_planner: ['api'],
+  // `manual` only through a person's approved export (ADR 0045), never recorded directly.
+  keyword_planner: ['api', 'manual'],
   google_trends: ['api', 'chat_web'],
   serp: ['chat_web'],
   competitor_site: ['chat_web'],
@@ -130,6 +131,8 @@ export interface EvidenceContext {
   readonly recordedBy: Actor;
   readonly today: string;
   readonly now: Date;
+  /** True only when a person approves a Keyword Planner export (ADR 0045). */
+  readonly viaPlannerExport?: boolean;
 }
 
 const entity = 'evidence';
@@ -247,6 +250,17 @@ export function prepareEvidence(
         sourceType,
         method,
         allowed: [...SOURCE_METHODS[sourceType]],
+      }),
+    );
+  }
+  if (
+    sourceType === 'keyword_planner' &&
+    method === 'manual' &&
+    context.viaPlannerExport !== true
+  ) {
+    return err(
+      conflict('Keyword Planner volumes a person exported are recorded by approving the export', {
+        reason: 'planner_export_required',
       }),
     );
   }

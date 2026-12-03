@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dossier } from '../../../test/launch-fixtures';
+import { dossier, plannerMark } from '../../../test/launch-fixtures';
 import { dossierCsv, dossierFileName, dossierMarkdown } from './dossier-export';
 
 describe('dossier Markdown', () => {
@@ -28,6 +28,29 @@ describe('dossier Markdown', () => {
     expect(text).toContain('ห้ามใช้: อ้างภาวะสุขภาพ (มุมทดแทน: พักผ่อนอย่างลึก)');
     expect(text).toContain('- ChatGPT: 1 คำตอบ, ถูกพูดถึง 100.0%');
     expect(text).toContain('2026-12-02 · Performance 71 · LCP 3100 ms');
+  });
+
+  it('prints each keyword volume, marking one from an approved Planner export', () => {
+    const base = dossier();
+    const text = dossierMarkdown({
+      ...base,
+      keywords: base.keywords.map((row, index) =>
+        index === 0
+          ? {
+              ...row,
+              source: 'keyword_planner',
+              volume: { min: 1000, max: 10000, source: 'keyword_planner' },
+              plannerExport: { ...plannerMark(), label: 'TH | ธ.ค.' },
+            }
+          : row,
+      ),
+    });
+    expect(text).toContain('| คำค้น | Intent | กลุ่ม | แหล่ง | ปริมาณค้นหา | อันดับ |');
+    expect(text).toContain(
+      '| ซาวด์บาธ ราคา | เปรียบเทียบ | price | Keyword Planner | Planner (export): 1K – 10K · TH \\| ธ.ค. · ส่งออกเมื่อ 2026-12-01 | 12.3 |',
+    );
+    expect(text).toContain('| 100–1000 (Claude บันทึก (มีหลักฐาน)) | - |');
+    expect(dossierMarkdown(base)).toContain('| price | Search Console | - | 12.3 |');
   });
 
   it('neutralises pipes, line breaks and markup in text from outside', () => {
@@ -101,6 +124,19 @@ describe('dossier CSV', () => {
     expect(csv).toContain('"คีย์เวิร์ด","ซาวด์บาธ ราคา","เปรียบเทียบ","12.3","price"');
     expect(csv).toContain('"คีย์เวิร์ด","ซาวด์บาธ นอนไม่หลับ","ท้องถิ่น","","price"');
     expect(rows).toHaveLength(1 + 2 + 2 + 2);
+  });
+
+  it('suffixes the Planner (export) marking to a keyword whose volume comes from an export', () => {
+    const base = dossier();
+    const csv = dossierCsv({
+      ...base,
+      keywords: base.keywords.map((row, index) =>
+        index === 0 ? { ...row, plannerExport: { ...plannerMark(), label: '=SUM(A1)' } } : row,
+      ),
+    });
+    expect(csv).toContain(
+      '"คีย์เวิร์ด","ซาวด์บาธ ราคา","เปรียบเทียบ","12.3","price · Planner (export): 1K – 10K · =SUM(A1) · ส่งออกเมื่อ 2026-12-01"',
+    );
   });
 
   it('names the files by date with safe characters only', () => {

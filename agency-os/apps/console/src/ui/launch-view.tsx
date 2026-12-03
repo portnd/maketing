@@ -6,6 +6,7 @@ import type {
   DossierCheck,
   GeoBoard,
   GeoSummary,
+  Keyword,
   KeywordUniverse,
   LaunchBrief,
   LaunchGate,
@@ -30,6 +31,8 @@ import {
   gateLabel,
   intentLabel,
   keywordSourceLabel,
+  PLANNER_EXPORT_MARK,
+  plannerExportNote,
   rateVital,
   reopenReasonLabel,
   runStatusLabel,
@@ -261,6 +264,29 @@ export function BaselineTable({
   );
 }
 
+/**
+ * A keyword's volume: the range and its source, or, when it comes from an approved Keyword
+ * Planner export (ADR 0045), the range marked "Planner (export)" with the text exactly as Planner
+ * showed it, the export's label and its export day.
+ */
+export function KeywordVolume({ keyword }: { readonly keyword: Keyword }): ReactNode {
+  if (keyword.volume === null) return 'ไม่มีข้อมูล';
+  const range = `${formatNumber(keyword.volume.min)}–${formatNumber(keyword.volume.max)}`;
+  const mark = keyword.plannerExport;
+  if (mark === null) return `${range} (${keywordSourceLabel(keyword.volume.source)})`;
+  const note = plannerExportNote(mark, formatDate);
+  return (
+    <span className="space-y-1" title={note}>
+      <span className="flex flex-wrap items-center gap-1">
+        {range} <Badge tone="info">{PLANNER_EXPORT_MARK}</Badge>
+      </span>
+      <span className="block text-xs text-slate-500">
+        แสดงใน Planner: {mark.shown} · {mark.label} · ส่งออกเมื่อ {formatDate(mark.exportedOn)}
+      </span>
+    </span>
+  );
+}
+
 export function KeywordTable({ universe }: { readonly universe: KeywordUniverse }): ReactNode {
   if (universe.keywords.length === 0) {
     return <EmptyState>ยังไม่มีคีย์เวิร์ด Claude บันทึกด้วยเครื่องมือ record_keyword</EmptyState>;
@@ -269,7 +295,9 @@ export function KeywordTable({ universe }: { readonly universe: KeywordUniverse 
     <div className="space-y-2">
       <p className="text-sm text-slate-600">
         {formatNumber(universe.stats.total)} คำ · {formatNumber(universe.stats.clusters)} กลุ่ม ·
-        ติดหน้าแรก {formatNumber(universe.stats.rankingTop10)} คำ · อันดับจาก Search Console{' '}
+        ติดหน้าแรก {formatNumber(universe.stats.rankingTop10)} คำ · มีปริมาณค้นหา{' '}
+        {formatNumber(universe.stats.withVolume)} คำ (จาก {PLANNER_EXPORT_MARK}{' '}
+        {formatNumber(universe.stats.withPlannerVolume)} คำ) · อันดับจาก Search Console{' '}
         {formatDate(universe.range.from)}–{formatDate(universe.range.to)}
       </p>
       <div className="overflow-x-auto">
@@ -299,9 +327,7 @@ export function KeywordTable({ universe }: { readonly universe: KeywordUniverse 
                 <td className={TD}>{keyword.cluster}</td>
                 <td className={TD}>{keywordSourceLabel(keyword.source)}</td>
                 <td className={TD}>
-                  {keyword.volume === null
-                    ? 'ไม่มีข้อมูล'
-                    : `${formatNumber(keyword.volume.min)}–${formatNumber(keyword.volume.max)} (${keywordSourceLabel(keyword.volume.source)})`}
+                  <KeywordVolume keyword={keyword} />
                 </td>
                 <td className={TD}>
                   {keyword.ranking === null
@@ -705,6 +731,9 @@ export function DossierDocument({ dossier }: { readonly dossier: Dossier }): Rea
           {dossier.keywords.map((keyword) => (
             <li key={keyword.id}>
               {keyword.query} · {intentLabel(keyword.intent)} · {keyword.cluster}
+              {keyword.plannerExport
+                ? ` · ${plannerExportNote(keyword.plannerExport, formatDate)}`
+                : null}
             </li>
           ))}
         </ul>

@@ -6,7 +6,8 @@ import { id } from './inputs';
 
 /**
  * The work behind the audience tab's Server Actions (ADR 0035), free of Next.js: confirming or
- * rejecting a persona and retiring one. Every input, ids included, is validated: a Server Action
+ * rejecting a persona, retiring one, and approving or rejecting a Keyword Planner export
+ * (ADR 0045). Every input, ids included, is validated: a Server Action
  * is a public POST endpoint. The API checks the permission (brand.profile.approve to decide).
  */
 
@@ -27,6 +28,19 @@ export function parsePersonaDecisionForm(
   form: FormData,
 ): ReturnType<typeof decisionForm.safeParse> {
   return decisionForm.safeParse({ decision: field(form, 'decision'), note: field(form, 'note') });
+}
+
+const plannerDecisionForm = decisionForm.extend({
+  decision: z.enum(['approve', 'reject'], { error: 'กรุณาเลือกอนุมัติหรือไม่อนุมัติ' }),
+});
+
+export function parsePlannerExportDecisionForm(
+  form: FormData,
+): ReturnType<typeof plannerDecisionForm.safeParse> {
+  return plannerDecisionForm.safeParse({
+    decision: field(form, 'decision'),
+    note: field(form, 'note'),
+  });
 }
 
 function ids(...values: readonly unknown[]): readonly string[] | undefined {
@@ -82,5 +96,38 @@ export async function retirePersona(
   const state = await attempt(async () => {
     await api.insight.retirePersona(tenantId, brandId, personaId);
   }, 'เลิกใช้กลุ่มลูกค้านี้แล้ว');
+  return { state, revalidate: audiencePath(tenantId, brandId) };
+}
+
+/**
+ * Approve or reject a Keyword Planner export (ADR 0045). Approving records it as evidence in the
+ * approver's name and makes its volumes count as demand; the API checks brand.profile.approve.
+ */
+export async function decidePlannerExport(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  rawExportId: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId, rawExportId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = '', exportId = ''] = checked;
+  const input = parsePlannerExportDecisionForm(form);
+  if (!input.success) return { state: invalidForm(input.error) };
+  const state = await attempt(
+    async () => {
+      await api.insight.decidePlannerExport(
+        tenantId,
+        brandId,
+        exportId,
+        input.data.decision,
+        input.data.note,
+      );
+    },
+    input.data.decision === 'approve'
+      ? 'อนุมัติแล้ว บันทึกเป็นหลักฐานและนับปริมาณการค้นหาเป็นดีมานด์'
+      : 'บันทึกว่าไม่อนุมัติแล้ว',
+  );
   return { state, revalidate: audiencePath(tenantId, brandId) };
 }

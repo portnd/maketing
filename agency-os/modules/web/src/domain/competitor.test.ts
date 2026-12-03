@@ -147,6 +147,7 @@ const view = (query: string, cluster: string, position: number | null): KeywordV
   createdAt: NOW,
   updatedAt: NOW,
   ranking: position === null ? null : { position, clicks: 0, impressions: 10 },
+  plannerExport: null,
 });
 
 describe('gap view', () => {
