@@ -556,6 +556,34 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - สร้างจากข้อมูลรวมยอดหรือข้อความที่ไม่ระบุตัวตนเท่านั้น ไม่เก็บข้อมูลรายบุคคล
   - ห้ามแบ่งกลุ่มหรือยิงโฆษณาตามภาวะสุขภาพ (ข้อมูลอ่อนไหวตาม PDPA และขัดนโยบายโฆษณาของ Meta) ให้ใช้ความเครียดหรือการพักผ่อนแทนชื่อโรค สอดคล้องกับคำต้องห้ามข้อ 3.3
 - **ลำดับ:** เป็นส่วนเดียวกับ Web 0 (โมดูล `insight` และด่าน `personas_confirmed` ข้อ 8.15) สร้างครั้งเดียวใช้ร่วมกันทั้งคอนเทนต์, Growth Loop และเว็บไซต์ เขียน ADR 0035 ก่อนเริ่มโค้ด แล้วทำต่อจาก Growth Content Loop
+- **สถานะ (สร้างแล้ว 2026-12-03, ADR 0035, รอ merge):**
+  - ADR 0035: ตรวจเงื่อนไขทุกแหล่งในตารางข้อ 8.15.4 จากเอกสารทางการแล้ว
+    - Keyword Planner ต้องใช้ token ระดับ Basic ขึ้นไป (Explorer เรียก `KeywordPlanIdeaService` ไม่ได้)
+    - Trends API ยังเป็น alpha
+    - Places เก็บได้เฉพาะ `place_id` ห้ามเก็บรีวิว และ API ให้รีวิวไม่เกิน 5 รายการ
+    - YouTube เก็บสถิติได้ไม่เกิน 30 วัน และ `search.list` มี quota แยก 100 ครั้งต่อวัน
+    - Meta Ad Library API และ TikTok Commercial Content API ไม่ครอบคลุมโฆษณาเชิงพาณิชย์ในไทย ส่วน TikTok Research API เอเจนซี่ใช้ไม่ได้
+    - Pantip: ข้อตกลงไม่มีข้อห้ามการอ่านกระทู้สาธารณะทีละกระทู้แล้วสรุปด้วยคำของเรา จึงเข้าเงื่อนไข D13 แล้ว แต่ยังห้ามเก็บแบบอัตโนมัติ
+    - ที่ยัง **TO VERIFY**: ปริมาณค้นหาแบบช่วงหรือแบบตัวเลขบน account ที่ไม่ใช้จ่าย, quota ของ PSI, เงื่อนไขการนำข้อมูล Creative Center ไปใช้ และโปรแกรม Certified Developer ของ Pantip
+    - แก้ ADR 0033 ให้อ้างถึง ADR 0035
+  - `modules/insight` + schema `insight` (migration 0028–0030, FORCE RLS, ไม่มี DELETE)
+    - หลักฐาน: แหล่งเป็นรายการปิดพร้อมวิธีที่อนุญาตต่อแหล่ง, หน้าสาธารณะต้องมี URL https, ข้อมูลของแบรนด์ต้องระบุชุดข้อมูล
+    - ข้อความไม่เกิน 500 ตัวอักษร ผ่าน `redactPersonalData` แล้วปฏิเสธถ้ายังมี handle หรือลิงก์โปรไฟล์บุคคล
+    - ข้อค้นพบ 6 ประเภท ระดับความหนักแน่นคำนวณตอนอ่าน: ≥ 3 หลักฐานจาก ≥ 2 ประเภทแหล่ง ไม่ถึงติดป้าย "อ่อน (สมมติฐาน)"
+  - Persona: ร่าง → รอยืนยัน → ยืนยัน/ไม่ยืนยัน → ข้อมูลเก่า (หลักฐานใหม่สุดเกิน 8 สัปดาห์, ตรวจทุกวันจันทร์ 10:30) → เลิกใช้
+    - ยืนยันผ่าน approvals ชนิด `insight.persona` (อยู่ใน `moduleDecidedKinds`) ด้วยสิทธิ์ `brand.profile.approve`
+    - ส่งยืนยันได้เฉพาะเมื่อมีหลักฐานไม่เกิน 8 สัปดาห์
+    - เป้าหมาย lead ต้องตรงกลุ่ม: B2C ใช้ `line_add`/`booking_request`, B2B ใช้ `b2b_quote`
+  - ตัวกันภาวะสุขภาพ: ตรวจรายการคำไทย/อังกฤษด้วยตัว normalise ของ guardrail คอนเทนต์ ปฏิเสธ finding และ persona ที่แบ่งกลุ่มตามโรคหรือภาวะสุขภาพ ข้อจำกัดเขียนไว้ใน ADR (คนยืนยันคือด่านจริง)
+  - ข้อมูลของแบรนด์ (read model): Search Console (คำค้นหลัก, intent, คำซ้ำ, ติดป้ายคำที่เป็นภาวะสุขภาพ), GA4 ตามช่องทาง/อุปกรณ์/หน้าแรก, Meta ต่อแคมเปญ, การจองต่อบริการ/พื้นที่ (กลุ่มที่ต่ำกว่า 3 รวมเป็น "อื่น ๆ") + อัตราจองซ้ำ และ ICP ฝั่ง B2B โดยไม่มี connector ใหม่ ส่วนอายุ/เพศ/ภูมิภาคของ GA4 ยังไม่ได้ sync
+  - คอนเทนต์: `content.items.persona_id` เลือกได้เฉพาะ persona ที่ยืนยันแล้วและอยู่กลุ่มเดียวกับชิ้นงาน
+  - ลีดต่อ persona: คำนวณจากกติกา attribution ของ ADR 0040 โดยมีเทสต์ยึดให้ตรงกับ `campaignCode` ของ growth
+  - API, Console และ MCP:
+    - สิทธิ์ `insight.read` (ทุก role) และ `insight.write` (agency_owner, strategist, creative); API 14 route
+    - Console แท็บ "กลุ่มลูกค้า"
+    - MCP 9 เครื่องมือ (ไม่มีเครื่องมือยืนยัน persona) และ prompt `research_audiences`
+    - เพิ่มแนวทาง persona ใน `content_creator`, `content_plan_week`, `write_post`
+  - ยังไม่ทำ (ส่วนอื่นของ Web 0): `web.launch_projects` + ด่าน `research_approved`/`personas_confirmed`, keyword universe, ตาราง gap คู่แข่ง, content opportunity, GEO baseline, collector Keyword Planner/YouTube/PageSpeed และ eval `launch_research`
 
 ### 8.6 Local Search Engine (SEO / GEO)
 - **เป้าหมาย:** ให้ลูกค้าค้นเจอทั้งบน Google Maps, Google Search และในคำตอบของ AI
@@ -782,6 +810,8 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 
 **แหล่งข้อมูล วิธีได้มา และเงื่อนไข** (เรียงตามลำดับที่ต้องใช้)
 
+> ผลการตรวจรายการ **TO VERIFY** ในตารางนี้จากเอกสารทางการบันทึกไว้ใน ADR 0035 §1 แล้ว (2026-12-03) ใช้ ADR เป็นหลักเมื่อข้อความในตารางนี้ต่างจาก ADR
+
 | ลำดับ | แหล่ง | ได้อะไร | วิธีได้มา | เงื่อนไข / สถานะ |
 |---|---|---|---|---|
 | 1 | Brand Brain + ข้อมูลของแบรนด์ใน `analytics` (GA4, Search Console, Meta Ads) | บริการ ราคา, คำค้นที่คนใช้หาเราจริง, หน้าที่คนเข้า, ช่องทางที่ได้ผล, กลุ่มอายุ/เพศ/พื้นที่ที่ตอบสนองโฆษณา | MCP อ่าน warehouse (มีแล้ว) | ใช้ได้ทันที |
@@ -919,6 +949,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 | **Web 3 · QA + launch** | Launch Readiness Report อัตโนมัติ; redirect/migration; monitoring + alert; runbook launch/rollback; go/no-go flow; แผนประกาศเปิดตัวผ่าน Content/Media + approval | เว็บลูกค้า #1 ขึ้น production, Readiness ผ่าน 100%, rollback ทดสอบจริงแล้ว |
 | **Web 4 · Hypercare + adapters + loop** | รายงาน hypercare/30/60/90 วัน; refresh วิจัยรายเดือน; Experiment จากสมมติฐาน; adapter `client_static` / `client_git` / `client_cms` + contract test | hypercare ปิด, รายงาน 30 วันเทียบ baseline ส่งถึงลูกค้า, adapter ผ่าน contract test ครบ |
 
+- **ความคืบหน้า Web 0 (2026-12-03):** ADR 0035 เขียนและแก้ ADR 0033 แล้ว รวมถึง module `insight` (หลักฐาน, ข้อค้นพบ, persona และด่านยืนยัน `insight.persona`), isolation suite, API + MCP + Console แท็บ "กลุ่มลูกค้า" และ data catalog ดูข้อ 8.5.3 ส่วนที่เหลือคือ `launch_projects` + state machine + ด่าน `research_approved`/`personas_confirmed`, collector, prompt `launch_intake`/`research_market_and_audience`, หน้า Research Dossier และ eval `launch_research`
 - **Definition of Done ของทุก sprint:** ตาม ENGINEERING_STANDARDS ข้อ 10 (เทสต์ในการเปลี่ยนแปลงเดียวกัน, `pnpm verify` ผ่าน, isolation + authorization suite ผ่าน, Semgrep 0, อัปเดต OpenAPI, data catalog และข้อ 17+ ของแผนนี้พร้อมผลจริง)
 - **ก่อนเริ่ม Web 0 Founder ต้องตัดสิน/จัดหา:** D9, D13, D14 และ C12–C14 (ข้อ 5); D15–D16 ตัดสินได้ระหว่าง Web 0–2
 
@@ -1234,6 +1265,11 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-03** — v1.36 วิจัยกลุ่มลูกค้าและ persona (ข้อ 8.5.3, ส่วนแรกของ Web 0, ADR 0035; แก้ ADR 0033):
+  - ADR 0035: ผลตรวจทุกแหล่ง TO VERIFY ในตารางข้อ 8.15.4 จากเอกสารทางการ (รายการที่ยังตรวจไม่ได้ระบุไว้ตรง ๆ), โมเดลหลักฐาน → ข้อค้นพบ → persona, วงจร persona และด่านคนยืนยัน, ตัวกันภาวะสุขภาพและข้อจำกัด
+  - `modules/insight` + schema `insight` (migration 0028) และ `content.items.persona_id` (FK `NOT VALID` แล้ว validate ใน 0030, index แบบ concurrently ใน 0029); isolation suite ครอบคลุม schema ใหม่และสิทธิ์ 2 คอลัมน์ของ scheduler
+  - ตรวจความสดของ persona ทุกวันจันทร์ 10:30 บน Temporal; read model ข้อมูลของแบรนด์ผ่าน public API ของ analytics/booking/pipeline; ลีดต่อ persona
+  - สิทธิ์ `insight.read`/`insight.write`, ยืนยันด้วย `brand.profile.approve`; API 14 route; Console แท็บ "กลุ่มลูกค้า"; MCP 9 เครื่องมือ + prompt `research_audiences` และแนวทาง persona ในพรอมต์เขียนคอนเทนต์
 - **2026-12-03** — v1.35 Content creator ระดับ 1 (ข้อ 8.5.2, ADR 0043; นโยบายตาม ADR 0041 §2, §5):
   - `content.item_embeddings` (migration 0027): vector ของชื่อ ฮุก และเนื้อหาชิ้นที่เผยแพร่แล้ว ลบข้อมูลส่วนบุคคลก่อนส่ง Voyage, FK ไปที่ชิ้นงาน (ลบตามชิ้นงาน), FORCE RLS, HNSW กรองตามแบรนด์; Temporal embed เมื่อ `content.published` แบบ idempotent ต่อชิ้นและเวอร์ชัน (sha256 ของข้อความ) + เติมย้อนหลังทุกคืน, ไม่มี key = fail closed
   - ตัวอย่างที่ได้ผล: 20 ชิ้นที่หัวข้อใกล้ที่สุด จัดอันดับด้วย 0.5·ความใกล้ + 0.4·ลีดถ่วงความสด (log) + 0.1·ตรง brief, ตัดชิ้นที่ fatigue หรือใช้เทรนด์ที่หมดกระแส (ยกเว้นขอ comeback), แสดงขนาดตัวอย่าง และบอก "ข้อมูลยังไม่พอ" เมื่อชิ้นที่วัดผลได้ < 10

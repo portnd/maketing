@@ -132,10 +132,11 @@ grant.
 ### 4. Persona lifecycle and the human gate
 
 ```
-draft ──submit──▶ pending_confirmation ──confirm──▶ confirmed ──(weekly: no fresh evidence 8 wks)──▶ stale
-  ▲                       │                             │                                          │
-  └──edit── rejected ◀─reject                           └───────────────retire──────────────────────┴──▶ retired
-                                                         stale ──submit (needs fresh evidence)──▶ pending_confirmation
+draft ──submit──▶ pending_confirmation ──confirm──▶ confirmed ──(weekly: newest evidence > 8 weeks)──▶ stale
+                         │                              │                                             │
+                         └──reject──▶ rejected          └──────────────────retire─────────────────────┴──▶ retired
+stale ──submit (needs evidence < 8 weeks)──▶ pending_confirmation ──reject──▶ retired (a rejected re-confirmation)
+draft, rejected ──retire──▶ retired
 ```
 
 - **Submitting** opens an approval request of kind `insight.persona` through the approvals
@@ -149,6 +150,8 @@ draft ──submit──▶ pending_confirmation ──confirm──▶ confirme
   - A persona describes the brand's customers, the same kind of brand knowledge as the profile.
   - §8.15.4 has the client confirm personas.
   - A new permission would duplicate the same set of roles.
+- **Personas are not edited.** A draft or rejected persona is retired and a new one proposed, so
+  every confirmation refers to exactly the text that was confirmed.
 - **Freshness (ADR 0041 §5).** The worker re-checks confirmed personas every Monday at 10:30
   Bangkok time. A persona whose newest evidence is older than **8 weeks** (`PERSONA_FRESHNESS`,
   the same period as stale lessons) becomes `stale`. It stays listed and labelled, and content can
