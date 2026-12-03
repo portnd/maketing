@@ -13,6 +13,8 @@ import {
   SIGNAL,
   TENANT,
   TREND_SIGNAL,
+  NEXT_TESTS,
+  WINNING_EXAMPLES,
 } from './fixtures.js';
 
 function api(respond: (url: URL, init?: RequestInit) => Response) {
@@ -500,6 +502,35 @@ describe('Agency OS API client', () => {
       evidenceFrom: '2026-11-01',
       evidenceTo: '2026-11-30',
     });
+  });
+
+  it('asks for winning examples and next tests with the caller token, sending only the fields given', async () => {
+    const { requests, client } = api((url) =>
+      url.pathname.endsWith('/examples')
+        ? Response.json(WINNING_EXAMPLES)
+        : Response.json(NEXT_TESTS),
+    );
+    expect(
+      await client.winningExamples('t1', TENANT, BRAND, {
+        topic: 'นอน',
+        goal: 'line_add',
+        format: undefined,
+        limit: 3,
+      }),
+    ).toMatchObject({ status: 'ok', examples: [{ leads: 7 }] });
+    expect(await client.nextTests('t1', TENANT, BRAND, { slots: 5 })).toMatchObject({
+      status: 'ok',
+      trials: 16,
+    });
+    await client.nextTests('t1', TENANT, BRAND, { slots: 3, channel: 'tiktok' });
+    const growth = `/v1/tenants/${TENANT}/brands/${BRAND}/growth`;
+    expect(requests.map((r) => [r.method, `${r.url.pathname}${r.url.search}`])).toEqual([
+      ['POST', `${growth}/examples`],
+      ['GET', `${growth}/recommendations?slots=5`],
+      ['GET', `${growth}/recommendations?slots=3&channel=tiktok`],
+    ]);
+    expect(requests[0]?.body).toEqual({ topic: 'นอน', goal: 'line_add', limit: 3 });
+    expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
   });
 
   it('never builds a growth path from an id that is not a UUID, and refuses a scorecard off contract', async () => {

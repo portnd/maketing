@@ -189,10 +189,91 @@ export const growthSettingsSchema = z.object({
   staleAfterWeeks: int,
 });
 
+export const winningExamplesSchema = z.object({
+  status: z.string(),
+  rankedBy: z.string(),
+  note: z.string(),
+  halfLifeWeeks: int,
+  includeComebacks: z.boolean(),
+  sample: z.object({
+    publishedItems: int,
+    embeddedItems: int,
+    attributedItems: int,
+    minAttributedItems: int,
+    candidates: int,
+    excludedAsStale: int,
+  }),
+  examples: z.array(
+    z.object({
+      itemId: uuid,
+      title: z.string(),
+      hook: z.string().optional(),
+      hookType: z.string().optional(),
+      format: z.string(),
+      channel: z.string(),
+      audience: z.string(),
+      goal: z.string().optional(),
+      bodyExcerpt: z.string(),
+      bodyTruncated: z.boolean(),
+      publishedOn: isoDate,
+      similarity: z.number(),
+      leads: int,
+      sessions: int,
+      decayedLeads: z.number(),
+      score: z.number(),
+      comeback: z.boolean(),
+      fatigued: z.array(z.object({ dimension: z.string(), value: z.string() })),
+      fadedTrends: z.array(z.object({ signalId: z.string(), topic: z.string() })),
+    }),
+  ),
+});
+
+const armSchema = z.object({
+  value: z.string(),
+  items: int,
+  leadItems: int,
+  effectiveTrials: z.number(),
+  posteriorMean: z.number(),
+  probabilityBest: z.number(),
+  lowData: z.boolean(),
+  fatigued: z.boolean(),
+});
+const pickSchema = z.object({ value: z.string(), mode: z.string() });
+const familySchema = z.object({ trials: int, effectiveTrials: z.number(), arms: z.array(armSchema) });
+
+export const nextTestsSchema = z.object({
+  status: z.string(),
+  note: z.string(),
+  week: isoDate,
+  halfLifeWeeks: int,
+  channel: z.string().optional(),
+  rule: z.object({
+    explorationShare: z.number(),
+    lowDataTrials: z.number(),
+    minTrials: int,
+    maturityDays: int,
+  }),
+  trials: int,
+  slots: z.array(z.object({ slot: int, format: pickSchema, hookType: pickSchema })),
+  families: z.object({ format: familySchema, hookType: familySchema }),
+});
+
 export type TrendSignal = z.output<typeof trendSignalSchema>;
 export type Lesson = z.output<typeof lessonSchema>;
 export type GrowthScorecard = z.output<typeof scorecardSchema>;
 export type GrowthSettings = z.output<typeof growthSettingsSchema>;
+export type WinningExamples = z.output<typeof winningExamplesSchema>;
+export type NextTests = z.output<typeof nextTestsSchema>;
+
+export interface ExampleBrief {
+  readonly topic: string;
+  readonly format?: string | undefined;
+  readonly channel?: string | undefined;
+  readonly audience?: string | undefined;
+  readonly goal?: string | undefined;
+  readonly limit?: number | undefined;
+  readonly includeComebacks?: boolean | undefined;
+}
 
 export interface NewTrendSignal {
   readonly topic: string;
@@ -271,6 +352,20 @@ export interface GrowthApi {
     lessonId: string,
   ): Promise<Lesson>;
   growthSettings(token: string, tenantId: string, brandId: string): Promise<GrowthSettings>;
+  /** The brand's winning examples for a brief (ADR 0043); a read sent as POST for its body. */
+  winningExamples(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    brief: ExampleBrief,
+  ): Promise<WinningExamples>;
+  /** The bandit's hook types and formats for the next slots (a suggestion). */
+  nextTests(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    query: { readonly slots: number; readonly channel?: string | undefined },
+  ): Promise<NextTests>;
 }
 
 /** Drops absent fields so the API's strict bodies see only what was given. */
@@ -365,6 +460,27 @@ export function createGrowthApi(send: Send): GrowthApi {
         token,
         { method: 'GET', path: `${base(tenantId, brandId)}/settings` },
         growthSettingsSchema,
+      ),
+
+    winningExamples: async (token, tenantId, brandId, brief) =>
+      send(
+        token,
+        { method: 'POST', path: `${base(tenantId, brandId)}/examples`, body: defined(brief) },
+        winningExamplesSchema,
+      ),
+
+    nextTests: async (token, tenantId, brandId, query) =>
+      send(
+        token,
+        {
+          method: 'GET',
+          path: `${base(tenantId, brandId)}/recommendations`,
+          query: {
+            slots: String(query.slots),
+            ...(query.channel !== undefined && { channel: query.channel }),
+          },
+        },
+        nextTestsSchema,
       ),
   };
 }
