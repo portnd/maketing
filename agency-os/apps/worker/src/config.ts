@@ -64,6 +64,13 @@ export const workerConfigSchema = z
      */
     VAULT_PRIVATE_KEYS: vaultPrivateKeysSchema.optional(),
     /**
+     * A Google Cloud API key restricted to the PageSpeed Insights and CrUX APIs (ADR 0044 §5).
+     * Optional: without it PageSpeed is called keyless (Google's shared low quota, retried with
+     * backoff) and field data comes from PageSpeed's own CrUX section instead of the CrUX API.
+     * The key travels in a request header, never in a URL.
+     */
+    GOOGLE_API_KEY: secretString.optional(),
+    /**
      * The hourly analytics sync and the daily anomaly scan schedules (ADR 0028, 0034); turn off
      * where no syncs should run (e.g. tests).
      */

@@ -14,6 +14,10 @@ import type {
   SitePerformanceProbe,
 } from '../src/application/ports.js';
 import {
+  createPerformanceMeasurer,
+  type PerformanceMeasurer,
+} from '../src/application/performance-measurer.js';
+import {
   createResearchService,
   type ResearchService,
 } from '../src/application/research-service.js';
@@ -87,6 +91,7 @@ describe('launch projects (PostgreSQL)', () => {
   let db: Database;
   let launches: LaunchService;
   let research: ResearchService;
+  let measurer: PerformanceMeasurer;
   let baseDeps: Parameters<typeof createLaunchService>[0];
   const clock = new ManualClock(NOW);
   const brands = new Set<string>();
@@ -185,7 +190,8 @@ describe('launch projects (PostgreSQL)', () => {
     };
     baseDeps = deps;
     launches = createLaunchService(deps);
-    research = createResearchService({ ...deps, probe });
+    research = createResearchService(deps);
+    measurer = createPerformanceMeasurer({ uow: deps.uow, probe, ids, clock });
   });
 
   afterAll(async () => {
@@ -837,12 +843,12 @@ describe('launch projects (PostgreSQL)', () => {
         ok: false,
         error: new AppError('RATE_LIMITED', 'quota', { details: { reason: 'rate_limited' } }),
       });
-    expect(reasonOf(await research.measureRun(ref.tenantId, run.id))).toBe('rate_limited');
+    expect(reasonOf(await measurer.measureRun(ref.tenantId, run.id))).toBe('rate_limited');
     expect(value(await research.performance(ref)).runs[0]?.status).toBe('requested');
     probeAnswer = () => Promise.resolve(ok(MEASURED));
-    const done = value(await research.measureRun(ref.tenantId, run.id));
+    const done = value(await measurer.measureRun(ref.tenantId, run.id));
     expect(done).toMatchObject({ status: 'succeeded', measurement: MEASURED });
-    expect(value(await research.measureRun(ref.tenantId, run.id)).status).toBe('succeeded');
+    expect(value(await measurer.measureRun(ref.tenantId, run.id)).status).toBe('succeeded');
     const board = value(await research.performance(ref));
     expect(board).toMatchObject({ currentSiteUrl: 'https://brand.example/', waiver: null });
     expect(board.runs[0]?.measurement).toEqual(MEASURED);
@@ -855,28 +861,28 @@ describe('launch projects (PostgreSQL)', () => {
           details: { reason: 'page_not_measurable' },
         }),
       });
-    expect(value(await research.measureRun(ref.tenantId, failing.id))).toMatchObject({
+    expect(value(await measurer.measureRun(ref.tenantId, failing.id))).toMatchObject({
       status: 'failed',
       failureCode: 'page_not_measurable',
     });
     const forbidden = value(await research.requestPerformanceRun(ref, 'desktop', CHAT));
     probeAnswer = () => Promise.resolve({ ok: false, error: new AppError('FORBIDDEN', 'no') });
-    expect(value(await research.measureRun(ref.tenantId, forbidden.id)).failureCode).toBe(
+    expect(value(await measurer.measureRun(ref.tenantId, forbidden.id)).failureCode).toBe(
       'forbidden',
     );
     const stuck = value(await research.requestPerformanceRun(ref, 'mobile', CHAT));
     expect(
-      value(await research.failRunAfterRetries(ref.tenantId, stuck.id, 'retries_exhausted')),
+      value(await measurer.failRunAfterRetries(ref.tenantId, stuck.id, 'retries_exhausted')),
     ).toMatchObject({
       status: 'failed',
       failureCode: 'retries_exhausted',
     });
-    expect(reasonOf(await research.measureRun(ref.tenantId, 'nope'))).toBe('NOT_FOUND');
-    expect(reasonOf(await research.measureRun(ref.tenantId, ids.next()))).toBe('NOT_FOUND');
-    expect(reasonOf(await research.failRunAfterRetries(ref.tenantId, 'nope', 'x'))).toBe(
+    expect(reasonOf(await measurer.measureRun(ref.tenantId, 'nope'))).toBe('NOT_FOUND');
+    expect(reasonOf(await measurer.measureRun(ref.tenantId, ids.next()))).toBe('NOT_FOUND');
+    expect(reasonOf(await measurer.failRunAfterRetries(ref.tenantId, 'nope', 'x'))).toBe(
       'NOT_FOUND',
     );
-    expect(reasonOf(await research.failRunAfterRetries(ref.tenantId, ids.next(), 'x'))).toBe(
+    expect(reasonOf(await measurer.failRunAfterRetries(ref.tenantId, ids.next(), 'x'))).toBe(
       'NOT_FOUND',
     );
     expect((await auditOf(ref.tenantId)).map((row) => row.action)).toEqual(
@@ -899,7 +905,7 @@ describe('launch projects (PostgreSQL)', () => {
     const capped = await inResearch();
     for (let n = 0; n < 10; n += 1) {
       const run = value(await research.requestPerformanceRun(capped, 'mobile', CHAT));
-      value(await research.failRunAfterRetries(capped.tenantId, run.id, 'test'));
+      value(await measurer.failRunAfterRetries(capped.tenantId, run.id, 'test'));
     }
     expect(reasonOf(await research.requestPerformanceRun(capped, 'mobile', CHAT))).toBe(
       'limit_reached',
@@ -1008,7 +1014,7 @@ describe('launch projects (PostgreSQL)', () => {
     value(await research.captureGeoBaseline(ref, CHAT));
     const run = value(await research.requestPerformanceRun(ref, 'mobile', CHAT));
     probeAnswer = () => Promise.resolve(ok(MEASURED));
-    value(await research.measureRun(ref.tenantId, run.id));
+    value(await measurer.measureRun(ref.tenantId, run.id));
 
     const progress = value(await launches.getProject(ref)).progress;
     expect(progress.every((row) => row.done)).toBe(true);
@@ -1289,7 +1295,7 @@ describe('launch projects (PostgreSQL)', () => {
     ).toBe('limit_reached');
   });
 
-  it('fails closed without Keyword Planner, and the worker alone measures', async () => {
+  it('fails closed without Keyword Planner', async () => {
     const ref = await brand();
     const ready = createResearchService({
       ...baseDeps,
@@ -1302,9 +1308,6 @@ describe('launch projects (PostgreSQL)', () => {
     expect(
       reasonOf(await ready.requestKeywordMetrics({ ...ref, brandId: ids.next<'BrandId'>() })),
     ).toBe('NOT_FOUND');
-    await expect(ready.measureRun(ref.tenantId, ids.next())).rejects.toThrow(
-      'The performance probe is not configured',
-    );
   });
 
   it('sends a topic without a confirmed persona, with its angle, in Thai', async () => {

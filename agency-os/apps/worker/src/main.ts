@@ -60,6 +60,11 @@ import { createDatabase, type DatabaseOptions } from '@agency-os/db';
 import { systemClock, uuidV7Generator } from '@agency-os/kernel';
 import { createLogger, startTelemetry } from '@agency-os/observability';
 import { createOutboxRelay, runRelayLoop } from '@agency-os/outbox';
+import {
+  createKyselyLaunchUnitOfWork,
+  createPageSpeedProbe,
+  createPerformanceMeasurer,
+} from '@agency-os/web';
 import { Client, Connection } from '@temporalio/client';
 import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 import { existsSync, readFileSync } from 'node:fs';
@@ -73,6 +78,7 @@ import { createProfileExtractionActivities } from './activities/profile-extracti
 import { createGrowthActivities } from './activities/growth-activities.js';
 import { createInsightActivities } from './activities/insight-activities.js';
 import { createReportingActivities } from './activities/reporting-activities.js';
+import { createWebActivities } from './activities/web-activities.js';
 import { workflowBundlerOptions, workflowsPath } from './bundler.js';
 import { workerConfigSchema } from './config.js';
 import { loadGoogleServiceAccountKey } from './google-key.js';
@@ -290,6 +296,19 @@ const insight = createInsightService({
   clock: systemClock,
 });
 
+// Site performance baselines (ADR 0044 §5): PageSpeed Insights, plus CrUX with a key. Without a
+// key PageSpeed runs keyless at a low shared quota; the key goes in a header, never a URL or a log.
+logger.info(
+  { pagespeed: config.GOOGLE_API_KEY === undefined ? 'keyless' : 'keyed' },
+  'site performance probe ready',
+);
+const performanceMeasurer = createPerformanceMeasurer({
+  uow: createKyselyLaunchUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+  probe: createPageSpeedProbe({ apiKey: config.GOOGLE_API_KEY?.reveal() }),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+
 const bundlePath = fileURLToPath(new URL('./workflow-bundle.js', import.meta.url));
 const worker = await Worker.create({
   connection: nativeConnection,
@@ -309,6 +328,7 @@ const worker = await Worker.create({
       batchSize: MAX_PENDING_BATCH,
     }),
     ...createInsightActivities({ insight }),
+    ...createWebActivities({ measurer: performanceMeasurer }),
   },
   ...(existsSync(bundlePath)
     ? { workflowBundle: { codePath: bundlePath } }

@@ -37,6 +37,7 @@
     "@agency-os/observability": "workspace:*",
     "@agency-os/outbox": "workspace:*",
     "@agency-os/vault": "workspace:*",
+    "@agency-os/web": "workspace:*",
     "@opentelemetry/instrumentation": "0.301.2",
     "@temporalio/activity": "1.27.0",
     "@temporalio/client": "1.27.0",

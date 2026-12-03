@@ -207,7 +207,9 @@ services:
   worker:
     <<: *small
     image: agency-os-worker:${AGENCY_OS_VERSION}
-    # Optional model keys; absent means embedding and AI profile jobs fail closed.
+    # Optional model keys; absent means embedding and AI profile jobs fail closed. The optional
+    # GOOGLE_API_KEY (PageSpeed Insights + CrUX, ADR 0044) comes from the same file; absent means
+    # PageSpeed runs keyless at Google's shared quota and field data comes from PageSpeed itself.
     env_file:
       - path: ./models.env
         required: false

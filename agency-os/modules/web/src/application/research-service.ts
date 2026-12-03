@@ -1,4 +1,4 @@
-import { AppError, err, ok, type Result, type TenantId } from '@agency-os/kernel';
+import { AppError, err, ok, type Result } from '@agency-os/kernel';
 import {
   addDays,
   bangkokDate,
@@ -9,7 +9,6 @@ import {
   type Actor,
   type CompetitorId,
   type Intent,
-  type PerformanceRunId,
 } from '../domain/common.js';
 import {
   MAX_COMPETITORS,
@@ -47,8 +46,6 @@ import {
   type RankedOpportunity,
 } from '../domain/opportunity.js';
 import {
-  completeRun,
-  failRun,
   MAX_RUNS_PER_DAY,
   PERFORMANCE_STRATEGIES,
   requestRun,
@@ -68,7 +65,7 @@ import {
   withProject,
   type WebDependencies,
 } from './context.js';
-import type { BrandRef, LaunchTransaction, SitePerformanceProbe } from './ports.js';
+import type { BrandRef, LaunchTransaction } from './ports.js';
 import {
   geoState,
   rankAll,
@@ -161,24 +158,10 @@ export interface ResearchService {
     strategy: string,
     actor: Actor,
   ): Promise<Result<PerformanceRun, AppError>>;
-  /** The worker's measurement of a requested run (ADR 0044 §5); no transaction spans the call. */
-  measureRun(tenantId: TenantId, runId: string): Promise<Result<PerformanceRun, AppError>>;
-  /** Fails a run whose measurement ran out of retries. */
-  failRunAfterRetries(
-    tenantId: TenantId,
-    runId: string,
-    code: string,
-  ): Promise<Result<PerformanceRun, AppError>>;
 }
 
-const SYSTEM: Actor = { type: 'system', id: 'web-performance-probe' };
-/** Probe failures worth another attempt later (Temporal retries them with backoff). */
-const RETRYABLE: readonly AppError['code'][] = ['DEPENDENCY_UNAVAILABLE', 'RATE_LIMITED'];
-
 /** Content research (ADR 0044 §3): keywords, competitors, opportunities, GEO and performance. */
-export function createResearchService(
-  deps: WebDependencies & { readonly probe?: SitePerformanceProbe },
-): ResearchService {
+export function createResearchService(deps: WebDependencies): ResearchService {
   /** The project, read once, refused unless research is open; the write re-checks it locked. */
   async function openProject(ref: BrandRef): Promise<Result<LaunchProject, AppError>> {
     const project = await deps.uow.run(scopeOf(ref.tenantId), (tx) =>
@@ -228,39 +211,6 @@ export function createResearchService(
     const row = (await ranked(ref, snapshot.value)).find((opportunity) => opportunity.id === id);
     /* v8 ignore next -- called with an opportunity this request just stored */
     return row === undefined ? err(notFound('Opportunity')) : ok(row);
-  }
-
-  async function settleRun(
-    tenantId: TenantId,
-    runId: PerformanceRunId,
-    settle: (run: PerformanceRun, now: Date) => Result<PerformanceRun, AppError>,
-  ): Promise<Result<PerformanceRun, AppError>> {
-    return deps.uow.run(scopeOf(tenantId), async (tx) => {
-      const run = await tx.performance.find(runId, true);
-      if (run === undefined) return err(notFound('Performance run'));
-      if (run.status !== 'requested') return ok(run);
-      const now = deps.clock.now();
-      const settled = settle(run, now);
-      if (!settled.ok) return settled;
-      const stored = await tx.performance.update(settled.value);
-      await emit(tx, {
-        action:
-          stored.status === 'succeeded'
-            ? 'web.performance_run_completed'
-            : 'web.performance_run_failed',
-        actor: SYSTEM,
-        target: { type: 'performance_run', id: stored.id },
-        metadata: {
-          runId: stored.id,
-          projectId: stored.projectId,
-          status: stored.status,
-          failureCode: stored.failureCode,
-          performance: stored.measurement?.scores.performance ?? null,
-        },
-        now,
-      });
-      return ok(stored);
-    });
   }
 
   return {
@@ -793,31 +743,5 @@ export function createResearchService(
           return ok(run);
         });
       }),
-
-    async measureRun(tenantId, runId) {
-      if (deps.probe === undefined) throw new Error('The performance probe is not configured');
-      const probe = deps.probe;
-      if (!isUuid(runId)) return err(notFound('Performance run'));
-      const id = runId as PerformanceRunId;
-      const run = await deps.uow.run(scopeOf(tenantId), (tx) => tx.performance.find(id, false));
-      if (run === undefined) return err(notFound('Performance run'));
-      if (run.status !== 'requested') return ok(run);
-      // The provider call happens outside any transaction.
-      const measured = await probe.measure(run.url, run.strategy);
-      if (!measured.ok) {
-        if (RETRYABLE.includes(measured.error.code)) return measured;
-        const code =
-          typeof measured.error.details?.['reason'] === 'string'
-            ? measured.error.details['reason']
-            : measured.error.code.toLowerCase();
-        return settleRun(tenantId, id, (row, now) => failRun(row, code, now));
-      }
-      return settleRun(tenantId, id, (row, now) => completeRun(row, measured.value, now));
-    },
-
-    failRunAfterRetries: (tenantId, runId, code) =>
-      isUuid(runId)
-        ? settleRun(tenantId, runId as PerformanceRunId, (row, now) => failRun(row, code, now))
-        : Promise.resolve(err(notFound('Performance run'))),
   };
 }

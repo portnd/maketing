@@ -15,6 +15,10 @@ export {
   type PerformanceBoard,
   type ResearchService,
 } from './application/research-service.js';
+export {
+  createPerformanceMeasurer,
+  type PerformanceMeasurer,
+} from './application/performance-measurer.js';
 export type { WebDependencies } from './application/context.js';
 export type {
   BrandFacts,
