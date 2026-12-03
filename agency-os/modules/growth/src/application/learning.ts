@@ -52,8 +52,12 @@ export const BANDIT_HOOK_TYPES = HOOK_TYPES.filter((type) => type !== 'other');
 
 export type ExamplesStatus = 'ok' | 'not_enough_data' | 'embeddings_not_configured';
 
-export interface ExampleBrief extends BriefFacets {
+export interface ExampleBrief {
   readonly topic: string;
+  readonly format?: string | undefined;
+  readonly channel?: string | undefined;
+  readonly audience?: string | undefined;
+  readonly goal?: string | undefined;
   readonly limit?: number | undefined;
   /** Include items that teach what stopped working, flagged as comeback examples. */
   readonly includeComebacks?: boolean | undefined;

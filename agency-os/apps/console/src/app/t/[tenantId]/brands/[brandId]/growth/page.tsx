@@ -6,10 +6,17 @@ import {
   saveGrowthSettingsAction,
   setTrendStatusAction,
 } from '../../../../../actions';
+import { CONTENT_FORMATS, CONTENT_GOALS } from '../../../../../../server/actions/content-inputs';
+import { exampleBriefFrom } from '../../../../../../server/growth/example-query';
 import { load, requireApi } from '../../../../../../server/request';
 import { Card } from '../../../../../../ui/components';
 import { ActionButton } from '../../../../../../ui/forms/action-button';
 import { GrowthSettingsForm, LessonDecisionForm } from '../../../../../../ui/forms/growth-forms';
+import {
+  ExampleLookupForm,
+  NextTestsView,
+  WinningExamplesView,
+} from '../../../../../../ui/growth-learning';
 import {
   AbTests,
   FadingTrendItems,
@@ -28,20 +35,29 @@ export const metadata: Metadata = { title: 'เติบโต' };
 /**
  * The Growth Content Loop (ADR 0040): what is trending for the brand, what brings leads now and
  * what stopped working, and the playbook of lessons a person approves. Claude researches trends,
- * writes from them and proposes lessons over MCP; the server checks the evidence.
+ * writes from them and proposes lessons over MCP; the server checks the evidence. Level 1 of the
+ * learning creator (ADR 0043) adds this week's suggestion of what to test and a lookup of the
+ * brand's winning examples (a plain GET form).
  */
 export default async function GrowthPage({
   params,
+  searchParams,
 }: {
   readonly params: Promise<{ readonly tenantId: string; readonly brandId: string }>;
+  readonly searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>;
 }): Promise<ReactNode> {
   const { tenantId, brandId } = await params;
+  const brief = exampleBriefFrom(await searchParams);
   const base = `/t/${tenantId}/brands/${brandId}`;
   const here = `${base}/growth`;
   const api = await requireApi(here);
-  const [trends, card, lessons, settings] = await Promise.all([
+  const [trends, card, next, examples, lessons, settings] = await Promise.all([
     load(here, () => api.growth.listTrends(tenantId, brandId)),
     load(here, () => api.growth.scorecard(tenantId, brandId)),
+    load(here, () => api.growth.recommendations(tenantId, brandId)),
+    brief === undefined
+      ? undefined
+      : load(here, () => api.growth.findExamples(tenantId, brandId, brief)),
     load(here, () => api.growth.listLessons(tenantId, brandId)),
     load(here, () => api.growth.getSettings(tenantId, brandId)),
   ]);
@@ -75,6 +91,23 @@ export default async function GrowthPage({
             </div>
           )}
         />
+      </Card>
+
+      <Card title="แนวทางสัปดาห์นี้">
+        <NextTestsView next={next} />
+      </Card>
+
+      <Card title="ตัวอย่างที่ได้ผล">
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">
+            ค้นชิ้นที่แบรนด์เคยเผยแพร่และหัวข้อใกล้กับสิ่งที่จะเขียน เรียงตามลีดที่ได้จริง (ผลใหม่มีน้ำหนักมากกว่า)
+            Claude ใช้เครื่องมือเดียวกันก่อนเขียนทุกครั้ง เพื่อเรียนรู้จากสิ่งที่ได้ผล ไม่ใช่ลอก
+          </p>
+          <ExampleLookupForm brief={brief} formats={CONTENT_FORMATS} goals={CONTENT_GOALS} />
+          {examples === undefined ? null : (
+            <WinningExamplesView found={examples} itemHref={itemHref} />
+          )}
+        </div>
       </Card>
 
       <Card title="ลีดจากคอนเทนต์">

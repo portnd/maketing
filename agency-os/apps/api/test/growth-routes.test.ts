@@ -5,6 +5,8 @@ import {
   ALICE,
   BRAND_ID,
   createTestApi,
+  nextTestsDto,
+  winningExamplesDto,
   LESSON_1,
   lessonDto,
   SIGNAL_1,
@@ -66,6 +68,19 @@ const ROUTES: readonly RouteCase[] = [
     payload: { status: 'dismissed' },
   },
   { name: 'scorecard', method: 'GET', url: `${BASE}/scorecard`, permission: 'growth.read' },
+  {
+    name: 'winning examples',
+    method: 'POST',
+    url: `${BASE}/examples`,
+    permission: 'growth.read',
+    payload: { topic: 'นอนไม่หลับ' },
+  },
+  {
+    name: 'recommendations',
+    method: 'GET',
+    url: `${BASE}/recommendations`,
+    permission: 'growth.read',
+  },
   { name: 'list lessons', method: 'GET', url: `${BASE}/lessons`, permission: 'growth.read' },
   {
     name: 'propose lesson',
@@ -302,6 +317,52 @@ describe('growth routes', () => {
         400,
       );
     }
+  });
+
+  it('finds winning examples for a brief, refusing malformed briefs before the module', async () => {
+    const brief = {
+      topic: 'นอนไม่หลับ',
+      format: 'reel_script',
+      channel: 'tiktok',
+      audience: 'b2c',
+      goal: 'line_add',
+      limit: 3,
+      includeComebacks: true,
+    };
+    const response = await send({ method: 'POST', url: `${BASE}/examples`, payload: brief });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(winningExamplesDto());
+    expect(api.growthPort.calls[0]?.args).toEqual([SCOPE, BRAND_ID, brief]);
+    for (const payload of [
+      {},
+      { topic: '' },
+      { topic: 'x', limit: 2 },
+      { topic: 'x', limit: 6 },
+      { topic: 'x', format: 'poster' },
+      { topic: 'x', goal: 'likes' },
+      { topic: 'x', authorEmail: 'a@b.co' },
+    ]) {
+      expect((await send({ method: 'POST', url: `${BASE}/examples`, payload })).statusCode).toBe(
+        400,
+      );
+    }
+    expect(api.growthPort.calls).toHaveLength(1);
+  });
+
+  it('suggests next tests with the default slots, a channel filter and bounds', async () => {
+    const response = await send({ method: 'GET', url: `${BASE}/recommendations` });
+    expect(response.json()).toEqual(nextTestsDto());
+    await send({ method: 'GET', url: `${BASE}/recommendations?slots=10&channel=tiktok` });
+    expect(api.growthPort.calls.map((call) => call.args[2])).toEqual([
+      { slots: 5, channel: undefined },
+      { slots: 10, channel: 'tiktok' },
+    ]);
+    for (const query of ['slots=0', 'slots=21', 'channel=myspace']) {
+      expect(
+        (await send({ method: 'GET', url: `${BASE}/recommendations?${query}` })).statusCode,
+      ).toBe(400);
+    }
+    expect(api.growthPort.calls).toHaveLength(2);
   });
 
   it.each([

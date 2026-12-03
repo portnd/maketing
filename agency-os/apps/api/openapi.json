@@ -26925,6 +26925,527 @@
         }
       }
     },
+    "/v1/tenants/{tenantId}/brands/{brandId}/growth/examples": {
+      "post": {
+        "summary": "The brand's winning examples for a brief (read only)",
+        "tags": ["growth"],
+        "description": "The 20 published items closest in topic (Voyage embeddings), re-ranked by score = 0.5·similarity + 0.4·ln(1+d)/ln(1+dMax) + 0.1·fit, where d is attributed leads × 0.5^(age / half-life) and fit the share of the given format, channel, audience and goal matched. Items on a fatigued hook type, format or topic, or on a faded trend, are left out unless includeComebacks is true (then flagged comeback). Below 10 items with attributed results the status is not_enough_data and the ranking is by topic only; without an embedding key it is embeddings_not_configured (200, no examples). POST only because the brief is a body: nothing is written. The topic must hold no personal data.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "topic": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "carousel",
+                      "reel_script",
+                      "caption",
+                      "story",
+                      "blog_post",
+                      "linkedin_post",
+                      "gbp_post"
+                    ]
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "instagram",
+                      "facebook",
+                      "tiktok",
+                      "linkedin",
+                      "google_business",
+                      "website",
+                      "line"
+                    ]
+                  },
+                  "audience": { "type": "string", "enum": ["b2c", "b2b"] },
+                  "goal": {
+                    "type": "string",
+                    "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                  },
+                  "limit": { "type": "integer", "minimum": 3, "maximum": 5 },
+                  "includeComebacks": { "type": "boolean" }
+                },
+                "required": ["topic"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["ok", "not_enough_data", "embeddings_not_configured"]
+                    },
+                    "rankedBy": {
+                      "type": "string",
+                      "enum": ["similarity_and_leads", "similarity"]
+                    },
+                    "note": { "type": "string" },
+                    "generatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "halfLifeWeeks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "includeComebacks": { "type": "boolean" },
+                    "sample": {
+                      "type": "object",
+                      "properties": {
+                        "publishedItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "embeddedItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "attributedItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "minAttributedItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "candidates": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "excludedAsStale": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "publishedItems",
+                        "embeddedItems",
+                        "attributedItems",
+                        "minAttributedItems",
+                        "candidates",
+                        "excludedAsStale"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "examples": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "itemId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "title": { "type": "string" },
+                          "hook": { "type": "string" },
+                          "hookType": { "type": "string" },
+                          "format": { "type": "string" },
+                          "channel": { "type": "string" },
+                          "audience": { "type": "string" },
+                          "goal": { "type": "string" },
+                          "bodyExcerpt": { "type": "string" },
+                          "bodyTruncated": { "type": "boolean" },
+                          "publishedOn": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "similarity": { "type": "number" },
+                          "leads": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "sessions": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "decayedLeads": { "type": "number" },
+                          "score": { "type": "number" },
+                          "comeback": { "type": "boolean" },
+                          "fatigued": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "dimension": { "type": "string" },
+                                "value": { "type": "string" }
+                              },
+                              "required": ["dimension", "value"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "fadedTrends": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "signalId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "topic": { "type": "string" }
+                              },
+                              "required": ["signalId", "topic"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "itemId",
+                          "title",
+                          "format",
+                          "channel",
+                          "audience",
+                          "bodyExcerpt",
+                          "bodyTruncated",
+                          "publishedOn",
+                          "similarity",
+                          "leads",
+                          "sessions",
+                          "decayedLeads",
+                          "score",
+                          "comeback",
+                          "fatigued",
+                          "fadedTrends"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "rankedBy",
+                    "note",
+                    "generatedAt",
+                    "halfLifeWeeks",
+                    "includeComebacks",
+                    "sample",
+                    "examples"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/growth/recommendations": {
+      "get": {
+        "summary": "What to test next: hook types and formats for the next slots (a suggestion)",
+        "tags": ["growth"],
+        "description": "Discounted Thompson sampling: per arm a Beta(1 + Σw·won, 1 + Σw·lost) posterior on \"brought a lead\", w = 0.5^(age / half-life), counting items once 7 days old (or with a lead). At least 20% of slots (rounded up) explore arms with under 3 effective trials; fatigued arms are not suggested. Draws are seeded per brand and week, so the suggestion is stable all week. Below 10 trials the status is not_enough_data. The plan stays the chat’s and the approval a person’s.",
+        "parameters": [
+          {
+            "schema": { "default": 5, "type": "integer", "minimum": 1, "maximum": 20 },
+            "in": "query",
+            "name": "slots",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "instagram",
+                "facebook",
+                "tiktok",
+                "linkedin",
+                "google_business",
+                "website",
+                "line"
+              ]
+            },
+            "in": "query",
+            "name": "channel",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "enum": ["ok", "not_enough_data"] },
+                    "note": { "type": "string" },
+                    "generatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "week": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "halfLifeWeeks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "channel": { "type": "string" },
+                    "rule": {
+                      "type": "object",
+                      "properties": {
+                        "explorationShare": { "type": "number" },
+                        "lowDataTrials": { "type": "number" },
+                        "minTrials": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "maturityDays": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "explorationShare",
+                        "lowDataTrials",
+                        "minTrials",
+                        "maturityDays"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "trials": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "slots": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slot": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "format": {
+                            "type": "object",
+                            "properties": {
+                              "value": { "type": "string" },
+                              "mode": { "type": "string", "enum": ["exploit", "explore"] }
+                            },
+                            "required": ["value", "mode"],
+                            "additionalProperties": false
+                          },
+                          "hookType": {
+                            "type": "object",
+                            "properties": {
+                              "value": { "type": "string" },
+                              "mode": { "type": "string", "enum": ["exploit", "explore"] }
+                            },
+                            "required": ["value", "mode"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["slot", "format", "hookType"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "families": {
+                      "type": "object",
+                      "properties": {
+                        "format": {
+                          "type": "object",
+                          "properties": {
+                            "trials": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "effectiveTrials": { "type": "number" },
+                            "arms": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "value": { "type": "string" },
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "leadItems": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "effectiveTrials": { "type": "number" },
+                                  "alpha": { "type": "number" },
+                                  "beta": { "type": "number" },
+                                  "posteriorMean": { "type": "number" },
+                                  "probabilityBest": { "type": "number" },
+                                  "lowData": { "type": "boolean" },
+                                  "fatigued": { "type": "boolean" }
+                                },
+                                "required": [
+                                  "value",
+                                  "items",
+                                  "leadItems",
+                                  "effectiveTrials",
+                                  "alpha",
+                                  "beta",
+                                  "posteriorMean",
+                                  "probabilityBest",
+                                  "lowData",
+                                  "fatigued"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": ["trials", "effectiveTrials", "arms"],
+                          "additionalProperties": false
+                        },
+                        "hookType": {
+                          "type": "object",
+                          "properties": {
+                            "trials": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "effectiveTrials": { "type": "number" },
+                            "arms": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "value": { "type": "string" },
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "leadItems": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "effectiveTrials": { "type": "number" },
+                                  "alpha": { "type": "number" },
+                                  "beta": { "type": "number" },
+                                  "posteriorMean": { "type": "number" },
+                                  "probabilityBest": { "type": "number" },
+                                  "lowData": { "type": "boolean" },
+                                  "fatigued": { "type": "boolean" }
+                                },
+                                "required": [
+                                  "value",
+                                  "items",
+                                  "leadItems",
+                                  "effectiveTrials",
+                                  "alpha",
+                                  "beta",
+                                  "posteriorMean",
+                                  "probabilityBest",
+                                  "lowData",
+                                  "fatigued"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": ["trials", "effectiveTrials", "arms"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["format", "hookType"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "note",
+                    "generatedAt",
+                    "week",
+                    "halfLifeWeeks",
+                    "rule",
+                    "trials",
+                    "slots",
+                    "families"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons": {
       "get": {
         "summary": "The brand playbook's lessons, newest first",
