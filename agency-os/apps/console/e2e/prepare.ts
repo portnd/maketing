@@ -18,6 +18,7 @@ run('pnpm', ['db:migrate'], {
   DATABASE_MIGRATOR_URL: E2E.ownerDatabaseUrl,
 });
 run('pnpm', ['db:dev-app-role']);
+run('pnpm', ['db:dev-provisioner-role']);
 
 const client = new pg.Client({ connectionString: E2E.ownerDatabaseUrl });
 await client.connect();
@@ -53,6 +54,14 @@ try {
       [subject, role],
     );
   }
+  // The e2e owner is also a platform operator (ADR 0045): it opens /admin in the provisioning
+  // journey. Granted by SQL only, as on every stage.
+  await client.query(
+    `INSERT INTO core.platform_operators (user_id)
+     SELECT id FROM core.users WHERE idp_subject = $1
+     ON CONFLICT DO NOTHING`,
+    [E2E.userSubject],
+  );
   await client.query('COMMIT');
 } catch (error) {
   await client.query('ROLLBACK');

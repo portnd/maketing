@@ -143,6 +143,76 @@ if ! kc get "clients/$MCP_ID/protocol-mappers/models" -r agency-os --fields name
   echo "added audience mapper to agency-os-mcp"
 fi
 
+# Provisioning (ADR 0045): the API's service account. Confidential, client credentials only (no
+# browser flow), and its token carries one role, realm-management `manage-users`, scoped to this
+# client (fullScopeAllowed=false). The `kc-admin-api` client scope adds the audience Keycloak's
+# admin API requires. The secret comes from .env (generate-env.sh) on stdin, never argv.
+PROVISIONER_CLIENT_SECRET=$(grep '^PROVISIONER_CLIENT_SECRET=' .env | cut -d= -f2-)
+[ -n "$PROVISIONER_CLIENT_SECRET" ] || { echo "PROVISIONER_CLIENT_SECRET missing from .env (run ./generate-env.sh)" >&2; exit 1; }
+provisioner_client() {
+  cat <<JSON
+{
+  "clientId": "agency-os-provisioner",
+  "name": "Agency OS provisioning (API service account)",
+  "enabled": true,
+  "publicClient": false,
+  "clientAuthenticatorType": "client-secret",
+  "secret": "$PROVISIONER_CLIENT_SECRET",
+  "standardFlowEnabled": false,
+  "directAccessGrantsEnabled": false,
+  "implicitFlowEnabled": false,
+  "serviceAccountsEnabled": true,
+  "frontchannelLogout": false,
+  "fullScopeAllowed": false
+}
+JSON
+}
+PROV_ID=$(kc get clients -r agency-os -q clientId=agency-os-provisioner --fields id --format csv --noquotes)
+if [ -z "$PROV_ID" ]; then
+  provisioner_client | kc create clients -r agency-os -f - >/dev/null
+  PROV_ID=$(kc get clients -r agency-os -q clientId=agency-os-provisioner --fields id --format csv --noquotes)
+  echo "created client agency-os-provisioner"
+else
+  provisioner_client | kc update "clients/$PROV_ID" -r agency-os -f - >/dev/null
+fi
+unset PROVISIONER_CLIENT_SECRET
+
+# The service account may manage users, nothing else (no realm, client or role administration).
+kc add-roles -r agency-os --uusername service-account-agency-os-provisioner \
+  --cclientid realm-management --rolename manage-users >/dev/null
+RM_ID=$(kc get clients -r agency-os -q clientId=realm-management --fields id --format csv --noquotes)
+MANAGE_USERS_ID=$(kc get "clients/$RM_ID/roles/manage-users" -r agency-os --fields id --format csv --noquotes)
+if ! kc get "clients/$PROV_ID/scope-mappings/clients/$RM_ID" -r agency-os --fields name --format csv --noquotes | grep -qx manage-users; then
+  printf '[{"id":"%s","name":"manage-users"}]' "$MANAGE_USERS_ID" |
+    kc create "clients/$PROV_ID/scope-mappings/clients/$RM_ID" -r agency-os -f - >/dev/null
+  echo "scoped manage-users to agency-os-provisioner"
+fi
+
+# Keycloak's admin API only accepts tokens with its audience, which the `kc-admin-api` scope
+# adds. Realms created before that scope existed may lack it: create it the same way.
+ADMIN_SCOPE_ID=$(kc get client-scopes -r agency-os --fields id,name --format csv --noquotes | awk -F, '$2 == "kc-admin-api" { print $1 }')
+if [ -z "$ADMIN_SCOPE_ID" ]; then
+  kc create client-scopes -r agency-os -f - >/dev/null <<'JSON'
+{
+  "name": "kc-admin-api",
+  "description": "Grants access to the Keycloak Admin REST API by adding its required audience to the token",
+  "protocol": "openid-connect",
+  "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" },
+  "protocolMappers": [
+    {
+      "name": "admin-api-audience",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-admin-api-audience-mapper",
+      "config": { "access.token.claim": "true", "introspection.token.claim": "true" }
+    }
+  ]
+}
+JSON
+  ADMIN_SCOPE_ID=$(kc get client-scopes -r agency-os --fields id,name --format csv --noquotes | awk -F, '$2 == "kc-admin-api" { print $1 }')
+  echo "created client scope kc-admin-api"
+fi
+kc update "clients/$PROV_ID/default-client-scopes/$ADMIN_SCOPE_ID" -r agency-os >/dev/null
+
 # The founder's account, with a one-time password that must be replaced at first sign-in.
 if [ -z "$(kc get users -r agency-os -q username=founder --fields id --format csv --noquotes)" ]; then
   kc create users -r agency-os -s username=founder -s enabled=true \

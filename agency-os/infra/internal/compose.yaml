@@ -126,11 +126,13 @@ services:
       PGPASSWORD: ${POSTGRES_OWNER_PASSWORD}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
       RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?}
+      PROVISIONER_DB_PASSWORD: ${PROVISIONER_DB_PASSWORD:?}
     entrypoint: ['sh', '-c']
     command:
       - >-
         psql -v ON_ERROR_STOP=1 -h agency-os-postgres -U agency_owner -d agency_os
-        -v app_pw="$$APP_DB_PASSWORD" -v relay_pw="$$RELAY_DB_PASSWORD" -f /roles.sql
+        -v app_pw="$$APP_DB_PASSWORD" -v relay_pw="$$RELAY_DB_PASSWORD"
+        -v provisioner_pw="$$PROVISIONER_DB_PASSWORD" -f /roles.sql
     volumes:
       - ./roles.sql:/roles.sql:ro
     depends_on:
@@ -195,6 +197,12 @@ services:
       BOOKING_DATA_KEYS: ${BOOKING_DATA_KEYS:?}
       BOOKING_DATA_ACTIVE_KEY_ID: ${BOOKING_DATA_ACTIVE_KEY_ID:?}
       BOOKING_LOOKUP_KEY: ${BOOKING_LOOKUP_KEY:?}
+      # Tenant, member and budget provisioning (ADR 0045): its own pool as agency_provisioner,
+      # and Keycloak's admin API on the internal network through the `agency-os-provisioner`
+      # service account (realm-management manage-users only). /admin is never public (Caddy).
+      DATABASE_PROVISIONER_URL: postgres://agency_provisioner_login:${PROVISIONER_DB_PASSWORD}@agency-os-postgres:5432/agency_os
+      KEYCLOAK_ADMIN_URL: http://agency-os-keycloak:8080
+      KEYCLOAK_PROVISIONER_CLIENT_SECRET: ${PROVISIONER_CLIENT_SECRET:?}
     depends_on:
       db-roles: { condition: service_completed_successfully }
       valkey: { condition: service_healthy }

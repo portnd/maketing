@@ -4,6 +4,125 @@
  */
 /* eslint-disable */
 export type paths = {
+  '/v1/invitations/accept': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Accept a one-time invite link: makes the sign-in account if needed and joins the workspace */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            displayName: string;
+            token: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @enum {string} */
+              role:
+                | 'agency_owner'
+                | 'strategist'
+                | 'creative'
+                | 'engineer'
+                | 'performance'
+                | 'ops'
+                | 'client_admin'
+                | 'client_approver'
+                | 'client_viewer';
+              /** @description Only when a new sign-in account was made: a one-time password the person must change at first sign-in. Shown only here. */
+              temporaryPassword?: string;
+              /** Format: uuid */
+              tenantId: string;
+              tenantName: string;
+              username: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/invitations/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** What an invite link is for (workspace, address, role), before accepting it */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            token: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              email: string;
+              /** Format: date-time */
+              expiresAt: string;
+              /** @enum {string} */
+              role:
+                | 'agency_owner'
+                | 'strategist'
+                | 'creative'
+                | 'engineer'
+                | 'performance'
+                | 'ops'
+                | 'client_admin'
+                | 'client_approver'
+                | 'client_viewer';
+              tenantName: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/me': {
     parameters: {
       query?: never;
@@ -46,6 +165,8 @@ export type paths = {
                 tenantId: string;
                 tenantName: string;
               }[];
+              /** @description Whether the user may create and manage tenants (ADR 0045); the API checks every call. */
+              platformOperator: boolean;
               /** Format: uuid */
               userId: string;
             };
@@ -55,6 +176,334 @@ export type paths = {
     };
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/platform/tenants': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every tenant with its budget, by slug (platform operators) */
+    get: {
+      parameters: {
+        query?: {
+          /** @description The last slug of the previous page */
+          after?: string;
+          limit?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                budget?: {
+                  /** @enum {string} */
+                  currency: 'USD';
+                  monthlyCapMicros: string;
+                  warningRatio: string;
+                };
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+                /** @enum {string} */
+                status: 'active' | 'suspended' | 'offboarded';
+              }[];
+              nextAfter?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Create a tenant with its monthly AI budget, optionally join it as agency owner and invite its first member (platform operators) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            invite?: {
+              email: string;
+              /** @enum {string} */
+              role:
+                | 'agency_owner'
+                | 'strategist'
+                | 'creative'
+                | 'engineer'
+                | 'performance'
+                | 'ops'
+                | 'client_admin'
+                | 'client_approver'
+                | 'client_viewer';
+            };
+            /** @default true */
+            joinAsOwner?: boolean;
+            /** @description USD micro-units (1 USD = 1,000,000) as a decimal string */
+            monthlyCapMicros: string;
+            name: string;
+            slug: string;
+            /** @description Share of the cap at which spend is a warning, 0.01–0.99 */
+            warningRatio?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              invitation?: {
+                email: string;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                role:
+                  | 'agency_owner'
+                  | 'strategist'
+                  | 'creative'
+                  | 'engineer'
+                  | 'performance'
+                  | 'ops'
+                  | 'client_admin'
+                  | 'client_approver'
+                  | 'client_viewer';
+                /** @description The secret of the one-time invite link. Shown only in this response and never stored: build the link from it now. */
+                token: string;
+              };
+              tenant: {
+                budget?: {
+                  /** @enum {string} */
+                  currency: 'USD';
+                  monthlyCapMicros: string;
+                  warningRatio: string;
+                };
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+                /** @enum {string} */
+                status: 'active' | 'suspended' | 'offboarded';
+              };
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/platform/tenants/{tenantId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Suspend or reactivate a tenant: a suspended tenant's members lose access */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            status: 'active' | 'suspended';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              budget?: {
+                /** @enum {string} */
+                currency: 'USD';
+                monthlyCapMicros: string;
+                warningRatio: string;
+              };
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: uuid */
+              id: string;
+              name: string;
+              slug: string;
+              /** @enum {string} */
+              status: 'active' | 'suspended' | 'offboarded';
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  '/v1/platform/tenants/{tenantId}/budget': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set a tenant's monthly AI/API spend cap (USD) */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @description USD micro-units (1 USD = 1,000,000) as a decimal string */
+            monthlyCapMicros: string;
+            /** @description Share of the cap at which spend is a warning, 0.01–0.99 */
+            warningRatio?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @enum {string} */
+              currency: 'USD';
+              monthlyCapMicros: string;
+              warningRatio: string;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/platform/tenants/{tenantId}/invitations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Invite someone to any tenant with any role (platform operators); one-time link */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            email: string;
+            /** @enum {string} */
+            role:
+              | 'agency_owner'
+              | 'strategist'
+              | 'creative'
+              | 'engineer'
+              | 'performance'
+              | 'ops'
+              | 'client_admin'
+              | 'client_approver'
+              | 'client_viewer';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              email: string;
+              /** Format: date-time */
+              expiresAt: string;
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              role:
+                | 'agency_owner'
+                | 'strategist'
+                | 'creative'
+                | 'engineer'
+                | 'performance'
+                | 'ops'
+                | 'client_admin'
+                | 'client_approver'
+                | 'client_viewer';
+              /** @description The secret of the one-time invite link. Shown only in this response and never stored: build the link from it now. */
+              token: string;
+            };
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -18612,6 +19061,372 @@ export type paths = {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/budget': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** This month's AI/API spend against the tenant's cap (Asia/Bangkok month) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json':
+              | {
+                  capMicros: string;
+                  currency: string;
+                  /** @enum {string} */
+                  kind: 'budgeted';
+                  month: string;
+                  spentMicros: string;
+                  /** @enum {string} */
+                  state: 'ok' | 'warning' | 'exceeded';
+                  utilisation: number;
+                }
+              | {
+                  /** @enum {string} */
+                  kind: 'unbudgeted';
+                  month: string;
+                };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/invitations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Invite someone to the tenant (one-time link). A client admin may invite client roles only. */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            email: string;
+            /** @enum {string} */
+            role:
+              | 'agency_owner'
+              | 'strategist'
+              | 'creative'
+              | 'engineer'
+              | 'performance'
+              | 'ops'
+              | 'client_admin'
+              | 'client_approver'
+              | 'client_viewer';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              email: string;
+              /** Format: date-time */
+              expiresAt: string;
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              role:
+                | 'agency_owner'
+                | 'strategist'
+                | 'creative'
+                | 'engineer'
+                | 'performance'
+                | 'ops'
+                | 'client_admin'
+                | 'client_approver'
+                | 'client_viewer';
+              /** @description The secret of the one-time invite link. Shown only in this response and never stored: build the link from it now. */
+              token: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/invitations/{invitationId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Revoke an invitation so its link stops working */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          invitationId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              createdAt: string;
+              email: string;
+              /** Format: date-time */
+              expiresAt: string;
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              role:
+                | 'agency_owner'
+                | 'strategist'
+                | 'creative'
+                | 'engineer'
+                | 'performance'
+                | 'ops'
+                | 'client_admin'
+                | 'client_approver'
+                | 'client_viewer';
+              /** @enum {string} */
+              status: 'pending' | 'accepted' | 'revoked' | 'expired';
+            };
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/members': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The tenant's members and its open (pending or expired) invitations */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              invitations: {
+                /** Format: date-time */
+                createdAt: string;
+                email: string;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                role:
+                  | 'agency_owner'
+                  | 'strategist'
+                  | 'creative'
+                  | 'engineer'
+                  | 'performance'
+                  | 'ops'
+                  | 'client_admin'
+                  | 'client_approver'
+                  | 'client_viewer';
+                /** @enum {string} */
+                status: 'pending' | 'accepted' | 'revoked' | 'expired';
+              }[];
+              members: {
+                displayName: string;
+                email: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                joinedAt: string;
+                /** @enum {string} */
+                role:
+                  | 'agency_owner'
+                  | 'strategist'
+                  | 'creative'
+                  | 'engineer'
+                  | 'performance'
+                  | 'ops'
+                  | 'client_admin'
+                  | 'client_approver'
+                  | 'client_viewer';
+                /** Format: uuid */
+                userId: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/members/{membershipId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove a member from the tenant (never yourself) */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          membershipId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    /** Change a member's role (never your own; a client admin manages client roles only) */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          membershipId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            role:
+              | 'agency_owner'
+              | 'strategist'
+              | 'creative'
+              | 'engineer'
+              | 'performance'
+              | 'ops'
+              | 'client_admin'
+              | 'client_approver'
+              | 'client_viewer';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              displayName: string;
+              email: string;
+              /** Format: uuid */
+              id: string;
+              /** Format: date-time */
+              joinedAt: string;
+              /** @enum {string} */
+              role:
+                | 'agency_owner'
+                | 'strategist'
+                | 'creative'
+                | 'engineer'
+                | 'performance'
+                | 'ops'
+                | 'client_admin'
+                | 'client_approver'
+                | 'client_viewer';
+              /** Format: uuid */
+              userId: string;
+            };
+          };
+        };
+      };
+    };
     trace?: never;
   };
 };
