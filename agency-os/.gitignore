@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 **/reports/mutation/
+**/reports/evals/
 .turbo/
 *.tsbuildinfo
 .env
