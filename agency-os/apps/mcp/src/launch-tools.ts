@@ -1,8 +1,11 @@
+import { findHealthTerms, HEALTH_REFRAME_HINT } from '@agency-os/insight/contract';
 import {
-  findHealthTerms,
-  GOALS_BY_AUDIENCE,
-  HEALTH_REFRAME_HINT,
-} from '@agency-os/insight/contract';
+  appliesHealthGuard,
+  conversionFits,
+  conversionsFor,
+  resolvePlaybook,
+  type ResolvedPlaybook,
+} from '@agency-os/onboarding/contract';
 import {
   AUDIENCES,
   LEAD_GOALS,
@@ -65,7 +68,7 @@ export const briefFields = {
 const CONFLICTS: Readonly<Record<string, string>> = {
   brief_locked: 'the brief can change only at intake; ask a strategist to go back to intake first',
   conversion_audience_mismatch:
-    'a B2C audience converts by line_add or booking_request, a B2B audience by b2b_quote',
+    "each audience converts only by the conversions the brand's playbook allows (get_brand_profile: playbook.conversionsByAudience)",
   health_condition_segmentation: `it names a health condition. ${HEALTH_REFRAME_HINT}`,
   research_not_approved:
     'the brand research is not approved yet; finish it with the research_market_and_audience prompt, then a strategist approves it in the Ops Console ("วิจัยแบรนด์" tab)',
@@ -103,24 +106,53 @@ export function healthProblem(fields: Readonly<Record<string, string>>): string 
     : `${match.fields.join(', ')} names a health condition (${match.terms.join(', ')}). ${HEALTH_REFRAME_HINT}`;
 }
 
-/** Why an intake would be refused, before the call; undefined when it would not. */
-export function intakeProblem(intake: {
-  readonly goals: readonly string[];
-  readonly audiences: readonly {
-    readonly audience: (typeof AUDIENCES)[number];
-    readonly primaryConversion: (typeof LEAD_GOALS)[number];
-    readonly description: string;
-  }[];
-}): string | undefined {
+/** The brand's playbook (ADR 0049), read from the API before a pre-call check. */
+export async function brandPlaybook(
+  api: Pick<AgencyApi, 'brand'>,
+  token: string,
+  tenant: string,
+  brand: string,
+): Promise<ResolvedPlaybook> {
+  return resolvePlaybook(await api.brand(token, tenant, brand));
+}
+
+/** The conversion rule of the playbook for one audience, as a refusal; undefined when it fits. */
+export function conversionProblem(
+  playbook: Pick<ResolvedPlaybook, 'conversionsByAudience'>,
+  audience: (typeof AUDIENCES)[number],
+  conversion: string,
+  what: string,
+): string | undefined {
+  if (conversionFits(playbook, audience, conversion)) return undefined;
+  const allowed = conversionsFor(playbook, audience);
+  return allowed.length === 0
+    ? `the brand's business model serves no ${audience} ${what}`
+    : `a ${audience} ${what} converts by ${allowed.join(' or ')} under the brand's playbook`;
+}
+
+/**
+ * Why an intake or a research scope would be refused for the brand's playbook, before the call;
+ * undefined when it would not. The health guard runs only with the health_wellness claim pack.
+ */
+export function intakeProblem(
+  intake: {
+    readonly goals: readonly string[];
+    readonly audiences: readonly {
+      readonly audience: (typeof AUDIENCES)[number];
+      readonly primaryConversion: (typeof LEAD_GOALS)[number];
+      readonly description: string;
+    }[];
+  },
+  playbook: Pick<ResolvedPlaybook, 'conversionsByAudience' | 'claimPacks'>,
+): string | undefined {
   const seen = new Set<string>();
   for (const row of intake.audiences) {
     if (seen.has(row.audience)) return `each audience once (${row.audience} is listed twice)`;
     seen.add(row.audience);
-    const goals = GOALS_BY_AUDIENCE[row.audience];
-    if (!goals.includes(row.primaryConversion)) {
-      return `a ${row.audience} audience converts by ${goals.join(' or ')} (D14)`;
-    }
+    const problem = conversionProblem(playbook, row.audience, row.primaryConversion, 'audience');
+    if (problem !== undefined) return problem;
   }
+  if (!appliesHealthGuard(playbook)) return undefined;
   return healthProblem({
     ...Object.fromEntries(intake.goals.map((goal, index) => [`goals[${String(index)}]`, goal])),
     ...Object.fromEntries(
@@ -151,12 +183,17 @@ export function registerLaunchTools(server: McpServer, api: AgencyApi, token: st
     'save_launch_intake',
     {
       title: 'Save the launch brief',
-      description: `Saves the launch intake brief as a new version (D14) and captures the analytics baseline (the last 28 and 90 days) with it; the first save creates the launch project. Research does not wait for it: the brand's research scope is saved with save_research_scope. 1–${String(MAX_GOALS)} business goals; one row per audience (b2c converts by line_add or booking_request, b2b by b2b_quote) with who they are, framed by situation, stress or rest, never by a health condition; the current site (https) or null; up to ${String(MAX_CONSTRAINTS)} constraints. Only at intake.`,
+      description: `Saves the launch intake brief as a new version (D14) and captures the analytics baseline (the last 28 and 90 days) with it; the first save creates the launch project. Research does not wait for it: the brand's research scope is saved with save_research_scope. 1–${String(MAX_GOALS)} business goals; one row per audience (b2c and/or b2b), each with a primary conversion the brand's playbook allows for it (get_brand_profile: playbook.conversionsByAudience and defaultConversion) and who they are (for a health_wellness brand, framed by situation, stress or rest, never by a health condition); the current site (https) or null; up to ${String(MAX_CONSTRAINTS)} constraints. Only at intake.`,
       inputSchema: { tenantId, brandId, ...briefFields },
       annotations: ADDS,
     },
     async ({ tenantId: tenant, brandId: brand, ...intake }) => {
-      const problem = intakeProblem(intake);
+      let problem: string | undefined;
+      try {
+        problem = intakeProblem(intake, await brandPlaybook(api, token, tenant, brand));
+      } catch (error) {
+        return failure(error);
+      }
       if (problem !== undefined) return refusal(problem);
       return run(async () => passthrough(await api.saveLaunchIntake(token, tenant, brand, intake)));
     },

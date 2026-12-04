@@ -7,7 +7,8 @@ import { ApiError, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
 import { createLaunchApi, type LaunchSend } from '../src/launch-api.js';
 import { launchIntakePrompt } from '../src/launch-prompts.js';
-import { intakeProblem } from '../src/launch-tools.js';
+import { resolvePlaybook } from '@agency-os/onboarding/contract';
+import { brandPlaybook, conversionProblem, intakeProblem } from '../src/launch-tools.js';
 import { buildMcpServer } from '../src/server.js';
 import { AUDIENCE, BRAND, fakeApi, ISSUER, LAUNCH_VIEW, TENANT, testIssuer } from './fixtures.js';
 
@@ -76,9 +77,11 @@ describe('launch over MCP', () => {
     }
     expect(api.calls.map((call) => [call.method, ...call.args.slice(0, 3)])).toEqual([
       ['getLaunchProject', token, TENANT, BRAND],
+      // The brand's playbook is read first, for the pre-call check (ADR 0049).
+      ['brand', token, TENANT, BRAND],
       ['saveLaunchIntake', token, TENANT, BRAND],
     ]);
-    expect(api.calls[1]?.args[3]).toEqual(INTAKE);
+    expect(api.calls[2]?.args[3]).toEqual(INTAKE);
     await client.close();
   });
 
@@ -92,7 +95,7 @@ describe('launch over MCP', () => {
           ...INTAKE,
           audiences: [{ audience: 'b2b', primaryConversion: 'line_add', description: 'HR' }],
         },
-        'converts by b2b_quote',
+        "converts by b2b_quote under the brand's playbook",
       ],
       [
         { ...brand, ...INTAKE, audiences: [INTAKE.audiences[0], INTAKE.audiences[0]] },
@@ -121,6 +124,45 @@ describe('launch over MCP', () => {
         })
       ).isError,
     ).toBe(true);
+    // Only the brand's playbook was read; nothing was saved.
+    expect(new Set(api.calls.map((call) => call.method))).toEqual(new Set(['brand']));
+    await client.close();
+  });
+
+  it("follows the brand's playbook: a solar brand saves a quote audience, health terms pass", async () => {
+    const api = fakeApi();
+    api.brand = () =>
+      Promise.resolve({
+        id: BRAND,
+        name: 'Solar',
+        businessModel: 'quote_project' as const,
+        claimPacks: ['financial_return' as const],
+      });
+    const { client } = await connect(api);
+    const answer = await client.callTool({
+      name: 'save_launch_intake',
+      arguments: {
+        ...brand,
+        ...INTAKE,
+        goals: ['ลดค่าไฟให้คนนอนไม่หลับเพราะร้อน'],
+        audiences: [{ audience: 'b2c', primaryConversion: 'quote_request', description: 'บ้าน' }],
+      },
+    });
+    expect(answer.isError).toBeFalsy();
+    // The overridden brand read is not recorded; the intake reached the API.
+    expect(api.calls.map((call) => call.method)).toEqual(['saveLaunchIntake']);
+    await client.close();
+  });
+
+  it('passes a failure to read the brand on', async () => {
+    const api = fakeApi();
+    api.brand = () => Promise.reject(new ApiError(404, 'NOT_FOUND'));
+    const { client } = await connect(api);
+    const refused = await client.callTool({
+      name: 'save_launch_intake',
+      arguments: { ...brand, ...INTAKE },
+    });
+    expect(refused.isError).toBe(true);
     expect(api.calls).toHaveLength(0);
     await client.close();
   });
@@ -169,25 +211,88 @@ describe('launch over MCP', () => {
       'save_launch_intake',
       'get_research_program',
       'waits at research until the brand research is approved',
-      'line_add or booking_request',
-      'b2b_quote',
-      'never by a health condition',
+      "a primary conversion the brand's playbook allows",
+      'playbook.conversionsByAudience',
+      'never a health condition',
     ]) {
       expect(intakeText).toContain(phrase);
     }
+    expect(intakeText).not.toContain('line_add or booking_request');
     expect(intakeText).not.toContain('personas_confirmed');
     await client.close();
   });
 });
 
 describe('intake pre-call checks', () => {
+  const legacy = resolvePlaybook({ businessModel: null, claimPacks: [] });
+  const solar = resolvePlaybook({ businessModel: 'quote_project', claimPacks: [] });
+
   it('accepts a sound intake', () => {
     expect(
-      intakeProblem({
-        goals: ['x'],
-        audiences: [{ audience: 'b2b', primaryConversion: 'b2b_quote', description: 'HR' }],
-      }),
+      intakeProblem(
+        {
+          goals: ['x'],
+          audiences: [{ audience: 'b2b', primaryConversion: 'b2b_quote', description: 'HR' }],
+        },
+        legacy,
+      ),
     ).toBeUndefined();
+  });
+
+  it("checks conversions against the brand's playbook (ADR 0049)", () => {
+    const quote = {
+      goals: ['x'],
+      audiences: [
+        {
+          audience: 'b2c' as const,
+          primaryConversion: 'quote_request' as const,
+          description: 'บ้าน',
+        },
+      ],
+    };
+    expect(intakeProblem(quote, solar)).toBeUndefined();
+    expect(intakeProblem(quote, legacy)).toBe(
+      "a b2c audience converts by line_add or booking_request under the brand's playbook",
+    );
+    expect(
+      conversionProblem(
+        resolvePlaybook({ businessModel: 'b2b_sales', claimPacks: [] }),
+        'b2c',
+        'form_lead',
+        'persona',
+      ),
+    ).toBe("the brand's business model serves no b2c persona");
+  });
+
+  it('runs the health check only with the health_wellness claim pack', () => {
+    const health = {
+      goals: ['Reach people with insomnia'],
+      audiences: [
+        { audience: 'b2c' as const, primaryConversion: 'quote_request' as const, description: 'x' },
+      ],
+    };
+    expect(intakeProblem(health, solar)).toBeUndefined();
+    expect(intakeProblem(health, { ...solar, claimPacks: ['health_wellness'] })).toContain(
+      'names a health condition',
+    );
+  });
+
+  it("reads the brand's playbook from the API", async () => {
+    const playbook = await brandPlaybook(
+      {
+        brand: () =>
+          Promise.resolve({
+            id: BRAND,
+            name: 'Solar',
+            businessModel: 'quote_project',
+            claimPacks: ['financial_return'],
+          }),
+      },
+      't',
+      TENANT,
+      BRAND,
+    );
+    expect(playbook).toMatchObject({ model: 'quote_project', claimPacks: ['financial_return'] });
   });
 });
 
