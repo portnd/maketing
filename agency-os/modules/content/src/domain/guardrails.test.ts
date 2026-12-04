@@ -1,9 +1,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { CLAIM_PACK_SEEDS, CLAIM_PACKS } from '@agency-os/onboarding/contract';
 import {
   checkGuardrails,
+  ESTIMATE_MARKERS,
+  ESTIMATE_TOPICS,
   findOccurrences,
+  FINDING_KINDS,
   MAX_FINDINGS,
+  PACK_CLAIM_PHRASES,
   normalizeForMatching,
   type CheckedContent,
   type GuardrailRules,
@@ -261,6 +266,132 @@ describe('checkGuardrails', () => {
             const found = normalizeForMatching(body.slice(finding.start, finding.end)).text;
             expect(found.startsWith(normalizeForMatching(finding.term).text)).toBe(true);
           }
+        },
+      ),
+    );
+  });
+});
+
+describe('claim packs (ADR 0049)', () => {
+  const solar = rules({ claimPacks: ['financial_return'] });
+  const kinds = (check: ReturnType<typeof checkGuardrails>) =>
+    check.findings.map((finding) => [finding.kind, finding.term, finding.field]);
+
+  it('lists the finding kinds the stored checks and the API know', () => {
+    expect(FINDING_KINDS).toEqual([
+      'prohibited_claim',
+      'avoid_term',
+      'pack_claim',
+      'unframed_estimate',
+    ]);
+  });
+
+  it('builds on every pack seed, adds nothing for health and keeps each phrase once', () => {
+    for (const pack of CLAIM_PACKS) {
+      if (pack === 'health_wellness') continue;
+      expect(PACK_CLAIM_PHRASES[pack]).toEqual(expect.arrayContaining([...CLAIM_PACK_SEEDS[pack]]));
+      expect(new Set(PACK_CLAIM_PHRASES[pack]).size).toBe(PACK_CLAIM_PHRASES[pack].length);
+    }
+    expect(PACK_CLAIM_PHRASES.health_wellness).toEqual([]);
+  });
+
+  it.each([
+    ['คืนทุนแน่นอนภายใน 4 ปี โดยประมาณ', 'คืนทุนแน่นอน'],
+    ['ติดโซลาร์แล้วค่าไฟเป็นศูนย์ โดยประมาณ', 'ค่าไฟเป็นศูนย์'],
+    ['การันตีผลตอบแทน ประเมินจากการใช้ไฟจริง', 'การันตีผลตอบแทน'],
+    ['Guaranteed payback, estimated from your bill', 'guaranteed payback'],
+    ['A zero electricity bill for life (approximately)', 'zero electricity bill'],
+  ])('flags the financial_return phrase in %s', (body, term) => {
+    const check = checkGuardrails(content({ body }), solar, AT);
+    expect(kinds(check)).toEqual([['pack_claim', term, 'body']]);
+    const finding = check.findings[0];
+    expect(
+      finding !== undefined && normalizeForMatching(body.slice(finding.start, finding.end)).text,
+    ).toBe(normalizeForMatching(term).text);
+  });
+
+  it('flags pack phrases in hashtags and media notes too', () => {
+    const check = checkGuardrails(
+      content({ hashtags: ['คืนทุนแน่นอน'], mediaNotes: 'ใส่คำว่า ค่าไฟฟรี บนภาพ' }),
+      solar,
+      AT,
+    );
+    expect(kinds(check)).toEqual([
+      ['pack_claim', 'คืนทุนแน่นอน', 'hashtags'],
+      ['pack_claim', 'ค่าไฟฟรี', 'media_notes'],
+    ]);
+  });
+
+  it('flags savings and payback stated as fact, in the title and body only', () => {
+    const check = checkGuardrails(
+      content({
+        title: 'ประหยัดค่าไฟ 40%',
+        body: 'Payback in 4 years and real savings.',
+        hashtags: ['ประหยัด'],
+      }),
+      solar,
+      AT,
+    );
+    expect(kinds(check)).toEqual([
+      ['unframed_estimate', 'ประหยัด', 'title'],
+      ['unframed_estimate', 'payback', 'body'],
+      ['unframed_estimate', 'savings', 'body'],
+    ]);
+  });
+
+  it.each(ESTIMATE_MARKERS.map((marker) => [marker]))(
+    'accepts savings framed with "%s" anywhere in the title or body',
+    (marker) => {
+      const check = checkGuardrails(
+        content({ title: 'ประหยัดค่าไฟ 40%', body: `ตัวเลข ${marker} จากบิลจริง` }),
+        solar,
+        AT,
+      );
+      expect(check.findings).toEqual([]);
+    },
+  );
+
+  it('does not report a topic inside a pack phrase or a required disclaimer twice', () => {
+    const check = checkGuardrails(
+      content({ body: 'การันตีผลตอบแทน ผลการประหยัดแตกต่างกันในแต่ละบ้าน' }),
+      rules({
+        claimPacks: ['financial_return'],
+        requiredDisclaimers: ['ผลการประหยัดแตกต่างกันในแต่ละบ้าน'],
+      }),
+      AT,
+    );
+    expect(kinds(check)).toEqual([['pack_claim', 'การันตีผลตอบแทน', 'body']]);
+  });
+
+  it('checks regulated finance phrases without asking for estimate framing', () => {
+    const check = checkGuardrails(
+      content({ body: 'กองทุนนี้ไม่มีความเสี่ยง ผลตอบแทนดี risk-free' }),
+      rules({ claimPacks: ['regulated_finance'] }),
+      AT,
+    );
+    expect(kinds(check)).toEqual([
+      ['pack_claim', 'ไม่มีความเสี่ยง', 'body'],
+      ['pack_claim', 'risk-free', 'body'],
+    ]);
+  });
+
+  it('adds nothing without packs or with health_wellness only (legacy behaviour)', () => {
+    const copy = content({ title: 'คืนทุนแน่นอน ประหยัด 40%', body: 'ค่าไฟเป็นศูนย์' });
+    expect(checkGuardrails(copy, rules(), AT).findings).toEqual([]);
+    expect(checkGuardrails(copy, rules({ claimPacks: ['health_wellness'] }), AT).findings).toEqual(
+      [],
+    );
+  });
+
+  it('frames every estimate topic once a marker is present (property)', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom(...ESTIMATE_TOPICS, ' ', 'ค่าไฟ', 'solar'), { maxLength: 8 }),
+        fc.constantFrom(...ESTIMATE_MARKERS),
+        (parts, marker) => {
+          const body = `${parts.join(' ')} ${marker}`;
+          const check = checkGuardrails(content({ body }), solar, AT);
+          expect(check.findings.filter((f) => f.kind === 'unframed_estimate')).toEqual([]);
         },
       ),
     );

@@ -67,6 +67,7 @@ export {
   CONTENT_AUDIENCES,
   CONTENT_CHANNELS,
   CONTENT_FORMATS,
+  checkGoalFits,
   CONTENT_GOALS,
   CONTENT_LANGUAGES,
   CONTENT_REVIEW_KIND,
@@ -106,7 +107,10 @@ export {
 export {
   CHECKED_FIELDS,
   checkGuardrails,
+  ESTIMATE_MARKERS,
+  ESTIMATE_TOPICS,
   FINDING_KINDS,
+  PACK_CLAIM_PHRASES,
   MAX_FINDINGS,
   normalizeForMatching,
   type CheckedField,
