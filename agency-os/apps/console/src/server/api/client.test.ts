@@ -36,7 +36,13 @@ function fakeApi(respond: (request: Recorded) => Response) {
   return { api, calls };
 }
 
-const brand = { id: BRAND, name: 'Sound', createdAt: '2026-12-01T10:00:00Z' };
+const brand = {
+  id: BRAND,
+  name: 'Sound',
+  businessModel: null,
+  claimPacks: [],
+  createdAt: '2026-12-01T10:00:00Z',
+};
 
 describe('createApiClient', () => {
   it('sends the bearer token to the internal base URL', async () => {
@@ -85,6 +91,22 @@ describe('createApiClient', () => {
     expect(await api.getBrand(TENANT, BRAND)).toEqual(brand);
     expect(await api.createBrand(TENANT, 'Sound')).toEqual(brand);
     expect(calls[1]?.body).toEqual({ name: 'Sound' });
+  });
+
+  it("sets a brand's business model and claim packs", async () => {
+    const { api, calls } = fakeApi(() => Response.json(brand));
+    expect(
+      await api.setBusinessModel(TENANT, BRAND, {
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      }),
+    ).toEqual(brand);
+    expect(calls[0]?.method).toBe('PUT');
+    expect(calls[0]?.url.pathname).toBe(`/v1/tenants/${TENANT}/brands/${BRAND}/business-model`);
+    expect(calls[0]?.body).toEqual({
+      businessModel: 'quote_project',
+      claimPacks: ['financial_return'],
+    });
   });
 
   it('adds a document with or without a source link', async () => {

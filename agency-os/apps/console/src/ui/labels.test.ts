@@ -5,7 +5,9 @@ import {
   approvalStatusLabel,
   audienceLabel,
   bookingStatusLabel,
+  businessModelLabel,
   cancellationReasonLabel,
+  claimPackLabel,
   channelLabel,
   connectionStatusLabel,
   directionLabel,
@@ -39,7 +41,13 @@ describe('Thai labels', () => {
     [connectionStatusLabel, 'needs_attention', 'ต้องแก้สิทธิ์การเข้าถึง'],
     [engineLabel, 'local_search', 'Google Business Profile'],
     [engineLabel, 'research', 'วิจัยแบรนด์'],
-    [engineLabel, 'pipeline', 'ติดตามลูกค้าและใบเสนอราคา'],
+    [engineLabel, 'pipeline', 'Pipeline (lead และใบเสนอราคา)'],
+    [businessModelLabel, 'quote_project', 'งานโปรเจกต์ที่ต้องสำรวจและเสนอราคา'],
+    [
+      claimPackLabel,
+      'financial_return',
+      'ความคุ้มค่าทางการเงิน (ความประหยัดและการคืนทุนเป็นค่าประมาณเท่านั้น)',
+    ],
     [levelLabel, 'blocker', 'จำเป็น'],
     [requirementStatusLabel, 'not_applicable', 'ไม่เกี่ยวกับแบรนด์นี้'],
     [ownerLabel, 'client', 'ลูกค้า'],
@@ -58,6 +66,10 @@ describe('Thai labels', () => {
 
   it('names ISO weekdays in Thai, Monday first', () => {
     expect([1, 7].map(weekdayLabel)).toEqual(['จันทร์', 'อาทิตย์']);
+  });
+
+  it('says a brand without a business model keeps the legacy playbook', () => {
+    expect(businessModelLabel(null)).toBe('ยังไม่ได้ระบุ (ใช้ค่าเดิมแบบบริการเวลเนส)');
   });
 
   it('shows a value from a newer API as-is instead of failing', () => {

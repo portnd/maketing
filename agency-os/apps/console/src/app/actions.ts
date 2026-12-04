@@ -34,6 +34,15 @@ export async function createBrandAction(
   return finish(await handlers.createBrand(await requireApi('/'), tenantId, form));
 }
 
+export async function setBusinessModelAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await handlers.setBusinessModel(await requireApi('/'), tenantId, brandId, form));
+}
+
 export async function addDocumentAction(
   tenantId: string,
   brandId: string,
