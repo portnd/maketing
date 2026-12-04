@@ -37,6 +37,8 @@ import {
   brandDocumentEmbeddingWorkflowId,
   contentItemEmbeddingWorkflowId,
   sitePerformanceWorkflowId,
+  bookingReviewRequestWorkflowId,
+  dealReviewRequestWorkflowId,
   brandProfileExtractionWorkflowId,
   createTemporalEventPublisher,
 } from '../src/publishing/temporal-publisher.js';
@@ -341,6 +343,8 @@ describe('createTemporalEventPublisher', () => {
       failContentItemEmbedding: () => Promise.resolve('failed'),
       measureSitePerformance: () => Promise.resolve('succeeded'),
       failSitePerformance: () => Promise.resolve('failed'),
+      openReviewRequestForBooking: () => Promise.resolve('opened'),
+      openReviewRequestForDeal: () => Promise.resolve('opened'),
     });
   });
 
@@ -468,6 +472,37 @@ describe('createTemporalEventPublisher', () => {
     expect((await handle.describe()).type).toBe('sitePerformanceMeasurement');
   });
 
+  it('opens one review request trigger per completed booking, even when delivered twice', async () => {
+    const bookingId = randomUUID();
+    const completed = event('booking.completed', { bookingId, brandId: randomUUID() });
+    await publisher().publish(completed);
+    await publisher().publish(completed);
+    const handle = client.workflow.getHandle(bookingReviewRequestWorkflowId(bookingId));
+    expect((await handle.describe()).type).toBe('reviewRequestForBooking');
+    expect(await handle.result()).toBe('opened');
+  });
+
+  it('opens one review request trigger per won deal and ignores every other stage move', async () => {
+    const dealId = randomUUID();
+    const moved = (to: string) =>
+      event('pipeline.deal_stage_changed', {
+        dealId,
+        brandId: randomUUID(),
+        accountId: randomUUID(),
+        from: 'negotiating',
+        to,
+      });
+    await publisher().publish(moved('lost'));
+    await expect(
+      client.workflow.getHandle(dealReviewRequestWorkflowId(dealId)).describe(),
+    ).rejects.toThrow();
+    await publisher().publish(moved('won'));
+    await publisher().publish(moved('won'));
+    const handle = client.workflow.getHandle(dealReviewRequestWorkflowId(dealId));
+    expect((await handle.describe()).type).toBe('reviewRequestForDeal');
+    expect(await handle.result()).toBe('opened');
+  });
+
   it('acknowledges events nobody here subscribes to', async () => {
     await expect(
       publisher().publish(event('booking.created', { approvalId: 'n/a' })),
@@ -482,6 +517,8 @@ describe('createTemporalEventPublisher', () => {
     ['brand_profile.extraction_requested', { extractionId: 'not-a-uuid', brandId: randomUUID() }],
     ['web.performance_run_requested', { runId: 'not-a-uuid', brandId: randomUUID() }],
     ['web.performance_run_requested', { runId: randomUUID() }],
+    ['booking.completed', { bookingId: 'not-a-uuid', brandId: randomUUID() }],
+    ['pipeline.deal_stage_changed', { dealId: randomUUID(), brandId: randomUUID(), to: 'won' }],
   ])(
     'rejects a malformed %s payload so the relay retries and dead-letters it',
     async (type, payload) => {

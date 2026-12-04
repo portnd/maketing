@@ -59,3 +59,7 @@ export type { ContactRef, ReviewRequest } from './domain/review-request.js';
 export type { Review } from './domain/review.js';
 export { createUnconfiguredGbpConnector } from './infrastructure/gbp.js';
 export { createKyselyLocalSearchUnitOfWork } from './infrastructure/kysely-local-search.js';
+export {
+  createLocalSearchBrandFacts,
+  type BrandBrainReader,
+} from './infrastructure/brand-facts.js';

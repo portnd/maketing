@@ -3,7 +3,6 @@ import {
   createScopedApprovalsUnitOfWork,
   type ApprovalId,
 } from '@agency-os/approvals';
-import type { BrandBrainService } from '@agency-os/brand-brain';
 import type { ContentService } from '@agency-os/content';
 import type { ScopedTransaction } from '@agency-os/db';
 import { map, ok, type Clock, type IdGenerator } from '@agency-os/kernel';
@@ -11,7 +10,6 @@ import {
   APPROVAL_KINDS,
   type ApprovalGateway,
   type AreaPage,
-  type BrandFacts,
   type BrandId,
   type ContentIdeas,
   type GeoFactCheck,
@@ -457,34 +455,10 @@ export function createLocalSearchAdapter(service: LocalSearchService): LocalSear
 }
 
 /**
- * How the brand sells and what its approved profile says (Brand Brain's public service).
- * NOT_FOUND is an answer (null); any other failure propagates.
+ * How the brand sells and what its approved profile says: the module's own adapter over Brand
+ * Brain's public service, shared with the worker.
  */
-export function createLocalSearchBrandFacts(
-  brandBrain: Pick<BrandBrainService, 'getBrand' | 'getApprovedProfile'>,
-): BrandFacts {
-  return {
-    async brandModel(ref) {
-      const brand = await brandBrain.getBrand(ref);
-      if (brand.ok) {
-        return { businessModel: brand.value.businessModel, claimPacks: brand.value.claimPacks };
-      }
-      if (brand.error.code === 'NOT_FOUND') return null;
-      throw brand.error;
-    },
-    async approvedProfile(ref) {
-      const approved = await brandBrain.getApprovedProfile(ref);
-      if (approved.ok) {
-        return {
-          serviceAreas: approved.value.profile.serviceAreas,
-          prohibitedClaims: approved.value.profile.guardrails.prohibitedClaims,
-        };
-      }
-      if (approved.error.code === 'NOT_FOUND') return null;
-      throw approved.error;
-    },
-  };
-}
+export { createLocalSearchBrandFacts } from '@agency-os/local-search';
 
 /** Keywords per research page: the universe the area pages are matched against. */
 const KEYWORD_PAGE = 2_000;

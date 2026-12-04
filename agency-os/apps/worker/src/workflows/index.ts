@@ -10,3 +10,4 @@ export { growthLessonRecheck, growthTrendScan } from './growth.js';
 export { contentEmbeddingBackfill, contentItemEmbedding } from './embed-content-item.js';
 export { insightPersonaRecheck } from './insight.js';
 export { sitePerformanceMeasurement } from './site-performance.js';
+export { reviewRequestForBooking, reviewRequestForDeal } from './local-search.js';
