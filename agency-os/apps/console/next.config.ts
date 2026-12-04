@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
+import { LEGACY_REDIRECTS } from './src/server/legacy-redirects';
 
 /**
  * Headers that do not depend on the request. The Content-Security-Policy needs a fresh nonce per
@@ -31,6 +32,9 @@ const config: NextConfig = {
   },
   headers() {
     return Promise.resolve([{ source: '/:path*', headers: SECURITY_HEADERS }]);
+  },
+  redirects() {
+    return Promise.resolve([...LEGACY_REDIRECTS]);
   },
 };
 
