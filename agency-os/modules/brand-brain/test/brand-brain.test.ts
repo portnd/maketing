@@ -172,6 +172,153 @@ describe('brand brain (PostgreSQL + pgvector)', () => {
       });
       expect(result.ok ? undefined : result.error.code).toBe('VALIDATION_FAILED');
     });
+
+    it('creates a brand without a business model on the legacy playbook', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const brand = await service.getBrand({ tenantId: tenant.tenantId, brandId });
+      expect(brand.ok && brand.value).toMatchObject({ businessModel: null, claimPacks: [] });
+    });
+
+    it('creates a brand with its business model and claim packs, audited', async () => {
+      const tenant = await newTenant();
+      const result = await service.createBrand({
+        tenantId: tenant.tenantId,
+        actor: user(tenant),
+        name: 'Solar Co',
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      });
+      if (!result.ok) throw result.error;
+      expect(result.value).toMatchObject({
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      });
+      const listed = await service.listBrands({ tenantId: tenant.tenantId });
+      expect(listed.ok && listed.value.items[0]).toMatchObject({
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      });
+      const audit = await admin((client) =>
+        client.query<{ metadata: unknown }>(
+          `SELECT metadata FROM core.audit_events WHERE tenant_id = $1 AND action = 'brand.created'`,
+          [tenant.tenantId],
+        ),
+      );
+      expect(audit.rows[0]?.metadata).toEqual({
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      });
+    });
+
+    it('refuses claim packs without a business model, or an unknown model, at creation', async () => {
+      const tenant = await newTenant();
+      const packsOnly = await service.createBrand({
+        tenantId: tenant.tenantId,
+        actor: user(tenant),
+        name: 'Packs Only',
+        claimPacks: ['financial_return'],
+      });
+      expect(packsOnly.ok ? undefined : packsOnly.error.details).toEqual({
+        field: 'businessModel',
+      });
+      const unknown = await service.createBrand({
+        tenantId: tenant.tenantId,
+        actor: user(tenant),
+        name: 'Unknown',
+        businessModel: 'franchise',
+      });
+      expect(unknown.ok ? undefined : unknown.error.code).toBe('VALIDATION_FAILED');
+      const none = await service.createBrand({
+        tenantId: tenant.tenantId,
+        actor: user(tenant),
+        name: 'No Packs',
+        claimPacks: [],
+      });
+      expect(none.ok && none.value.businessModel).toBeNull();
+      expect(await auditActions(tenant.tenantId)).toEqual(['brand.created']);
+    });
+  });
+
+  describe('business model (ADR 0049)', () => {
+    it('sets the model and claim packs, audits the change with what it replaced', async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const set = await service.setBusinessModel({
+        tenantId: tenant.tenantId,
+        brandId,
+        actor: user(tenant),
+        businessModel: 'quote_project',
+        claimPacks: ['regulated_finance', 'financial_return'],
+      });
+      if (!set.ok) throw set.error;
+      expect(set.value).toMatchObject({
+        id: brandId,
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return', 'regulated_finance'],
+      });
+      const again = await service.setBusinessModel({
+        tenantId: tenant.tenantId,
+        brandId,
+        actor: user(tenant),
+        businessModel: 'b2b_sales',
+        claimPacks: [],
+      });
+      expect(again.ok && again.value).toMatchObject({ businessModel: 'b2b_sales', claimPacks: [] });
+      const brand = await service.getBrand({ tenantId: tenant.tenantId, brandId });
+      expect(brand.ok && brand.value).toMatchObject({ businessModel: 'b2b_sales', claimPacks: [] });
+      const audit = await admin((client) =>
+        client.query<{ metadata: unknown; target_id: string }>(
+          `SELECT metadata, target_id FROM core.audit_events
+            WHERE tenant_id = $1 AND action = 'brand.business_model_set' ORDER BY occurred_at, id`,
+          [tenant.tenantId],
+        ),
+      );
+      expect(audit.rows.map((row) => row.metadata)).toEqual([
+        {
+          businessModel: 'quote_project',
+          claimPacks: ['financial_return', 'regulated_finance'],
+          previousBusinessModel: null,
+          previousClaimPacks: [],
+        },
+        {
+          businessModel: 'b2b_sales',
+          claimPacks: [],
+          previousBusinessModel: 'quote_project',
+          previousClaimPacks: ['financial_return', 'regulated_finance'],
+        },
+      ]);
+      expect(audit.rows.every((row) => row.target_id === brandId)).toBe(true);
+      const chain = await withAccessScope(db, { tenantId: tenant.tenantId }, (trx) =>
+        verifyAuditChain(trx, tenant.tenantId),
+      );
+      expect(chain.ok && chain.value.seq).toBe(3n);
+    });
+
+    it("refuses an unknown model or pack, and another tenant's brand", async () => {
+      const tenant = await newTenant();
+      const other = await newTenant();
+      const brandId = await brandFor(tenant);
+      const invalid = await service.setBusinessModel({
+        tenantId: tenant.tenantId,
+        brandId,
+        actor: user(tenant),
+        businessModel: 'quote_project',
+        claimPacks: ['solar'],
+      });
+      expect(invalid.ok ? undefined : invalid.error.code).toBe('VALIDATION_FAILED');
+      const foreign = await service.setBusinessModel({
+        tenantId: other.tenantId,
+        brandId,
+        actor: user(other),
+        businessModel: 'quote_project',
+        claimPacks: [],
+      });
+      expect(foreign.ok ? undefined : foreign.error.code).toBe('NOT_FOUND');
+      const brand = await service.getBrand({ tenantId: tenant.tenantId, brandId });
+      expect(brand.ok && brand.value.businessModel).toBeNull();
+      expect(await auditActions(tenant.tenantId)).toEqual(['brand.created']);
+    });
   });
 
   describe('documents', () => {
@@ -828,7 +975,16 @@ describe('brand brain (PostgreSQL + pgvector)', () => {
       const summarize = (id: BrandId) =>
         service.summarizeBrand({ tenantId: tenant.tenantId, brandId: id });
 
-      expect(await summarize(brandId)).toEqual(ok({ documents: [], approvedProfileVersion: null }));
+      expect(await summarize(brandId)).toEqual(
+        ok({ documents: [], approvedProfileVersion: null, businessModel: null, claimPacks: [] }),
+      );
+      await service.setBusinessModel({
+        tenantId: tenant.tenantId,
+        brandId: otherBrand,
+        actor: user(tenant),
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      });
 
       await embedded(tenant, brandId, doc({ text: 'Home session pricing' }));
       await addDoc(tenant, brandId, doc({ text: 'Corporate workshop pricing' }));
@@ -863,12 +1019,16 @@ describe('brand brain (PostgreSQL + pgvector)', () => {
             { kind: 'website', status: 'failed', count: 1 },
           ],
           approvedProfileVersion: 1,
+          businessModel: null,
+          claimPacks: [],
         }),
       );
       expect(await summarize(otherBrand)).toEqual(
         ok({
           documents: [{ kind: 'policy', status: 'pending', count: 1 }],
           approvedProfileVersion: null,
+          businessModel: 'quote_project',
+          claimPacks: ['financial_return'],
         }),
       );
       const foreign = await newTenant();

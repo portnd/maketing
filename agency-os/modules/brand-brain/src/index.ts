@@ -30,7 +30,13 @@ export {
   type ReadDocumentTextQuery,
   type SaveProfileDraftCommand,
   type SearchQuery,
+  type SetBusinessModelCommand,
 } from './application/brand-brain-service.js';
+export {
+  validateBusinessModel,
+  type BusinessModelInput,
+  type BusinessModelSetting,
+} from './domain/business-model.js';
 export {
   ANSWER_INSTRUCTIONS,
   ANSWER_PURPOSE,

@@ -500,6 +500,9 @@ importers:
       '@agency-os/observability':
         specifier: workspace:*
         version: link:../../platform/observability
+      '@agency-os/onboarding':
+        specifier: workspace:*
+        version: link:../../modules/onboarding
       '@agency-os/pipeline':
         specifier: workspace:*
         version: link:../../modules/pipeline
@@ -745,6 +748,9 @@ importers:
       '@agency-os/kernel':
         specifier: workspace:*
         version: link:../../platform/kernel
+      '@agency-os/onboarding':
+        specifier: workspace:*
+        version: link:../onboarding
       '@agency-os/outbox':
         specifier: workspace:*
         version: link:../../platform/outbox
