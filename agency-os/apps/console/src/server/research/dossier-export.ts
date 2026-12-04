@@ -1,4 +1,4 @@
-import type { Dossier } from '../api/launch-client';
+import type { Dossier } from '../api/research-client';
 import { csvDocument } from '../csv';
 import {
   assistantLabel,
@@ -10,7 +10,7 @@ import {
 } from '../../ui/launch-labels';
 
 /**
- * The Research Dossier as files for the client (ADR 0044): Markdown for reading and sharing,
+ * The brand Research Dossier as files for the client (ADR 0044, ADR 0046): Markdown for reading and sharing,
  * CSV for spreadsheets. Both are rendered here from the API's JSON, so the console never trusts
  * the text inside them: Markdown cells have pipes, line breaks and angle brackets neutralised,
  * CSV cells get the formula-injection guard of `csvDocument`.
@@ -64,23 +64,23 @@ export function dossierMarkdown(dossier: Dossier): string {
       ]),
     ),
     '',
-    '## โจทย์',
+    '## ขอบเขตงานวิจัย',
     '',
   ];
-  if (dossier.brief === null) {
-    out.push('ยังไม่มีโจทย์', '');
+  if (dossier.scope === null) {
+    out.push('ยังไม่มีขอบเขตงานวิจัย', '');
   } else {
     out.push(
-      ...dossier.brief.goals.map((goal) => `- เป้าหมาย: ${md(goal)}`),
-      ...dossier.brief.audiences.map(
+      ...dossier.scope.goals.map((goal) => `- เป้าหมาย: ${md(goal)}`),
+      ...dossier.scope.audiences.map(
         (audience) =>
           `- ${audience.audience.toUpperCase()}: ${md(audience.description)} (${audience.primaryConversion})`,
       ),
-      `- เว็บเดิม: ${md(dossier.brief.currentSiteUrl ?? 'ยังไม่มี')}`,
+      `- เว็บเดิม: ${md(dossier.scope.currentSiteUrl ?? 'ยังไม่มี')}`,
       '',
       ...table(
         ['ช่วง', 'Sessions', 'Key events', 'คลิกจาก Google', 'คำค้นหน้าแรก', 'ลีด Meta'],
-        dossier.brief.baseline.windows.map((window) => [
+        dossier.scope.baseline.windows.map((window) => [
           `${String(window.days)} วัน`,
           String(window.kpis.sessions),
           String(window.kpis.keyEvents),

@@ -1,4 +1,6 @@
+import Link from 'next/link';
 import type { ReactNode } from 'react';
+import type { LaunchProjectView } from '../server/api/launch-client';
 import type {
   Collector,
   CompetitorBoard,
@@ -7,14 +9,12 @@ import type {
   GeoBoard,
   GeoSummary,
   KeywordUniverse,
-  LaunchBrief,
-  LaunchGate,
-  LaunchProjectView,
   Opportunity,
   PerformanceBoard,
   PerformanceRun,
   ProgressItem,
-} from '../server/api/launch-client';
+  ResearchScope,
+} from '../server/api/research-client';
 import { Badge, EmptyState } from './components';
 import { formatDate, formatDateTime, formatNumber } from './format';
 import { audienceLabel } from './insight-labels';
@@ -30,6 +30,7 @@ import {
   gateLabel,
   intentLabel,
   keywordSourceLabel,
+  programStageLabel,
   rateVital,
   reopenReasonLabel,
   runStatusLabel,
@@ -41,22 +42,25 @@ import {
 } from './launch-labels';
 
 /**
- * The launch tab's views (ADR 0044): the stage timeline and its gates, progress towards the
- * dossier checks, the brief and its baseline, the research tables, the GEO and performance
- * baselines and the dossier. Buttons and forms are passed in, so these render without Next.js in
- * tests. Text written from public pages is shown as text, never as markup.
+ * The launch and research tabs' views (ADR 0044, ADR 0046): the launch stage timeline with the
+ * brand research it waits on, progress towards the dossier checks, the brief or scope and its
+ * baseline, the research tables, the GEO and performance baselines and the dossier. Buttons and
+ * forms are passed in, so these render without Next.js in tests. Text written from public pages
+ * is shown as text, never as markup.
  */
 
 const TABLE = 'min-w-full divide-y divide-slate-200 text-sm';
 const TH = 'px-3 py-2 text-left font-medium text-slate-600';
 const TD = 'px-3 py-2 text-slate-800';
 
-/** Every stage of §8.15.2; those after strategy are locked until Web 1. */
+/**
+ * The stages of §8.15.2 a new launch goes through; those after strategy are locked until Web 1.
+ * research_approved and personas_confirmed are legacy stages (ADR 0046), shown only when a launch
+ * is still in one.
+ */
 const STAGES = [
   'intake',
   'research',
-  'research_approved',
-  'personas_confirmed',
   'strategy',
   'design',
   'content',
@@ -65,35 +69,36 @@ const STAGES = [
   'hypercare',
   'live',
 ] as const;
-const OPEN = 5;
+const OPEN = 3;
+const LEGACY = ['research_approved', 'personas_confirmed'] as const;
 
 const percent = (value: number | null): string =>
   value === null ? '-' : `${(value * 100).toFixed(1)}%`;
 const delta = (value: number | null): string =>
   value === null ? '-' : `${value > 0 ? '+' : ''}${(value * 100).toFixed(1)} จุด`;
 
-/** Who an open gate waits on, in Thai. */
-export function waitingText(waitingOn: LaunchProjectView['next']['waitingOn']): string | null {
-  if (waitingOn === 'research_approval') return 'รอ agency_owner หรือ strategist อนุมัติงานวิจัย';
-  if (waitingOn === 'client_confirmation')
-    return 'รอลูกค้า (client_admin หรือ client_approver) ยืนยันกลุ่มลูกค้า';
-  return null;
+/** Who the work waits on, in Thai. */
+export function waitingText(waitingOn: 'research_approval' | null): string | null {
+  return waitingOn === 'research_approval'
+    ? 'รอ agency_owner หรือ strategist อนุมัติงานวิจัยแบรนด์'
+    : null;
 }
 
-/** Where the launch stands, the gate that waits, and the history of moves. */
+/** Where the launch stands, the brand research it waits on or consumed, and the history. */
 export function StageTimeline({
   view,
-  decide,
+  researchHref,
 }: {
   readonly view: LaunchProjectView;
-  /** The decision form for the open gate, or null when this user may not decide it. */
-  readonly decide: (gate: LaunchGate) => ReactNode;
+  /** The brand's research tab. */
+  readonly researchHref: string;
 }): ReactNode {
-  const { project, next, history } = view;
-  const current = STAGES.indexOf(project.stage);
+  const { project, next, history, research } = view;
+  const legacy = (LEGACY as readonly string[]).includes(project.stage);
+  const current = legacy ? 1 : STAGES.indexOf(project.stage as (typeof STAGES)[number]);
   const waiting = waitingText(next.waitingOn);
   return (
-    <div className="space-y-4" id="gates">
+    <div className="space-y-4" id="stages">
       <ol className="flex flex-wrap gap-2" aria-label="ขั้นของการเปิดตัวเว็บ">
         {STAGES.map((stage, index) => (
           <li key={stage}>
@@ -115,19 +120,37 @@ export function StageTimeline({
           </li>
         ))}
       </ol>
-      {project.openGate === null ? (
+      {legacy ? (
         <p className="text-sm text-slate-600">
-          {next.prompt === null
-            ? 'ขั้นนี้ไม่มีงานให้ Claude ทำต่อ'
-            : `งานขั้นนี้ทำใน Claude ด้วยพรอมต์ ${next.prompt}`}
+          โปรเจกต์นี้ค้างอยู่ที่ขั้นเดิม: {stageLabel(project.stage)} เริ่มวางกลยุทธ์ต่อได้เมื่องานวิจัยแบรนด์อนุมัติแล้ว
         </p>
-      ) : (
-        <div className="space-y-2 rounded-md border border-sky-200 bg-sky-50 p-3">
-          <p className="text-sm font-medium text-sky-900">รออนุมัติ: {gateLabel(project.openGate)}</p>
-          {waiting === null ? null : <p className="text-sm text-sky-900">{waiting}</p>}
-          {decide(project.openGate)}
-        </div>
-      )}
+      ) : null}
+      <div
+        className="space-y-1 rounded-md border border-slate-200 p-3 text-sm"
+        aria-label="งานวิจัยแบรนด์"
+      >
+        <p>
+          งานวิจัยแบรนด์:{' '}
+          <Badge tone={research.approved ? 'success' : 'warning'}>
+            {research.stage === null ? 'ยังไม่เริ่ม' : programStageLabel(research.stage)}
+          </Badge>
+          {research.approvedDossierVersion === null
+            ? null
+            : ` · Dossier ฉบับที่อนุมัติ ${formatNumber(research.approvedDossierVersion)}`}
+        </p>
+        {project.researchDossierVersion === null ? null : (
+          <p>โปรเจกต์นี้ใช้ Dossier ฉบับที่ {formatNumber(project.researchDossierVersion)}</p>
+        )}
+        {waiting === null ? null : <p className="text-sky-900">{waiting}</p>}
+        <Link href={researchHref} className="underline">
+          เปิดแท็บวิจัยแบรนด์
+        </Link>
+      </div>
+      <p className="text-sm text-slate-600">
+        {next.prompt === null
+          ? 'ขั้นนี้ไม่มีงานให้ Claude ทำต่อ'
+          : `งานต่อไปทำใน Claude ด้วยพรอมต์ ${next.prompt}`}
+      </p>
       <ol className="space-y-1 text-sm text-slate-700" aria-label="ประวัติ">
         {history.map((change) => (
           <li key={change.id}>
@@ -183,21 +206,30 @@ export function CollectorList({
   );
 }
 
-/** The brief and its 28/90-day baseline. */
-/** What a brief shows: the same in the project view and in the dossier. */
+/**
+ * What a launch brief or a research scope shows (the same D14 fields), in the project view, the
+ * program view and the dossier.
+ */
 export type BriefFields = Pick<
-  LaunchBrief,
+  ResearchScope,
   'version' | 'goals' | 'audiences' | 'currentSiteUrl' | 'constraints' | 'baseline'
 >;
 
-export function BriefSummary({ brief }: { readonly brief: BriefFields | null }): ReactNode {
-  if (brief === null) {
-    return <EmptyState>ยังไม่มีโจทย์ กรอกด้านล่าง หรือให้ Claude ร่างด้วยพรอมต์ launch_intake</EmptyState>;
-  }
+/** A brief or scope and its 28/90-day baseline. */
+export function BriefSummary({
+  brief,
+  noun = 'โจทย์',
+  empty = 'ยังไม่มีโจทย์ กรอกด้านล่าง หรือให้ Claude ร่างด้วยพรอมต์ launch_intake',
+}: {
+  readonly brief: BriefFields | null;
+  readonly noun?: string;
+  readonly empty?: string;
+}): ReactNode {
+  if (brief === null) return <EmptyState>{empty}</EmptyState>;
   return (
     <div className="space-y-3 text-sm">
       <p>
-        โจทย์ฉบับที่ {formatNumber(brief.version)} · เว็บเดิม {brief.currentSiteUrl ?? 'ยังไม่มี'}
+        {noun}ฉบับที่ {formatNumber(brief.version)} · เว็บเดิม {brief.currentSiteUrl ?? 'ยังไม่มี'}
       </p>
       <ul className="list-disc pl-5">
         {brief.goals.map((goal) => (
@@ -221,7 +253,7 @@ export function BriefSummary({ brief }: { readonly brief: BriefFields | null }):
 export function BaselineTable({
   baseline,
 }: {
-  readonly baseline: LaunchBrief['baseline'];
+  readonly baseline: ResearchScope['baseline'];
 }): ReactNode {
   return (
     <div className="overflow-x-auto">
@@ -660,8 +692,8 @@ export function DossierDocument({ dossier }: { readonly dossier: Dossier }): Rea
       <header>
         <h1 className="text-2xl font-semibold">Research Dossier</h1>
         <p className="text-slate-600">
-          สร้างเมื่อ {formatDateTime(dossier.generatedAt)} · ขั้น {stageLabel(dossier.stage)} ·{' '}
-          {dossier.passed ? 'ผ่านด่านคุณภาพทุกข้อ' : 'ยังไม่ผ่านด่านคุณภาพ'}
+          สร้างเมื่อ {formatDateTime(dossier.generatedAt)} · งานวิจัย {programStageLabel(dossier.stage)}{' '}
+          · {dossier.passed ? 'ผ่านด่านคุณภาพทุกข้อ' : 'ยังไม่ผ่านด่านคุณภาพ'}
         </p>
       </header>
       <section>
@@ -669,8 +701,12 @@ export function DossierDocument({ dossier }: { readonly dossier: Dossier }): Rea
         <DossierChecks checks={dossier.checks} />
       </section>
       <section>
-        <h2 className="text-lg font-semibold">โจทย์และ baseline</h2>
-        {dossier.brief === null ? <p>ยังไม่มีโจทย์</p> : <BriefSummary brief={dossier.brief} />}
+        <h2 className="text-lg font-semibold">ขอบเขตงานวิจัยและ baseline</h2>
+        {dossier.scope === null ? (
+          <p>ยังไม่มีขอบเขตงานวิจัย</p>
+        ) : (
+          <BriefSummary brief={dossier.scope} noun="ขอบเขตงานวิจัย" />
+        )}
       </section>
       <section>
         <h2 className="text-lg font-semibold">กลุ่มลูกค้า</h2>
