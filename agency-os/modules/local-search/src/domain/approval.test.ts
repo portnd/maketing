@@ -10,7 +10,7 @@ import {
 } from './approval.js';
 
 const NOW = new Date('2026-12-04T03:00:00.000Z');
-const USER = '0190a1b2-0000-7000-8000-0000000000a1';
+const DECIDER_ID = '0190a1b2-0000-7000-8000-0000000000a1';
 const STATUSES = ['draft', 'pending_approval', 'approved', 'rejected', 'posted', 'sent', 'skipped'];
 
 function conflictOf(result: {
@@ -58,25 +58,32 @@ describe('submit', () => {
 
 describe('decide', () => {
   it('approves or rejects a pending item once, recording who, when and the note', () => {
-    expect(decide({ status: 'pending_approval' }, { decision: 'approve', by: USER }, NOW)).toEqual({
+    expect(
+      decide({ status: 'pending_approval' }, { decision: 'approve', by: DECIDER_ID }, NOW),
+    ).toEqual({
       ok: true,
-      value: { status: 'approved', decidedBy: USER, decidedAt: NOW, decisionNote: null },
+      value: { status: 'approved', decidedBy: DECIDER_ID, decidedAt: NOW, decisionNote: null },
     });
     expect(
       decide(
         { status: 'pending_approval' },
-        { decision: 'reject', by: USER, note: '  ขอแก้ถ้อยคำ \n' },
+        { decision: 'reject', by: DECIDER_ID, note: '  ขอแก้ถ้อยคำ \n' },
         NOW,
       ),
     ).toEqual({
       ok: true,
-      value: { status: 'rejected', decidedBy: USER, decidedAt: NOW, decisionNote: 'ขอแก้ถ้อยคำ' },
+      value: {
+        status: 'rejected',
+        decidedBy: DECIDER_ID,
+        decidedAt: NOW,
+        decisionNote: 'ขอแก้ถ้อยคำ',
+      },
     });
   });
 
   it('refuses anything not pending', () => {
     expect(
-      conflictOf(decide({ status: 'draft' }, { decision: 'approve', by: USER }, NOW)),
+      conflictOf(decide({ status: 'draft' }, { decision: 'approve', by: DECIDER_ID }, NOW)),
     ).toMatchObject({
       message: 'Cannot decide an item that is draft',
     });
@@ -85,10 +92,14 @@ describe('decide', () => {
   it('caps the note', () => {
     const at = 'x'.repeat(MAX_DECISION_NOTE_CHARS);
     expect(
-      decide({ status: 'pending_approval' }, { decision: 'reject', by: USER, note: at }, NOW),
+      decide({ status: 'pending_approval' }, { decision: 'reject', by: DECIDER_ID, note: at }, NOW),
     ).toMatchObject({ ok: true });
     const error = conflictOf(
-      decide({ status: 'pending_approval' }, { decision: 'reject', by: USER, note: `${at}x` }, NOW),
+      decide(
+        { status: 'pending_approval' },
+        { decision: 'reject', by: DECIDER_ID, note: `${at}x` },
+        NOW,
+      ),
     );
     expect(error).toMatchObject({
       code: 'VALIDATION_FAILED',
@@ -100,15 +111,15 @@ describe('decide', () => {
 
 describe('markDone', () => {
   it('marks an approved item posted or sent by the person who did it', () => {
-    expect(markDone({ status: 'approved' }, 'posted', USER, NOW)).toEqual({
+    expect(markDone({ status: 'approved' }, 'posted', DECIDER_ID, NOW)).toEqual({
       ok: true,
-      value: { status: 'posted', doneBy: USER, doneAt: NOW },
+      value: { status: 'posted', doneBy: DECIDER_ID, doneAt: NOW },
     });
-    expect(markDone({ status: 'approved' }, 'sent', USER, NOW)).toMatchObject({
+    expect(markDone({ status: 'approved' }, 'sent', DECIDER_ID, NOW)).toMatchObject({
       ok: true,
       value: { status: 'sent' },
     });
-    expect(conflictOf(markDone({ status: 'rejected' }, 'sent', USER, NOW))).toMatchObject({
+    expect(conflictOf(markDone({ status: 'rejected' }, 'sent', DECIDER_ID, NOW))).toMatchObject({
       message: 'Cannot mark as sent an item that is rejected',
     });
   });
@@ -118,10 +129,10 @@ describe('markDone', () => {
       fc.property(fc.constantFrom(...STATUSES), (status) => {
         const item = { status };
         expect(submit(item).ok).toBe(status === 'draft');
-        expect(decide(item, { decision: 'approve', by: USER }, NOW).ok).toBe(
+        expect(decide(item, { decision: 'approve', by: DECIDER_ID }, NOW).ok).toBe(
           status === 'pending_approval',
         );
-        expect(markDone(item, 'posted', USER, NOW).ok).toBe(status === 'approved');
+        expect(markDone(item, 'posted', DECIDER_ID, NOW).ok).toBe(status === 'approved');
         expect(ensureEditable(item).ok).toBe(status === 'draft');
       }),
     );
