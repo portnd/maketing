@@ -75,6 +75,22 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "agency-os-provisioner",
+      "name": "Agency OS provisioning (API service account, ADR 0045)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "provisioner-dev-secret-local-only",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"],
+      "optionalClientScopes": []
     }
   ],
   "users": [
@@ -87,7 +103,11 @@
       "lastName": "Owner",
       "enabled": true,
       "credentials": [
-        { "type": "password", "value": "e2e-password-local-only", "temporary": false }
+        {
+          "type": "password",
+          "value": "e2e-password-local-only",
+          "temporary": false
+        }
       ]
     },
     {
@@ -99,8 +119,28 @@
       "lastName": "Client",
       "enabled": true,
       "credentials": [
-        { "type": "password", "value": "e2e-password-local-only", "temporary": false }
+        {
+          "type": "password",
+          "value": "e2e-password-local-only",
+          "temporary": false
+        }
       ]
+    },
+    {
+      "username": "service-account-agency-os-provisioner",
+      "enabled": true,
+      "serviceAccountClientId": "agency-os-provisioner",
+      "clientRoles": {
+        "realm-management": ["manage-users"]
+      }
     }
-  ]
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "agency-os-provisioner",
+        "roles": ["manage-users"]
+      }
+    ]
+  }
 }
