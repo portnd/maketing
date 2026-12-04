@@ -47,7 +47,11 @@ describe('GrowthSettingsForm', () => {
       default: 'https://brand.example/',
       line_add: null,
       booking_request: 'https://brand.example/book',
+      quote_request: 'https://brand.example/survey',
       b2b_quote: null,
+      phone_call: null,
+      form_lead: null,
+      purchase: null,
     },
     halfLifeWeeks: 6,
     staleAfterWeeks: 8,
@@ -61,6 +65,12 @@ describe('GrowthSettingsForm', () => {
       'https://brand.example/book',
     );
     expect(screen.getByLabelText<HTMLInputElement>('หน้าเพิ่มเพื่อน LINE').value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>('หน้าขอใบเสนอราคา / นัดสำรวจ').value).toBe(
+      'https://brand.example/survey',
+    );
+    for (const label of ['หน้าโทรติดต่อ', 'หน้าฟอร์มให้ติดต่อกลับ', 'หน้าสั่งซื้อ']) {
+      expect(screen.getByLabelText<HTMLInputElement>(label).value).toBe('');
+    }
     await user.clear(screen.getByLabelText('ครึ่งชีวิตของผลลัพธ์ (สัปดาห์)'));
     await user.type(screen.getByLabelText('ครึ่งชีวิตของผลลัพธ์ (สัปดาห์)'), '4');
     await user.click(screen.getByRole('button', { name: 'บันทึกการตั้งค่า' }));
@@ -69,7 +79,11 @@ describe('GrowthSettingsForm', () => {
       default: 'https://brand.example/',
       line_add: '',
       booking_request: 'https://brand.example/book',
+      quote_request: 'https://brand.example/survey',
       b2b_quote: '',
+      phone_call: '',
+      form_lead: '',
+      purchase: '',
       halfLifeWeeks: '4',
       staleAfterWeeks: '8',
     });

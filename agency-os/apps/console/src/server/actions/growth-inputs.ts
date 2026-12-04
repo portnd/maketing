@@ -9,8 +9,17 @@ import { field } from './form-state';
 export const TREND_STATUSES = ['new', 'used', 'dismissed'] as const;
 export const trendStatus = z.enum(TREND_STATUSES);
 
-/** Landing pages per lead goal, with a default: where the tracking links point. */
-export const LANDING_PAGE_KEYS = ['default', 'line_add', 'booking_request', 'b2b_quote'] as const;
+/** Landing pages per lead goal (ADR 0049), with a default: where the tracking links point. */
+export const LANDING_PAGE_KEYS = [
+  'default',
+  'line_add',
+  'booking_request',
+  'quote_request',
+  'b2b_quote',
+  'phone_call',
+  'form_lead',
+  'purchase',
+] as const;
 
 /** An https page, or null when the box is left empty (clears what was saved). */
 const landingPage = z
@@ -36,7 +45,11 @@ const settingsForm = z.object({
     default: landingPage,
     line_add: landingPage,
     booking_request: landingPage,
+    quote_request: landingPage,
     b2b_quote: landingPage,
+    phone_call: landingPage,
+    form_lead: landingPage,
+    purchase: landingPage,
   }),
   halfLifeWeeks: weeks(1, 52),
   staleAfterWeeks: weeks(2, 52),
