@@ -723,7 +723,17 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
       record('workspaces', args, [
         { tenantId: TENANT, tenantName: 'Sound Healing', role: 'agency_owner' },
       ]),
-    brands: (...args) => record('brands', args, [{ id: BRAND, name: 'บ้านเสียงบำบัด' }]),
+    brands: (...args) =>
+      record('brands', args, [
+        { id: BRAND, name: 'บ้านเสียงบำบัด', businessModel: null, claimPacks: [] },
+      ]),
+    brand: (...args) =>
+      record('brand', args, {
+        id: BRAND,
+        name: 'บ้านเสียงบำบัด',
+        businessModel: null,
+        claimPacks: [],
+      }),
     dataConnections: (...args) =>
       record('dataConnections', args, [
         {

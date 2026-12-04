@@ -312,7 +312,9 @@ describe('MCP server over HTTP', () => {
       workspaces: [{ tenantId: TENANT, tenantName: 'Sound Healing', role: 'agency_owner' }],
     });
     const brands = await client.callTool({ name: 'list_brands', arguments: { tenantId: TENANT } });
-    expect(brands.structuredContent).toEqual({ brands: [{ id: BRAND, name: 'บ้านเสียงบำบัด' }] });
+    expect(brands.structuredContent).toEqual({
+      brands: [{ id: BRAND, name: 'บ้านเสียงบำบัด', businessModel: null, claimPacks: [] }],
+    });
     const connections = await client.callTool({
       name: 'list_data_connections',
       arguments: { tenantId: TENANT, brandId: BRAND },
@@ -522,10 +524,20 @@ describe('MCP server over HTTP', () => {
       name: 'get_brand_profile',
       arguments: { tenantId: TENANT, brandId: BRAND },
     });
-    expect(approved.structuredContent).toEqual({
+    expect(approved.structuredContent).toMatchObject({
       version: 2,
       status: 'approved',
       profile: PROFILE,
+      businessModel: null,
+      claimPacks: [],
+      playbook: {
+        model: 'service_booking',
+        legacy: true,
+        claimPacks: ['health_wellness'],
+        conversionsByAudience: { b2c: ['line_add', 'booking_request'], b2b: ['b2b_quote'] },
+        defaultConversion: { b2c: 'booking_request', b2b: 'b2b_quote' },
+        contentGoals: ['line_add', 'booking_request', 'b2b_quote', 'awareness'],
+      },
     });
     await client.callTool({
       name: 'get_brand_profile',
@@ -539,7 +551,9 @@ describe('MCP server over HTTP', () => {
       ['searchBrand', token, TENANT, BRAND, { text: 'ราคา', limit: 8 }],
       ['brandProfiles', token, TENANT, BRAND],
       ['brandProfile', token, TENANT, BRAND, undefined],
+      ['brand', token, TENANT, BRAND],
       ['brandProfile', token, TENANT, BRAND, 2],
+      ['brand', token, TENANT, BRAND],
     ]);
     await client.close();
   });

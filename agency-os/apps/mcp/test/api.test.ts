@@ -53,7 +53,23 @@ describe('Agency OS API client', () => {
         });
       if (url.pathname.endsWith('/brands'))
         return Response.json({
-          items: [{ id: BRAND, name: 'B', createdAt: '2026-12-01T00:00:00.000Z' }],
+          items: [
+            {
+              id: BRAND,
+              name: 'B',
+              businessModel: 'quote_project',
+              claimPacks: ['financial_return'],
+              createdAt: '2026-12-01T00:00:00.000Z',
+            },
+          ],
+        });
+      if (url.pathname.endsWith(`/brands/${BRAND}`))
+        return Response.json({
+          id: BRAND,
+          name: 'B',
+          businessModel: null,
+          claimPacks: [],
+          createdAt: '2026-12-01T00:00:00.000Z',
         });
       if (url.pathname.endsWith('/connections')) return Response.json({ items: [] });
       if (url.pathname.endsWith('/marketing-daily')) return Response.json({ items: [] });
@@ -63,7 +79,15 @@ describe('Agency OS API client', () => {
     expect(await client.workspaces('t1')).toEqual([
       { tenantId: TENANT, tenantName: 'A', role: 'strategist' },
     ]);
-    expect(await client.brands('t1', TENANT)).toEqual([{ id: BRAND, name: 'B' }]);
+    expect(await client.brands('t1', TENANT)).toEqual([
+      { id: BRAND, name: 'B', businessModel: 'quote_project', claimPacks: ['financial_return'] },
+    ]);
+    expect(await client.brand('t1', TENANT, BRAND)).toEqual({
+      id: BRAND,
+      name: 'B',
+      businessModel: null,
+      claimPacks: [],
+    });
     await client.dataConnections('t1', TENANT, BRAND);
     await client.marketingDaily('t1', TENANT, BRAND, { from: '2026-11-01', to: '2026-11-28' });
     await client.metaAdsDaily('t1', TENANT, BRAND, { from: '2026-11-01', to: '2026-11-28' });
@@ -72,6 +96,7 @@ describe('Agency OS API client', () => {
     expect(requests.map((r) => `${r.url.pathname}${r.url.search}`)).toEqual([
       '/v1/me',
       `/v1/tenants/${TENANT}/brands?limit=100`,
+      `/v1/tenants/${TENANT}/brands/${BRAND}`,
       `/v1/tenants/${TENANT}/brands/${BRAND}/connections`,
       `/v1/tenants/${TENANT}/brands/${BRAND}/reports/marketing-daily?from=2026-11-01&to=2026-11-28`,
       `/v1/tenants/${TENANT}/brands/${BRAND}/reports/meta-ads-daily?from=2026-11-01&to=2026-11-28`,
