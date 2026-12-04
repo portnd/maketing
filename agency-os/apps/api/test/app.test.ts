@@ -93,7 +93,13 @@ describe('cross-cutting HTTP behaviour', () => {
     const document = response.json<{ openapi: string; paths: Record<string, unknown> }>();
     expect(document.openapi).toBe('3.1.0');
     expect(Object.keys(document.paths).sort()).toEqual([
+      '/v1/invitations/accept',
+      '/v1/invitations/preview',
       '/v1/me',
+      '/v1/platform/tenants',
+      '/v1/platform/tenants/{tenantId}',
+      '/v1/platform/tenants/{tenantId}/budget',
+      '/v1/platform/tenants/{tenantId}/invitations',
       '/v1/tenants/{tenantId}',
       '/v1/tenants/{tenantId}/approvals',
       '/v1/tenants/{tenantId}/approvals/{approvalId}/decision',
@@ -242,6 +248,11 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/reports/seo-page-two',
       '/v1/tenants/{tenantId}/brands/{brandId}/reports/weekly',
       '/v1/tenants/{tenantId}/brands/{brandId}/search',
+      '/v1/tenants/{tenantId}/budget',
+      '/v1/tenants/{tenantId}/invitations',
+      '/v1/tenants/{tenantId}/invitations/{invitationId}',
+      '/v1/tenants/{tenantId}/members',
+      '/v1/tenants/{tenantId}/members/{membershipId}',
     ]);
   });
 });
@@ -316,6 +327,7 @@ describe('GET /v1/me', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       userId: ALICE,
+      platformOperator: false,
       memberships: [
         {
           tenantId: TENANT_A,
@@ -345,6 +357,8 @@ describe('GET /v1/me', () => {
             'media.write',
             'web.launch.read',
             'web.launch.manage',
+            'member.read',
+            'budget.read',
           ],
         },
       ],

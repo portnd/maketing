@@ -53,9 +53,9 @@ function unavailable(operation: string, detail: string, cause?: unknown): AppErr
 
 /** Keycloak's own given/family name fields, from the one name the invitee typed. */
 function nameParts(displayName: string): { firstName: string; lastName?: string } {
-  const split = /^(\S+)\s+(.+)$/.exec(displayName);
-  return split?.[1] && split[2]
-    ? { firstName: split[1], lastName: split[2] }
+  const [, first, rest] = /^(\S+)\s+(.+)$/.exec(displayName) ?? [];
+  return first !== undefined && rest !== undefined
+    ? { firstName: first, lastName: rest }
     : { firstName: displayName };
 }
 
@@ -118,10 +118,9 @@ export function createKeycloakAdmin(
   ): Promise<Result<Response, AppError>> {
     const token = await serviceToken();
     if (!token.ok) return token;
-    const response = await call(operation, url, {
-      ...init,
-      headers: { ...init.headers, authorization: `Bearer ${token.value}` },
-    });
+    const headers = new Headers(init.headers);
+    headers.set('authorization', `Bearer ${token.value}`);
+    const response = await call(operation, url, { ...init, headers });
     if (response.ok && response.value.status === 401 && !retried) {
       cached = undefined;
       return admin(operation, url, init, true);
@@ -170,7 +169,7 @@ export function createKeycloakAdmin(
     email: Email,
     displayName: string,
     password: string,
-  ): Promise<Result<string | 'exists', AppError>> {
+  ): Promise<Result<{ readonly created: string } | 'exists', AppError>> {
     const response = await admin('create user', usersUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -189,9 +188,9 @@ export function createKeycloakAdmin(
     if (response.value.status !== 201) {
       return err(unavailable('create user', `HTTP ${String(response.value.status)}`));
     }
-    const id = response.value.headers.get('location')?.split('/').at(-1);
-    if (!id) return err(unavailable('create user', 'no Location header'));
-    return ok(decodeURIComponent(id));
+    const id = response.value.headers.get('location')?.split('/').at(-1) ?? '';
+    if (id === '') return err(unavailable('create user', 'no Location header'));
+    return ok({ created: decodeURIComponent(id) });
   }
 
   /** Reuses an existing account; refreshes the one-time password only if it was never used. */
@@ -218,8 +217,9 @@ export function createKeycloakAdmin(
       const password = temporaryPassword();
       const created = await create(email, displayName, password);
       if (!created.ok) return created;
-      if (created.value !== 'exists')
-        return ok({ subject: created.value, temporaryPassword: password });
+      if (created.value !== 'exists') {
+        return ok({ subject: created.value.created, temporaryPassword: password });
+      }
 
       // Created concurrently by another request between our lookup and create.
       const raced = await findByEmail(email);

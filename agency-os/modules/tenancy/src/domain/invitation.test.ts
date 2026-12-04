@@ -70,10 +70,8 @@ describe('acceptInvitation', () => {
   it('is single use: an accepted invitation can never be accepted again', () => {
     fc.assert(
       fc.property(instant, instant, (first, second) => {
-        const once = acceptInvitation(pending(), invitee, first);
-        fc.pre(once.ok);
-        if (!once.ok) return;
-        expect(reasonOf(acceptInvitation(once.value, invitee, second))).toBe('invitation_accepted');
+        const accepted: Invitation = { ...pending(), accepted: { at: first, by: invitee } };
+        expect(reasonOf(acceptInvitation(accepted, invitee, second))).toBe('invitation_accepted');
       }),
     );
   });
@@ -82,8 +80,9 @@ describe('acceptInvitation', () => {
     fc.assert(
       fc.property(instant, (when) => {
         const result = acceptInvitation(pending(), invitee, when);
-        expect(result.ok).toBe(when.getTime() < pending().expiresAt.getTime());
-        if (!result.ok) expect(reasonOf(result)).toBe('invitation_expired');
+        const pendingThen = when.getTime() < pending().expiresAt.getTime();
+        expect(result.ok).toBe(pendingThen);
+        expect(reasonOf(result)).toBe(pendingThen ? undefined : 'invitation_expired');
       }),
     );
   });

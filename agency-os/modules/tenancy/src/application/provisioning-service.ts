@@ -114,7 +114,7 @@ export interface ProvisioningService {
   createTenant(
     operator: UserId,
     command: CreateTenantCommand,
-  ): Promise<Result<{ tenant: TenantRecord; invitation?: IssuedInvitation }, AppError>>;
+  ): Promise<Result<{ tenant: TenantWithBudget; invitation?: IssuedInvitation }, AppError>>;
   setTenantStatus(
     operator: UserId,
     tenantId: TenantId,
@@ -364,12 +364,13 @@ export function createProvisioningService(
             metadata: { role: 'agency_owner', userId: operator },
           });
         }
-        const tenant: TenantRecord = {
+        const tenant: TenantWithBudget = {
           id: tenantId,
           slug: slug.value,
           name: name.value,
           status: 'active',
           createdAt: now,
+          budget: budget.value,
         };
         if (!command.invite) return ok({ tenant });
         const issued = await issueInvitation(tx, operator, tenantId, command.invite, now);

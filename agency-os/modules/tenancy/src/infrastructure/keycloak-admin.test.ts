@@ -30,13 +30,15 @@ const token = (expiresIn = 300) =>
 /** A scripted Keycloak: each request is answered by the next responder in the queue. */
 function fakeKeycloak(responders: Responder[]) {
   const calls: Call[] = [];
-  const fetchFake = async (input: string | URL | Request, init?: RequestInit) => {
+  const fetchFake = async (input: URL, init?: RequestInit) => {
     const headers = Object.fromEntries(new Headers(init?.headers).entries());
+    const body = init?.body;
     const call: Call = {
       method: init?.method ?? 'GET',
-      url: String(input),
+      url: input.href,
       headers,
-      ...(init?.body !== undefined && { body: String(init.body) }),
+      ...(typeof body === 'string' && { body }),
+      ...(body instanceof URLSearchParams && { body: body.toString() }),
     };
     calls.push(call);
     const next = responders.shift();

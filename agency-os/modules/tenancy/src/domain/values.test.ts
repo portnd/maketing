@@ -110,7 +110,7 @@ describe('parseBudget', () => {
         const valid = cap > 0n && cap <= MAX_MONTHLY_CAP_MICROS;
         const result = parseBudget({ monthlyCapMicros: cap });
         expect(result.ok).toBe(valid);
-        if (!result.ok) expect(fieldOf(result)).toBe('monthlyCapMicros');
+        expect(fieldOf(result)).toBe(valid ? undefined : 'monthlyCapMicros');
       }),
     );
     expect(parseBudget({ monthlyCapMicros: MAX_MONTHLY_CAP_MICROS }).ok).toBe(true);

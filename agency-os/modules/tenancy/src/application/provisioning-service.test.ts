@@ -818,7 +818,10 @@ describe('previewInvitation and acceptInvitation', () => {
         tenantId: TENANT,
         action: 'invite.accepted',
         actorId: user?.id,
-        metadata: expect.objectContaining({ role: 'client_admin', oneTimePasswordIssued: true }),
+        metadata: expect.objectContaining({
+          role: 'client_admin',
+          oneTimePasswordIssued: true,
+        }) as unknown,
       }),
     ]);
     // The password never reaches the database or the audit chain.

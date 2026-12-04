@@ -1,6 +1,7 @@
 import { verifyAuditChain } from '@agency-os/audit';
 import { isDatabaseReachable, withAccessScope, type Database } from '@agency-os/db';
-import type { TenantId, UserId } from '@agency-os/kernel';
+import { formatMonth, getBudgetStatus } from '@agency-os/cost-ledger';
+import { systemClock, type Clock, type TenantId, type UserId } from '@agency-os/kernel';
 import { oneOf, toRole } from './narrow.js';
 import type {
   AuditVerifier,
@@ -22,7 +23,7 @@ export interface PostgresAdapters {
 }
 
 /** Every query runs inside an RLS access scope; none of them can see across tenants. */
-export function createPostgresAdapters(db: Database): PostgresAdapters {
+export function createPostgresAdapters(db: Database, clock: Clock = systemClock): PostgresAdapters {
   const identity: IdentityDirectory = {
     findUserBySubject: (subject) =>
       withAccessScope(db, { idpSubject: subject }, async (trx) => {
@@ -41,13 +42,27 @@ export function createPostgresAdapters(db: Database): PostgresAdapters {
 
     findRole: (userId, tenantId) =>
       withAccessScope(db, { tenantId, userId }, async (trx) => {
+        // A suspended or offboarded tenant is closed to its members (ADR 0045); operators still
+        // manage it through the platform routes.
         const row = await trx
-          .selectFrom('core.memberships')
-          .select('role')
-          .where('tenant_id', '=', tenantId)
-          .where('user_id', '=', userId)
+          .selectFrom('core.memberships as m')
+          .innerJoin('core.tenants as t', 't.id', 'm.tenant_id')
+          .select('m.role')
+          .where('m.tenant_id', '=', tenantId)
+          .where('m.user_id', '=', userId)
+          .where('t.status', '=', 'active')
           .executeTakeFirst();
         return row ? toRole(row.role) : undefined;
+      }),
+
+    isPlatformOperator: (userId) =>
+      withAccessScope(db, { userId }, async (trx) => {
+        const row = await trx
+          .selectFrom('core.platform_operators')
+          .select('user_id')
+          .where('user_id', '=', userId)
+          .executeTakeFirst();
+        return row !== undefined;
       }),
 
     listMemberships: (userId) =>
@@ -69,6 +84,22 @@ export function createPostgresAdapters(db: Database): PostgresAdapters {
   };
 
   const tenants: TenantReader = {
+    getBudgetStatus: (scope) =>
+      withAccessScope(db, scope, async (trx) => {
+        const status = await getBudgetStatus(trx, scope.tenantId, clock);
+        const month = formatMonth(status.month);
+        return status.kind === 'unbudgeted'
+          ? { kind: 'unbudgeted', month }
+          : {
+              kind: 'budgeted',
+              month,
+              state: status.state,
+              capMicros: status.capMicros.toString(),
+              spentMicros: status.spentMicros.toString(),
+              currency: status.currency,
+              utilisation: status.utilisation,
+            };
+      }),
     getTenant: (scope) =>
       withAccessScope(db, scope, async (trx) => {
         const row = await trx

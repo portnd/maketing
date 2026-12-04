@@ -144,7 +144,8 @@ describe('provisioning on PostgreSQL as agency_provisioner', () => {
     expect(members.members.map((m) => m.role).sort()).toEqual(['agency_owner', 'client_admin']);
     expect(members.invitations).toEqual([]);
     const invitee = members.members.find((m) => m.role === 'client_admin');
-    const visible = await withAccessScope(app, { userId: invitee?.userId as UserId }, (trx) =>
+    if (!invitee) throw new Error('no invitee');
+    const visible = await withAccessScope(app, { userId: invitee.userId }, (trx) =>
       trx.selectFrom('core.tenants').select('id').execute(),
     );
     expect(visible).toEqual([{ id: tenantId }]);
@@ -159,7 +160,7 @@ describe('provisioning on PostgreSQL as agency_provisioner', () => {
     const chain = await withAccessScope(app, { tenantId }, (trx) =>
       verifyAuditChain(trx, tenantId),
     );
-    expect(chain).toEqual({ ok: true, value: expect.objectContaining({ seq: 5n }) });
+    expect(chain.ok && chain.value.seq).toBe(5n);
   });
 
   it('accepts a link exactly once when two people race with it', async () => {

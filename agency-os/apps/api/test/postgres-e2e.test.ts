@@ -145,6 +145,7 @@ import {
   createMediaPerformanceSource,
 } from '../src/adapters/media.js';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
+import { createUnconfiguredProvisioning } from '../src/adapters/tenancy.js';
 import { PERMISSIONS } from '../src/auth/permissions.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiServer } from '../src/http/app.js';
@@ -371,6 +372,8 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         clock: { now: () => NOW },
       }),
       ...createPostgresAdapters(db),
+      // Provisioning has its own end-to-end suite (provisioning-e2e.test.ts).
+      provisioning: createUnconfiguredProvisioning(),
       approvals: createApprovalsAdapter(
         createApprovalsService({
           uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
@@ -519,16 +522,20 @@ describe('API end to end (PostgreSQL + RLS)', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       userId: seeded.userId,
+      platformOperator: false,
       memberships: [
         {
           tenantId: seeded.tenantId,
           tenantName: 'Sound Healing Studio',
           role: 'client_admin',
-          // The client's admin holds every permission but insight.write and web.launch.manage:
-          // the agency researches, proposes personas and runs the launch; the client confirms
-          // (permissions.ts, ADR 0035, ADR 0044).
+          // The client's admin holds every permission but insight.write, web.launch.manage and
+          // budget.read: the agency researches, proposes personas, runs the launch and watches
+          // its own AI spend; the client confirms (permissions.ts, ADR 0035, 0044, 0045).
           permissions: PERMISSIONS.filter(
-            (permission) => permission !== 'insight.write' && permission !== 'web.launch.manage',
+            (permission) =>
+              permission !== 'insight.write' &&
+              permission !== 'web.launch.manage' &&
+              permission !== 'budget.read',
           ),
         },
       ],

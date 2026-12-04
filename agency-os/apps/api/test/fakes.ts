@@ -53,6 +53,8 @@ import type {
   WeeklySummaryDto,
 } from '../src/ports.js';
 import { fakeLaunch } from './launch-fakes.js';
+import { fakeProvisioning } from './provisioning-fakes.js';
+import type { BudgetStatusDto } from '../src/provisioning-port.js';
 import { fakeBooking } from './booking-fakes.js';
 import { fakeMedia } from './media-fakes.js';
 import { fakeFeedback } from './feedback-fakes.js';
@@ -263,6 +265,9 @@ export interface FakeWorld {
   failIdentity: boolean;
   failRoleLookup: boolean;
   approvals: Map<string, ApprovalView>;
+  /** Users who are platform operators (ADR 0045). */
+  operators: Set<string>;
+  budgetStatus: BudgetStatusDto;
 }
 
 export function defaultWorld(): FakeWorld {
@@ -281,6 +286,16 @@ export function defaultWorld(): FakeWorld {
     failIdentity: false,
     failRoleLookup: false,
     approvals: new Map([[APPROVAL_1, pendingApproval()]]),
+    operators: new Set(),
+    budgetStatus: {
+      kind: 'budgeted',
+      month: '2026-12',
+      state: 'ok',
+      capMicros: '20000000',
+      spentMicros: '1500000',
+      currency: 'USD',
+      utilisation: 0.075,
+    },
   };
 }
 
@@ -1235,6 +1250,7 @@ export interface TestApi {
   launchPort: ReturnType<typeof fakeLaunch>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
+  provisioningPort: ReturnType<typeof fakeProvisioning>;
   issuer: TestIssuer;
   world: FakeWorld;
   logs: Record<string, unknown>[];
@@ -1242,7 +1258,12 @@ export interface TestApi {
 }
 
 export async function createTestApi(
-  overrides: Partial<Pick<ApiDependencies, 'rateLimit' | 'tokenVerifier'>> = {},
+  overrides: Partial<
+    Pick<
+      ApiDependencies,
+      'rateLimit' | 'tokenVerifier' | 'identity' | 'tenants' | 'audit' | 'provisioning'
+    >
+  > = {},
 ): Promise<TestApi> {
   const issuer = await createTestIssuer();
   const world = defaultWorld();
@@ -1271,6 +1292,7 @@ export async function createTestApi(
   const growthPort = fakeGrowth();
   const insightPort = fakeInsight();
   const launchPort = fakeLaunch();
+  const provisioningPort = fakeProvisioning();
   const app = await buildApp({
     logger,
     version: '1.0.0-test',
@@ -1283,7 +1305,7 @@ export async function createTestApi(
         keys: issuer.keys,
         clock: { now: () => NOW },
       }),
-    identity: {
+    identity: overrides.identity ?? {
       findUserBySubject: (subject) =>
         world.failIdentity
           ? Promise.reject(new Error('db exploded: password=hunter2'))
@@ -1293,9 +1315,14 @@ export async function createTestApi(
           ? Promise.reject(new Error('directory down'))
           : Promise.resolve(world.roles.get(`${userId}:${tenantId}`)),
       listMemberships: () => Promise.resolve(world.memberships),
+      isPlatformOperator: (userId) => Promise.resolve(world.operators.has(userId)),
     },
-    tenants: { getTenant: ({ tenantId }) => Promise.resolve(world.tenants.get(tenantId)) },
-    audit: { verify: () => Promise.resolve(world.audit) },
+    tenants: overrides.tenants ?? {
+      getTenant: ({ tenantId }) => Promise.resolve(world.tenants.get(tenantId)),
+      getBudgetStatus: () => Promise.resolve(world.budgetStatus),
+    },
+    provisioning: overrides.provisioning ?? provisioningPort,
+    audit: overrides.audit ?? { verify: () => Promise.resolve(world.audit) },
     approvals: approvalsPort,
     brandBrain: brandBrainPort,
     analytics: analyticsPort,
@@ -1318,6 +1345,7 @@ export async function createTestApi(
         extractionsPerMinute: 1_000,
       },
       booking: { customerReadsPerMinute: 1_000 },
+      invitations: { attemptsPerMinute: 1_000 },
     },
     trustProxy: false,
   });
@@ -1336,6 +1364,7 @@ export async function createTestApi(
     launchPort,
     approvalsPort,
     brandBrainPort,
+    provisioningPort,
     issuer,
     world,
     logs,

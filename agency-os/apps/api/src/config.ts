@@ -59,6 +59,24 @@ export const apiConfigSchema = z
       .optional(),
     BOOKING_LOOKUP_KEY: bookingLookupKeySchema.optional(),
 
+    /**
+     * Provisioning (ADR 0045): a login role in agency_provisioner, and Keycloak's
+     * `agency-os-provisioner` service account (realm-management manage-users only). The three
+     * required values go together; without them provisioning routes fail closed.
+     */
+    DATABASE_PROVISIONER_URL: secretUrl(['postgres:', 'postgresql:']).optional(),
+    /** Keycloak's base URL as the API reaches it (internal network), not the public issuer. */
+    KEYCLOAK_ADMIN_URL: url(['http:', 'https:']).optional(),
+    KEYCLOAK_REALM: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,64}$/)
+      .prefault('agency-os'),
+    KEYCLOAK_PROVISIONER_CLIENT_ID: z
+      .string()
+      .regex(/^[A-Za-z0-9_.-]{1,255}$/)
+      .prefault('agency-os-provisioner'),
+    KEYCLOAK_PROVISIONER_CLIENT_SECRET: secretString.optional(),
+
     RATE_LIMIT_PER_MINUTE: positiveInteger.prefault('300'),
     /** Shared rate-limit store. Required (with TLS) in production. */
     VALKEY_URL: secretUrl(['redis:', 'rediss:']).optional(),
@@ -103,6 +121,22 @@ export const apiConfigSchema = z
         code: 'custom',
         path: ['BOOKING_DATA_ACTIVE_KEY_ID'],
         message: 'must be one of the ids in BOOKING_DATA_KEYS',
+      });
+    }
+    const provisioning = [
+      config.DATABASE_PROVISIONER_URL,
+      config.KEYCLOAK_ADMIN_URL,
+      config.KEYCLOAK_PROVISIONER_CLIENT_SECRET,
+    ];
+    if (
+      provisioning.some((value) => value === undefined) !==
+      provisioning.every((value) => value === undefined)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['DATABASE_PROVISIONER_URL'],
+        message:
+          'DATABASE_PROVISIONER_URL, KEYCLOAK_ADMIN_URL and KEYCLOAK_PROVISIONER_CLIENT_SECRET go together',
       });
     }
     if (config.NODE_ENV !== 'production') return;

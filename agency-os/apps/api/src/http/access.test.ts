@@ -1,6 +1,6 @@
 import type { TenantId, UserId } from '@agency-os/kernel';
 import { describe, expect, it } from 'vitest';
-import { access, requirePrincipal, requireTenantScope } from './access.js';
+import { access, requirePlatformOperator, requirePrincipal, requireTenantScope } from './access.js';
 
 // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username -- fixture UUID, not a credential
 const userId = '00000000-0000-7000-8000-000000000001' as UserId;
@@ -11,7 +11,21 @@ describe('access policies', () => {
     expect(access.public()).toEqual({ kind: 'public' });
     expect(access.authenticated()).toEqual({ kind: 'authenticated' });
     expect(access.tenant('audit.verify')).toEqual({ kind: 'tenant', permission: 'audit.verify' });
+    expect(access.platform()).toEqual({ kind: 'platform' });
   });
+});
+
+describe('requirePlatformOperator', () => {
+  it('returns the operator', () => {
+    expect(requirePlatformOperator({ userId, subject: 's', platformOperator: true })).toBe(userId);
+  });
+
+  it.each([undefined, { userId, subject: 's' }])(
+    'throws when operator authorization is missing (%#)',
+    (principal) => {
+      expect(() => requirePlatformOperator(principal)).toThrow('without operator authorization');
+    },
+  );
 });
 
 describe('requirePrincipal', () => {
