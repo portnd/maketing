@@ -117,6 +117,35 @@ where local search matters. The report counts only requirements of engines in th
 order that apply to the model, lists engines in that order, and returns `businessModel`,
 `claimPacks` and `engineOrder`. Gating stays Phase 2.
 
+### 7. Choices made while building
+
+- **Content goals per playbook, not per audience.** A content item's goal must be one of the
+  playbook's content goals; the playbook does not tie an item's audience to a conversion (the
+  persona check already covers audience fit). An item that keeps the goal it already had is not
+  refused, so a brand whose model changes can still edit its old items.
+- **Estimate framing** is judged on title and body together: one estimate marker frames every
+  savings or payback figure in them. Hashtags and media notes are checked for pack phrases, not
+  for framing. `regulated_finance` has phrase checks only. `GuardrailRules.claimPacks` is optional,
+  so other callers of the guardrail matcher are unchanged; legacy brands resolve to
+  `health_wellness` only, which has no fixed phrase list here, so their checks are unchanged.
+- **Claims checker.** One category, `financial_guarantee`, serves `financial_return` and
+  `regulated_finance`. A brand without a model gets the previous instructions word for word
+  (frozen copies pinned by tests), so the existing golden evals stay valid.
+- **MCP pre-call checks** (`propose_persona`, `propose_finding`, `save_research_scope`,
+  `save_launch_intake`) read the brand first (one extra `GET /brands/:b`) and check against its
+  playbook, instead of a union list that would wrongly accept or refuse per brand. The
+  `draft_brand_profile` prompt tells the chat to take the brand's model from `list_brands` (the
+  first profile has no approved version to read the playbook from).
+- **Console forms** offer the union of conversions an audience can have; the API refuses what the
+  brand's playbook does not allow (`conversion_audience_mismatch`). The business-model form is
+  shown only to roles with `brand.profile.approve`.
+- **Health terms in opportunity titles** are still excluded automatically for every brand: the
+  conservative choice, since demand for a health condition is never a segment.
+- `GOALS_BY_AUDIENCE` is removed from the insight contract; every caller reads the playbook.
+- **API contract.** New enum values in responses (conversions, finding kinds, readiness engines)
+  are listed in `apps/api/openapi-breaking-allowlist.txt`; our Console and MCP server are the only
+  clients and are updated in the same change.
+
 ## Alternatives considered
 
 ### Keep wellness hard-coded and special-case the solar client
