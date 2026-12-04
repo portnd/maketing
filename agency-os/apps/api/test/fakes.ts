@@ -52,10 +52,11 @@ import type {
   UserRecord,
   WeeklySummaryDto,
 } from '../src/ports.js';
-import { fakeLaunch } from './launch-fakes.js';
+import { fakeLaunch, fakeResearch } from './launch-fakes.js';
 import { fakeProvisioning } from './provisioning-fakes.js';
 import type { BudgetStatusDto } from '../src/provisioning-port.js';
 import { fakeBooking } from './booking-fakes.js';
+import { fakeLocalSearch } from './local-search-fakes.js';
 import { fakeMedia } from './media-fakes.js';
 import { fakeFeedback } from './feedback-fakes.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
@@ -124,6 +125,8 @@ export const DOCUMENT_1 = '00000000-0000-7000-8000-0000000000c1';
 export const brandView = (id = BRAND_1): BrandView => ({
   id,
   name: 'Sonora Sound Studio',
+  businessModel: null,
+  claimPacks: [],
   createdAt: '2026-12-01T03:00:00.000Z',
 });
 
@@ -209,6 +212,12 @@ export function fakeBrandBrain(): BrandBrainPort & {
       answer('listBrands', args, { items: [brandView()], nextAfter: BRAND_1 }),
     createBrand: (...args) => answer('createBrand', args, brandView()),
     getBrand: (...args) => answer('getBrand', args, brandView()),
+    setBusinessModel: (...args) =>
+      answer('setBusinessModel', args, {
+        ...brandView(),
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      }),
     listDocuments: (...args) => answer('listDocuments', args, { items: [documentView()] }),
     addDocument: (...args) =>
       answer('addDocument', args, { document: documentView(), created: true }),
@@ -504,6 +513,9 @@ export function requirementDto(
 
 export function readinessDto(): ReadinessDto {
   return {
+    businessModel: 'quote_project',
+    claimPacks: ['financial_return'],
+    engineOrder: ['media'],
     score: 42,
     engines: [
       {
@@ -1047,7 +1059,11 @@ export function fakeGrowth(): GrowthPort & {
       default: 'https://brand.example/',
       line_add: null,
       booking_request: null,
+      quote_request: null,
       b2b_quote: null,
+      phone_call: null,
+      form_lead: null,
+      purchase: null,
     },
     halfLifeWeeks: 6,
     staleAfterWeeks: 8,
@@ -1248,6 +1264,8 @@ export interface TestApi {
   growthPort: ReturnType<typeof fakeGrowth>;
   insightPort: ReturnType<typeof fakeInsight>;
   launchPort: ReturnType<typeof fakeLaunch>;
+  researchPort: ReturnType<typeof fakeResearch>;
+  localSearchPort: ReturnType<typeof fakeLocalSearch>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
   provisioningPort: ReturnType<typeof fakeProvisioning>;
@@ -1292,6 +1310,8 @@ export async function createTestApi(
   const growthPort = fakeGrowth();
   const insightPort = fakeInsight();
   const launchPort = fakeLaunch();
+  const researchPort = fakeResearch();
+  const localSearchPort = fakeLocalSearch();
   const provisioningPort = fakeProvisioning();
   const app = await buildApp({
     logger,
@@ -1335,6 +1355,8 @@ export async function createTestApi(
     growth: growthPort,
     insight: insightPort,
     launch: launchPort,
+    research: researchPort,
+    localSearch: localSearchPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
       max: 1_000,
@@ -1362,6 +1384,8 @@ export async function createTestApi(
     growthPort,
     insightPort,
     launchPort,
+    researchPort,
+    localSearchPort,
     approvalsPort,
     brandBrainPort,
     provisioningPort,

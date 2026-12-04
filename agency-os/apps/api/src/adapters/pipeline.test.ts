@@ -168,7 +168,16 @@ describe('ports onto Brand Brain', () => {
   it('knows a brand exists when Brand Brain finds it', async () => {
     const found = createBrandDirectory({
       getBrand: () =>
-        Promise.resolve(ok({ id: ref.brandId, tenantId: ref.tenantId, name: 'B', createdAt: T })),
+        Promise.resolve(
+          ok({
+            id: ref.brandId,
+            tenantId: ref.tenantId,
+            name: 'B',
+            businessModel: null,
+            claimPacks: [],
+            createdAt: T,
+          }),
+        ),
     });
     const missing = createBrandDirectory({
       getBrand: () => Promise.resolve(err(new AppError('NOT_FOUND', 'Brand not found'))),

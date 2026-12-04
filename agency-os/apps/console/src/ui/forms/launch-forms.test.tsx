@@ -2,13 +2,14 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { projectView } from '../../../test/launch-fixtures';
+import { programView, projectView } from '../../../test/launch-fixtures';
 import type { FormState } from '../../server/actions/form-state';
 import {
-  GateDecisionForm,
   IntakeForm,
   PerformanceRunForm,
   ReopenForm,
+  ResearchDecisionForm,
+  ResearchReopenForm,
   WaiverForm,
 } from './launch-forms';
 
@@ -39,8 +40,29 @@ describe('IntakeForm', () => {
       b2c: 'on',
       b2cConversion: 'booking_request',
       b2cDescription: 'คนทำงาน',
+      b2bConversion: 'b2b_quote',
     });
     expect(seen[0]).not.toHaveProperty('b2b');
+    // Every conversion an audience can have is offered; the API checks the brand's playbook.
+    expect(
+      Array.from(
+        screen.getByLabelText<HTMLSelectElement>('Conversion หลักของ B2C').options,
+        (option) => option.value,
+      ),
+    ).toEqual([
+      'line_add',
+      'booking_request',
+      'quote_request',
+      'phone_call',
+      'form_lead',
+      'purchase',
+    ]);
+    expect(
+      Array.from(
+        screen.getByLabelText<HTMLSelectElement>('Conversion หลักของ B2B').options,
+        (option) => option.textContent,
+      ),
+    ).toEqual(['ขอใบเสนอราคา (องค์กร)', 'เพิ่มเพื่อน LINE', 'โทรติดต่อ', 'กรอกฟอร์มให้ติดต่อกลับ']);
     // A saved brief stays in the form.
     expect(screen.getByLabelText('ใครคือกลุ่ม B2C')).toHaveProperty('value', 'คนทำงาน');
   });
@@ -82,32 +104,54 @@ describe('IntakeForm', () => {
     expect(screen.getByRole('checkbox', { name: 'บุคคล (B2C)' })).toHaveProperty('checked', false);
     expect(screen.getByRole('checkbox', { name: /องค์กร \(B2B\)/ })).toHaveProperty('checked', true);
   });
+
+  it('names itself the research scope when used for brand research', async () => {
+    const user = userEvent.setup();
+    const { action, seen } = actionReturning({ status: 'success', message: 'บันทึกแล้ว' });
+    render(<IntakeForm action={action} brief={programView().scope} kind="scope" />);
+    expect(screen.getByRole('form', { name: 'ขอบเขตงานวิจัยแบรนด์' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'บันทึกขอบเขตงานวิจัย' }));
+    expect(seen[0]).toMatchObject({ goals: 'เพิ่มการจอง session ที่บ้าน', b2b: 'on' });
+  });
 });
 
-describe('GateDecisionForm', () => {
-  it('approves research with a note', async () => {
+describe('ResearchDecisionForm and ResearchReopenForm', () => {
+  it('approves the dossier with a note', async () => {
     const user = userEvent.setup();
     const { action, seen } = actionReturning({ status: 'success', message: 'อนุมัติแล้ว' });
-    render(<GateDecisionForm action={action} gate="research_approved" />);
-    expect(screen.getByRole('form', { name: 'อนุมัติงานวิจัย' })).toBeTruthy();
+    render(<ResearchDecisionForm action={action} />);
+    expect(screen.getByRole('form', { name: 'อนุมัติงานวิจัยแบรนด์' })).toBeTruthy();
     await user.type(screen.getByLabelText('หมายเหตุ (ไม่บังคับ)'), 'ครบ');
     await user.click(screen.getByRole('button', { name: 'อนุมัติงานวิจัย' }));
     expect(await screen.findByRole('status')).toBeTruthy();
     expect(seen[0]).toEqual({ note: 'ครบ', decision: 'approve' });
   });
 
-  it('lets the client reject the personas and shows a note error', async () => {
+  it('rejects the dossier and shows a note error', async () => {
     const user = userEvent.setup();
     const { action, seen } = actionReturning({
       status: 'error',
       message: 'x',
       fieldErrors: { note: 'หมายเหตุยาวได้ไม่เกิน 500 ตัวอักษร' },
     });
-    render(<GateDecisionForm action={action} gate="personas_confirmed" />);
-    expect(screen.getByRole('button', { name: 'ยืนยันกลุ่มลูกค้า' })).toBeTruthy();
+    render(<ResearchDecisionForm action={action} />);
     await user.click(screen.getByRole('button', { name: 'ไม่อนุมัติ' }));
     expect(await screen.findByText('หมายเหตุยาวได้ไม่เกิน 500 ตัวอักษร')).toBeTruthy();
     expect(seen[0]).toMatchObject({ decision: 'reject' });
+  });
+
+  it('reopens approved research with a reason from the list', async () => {
+    const user = userEvent.setup();
+    const { action, seen } = actionReturning({
+      status: 'error',
+      message: 'x',
+      fieldErrors: { reason: 'กรุณาเลือกเหตุผล' },
+    });
+    render(<ResearchReopenForm action={action} />);
+    await user.selectOptions(screen.getByLabelText('เหตุผล'), 'quality_issue');
+    await user.click(screen.getByRole('button', { name: 'เปิดงานวิจัยกลับมาแก้' }));
+    expect(await screen.findByText('กรุณาเลือกเหตุผล')).toBeTruthy();
+    expect(seen[0]).toEqual({ reason: 'quality_issue' });
   });
 });
 

@@ -16,7 +16,15 @@ import {
 } from './readiness.js';
 import { ENGINES, LEVELS, REQUIREMENTS, findRequirement, type Requirement } from './registry.js';
 
-const NO_FACTS: AutoFacts = { documents: {}, approvedProfileVersion: null, connections: [] };
+const NO_FACTS: AutoFacts = {
+  businessModel: null,
+  claimPacks: [],
+  documents: {},
+  approvedProfileVersion: null,
+  connections: [],
+  research: { stage: null, approvedDossierVersion: null },
+  localSearch: { locations: 0, managerAccess: 0, verified: 0 },
+};
 const AT = new Date('2026-12-02T03:00:00.000Z');
 
 /** Applicable statuses in the order a requirement moves through them. */
@@ -190,6 +198,52 @@ describe('deriveStatus', () => {
     expect(deriveStatus(fact, NO_FACTS)).toEqual({ status: 'missing', note: null });
   });
 
+  it('reads the brand research: approved is verified, submitted waits, collecting is missing', () => {
+    const fact = { kind: 'research_approved' } as const;
+    const research = (
+      stage: AutoFacts['research']['stage'],
+      approvedDossierVersion: number | null = null,
+    ) => deriveStatus(fact, { ...NO_FACTS, research: { stage, approvedDossierVersion } });
+    expect(research('approved', 2)).toEqual({
+      status: 'verified',
+      note: 'อนุมัติแล้ว (Research Dossier เวอร์ชัน 2)',
+    });
+    expect(research('approved')).toEqual({ status: 'missing', note: null });
+    expect(research('submitted')).toEqual({
+      status: 'requested',
+      note: 'ส่ง Research Dossier ขออนุมัติแล้ว รอการตัดสิน',
+    });
+    expect(research('collecting')).toEqual({ status: 'missing', note: 'กำลังเก็บข้อมูลวิจัย' });
+    expect(research(null)).toEqual({ status: 'missing', note: null });
+  });
+
+  it('reads the Google Business Profile listings: one managed or verified listing is enough', () => {
+    const listings = (locations: number, managerAccess: number, verified: number) => ({
+      ...NO_FACTS,
+      localSearch: { locations, managerAccess, verified },
+    });
+    const manager = { kind: 'gbp_manager_access' } as const;
+    const verifiedFact = { kind: 'gbp_location_verified' } as const;
+    expect(deriveStatus(manager, NO_FACTS)).toEqual({ status: 'missing', note: null });
+    expect(deriveStatus(verifiedFact, NO_FACTS)).toEqual({ status: 'missing', note: null });
+    expect(deriveStatus(manager, listings(2, 0, 2))).toEqual({
+      status: 'missing',
+      note: 'บันทึกโปรไฟล์ไว้ 2 แห่ง เอเจนซี่ยังไม่ได้เป็น manager',
+    });
+    expect(deriveStatus(manager, listings(2, 1, 0))).toEqual({
+      status: 'verified',
+      note: 'เอเจนซี่เป็น manager แล้ว 1 จาก 2 แห่ง',
+    });
+    expect(deriveStatus(verifiedFact, listings(2, 1, 0))).toEqual({
+      status: 'missing',
+      note: 'บันทึกโปรไฟล์ไว้ 2 แห่ง Google ยังไม่ยืนยัน',
+    });
+    expect(deriveStatus(verifiedFact, listings(3, 0, 3))).toEqual({
+      status: 'verified',
+      note: 'Google ยืนยันแล้ว 3 จาก 3 แห่ง',
+    });
+  });
+
   it('treats an approved profile as verified: a person approved it', () => {
     const fact = { kind: 'approved_profile' } as const;
     expect(deriveStatus(fact, { ...NO_FACTS, approvedProfileVersion: 2 })).toEqual({
@@ -356,6 +410,67 @@ describe('assessReadiness', () => {
     expect(result.engines.map((e) => e.engine)).toEqual([...ENGINES]);
     expect(result.engines.every((e) => !e.ready)).toBe(true);
     expect(result.score).toBe(0);
+    expect(result.businessModel).toBeNull();
+    expect(result.claimPacks).toEqual(['health_wellness']);
+    expect(result.engineOrder).toEqual([...ENGINES]);
+  });
+
+  it('follows the business-model playbook: its requirements and its engine order', () => {
+    const result = assessReadiness(REQUIREMENTS, [], {
+      ...NO_FACTS,
+      businessModel: 'quote_project',
+      claimPacks: ['financial_return'],
+    });
+    expect(result.businessModel).toBe('quote_project');
+    expect(result.claimPacks).toEqual(['financial_return']);
+    expect(result.engineOrder).toEqual([
+      'brand_brain',
+      'compliance',
+      'research',
+      'content',
+      'conversation',
+      'pipeline',
+      'local_search',
+      'web',
+      'reporting',
+      'media',
+    ]);
+    expect(result.engines.map((e) => e.engine)).toEqual(result.engineOrder);
+    const keys = result.requirements.map((r) => r.key);
+    expect(keys).toContain('pipeline.lead_handler');
+    expect(keys).toContain('local_search.google_business_profile_manager');
+    expect(keys.some((key) => key.startsWith('booking.'))).toBe(false);
+  });
+
+  it('leaves out engines with nothing that applies, and their requirements', () => {
+    const result = assessReadiness(REQUIREMENTS, [], { ...NO_FACTS, businessModel: 'ecommerce' });
+    expect(result.engineOrder).toEqual([
+      'brand_brain',
+      'compliance',
+      'research',
+      'web',
+      'content',
+      'reporting',
+      'media',
+      'conversation',
+    ]);
+    const keys = result.requirements.map((r) => r.key);
+    expect(keys.some((key) => /^(booking|pipeline|local_search)\./.test(key))).toBe(false);
+    const b2b = assessReadiness(
+      REQUIREMENTS.filter((r) => r.engine !== 'web'),
+      [],
+      { ...NO_FACTS, businessModel: 'b2b_sales' },
+    );
+    expect(b2b.engineOrder).toEqual([
+      'brand_brain',
+      'compliance',
+      'research',
+      'pipeline',
+      'content',
+      'reporting',
+      'media',
+    ]);
+    expect(b2b.requirements.some((r) => r.engine === 'conversation')).toBe(false);
   });
 
   it('combines recorded statuses with derived facts', () => {
@@ -367,12 +482,16 @@ describe('assessReadiness', () => {
         recorded('brand_brain.services_pricing', { status: 'verified', note: 'stale' }),
       ],
       {
+        businessModel: null,
+        claimPacks: [],
         documents: { service_doc: 2 },
         approvedProfileVersion: 1,
         connections: [
           { provider: 'search_console', status: 'active', syncedThrough: '2026-11-28' },
           { provider: 'ga4', status: 'active', syncedThrough: null },
         ],
+        research: { stage: 'submitted', approvedDossierVersion: null },
+        localSearch: { locations: 1, managerAccess: 1, verified: 0 },
       },
     );
     const byKey = Object.fromEntries(result.requirements.map((r) => [r.key, r.status]));
@@ -382,9 +501,11 @@ describe('assessReadiness', () => {
       'reporting.search_console': 'verified',
       'reporting.ga4': 'provided',
       'conversation.line_oa_messaging_api': 'verified',
+      'research.dossier_approved': 'requested',
     });
     const engines = Object.fromEntries(result.engines.map((e) => [e.engine, e.ready]));
     expect(engines).toMatchObject({
+      research: false,
       brand_brain: true,
       reporting: true,
       conversation: true,
@@ -402,6 +523,8 @@ describe('assessReadiness', () => {
       }),
     );
     const result = assessReadiness(REQUIREMENTS, everything, {
+      businessModel: null,
+      claimPacks: [],
       documents: { service_doc: 1, website: 1, faq: 1, policy: 1, testimonial: 1 },
       approvedProfileVersion: 3,
       connections: [
@@ -409,6 +532,8 @@ describe('assessReadiness', () => {
         { provider: 'ga4', status: 'active', syncedThrough: '2026-11-28' },
         { provider: 'meta_ads', status: 'active', syncedThrough: '2026-11-28' },
       ],
+      research: { stage: 'approved', approvedDossierVersion: 1 },
+      localSearch: { locations: 2, managerAccess: 1, verified: 2 },
     });
     expect(result.engines.every((e) => e.ready)).toBe(true);
     expect(result.score).toBe(100);

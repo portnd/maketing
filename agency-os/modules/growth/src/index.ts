@@ -75,6 +75,7 @@ export type { GrowthSettings, SettingsInput } from './domain/settings.js';
 export {
   campaignCode,
   LANDING_GOALS,
+  LANDING_PAGE_KEYS,
   trackingLink,
   type LandingPages,
   type LinkedItem,

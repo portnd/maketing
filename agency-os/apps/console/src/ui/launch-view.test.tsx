@@ -7,7 +7,9 @@ import {
   geo,
   opportunity,
   performance,
+  programView,
   projectView,
+  PROGRAM_ID,
   universe,
 } from '../../test/launch-fixtures';
 import {
@@ -22,6 +24,7 @@ import {
   gateLabel,
   intentLabel,
   keywordSourceLabel,
+  programStageLabel,
   rateVital,
   REOPEN_REASONS,
   reopenReasonLabel,
@@ -50,8 +53,11 @@ afterEach(cleanup);
 
 describe('launch labels', () => {
   it('names every enum in Thai and shows unknown values as they are', () => {
-    expect(stageLabel('research')).toBe('วิจัยตลาดและลูกค้า');
+    expect(stageLabel('research')).toBe('รองานวิจัยแบรนด์');
+    expect(stageLabel('personas_confirmed')).toContain('ขั้นเดิม');
     expect(gateLabel('personas_confirmed')).toBe('ลูกค้ายืนยันกลุ่มลูกค้า');
+    expect(programStageLabel('submitted')).toContain('รอตัดสิน');
+    expect(checkLabel('scope_complete')).toBe('มีขอบเขตงานวิจัยครบ');
     expect(stageActionLabel('reopened')).toBe('ย้อนขั้น');
     expect(checkLabel('geo_baseline')).toContain('GEO');
     expect(intentLabel('transactional')).toBe('ซื้อ/จอง');
@@ -65,7 +71,8 @@ describe('launch labels', () => {
     expect(formatLabel('faq')).toBe('FAQ');
     expect(runStatusLabel('failed')).toBe('วัดไม่สำเร็จ');
     expect(strategyLabel('desktop')).toBe('เดสก์ท็อป');
-    expect(conversionLabel('b2b_quote')).toBe('ขอใบเสนอราคา');
+    expect(conversionLabel('b2b_quote')).toBe('ขอใบเสนอราคา (องค์กร)');
+    expect(conversionLabel('phone_call')).toBe('โทรติดต่อ');
     expect(stageLabel('mystery')).toBe('mystery');
     expect(REOPEN_REASONS).toHaveLength(5);
   });
@@ -79,55 +86,76 @@ describe('launch labels', () => {
 });
 
 describe('StageTimeline', () => {
-  it('shows the stages, the current one, the locked ones and the history', () => {
-    render(<StageTimeline view={projectView()} decide={() => <p>decide</p>} />);
+  const RESEARCH = '/t/x/brands/y/research';
+
+  it('shows the stages, the brand research it waits on and the history', () => {
+    render(<StageTimeline view={projectView()} researchHref={RESEARCH} />);
     const stages = screen.getByRole('list', { name: 'ขั้นของการเปิดตัวเว็บ' });
-    expect(within(stages).getByText(/วิจัยตลาดและลูกค้า · ขั้นปัจจุบัน/)).toBeTruthy();
+    expect(within(stages).getByText(/รองานวิจัยแบรนด์ · ขั้นปัจจุบัน/)).toBeTruthy();
     expect(within(stages).getByText(/ออกแบบ \(ล็อกไว้ถึง Web 1\)/)).toBeTruthy();
+    expect(within(stages).queryByText(/ขั้นเดิม/)).toBeNull();
+    const research = screen.getByLabelText('งานวิจัยแบรนด์');
+    expect(within(research).getByText('กำลังเก็บข้อมูลวิจัย')).toBeTruthy();
+    expect(within(research).getByRole('link', { name: 'เปิดแท็บวิจัยแบรนด์' })).toHaveProperty(
+      'href',
+      expect.stringContaining(RESEARCH) as string,
+    );
     expect(
-      screen.getByText('งานขั้นนี้ทำใน Claude ด้วยพรอมต์ research_market_and_audience'),
+      screen.getByText('งานต่อไปทำใน Claude ด้วยพรอมต์ research_market_and_audience'),
     ).toBeTruthy();
     const history = screen.getByRole('list', { name: 'ประวัติ' });
     expect(within(history).getByText(/เหตุผล: โจทย์เปลี่ยน · ลูกค้าเปลี่ยนเป้า/)).toBeTruthy();
     expect(within(history).getByText(/ไม่อนุมัติ \(อนุมัติงานวิจัย\)/)).toBeTruthy();
-    expect(screen.queryByText('decide')).toBeNull();
   });
 
-  it('shows the open gate, who it waits on and the decision form', () => {
+  it('shows who submitted research waits on, and research not started yet', () => {
     render(
       <StageTimeline
         view={projectView(
-          { stage: 'research_approved', openGate: 'personas_confirmed', openApprovalId: 'a' },
-          { waitingOn: 'client_confirmation', prompt: null },
+          {},
+          { waitingOn: 'research_approval', prompt: null },
+          { stage: 'submitted' },
         )}
-        decide={(gate) => <p>decide {gate}</p>}
+        researchHref={RESEARCH}
       />,
     );
-    expect(screen.getByText('รออนุมัติ: ลูกค้ายืนยันกลุ่มลูกค้า')).toBeTruthy();
-    expect(screen.getByText(/รอลูกค้า/)).toBeTruthy();
-    expect(screen.getByText('decide personas_confirmed')).toBeTruthy();
-  });
-
-  it('says when a stage has no work for Claude', () => {
+    expect(screen.getByText(/รอ agency_owner หรือ strategist อนุมัติงานวิจัยแบรนด์/)).toBeTruthy();
+    cleanup();
     render(
       <StageTimeline
-        view={projectView({ stage: 'strategy' }, { prompt: null })}
-        decide={() => null}
+        view={projectView({}, {}, { programId: null, stage: null })}
+        researchHref={RESEARCH}
       />,
     );
+    expect(screen.getByText('ยังไม่เริ่ม')).toBeTruthy();
+  });
+
+  it('shows the dossier a launch consumed and a launch left at a legacy stage', () => {
+    render(
+      <StageTimeline
+        view={projectView(
+          { stage: 'personas_confirmed', researchProgramId: PROGRAM_ID, researchDossierVersion: 2 },
+          { prompt: null },
+          { stage: 'approved', approved: true, approvedDossierVersion: 3 },
+        )}
+        researchHref={RESEARCH}
+      />,
+    );
+    expect(screen.getByText(/ค้างอยู่ที่ขั้นเดิม/)).toBeTruthy();
+    expect(screen.getByText(/Dossier ฉบับที่อนุมัติ 3/)).toBeTruthy();
+    expect(screen.getByText('โปรเจกต์นี้ใช้ Dossier ฉบับที่ 2')).toBeTruthy();
     expect(screen.getByText('ขั้นนี้ไม่มีงานให้ Claude ทำต่อ')).toBeTruthy();
   });
 
-  it('names who each gate waits on', () => {
+  it('names who research waits on', () => {
     expect(waitingText('research_approval')).toContain('strategist');
-    expect(waitingText('client_confirmation')).toContain('ลูกค้า');
     expect(waitingText(null)).toBeNull();
   });
 });
 
 describe('progress, collectors and the brief', () => {
   it('lists progress and collectors', () => {
-    const view = projectView();
+    const view = programView();
     render(
       <>
         <ProgressList progress={view.progress} />
@@ -164,6 +192,12 @@ describe('progress, collectors and the brief', () => {
     cleanup();
     render(<BriefSummary brief={null} />);
     expect(screen.getByText(/ยังไม่มีโจทย์/)).toBeTruthy();
+    cleanup();
+    render(<BriefSummary brief={programView().scope} noun="ขอบเขตงานวิจัย" empty="ว่าง" />);
+    expect(screen.getByText(/ขอบเขตงานวิจัยฉบับที่ 1/)).toBeTruthy();
+    cleanup();
+    render(<BriefSummary brief={null} empty="ว่าง" />);
+    expect(screen.getByText('ว่าง')).toBeTruthy();
   });
 });
 
@@ -329,7 +363,7 @@ describe('the dossier', () => {
     render(<DossierDocument dossier={dossier()} />);
     for (const heading of [
       'ด่านคุณภาพ',
-      'โจทย์และ baseline',
+      'ขอบเขตงานวิจัยและ baseline',
       'กลุ่มลูกค้า',
       'ข้อค้นพบ',
       'ช่องว่างจากคู่แข่ง',
@@ -346,20 +380,20 @@ describe('the dossier', () => {
     expect(screen.getByText(/คีย์เวิร์ด \(2 คำ\)/)).toBeTruthy();
   });
 
-  it('renders a dossier without a brief, run or excluded topics', () => {
+  it('renders a dossier without a scope, run or excluded topics', () => {
     const base = dossier();
     render(
       <DossierDocument
         dossier={{
           ...base,
           passed: true,
-          brief: null,
+          scope: null,
           opportunities: base.opportunities.filter((row) => row.status === 'active'),
           performance: { run: null, waiver: 'ไม่มีเว็บเดิม' },
         }}
       />,
     );
-    expect(screen.getByText('ยังไม่มีโจทย์')).toBeTruthy();
+    expect(screen.getByText('ยังไม่มีขอบเขตงานวิจัย')).toBeTruthy();
     expect(screen.getByText('ไม่มี')).toBeTruthy();
     expect(screen.getByText('ยกเว้น: ไม่มีเว็บเดิม')).toBeTruthy();
     expect(screen.getByText(/ผ่านด่านคุณภาพทุกข้อ/)).toBeTruthy();

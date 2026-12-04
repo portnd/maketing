@@ -34,6 +34,7 @@
     "@agency-os/growth": "workspace:*",
     "@agency-os/insight": "workspace:*",
     "@agency-os/kernel": "workspace:*",
+    "@agency-os/local-search": "workspace:*",
     "@agency-os/observability": "workspace:*",
     "@agency-os/outbox": "workspace:*",
     "@agency-os/vault": "workspace:*",

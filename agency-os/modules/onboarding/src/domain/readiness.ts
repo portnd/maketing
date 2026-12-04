@@ -1,6 +1,12 @@
 import {
+  resolvePlaybook,
+  type BrandModelFacts,
+  type BusinessModel,
+  type ClaimPack,
+} from './playbooks.js';
+import {
   ENGINE_LABELS,
-  ENGINES,
+  requirementsFor,
   type AutoFact,
   type DocumentKindFact,
   type Engine,
@@ -77,8 +83,11 @@ export function readinessScore(items: readonly Scorable[]): number {
   return weights === 0 ? 100 : Math.floor(weighted / weights);
 }
 
-/** What the system knows about a brand, gathered from other modules through ports. */
-export interface BrandFacts {
+/**
+ * What the system knows about a brand, gathered from other modules through ports: what Brand
+ * Brain holds and how the brand sells (its business model and claim packs, ADR 0049).
+ */
+export interface BrandFacts extends BrandModelFacts {
   /** Documents per kind that are stored and not failed (pending or embedded). */
   readonly documents: Readonly<Partial<Record<DocumentKindFact, number>>>;
   readonly approvedProfileVersion: number | null;
@@ -91,8 +100,26 @@ export interface ConnectionFact {
   readonly syncedThrough: string | null;
 }
 
+/** Where the brand's research program stands (ADR 0047); null stage before it exists. */
+export interface ResearchFact {
+  readonly stage: 'collecting' | 'submitted' | 'approved' | null;
+  readonly approvedDossierVersion: number | null;
+}
+
+/**
+ * The brand's Google Business Profile listings as the Local Search engine recorded them
+ * (ADR 0050): how many there are, and how many the agency manages and Google has verified.
+ */
+export interface LocalSearchFact {
+  readonly locations: number;
+  readonly managerAccess: number;
+  readonly verified: number;
+}
+
 export interface AutoFacts extends BrandFacts {
   readonly connections: readonly ConnectionFact[];
+  readonly research: ResearchFact;
+  readonly localSearch: LocalSearchFact;
 }
 
 /** What a person recorded about a manual requirement. */
@@ -159,7 +186,53 @@ export function deriveStatus(fact: AutoFact, facts: AutoFacts): Derived {
         ? { status: 'missing', note: null }
         : { status: best.status, note: best.note };
     }
+    case 'research_approved':
+      return researchStatus(facts.research);
+    case 'gbp_manager_access':
+      return listingStatus(facts.localSearch, facts.localSearch.managerAccess, {
+        yes: 'เอเจนซี่เป็น manager แล้ว',
+        none: 'เอเจนซี่ยังไม่ได้เป็น manager',
+      });
+    case 'gbp_location_verified':
+      return listingStatus(facts.localSearch, facts.localSearch.verified, {
+        yes: 'Google ยืนยันแล้ว',
+        none: 'Google ยังไม่ยืนยัน',
+      });
   }
+}
+
+/**
+ * A listing fact is proven when at least one recorded listing has it. A person records it from
+ * what Google Business Profile shows (manual mode until API access, C5), so the system holds the
+ * record itself: verified, like stored documents.
+ */
+function listingStatus(
+  listings: LocalSearchFact,
+  matching: number,
+  words: { readonly yes: string; readonly none: string },
+): Derived {
+  if (listings.locations === 0) return { status: 'missing', note: null };
+  const total = String(listings.locations);
+  return matching === 0
+    ? { status: 'missing', note: `บันทึกโปรไฟล์ไว้ ${total} แห่ง ${words.none}` }
+    : { status: 'verified', note: `${words.yes} ${String(matching)} จาก ${total} แห่ง` };
+}
+
+/** Approved research is proven by its dossier version; a submitted one waits for a decision. */
+function researchStatus(research: ResearchFact): Derived {
+  if (research.stage === 'approved' && research.approvedDossierVersion !== null) {
+    return {
+      status: 'verified',
+      note: `อนุมัติแล้ว (Research Dossier เวอร์ชัน ${String(research.approvedDossierVersion)})`,
+    };
+  }
+  if (research.stage === 'submitted') {
+    return { status: 'requested', note: 'ส่ง Research Dossier ขออนุมัติแล้ว รอการตัดสิน' };
+  }
+  return {
+    status: 'missing',
+    note: research.stage === 'collecting' ? 'กำลังเก็บข้อมูลวิจัย' : null,
+  };
 }
 
 export interface RequirementReadiness {
@@ -188,6 +261,12 @@ export interface EngineReadiness {
 }
 
 export interface ReadinessReport {
+  /** The brand's business model, or null before one is set (the legacy playbook applies). */
+  readonly businessModel: BusinessModel | null;
+  /** The claim packs in force, legacy `health_wellness` included. */
+  readonly claimPacks: readonly ClaimPack[];
+  /** The playbook's recommended engine order; `engines` follows it (ADR 0049). */
+  readonly engineOrder: readonly Engine[];
   readonly score: number;
   readonly engines: readonly EngineReadiness[];
   readonly requirements: readonly RequirementReadiness[];
@@ -248,21 +327,31 @@ export function engineReadiness(
 
 /**
  * The Data Readiness report (§8.13 step 4): the registry compared with what people recorded and
- * what the system holds. Recorded rows for keys that are not manual requirements (a requirement
- * since removed or made automatic) are ignored.
+ * what the system holds, for the brand's business-model playbook (ADR 0049): only requirements
+ * that apply to its model count, and engines come in the playbook's recommended order (engines
+ * with no applicable requirement are left out). Recorded rows for keys that are not manual
+ * requirements (a requirement since removed or made automatic) are ignored. Still a report: it
+ * gates nothing.
  */
 export function assessReadiness(
   registry: readonly Requirement[],
   recorded: readonly RecordedStatus[],
   facts: AutoFacts,
 ): ReadinessReport {
+  const playbook = resolvePlaybook(facts);
   const byKey = new Map(recorded.map((row) => [row.key, row]));
-  const requirements = registry.map((requirement) =>
+  const requirements = requirementsFor(playbook, registry).map((requirement) =>
     requirementReadiness(requirement, byKey.get(requirement.key), facts),
   );
+  const engineOrder = playbook.engineOrder.filter((engine) =>
+    requirements.some((requirement) => requirement.engine === engine),
+  );
   return {
+    businessModel: facts.businessModel,
+    claimPacks: playbook.claimPacks,
+    engineOrder,
     score: readinessScore(requirements),
-    engines: ENGINES.map((engine) => engineReadiness(engine, requirements)),
+    engines: engineOrder.map((engine) => engineReadiness(engine, requirements)),
     requirements,
   };
 }

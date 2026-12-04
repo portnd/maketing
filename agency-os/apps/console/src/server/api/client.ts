@@ -3,6 +3,8 @@ import { createFeedbackClient, type FeedbackClient } from './feedback-client';
 import { createGrowthClient, type GrowthClient } from './growth-client';
 import { createInsightClient, type InsightClient } from './insight-client';
 import { createLaunchClient, type LaunchClient } from './launch-client';
+import { createResearchClient, type ResearchClient } from './research-client';
+import { createLocalSearchClient, type LocalSearchClient } from './local-search-client';
 import { createMediaClient, type MediaClient } from './media-client';
 import { createPipelineClient, type PipelineClient } from './pipeline-client';
 import {
@@ -23,6 +25,13 @@ type Json<P extends keyof paths, M extends keyof paths[P], S extends number> = p
 export type Me = Json<'/v1/me', 'get', 200>;
 export type Membership = Me['memberships'][number];
 export type Brand = Json<'/v1/tenants/{tenantId}/brands/{brandId}', 'get', 200>;
+/** How a brand sells and the claim packs that apply (ADR 0049). */
+export type BusinessModel = NonNullable<Brand['businessModel']>;
+export type ClaimPack = Brand['claimPacks'][number];
+export interface BusinessModelSetting {
+  readonly businessModel: BusinessModel;
+  readonly claimPacks: readonly ClaimPack[];
+}
 export type BrandDocument = Json<
   '/v1/tenants/{tenantId}/brands/{brandId}/documents',
   'get',
@@ -231,6 +240,11 @@ export interface ApiClient {
   readonly listBrands: (tenantId: string) => Promise<readonly Brand[]>;
   readonly getBrand: (tenantId: string, brandId: string) => Promise<Brand>;
   readonly createBrand: (tenantId: string, name: string) => Promise<Brand>;
+  readonly setBusinessModel: (
+    tenantId: string,
+    brandId: string,
+    setting: BusinessModelSetting,
+  ) => Promise<Brand>;
   readonly listDocuments: (tenantId: string, brandId: string) => Promise<readonly BrandDocument[]>;
   readonly addDocument: (
     tenantId: string,
@@ -306,14 +320,18 @@ export interface ApiClient {
   readonly growth: GrowthClient;
   /** Insight (ADR 0035): evidence, findings, personas and leads per persona. */
   readonly insight: InsightClient;
-  /** Website launches (ADR 0044): the launch project, its research and the dossier. */
+  /** Website launches (ADR 0044, ADR 0047): the launch project, its intake and stages. */
   readonly launch: LaunchClient;
+  /** Brand research (ADR 0047): the research program, its artefacts and the dossier. */
+  readonly research: ResearchClient;
   /** Platform operators (ADR 0048): tenants, their status and budgets, first invitations. */
   readonly platform: PlatformClient;
   /** A tenant's members, invite links and budget status (ADR 0048). */
   readonly members: MembersClient;
   /** Media Engine L1: guardrails, kill switch, performance and budget proposals (ADR 0042). */
   readonly media: MediaClient;
+  /** Local Search (ADR 0050): listings, own reviews, replies, requests, area pages, GEO. */
+  readonly localSearch: LocalSearchClient;
   /** Content items of a brand, newest first; without a status, everything but archived. */
   readonly listContent: (
     tenantId: string,
@@ -546,9 +564,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     growth: createGrowthClient(client),
     insight: createInsightClient(client),
     launch: createLaunchClient(client),
+    research: createResearchClient(client),
     platform: createPlatformClient(client),
     members: createMembersClient(client),
     media: createMediaClient(client),
+    localSearch: createLocalSearchClient(client),
 
     async me(): Promise<Me> {
       return unwrap(await client.GET('/v1/me'));
@@ -576,6 +596,19 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await client.POST('/v1/tenants/{tenantId}/brands', {
           params: { path: { tenantId } },
           body: { name },
+        }),
+      );
+    },
+
+    async setBusinessModel(
+      tenantId: string,
+      brandId: string,
+      setting: BusinessModelSetting,
+    ): Promise<Brand> {
+      return unwrap(
+        await client.PUT('/v1/tenants/{tenantId}/brands/{brandId}/business-model', {
+          params: brandPath(tenantId, brandId),
+          body: { businessModel: setting.businessModel, claimPacks: [...setting.claimPacks] },
         }),
       );
     },

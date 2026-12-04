@@ -1,6 +1,6 @@
 import type { TenantId } from '@agency-os/kernel';
 import { describe, expect, it } from 'vitest';
-import type { LaunchProjectId, PerformanceRunId } from './common.js';
+import type { ResearchProgramId, PerformanceRunId } from './common.js';
 import {
   checkWaiver,
   completeRun,
@@ -15,7 +15,7 @@ const LATER = new Date('2026-12-03T03:01:00Z');
 const run = requestRun({
   id: 'r-1' as PerformanceRunId,
   tenantId: 't-1' as TenantId,
-  projectId: 'p-1' as LaunchProjectId,
+  programId: 'p-1' as ResearchProgramId,
   url: 'https://brand.example/',
   strategy: 'mobile',
   requestedBy: { type: 'user', id: 'u-1' },

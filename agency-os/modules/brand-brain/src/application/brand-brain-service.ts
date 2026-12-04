@@ -17,6 +17,8 @@ import {
   type BrandProfile,
   type BrandProfileVersion,
 } from '../domain/brand-profile.js';
+import { validateBusinessModel, type BusinessModelSetting } from '../domain/business-model.js';
+import type { BusinessModel, ClaimPack } from '@agency-os/onboarding/contract';
 import type { ProfileExtraction, ProfileExtractionId } from '../domain/profile-extraction.js';
 import {
   prepareDocument,
@@ -81,6 +83,18 @@ export interface CreateBrandCommand {
   readonly tenantId: TenantId;
   readonly actor: Actor;
   readonly name: string;
+  /** Optional at creation; untrusted (ADR 0049). Claim packs only with a business model. */
+  readonly businessModel?: string | undefined;
+  readonly claimPacks?: readonly string[] | undefined;
+}
+
+export interface SetBusinessModelCommand {
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+  readonly actor: Actor;
+  /** Untrusted: validated against the closed lists (ADR 0049). */
+  readonly businessModel: string;
+  readonly claimPacks: readonly string[];
 }
 
 export interface AddDocumentCommand {
@@ -174,6 +188,9 @@ export interface ExtractionRef {
 export interface BrandSummary {
   readonly documents: readonly DocumentCount[];
   readonly approvedProfileVersion: number | null;
+  /** How the brand sells (ADR 0049), for onboarding's playbook. */
+  readonly businessModel: BusinessModel | null;
+  readonly claimPacks: readonly ClaimPack[];
 }
 
 export interface BrandBrainService {
@@ -202,10 +219,17 @@ export interface BrandBrainService {
     query: { readonly tenantId: TenantId } & PageQuery,
   ): Promise<Result<Page<BrandRecord>, AppError>>;
   getBrand(ref: BrandRef): Promise<Result<BrandRecord, AppError>>;
+  /**
+   * Sets how the brand sells (business model and claim packs, ADR 0049), audited as
+   * `brand.business_model_set` in the same transaction. Every engine reads its playbook from it.
+   * `NOT_FOUND` for an unknown brand, `VALIDATION_FAILED` for a value off the closed lists.
+   */
+  setBusinessModel(command: SetBusinessModelCommand): Promise<Result<BrandRecord, AppError>>;
   listDocuments(query: BrandRef & PageQuery): Promise<Result<Page<DocumentRecord>, AppError>>;
   /**
-   * What the brand holds, without any text: documents per kind and status, and the approved
-   * profile version (null if none). For onboarding's readiness check. `NOT_FOUND` for an
+   * What the brand holds, without any text: documents per kind and status, the approved
+   * profile version (null if none) and its business model and claim packs. For onboarding's
+   * readiness check. `NOT_FOUND` for an
    * unknown brand.
    */
   summarizeBrand(ref: BrandRef): Promise<Result<BrandSummary, AppError>>;
@@ -239,6 +263,25 @@ export interface BrandBrainService {
 }
 
 const notFound = (what: string) => new AppError('NOT_FOUND', `${what} not found`);
+
+/** The business model given at creation, if any; packs without a model are refused. */
+function initialBusinessModel(
+  command: CreateBrandCommand,
+): Result<BusinessModelSetting | undefined, AppError> {
+  if (command.businessModel === undefined) {
+    return command.claimPacks === undefined || command.claimPacks.length === 0
+      ? ok(undefined)
+      : err(
+          new AppError('VALIDATION_FAILED', 'Invalid business model: claim packs need a model', {
+            details: { field: 'businessModel' },
+          }),
+        );
+  }
+  return validateBusinessModel({
+    businessModel: command.businessModel,
+    claimPacks: command.claimPacks ?? [],
+  });
+}
 
 /** Audits a new extraction job and hands it to the worker through the outbox. */
 async function announceExtraction(
@@ -384,11 +427,15 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
       deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
         const name = validateBrandName(command.name);
         if (!name.ok) return name;
+        const setting = initialBusinessModel(command);
+        if (!setting.ok) return setting;
         const now = deps.clock.now();
         const brand: BrandRecord = {
           id: deps.ids.next<'BrandId'>(),
           tenantId: command.tenantId,
           name: name.value,
+          businessModel: setting.value?.businessModel ?? null,
+          claimPacks: setting.value?.claimPacks ?? [],
           createdAt: now,
         };
         if ((await tx.store.insertBrand(brand)) === 'duplicate_name') {
@@ -400,10 +447,41 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
             actor: command.actor,
             action: 'brand.created',
             target: { type: 'brand', id: brand.id },
+            ...(setting.value !== undefined && {
+              metadata: {
+                businessModel: setting.value.businessModel,
+                claimPacks: [...setting.value.claimPacks],
+              },
+            }),
           }),
         );
         return ok(brand);
       }),
+
+    async setBusinessModel(command) {
+      const setting = validateBusinessModel(command);
+      if (!setting.ok) return setting;
+      return deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
+        const brand = await tx.store.findBrand(command.brandId, { forUpdate: true });
+        if (!brand) return err(notFound('Brand'));
+        await tx.store.updateBusinessModel(brand.id, setting.value);
+        expectOk(
+          await tx.effects.audit({
+            occurredAt: deps.clock.now(),
+            actor: command.actor,
+            action: 'brand.business_model_set',
+            target: { type: 'brand', id: brand.id },
+            metadata: {
+              businessModel: setting.value.businessModel,
+              claimPacks: [...setting.value.claimPacks],
+              previousBusinessModel: brand.businessModel,
+              previousClaimPacks: [...brand.claimPacks],
+            },
+          }),
+        );
+        return ok({ ...brand, ...setting.value });
+      });
+    },
 
     async addDocument(command) {
       // CPU-bound preparation (normalise, hash, chunk) happens before the transaction opens.
@@ -644,10 +722,16 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
 
     summarizeBrand: (ref) =>
       deps.uow.run({ tenantId: ref.tenantId }, async (tx) => {
-        if (!(await tx.store.brandExists(ref.brandId))) return err(notFound('Brand'));
+        const brand = await tx.store.findBrand(ref.brandId);
+        if (!brand) return err(notFound('Brand'));
         const documents = await tx.store.countDocuments(ref.brandId);
         const approved = await tx.store.findProfile(ref.brandId, { status: 'approved' });
-        return ok({ documents, approvedProfileVersion: approved?.version ?? null });
+        return ok({
+          documents,
+          approvedProfileVersion: approved?.version ?? null,
+          businessModel: brand.businessModel,
+          claimPacks: brand.claimPacks,
+        });
       }),
 
     eraseDocument: (command) =>

@@ -2,6 +2,7 @@
 import { verifyAuditChain } from '@agency-os/audit';
 import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
 import { uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
+import type { BrandModelFacts } from '@agency-os/onboarding/contract';
 import { ManualClock, withClient } from '@agency-os/testing';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -109,10 +110,17 @@ describe('content (PostgreSQL)', () => {
   const brands = {
     known: new Set<string>(),
     rules: new Map<string, GuardrailRules | null>(),
+    models: new Map<string, BrandModelFacts>(),
   };
   const brandSource: BrandSource = {
     brandExists: (ref) => Promise.resolve(brands.known.has(ref.brandId)),
     approvedGuardrails: (ref) => Promise.resolve(brands.rules.get(ref.brandId) ?? null),
+    businessModel: (ref) =>
+      Promise.resolve(
+        brands.known.has(ref.brandId)
+          ? (brands.models.get(ref.brandId) ?? { businessModel: null, claimPacks: [] })
+          : null,
+      ),
   };
 
   beforeAll(() => {
@@ -139,10 +147,14 @@ describe('content (PostgreSQL)', () => {
     await db.destroy();
   });
 
-  async function brand(rules: GuardrailRules | null = RULES): Promise<Ref> {
+  async function brand(
+    rules: GuardrailRules | null = RULES,
+    model?: BrandModelFacts,
+  ): Promise<Ref> {
     const ref = await newBrand();
     brands.known.add(ref.brandId);
     brands.rules.set(ref.brandId, rules);
+    if (model !== undefined) brands.models.set(ref.brandId, model);
     return ref;
   }
 
@@ -167,6 +179,68 @@ describe('content (PostgreSQL)', () => {
     brandId: ref.brandId,
     itemId: item.id,
     actor: WRITER,
+  });
+
+  it("keeps an item's goal inside the brand's playbook (ADR 0049)", async () => {
+    const solar = await brand(
+      { ...RULES, claimPacks: ['financial_return'] },
+      { businessModel: 'quote_project', claimPacks: ['financial_return'] },
+    );
+    const create = (goal: string) =>
+      service.createItem({
+        tenantId: solar.tenantId,
+        brandId: solar.brandId,
+        input: draft({ goal }),
+        status: 'draft',
+        actor: WRITER,
+      });
+    expect(await create('booking_request')).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFLICT',
+        details: { reason: 'goal_not_in_playbook', goal: 'booking_request' },
+      },
+    });
+    const item = value(await create('quote_request'));
+    expect(item.goal).toBe('quote_request');
+    const ats = at(solar, item);
+    expect(await service.updateItem({ ...ats, input: { goal: 'purchase' } })).toMatchObject({
+      ok: false,
+      error: { details: { reason: 'goal_not_in_playbook' } },
+    });
+    expect(value(await service.updateItem({ ...ats, input: { goal: 'phone_call' } })).goal).toBe(
+      'phone_call',
+    );
+
+    // The brand changes its model: the item keeps its old goal while other fields change.
+    brands.models.set(solar.brandId, { businessModel: 'ecommerce', claimPacks: [] });
+    expect(value(await service.updateItem({ ...ats, input: { title: 'ใหม่' } })).goal).toBe(
+      'phone_call',
+    );
+
+    // Pack findings are stored with the check and read back.
+    value(await service.updateItem({ ...ats, input: { body: 'ติดแล้วคืนทุนแน่นอน ประหยัดค่าไฟ' } }));
+    const checked = value(await service.checkGuardrails(ats));
+    expect(checked.findings.map((finding) => finding.kind)).toEqual([
+      'pack_claim',
+      'unframed_estimate',
+    ]);
+    const reread = value(await service.getItem(ats));
+    expect(reread.item.guardrailCheck?.findings.map((finding) => finding.kind)).toEqual([
+      'pack_claim',
+      'unframed_estimate',
+    ]);
+  });
+
+  it('refuses to edit an item of a brand the tenant does not have', async () => {
+    const ref = await brand();
+    const item = await created(ref);
+    brands.known.delete(ref.brandId);
+    expect(await service.updateItem({ ...at(ref, item), input: { title: 'x' } })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    brands.known.add(ref.brandId);
   });
 
   it('runs an item from draft through review, schedule and publication, with audit and outbox', async () => {
@@ -1040,7 +1114,7 @@ describe('content (PostgreSQL)', () => {
       [{ status: 'changes_requested' }, 'items_changes_explained'],
       [{ created_by_type: 'robot' }, 'items_created_by_type_valid'],
       [{ created_by_id: '' }, 'items_created_by_id_length'],
-      [{ goal: 'fame' }, 'items_goal_valid'],
+      [{ goal: 'fame' }, 'items_goal_in_conversions'],
       [{ hook: '' }, 'items_hook_length'],
       [{ hook: 'h'.repeat(301) }, 'items_hook_length'],
       [{ hook_type: 'pun' }, 'items_hook_type_valid'],

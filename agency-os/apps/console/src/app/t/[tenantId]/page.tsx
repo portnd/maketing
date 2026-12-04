@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { createBrandAction } from '../../actions';
 import { load, requireApi } from '../../../server/request';
+import { BusinessModelBadge } from '../../../ui/business-model-view';
 import { Card, EmptyState, PageHeader } from '../../../ui/components';
 import { formatDateTime } from '../../../ui/format';
 import { CreateBrandForm } from '../../../ui/forms/create-brand-form';
@@ -35,7 +36,10 @@ export default async function BrandsPage({
                       href={`${here}/brands/${brand.id}`}
                       className="flex items-center justify-between py-3 hover:text-slate-600"
                     >
-                      <span className="font-medium">{brand.name}</span>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{brand.name}</span>
+                        <BusinessModelBadge brand={brand} />
+                      </span>
                       <span className="text-xs text-slate-500">
                         สร้างเมื่อ {formatDateTime(brand.createdAt)}
                       </span>

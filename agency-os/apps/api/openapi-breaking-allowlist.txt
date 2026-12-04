@@ -1,1 +1,230 @@
 GET /v1/me removed the enum constraint from the `memberships/items/permissions/items` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `collectors` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `progress` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `project/approvedDossierVersion` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `project/openApprovalId` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `project/openGate` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `project/performanceWaiver` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `project/submittedDossierVersion` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/competitors API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/competitors API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/competitors/{competitorId}/gaps API path removed without deprecation
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/dossier API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/gates/personas_confirmed/decide API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/gates/personas_confirmed/submit API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/gates/research_approved/decide API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/gates/research_approved/submit API path removed without deprecation
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/geo API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/geo/baseline API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/geo/observations API path removed without deprecation
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `collectors` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `progress` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `project/approvedDossierVersion` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `project/openApprovalId` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `project/openGate` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `project/performanceWaiver` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `project/submittedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `collectors` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `progress` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `project/approvedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `project/openApprovalId` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `project/openGate` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `project/performanceWaiver` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `project/submittedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/keyword-metrics API path removed without deprecation
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/keywords API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/keywords API path removed without deprecation
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/opportunities API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/opportunities API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/opportunities/{opportunityId}/send-to-content API path removed without deprecation
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/performance API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/performance/runs API path removed without deprecation
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/performance/waiver API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `collectors` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `progress` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `project/approvedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `project/openApprovalId` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `project/openGate` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `project/performanceWaiver` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `project/submittedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `collectors` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `progress` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/approvedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/openApprovalId` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/openGate` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/performanceWaiver` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/submittedDossierVersion` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness added the new `research` enum value to the `engines/items/engine` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness added the new `research` enum value to the `requirements/items/engine` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/onboarding/requirements/{key} added the new `research` enum value to the `engine` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/calendar added the new `form_lead` enum value to the `items/items/goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/calendar added the new `pack_claim` enum value to the `items/items/guardrailCheck/findings/items/kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/calendar added the new `phone_call` enum value to the `items/items/goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/calendar added the new `purchase` enum value to the `items/items/goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/calendar added the new `quote_request` enum value to the `items/items/goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/calendar added the new `unframed_estimate` enum value to the `items/items/guardrailCheck/findings/items/kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `form_lead` enum value to the `items/items/goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `pack_claim` enum value to the `items/items/guardrailCheck/findings/items/kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `phone_call` enum value to the `items/items/goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `purchase` enum value to the `items/items/goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `quote_request` enum value to the `items/items/goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `unframed_estimate` enum value to the `items/items/guardrailCheck/findings/items/kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `form_lead` enum value to the `goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `phone_call` enum value to the `goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `purchase` enum value to the `goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `quote_request` enum value to the `goal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/insight/personas added the new `form_lead` enum value to the `items/items/leadGoal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/insight/personas added the new `phone_call` enum value to the `items/items/leadGoal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/insight/personas added the new `purchase` enum value to the `items/items/leadGoal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/insight/personas added the new `quote_request` enum value to the `items/items/leadGoal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId} added the new `form_lead` enum value to the `leadGoal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId} added the new `phone_call` enum value to the `leadGoal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId} added the new `purchase` enum value to the `leadGoal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId} added the new `quote_request` enum value to the `leadGoal` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch added the new `form_lead` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch added the new `phone_call` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch added the new `purchase` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch added the new `quote_request` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness added the new `content` enum value to the `engines/items/engine` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness added the new `content` enum value to the `requirements/items/engine` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness added the new `pipeline` enum value to the `engines/items/engine` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness added the new `pipeline` enum value to the `requirements/items/engine` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness added the new `web` enum value to the `engines/items/engine` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness added the new `web` enum value to the `requirements/items/engine` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/research added the new `form_lead` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/research added the new `phone_call` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/research added the new `purchase` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/research added the new `quote_request` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/research/dossier added the new `form_lead` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/research/dossier added the new `phone_call` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/research/dossier added the new `purchase` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/research/dossier added the new `quote_request` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PATCH /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `form_lead` enum value to the `goal` response property for the response status `200`
+PATCH /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+PATCH /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `phone_call` enum value to the `goal` response property for the response status `200`
+PATCH /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `purchase` enum value to the `goal` response property for the response status `200`
+PATCH /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `quote_request` enum value to the `goal` response property for the response status `200`
+PATCH /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId} added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `form_lead` enum value to the `goal` response property for the response status `201`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `201`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `phone_call` enum value to the `goal` response property for the response status `201`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `purchase` enum value to the `goal` response property for the response status `201`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `quote_request` enum value to the `goal` response property for the response status `201`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `201`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/approve added the new `form_lead` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/approve added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/approve added the new `phone_call` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/approve added the new `purchase` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/approve added the new `quote_request` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/approve added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/archive added the new `form_lead` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/archive added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/archive added the new `phone_call` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/archive added the new `purchase` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/archive added the new `quote_request` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/archive added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/draft added the new `form_lead` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/draft added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/draft added the new `phone_call` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/draft added the new `purchase` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/draft added the new `quote_request` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/draft added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/guardrail-check added the new `pack_claim` enum value to the `findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/guardrail-check added the new `unframed_estimate` enum value to the `findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish added the new `form_lead` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish added the new `phone_call` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish added the new `purchase` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish added the new `quote_request` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/request-changes added the new `form_lead` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/request-changes added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/request-changes added the new `phone_call` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/request-changes added the new `purchase` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/request-changes added the new `quote_request` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/request-changes added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/revise added the new `form_lead` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/revise added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/revise added the new `phone_call` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/revise added the new `purchase` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/revise added the new `quote_request` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/revise added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/schedule added the new `form_lead` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/schedule added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/schedule added the new `phone_call` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/schedule added the new `purchase` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/schedule added the new `quote_request` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/schedule added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/submit added the new `form_lead` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/submit added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/submit added the new `phone_call` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/submit added the new `purchase` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/submit added the new `quote_request` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/submit added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/unschedule added the new `form_lead` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/unschedule added the new `pack_claim` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/unschedule added the new `phone_call` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/unschedule added the new `purchase` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/unschedule added the new `quote_request` enum value to the `goal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/unschedule added the new `unframed_estimate` enum value to the `guardrailCheck/findings/items/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas added the new `form_lead` enum value to the `leadGoal` response property for the response status `201`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas added the new `phone_call` enum value to the `leadGoal` response property for the response status `201`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas added the new `purchase` enum value to the `leadGoal` response property for the response status `201`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas added the new `quote_request` enum value to the `leadGoal` response property for the response status `201`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/confirm added the new `form_lead` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/confirm added the new `phone_call` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/confirm added the new `purchase` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/confirm added the new `quote_request` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/reject added the new `form_lead` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/reject added the new `phone_call` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/reject added the new `purchase` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/reject added the new `quote_request` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/retire added the new `form_lead` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/retire added the new `phone_call` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/retire added the new `purchase` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/retire added the new `quote_request` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/submit added the new `form_lead` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/submit added the new `phone_call` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/submit added the new `purchase` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/insight/personas/{personaId}/submit added the new `quote_request` enum value to the `leadGoal` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve added the new `form_lead` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve added the new `phone_call` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve added the new `purchase` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve added the new `quote_request` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen added the new `form_lead` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen added the new `phone_call` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen added the new `purchase` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen added the new `quote_request` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start added the new `form_lead` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start added the new `phone_call` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start added the new `purchase` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start added the new `quote_request` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/decide added the new `form_lead` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/decide added the new `phone_call` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/decide added the new `purchase` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/decide added the new `quote_request` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/reopen added the new `form_lead` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/reopen added the new `phone_call` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/reopen added the new `purchase` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/reopen added the new `quote_request` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/submit added the new `form_lead` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/submit added the new `phone_call` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/submit added the new `purchase` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/research/submit added the new `quote_request` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake added the new `form_lead` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake added the new `phone_call` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake added the new `purchase` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake added the new `quote_request` enum value to the `brief/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/onboarding/requirements/{key} added the new `content` enum value to the `engine` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/onboarding/requirements/{key} added the new `pipeline` enum value to the `engine` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/onboarding/requirements/{key} added the new `web` enum value to the `engine` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/research/performance/waiver added the new `form_lead` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/research/performance/waiver added the new `phone_call` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/research/performance/waiver added the new `purchase` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/research/performance/waiver added the new `quote_request` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/research/scope added the new `form_lead` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/research/scope added the new `phone_call` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/research/scope added the new `purchase` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/research/scope added the new `quote_request` enum value to the `scope/anyOf[subschema #1]/audiences/items/primaryConversion` response property for the response status `200`

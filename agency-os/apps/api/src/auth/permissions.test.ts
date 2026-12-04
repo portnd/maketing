@@ -33,9 +33,16 @@ describe('roleGrants', () => {
   // growth.read, growth.write,
   // insight.read, insight.write,
   // media.read, media.write, media.approve, media.kill,
-  // web.launch.read, web.launch.manage, web.launch.approve_client,
+  // web.launch.read, web.launch.manage,
+  // research.read, research.write, research.manage,
+  // local_search.read, local_search.write, local_search.approve,
   // member.read, member.manage, budget.read
   type Row = [
+    boolean,
+    boolean,
+    boolean,
+    boolean,
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -109,7 +116,12 @@ describe('roleGrants', () => {
       T,
       T,
       T,
-      F,
+      T,
+      T,
+      T,
+      T,
+      T,
+      T,
       T,
       T,
       T,
@@ -146,6 +158,11 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      T,
+      T,
+      T,
+      T,
+      T,
       T,
       T,
       F,
@@ -187,7 +204,12 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      T,
       F,
+      F,
+      T,
+      T,
+      T,
       F,
       F,
       F,
@@ -222,6 +244,11 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      F,
+      F,
+      T,
+      F,
+      T,
       F,
       F,
       T,
@@ -265,6 +292,11 @@ describe('roleGrants', () => {
       T,
       T,
       F,
+      T,
+      F,
+      F,
+      T,
+      F,
       F,
       F,
       F,
@@ -304,6 +336,11 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      T,
+      F,
+      F,
+      T,
+      T,
       F,
       F,
       F,
@@ -344,6 +381,11 @@ describe('roleGrants', () => {
       T,
       F,
       T,
+      F,
+      F,
+      T,
+      T,
+      T,
       T,
       T,
       F,
@@ -378,6 +420,11 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      F,
+      F,
+      T,
+      F,
+      T,
       F,
       F,
       T,
@@ -421,6 +468,11 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      T,
+      F,
+      F,
+      T,
+      F,
       F,
       F,
       F,
@@ -429,7 +481,7 @@ describe('roleGrants', () => {
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(37);
+    expect(PERMISSIONS).toHaveLength(42);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [
@@ -468,7 +520,31 @@ describe('grantedPermissions', () => {
       'insight.read',
       'media.read',
       'web.launch.read',
+      'research.read',
+      'local_search.read',
     ]);
+  });
+});
+
+describe('local search grants (ADR 0050)', () => {
+  const holders = (permission: Permission) => ROLES.filter((role) => roleGrants(role, permission));
+
+  it('lets every role read listings, de-identified reviews, replies, requests and the GEO view', () => {
+    expect(holders('local_search.read')).toEqual([...ROLES]);
+  });
+
+  it('lets the people who run the brand’s reputation record, draft, submit and mark done', () => {
+    expect(holders('local_search.write')).toEqual([
+      'agency_owner',
+      'strategist',
+      'creative',
+      'ops',
+      'client_admin',
+    ]);
+  });
+
+  it('signs public replies and requests off with the people who approve content', () => {
+    expect(holders('local_search.approve')).toEqual(holders('content.approve'));
   });
 });
 
@@ -557,18 +633,36 @@ describe('insight grants (ADR 0035)', () => {
   });
 });
 
-describe('web launch grants (ADR 0044)', () => {
+describe('web launch grants (ADR 0044, ADR 0047)', () => {
   const holders = (permission: Permission) => ROLES.filter((role) => roleGrants(role, permission));
 
-  it('lets every role read the launch project, its research and the dossier', () => {
+  it('lets every role read the launch project and the research it consumes', () => {
     expect(holders('web.launch.read')).toEqual([...ROLES]);
   });
 
-  it('lets the people who run the launch manage it and decide the research gate (§8.15.9)', () => {
+  it('lets the people who run the launch manage it (§8.15.9)', () => {
     expect(holders('web.launch.manage')).toEqual(['agency_owner', 'strategist']);
   });
 
-  it('leaves confirming the personas of a launch to the client (§8.15.9)', () => {
-    expect(holders('web.launch.approve_client')).toEqual(['client_admin', 'client_approver']);
+  it('has no launch-level persona gate any more: personas are confirmed one by one', () => {
+    expect((PERMISSIONS as readonly string[]).includes('web.launch.approve_client')).toBe(false);
+  });
+});
+
+describe('brand research grants (ADR 0047)', () => {
+  const holders = (permission: Permission) => ROLES.filter((role) => roleGrants(role, permission));
+
+  it('lets every role read the research program, its artefacts and the dossier', () => {
+    expect(holders('research.read')).toEqual([...ROLES]);
+  });
+
+  it('lets the people who research the market record it, submit it and decide its gate', () => {
+    expect(holders('research.write')).toEqual(['agency_owner', 'strategist']);
+    expect(holders('research.manage')).toEqual(['agency_owner', 'strategist']);
+  });
+
+  it('moves research with the same role spread the launch permissions had', () => {
+    expect(holders('research.read')).toEqual(holders('web.launch.read'));
+    expect(holders('research.write')).toEqual(holders('web.launch.manage'));
   });
 });

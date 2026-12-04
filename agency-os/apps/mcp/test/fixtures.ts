@@ -641,15 +641,35 @@ export const LAUNCH_KEYWORD = '01938f3e-0000-7000-8000-00000000a502';
 export const LAUNCH_COMPETITOR = '01938f3e-0000-7000-8000-00000000a503';
 export const LAUNCH_OPPORTUNITY = '01938f3e-0000-7000-8000-00000000a504';
 
+export const RESEARCH_PROGRAM = '01938f3e-0000-7000-8000-00000000a509';
+
 export const LAUNCH_VIEW = {
-  project: { id: LAUNCH_PROJECT, stage: 'research', openGate: null, briefVersion: 1 },
+  project: {
+    id: LAUNCH_PROJECT,
+    stage: 'research',
+    briefVersion: 1,
+    researchProgramId: null,
+    researchDossierVersion: null,
+  },
+  research: {
+    programId: RESEARCH_PROGRAM,
+    stage: 'collecting',
+    approvedDossierVersion: null,
+    approved: false,
+  },
   next: {
-    stage: 'research_approved',
+    stage: 'strategy',
     locked: false,
     prompt: 'research_market_and_audience',
     waitingOn: null,
   },
+};
+export const RESEARCH_VIEW = {
+  program: { id: RESEARCH_PROGRAM, stage: 'collecting', scopeVersion: 1, openGate: null },
+  scope: { version: 1, goals: ['เพิ่มการจอง'] },
+  next: { prompt: 'research_market_and_audience', waitingOn: null },
   progress: [{ check: 'keyword_universe', done: false, have: 1, need: 150 }],
+  collectors: [{ name: 'pagespeed', state: 'ready' }],
 };
 export const LAUNCH_KEYWORD_RECORD = {
   id: LAUNCH_KEYWORD,
@@ -691,6 +711,60 @@ export const LAUNCH_DOSSIER = {
   ],
 };
 
+export const LOCATION = '01938f3e-0000-7000-8000-00000000c001';
+export const REVIEW = '01938f3e-0000-7000-8000-00000000c002';
+export const REPLY = '01938f3e-0000-7000-8000-00000000c003';
+export const LOCAL_LOCATION = {
+  id: LOCATION,
+  placeId: 'ChIJ0000000000000000',
+  reviewUrl: 'https://g.page/r/example-listing/review',
+  name: 'บ้านเสียงบำบัด สาขาตัวอย่าง',
+  categories: ['สปา'],
+  verified: true,
+  managerAccess: true,
+};
+export const LOCAL_RATING = {
+  id: '01938f3e-0000-7000-8000-00000000c004',
+  locationId: LOCATION,
+  capturedOn: '2026-12-03',
+  rating: 4.7,
+  reviewCount: 32,
+  source: 'manual',
+};
+export const LOCAL_REVIEW = {
+  id: REVIEW,
+  locationId: LOCATION,
+  rating: 2,
+  reviewedOn: '2026-12-01',
+  body: 'รอนานกว่าที่นัดไว้',
+  ownerReplied: false,
+  escalation: 'open',
+};
+export const LOCAL_REPLY = {
+  id: REPLY,
+  reviewId: REVIEW,
+  body: 'ขออภัยค่ะ รบกวนทักไลน์ของร้านเพื่อให้ทีมงานช่วยดูแลนะคะ',
+  status: 'draft',
+};
+export const LOCAL_REQUEST = {
+  id: '01938f3e-0000-7000-8000-00000000c005',
+  contact: { kind: 'booking_customer', ref: '01938f3e-0000-7000-8000-00000000c006' },
+  trigger: 'booking_completed',
+  channel: 'line',
+  message: 'ขอบคุณที่ใช้บริการค่ะ',
+  status: 'draft',
+  createdAt: '2026-12-03T03:00:00.000Z',
+};
+export const LOCAL_FACT_CHECK = {
+  id: '01938f3e-0000-7000-8000-00000000c007',
+  assistant: 'chatgpt',
+  observedOn: '2026-12-02',
+  topic: 'price',
+  verdict: 'outdated',
+  fixTarget: 'website',
+  status: 'open',
+};
+
 export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[] }[] } {
   const calls: { method: string; args: unknown[] }[] = [];
   const record = <T>(method: string, args: unknown[], value: T) => {
@@ -703,7 +777,17 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
       record('workspaces', args, [
         { tenantId: TENANT, tenantName: 'Sound Healing', role: 'agency_owner' },
       ]),
-    brands: (...args) => record('brands', args, [{ id: BRAND, name: 'บ้านเสียงบำบัด' }]),
+    brands: (...args) =>
+      record('brands', args, [
+        { id: BRAND, name: 'บ้านเสียงบำบัด', businessModel: null, claimPacks: [] },
+      ]),
+    brand: (...args) =>
+      record('brand', args, {
+        id: BRAND,
+        name: 'บ้านเสียงบำบัด',
+        businessModel: null,
+        claimPacks: [],
+      }),
     dataConnections: (...args) =>
       record('dataConnections', args, [
         {
@@ -1157,7 +1241,11 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
           default: null,
           line_add: null,
           booking_request: 'https://sonora.example/book',
+          quote_request: null,
           b2b_quote: null,
+          phone_call: null,
+          form_lead: null,
+          purchase: null,
         },
         halfLifeWeeks: 6,
         staleAfterWeeks: 8,
@@ -1178,8 +1266,32 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         },
         allowedActions: ['approve', 'reject'],
       }),
+    recordGbpLocation: (...args) => record('recordGbpLocation', args, LOCAL_LOCATION),
+    recordRatingSnapshot: (...args) => record('recordRatingSnapshot', args, LOCAL_RATING),
+    importReviews: (...args) =>
+      record('importReviews', args, {
+        received: 2,
+        imported: 1,
+        duplicates: 1,
+        escalated: 1,
+        reviews: [LOCAL_REVIEW],
+      }),
+    listReviews: (...args) =>
+      record('listReviews', args, { items: [LOCAL_REVIEW], nextCursor: 'next-page' }),
+    getReview: (...args) => record('getReview', args, LOCAL_REVIEW),
+    draftReviewReply: (...args) => record('draftReviewReply', args, LOCAL_REPLY),
+    submitReviewReply: (...args) =>
+      record('submitReviewReply', args, {
+        ...LOCAL_REPLY,
+        status: 'pending_approval',
+        approvalId: '01938f3e-0000-7000-8000-00000000c008',
+      }),
+    listReviewRequests: (...args) => record('listReviewRequests', args, { items: [LOCAL_REQUEST] }),
+    recordGeoFactCheck: (...args) => record('recordGeoFactCheck', args, LOCAL_FACT_CHECK),
     getLaunchProject: (...args) => record('getLaunchProject', args, LAUNCH_VIEW),
     saveLaunchIntake: (...args) => record('saveLaunchIntake', args, LAUNCH_VIEW),
+    getResearchProgram: (...args) => record('getResearchProgram', args, RESEARCH_VIEW),
+    saveResearchScope: (...args) => record('saveResearchScope', args, RESEARCH_VIEW),
     recordKeyword: (...args) => record('recordKeyword', args, LAUNCH_KEYWORD_RECORD),
     listKeywordUniverse: (...args) => record('listKeywordUniverse', args, LAUNCH_UNIVERSE),
     recordCompetitor: (...args) => record('recordCompetitor', args, LAUNCH_COMPETITOR_RECORD),
@@ -1192,7 +1304,12 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     getGeoBaseline: (...args) => record('getGeoBaseline', args, LAUNCH_GEO_BOARD),
     captureGeoBaseline: (...args) => record('captureGeoBaseline', args, LAUNCH_GEO_BASELINE),
     getResearchDossier: (...args) => record('getResearchDossier', args, LAUNCH_DOSSIER),
-    submitResearchForApproval: (...args) => record('submitResearchForApproval', args, LAUNCH_VIEW),
+    submitResearchForApproval: (...args) =>
+      record('submitResearchForApproval', args, {
+        ...RESEARCH_VIEW,
+        program: { ...RESEARCH_VIEW.program, stage: 'submitted' },
+        next: { prompt: null, waitingOn: 'research_approval' },
+      }),
     recordEvidence: (...args) => record('recordEvidence', args, INSIGHT_EVIDENCE),
     listEvidence: (...args) => record('listEvidence', args, [INSIGHT_EVIDENCE]),
     proposeFinding: (...args) => record('proposeFinding', args, INSIGHT_FINDING),

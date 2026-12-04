@@ -23,6 +23,8 @@ import {
   campaignCode,
   campaignCodeIn,
   landingUrl,
+  LANDING_GOALS,
+  LANDING_PAGE_KEYS,
   NO_LANDING_PAGES,
   trackingLink,
 } from './tracking-link.js';
@@ -112,6 +114,42 @@ describe('tracking links', () => {
     expect(trackingLink({ ...linked, channel: 'website' }, pages)).toBeNull();
   });
 
+  it('has a landing page per lead conversion and sends each goal to its own (ADR 0049)', () => {
+    expect(LANDING_GOALS).toEqual([
+      'line_add',
+      'booking_request',
+      'quote_request',
+      'b2b_quote',
+      'phone_call',
+      'form_lead',
+      'purchase',
+    ]);
+    expect(LANDING_PAGE_KEYS).toEqual(['default', ...LANDING_GOALS]);
+    expect(Object.keys(NO_LANDING_PAGES)).toEqual([...LANDING_PAGE_KEYS]);
+    for (const goal of LANDING_GOALS) {
+      const own = {
+        ...NO_LANDING_PAGES,
+        default: 'https://brand.example/',
+        [goal]: `https://brand.example/${goal}`,
+      };
+      expect(trackingLink({ ...linked, goal, variantLabel: null }, own)).toBe(
+        `https://brand.example/${goal}?utm_source=instagram&utm_medium=social&utm_campaign=ct-0123456789ab`,
+      );
+      expect(
+        trackingLink(
+          {
+            ...linked,
+            goal: 'quote_request' === goal ? 'purchase' : 'quote_request',
+            variantLabel: null,
+          },
+          own,
+        ),
+      ).toBe(
+        'https://brand.example/?utm_source=instagram&utm_medium=social&utm_campaign=ct-0123456789ab',
+      );
+    }
+  });
+
   it('accepts only https landing pages and drops their utm parameters and fragment', () => {
     expect(landingUrl('https://brand.example/a?utm_campaign=x&UTM_Source=y&keep=1#frag')).toBe(
       'https://brand.example/a?keep=1',
@@ -158,6 +196,19 @@ describe('settings', () => {
     ).toMatchObject({
       ok: false,
       error: { details: { field: 'landingPages.b2b_quote' } },
+    });
+    expect(
+      applySettings(DEFAULT_SETTINGS, {
+        landingPages: { quote_request: 'https://brand.example/survey', purchase: 'ftp://x.co' },
+      }),
+    ).toMatchObject({ ok: false, error: { details: { field: 'landingPages.purchase' } } });
+    expect(
+      applySettings(DEFAULT_SETTINGS, {
+        landingPages: { phone_call: 'https://brand.example/call' },
+      }),
+    ).toMatchObject({
+      ok: true,
+      value: { landingPages: { phone_call: 'https://brand.example/call' } },
     });
     expect(applySettings(DEFAULT_SETTINGS, { halfLifeWeeks: 0 })).toMatchObject({
       ok: false,

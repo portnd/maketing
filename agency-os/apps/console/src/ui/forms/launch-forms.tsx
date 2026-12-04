@@ -1,26 +1,32 @@
 'use client';
 
+import { B2B_CONVERSIONS, B2C_CONVERSIONS, conversionLabel } from '../conversions';
 import type { ReactNode } from 'react';
 import type { FormState } from '../../server/actions/form-state';
-import type { LaunchBrief } from '../../server/api/launch-client';
+import type { BriefFields } from '../launch-view';
 import { Button, describedBy, Field, INPUT_CLASS } from '../components';
 import { REOPEN_REASONS, reopenReasonLabel } from '../launch-labels';
 import { FormNotice } from './form-notice';
 import { fieldError, useActionForm, type FormAction } from './use-action-form';
 
 /**
- * The launch tab's forms (ADR 0044). The API decides who may submit each (web.launch.manage, or
- * web.launch.approve_client for the client's persona confirmation); the page only hides what the
- * role lacks.
+ * The launch and research tabs' forms (ADR 0044, ADR 0047). The API decides who may submit each
+ * (web.launch.manage for the launch; research.write and research.manage for research); the page
+ * only hides what the role lacks.
  */
 
-/** The Launch Brief (D14): goals, the audiences with their primary conversion, site, constraints. */
+/**
+ * The Launch Brief or the research scope (D14): goals, the audiences with their primary
+ * conversion, site, constraints. The same fields; `kind` names the form.
+ */
 export function IntakeForm({
   action,
   brief,
+  kind = 'brief',
 }: {
   readonly action: FormAction<FormState>;
-  readonly brief: LaunchBrief | null;
+  readonly brief: BriefFields | null;
+  readonly kind?: 'brief' | 'scope';
 }): ReactNode {
   // A saved brief stays in the form, so keep what is typed after a save too.
   const { state, pending, formRef, onSubmit } = useActionForm(action, undefined, null);
@@ -39,7 +45,7 @@ export function IntakeForm({
       ref={formRef}
       onSubmit={onSubmit}
       className="space-y-4"
-      aria-label="โจทย์การเปิดตัวเว็บ"
+      aria-label={kind === 'scope' ? 'ขอบเขตงานวิจัยแบรนด์' : 'โจทย์การเปิดตัวเว็บ'}
       noValidate
     >
       <Field id="launch-goals" label="เป้าหมายธุรกิจ (1–3 ข้อ บรรทัดละข้อ)" error={errors.goals}>
@@ -68,8 +74,11 @@ export function IntakeForm({
             defaultValue={b2c?.primaryConversion ?? 'booking_request'}
             className={INPUT_CLASS}
           >
-            <option value="booking_request">ขอจอง</option>
-            <option value="line_add">เพิ่มเพื่อน LINE</option>
+            {B2C_CONVERSIONS.map((value) => (
+              <option key={value} value={value}>
+                {conversionLabel(value)}
+              </option>
+            ))}
           </select>
         </Field>
         <Field id="launch-b2c-description" label="ใครคือกลุ่ม B2C" error={errors.b2cDescription}>
@@ -84,8 +93,25 @@ export function IntakeForm({
         </Field>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="b2b" defaultChecked={b2b !== undefined} />
-          องค์กร (B2B) · conversion: ขอใบเสนอราคา
+          องค์กร (B2B)
         </label>
+        <Field id="launch-b2b-conversion" label="Conversion หลักของ B2B" error={undefined}>
+          <select
+            id="launch-b2b-conversion"
+            name="b2bConversion"
+            defaultValue={b2b?.primaryConversion ?? 'b2b_quote'}
+            className={INPUT_CLASS}
+          >
+            {B2B_CONVERSIONS.map((value) => (
+              <option key={value} value={value}>
+                {conversionLabel(value)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <p className="text-xs text-slate-600">
+          ระบบตรวจว่า conversion ตรงกับรูปแบบธุรกิจของแบรนด์ (ADR 0049)
+        </p>
         <Field id="launch-b2b-description" label="ใครคือกลุ่ม B2B" error={errors.b2bDescription}>
           <input
             id="launch-b2b-description"
@@ -122,51 +148,79 @@ export function IntakeForm({
         />
       </Field>
       <Button type="submit" disabled={pending}>
-        {pending ? 'กำลังบันทึก…' : 'บันทึกโจทย์'}
+        {pending ? 'กำลังบันทึก…' : kind === 'scope' ? 'บันทึกขอบเขตงานวิจัย' : 'บันทึกโจทย์'}
       </Button>
       <FormNotice state={state} />
     </form>
   );
 }
 
-/** Approve or reject an open gate, with an optional note. */
-export function GateDecisionForm({
+/** Approve or reject the submitted Research Dossier, with an optional note. */
+export function ResearchDecisionForm({
   action,
-  gate,
 }: {
   readonly action: FormAction<FormState>;
-  readonly gate: 'research_approved' | 'personas_confirmed';
 }): ReactNode {
   const { state, pending, formRef, onSubmit } = useActionForm(action);
-  const id = `gate-note-${gate}`;
   const error = fieldError(state, 'note');
-  const confirm = gate === 'personas_confirmed';
   return (
     <form
       ref={formRef}
       onSubmit={onSubmit}
       className="space-y-2"
-      aria-label={confirm ? 'ยืนยันกลุ่มลูกค้าสำหรับเว็บ' : 'อนุมัติงานวิจัย'}
+      aria-label="อนุมัติงานวิจัยแบรนด์"
       noValidate
     >
-      <Field id={id} label="หมายเหตุ (ไม่บังคับ)" error={error}>
+      <Field id="research-note" label="หมายเหตุ (ไม่บังคับ)" error={error}>
         <textarea
-          id={id}
+          id="research-note"
           name="note"
           rows={2}
           maxLength={500}
           className={INPUT_CLASS}
-          {...describedBy(id, error)}
+          {...describedBy('research-note', error)}
         />
       </Field>
       <div className="flex gap-2">
         <Button type="submit" name="decision" value="approve" disabled={pending}>
-          {confirm ? 'ยืนยันกลุ่มลูกค้า' : 'อนุมัติงานวิจัย'}
+          อนุมัติงานวิจัย
         </Button>
         <Button type="submit" name="decision" value="reject" variant="secondary" disabled={pending}>
           ไม่อนุมัติ
         </Button>
       </div>
+      <FormNotice state={state} />
+    </form>
+  );
+}
+
+/** Reopen approved research, with a reason from the list. */
+export function ResearchReopenForm({
+  action,
+}: {
+  readonly action: FormAction<FormState>;
+}): ReactNode {
+  const { state, pending, formRef, onSubmit } = useActionForm(action);
+  return (
+    <form
+      ref={formRef}
+      onSubmit={onSubmit}
+      className="space-y-2"
+      aria-label="เปิดงานวิจัยกลับมาแก้"
+      noValidate
+    >
+      <Field id="research-reopen-reason" label="เหตุผล" error={fieldError(state, 'reason')}>
+        <select id="research-reopen-reason" name="reason" className={INPUT_CLASS}>
+          {REOPEN_REASONS.map((reason) => (
+            <option key={reason} value={reason}>
+              {reopenReasonLabel(reason)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Button type="submit" variant="secondary" disabled={pending}>
+        เปิดงานวิจัยกลับมาแก้
+      </Button>
       <FormNotice state={state} />
     </form>
   );
@@ -181,7 +235,7 @@ export function ReopenForm({ action }: { readonly action: FormAction<FormState> 
       <div className="grid gap-2 sm:grid-cols-2">
         <Field id="reopen-to" label="ย้อนไปขั้น" error={fieldError(state, 'to')}>
           <select id="reopen-to" name="to" defaultValue="research" className={INPUT_CLASS}>
-            <option value="research">วิจัยตลาดและลูกค้า</option>
+            <option value="research">รองานวิจัยแบรนด์</option>
             <option value="intake">รับโจทย์ (Intake)</option>
           </select>
         </Field>

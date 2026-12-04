@@ -118,6 +118,8 @@ describe('item embeddings (PostgreSQL + pgvector)', () => {
       uow: createKyselyContentUnitOfWork({ db, ids, clock }),
       brands: {
         brandExists: (ref) => Promise.resolve(known.has(ref.brandId)),
+        businessModel: (ref) =>
+          Promise.resolve(known.has(ref.brandId) ? { businessModel: null, claimPacks: [] } : null),
         approvedGuardrails: () =>
           Promise.resolve({
             profileVersion: 1,

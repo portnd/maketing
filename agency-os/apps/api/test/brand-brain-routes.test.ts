@@ -24,7 +24,7 @@ const DOC_URL = `${BASE}/${BRAND_1}/documents/${DOCUMENT_1}`;
 
 interface RouteCase {
   readonly name: string;
-  readonly method: 'GET' | 'POST' | 'DELETE';
+  readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   readonly url: string;
   readonly permission: Permission;
   readonly payload?: Record<string, unknown>;
@@ -47,6 +47,14 @@ const ROUTES: readonly RouteCase[] = [
     method: 'GET',
     url: `${BASE}/${BRAND_1}`,
     permission: 'brand.read',
+    status: 200,
+  },
+  {
+    name: 'set business model',
+    method: 'PUT',
+    url: `${BASE}/${BRAND_1}/business-model`,
+    permission: 'brand.profile.approve',
+    payload: { businessModel: 'quote_project', claimPacks: ['financial_return'] },
     status: 200,
   },
   {
@@ -228,7 +236,13 @@ describe('Brand Brain routes', () => {
       const first = await send({ method: 'GET', url: `${BASE}?limit=1` });
       expect(first.json()).toEqual({
         items: [
-          { id: BRAND_1, name: 'Sonora Sound Studio', createdAt: '2026-12-01T03:00:00.000Z' },
+          {
+            id: BRAND_1,
+            name: 'Sonora Sound Studio',
+            businessModel: null,
+            claimPacks: [],
+            createdAt: '2026-12-01T03:00:00.000Z',
+          },
         ],
         nextCursor: encodeIdCursor(BRAND_1),
       });
@@ -269,6 +283,45 @@ describe('Brand Brain routes', () => {
       api.brandBrainPort.next = err(new AppError('CONFLICT', 'exists'));
       const response = await send({ method: 'POST', url: BASE, payload: { name: 'Sonora' } });
       expect(response.statusCode).toBe(409);
+    });
+
+    it('sets the business model and claim packs and returns the brand', async () => {
+      const response = await send({
+        method: 'PUT',
+        url: `${BASE}/${BRAND_1}/business-model`,
+        payload: { businessModel: 'quote_project', claimPacks: ['financial_return'] },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        id: BRAND_1,
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      });
+      expect(api.brandBrainPort.calls.at(-1)?.args.slice(1)).toEqual([
+        BRAND_1,
+        { businessModel: 'quote_project', claimPacks: ['financial_return'] },
+      ]);
+    });
+
+    it.each([
+      {},
+      { businessModel: 'solar', claimPacks: [] },
+      { businessModel: 'quote_project' },
+      { businessModel: 'quote_project', claimPacks: ['none'] },
+      { businessModel: null, claimPacks: [] },
+      { businessModel: 'quote_project', claimPacks: [], extra: 1 },
+      {
+        businessModel: 'quote_project',
+        claimPacks: ['health_wellness', 'financial_return', 'regulated_finance', 'health_wellness'],
+      },
+    ])('rejects an invalid business model body %#', async (payload) => {
+      const response = await send({
+        method: 'PUT',
+        url: `${BASE}/${BRAND_1}/business-model`,
+        payload,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(api.brandBrainPort.calls).toHaveLength(0);
     });
 
     it('answers 404 for an unknown brand and 400 for a malformed id', async () => {

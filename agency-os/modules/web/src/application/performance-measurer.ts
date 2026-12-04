@@ -64,7 +64,7 @@ export function createPerformanceMeasurer(deps: {
         target: { type: 'performance_run', id: stored.id },
         metadata: {
           runId: stored.id,
-          projectId: stored.projectId,
+          programId: stored.programId,
           status: stored.status,
           failureCode: stored.failureCode,
           performance: stored.measurement?.scores.performance ?? null,

@@ -29,13 +29,14 @@ describe('dossier checks', () => {
     expect(dossier.passed).toBe(true);
     expect(dossier).not.toHaveProperty('evidenceExcerpts');
     expect(dossier).not.toHaveProperty('gapNotes');
+    expect(dossier).not.toHaveProperty('healthGuard');
     expect(JSON.stringify(assembleDossier(base()))).toBe(JSON.stringify(dossier));
-    expect(assembleDossier({ ...base(), brief: null }).passed).toBe(false);
+    expect(assembleDossier({ ...base(), scope: null }).passed).toBe(false);
   });
 
-  it('fails without a brief, and the persona check with it', () => {
-    expect(failing({ ...base(), brief: null })).toEqual([
-      'brief_complete',
+  it('fails without a research scope, and the persona check with it', () => {
+    expect(failing({ ...base(), scope: null })).toEqual([
+      'scope_complete',
       'personas_per_audience',
     ]);
   });
@@ -96,7 +97,7 @@ describe('dossier checks', () => {
       detail: { missing: 'b2b' },
     });
     expect(
-      uncoveredAudiences(inputs.brief?.audiences ?? [], [
+      uncoveredAudiences(inputs.scope?.audiences ?? [], [
         { audience: 'b2c', status: 'pending_confirmation' },
       ]),
     ).toEqual(['b2c', 'b2b']);
@@ -167,18 +168,18 @@ describe('dossier checks', () => {
     expect(failing({ ...noRun, performance: { run: null, waiver: 'ลูกค้ายังไม่ให้วัดเว็บเดิม' } })).toEqual(
       [],
     );
-    const brief = inputs.brief;
-    if (brief === null) throw new Error('fixture');
-    expect(failing({ ...noRun, brief: { ...brief, currentSiteUrl: null } })).toEqual([]);
+    const scope = inputs.scope;
+    if (scope === null) throw new Error('fixture');
+    expect(failing({ ...noRun, scope: { ...scope, currentSiteUrl: null } })).toEqual([]);
   });
 
-  it('finds health-condition segmentation in personas, findings, the brief and active topics', () => {
+  it('finds health-condition segmentation in personas, findings, the scope and active topics', () => {
     const inputs = base();
-    const brief = inputs.brief;
+    const scope = inputs.scope;
     const [persona, ...personas] = inputs.personas;
     const [finding, ...findings] = inputs.findings;
     const [topic, ...topics] = inputs.opportunities;
-    if (brief === null || persona === undefined || finding === undefined || topic === undefined) {
+    if (scope === null || persona === undefined || finding === undefined || topic === undefined) {
       throw new Error('fixture');
     }
     const health = (changed: DossierInputs) =>
@@ -198,9 +199,9 @@ describe('dossier checks', () => {
     expect(
       health({
         ...inputs,
-        brief: {
-          ...brief,
-          audiences: [{ ...brief.audiences[0], description: 'ผู้ป่วยซึมเศร้า' } as never],
+        scope: {
+          ...scope,
+          audiences: [{ ...scope.audiences[0], description: 'ผู้ป่วยซึมเศร้า' } as never],
         },
       })?.pass,
     ).toBe(false);
@@ -214,6 +215,24 @@ describe('dossier checks', () => {
         opportunities: [{ ...topic, title: 'insomnia', status: 'excluded' }, ...topics],
       })?.pass,
     ).toBe(true);
+  });
+
+  it('passes the health check as not applicable without the health_wellness pack (ADR 0049)', () => {
+    const inputs = base();
+    const [persona, ...personas] = inputs.personas;
+    if (persona === undefined) throw new Error('fixture');
+    const checks = dossierChecks({
+      ...inputs,
+      healthGuard: false,
+      personas: [{ ...persona, cta: 'แก้นอนไม่หลับ' }, ...personas],
+    });
+    expect(checks.map((row) => row.id)).toEqual(dossierChecks(inputs).map((row) => row.id));
+    expect(checks.find((row) => row.id === 'no_health_segmentation')).toEqual({
+      id: 'no_health_segmentation',
+      pass: true,
+      reason: 'Not applicable: the brand has no health_wellness claim pack',
+      detail: { places: 0 },
+    });
   });
 
   it('flags evidence or gap notes that still point at a person', () => {

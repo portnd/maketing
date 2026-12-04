@@ -9,6 +9,8 @@ import * as growth from '../server/actions/growth-handlers';
 import * as insight from '../server/actions/insight-handlers';
 import * as handlers from '../server/actions/handlers';
 import * as launch from '../server/actions/launch-handlers';
+import * as research from '../server/actions/research-handlers';
+import * as local from '../server/actions/local-search-handlers';
 import * as media from '../server/actions/media-handlers';
 import * as pipeline from '../server/actions/pipeline-handlers';
 import { requireApi } from '../server/request';
@@ -31,6 +33,15 @@ export async function createBrandAction(
   form: FormData,
 ): Promise<FormState> {
   return finish(await handlers.createBrand(await requireApi('/'), tenantId, form));
+}
+
+export async function setBusinessModelAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await handlers.setBusinessModel(await requireApi('/'), tenantId, brandId, form));
 }
 
 export async function addDocumentAction(
@@ -504,6 +515,192 @@ export async function markBudgetProposalAppliedAction(
   );
 }
 
+// Local Search (ADR 0050): records and approvals only; nothing is posted on Google or sent.
+
+export async function recordLocalLocationAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.recordLocation(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function updateLocalLocationAction(
+  tenantId: string,
+  brandId: string,
+  locationId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.updateLocation(await requireApi('/'), tenantId, brandId, locationId, form),
+  );
+}
+
+export async function recordLocalRatingAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.recordRating(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function importLocalReviewsAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.importReviews(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function resolveReviewEscalationAction(
+  tenantId: string,
+  brandId: string,
+  reviewId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.resolveEscalation(await requireApi('/'), tenantId, brandId, reviewId, form),
+  );
+}
+
+export async function draftReviewReplyAction(
+  tenantId: string,
+  brandId: string,
+  reviewId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.draftReply(await requireApi('/'), tenantId, brandId, reviewId, form));
+}
+
+export async function updateReviewReplyAction(
+  tenantId: string,
+  brandId: string,
+  replyId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.updateReply(await requireApi('/'), tenantId, brandId, replyId, form));
+}
+
+export async function submitReviewReplyAction(
+  tenantId: string,
+  brandId: string,
+  replyId: string,
+): Promise<FormState> {
+  return finish(
+    await local.itemStep(await requireApi('/'), 'submitReply', tenantId, brandId, replyId),
+  );
+}
+
+export async function markReviewReplyPostedAction(
+  tenantId: string,
+  brandId: string,
+  replyId: string,
+): Promise<FormState> {
+  return finish(
+    await local.itemStep(await requireApi('/'), 'markReplyPosted', tenantId, brandId, replyId),
+  );
+}
+
+export async function decideReviewReplyAction(
+  tenantId: string,
+  brandId: string,
+  replyId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.decideItem(await requireApi('/'), 'reply', tenantId, brandId, replyId, form),
+  );
+}
+
+export async function createReviewRequestAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.createRequest(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function updateReviewRequestAction(
+  tenantId: string,
+  brandId: string,
+  requestId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.updateRequest(await requireApi('/'), tenantId, brandId, requestId, form),
+  );
+}
+
+export async function submitReviewRequestAction(
+  tenantId: string,
+  brandId: string,
+  requestId: string,
+): Promise<FormState> {
+  return finish(
+    await local.itemStep(await requireApi('/'), 'submitRequest', tenantId, brandId, requestId),
+  );
+}
+
+export async function markReviewRequestSentAction(
+  tenantId: string,
+  brandId: string,
+  requestId: string,
+): Promise<FormState> {
+  return finish(
+    await local.itemStep(await requireApi('/'), 'markRequestSent', tenantId, brandId, requestId),
+  );
+}
+
+export async function decideReviewRequestAction(
+  tenantId: string,
+  brandId: string,
+  requestId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.decideItem(await requireApi('/'), 'request', tenantId, brandId, requestId, form),
+  );
+}
+
+export async function generateAreaPagesAction(
+  tenantId: string,
+  brandId: string,
+): Promise<FormState> {
+  return finish(await local.generateAreaPages(await requireApi('/'), tenantId, brandId));
+}
+
+export async function recordGeoFactCheckAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.recordFactCheck(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function resolveGeoFactCheckAction(
+  tenantId: string,
+  brandId: string,
+  factCheckId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.resolveFactCheck(await requireApi('/'), tenantId, brandId, factCheckId, form),
+  );
+}
+
 // Insight (ADR 0035).
 
 export async function decidePersonaAction(
@@ -528,7 +725,7 @@ export async function retirePersonaAction(
   return finish(await insight.retirePersona(await requireApi('/'), tenantId, brandId, personaId));
 }
 
-// Website launches (ADR 0044).
+// Website launches (ADR 0044 as amended by ADR 0047).
 
 export async function saveLaunchIntakeAction(
   tenantId: string,
@@ -546,26 +743,6 @@ export async function approveLaunchIntakeAction(
   _form: FormData,
 ): Promise<FormState> {
   return finish(await launch.approveIntake(await requireApi('/'), tenantId, brandId));
-}
-
-export async function submitLaunchGateAction(
-  tenantId: string,
-  brandId: string,
-  gate: string,
-  _previous: FormState,
-  _form: FormData,
-): Promise<FormState> {
-  return finish(await launch.submitGate(await requireApi('/'), tenantId, brandId, gate));
-}
-
-export async function decideLaunchGateAction(
-  tenantId: string,
-  brandId: string,
-  gate: string,
-  _previous: FormState,
-  form: FormData,
-): Promise<FormState> {
-  return finish(await launch.decideGate(await requireApi('/'), tenantId, brandId, gate, form));
 }
 
 export async function reopenLaunchAction(
@@ -586,22 +763,60 @@ export async function startLaunchStrategyAction(
   return finish(await launch.startStrategy(await requireApi('/'), tenantId, brandId));
 }
 
-export async function setLaunchWaiverAction(
+// Brand research (ADR 0047).
+
+export async function saveResearchScopeAction(
   tenantId: string,
   brandId: string,
   _previous: FormState,
   form: FormData,
 ): Promise<FormState> {
-  return finish(await launch.setWaiver(await requireApi('/'), tenantId, brandId, form));
+  return finish(await research.saveScope(await requireApi('/'), tenantId, brandId, form));
 }
 
-export async function clearLaunchWaiverAction(
+export async function submitResearchAction(
   tenantId: string,
   brandId: string,
   _previous: FormState,
   _form: FormData,
 ): Promise<FormState> {
-  return finish(await launch.clearWaiver(await requireApi('/'), tenantId, brandId));
+  return finish(await research.submitResearch(await requireApi('/'), tenantId, brandId));
+}
+
+export async function decideResearchAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await research.decideResearch(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function reopenResearchAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await research.reopenResearch(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function setResearchWaiverAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await research.setWaiver(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function clearResearchWaiverAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await research.clearWaiver(await requireApi('/'), tenantId, brandId));
 }
 
 export async function sendOpportunityToContentAction(
@@ -612,7 +827,7 @@ export async function sendOpportunityToContentAction(
   _form: FormData,
 ): Promise<FormState> {
   return finish(
-    await launch.sendToContent(await requireApi('/'), tenantId, brandId, opportunityId),
+    await research.sendToContent(await requireApi('/'), tenantId, brandId, opportunityId),
   );
 }
 
@@ -622,7 +837,7 @@ export async function captureGeoBaselineAction(
   _previous: FormState,
   _form: FormData,
 ): Promise<FormState> {
-  return finish(await launch.captureGeoBaseline(await requireApi('/'), tenantId, brandId));
+  return finish(await research.captureGeoBaseline(await requireApi('/'), tenantId, brandId));
 }
 
 export async function requestPerformanceRunAction(
@@ -631,5 +846,7 @@ export async function requestPerformanceRunAction(
   _previous: FormState,
   form: FormData,
 ): Promise<FormState> {
-  return finish(await launch.requestPerformanceRun(await requireApi('/'), tenantId, brandId, form));
+  return finish(
+    await research.requestPerformanceRun(await requireApi('/'), tenantId, brandId, form),
+  );
 }

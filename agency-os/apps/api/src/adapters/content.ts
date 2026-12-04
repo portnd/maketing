@@ -12,6 +12,7 @@ import {
 } from '@agency-os/content';
 import { campaignCode, trackingLink, type LandingPages } from '@agency-os/growth';
 import { map, type AppError, type Result, type TenantId } from '@agency-os/kernel';
+import { resolvePlaybook } from '@agency-os/onboarding';
 import type {
   ContentFieldsDto,
   ContentItemDto,
@@ -22,8 +23,10 @@ import type {
 } from '../ports.js';
 
 /**
- * The Content Engine in the composition root (ADR 0037). The guardrails come from Brand Brain's
- * public service (the approved profile), never its tables.
+ * The Content Engine in the composition root (ADR 0037). The guardrails and the business model
+ * (ADR 0049) come from Brand Brain's public service (the approved profile, the brand), never its
+ * tables; the claim packs the guardrails apply are the brand's resolved ones (a brand without a
+ * business model keeps `health_wellness`, so nothing changes for it).
  */
 export function createContentBrandSource(
   brandBrain: Pick<BrandBrainService, 'getBrand' | 'getApprovedProfile'>,
@@ -39,14 +42,26 @@ export function createContentBrandSource(
       return orNull(await brandBrain.getBrand(ref)) !== null;
     },
     async approvedGuardrails(ref) {
-      const approved = orNull(await brandBrain.getApprovedProfile(ref));
-      if (approved === null) return null;
+      const [profile, brand] = await Promise.all([
+        brandBrain.getApprovedProfile(ref),
+        brandBrain.getBrand(ref),
+      ]);
+      const approved = orNull(profile);
+      const facts = orNull(brand);
+      if (approved === null || facts === null) return null;
       return {
         profileVersion: approved.version,
         prohibitedClaims: approved.profile.guardrails.prohibitedClaims,
         avoidTerms: approved.profile.voice.avoidTerms,
         requiredDisclaimers: approved.profile.guardrails.requiredDisclaimers,
+        claimPacks: resolvePlaybook(facts).claimPacks,
       };
+    },
+    async businessModel(ref) {
+      const brand = orNull(await brandBrain.getBrand(ref));
+      return brand === null
+        ? null
+        : { businessModel: brand.businessModel, claimPacks: brand.claimPacks };
     },
   };
 }

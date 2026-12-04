@@ -14,7 +14,7 @@ import {
   type Actor,
   type CompetitorGapId,
   type CompetitorId,
-  type LaunchProjectId,
+  type ResearchProgramId,
 } from './common.js';
 import type { KeywordView } from './keyword.js';
 
@@ -22,7 +22,7 @@ export const MAX_COMPETITOR_NAME_CHARS = 120;
 export const MAX_COMPETITORS = 30;
 export const MAX_TOPIC_CHARS = 200;
 export const MAX_GAP_NOTE_CHARS = 300;
-/** Gap rows one launch holds at most. */
+/** Gap rows one research program holds at most. */
 export const MAX_GAPS = 500;
 export const MAX_GAP_CLUSTER_CHARS = 80;
 
@@ -30,11 +30,11 @@ export const MAX_GAP_CLUSTER_CHARS = 80;
 export interface Competitor {
   readonly id: CompetitorId;
   readonly tenantId: TenantId;
-  readonly projectId: LaunchProjectId;
+  readonly programId: ResearchProgramId;
   readonly name: string;
   /** The site's origin, e.g. `https://rival.example/`. */
   readonly siteUrl: string;
-  /** Without `www.`; one competitor per host per launch. */
+  /** Without `www.`; one competitor per host per research program. */
   readonly host: string;
   readonly evidenceId: string | null;
   readonly recordedBy: Actor;
@@ -51,7 +51,7 @@ export interface CompetitorInput {
 export interface CompetitorGap {
   readonly id: CompetitorGapId;
   readonly tenantId: TenantId;
-  readonly projectId: LaunchProjectId;
+  readonly programId: ResearchProgramId;
   readonly competitorId: CompetitorId;
   readonly topic: string;
   /** The keyword cluster it belongs to, when there is one: the gap view compares by it. */
@@ -74,7 +74,7 @@ export interface GapInput {
 interface Context<I> {
   readonly id: I;
   readonly tenantId: TenantId;
-  readonly projectId: LaunchProjectId;
+  readonly programId: ResearchProgramId;
   readonly recordedBy: Actor;
   readonly now: Date;
 }
@@ -101,7 +101,7 @@ export function prepareCompetitor(
   return ok({
     id: context.id,
     tenantId: context.tenantId,
-    projectId: context.projectId,
+    programId: context.programId,
     name,
     siteUrl: `${new URL(url).origin}/`,
     host: siteHost(url),
@@ -165,7 +165,7 @@ export function prepareGap(
   return ok({
     id: context.id,
     tenantId: context.tenantId,
-    projectId: context.projectId,
+    programId: context.programId,
     competitorId: competitor.id,
     topic,
     cluster,

@@ -1,4 +1,6 @@
 import type { Id } from '@agency-os/kernel';
+import { ENGINE_LABELS, ENGINES, type Engine } from './engines.js';
+import type { BusinessModel, ResolvedPlaybook } from './playbooks.js';
 
 /**
  * The Data Requirement Registry (ACTION_PLAN §8.13 step 3, ADR 0031): every piece of data an
@@ -9,26 +11,7 @@ import type { Id } from '@agency-os/kernel';
 
 export type BrandId = Id<'BrandId'>;
 
-export const ENGINES = [
-  'brand_brain',
-  'reporting',
-  'media',
-  'conversation',
-  'local_search',
-  'booking',
-  'compliance',
-] as const;
-export type Engine = (typeof ENGINES)[number];
-
-export const ENGINE_LABELS: Readonly<Record<Engine, string>> = {
-  brand_brain: 'Brand Brain (ความรู้ของแบรนด์)',
-  reporting: 'รายงานผล',
-  media: 'โฆษณา (Media)',
-  conversation: 'แชตกับลูกค้า (LINE)',
-  local_search: 'ค้นหาในพื้นที่ (Google Business Profile)',
-  booking: 'ระบบจอง',
-  compliance: 'กฎหมายและคำกล่าวอ้าง',
-};
+export { ENGINE_LABELS, ENGINES, type Engine };
 
 /** `blocker`: the engine cannot run without it. `important`: it runs, but worse. */
 export const LEVELS = ['blocker', 'important', 'nice_to_have'] as const;
@@ -46,7 +29,13 @@ export type ProviderFact = 'search_console' | 'ga4' | 'meta_ads';
 export type AutoFact =
   | { readonly kind: 'documents'; readonly documentKind: DocumentKindFact }
   | { readonly kind: 'approved_profile' }
-  | { readonly kind: 'connection'; readonly provider: ProviderFact };
+  | { readonly kind: 'connection'; readonly provider: ProviderFact }
+  /** The brand's research program has an approved Research Dossier (ADR 0047). */
+  | { readonly kind: 'research_approved' }
+  /** A recorded Google Business Profile listing the agency manages (ADR 0050). */
+  | { readonly kind: 'gbp_manager_access' }
+  /** A recorded Google Business Profile listing Google has verified (ADR 0050). */
+  | { readonly kind: 'gbp_location_verified' };
 
 interface RequirementBase {
   /** `engine.name`; stored as the row key of manual statuses, so never renamed. */
@@ -58,6 +47,11 @@ interface RequirementBase {
   /** Thai, short: how the data is obtained. */
   readonly howToObtain: string;
   readonly defaultOwner: Owner;
+  /**
+   * The business models the requirement applies to (ADR 0049); absent means every model. A brand
+   * without a business model is read as `service_booking`.
+   */
+  readonly appliesTo?: readonly BusinessModel[];
 }
 
 /**
@@ -78,6 +72,14 @@ const documents = (documentKind: DocumentKindFact): AutoFact => ({
   documentKind,
 });
 const connection = (provider: ProviderFact): AutoFact => ({ kind: 'connection', provider });
+
+/** Business models whose customers find them on Google Maps (ADR 0049 §6, ADR 0050). */
+const LOCAL_SEARCH_MODELS: readonly BusinessModel[] = [
+  'service_booking',
+  'quote_project',
+  'local_retail',
+  'lead_gen',
+];
 
 export const REQUIREMENTS: readonly Requirement[] = [
   {
@@ -139,6 +141,44 @@ export const REQUIREMENTS: readonly Requirement[] = [
     defaultOwner: 'client',
     source: 'auto',
     fact: documents('testimonial'),
+  },
+  {
+    key: 'research.dossier_approved',
+    engine: 'research',
+    level: 'blocker',
+    label: 'งานวิจัยแบรนด์ที่อนุมัติแล้ว (Research Dossier)',
+    howToObtain: 'ให้ AI วิจัยตลาดใน Claude chat แล้วผู้มีสิทธิ์อนุมัติ Research Dossier ในแท็บวิจัยแบรนด์',
+    defaultOwner: 'agency',
+    source: 'auto',
+    fact: { kind: 'research_approved' },
+  },
+  {
+    key: 'content.publishing_access',
+    engine: 'content',
+    level: 'blocker',
+    label: 'สิทธิ์โพสต์ในช่องทางโซเชียลหลักของแบรนด์',
+    howToObtain: 'ลูกค้าเพิ่มเอเจนซี่เป็นผู้ดูแลหรือผู้แก้ไขในเพจและบัญชีที่ใช้โพสต์',
+    defaultOwner: 'client',
+    source: 'manual',
+  },
+  {
+    key: 'pipeline.lead_handler',
+    engine: 'pipeline',
+    level: 'blocker',
+    appliesTo: ['service_booking', 'quote_project', 'b2b_sales', 'lead_gen'],
+    label: 'ผู้รับ lead และขั้นตอนติดต่อกลับ (โทร นัดสำรวจ ใบเสนอราคา)',
+    howToObtain: 'ลูกค้าระบุคนรับเรื่อง เวลาตอบกลับ และขั้นตอนจนถึงใบเสนอราคา',
+    defaultOwner: 'client',
+    source: 'manual',
+  },
+  {
+    key: 'web.domain_access',
+    engine: 'web',
+    level: 'blocker',
+    label: 'สิทธิ์จัดการเว็บไซต์ โดเมน และ DNS',
+    howToObtain: 'ลูกค้าให้สิทธิ์ผู้ดูแลเว็บไซต์และ DNS กับเอเจนซี่ (ไม่ต้องให้รหัสผ่าน)',
+    defaultOwner: 'client',
+    source: 'manual',
   },
   {
     key: 'reporting.search_console',
@@ -215,17 +255,33 @@ export const REQUIREMENTS: readonly Requirement[] = [
     defaultOwner: 'client',
     source: 'manual',
   },
+  // Derived from the listings the Local Search engine holds (ADR 0050); statuses people recorded
+  // for the manager key before it became automatic are ignored, like every non-manual key.
   {
     key: 'local_search.google_business_profile_manager',
+    appliesTo: LOCAL_SEARCH_MODELS,
     engine: 'local_search',
     level: 'blocker',
     label: 'สิทธิ์ manager ของ Google Business Profile',
-    howToObtain: 'ลูกค้าเชิญอีเมลของเอเจนซี่เป็น manager ในโปรไฟล์ธุรกิจ',
+    howToObtain: 'ลูกค้าเชิญอีเมลของเอเจนซี่เป็น manager ในโปรไฟล์ธุรกิจ แล้วบันทึกโปรไฟล์ในแท็บ Local / รีวิว',
     defaultOwner: 'client',
-    source: 'manual',
+    source: 'auto',
+    fact: { kind: 'gbp_manager_access' },
+  },
+  {
+    key: 'local_search.location_verified',
+    appliesTo: LOCAL_SEARCH_MODELS,
+    engine: 'local_search',
+    level: 'blocker',
+    label: 'โปรไฟล์ธุรกิจที่ Google ยืนยันแล้ว',
+    howToObtain: 'ยืนยันโปรไฟล์ธุรกิจกับ Google (โปสการ์ด โทรศัพท์ หรือวิดีโอ) แล้วบันทึกสถานะในแท็บ Local / รีวิว',
+    defaultOwner: 'client',
+    source: 'auto',
+    fact: { kind: 'gbp_location_verified' },
   },
   {
     key: 'booking.services',
+    appliesTo: ['service_booking'],
     engine: 'booking',
     level: 'blocker',
     label: 'บริการที่เปิดจอง (ระยะเวลาและราคา)',
@@ -235,6 +291,7 @@ export const REQUIREMENTS: readonly Requirement[] = [
   },
   {
     key: 'booking.providers',
+    appliesTo: ['service_booking'],
     engine: 'booking',
     level: 'blocker',
     label: 'ผู้ให้บริการ',
@@ -244,6 +301,7 @@ export const REQUIREMENTS: readonly Requirement[] = [
   },
   {
     key: 'booking.availability',
+    appliesTo: ['service_booking'],
     engine: 'booking',
     level: 'blocker',
     label: 'วันและเวลาที่ว่าง',
@@ -253,6 +311,7 @@ export const REQUIREMENTS: readonly Requirement[] = [
   },
   {
     key: 'booking.service_area',
+    appliesTo: ['service_booking'],
     engine: 'booking',
     level: 'important',
     label: 'พื้นที่ให้บริการนอกสถานที่',
@@ -299,3 +358,20 @@ export function findRequirement(key: string): Requirement | undefined {
 export const MANUAL_REQUIREMENT_KEYS: readonly string[] = REQUIREMENTS.filter(
   (requirement) => requirement.source === 'manual',
 ).map((requirement) => requirement.key);
+
+/**
+ * The requirements that apply to a brand on this playbook, in registry order (ADR 0049): those of
+ * an engine in the playbook's engine order whose `appliesTo` names the model (absent: every
+ * model). The legacy playbook (a brand without a business model) has model `service_booking` and
+ * every engine.
+ */
+export function requirementsFor(
+  playbook: Pick<ResolvedPlaybook, 'model' | 'engineOrder'>,
+  registry: readonly Requirement[] = REQUIREMENTS,
+): Requirement[] {
+  return registry.filter(
+    (requirement) =>
+      playbook.engineOrder.includes(requirement.engine) &&
+      (requirement.appliesTo === undefined || requirement.appliesTo.includes(playbook.model)),
+  );
+}

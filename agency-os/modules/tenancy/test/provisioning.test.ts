@@ -1,6 +1,6 @@
 /**
  * The provisioning service on its real adapter: PostgreSQL with RLS on, connected as the
- * agency_provisioner login role (migration 0032), audit events in each tenant's own hash chain.
+ * agency_provisioner login role (migration 0049), audit events in each tenant's own hash chain.
  * Only the identity provider is a fake (its adapter has its own contract test).
  */
 import { verifyAuditChain } from '@agency-os/audit';

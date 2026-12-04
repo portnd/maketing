@@ -1,6 +1,12 @@
 import { appendAuditEvent } from '@agency-os/audit';
 import { withAccessScope, type Database, type ScopedTransaction } from '@agency-os/db';
 import type { IdGenerator, TenantId, UserId } from '@agency-os/kernel';
+import {
+  BUSINESS_MODELS,
+  CLAIM_PACKS,
+  type BusinessModel,
+  type ClaimPack,
+} from '@agency-os/onboarding/contract';
 import { enqueueOutboxEvent } from '@agency-os/outbox';
 import { sql } from 'kysely';
 import type {
@@ -108,12 +114,21 @@ export function toDocument(row: DocumentRow): DocumentRecord {
   };
 }
 
-const BRAND_COLUMNS = ['id', 'tenant_id', 'name', 'created_at'] as const;
+const BRAND_COLUMNS = [
+  'id',
+  'tenant_id',
+  'name',
+  'business_model',
+  'claim_packs',
+  'created_at',
+] as const;
 
 export interface BrandRow {
   id: string;
   tenant_id: string;
   name: string;
+  business_model: string | null;
+  claim_packs: string[];
   created_at: Date;
 }
 
@@ -122,6 +137,11 @@ export function toBrand(row: BrandRow): BrandRecord {
     id: row.id as BrandId,
     tenantId: row.tenant_id as TenantId,
     name: row.name,
+    businessModel:
+      row.business_model === null
+        ? null
+        : narrow<BusinessModel>(BUSINESS_MODELS, row.business_model, 'business model'),
+    claimPacks: row.claim_packs.map((pack) => narrow<ClaimPack>(CLAIM_PACKS, pack, 'claim pack')),
     createdAt: row.created_at,
   };
 }
@@ -224,8 +244,10 @@ function store(trx: ScopedTransaction): BrandBrainStore {
     async insertBrand(brand) {
       // ON CONFLICT instead of catching the error: a failed statement would abort the transaction.
       const result = await sql`
-        INSERT INTO brand_brain.brands (id, tenant_id, name, created_at, updated_at)
-        VALUES (${brand.id}, ${brand.tenantId}, ${brand.name}, ${brand.createdAt}, ${brand.createdAt})
+        INSERT INTO brand_brain.brands
+          (id, tenant_id, name, business_model, claim_packs, created_at, updated_at)
+        VALUES (${brand.id}, ${brand.tenantId}, ${brand.name}, ${brand.businessModel},
+          ${[...brand.claimPacks]}::text[], ${brand.createdAt}, ${brand.createdAt})
         ON CONFLICT (tenant_id, lower(name)) DO NOTHING`.execute(trx);
       return result.numAffectedRows === 1n ? 'inserted' : 'duplicate_name';
     },
@@ -249,13 +271,22 @@ function store(trx: ScopedTransaction): BrandBrainStore {
       return row !== undefined;
     },
 
-    async findBrand(brandId) {
-      const row = await trx
+    async findBrand(brandId, options) {
+      let query = trx
         .selectFrom('brand_brain.brands')
         .select(BRAND_COLUMNS)
-        .where('id', '=', brandId)
-        .executeTakeFirst();
+        .where('id', '=', brandId);
+      if (options?.forUpdate === true) query = query.forUpdate();
+      const row = await query.executeTakeFirst();
       return row ? toBrand(row) : undefined;
+    },
+
+    async updateBusinessModel(brandId, setting) {
+      await trx
+        .updateTable('brand_brain.brands')
+        .set({ business_model: setting.businessModel, claim_packs: [...setting.claimPacks] })
+        .where('id', '=', brandId)
+        .execute();
     },
 
     async listBrands(page) {

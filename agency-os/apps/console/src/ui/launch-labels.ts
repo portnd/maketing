@@ -1,13 +1,19 @@
-/** Thai names for the launch API's enums (ADR 0044); unknown values show as-is. */
+import { conversionLabel } from './conversions';
+
+/**
+ * Thai names for the launch and brand research APIs' enums (ADR 0044, ADR 0047); unknown values
+ * show as-is.
+ */
 function lookup(table: Readonly<Record<string, string>>, value: string): string {
   return table[value] ?? value;
 }
 
+/** Launch stages; research_approved and personas_confirmed are legacy (ADR 0047). */
 const STAGE: Readonly<Record<string, string>> = {
   intake: 'รับโจทย์ (Intake)',
-  research: 'วิจัยตลาดและลูกค้า',
-  research_approved: 'อนุมัติงานวิจัยแล้ว',
-  personas_confirmed: 'ลูกค้ายืนยันกลุ่มลูกค้าแล้ว',
+  research: 'รองานวิจัยแบรนด์',
+  research_approved: 'อนุมัติงานวิจัยแล้ว (ขั้นเดิม)',
+  personas_confirmed: 'ลูกค้ายืนยันกลุ่มลูกค้าแล้ว (ขั้นเดิม)',
   strategy: 'วางกลยุทธ์เว็บ',
   design: 'ออกแบบ',
   content: 'เขียนคอนเทนต์',
@@ -17,6 +23,14 @@ const STAGE: Readonly<Record<string, string>> = {
   live: 'ใช้งานจริง',
 };
 
+/** The brand research program's stages (ADR 0047). */
+const PROGRAM_STAGE: Readonly<Record<string, string>> = {
+  collecting: 'กำลังเก็บข้อมูลวิจัย',
+  submitted: 'ส่งขออนุมัติแล้ว รอตัดสิน',
+  approved: 'อนุมัติแล้ว',
+};
+
+/** Launch gates of ADR 0044, still named in stage history. */
 const GATE: Readonly<Record<string, string>> = {
   research_approved: 'อนุมัติงานวิจัย',
   personas_confirmed: 'ลูกค้ายืนยันกลุ่มลูกค้า',
@@ -33,7 +47,7 @@ const ACTION: Readonly<Record<string, string>> = {
 };
 
 const CHECK: Readonly<Record<string, string>> = {
-  brief_complete: 'มีโจทย์ (Launch Brief) ครบ',
+  scope_complete: 'มีขอบเขตงานวิจัยครบ',
   evidence_volume: 'หลักฐานพอ (≥ 30 ชิ้น จาก ≥ 4 ประเภทแหล่ง)',
   findings_supported: 'ข้อค้นพบที่ใช้มีหลักฐานรองรับทุกข้อ',
   personas_per_audience: 'ทุกกลุ่มเป้าหมายมีกลุ่มลูกค้าที่ยืนยันแล้ว',
@@ -120,14 +134,9 @@ const RUN_STATUS: Readonly<Record<string, string>> = {
 
 const STRATEGY: Readonly<Record<string, string>> = { mobile: 'มือถือ', desktop: 'เดสก์ท็อป' };
 
-const CONVERSION: Readonly<Record<string, string>> = {
-  line_add: 'เพิ่มเพื่อน LINE',
-  booking_request: 'ขอจอง',
-  b2b_quote: 'ขอใบเสนอราคา',
-};
-
 export const stageLabel = (value: string): string => lookup(STAGE, value);
 export const gateLabel = (value: string): string => lookup(GATE, value);
+export const programStageLabel = (value: string): string => lookup(PROGRAM_STAGE, value);
 export const stageActionLabel = (value: string): string => lookup(ACTION, value);
 export const checkLabel = (value: string): string => lookup(CHECK, value);
 export const intentLabel = (value: string): string => lookup(INTENT, value);
@@ -141,7 +150,7 @@ export const collectorStateLabel = (value: string): string => lookup(COLLECTOR_S
 export const formatLabel = (value: string): string => lookup(FORMAT, value);
 export const runStatusLabel = (value: string): string => lookup(RUN_STATUS, value);
 export const strategyLabel = (value: string): string => lookup(STRATEGY, value);
-export const conversionLabel = (value: string): string => lookup(CONVERSION, value);
+export { conversionLabel };
 
 /** The reopen reasons, in the order the form offers them. */
 export const REOPEN_REASONS = Object.keys(REOPEN);

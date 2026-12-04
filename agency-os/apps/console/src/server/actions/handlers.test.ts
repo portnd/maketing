@@ -12,6 +12,7 @@ import {
   eraseDocument,
   requestProfileExtraction,
   searchBrand,
+  setBusinessModel,
   setRequirementStatus,
 } from './handlers';
 
@@ -25,6 +26,7 @@ function stubApi(overrides: Partial<Record<keyof ApiClient, unknown>> = {}): Api
   const ok = () => Promise.resolve(undefined);
   return {
     createBrand: vi.fn(ok),
+    setBusinessModel: vi.fn(ok),
     addDocument: vi.fn(ok),
     eraseDocument: vi.fn(ok),
     search: vi.fn(() => Promise.resolve([])),
@@ -46,6 +48,75 @@ function form(fields: Record<string, string>): FormData {
 }
 
 const forbidden = () => Promise.reject(new ApiProblem(403, 'FORBIDDEN', 'req-1'));
+
+describe('setBusinessModel', () => {
+  function modelForm(model: string, packs: readonly string[]): FormData {
+    const data = new FormData();
+    data.set('businessModel', model);
+    for (const pack of packs) data.append('claimPacks', pack);
+    return data;
+  }
+
+  it('sends the model and the ticked packs once each, in catalogue order', async () => {
+    const api = stubApi();
+    const outcome = await setBusinessModel(
+      api,
+      T,
+      B,
+      modelForm('quote_project', ['regulated_finance', 'financial_return', 'financial_return']),
+    );
+    expect(api.setBusinessModel).toHaveBeenCalledWith(T, B, {
+      businessModel: 'quote_project',
+      claimPacks: ['financial_return', 'regulated_finance'],
+    });
+    expect(outcome).toEqual({
+      state: {
+        status: 'success',
+        message: 'บันทึกรูปแบบธุรกิจแล้ว ทุกส่วนของระบบจะใช้ playbook ของรูปแบบนี้',
+      },
+      revalidate: `/t/${T}/brands/${B}`,
+    });
+  });
+
+  it('accepts no claim pack at all', async () => {
+    const api = stubApi();
+    await setBusinessModel(api, T, B, modelForm('ecommerce', []));
+    expect(api.setBusinessModel).toHaveBeenCalledWith(T, B, {
+      businessModel: 'ecommerce',
+      claimPacks: [],
+    });
+  });
+
+  it('reports a missing model or an unknown pack without calling the API', async () => {
+    const api = stubApi();
+    const missing = await setBusinessModel(api, T, B, modelForm('', []));
+    expect(missing.state).toMatchObject({
+      status: 'error',
+      fieldErrors: { businessModel: 'กรุณาเลือกรูปแบบธุรกิจ' },
+    });
+    const file = new FormData();
+    file.set('businessModel', 'quote_project');
+    file.append('claimPacks', new Blob(['x']));
+    const unknown = await setBusinessModel(api, T, B, file);
+    expect(unknown.state.status).toBe('error');
+    expect(api.setBusinessModel).not.toHaveBeenCalled();
+  });
+
+  it('rejects tampered ids and shows the API refusal in Thai', async () => {
+    const api = stubApi();
+    expect((await setBusinessModel(api, T, 'nope', modelForm('ecommerce', []))).state.status).toBe(
+      'error',
+    );
+    expect(api.setBusinessModel).not.toHaveBeenCalled();
+    const refused = await setBusinessModel(
+      stubApi({ setBusinessModel: vi.fn(forbidden) }),
+      T,
+      B,
+      modelForm('ecommerce', []),
+    );
+    expect(refused.state.status).toBe('error');
+  });
+});
 
 describe('createBrand', () => {
   it('creates the brand with the trimmed name and refreshes the brand list', async () => {

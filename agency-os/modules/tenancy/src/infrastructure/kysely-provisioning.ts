@@ -363,7 +363,7 @@ function invitations(trx: ScopedTransaction): InvitationStore {
     },
     async findPresented() {
       // No WHERE on the hash: the provisioner cannot read that column. The lookup policy
-      // (migration 0032) shows only the row matching the hash this transaction presented.
+      // (migration 0049) shows only the row matching the hash this transaction presented.
       const rows = await trx
         .selectFrom('core.invitations')
         .select(INVITATION_COLUMNS)

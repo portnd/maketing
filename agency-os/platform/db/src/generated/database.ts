@@ -337,6 +337,14 @@ export interface BookingWeeklyHours {
 }
 
 export interface BrandBrainBrands {
+  /**
+   * How the brand sells (ADR 0049); null = the legacy playbook (wellness booking) until set.
+   */
+  business_model: string | null;
+  /**
+   * Regulated claim families its copy can touch (ADR 0049); empty = none applies.
+   */
+  claim_packs: Generated<string[]>;
   created_at: Generated<Timestamp>;
   id: string;
   name: string;
@@ -751,8 +759,12 @@ export interface GrowthSettings {
   brand_id: string;
   created_at: Generated<Timestamp>;
   default_landing_url: string | null;
+  form_lead_landing_url: string | null;
   half_life_weeks: Generated<Int8>;
   line_add_landing_url: string | null;
+  phone_call_landing_url: string | null;
+  purchase_landing_url: string | null;
+  quote_request_landing_url: string | null;
   stale_after_weeks: Generated<Int8>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
@@ -879,6 +891,153 @@ export interface InsightPersonas {
   retired_at: Timestamp | null;
   stale_since: Timestamp | null;
   status: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface LocalSearchAreaPages {
+  area: string;
+  area_key: string;
+  brand_id: string;
+  content_item_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  keywords: string[];
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface LocalSearchGeoFactChecks {
+  answer_excerpt: string;
+  assistant: string;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  fix_target: string | null;
+  id: string;
+  observation_id: string | null;
+  observed_on: Timestamp;
+  profile_fact: string;
+  proposed_fix: string | null;
+  question: string;
+  resolution_note: string | null;
+  resolved_at: Timestamp | null;
+  resolved_by: string | null;
+  status: string;
+  tenant_id: string;
+  topic: string;
+  updated_at: Generated<Timestamp>;
+  verdict: string;
+}
+
+export interface LocalSearchLocations {
+  address: string | null;
+  brand_id: string;
+  categories: Generated<string[]>;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  hours: Generated<Json>;
+  id: string;
+  /**
+   * The agency is a manager of the listing (onboarding requirement local_search.google_business_profile_manager).
+   */
+  manager_access: Generated<boolean>;
+  maps_url: string | null;
+  name: string;
+  place_id: string | null;
+  review_url: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  verified: Generated<boolean>;
+}
+
+export interface LocalSearchRatingSnapshots {
+  brand_id: string;
+  captured_on: Timestamp;
+  created_at: Generated<Timestamp>;
+  id: string;
+  location_id: string;
+  rating_x100: Int8;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  review_count: Int8;
+  source: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface LocalSearchReviewReplies {
+  approval_id: string | null;
+  body: string;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision_note: string | null;
+  id: string;
+  posted_at: Timestamp | null;
+  posted_by: string | null;
+  review_id: string;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface LocalSearchReviewRequests {
+  approval_id: string | null;
+  brand_id: string;
+  channel: string;
+  contact_kind: string;
+  /**
+   * Id of the booking customer, pipeline account or contact, or an opaque external reference: never a name, phone or email.
+   */
+  contact_ref: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision_note: string | null;
+  id: string;
+  location_id: string | null;
+  message: string | null;
+  sent_at: Timestamp | null;
+  sent_by: string | null;
+  skip_reason: string | null;
+  status: Generated<string>;
+  tenant_id: string;
+  trigger_kind: string;
+  trigger_ref: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface LocalSearchReviews {
+  body: string | null;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  escalated_at: Timestamp | null;
+  escalation: string;
+  /**
+   * SHA-256 dedupe key of the Google review (its review id, or the row as exported); one-way, never shown.
+   */
+  external_hash: string;
+  id: string;
+  imported_by_id: string;
+  imported_by_type: string;
+  location_id: string;
+  owner_replied: Generated<boolean>;
+  rating: Int8;
+  redacted_items: Generated<Int8>;
+  resolution_note: string | null;
+  resolved_at: Timestamp | null;
+  resolved_by: string | null;
+  reviewed_on: Timestamp;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
 }
@@ -1152,7 +1311,11 @@ export interface WebCompetitorGaps {
   id: string;
   note: string | null;
   page_url: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   recorded_by_id: string;
   recorded_by_type: string;
   tenant_id: string;
@@ -1166,7 +1329,11 @@ export interface WebCompetitors {
   host: string;
   id: string;
   name: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   recorded_by_id: string;
   recorded_by_type: string;
   site_url: string;
@@ -1185,7 +1352,11 @@ export interface WebContentOpportunities {
   format: string | null;
   id: string;
   intent: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   recorded_by_id: string;
   recorded_by_type: string;
   sent_at: Timestamp | null;
@@ -1199,7 +1370,11 @@ export interface WebGeoBaselines {
   captured_on: Timestamp;
   created_at: Generated<Timestamp>;
   id: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   recorded_by_id: string;
   recorded_by_type: string;
   summary: Json;
@@ -1216,7 +1391,11 @@ export interface WebGeoObservations {
   id: string;
   observed_on: Timestamp;
   position: Int8 | null;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   question_id: string;
   recorded_by_id: string;
   recorded_by_type: string;
@@ -1229,7 +1408,11 @@ export interface WebGeoQuestions {
   created_at: Generated<Timestamp>;
   id: string;
   language: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   question: string;
   question_key: string;
   recorded_by_id: string;
@@ -1246,7 +1429,11 @@ export interface WebKeywords {
   intent: string;
   language: string;
   mentions_health: Generated<boolean>;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   query: string;
   recorded_by_id: string;
   recorded_by_type: string;
@@ -1286,6 +1473,14 @@ export interface WebLaunchProjects {
   open_approval_id: string | null;
   open_gate: string | null;
   performance_waiver: string | null;
+  /**
+   * The approved research dossier version the launch is built on (ADR 0047).
+   */
+  research_dossier_version: Int8 | null;
+  /**
+   * The research program whose approved dossier the launch consumed when strategy started (ADR 0047).
+   */
+  research_program_id: string | null;
   stage: string;
   submitted_dossier_version: Int8 | null;
   tenant_id: string;
@@ -1352,7 +1547,11 @@ export interface WebPerformanceRuns {
   lab_lcp_ms: Int8 | null;
   lab_tbt_ms: Int8 | null;
   performance_score: Int8 | null;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   requested_at: Timestamp;
   requested_by_id: string;
   requested_by_type: string;
@@ -1370,8 +1569,45 @@ export interface WebResearchDossiers {
   created_by_id: string;
   created_by_type: string;
   id: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   sha256: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  version: Int8;
+}
+
+export interface WebResearchPrograms {
+  approved_dossier_version: Int8 | null;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  open_approval_id: string | null;
+  open_gate: string | null;
+  performance_waiver: string | null;
+  scope_version: Generated<Int8>;
+  stage: string;
+  submitted_dossier_version: Int8 | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebResearchScopes {
+  audiences: Json;
+  baseline: Json;
+  constraints: Generated<string[]>;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  current_site_url: string | null;
+  goals: string[];
+  id: string;
+  program_id: string;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
   version: Int8;
@@ -1433,6 +1669,13 @@ export interface DB {
   'insight.findings': InsightFindings;
   'insight.persona_findings': InsightPersonaFindings;
   'insight.personas': InsightPersonas;
+  'local_search.area_pages': LocalSearchAreaPages;
+  'local_search.geo_fact_checks': LocalSearchGeoFactChecks;
+  'local_search.locations': LocalSearchLocations;
+  'local_search.rating_snapshots': LocalSearchRatingSnapshots;
+  'local_search.review_replies': LocalSearchReviewReplies;
+  'local_search.review_requests': LocalSearchReviewRequests;
+  'local_search.reviews': LocalSearchReviews;
   'media.budget_proposal_changes': MediaBudgetProposalChanges;
   'media.budget_proposals': MediaBudgetProposals;
   'media.guardrails': MediaGuardrails;
@@ -1461,4 +1704,6 @@ export interface DB {
   'web.opportunity_personas': WebOpportunityPersonas;
   'web.performance_runs': WebPerformanceRuns;
   'web.research_dossiers': WebResearchDossiers;
+  'web.research_programs': WebResearchPrograms;
+  'web.research_scopes': WebResearchScopes;
 }

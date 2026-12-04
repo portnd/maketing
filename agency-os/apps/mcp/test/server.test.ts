@@ -120,6 +120,7 @@ describe('MCP server over HTTP', () => {
       'draft_gap_document',
       'draft_outreach',
       'draft_proposal',
+      'draft_review_reply',
       'find_available_slots',
       'find_winning_examples',
       'get_account',
@@ -140,8 +141,10 @@ describe('MCP server over HTTP', () => {
       'get_owned_audience_data',
       'get_persona_leads',
       'get_research_dossier',
+      'get_research_program',
       'get_seo_page_two',
       'get_weekly_summary',
+      'import_reviews',
       'list_accounts',
       'list_anomalies',
       'list_booking_services',
@@ -159,6 +162,8 @@ describe('MCP server over HTTP', () => {
       'list_opportunities',
       'list_personas',
       'list_playbook',
+      'list_review_requests',
+      'list_reviews',
       'list_trends',
       'list_workspaces',
       'move_deal_stage',
@@ -172,13 +177,17 @@ describe('MCP server over HTTP', () => {
       'record_competitor_gap',
       'record_content_metrics',
       'record_evidence',
+      'record_gbp_location',
+      'record_geo_fact_check',
       'record_geo_observation',
       'record_keyword',
       'record_opportunity',
+      'record_rating_snapshot',
       'record_trend_signal',
       'record_unanswered_question',
       'save_brand_profile_draft',
       'save_launch_intake',
+      'save_research_scope',
       'search_brand_documents',
       'send_opportunity_to_content',
       'set_requirement_status',
@@ -210,6 +219,7 @@ describe('MCP server over HTTP', () => {
       'create_deal',
       'draft_outreach',
       'draft_proposal',
+      'draft_review_reply',
       'move_deal_stage',
       'save_brand_profile_draft',
       'set_requirement_status',
@@ -232,6 +242,7 @@ describe('MCP server over HTTP', () => {
       'add_finding_evidence',
       'propose_persona',
       'save_launch_intake',
+      'save_research_scope',
       'record_keyword',
       'record_competitor',
       'record_competitor_gap',
@@ -240,6 +251,10 @@ describe('MCP server over HTTP', () => {
       'record_geo_observation',
       'capture_geo_baseline',
       'submit_research_for_approval',
+      'record_gbp_location',
+      'record_rating_snapshot',
+      'import_reviews',
+      'record_geo_fact_check',
     ];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({
@@ -309,7 +324,9 @@ describe('MCP server over HTTP', () => {
       workspaces: [{ tenantId: TENANT, tenantName: 'Sound Healing', role: 'agency_owner' }],
     });
     const brands = await client.callTool({ name: 'list_brands', arguments: { tenantId: TENANT } });
-    expect(brands.structuredContent).toEqual({ brands: [{ id: BRAND, name: 'บ้านเสียงบำบัด' }] });
+    expect(brands.structuredContent).toEqual({
+      brands: [{ id: BRAND, name: 'บ้านเสียงบำบัด', businessModel: null, claimPacks: [] }],
+    });
     const connections = await client.callTool({
       name: 'list_data_connections',
       arguments: { tenantId: TENANT, brandId: BRAND },
@@ -519,10 +536,20 @@ describe('MCP server over HTTP', () => {
       name: 'get_brand_profile',
       arguments: { tenantId: TENANT, brandId: BRAND },
     });
-    expect(approved.structuredContent).toEqual({
+    expect(approved.structuredContent).toMatchObject({
       version: 2,
       status: 'approved',
       profile: PROFILE,
+      businessModel: null,
+      claimPacks: [],
+      playbook: {
+        model: 'service_booking',
+        legacy: true,
+        claimPacks: ['health_wellness'],
+        conversionsByAudience: { b2c: ['line_add', 'booking_request'], b2b: ['b2b_quote'] },
+        defaultConversion: { b2c: 'booking_request', b2b: 'b2b_quote' },
+        contentGoals: ['line_add', 'booking_request', 'b2b_quote', 'awareness'],
+      },
     });
     await client.callTool({
       name: 'get_brand_profile',
@@ -536,7 +563,9 @@ describe('MCP server over HTTP', () => {
       ['searchBrand', token, TENANT, BRAND, { text: 'ราคา', limit: 8 }],
       ['brandProfiles', token, TENANT, BRAND],
       ['brandProfile', token, TENANT, BRAND, undefined],
+      ['brand', token, TENANT, BRAND],
       ['brandProfile', token, TENANT, BRAND, 2],
+      ['brand', token, TENANT, BRAND],
     ]);
     await client.close();
   });
@@ -1138,6 +1167,7 @@ describe('MCP server over HTTP', () => {
       'launch_intake',
       'onboard_brand',
       'propose_budget_changes',
+      'reply_to_reviews',
       'research_account',
       'research_audiences',
       'research_market_and_audience',
@@ -1158,6 +1188,8 @@ describe('MCP server over HTTP', () => {
     expect(text).toContain('save_brand_profile_draft');
     expect(text).toContain('Never invent prices');
     expect(text).toContain('record_unanswered_question');
+    expect(text).toContain('playbook.prohibitedClaimSeeds');
+    expect(text).toContain('apply only with the health_wellness pack');
     await expect(
       client.getPrompt({
         name: 'draft_brand_profile',

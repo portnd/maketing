@@ -1,6 +1,12 @@
 import { AppError, err, ok, type Result } from '@agency-os/kernel';
 import { DEFAULT_HALF_LIFE_WEEKS, MAX_HALF_LIFE_WEEKS, MIN_HALF_LIFE_WEEKS } from './decay.js';
-import { landingUrl, NO_LANDING_PAGES, type LandingPages } from './tracking-link.js';
+import {
+  LANDING_PAGE_KEYS,
+  landingUrl,
+  NO_LANDING_PAGES,
+  type LandingPageKey,
+  type LandingPages,
+} from './tracking-link.js';
 
 /** A lesson with no fresh evidence for this many weeks turns stale (ADR 0041 default). */
 export const DEFAULT_STALE_AFTER_WEEKS = 8;
@@ -23,13 +29,7 @@ export const DEFAULT_SETTINGS: GrowthSettings = {
 /** Settings as a person sends them: untrusted. Fields left out keep their value; null clears. */
 export interface SettingsInput {
   readonly landingPages?:
-    | {
-        readonly default?: string | null | undefined;
-        readonly line_add?: string | null | undefined;
-        readonly booking_request?: string | null | undefined;
-        readonly b2b_quote?: string | null | undefined;
-      }
-    | undefined;
+    Readonly<Partial<Record<LandingPageKey, string | null | undefined>>> | undefined;
   readonly halfLifeWeeks?: number | undefined;
   readonly staleAfterWeeks?: number | undefined;
 }
@@ -50,7 +50,7 @@ export function applySettings(
   input: SettingsInput,
 ): Result<GrowthSettings, AppError> {
   const pages: Record<keyof LandingPages, string | null> = { ...current.landingPages };
-  for (const key of ['default', 'line_add', 'booking_request', 'b2b_quote'] as const) {
+  for (const key of LANDING_PAGE_KEYS) {
     const value = input.landingPages?.[key];
     if (value === undefined) continue;
     if (value === null) {

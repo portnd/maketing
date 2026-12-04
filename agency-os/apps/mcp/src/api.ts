@@ -1,9 +1,12 @@
 import { brandProfileSchema, type BrandProfile } from '@agency-os/brand-brain/contract';
+import { BUSINESS_MODELS, CLAIM_PACKS } from '@agency-os/onboarding/contract';
 import { z } from 'zod';
 import { createFeedbackApi, type FeedbackApi } from './feedback-api.js';
 import { createGrowthApi, type GrowthApi } from './growth-api.js';
 import { createInsightApi, type InsightApi } from './insight-api.js';
 import { createLaunchApi, type LaunchApi } from './launch-api.js';
+import { createResearchApi, type ResearchApi } from './research-api.js';
+import { createLocalSearchApi, type LocalSearchApi } from './local-search-api.js';
 import { createMediaApi, type MediaApi } from './media-api.js';
 import { createPipelineApi, type PipelineApi } from './pipeline-api.js';
 
@@ -20,8 +23,14 @@ const isoDate = z.iso.date();
 const meSchema = z.object({
   memberships: z.array(z.object({ tenantId: uuid, tenantName: z.string(), role: z.string() })),
 });
+const brandSchema = z.object({
+  id: uuid,
+  name: z.string(),
+  businessModel: z.enum(BUSINESS_MODELS).nullable(),
+  claimPacks: z.array(z.enum(CLAIM_PACKS)),
+});
 const brandsSchema = z.object({
-  items: z.array(z.object({ id: uuid, name: z.string() })),
+  items: z.array(brandSchema),
   nextCursor: z.string().optional(),
 });
 const connectionsSchema = z.object({
@@ -394,6 +403,7 @@ const problemSchema = z
 
 export type Workspaces = z.output<typeof meSchema>['memberships'];
 export type Brands = z.output<typeof brandsSchema>['items'];
+export type Brand = z.output<typeof brandSchema>;
 export type DataConnections = z.output<typeof connectionsSchema>['items'];
 export type MarketingDays = z.output<typeof marketingDailySchema>['items'];
 export type MetaAdsCampaignDays = z.output<typeof metaAdsDailySchema>['items'];
@@ -490,13 +500,24 @@ export class ApiError extends Error {
 /**
  * The API as the MCP tools use it; the B2B pipeline part lives in pipeline-api.ts, the Feedback
  * Loop part in feedback-api.ts, the Growth Content Loop part in growth-api.ts, the Media
- * Engine part in media-api.ts, the insight part in insight-api.ts and the website launch part in
- * launch-api.ts.
+ * Engine part in media-api.ts, the insight part in insight-api.ts, the website launch part in
+ * launch-api.ts, the brand research part in research-api.ts and Local Search in
+ * local-search-api.ts.
  */
 export interface AgencyApi
-  extends PipelineApi, FeedbackApi, GrowthApi, MediaApi, InsightApi, LaunchApi {
+  extends
+    PipelineApi,
+    FeedbackApi,
+    GrowthApi,
+    MediaApi,
+    InsightApi,
+    LaunchApi,
+    ResearchApi,
+    LocalSearchApi {
   workspaces(token: string): Promise<Workspaces>;
   brands(token: string, tenantId: string): Promise<Brands>;
+  /** One brand with its business model and claim packs (ADR 0049). */
+  brand(token: string, tenantId: string, brandId: string): Promise<Brand>;
   dataConnections(token: string, tenantId: string, brandId: string): Promise<DataConnections>;
   marketingDaily(
     token: string,
@@ -759,6 +780,8 @@ export function createAgencyApi(deps: {
     ...createMediaApi(call),
     ...createInsightApi(call),
     ...createLaunchApi(call),
+    ...createResearchApi(call),
+    ...createLocalSearchApi(call),
 
     async workspaces(token) {
       return (await get(token, '/v1/me', {}, meSchema)).memberships;
@@ -853,6 +876,9 @@ export function createAgencyApi(deps: {
           searchSchema,
         )
       ).hits;
+    },
+    async brand(token, tenantId, brandId) {
+      return get(token, brandPath(tenantId, brandId), {}, brandSchema);
     },
     async brandProfiles(token, tenantId, brandId) {
       return (await get(token, `${brandPath(tenantId, brandId)}/profiles`, {}, profilesSchema))

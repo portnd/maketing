@@ -47,7 +47,12 @@ export const PERMISSIONS = [
   'media.kill',
   'web.launch.read',
   'web.launch.manage',
-  'web.launch.approve_client',
+  'research.read',
+  'research.write',
+  'research.manage',
+  'local_search.read',
+  'local_search.write',
+  'local_search.approve',
   'member.read',
   'member.manage',
   'budget.read',
@@ -176,19 +181,47 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   like the profile, signed off by the Creative Director side and the client (§8.15.4: the client
  *   confirms personas). No new permission: it would hold exactly the same roles.
  *
- * Website launches (ADR 0044, ACTION_PLAN §8.15.9): the launch project, its research artefacts
- * (keywords, competitors, opportunities, GEO and performance baselines) and the research gates.
- * Competitor and GEO data are public business information; nothing here is personal data.
- * - web.launch.read: every role (as insight.read): the project, its stage and progress, the
- *   artefacts and the Research Dossier.
+ * Website launches (ADR 0044 as amended by ADR 0047, ACTION_PLAN §8.15.9): the launch project,
+ * its intake brief and stage machine. Research is the brand's research program below.
+ * - web.launch.read: every role (as insight.read): the project, its stage, history and the brand
+ *   research it waits on or consumed.
  * - web.launch.manage: §8.15.9 gives it to agency_owner and strategist, who run the launch:
- *   intake, recording research, sending opportunities to content, measurements and waivers,
- *   submitting both gates, deciding the research_approved gate, going back a stage and starting
- *   the strategy. Not creative: creative's sign-off in research is persona confirmation
- *   (brand.profile.approve), which the dossier requires before the gate can open.
- * - web.launch.approve_client: §8.15.9 gives it to client_admin and client_approver: the client
- *   confirms the personas a launch is built on (the personas_confirmed gate). The agency cannot
- *   decide it for the client.
+ *   intake, approving the intake, going back a stage and starting the strategy on approved
+ *   research.
+ * - The launch-level persona gate (web.launch.approve_client) is gone (ADR 0047): the client still
+ *   confirms each persona (brand.profile.approve, ADR 0035), and the dossier check
+ *   personas_per_audience needs a confirmed persona per scope audience before research is
+ *   submitted.
+ *
+ * Brand research (ADR 0047): one research program per brand, shared by the content, ads, B2B and
+ * web engines: the scope, keywords, competitors, opportunities, GEO and performance baselines and
+ * the Research Dossier with its one gate. Competitor and GEO data are public business
+ * information; nothing here is personal data. The same role spread as the launch permissions it
+ * replaces for research, so nobody gains or loses access in the move.
+ * - research.read: every role (as insight.read and web.launch.read): the program, its scope and
+ *   progress, every artefact and the Research Dossier.
+ * - research.write: agency_owner and strategist (as web.launch.manage), who research the market:
+ *   the scope, recording artefacts, sending opportunities to content, measurements and waivers.
+ *   Not creative: creative's sign-off in research is persona confirmation (brand.profile.approve).
+ * - research.manage: agency_owner and strategist: submitting the dossier, deciding the
+ *   research_approved gate (approval kind web.research.dossier_approved, decided in this module
+ *   only) and reopening approved research. Separate from research.write so the gate can move to
+ *   a narrower set of roles without touching who records research.
+ *
+ * Local Search (ADR 0050): Google Business Profile listings and ratings, the brand's own reviews
+ * (de-identified on import), owner replies, review requests, area page ideas and GEO fact checks.
+ * Review requests name a contact by reference only; nothing here is posted or sent by the system.
+ * - local_search.read: every role (as content.read and research.read): listings, ratings, reviews
+ *   without reviewer names, replies, requests, area pages and the GEO view.
+ * - local_search.write: records listings, ratings and review imports, drafts replies and requests,
+ *   submits them, marks them posted or sent after doing it by hand, resolves escalations, plans
+ *   area pages and records GEO fact checks: the people who run the brand's reputation and local
+ *   presence: agency_owner, strategist, creative (writes replies in the brand's voice), ops (the
+ *   Commerce & Community Lead handles reviews, ACTION_PLAN §9.4) and client_admin.
+ * - local_search.approve: signs off a public reply or a request before a person posts or sends it,
+ *   in the client's name: as content.approve (agency_owner, creative, client_admin,
+ *   client_approver). Decided in this module only (approval kinds local_search.review_reply and
+ *   local_search.review_request are module-decided), never through the generic approvals route.
  *
  * Members and budget (ADR 0048). Who belongs to a tenant is personal data (names, emails), and
  * changing it changes who can see the client's data:
@@ -239,6 +272,12 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.kill',
     'web.launch.read',
     'web.launch.manage',
+    'research.read',
+    'research.write',
+    'research.manage',
+    'local_search.read',
+    'local_search.write',
+    'local_search.approve',
     'member.read',
     'member.manage',
     'budget.read',
@@ -267,6 +306,11 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.write',
     'web.launch.read',
     'web.launch.manage',
+    'research.read',
+    'research.write',
+    'research.manage',
+    'local_search.read',
+    'local_search.write',
     'member.read',
     'budget.read',
   ],
@@ -291,6 +335,10 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.write',
     'media.read',
     'web.launch.read',
+    'research.read',
+    'local_search.read',
+    'local_search.write',
+    'local_search.approve',
   ],
   // Engineers operate the platform; they do not approve or author client-facing material.
   engineer: [
@@ -306,6 +354,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.read',
     'media.read',
     'web.launch.read',
+    'research.read',
+    'local_search.read',
     'budget.read',
   ],
   performance: [
@@ -326,6 +376,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.approve',
     'media.kill',
     'web.launch.read',
+    'research.read',
+    'local_search.read',
     'budget.read',
   ],
   // Ops runs the booking desk (the schedule, the catalogue, contacting customers) and keeps the
@@ -349,6 +401,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.read',
     'media.read',
     'web.launch.read',
+    'research.read',
+    'local_search.read',
+    'local_search.write',
   ],
   client_admin: [
     'tenant.read',
@@ -382,7 +437,10 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.approve',
     'media.kill',
     'web.launch.read',
-    'web.launch.approve_client',
+    'research.read',
+    'local_search.read',
+    'local_search.write',
+    'local_search.approve',
     'member.read',
     'member.manage',
   ],
@@ -404,7 +462,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.read',
     'media.read',
     'web.launch.read',
-    'web.launch.approve_client',
+    'research.read',
+    'local_search.read',
+    'local_search.approve',
   ],
   client_viewer: [
     'tenant.read',
@@ -419,6 +479,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.read',
     'media.read',
     'web.launch.read',
+    'research.read',
+    'local_search.read',
   ],
 };
 

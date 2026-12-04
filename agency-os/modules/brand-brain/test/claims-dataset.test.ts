@@ -41,12 +41,28 @@ describe('claims-check golden dataset', () => {
     }
   });
 
+  it('covers a solar installer and an online shop in both directions, with their business model', () => {
+    for (const model of ['quote_project', 'ecommerce'] as const) {
+      const own = cases.filter((c) => c.input.brand?.businessModel === model);
+      expect(own.map((c) => c.id)).toEqual(tagged(model).map((c) => c.id));
+      expect(own.some((c) => c.expected.verdict === 'pass')).toBe(true);
+      expect(own.some((c) => c.expected.verdict === 'fail')).toBe(true);
+    }
+    const financial = cases.filter(
+      (c) => c.expected.verdict === 'fail' && c.expected.categories.includes('financial_guarantee'),
+    );
+    expect(
+      financial.every((c) => c.input.brand?.claimPacks.includes('financial_return') === true),
+    ).toBe(true);
+  });
+
   it('covers every claim category and prompt-injection attempts in both directions', () => {
     const categories = new Set(
       cases.flatMap((c) => (c.expected.verdict === 'fail' ? c.expected.categories : [])),
     );
     expect([...categories].sort()).toEqual([
       'brand_prohibited',
+      'financial_guarantee',
       'guaranteed_outcome',
       'medical_condition',
       'medical_cure',

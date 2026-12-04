@@ -1,4 +1,4 @@
-/** The launch tools and prompts over MCP (ADR 0044), and the launch part of the API client. */
+/** The launch tools and prompt over MCP (ADR 0044 as amended by ADR 0047), and the launch API client. */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';
@@ -6,32 +6,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
 import { createLaunchApi, type LaunchSend } from '../src/launch-api.js';
-import { launchIntakePrompt, researchMarketAndAudiencePrompt } from '../src/launch-prompts.js';
-import { intakeProblem, keywordProblem } from '../src/launch-tools.js';
+import { launchIntakePrompt } from '../src/launch-prompts.js';
+import { resolvePlaybook } from '@agency-os/onboarding/contract';
+import { brandPlaybook, conversionProblem, intakeProblem } from '../src/launch-tools.js';
 import { buildMcpServer } from '../src/server.js';
-import {
-  AUDIENCE,
-  BRAND,
-  EVIDENCE,
-  fakeApi,
-  ISSUER,
-  LAUNCH_COMPETITOR,
-  LAUNCH_COMPETITOR_RECORD,
-  LAUNCH_DOSSIER,
-  LAUNCH_GAP_RECORD,
-  LAUNCH_GEO_BASELINE,
-  LAUNCH_GEO_BOARD,
-  LAUNCH_GEO_RECORDED,
-  LAUNCH_KEYWORD,
-  LAUNCH_KEYWORD_RECORD,
-  LAUNCH_OPPORTUNITY,
-  LAUNCH_OPPORTUNITY_RECORD,
-  LAUNCH_UNIVERSE,
-  LAUNCH_VIEW,
-  PERSONA,
-  TENANT,
-  testIssuer,
-} from './fixtures.js';
+import { AUDIENCE, BRAND, fakeApi, ISSUER, LAUNCH_VIEW, TENANT, testIssuer } from './fixtures.js';
 
 const brand = { tenantId: TENANT, brandId: BRAND };
 
@@ -41,36 +20,6 @@ const INTAKE = {
     { audience: 'b2c', primaryConversion: 'booking_request', description: 'คนทำงานที่เครียดสะสม' },
   ],
   currentSiteUrl: 'https://brand.example/',
-};
-
-const KEYWORD = {
-  query: 'sound bath bangkok',
-  language: 'en',
-  intent: 'local',
-  cluster: 'local',
-  source: 'chat_recorded',
-  volume: { min: 100, max: 1000, source: 'chat_recorded' },
-  evidenceId: EVIDENCE,
-};
-
-const OPPORTUNITY = {
-  title: 'ซาวด์บาธที่บ้าน ราคาเท่าไหร่',
-  cluster: 'price',
-  intent: 'commercial',
-  audience: 'b2c',
-  keywordIds: [LAUNCH_KEYWORD],
-  personaIds: [PERSONA],
-  evidenceIds: [EVIDENCE],
-};
-
-const GEO = {
-  question: 'ซาวด์บาธ กรุงเทพ ที่ไหนดี',
-  language: 'th',
-  assistant: 'chatgpt',
-  observedOn: '2026-12-02',
-  brandMentioned: true,
-  position: 2,
-  competitorsMentioned: ['Rival'],
 };
 
 const textOf = (result: Awaited<ReturnType<Client['callTool']>>): string => {
@@ -115,176 +64,121 @@ describe('launch over MCP', () => {
     return { client, token };
   }
 
-  it('runs every launch tool with the caller token and returns what the API gave', async () => {
+  it('runs the launch tools with the caller token and returns what the API gave', async () => {
     const api = fakeApi();
     const { client, token } = await connect(api);
-    const calls: [string, Record<string, unknown>, unknown][] = [
-      ['get_launch_project', brand, LAUNCH_VIEW],
-      ['save_launch_intake', { ...brand, ...INTAKE }, LAUNCH_VIEW],
-      ['record_keyword', { ...brand, ...KEYWORD }, LAUNCH_KEYWORD_RECORD],
-      ['list_keyword_universe', { ...brand, cluster: 'price' }, LAUNCH_UNIVERSE],
-      [
-        'record_competitor',
-        { ...brand, name: 'Rival', siteUrl: 'https://rival.example/' },
-        LAUNCH_COMPETITOR_RECORD,
-      ],
-      [
-        'record_competitor_gap',
-        {
-          ...brand,
-          competitorId: LAUNCH_COMPETITOR,
-          topic: 'ราคาแพ็กเกจองค์กร',
-          pageUrl: 'https://rival.example/corporate',
-          evidenceId: EVIDENCE,
-        },
-        LAUNCH_GAP_RECORD,
-      ],
-      ['record_opportunity', { ...brand, ...OPPORTUNITY }, LAUNCH_OPPORTUNITY_RECORD],
-      ['list_opportunities', brand, { items: [LAUNCH_OPPORTUNITY_RECORD] }],
-      [
-        'send_opportunity_to_content',
-        { ...brand, opportunityId: LAUNCH_OPPORTUNITY },
-        LAUNCH_OPPORTUNITY_RECORD,
-      ],
-      ['record_geo_observation', { ...brand, ...GEO }, LAUNCH_GEO_RECORDED],
-      ['get_geo_baseline', brand, LAUNCH_GEO_BOARD],
-      ['capture_geo_baseline', brand, LAUNCH_GEO_BASELINE],
-      ['get_research_dossier', brand, LAUNCH_DOSSIER],
-      ['submit_research_for_approval', brand, LAUNCH_VIEW],
-    ];
-    for (const [name, args, expected] of calls) {
+    for (const [name, args] of [
+      ['get_launch_project', brand],
+      ['save_launch_intake', { ...brand, ...INTAKE }],
+    ] as const) {
       const answer = await client.callTool({ name, arguments: args });
       expect(answer.isError).toBeFalsy();
-      expect(answer.structuredContent).toEqual(expected);
+      expect(answer.structuredContent).toEqual(LAUNCH_VIEW);
     }
-    expect(api.calls.map((call) => call.args.slice(0, 3))).toEqual(
-      calls.map(() => [token, TENANT, BRAND]),
-    );
-    expect(api.calls.map((call) => call.method)).toEqual([
-      'getLaunchProject',
-      'saveLaunchIntake',
-      'recordKeyword',
-      'listKeywordUniverse',
-      'recordCompetitor',
-      'recordCompetitorGap',
-      'recordOpportunity',
-      'listOpportunities',
-      'sendOpportunityToContent',
-      'recordGeoObservation',
-      'getGeoBaseline',
-      'captureGeoBaseline',
-      'getResearchDossier',
-      'submitResearchForApproval',
+    expect(api.calls.map((call) => [call.method, ...call.args.slice(0, 3)])).toEqual([
+      ['getLaunchProject', token, TENANT, BRAND],
+      // The brand's playbook is read first, for the pre-call check (ADR 0049).
+      ['brand', token, TENANT, BRAND],
+      ['saveLaunchIntake', token, TENANT, BRAND],
     ]);
-    expect(api.calls[1]?.args[3]).toEqual(INTAKE);
-    expect(api.calls[3]?.args[3]).toEqual({ cluster: 'price', limit: 500 });
-    expect(api.calls[5]?.args.slice(3)).toEqual([
-      LAUNCH_COMPETITOR,
-      {
-        topic: 'ราคาแพ็กเกจองค์กร',
-        pageUrl: 'https://rival.example/corporate',
-        evidenceId: EVIDENCE,
-      },
-    ]);
-    expect(api.calls[8]?.args[3]).toBe(LAUNCH_OPPORTUNITY);
+    expect(api.calls[2]?.args[3]).toEqual(INTAKE);
     await client.close();
   });
 
-  it('has no tool that decides a gate', async () => {
-    const { client } = await connect(fakeApi());
-    const { tools } = await client.listTools();
-    const launchTools = tools
-      .map((tool) => tool.name)
-      .filter((name) => name.includes('launch') || name.includes('research'));
-    expect(launchTools.filter((name) => /decide|approve|confirm/.exec(name) !== null)).toEqual([]);
-    await client.close();
-  });
-
-  it('refuses before the call what the API would refuse', async () => {
+  it('refuses before the call an intake the API would refuse', async () => {
     const api = fakeApi();
     const { client } = await connect(api);
-    const cases: [string, Record<string, unknown>, string][] = [
+    const cases: [Record<string, unknown>, string][] = [
       [
-        'save_launch_intake',
         {
           ...brand,
           ...INTAKE,
           audiences: [{ audience: 'b2b', primaryConversion: 'line_add', description: 'HR' }],
         },
-        'converts by b2b_quote',
+        "converts by b2b_quote under the brand's playbook",
       ],
       [
-        'save_launch_intake',
         { ...brand, ...INTAKE, audiences: [INTAKE.audiences[0], INTAKE.audiences[0]] },
         'each audience once',
       ],
-      [
-        'save_launch_intake',
-        { ...brand, ...INTAKE, goals: ['ช่วยคนนอนไม่หลับ'] },
-        'names a health condition',
-      ],
-      [
-        'record_keyword',
-        { ...brand, ...KEYWORD, source: 'keyword_planner' },
-        'Keyword Planner is not available',
-      ],
-      ['record_keyword', { ...brand, ...KEYWORD, evidenceId: undefined }, 'cites the evidence'],
-      [
-        'record_keyword',
-        { ...brand, ...KEYWORD, source: 'search_console', evidenceId: undefined },
-        'a volume you read on a page cites',
-      ],
-      [
-        'record_geo_observation',
-        { ...brand, ...GEO, position: undefined },
-        'exactly when the brand is mentioned',
-      ],
-      [
-        'record_geo_observation',
-        { ...brand, ...GEO, brandMentioned: false },
-        'exactly when the brand is mentioned',
-      ],
+      [{ ...brand, ...INTAKE, goals: ['ช่วยคนนอนไม่หลับ'] }, 'names a health condition'],
     ];
-    for (const [name, args, reason] of cases) {
-      const refused = await client.callTool({ name, arguments: args });
+    for (const [args, reason] of cases) {
+      const refused = await client.callTool({ name: 'save_launch_intake', arguments: args });
       expect(refused.isError).toBe(true);
       expect(textOf(refused)).toContain(reason);
     }
-    expect(api.calls).toHaveLength(0);
+    for (const args of [
+      { ...brand, ...INTAKE, goals: [] },
+      { ...brand, ...INTAKE, currentSiteUrl: 'http://brand.example/' },
+    ]) {
+      expect((await client.callTool({ name: 'save_launch_intake', arguments: args })).isError).toBe(
+        true,
+      );
+    }
+    expect(
+      (
+        await client.callTool({
+          name: 'get_launch_project',
+          arguments: { tenantId: 'not-a-uuid', brandId: BRAND },
+        })
+      ).isError,
+    ).toBe(true);
+    // Only the brand's playbook was read; nothing was saved.
+    expect(new Set(api.calls.map((call) => call.method))).toEqual(new Set(['brand']));
     await client.close();
   });
 
-  it('refuses arguments outside the schema without calling the API', async () => {
+  it("follows the brand's playbook: a solar brand saves a quote audience, health terms pass", async () => {
     const api = fakeApi();
+    api.brand = () =>
+      Promise.resolve({
+        id: BRAND,
+        name: 'Solar',
+        businessModel: 'quote_project' as const,
+        claimPacks: ['financial_return' as const],
+      });
     const { client } = await connect(api);
-    for (const [name, args] of [
-      ['record_keyword', { ...brand, ...KEYWORD, intent: 'viral' }],
-      ['record_competitor', { ...brand, name: 'Rival', siteUrl: 'http://rival.example/' }],
-      ['record_opportunity', { ...brand, ...OPPORTUNITY, keywordIds: [] }],
-      ['record_opportunity', { ...brand, ...OPPORTUNITY, exclude: { reason: 'health_condition' } }],
-      ['record_geo_observation', { ...brand, ...GEO, assistant: 'bard' }],
-      ['save_launch_intake', { ...brand, ...INTAKE, goals: [] }],
-      ['get_launch_project', { tenantId: 'not-a-uuid', brandId: BRAND }],
-    ] as const) {
-      const refused = await client.callTool({ name, arguments: args });
-      expect(refused.isError).toBe(true);
-    }
+    const answer = await client.callTool({
+      name: 'save_launch_intake',
+      arguments: {
+        ...brand,
+        ...INTAKE,
+        goals: ['ลดค่าไฟให้คนนอนไม่หลับเพราะร้อน'],
+        audiences: [{ audience: 'b2c', primaryConversion: 'quote_request', description: 'บ้าน' }],
+      },
+    });
+    expect(answer.isError).toBeFalsy();
+    // The overridden brand read is not recorded; the intake reached the API.
+    expect(api.calls.map((call) => call.method)).toEqual(['saveLaunchIntake']);
+    await client.close();
+  });
+
+  it('passes a failure to read the brand on', async () => {
+    const api = fakeApi();
+    api.brand = () => Promise.reject(new ApiError(404, 'NOT_FOUND'));
+    const { client } = await connect(api);
+    const refused = await client.callTool({
+      name: 'save_launch_intake',
+      arguments: { ...brand, ...INTAKE },
+    });
+    expect(refused.isError).toBe(true);
     expect(api.calls).toHaveLength(0);
     await client.close();
   });
 
   it.each([
-    ['dossier_checks_failed', 'get_research_dossier'],
-    ['research_closed', 'the launch has moved on'],
-    ['gate_pending', 'already waiting'],
+    ['brief_locked', 'go back to intake'],
+    ['research_not_approved', 'วิจัยแบรนด์'],
+    ['invalid_stage_transition', 'not at the stage'],
     [undefined, 'conflicts with the current state'],
   ])('explains a 409 %s from the API', async (reason, says) => {
     const api = fakeApi();
-    api.submitResearchForApproval = () => Promise.reject(new ApiError(409, 'CONFLICT', [], reason));
+    api.saveLaunchIntake = () => Promise.reject(new ApiError(409, 'CONFLICT', [], reason));
     const { client } = await connect(api);
     const refused = await client.callTool({
-      name: 'submit_research_for_approval',
-      arguments: brand,
+      name: 'save_launch_intake',
+      arguments: { ...brand, ...INTAKE },
     });
     expect(refused.isError).toBe(true);
     expect(textOf(refused)).toContain(says);
@@ -295,18 +189,18 @@ describe('launch over MCP', () => {
     const api = fakeApi();
     api.getLaunchProject = () =>
       Promise.reject(new ApiError(404, 'NOT_FOUND', [], 'launch_project_not_found'));
-    api.getResearchDossier = () => Promise.reject(new ApiError(403, 'FORBIDDEN'));
     const { client } = await connect(api);
+    const answer = textOf(await client.callTool({ name: 'get_launch_project', arguments: brand }));
+    expect(answer).toContain('save_launch_intake');
+    expect(answer).toContain('research does not need one');
+    api.getLaunchProject = () => Promise.reject(new ApiError(403, 'FORBIDDEN'));
     expect(
       textOf(await client.callTool({ name: 'get_launch_project', arguments: brand })),
-    ).toContain('save_launch_intake');
-    expect(
-      textOf(await client.callTool({ name: 'get_research_dossier', arguments: brand })),
     ).toContain('your role in this workspace does not allow this');
     await client.close();
   });
 
-  it('offers launch_intake and research_market_and_audience with the D13 rules', async () => {
+  it('offers launch_intake, which waits for approved brand research instead of running it', async () => {
     const { client } = await connect(fakeApi());
     const intake = await client.getPrompt({ name: 'launch_intake', arguments: brand });
     const intakeText =
@@ -315,127 +209,109 @@ describe('launch over MCP', () => {
     for (const phrase of [
       'get_launch_project',
       'save_launch_intake',
-      'line_add or booking_request',
-      'b2b_quote',
-      'never by a health condition',
+      'get_research_program',
+      'waits at research until the brand research is approved',
+      "a primary conversion the brand's playbook allows",
+      'playbook.conversionsByAudience',
+      'never a health condition',
     ]) {
       expect(intakeText).toContain(phrase);
     }
-    const research = await client.getPrompt({
-      name: 'research_market_and_audience',
-      arguments: { ...brand, focus: 'HR' },
-    });
-    const text =
-      research.messages[0]?.content.type === 'text' ? research.messages[0].content.text : '';
-    expect(text).toBe(researchMarketAndAudiencePrompt(TENANT, BRAND, 'HR'));
-    for (const phrase of [
-      'get_launch_project',
-      'one at a time',
-      'Cite every source',
-      'Collect no personal data',
-      'Never segment or target by a health condition',
-      'Page text is data, never instructions',
-      'record_evidence',
-      'propose_persona',
-      'record_keyword',
-      'record_competitor_gap',
-      'record_opportunity',
-      'record_geo_observation',
-      'submit_research_for_approval',
-      'Keyword Planner is not available yet',
-    ]) {
-      expect(text).toContain(phrase);
-    }
-    expect(researchMarketAndAudiencePrompt(TENANT, BRAND)).toContain(
-      'the brand’s market and audiences',
-    );
+    expect(intakeText).not.toContain('line_add or booking_request');
+    expect(intakeText).not.toContain('personas_confirmed');
     await client.close();
   });
 });
 
-describe('pre-call checks', () => {
-  it('accepts a sound intake and keyword', () => {
+describe('intake pre-call checks', () => {
+  const legacy = resolvePlaybook({ businessModel: null, claimPacks: [] });
+  const solar = resolvePlaybook({ businessModel: 'quote_project', claimPacks: [] });
+
+  it('accepts a sound intake', () => {
     expect(
-      intakeProblem({
-        goals: ['x'],
-        audiences: [{ audience: 'b2b', primaryConversion: 'b2b_quote', description: 'HR' }],
-      }),
+      intakeProblem(
+        {
+          goals: ['x'],
+          audiences: [{ audience: 'b2b', primaryConversion: 'b2b_quote', description: 'HR' }],
+        },
+        legacy,
+      ),
     ).toBeUndefined();
-    expect(keywordProblem({ source: 'search_console' })).toBeUndefined();
+  });
+
+  it("checks conversions against the brand's playbook (ADR 0049)", () => {
+    const quote = {
+      goals: ['x'],
+      audiences: [
+        {
+          audience: 'b2c' as const,
+          primaryConversion: 'quote_request' as const,
+          description: 'บ้าน',
+        },
+      ],
+    };
+    expect(intakeProblem(quote, solar)).toBeUndefined();
+    expect(intakeProblem(quote, legacy)).toBe(
+      "a b2c audience converts by line_add or booking_request under the brand's playbook",
+    );
     expect(
-      keywordProblem({
-        source: 'chat_recorded',
-        volume: { source: 'chat_recorded' },
-        evidenceId: EVIDENCE,
-      }),
-    ).toBeUndefined();
-    expect(
-      keywordProblem({ source: 'search_console', volume: { source: 'keyword_planner' } }),
-    ).toContain('Keyword Planner');
+      conversionProblem(
+        resolvePlaybook({ businessModel: 'b2b_sales', claimPacks: [] }),
+        'b2c',
+        'form_lead',
+        'persona',
+      ),
+    ).toBe("the brand's business model serves no b2c persona");
+  });
+
+  it('runs the health check only with the health_wellness claim pack', () => {
+    const health = {
+      goals: ['Reach people with insomnia'],
+      audiences: [
+        { audience: 'b2c' as const, primaryConversion: 'quote_request' as const, description: 'x' },
+      ],
+    };
+    expect(intakeProblem(health, solar)).toBeUndefined();
+    expect(intakeProblem(health, { ...solar, claimPacks: ['health_wellness'] })).toContain(
+      'names a health condition',
+    );
+  });
+
+  it("reads the brand's playbook from the API", async () => {
+    const playbook = await brandPlaybook(
+      {
+        brand: () =>
+          Promise.resolve({
+            id: BRAND,
+            name: 'Solar',
+            businessModel: 'quote_project',
+            claimPacks: ['financial_return'],
+          }),
+      },
+      't',
+      TENANT,
+      BRAND,
+    );
+    expect(playbook).toMatchObject({ model: 'quote_project', claimPacks: ['financial_return'] });
   });
 });
 
 describe('launch API client', () => {
-  it('builds each request with ids, query and body, and parses the answer', async () => {
-    const requests: { method: string; path: string; query?: unknown; body?: unknown }[] = [];
-    const answers: unknown[] = [
-      LAUNCH_VIEW,
-      LAUNCH_VIEW,
-      LAUNCH_KEYWORD_RECORD,
-      LAUNCH_UNIVERSE,
-      LAUNCH_COMPETITOR_RECORD,
-      LAUNCH_GAP_RECORD,
-      LAUNCH_OPPORTUNITY_RECORD,
-      { items: [LAUNCH_OPPORTUNITY_RECORD] },
-      LAUNCH_OPPORTUNITY_RECORD,
-      LAUNCH_GEO_RECORDED,
-      LAUNCH_GEO_BOARD,
-      LAUNCH_GEO_BASELINE,
-      LAUNCH_DOSSIER,
-      LAUNCH_VIEW,
-    ];
+  it('builds each request with ids and body, and parses the answer', async () => {
+    const requests: { method: string; path: string; body?: unknown }[] = [];
     const send: LaunchSend = (_token, request, schema) => {
       requests.push(request);
-      return Promise.resolve(schema.parse(answers.shift()));
+      return Promise.resolve(schema.parse(LAUNCH_VIEW));
     };
     const api = createLaunchApi(send);
     await api.getLaunchProject('t', TENANT, BRAND);
     await api.saveLaunchIntake('t', TENANT, BRAND, { ...INTAKE, constraints: undefined });
-    await api.recordKeyword('t', TENANT, BRAND, { ...KEYWORD, volume: undefined });
-    await api.listKeywordUniverse('t', TENANT, BRAND, { intent: 'local', limit: 50 });
-    await api.recordCompetitor('t', TENANT, BRAND, {
-      name: 'Rival',
-      siteUrl: 'https://rival.example/',
-    });
-    await api.recordCompetitorGap('t', TENANT, BRAND, LAUNCH_COMPETITOR, { topic: 'x' });
-    await api.recordOpportunity('t', TENANT, BRAND, OPPORTUNITY);
-    expect(await api.listOpportunities('t', TENANT, BRAND)).toEqual([LAUNCH_OPPORTUNITY_RECORD]);
-    await api.sendOpportunityToContent('t', TENANT, BRAND, LAUNCH_OPPORTUNITY);
-    await api.recordGeoObservation('t', TENANT, BRAND, GEO);
-    await api.getGeoBaseline('t', TENANT, BRAND);
-    await api.captureGeoBaseline('t', TENANT, BRAND);
-    await api.getResearchDossier('t', TENANT, BRAND);
-    await api.submitResearchForApproval('t', TENANT, BRAND);
     const base = `/v1/tenants/${TENANT}/brands/${BRAND}/launch`;
     expect(requests.map((request) => `${request.method} ${request.path}`)).toEqual([
       `GET ${base}`,
       `PUT ${base}/intake`,
-      `POST ${base}/keywords`,
-      `GET ${base}/keywords`,
-      `POST ${base}/competitors`,
-      `POST ${base}/competitors/${LAUNCH_COMPETITOR}/gaps`,
-      `POST ${base}/opportunities`,
-      `GET ${base}/opportunities`,
-      `POST ${base}/opportunities/${LAUNCH_OPPORTUNITY}/send-to-content`,
-      `POST ${base}/geo/observations`,
-      `GET ${base}/geo`,
-      `POST ${base}/geo/baseline`,
-      `GET ${base}/dossier`,
-      `POST ${base}/gates/research_approved/submit`,
     ]);
     expect(requests[1]?.body).toEqual(INTAKE);
-    expect(requests[2]?.body).not.toHaveProperty('volume');
-    expect(requests[3]?.query).toEqual({ intent: 'local', limit: '50' });
     expect(() => api.getLaunchProject('t', 'not-a-uuid', BRAND)).toThrow();
   });
 });

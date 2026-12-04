@@ -7,6 +7,7 @@ import {
   createAnalyticsFacts,
   createBrandBrainFacts,
   createOnboardingAdapter,
+  createResearchFacts,
   toReadinessDto,
 } from './onboarding.js';
 
@@ -43,12 +44,19 @@ describe('onboarding adapters', () => {
           { kind: 'website', status: 'failed', count: 3 },
         ],
         approvedProfileVersion: 2,
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
       };
       const summarizeBrand = vi.fn(() => Promise.resolve(ok(summary)));
       const facts = await createBrandBrainFacts({ summarizeBrand }).brandFacts(REF);
       expect(summarizeBrand).toHaveBeenCalledWith(REF);
       expect(facts).toEqual(
-        ok({ documents: { faq: 2, service_doc: 3 }, approvedProfileVersion: 2 }),
+        ok({
+          businessModel: 'quote_project',
+          claimPacks: ['financial_return'],
+          documents: { faq: 2, service_doc: 3 },
+          approvedProfileVersion: 2,
+        }),
       );
     });
 
@@ -92,9 +100,29 @@ describe('onboarding adapters', () => {
     expect(listConnections).toHaveBeenCalledWith(REF);
   });
 
+  it('createResearchFacts reads the program stage and approved dossier, or none', async () => {
+    const program = {
+      stage: 'approved' as const,
+      approvedDossierVersion: 2,
+    };
+    const getProgram = vi
+      .fn()
+      .mockResolvedValueOnce(ok({ program }))
+      .mockResolvedValueOnce(ok({ program: null }))
+      .mockResolvedValueOnce(err(new AppError('NOT_FOUND', 'Brand not found')));
+    const facts = createResearchFacts({ getProgram });
+    expect(await facts.research(REF)).toEqual({ stage: 'approved', approvedDossierVersion: 2 });
+    expect(await facts.research(REF)).toEqual({ stage: null, approvedDossierVersion: null });
+    expect(await facts.research(REF)).toEqual({ stage: null, approvedDossierVersion: null });
+    expect(getProgram).toHaveBeenCalledWith(REF);
+  });
+
   it('toReadinessDto leaves out empty fields and writes dates as ISO strings', () => {
     expect(
       toReadinessDto({
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+        engineOrder: ['media', 'reporting'],
         score: 50,
         engines: [
           {
@@ -135,6 +163,9 @@ describe('onboarding adapters', () => {
         ],
       }),
     ).toEqual({
+      businessModel: 'quote_project',
+      claimPacks: ['financial_return'],
+      engineOrder: ['media', 'reporting'],
       score: 50,
       engines: [
         {
@@ -175,7 +206,16 @@ describe('onboarding adapters', () => {
 
   it('createOnboardingAdapter acts as the signed-in user in the tenant scope', async () => {
     const getReadiness = vi.fn<OnboardingService['getReadiness']>(() =>
-      Promise.resolve(ok({ score: 100, engines: [], requirements: [] })),
+      Promise.resolve(
+        ok({
+          businessModel: null,
+          claimPacks: ['health_wellness' as const],
+          engineOrder: [],
+          score: 100,
+          engines: [],
+          requirements: [],
+        }),
+      ),
     );
     const setRequirementStatus = vi.fn<OnboardingService['setRequirementStatus']>(() =>
       Promise.resolve(
@@ -196,7 +236,14 @@ describe('onboarding adapters', () => {
     );
     const adapter = createOnboardingAdapter({ getReadiness, setRequirementStatus });
     expect(await adapter.getReadiness(SCOPE, REF.brandId)).toEqual(
-      ok({ score: 100, engines: [], requirements: [] }),
+      ok({
+        businessModel: null,
+        claimPacks: ['health_wellness'],
+        engineOrder: [],
+        score: 100,
+        engines: [],
+        requirements: [],
+      }),
     );
     expect(getReadiness).toHaveBeenCalledWith(REF);
     const set = await adapter.setRequirementStatus(SCOPE, REF.brandId, 'booking.services', {

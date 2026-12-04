@@ -33,7 +33,8 @@ import type {
   TrendState,
   TrendStatus,
 } from '@agency-os/growth/contract';
-import type { Gate, Intent } from '@agency-os/web/contract';
+import type { Intent } from '@agency-os/web/contract';
+import type { IntakeBody, ProjectViewDto, ReopenBody } from './routes/launch-schemas.js';
 import type {
   CompetitorBoardDto,
   CompetitorBody,
@@ -45,17 +46,16 @@ import type {
   GeoBoardDto,
   GeoObservationBody,
   GeoRecordedDto,
-  IntakeBody,
   KeywordBody,
   KeywordDto,
   OpportunityBody,
   OpportunityDto,
   PerformanceBoardDto,
-  ProjectViewDto,
-  ReopenBody,
+  ProgramViewDto,
   RunDto,
+  ScopeBody,
   UniverseDto,
-} from './routes/launch-schemas.js';
+} from './routes/research-schemas.js';
 import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
 import type {
   KillSwitchState,
@@ -65,6 +65,25 @@ import type {
   WindowDays,
 } from '@agency-os/media/contract';
 import type {
+  AreaSkipReason,
+  ContactKind,
+  Day as LocalDay,
+  Escalation,
+  FactCheckStatus,
+  FactTopic,
+  FixTarget,
+  GeoAssistant,
+  RatingSource,
+  ReplyStatus,
+  RequestChannel,
+  RequestStatus,
+  RequestTrigger,
+  SkipReason,
+  Verdict,
+} from '@agency-os/local-search/contract';
+import type {
+  BusinessModel,
+  ClaimPack,
   Engine,
   Level,
   Owner,
@@ -192,6 +211,9 @@ export interface IdPage<T> {
 export interface BrandView {
   readonly id: string;
   readonly name: string;
+  /** How the brand sells (ADR 0049); null = the legacy playbook until someone sets it. */
+  readonly businessModel: BusinessModel | null;
+  readonly claimPacks: ClaimPack[];
   readonly createdAt: string;
 }
 
@@ -264,6 +286,11 @@ export interface BrandBrainPort {
   ): Promise<Result<IdPage<BrandView>, AppError>>;
   createBrand(scope: TenantAccessScope, name: string): Promise<Result<BrandView, AppError>>;
   getBrand(scope: TenantAccessScope, brandId: string): Promise<Result<BrandView, AppError>>;
+  setBusinessModel(
+    scope: TenantAccessScope,
+    brandId: string,
+    setting: { readonly businessModel: string; readonly claimPacks: readonly string[] },
+  ): Promise<Result<BrandView, AppError>>;
   listDocuments(
     scope: TenantAccessScope,
     brandId: string,
@@ -536,6 +563,9 @@ export interface ReadinessEngineDto {
 }
 
 export interface ReadinessDto {
+  readonly businessModel: BusinessModel | null;
+  readonly claimPacks: readonly ClaimPack[];
+  readonly engineOrder: readonly Engine[];
   readonly score: number;
   readonly engines: readonly ReadinessEngineDto[];
   readonly requirements: readonly ReadinessRequirementDto[];
@@ -1793,11 +1823,16 @@ export interface LessonInputDto {
   readonly evidenceTo: string;
 }
 
+/** The default landing page and one per lead conversion (ADR 0049). */
 export interface LandingPagesDto {
   readonly default: string | null;
   readonly line_add: string | null;
   readonly booking_request: string | null;
+  readonly quote_request: string | null;
   readonly b2b_quote: string | null;
+  readonly phone_call: string | null;
+  readonly form_lead: string | null;
+  readonly purchase: string | null;
 }
 
 export interface GrowthSettingsDto {
@@ -1808,13 +1843,7 @@ export interface GrowthSettingsDto {
 
 export interface GrowthSettingsInputDto {
   readonly landingPages?:
-    | {
-        readonly default?: string | null | undefined;
-        readonly line_add?: string | null | undefined;
-        readonly booking_request?: string | null | undefined;
-        readonly b2b_quote?: string | null | undefined;
-      }
-    | undefined;
+    { readonly [K in keyof LandingPagesDto]?: string | null | undefined } | undefined;
   readonly halfLifeWeeks?: number | undefined;
   readonly staleAfterWeeks?: number | undefined;
 }
@@ -2375,8 +2404,8 @@ export interface InsightPort {
 }
 
 /**
- * Launch projects (ADR 0044): the stage machine, the research gates, the research artefacts and
- * the Research Dossier, as the HTTP layer sees them. DTO types come from the route schemas.
+ * Website launches (ADR 0044 as amended by ADR 0047): intake and the stage machine, consuming the
+ * brand's approved research, as the HTTP layer sees them. DTO types come from the route schemas.
  */
 export interface LaunchPort {
   getProject(scope: TenantAccessScope, brandId: string): Promise<Result<ProjectViewDto, AppError>>;
@@ -2398,24 +2427,37 @@ export interface LaunchPort {
     scope: TenantAccessScope,
     brandId: string,
   ): Promise<Result<ProjectViewDto, AppError>>;
+}
+
+/**
+ * Brand research programs (ADR 0047): the scope, research artefacts, the Research Dossier and its
+ * one gate, shared by every engine, as the HTTP layer sees them.
+ */
+export interface ResearchPort {
+  getProgram(scope: TenantAccessScope, brandId: string): Promise<Result<ProgramViewDto, AppError>>;
+  saveScope(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: ScopeBody,
+  ): Promise<Result<ProgramViewDto, AppError>>;
   setPerformanceWaiver(
     scope: TenantAccessScope,
     brandId: string,
     reason: string | null,
-  ): Promise<Result<ProjectViewDto, AppError>>;
+  ): Promise<Result<ProgramViewDto, AppError>>;
   dossier(scope: TenantAccessScope, brandId: string): Promise<Result<DossierDto, AppError>>;
-  submitGate(
+  submit(scope: TenantAccessScope, brandId: string): Promise<Result<ProgramViewDto, AppError>>;
+  decide(
     scope: TenantAccessScope,
     brandId: string,
-    gate: Gate,
-  ): Promise<Result<ProjectViewDto, AppError>>;
-  decideGate(
-    scope: TenantAccessScope,
-    brandId: string,
-    gate: Gate,
     decision: 'approve' | 'reject',
     note?: string,
-  ): Promise<Result<ProjectViewDto, AppError>>;
+  ): Promise<Result<ProgramViewDto, AppError>>;
+  reopen(
+    scope: TenantAccessScope,
+    brandId: string,
+    reason: string,
+  ): Promise<Result<ProgramViewDto, AppError>>;
   listKeywords(
     scope: TenantAccessScope,
     brandId: string,
@@ -2482,4 +2524,290 @@ export interface LaunchPort {
     brandId: string,
     strategy: 'mobile' | 'desktop',
   ): Promise<Result<RunDto, AppError>>;
+}
+
+/** Local Search (ADR 0050), as the HTTP layer sees it: ids validated as UUIDs, ISO dates out. */
+export interface LocalActorDto {
+  readonly type: 'user' | 'agent' | 'system';
+  readonly id: string;
+}
+
+export interface OpeningHoursDto {
+  readonly day: LocalDay;
+  readonly opens: string;
+  readonly closes: string;
+}
+
+export interface RatingSnapshotDto {
+  readonly id: string;
+  readonly locationId: string;
+  readonly capturedOn: string;
+  /** As Google shows it (4.7); `ratingX100` is the stored integer. */
+  readonly rating: number;
+  readonly ratingX100: number;
+  readonly reviewCount: number;
+  readonly source: RatingSource;
+  readonly createdAt: string;
+}
+
+export interface LocationDto {
+  readonly id: string;
+  readonly placeId?: string;
+  readonly mapsUrl?: string;
+  readonly reviewUrl?: string;
+  readonly name: string;
+  readonly address?: string;
+  readonly categories: string[];
+  readonly hours: OpeningHoursDto[];
+  readonly verified: boolean;
+  readonly managerAccess: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface LocationViewDto extends LocationDto {
+  readonly latestRating?: RatingSnapshotDto;
+}
+
+export interface LocationBody {
+  readonly placeId?: string | undefined;
+  readonly mapsUrl?: string | undefined;
+  readonly reviewUrl?: string | undefined;
+  readonly name: string;
+  readonly address?: string | undefined;
+  readonly categories?: readonly string[] | undefined;
+  readonly hours?: readonly OpeningHoursDto[] | undefined;
+  readonly verified?: boolean | undefined;
+  readonly managerAccess?: boolean | undefined;
+}
+
+export interface LocalSearchOverviewDto {
+  readonly gbp: { readonly state: 'ready' | 'not_configured'; readonly reason?: string };
+  readonly locations: LocationViewDto[];
+  readonly reviews: {
+    readonly total: number;
+    readonly averageRating?: number;
+    readonly negative: number;
+    readonly openEscalations: number;
+  };
+  readonly pendingReplies: number;
+  readonly pendingRequests: number;
+}
+
+export interface LocalReviewDto {
+  readonly id: string;
+  readonly locationId: string;
+  readonly rating: number;
+  readonly reviewedOn: string;
+  /** De-identified on import; untrusted text written by a member of the public. */
+  readonly body?: string;
+  readonly redactedItems: number;
+  readonly ownerReplied: boolean;
+  readonly escalation: Escalation;
+  readonly escalatedAt?: string;
+  readonly resolvedBy?: string;
+  readonly resolvedAt?: string;
+  readonly resolutionNote?: string;
+  readonly createdAt: string;
+}
+
+export interface ReviewImportDto {
+  readonly received: number;
+  readonly imported: number;
+  readonly duplicates: number;
+  readonly escalated: number;
+  readonly reviews: LocalReviewDto[];
+}
+
+interface LocalDecisionFields {
+  readonly approvalId?: string;
+  readonly decidedBy?: string;
+  readonly decidedAt?: string;
+  readonly decisionNote?: string;
+  readonly createdBy: LocalActorDto;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface ReviewReplyDto extends LocalDecisionFields {
+  readonly id: string;
+  readonly reviewId: string;
+  readonly body: string;
+  readonly status: ReplyStatus;
+  readonly postedBy?: string;
+  readonly postedAt?: string;
+}
+
+export interface ReviewRequestDto extends LocalDecisionFields {
+  readonly id: string;
+  readonly locationId?: string;
+  readonly contact: { readonly kind: ContactKind; readonly ref: string };
+  readonly trigger: RequestTrigger;
+  readonly triggerRef?: string;
+  readonly channel: RequestChannel;
+  readonly message?: string;
+  readonly status: RequestStatus;
+  readonly skipReason?: SkipReason;
+  readonly sentBy?: string;
+  readonly sentAt?: string;
+}
+
+export interface ReviewRequestBody {
+  readonly contact: { readonly kind: string; readonly ref: string };
+  readonly channel: string;
+  readonly message?: string | undefined;
+  readonly locationId?: string | undefined;
+}
+
+export interface AreaPageDto {
+  readonly id: string;
+  readonly area: string;
+  readonly keywords: string[];
+  readonly contentItemId: string;
+  readonly createdAt: string;
+}
+
+export interface AreaPageRunDto {
+  readonly created: AreaPageDto[];
+  readonly skipped: { readonly area: string; readonly reason: AreaSkipReason }[];
+}
+
+export interface GeoFactCheckDto {
+  readonly id: string;
+  readonly observationId?: string;
+  readonly assistant: GeoAssistant;
+  readonly observedOn: string;
+  readonly question: string;
+  readonly answerExcerpt: string;
+  readonly topic: FactTopic;
+  readonly profileFact: string;
+  readonly verdict: Verdict;
+  readonly proposedFix?: string;
+  readonly fixTarget?: FixTarget;
+  readonly status: FactCheckStatus;
+  readonly resolvedBy?: string;
+  readonly resolvedAt?: string;
+  readonly resolutionNote?: string;
+  readonly createdBy: LocalActorDto;
+  readonly createdAt: string;
+}
+
+export interface GeoFactCheckBody {
+  readonly observationId?: string | undefined;
+  readonly assistant: string;
+  readonly observedOn: string;
+  readonly question: string;
+  readonly answerExcerpt: string;
+  readonly topic: string;
+  readonly profileFact: string;
+  readonly verdict: string;
+  readonly proposedFix?: string | undefined;
+  readonly fixTarget?: string | undefined;
+}
+
+export interface LocalGeoViewDto {
+  readonly research: {
+    readonly baseline?: {
+      readonly capturedOn: string;
+      readonly mentionRate: number | null;
+      readonly shareOfVoice: number | null;
+    };
+    readonly current: {
+      readonly answers: number;
+      readonly mentionRate: number | null;
+      readonly shareOfVoice: number | null;
+      readonly latestObservedOn?: string;
+    };
+    readonly comparison?: {
+      readonly daysSinceBaseline: number;
+      readonly mentionRateDelta: number | null;
+      readonly shareOfVoiceDelta: number | null;
+    };
+    readonly observations: {
+      readonly id: string;
+      readonly question: string;
+      readonly assistant: GeoAssistant;
+      readonly observedOn: string;
+      readonly brandMentioned: boolean;
+    }[];
+  };
+  readonly factChecks: GeoFactCheckDto[];
+  readonly open: number;
+}
+
+export interface LocalDecisionBody {
+  readonly decision: 'approve' | 'reject';
+  readonly note?: string | undefined;
+}
+
+/** The Local Search engine as the HTTP layer sees it (ADR 0050). */
+export interface LocalSearchPort {
+  readonly overview: Scoped<[], LocalSearchOverviewDto>;
+  readonly recordLocation: Scoped<[location: LocationBody], LocationDto>;
+  readonly updateLocation: Scoped<[locationId: string, location: LocationBody], LocationDto>;
+  readonly listRatings: Scoped<[locationId: string], RatingSnapshotDto[]>;
+  readonly recordRating: Scoped<
+    [
+      locationId: string,
+      snapshot: {
+        readonly capturedOn: string;
+        readonly rating: number;
+        readonly reviewCount: number;
+        readonly source?: string | undefined;
+      },
+    ],
+    RatingSnapshotDto
+  >;
+  readonly importReviews: Scoped<[locationId: string, csv: string], ReviewImportDto>;
+  readonly syncFromGbp: Scoped<[], never>;
+  readonly listReviews: Scoped<
+    [
+      filter: {
+        readonly escalation?: Escalation | undefined;
+        readonly maxRating?: number | undefined;
+        readonly locationId?: string | undefined;
+      },
+      page: PageRequest,
+    ],
+    IdPage<LocalReviewDto>
+  >;
+  readonly getReview: Scoped<[reviewId: string], LocalReviewDto>;
+  readonly resolveEscalation: Scoped<[reviewId: string, note: string], LocalReviewDto>;
+  readonly draftReply: Scoped<[reviewId: string, body: string], ReviewReplyDto>;
+  readonly listReplies: Scoped<
+    [
+      filter: { readonly status?: ReplyStatus | undefined; readonly reviewId?: string | undefined },
+      page: PageRequest,
+    ],
+    IdPage<ReviewReplyDto>
+  >;
+  readonly getReply: Scoped<[replyId: string], ReviewReplyDto>;
+  readonly updateReply: Scoped<[replyId: string, body: string], ReviewReplyDto>;
+  readonly submitReply: Scoped<[replyId: string], ReviewReplyDto>;
+  readonly decideReply: Scoped<[replyId: string, decision: LocalDecisionBody], ReviewReplyDto>;
+  readonly markReplyPosted: Scoped<[replyId: string], ReviewReplyDto>;
+  readonly listRequests: Scoped<
+    [filter: { readonly status?: RequestStatus | undefined }, page: PageRequest],
+    IdPage<ReviewRequestDto>
+  >;
+  readonly createRequest: Scoped<[request: ReviewRequestBody], ReviewRequestDto>;
+  readonly getRequest: Scoped<[requestId: string], ReviewRequestDto>;
+  readonly updateRequest: Scoped<
+    [
+      requestId: string,
+      changes: { readonly message?: string | undefined; readonly channel?: string | undefined },
+    ],
+    ReviewRequestDto
+  >;
+  readonly submitRequest: Scoped<[requestId: string], ReviewRequestDto>;
+  readonly decideRequest: Scoped<
+    [requestId: string, decision: LocalDecisionBody],
+    ReviewRequestDto
+  >;
+  readonly markRequestSent: Scoped<[requestId: string], ReviewRequestDto>;
+  readonly listAreaPages: Scoped<[], AreaPageDto[]>;
+  readonly generateAreaPages: Scoped<[], AreaPageRunDto>;
+  readonly geo: Scoped<[], LocalGeoViewDto>;
+  readonly recordFactCheck: Scoped<[check: GeoFactCheckBody], GeoFactCheckDto>;
+  readonly resolveFactCheck: Scoped<[factCheckId: string, note: string], GeoFactCheckDto>;
 }

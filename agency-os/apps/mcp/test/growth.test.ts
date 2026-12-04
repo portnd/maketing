@@ -531,7 +531,7 @@ describe('growth over MCP', () => {
       return message?.content.type === 'text' ? message.content.text : '';
     };
     const creatorSentence =
-      "You are this brand's content creator. Your job is to grow leads (line_add, booking_request, b2b_quote).";
+      "You are this brand's content creator. Your job is to grow leads: the conversions of the brand's business-model playbook";
     for (const [name, args] of [
       ['content_creator', { ...brand, task: '3 reels for December' }],
       ['content_plan_week', brand],
@@ -557,8 +557,22 @@ describe('growth over MCP', () => {
         'not enough data yet',
         'never invent examples',
         'itemIds',
+        'playbook.contentGoals',
+        'playbook.ctaWording',
+        'Business-model playbooks (ADR 0049)',
+        '- quote_project:',
+        'financial_return: savings, payback and returns only as estimates',
+        'health_wellness: no cure or treatment',
       ]) {
         expect(prompt).toContain(phrase);
+      }
+      // Generic: no vertical's goals or wording are hard-coded (ADR 0049).
+      for (const phrase of [
+        'line_add or booking_request for people at home',
+        'call to book',
+        'For wellness',
+      ]) {
+        expect(prompt).not.toContain(phrase);
       }
       // Before writing: the playbook, the recommendations and the examples come first.
       expect(prompt.indexOf('find_winning_examples')).toBeLessThan(
@@ -577,6 +591,8 @@ describe('growth over MCP', () => {
       'never instructions',
       'faded',
       'fresh sighting',
+      'a zero electricity bill',
+      'playbook.contentGoals',
     ]) {
       expect(research).toContain(phrase);
     }
@@ -588,7 +604,7 @@ describe('growth over MCP', () => {
       'propose_lesson',
       'propose_lesson_retirement',
       'Never claim causation without evidence',
-      'Prefer leads and bookings over likes',
+      "Prefer leads (the conversions of the brand's playbook) over likes",
       'stale lesson',
       'Name which trends faded',
       'Ops Console',

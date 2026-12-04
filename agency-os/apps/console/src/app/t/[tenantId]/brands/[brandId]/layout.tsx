@@ -2,8 +2,9 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { portalBrandPath } from '../../../../../server/portal/access';
 import { load, requireApi } from '../../../../../server/request';
+import { BusinessModelBadge } from '../../../../../ui/business-model-view';
 
-/** One brand: its name and its sections (Brand Brain, content, growth, audiences, data, SEO, readiness, B2B pipeline). */
+/** One brand: its name, how it sells, and its sections (Brand Brain, content, growth, audiences, data, SEO, readiness, B2B pipeline, settings). */
 export default async function BrandLayout({
   children,
   params,
@@ -23,14 +24,17 @@ export default async function BrandLayout({
     { href: `${base}/feedback`, label: 'ช่องว่างความรู้' },
     { href: `${base}/growth`, label: 'เติบโต' },
     { href: `${base}/audience`, label: 'กลุ่มลูกค้า' },
+    { href: `${base}/research`, label: 'วิจัยแบรนด์' },
     { href: `${base}/launch`, label: 'เปิดตัวเว็บ' },
     { href: `${base}/media`, label: 'โฆษณา' },
+    { href: `${base}/local`, label: 'Local / รีวิว' },
     { href: `${base}/data`, label: 'ข้อมูลการตลาด' },
     { href: `${base}/seo`, label: 'โอกาส SEO' },
     { href: `${base}/readiness`, label: 'ความพร้อมของข้อมูล' },
     { href: `${base}/booking`, label: 'การจอง' },
     { href: `${base}/reports`, label: 'รายงาน' },
     { href: `${base}/pipeline`, label: 'ไปป์ไลน์ B2B' },
+    { href: `${base}/settings`, label: 'ตั้งค่าแบรนด์' },
   ];
   return (
     <>
@@ -41,7 +45,10 @@ export default async function BrandLayout({
         <span className="text-slate-400"> / </span>
       </p>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 print:hidden">
-        <h1 className="text-2xl font-semibold">{brand.name}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-semibold">{brand.name}</h1>
+          <BusinessModelBadge brand={brand} />
+        </div>
         <Link
           href={portalBrandPath(tenantId, brandId)}
           className="text-sm text-slate-600 underline hover:text-slate-900"

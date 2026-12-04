@@ -9,6 +9,7 @@ import {
   type Actor,
   type CompetitorId,
   type Intent,
+  type ResearchProgramId,
 } from '../domain/common.js';
 import {
   MAX_COMPETITORS,
@@ -51,18 +52,17 @@ import {
   requestRun,
   type PerformanceRun,
 } from '../domain/performance.js';
-import { canRecordResearch, type LaunchProject } from '../domain/stage.js';
+import { canRecordResearch, type ResearchProgram } from '../domain/program.js';
 import {
   conflictOf,
   emit,
+  ensureProgram,
   INSIGHT_PAGE,
   limitReached,
-  noProject,
   researchClosed,
   scopeOf,
   unknownEvidence,
   withBrand,
-  withProject,
   type WebDependencies,
 } from './context.js';
 import type { BrandRef, LaunchTransaction } from './ports.js';
@@ -160,27 +160,34 @@ export interface ResearchService {
   ): Promise<Result<PerformanceRun, AppError>>;
 }
 
-/** Content research (ADR 0044 §3): keywords, competitors, opportunities, GEO and performance. */
+/**
+ * Brand research artefacts (ADR 0044 §3, ADR 0047): keywords, competitors, opportunities, GEO and
+ * performance, recorded on the brand's research program, which the first write creates.
+ */
 export function createResearchService(deps: WebDependencies): ResearchService {
-  /** The project, read once, refused unless research is open; the write re-checks it locked. */
-  async function openProject(ref: BrandRef): Promise<Result<LaunchProject, AppError>> {
-    const project = await deps.uow.run(scopeOf(ref.tenantId), (tx) =>
-      tx.launches.find(ref.brandId, false),
+  /**
+   * The id artefacts are prepared with: the brand's program, read once and refused unless it is
+   * collecting, or a placeholder when none exists yet. The write locks (or creates) the program,
+   * re-checks it and stamps its real id on the artefact.
+   */
+  async function openProgram(ref: BrandRef): Promise<Result<ResearchProgramId, AppError>> {
+    const program = await deps.uow.run(scopeOf(ref.tenantId), (tx) =>
+      tx.programs.find(ref.brandId, false),
     );
-    if (project === undefined) return err(noProject());
-    return canRecordResearch(project) ? ok(project) : err(researchClosed(project));
+    if (program === undefined) return ok(deps.ids.next<'ResearchProgramId'>());
+    return canRecordResearch(program) ? ok(program.id) : err(researchClosed(program));
   }
 
-  /** Runs `work` on the locked project while research is still open. */
+  /** Runs `work` on the locked (or new) program while research is still collecting. */
   function write<T>(
     ref: BrandRef,
-    work: (tx: LaunchTransaction, project: LaunchProject) => Promise<Result<T, AppError>>,
+    actor: Actor,
+    work: (tx: LaunchTransaction, program: ResearchProgram) => Promise<Result<T, AppError>>,
   ): Promise<Result<T, AppError>> {
-    return withProject(deps, ref, { forUpdate: true }, (tx, project) =>
-      canRecordResearch(project)
-        ? work(tx, project)
-        : Promise.resolve(err(researchClosed(project))),
-    );
+    return deps.uow.run(scopeOf(ref.tenantId), async (tx) => {
+      const program = await ensureProgram(deps, tx, ref, actor);
+      return canRecordResearch(program) ? work(tx, program) : err(researchClosed(program));
+    });
   }
 
   async function citesKnown(ref: BrandRef, ids: readonly string[]): Promise<boolean> {
@@ -189,13 +196,11 @@ export function createResearchService(deps: WebDependencies): ResearchService {
     return ids.every((id) => known.has(id));
   }
 
-  async function snapshotOf(ref: BrandRef): Promise<Result<ResearchSnapshot, AppError>> {
-    const snapshot = await deps.uow.run(scopeOf(ref.tenantId), async (tx) => {
-      const project = await tx.launches.find(ref.brandId, false);
-      return project === undefined ? undefined : readSnapshot(tx, project);
-    });
-    return snapshot === undefined ? err(noProject()) : ok(snapshot);
-  }
+  /** Everything recorded so far (empty before the program exists). */
+  const snapshotOf = (ref: BrandRef): Promise<ResearchSnapshot> =>
+    deps.uow.run(scopeOf(ref.tenantId), async (tx) =>
+      readSnapshot(tx, (await tx.programs.find(ref.brandId, false)) ?? null),
+    );
 
   async function ranked(ref: BrandRef, snapshot: ResearchSnapshot): Promise<RankedOpportunity[]> {
     const { views } = await rankedKeywords(deps, ref, snapshot.keywords);
@@ -207,8 +212,7 @@ export function createResearchService(deps: WebDependencies): ResearchService {
     id: string,
   ): Promise<Result<RankedOpportunity, AppError>> {
     const snapshot = await snapshotOf(ref);
-    if (!snapshot.ok) return snapshot;
-    const row = (await ranked(ref, snapshot.value)).find((opportunity) => opportunity.id === id);
+    const row = (await ranked(ref, snapshot)).find((opportunity) => opportunity.id === id);
     /* v8 ignore next -- called with an opportunity this request just stored */
     return row === undefined ? err(notFound('Opportunity')) : ok(row);
   }
@@ -217,8 +221,7 @@ export function createResearchService(deps: WebDependencies): ResearchService {
     listKeywords: (ref, query) =>
       withBrand(deps, ref, async () => {
         const snapshot = await snapshotOf(ref);
-        if (!snapshot.ok) return snapshot;
-        const { views, range } = await rankedKeywords(deps, ref, snapshot.value.keywords);
+        const { views, range } = await rankedKeywords(deps, ref, snapshot.keywords);
         const cluster = query.cluster === undefined ? undefined : phraseKey(query.cluster);
         const filtered = sortUniverse(views).filter(
           (keyword) =>
@@ -234,13 +237,13 @@ export function createResearchService(deps: WebDependencies): ResearchService {
 
     recordKeyword: (ref, input, actor) =>
       withBrand(deps, ref, async () => {
-        const project = await openProject(ref);
-        if (!project.ok) return project;
+        const programId = await openProgram(ref);
+        if (!programId.ok) return programId;
         const now = deps.clock.now();
         const prepared = prepareKeyword(input, {
           id: deps.ids.next<'KeywordId'>(),
           tenantId: ref.tenantId,
-          projectId: project.value.id,
+          programId: programId.value,
           recordedBy: actor,
           now,
         });
@@ -264,19 +267,19 @@ export function createResearchService(deps: WebDependencies): ResearchService {
         if (!(await citesKnown(ref, keyword.evidenceId === null ? [] : [keyword.evidenceId]))) {
           return err(unknownEvidence());
         }
-        const stored = await write(ref, async (tx, locked) => {
+        const stored = await write(ref, actor, async (tx, locked) => {
           const exists = await tx.keywords.exists(locked.id, keyword.query);
           if (!exists && (await tx.keywords.count(locked.id)) >= MAX_KEYWORDS) {
             return err(limitReached('keywords', MAX_KEYWORDS));
           }
-          const row = await tx.keywords.upsert({ ...keyword, projectId: locked.id });
+          const row = await tx.keywords.upsert({ ...keyword, programId: locked.id });
           await emit(tx, {
             action: 'web.keyword_recorded',
             actor,
             target: { type: 'keyword', id: row.id },
             metadata: {
               keywordId: row.id,
-              projectId: locked.id,
+              programId: locked.id,
               brandId: ref.brandId,
               source: row.source,
               intent: row.intent,
@@ -311,25 +314,24 @@ export function createResearchService(deps: WebDependencies): ResearchService {
     listCompetitors: (ref) =>
       withBrand(deps, ref, async () => {
         const snapshot = await snapshotOf(ref);
-        if (!snapshot.ok) return snapshot;
-        const { views } = await rankedKeywords(deps, ref, snapshot.value.keywords);
-        const { gapRows } = rankAll({ ...snapshot.value, opportunities: [] }, views, []);
+        const { views } = await rankedKeywords(deps, ref, snapshot.keywords);
+        const { gapRows } = rankAll({ ...snapshot, opportunities: [] }, views, []);
         return ok({
-          competitors: snapshot.value.competitors,
-          gaps: snapshot.value.gaps,
+          competitors: snapshot.competitors,
+          gaps: snapshot.gaps,
           rows: gapRows,
         });
       }),
 
     recordCompetitor: (ref, input, actor) =>
       withBrand(deps, ref, async () => {
-        const project = await openProject(ref);
-        if (!project.ok) return project;
+        const programId = await openProgram(ref);
+        if (!programId.ok) return programId;
         const now = deps.clock.now();
         const prepared = prepareCompetitor(input, {
           id: deps.ids.next<'CompetitorId'>(),
           tenantId: ref.tenantId,
-          projectId: project.value.id,
+          programId: programId.value,
           recordedBy: actor,
           now,
         });
@@ -340,7 +342,7 @@ export function createResearchService(deps: WebDependencies): ResearchService {
         ) {
           return err(unknownEvidence());
         }
-        return write(ref, async (tx, locked) => {
+        return write(ref, actor, async (tx, locked) => {
           const known = await tx.competitors.byHost(locked.id, competitor.host);
           if (known !== undefined) {
             return err(
@@ -353,25 +355,25 @@ export function createResearchService(deps: WebDependencies): ResearchService {
           if ((await tx.competitors.list(locked.id)).length >= MAX_COMPETITORS) {
             return err(limitReached('competitors', MAX_COMPETITORS));
           }
-          await tx.competitors.insert(competitor);
+          await tx.competitors.insert({ ...competitor, programId: locked.id });
           await emit(tx, {
             action: 'web.competitor_recorded',
             actor,
             target: { type: 'competitor', id: competitor.id },
-            metadata: { competitorId: competitor.id, projectId: locked.id, brandId: ref.brandId },
+            metadata: { competitorId: competitor.id, programId: locked.id, brandId: ref.brandId },
             now,
           });
-          return ok(competitor);
+          return ok({ ...competitor, programId: locked.id });
         });
       }),
 
     recordGap: (ref, competitorId, input, actor) =>
       withBrand(deps, ref, async () => {
-        const project = await openProject(ref);
-        if (!project.ok) return project;
+        const programId = await openProgram(ref);
+        if (!programId.ok) return programId;
         const competitor = isUuid(competitorId)
           ? await deps.uow.run(scopeOf(ref.tenantId), (tx) =>
-              tx.competitors.find(project.value.id, competitorId as CompetitorId),
+              tx.competitors.find(programId.value, competitorId as CompetitorId),
             )
           : undefined;
         if (competitor === undefined) return err(notFound('Competitor'));
@@ -379,14 +381,14 @@ export function createResearchService(deps: WebDependencies): ResearchService {
         const prepared = prepareGap(input, competitor, {
           id: deps.ids.next<'CompetitorGapId'>(),
           tenantId: ref.tenantId,
-          projectId: project.value.id,
+          programId: programId.value,
           recordedBy: actor,
           now,
         });
         if (!prepared.ok) return prepared;
         const gap = prepared.value;
         if (!(await citesKnown(ref, [gap.evidenceId]))) return err(unknownEvidence());
-        return write(ref, async (tx, locked) => {
+        return write(ref, actor, async (tx, locked) => {
           if (await tx.competitors.gapExists(competitor.id, gap.topic)) {
             return err(
               conflictOf('This competitor already has this topic', { reason: 'gap_exists' }),
@@ -395,7 +397,7 @@ export function createResearchService(deps: WebDependencies): ResearchService {
           if ((await tx.competitors.countGaps(locked.id)) >= MAX_GAPS) {
             return err(limitReached('gap rows', MAX_GAPS));
           }
-          await tx.competitors.insertGap(gap);
+          await tx.competitors.insertGap({ ...gap, programId: locked.id });
           await emit(tx, {
             action: 'web.competitor_gap_recorded',
             actor,
@@ -403,30 +405,29 @@ export function createResearchService(deps: WebDependencies): ResearchService {
             metadata: {
               gapId: gap.id,
               competitorId: competitor.id,
-              projectId: locked.id,
+              programId: locked.id,
               brandId: ref.brandId,
             },
             now,
           });
-          return ok(gap);
+          return ok({ ...gap, programId: locked.id });
         });
       }),
 
     listOpportunities: (ref) =>
       withBrand(deps, ref, async () => {
-        const snapshot = await snapshotOf(ref);
-        return snapshot.ok ? ok(await ranked(ref, snapshot.value)) : snapshot;
+        return ok(await ranked(ref, await snapshotOf(ref)));
       }),
 
     recordOpportunity: (ref, input, actor) =>
       withBrand(deps, ref, async () => {
-        const project = await openProject(ref);
-        if (!project.ok) return project;
+        const programId = await openProgram(ref);
+        if (!programId.ok) return programId;
         const now = deps.clock.now();
         const prepared = prepareOpportunity(input, {
           id: deps.ids.next<'OpportunityId'>(),
           tenantId: ref.tenantId,
-          projectId: project.value.id,
+          programId: programId.value,
           recordedBy: actor,
           now,
         });
@@ -447,7 +448,7 @@ export function createResearchService(deps: WebDependencies): ResearchService {
             }
           }
         }
-        const stored = await write(ref, async (tx, locked) => {
+        const stored = await write(ref, actor, async (tx, locked) => {
           const keywords = await tx.keywords.byIds(locked.id, opportunity.keywordIds);
           if (keywords.length !== opportunity.keywordIds.length) {
             return err(
@@ -466,14 +467,14 @@ export function createResearchService(deps: WebDependencies): ResearchService {
           if ((await tx.opportunities.count(locked.id)) >= MAX_OPPORTUNITIES) {
             return err(limitReached('opportunities', MAX_OPPORTUNITIES));
           }
-          await tx.opportunities.insert(opportunity);
+          await tx.opportunities.insert({ ...opportunity, programId: locked.id });
           await emit(tx, {
             action: 'web.opportunity_recorded',
             actor,
             target: { type: 'content_opportunity', id: opportunity.id },
             metadata: {
               opportunityId: opportunity.id,
-              projectId: locked.id,
+              programId: locked.id,
               brandId: ref.brandId,
               status: opportunity.status,
               exclusionReason: opportunity.exclusionReason,
@@ -488,8 +489,7 @@ export function createResearchService(deps: WebDependencies): ResearchService {
     sendToContent: (ref, opportunityId, actor) =>
       withBrand(deps, ref, async () => {
         const snapshot = await snapshotOf(ref);
-        if (!snapshot.ok) return snapshot;
-        const opportunity = snapshot.value.opportunities.find((row) => row.id === opportunityId);
+        const opportunity = snapshot.opportunities.find((row) => row.id === opportunityId);
         if (opportunity === undefined) return err(notFound('Opportunity'));
         if (opportunity.status !== 'active') {
           return err(
@@ -501,12 +501,12 @@ export function createResearchService(deps: WebDependencies): ResearchService {
         if (opportunity.contentItemId !== null) {
           return err(conflictOf('This topic was already sent', { reason: 'already_sent' }));
         }
-        const audience = snapshot.value.brief?.audiences.find(
+        const audience = snapshot.scope?.audiences.find(
           (row) => row.audience === opportunity.audience,
         );
         if (audience === undefined) {
           return err(
-            conflictOf('The brief does not target this audience', {
+            conflictOf('The research scope does not target this audience', {
               reason: 'audience_not_targeted',
             }),
           );
@@ -518,12 +518,10 @@ export function createResearchService(deps: WebDependencies): ResearchService {
             row.status === 'confirmed' &&
             row.audience === opportunity.audience,
         );
-        const keywords = snapshot.value.keywords.filter((row) =>
-          opportunity.keywordIds.includes(row.id),
-        );
+        const keywords = snapshot.keywords.filter((row) => opportunity.keywordIds.includes(row.id));
         const thai = keywords.filter((row) => row.language === 'th').length;
         const notes = [
-          `From the launch research: cluster "${opportunity.cluster}", intent ${opportunity.intent}.`,
+          `From the brand research: cluster "${opportunity.cluster}", intent ${opportunity.intent}.`,
           `Keywords: ${keywords.map((row) => row.query).join(', ')}.`,
           ...(opportunity.angle === null ? [] : [`Angle: ${opportunity.angle}.`]),
         ].join('\n');
@@ -540,8 +538,8 @@ export function createResearchService(deps: WebDependencies): ResearchService {
           actor,
         );
         if (!created.ok) return created;
-        const sent = await withProject(deps, ref, { forUpdate: false }, async (tx, project) => {
-          const row = await tx.opportunities.find(project.id, opportunity.id, true);
+        const sent = await deps.uow.run(scopeOf(ref.tenantId), async (tx) => {
+          const row = await tx.opportunities.find(opportunity.programId, opportunity.id, true);
           /* v8 ignore next -- opportunities are never deleted */
           if (row === undefined) return err(notFound('Opportunity'));
           if (row.contentItemId !== null) {
@@ -559,7 +557,7 @@ export function createResearchService(deps: WebDependencies): ResearchService {
             target: { type: 'content_opportunity', id: stored.id },
             metadata: {
               opportunityId: stored.id,
-              projectId: project.id,
+              programId: opportunity.programId,
               brandId: ref.brandId,
               contentItemId: created.value.itemId,
             },
@@ -573,39 +571,38 @@ export function createResearchService(deps: WebDependencies): ResearchService {
     geo: (ref) =>
       withBrand(deps, ref, async () => {
         const snapshot = await snapshotOf(ref);
-        if (!snapshot.ok) return snapshot;
         return ok({
-          ...geoState(snapshot.value, deps.clock.now()),
-          observations: snapshot.value.observations.slice(0, GEO_BOARD_OBSERVATIONS),
+          ...geoState(snapshot, deps.clock.now()),
+          observations: snapshot.observations.slice(0, GEO_BOARD_OBSERVATIONS),
         });
       }),
 
     recordGeoObservation: (ref, input, actor) =>
       withBrand(deps, ref, async () => {
-        const project = await openProject(ref);
-        if (!project.ok) return project;
+        const programId = await openProgram(ref);
+        if (!programId.ok) return programId;
         const now = deps.clock.now();
         const asked = prepareGeoQuestion(input, {
           id: deps.ids.next<'GeoQuestionId'>(),
           tenantId: ref.tenantId,
-          projectId: project.value.id,
+          programId: programId.value,
           recordedBy: actor,
           now,
         });
         if (!asked.ok) return asked;
-        return write(ref, async (tx, locked) => {
+        return write(ref, actor, async (tx, locked) => {
           let question = await tx.geo.findQuestion(locked.id, asked.value.questionKey);
           if (question === undefined) {
             if ((await tx.geo.listQuestions(locked.id)).length >= MAX_GEO_QUESTIONS) {
               return err(limitReached('GEO questions', MAX_GEO_QUESTIONS));
             }
-            question = asked.value;
+            question = { ...asked.value, programId: locked.id };
             await tx.geo.insertQuestion(question);
           }
           const observed = prepareGeoObservation(input, question, {
             id: deps.ids.next<'GeoObservationId'>(),
             tenantId: ref.tenantId,
-            projectId: locked.id,
+            programId: locked.id,
             recordedBy: actor,
             now,
             today: bangkokDate(now),
@@ -633,7 +630,7 @@ export function createResearchService(deps: WebDependencies): ResearchService {
             metadata: {
               observationId: observation.id,
               questionId: question.id,
-              projectId: locked.id,
+              programId: locked.id,
               brandId: ref.brandId,
               assistant: observation.assistant,
               brandMentioned: observation.brandMentioned,
@@ -647,9 +644,8 @@ export function createResearchService(deps: WebDependencies): ResearchService {
     captureGeoBaseline: (ref, actor) =>
       withBrand(deps, ref, async () => {
         const snapshot = await snapshotOf(ref);
-        if (!snapshot.ok) return snapshot;
         const now = deps.clock.now();
-        const { summary } = geoState(snapshot.value, now);
+        const { summary } = geoState(snapshot, now);
         if (summary.answers === 0) {
           return err(
             conflictOf('Record answers before capturing the baseline', {
@@ -657,7 +653,7 @@ export function createResearchService(deps: WebDependencies): ResearchService {
             }),
           );
         }
-        return write(ref, async (tx, locked) => {
+        return write(ref, actor, async (tx, locked) => {
           const baseline: GeoBaseline = {
             id: deps.ids.next<'GeoBaselineId'>(),
             capturedOn: bangkokDate(now),
@@ -669,10 +665,10 @@ export function createResearchService(deps: WebDependencies): ResearchService {
           await emit(tx, {
             action: 'web.geo_baseline_captured',
             actor,
-            target: { type: 'launch_project', id: locked.id },
+            target: { type: 'research_program', id: locked.id },
             metadata: {
               baselineId: baseline.id,
-              projectId: locked.id,
+              programId: locked.id,
               brandId: ref.brandId,
               answers: summary.answers,
               assistants: summary.assistantsCovered,
@@ -686,11 +682,10 @@ export function createResearchService(deps: WebDependencies): ResearchService {
     performance: (ref) =>
       withBrand(deps, ref, async () => {
         const snapshot = await snapshotOf(ref);
-        if (!snapshot.ok) return snapshot;
         return ok({
-          currentSiteUrl: snapshot.value.brief?.currentSiteUrl ?? null,
-          waiver: snapshot.value.project.performanceWaiver,
-          runs: snapshot.value.runs,
+          currentSiteUrl: snapshot.scope?.currentSiteUrl ?? null,
+          waiver: snapshot.program?.performanceWaiver ?? null,
+          runs: snapshot.runs,
         });
       }),
 
@@ -704,28 +699,28 @@ export function createResearchService(deps: WebDependencies): ResearchService {
             }),
           );
         }
-        return write(ref, async (tx, project) => {
-          const brief = await tx.briefs.latest(project.id);
-          const url = brief?.currentSiteUrl ?? null;
+        return write(ref, actor, async (tx, program) => {
+          const scope = await tx.scopes.latest(program.id);
+          const url = scope?.currentSiteUrl ?? null;
           if (url === null) {
             return err(
-              conflictOf('The brief names no current site to measure', {
+              conflictOf('The research scope names no current site to measure', {
                 reason: 'no_current_site',
               }),
             );
           }
-          if ((await tx.performance.pending(project.id)) !== undefined) {
+          if ((await tx.performance.pending(program.id)) !== undefined) {
             return err(conflictOf('A measurement is already running', { reason: 'run_pending' }));
           }
           const now = deps.clock.now();
           const dayStart = new Date(`${bangkokDate(now)}T00:00:00+07:00`);
-          if ((await tx.performance.countSince(project.id, dayStart)) >= MAX_RUNS_PER_DAY) {
+          if ((await tx.performance.countSince(program.id, dayStart)) >= MAX_RUNS_PER_DAY) {
             return err(limitReached('measurements a day', MAX_RUNS_PER_DAY));
           }
           const run = requestRun({
             id: deps.ids.next<'PerformanceRunId'>(),
             tenantId: ref.tenantId,
-            projectId: project.id,
+            programId: program.id,
             url,
             strategy: picked,
             requestedBy: actor,
@@ -737,7 +732,7 @@ export function createResearchService(deps: WebDependencies): ResearchService {
             action: 'web.performance_run_requested',
             actor,
             target: { type: 'performance_run', id: run.id },
-            metadata: { runId: run.id, projectId: project.id, brandId: ref.brandId },
+            metadata: { runId: run.id, programId: program.id, brandId: ref.brandId },
             now,
           });
           return ok(run);

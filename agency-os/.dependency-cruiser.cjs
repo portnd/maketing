@@ -88,6 +88,10 @@ module.exports = {
           '^modules/media/src/contract\\.ts$',
           // The Web Engine's dependency-free launch contract subpath for AI clients (ADR 0044).
           '^modules/web/src/contract\\.ts$',
+          // Onboarding's dependency-free playbook contract for every engine (ADR 0049).
+          '^modules/onboarding/src/contract\\.ts$',
+          // Local Search's dependency-free contract: closed lists, limits, reply rules (ADR 0050).
+          '^modules/local-search/src/contract\\.ts$',
           '^platform/testing/src/',
         ],
       },

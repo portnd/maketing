@@ -44,10 +44,19 @@ import {
 } from '@agency-os/insight';
 import { createApprovalsService, createKyselyApprovalsUnitOfWork } from '@agency-os/approvals';
 import {
+  BOOKING_TIME_ZONE,
+  createBookingService,
   createKyselyBookingUnitOfWork,
   createReminderScanner,
   createReminderService,
+  DEFAULT_SLOT_STEP_MINUTES,
 } from '@agency-os/booking';
+import {
+  createKyselyLocalSearchUnitOfWork,
+  createLocalSearchBrandFacts,
+  createLocalSearchService,
+  createUnconfiguredGbpConnector,
+} from '@agency-os/local-search';
 import {
   createBrandBrainService,
   createKyselyBrandBrainUnitOfWork,
@@ -77,6 +86,10 @@ import { createContentEmbeddingActivities } from './activities/content-embedding
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
 import { createGrowthActivities } from './activities/growth-activities.js';
 import { createInsightActivities } from './activities/insight-activities.js';
+import {
+  createLocalSearchActivities,
+  triggerOnlyPorts,
+} from './activities/local-search-activities.js';
 import { createReportingActivities } from './activities/reporting-activities.js';
 import { createWebActivities } from './activities/web-activities.js';
 import { workflowBundlerOptions, workflowsPath } from './bundler.js';
@@ -260,6 +273,31 @@ const bookingReminders = createReminderService({
   clock: systemClock,
 });
 
+// Review requests opened by finished work (ADR 0050): a completed booking or a won deal, when
+// the brand's playbook asks. Each event is handled in its tenant's own scope; the request is a
+// draft that a person approves and sends. Research, content and approvals are never reached here.
+const triggerPorts = triggerOnlyPorts();
+const localSearch = createLocalSearchService({
+  uow: createKyselyLocalSearchUnitOfWork({
+    db,
+    ids: uuidV7Generator,
+    approvalsIn: triggerPorts.approvalsIn,
+  }),
+  brands: createLocalSearchBrandFacts(brandBrain),
+  research: triggerPorts.research,
+  content: triggerPorts.content,
+  gbp: createUnconfiguredGbpConnector(),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+const bookingsForReviews = createBookingService({
+  uow: createKyselyBookingUnitOfWork(db, uuidV7Generator),
+  ids: uuidV7Generator,
+  clock: systemClock,
+  timeZone: BOOKING_TIME_ZONE,
+  slotStepMinutes: DEFAULT_SLOT_STEP_MINUTES,
+});
+
 // The daily anomaly scan (ADR 0034): lists tenants as the scheduler role, then reads and writes
 // each tenant's data in its own scope.
 const anomalies = createAnomalyService({
@@ -328,6 +366,7 @@ const worker = await Worker.create({
     }),
     ...createInsightActivities({ insight }),
     ...createWebActivities({ measurer: performanceMeasurer }),
+    ...createLocalSearchActivities({ localSearch, bookings: bookingsForReviews }),
   },
   ...(existsSync(bundlePath)
     ? { workflowBundle: { codePath: bundlePath } }

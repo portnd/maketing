@@ -15,7 +15,7 @@ import type {
   LabMetrics,
   PerformanceStrategy,
 } from './performance.js';
-import type { OpenStage } from './stage.js';
+import type { ProgramStage } from './program.js';
 
 /**
  * The automatic quality bar before research approval (ACTION_PLAN §8.15.4, the defaults for a
@@ -32,7 +32,7 @@ export const DOSSIER_THRESHOLDS = {
 } as const;
 
 export const DOSSIER_CHECKS = [
-  'brief_complete',
+  'scope_complete',
   'evidence_volume',
   'findings_supported',
   'personas_per_audience',
@@ -56,7 +56,8 @@ export interface DossierCheck {
   readonly detail: Readonly<Record<string, number | string | boolean | null>>;
 }
 
-export interface DossierBrief {
+/** The research scope the dossier was assembled for (ADR 0047). */
+export interface DossierScope {
   readonly version: number;
   readonly goals: readonly string[];
   readonly audiences: readonly BriefAudience[];
@@ -141,11 +142,12 @@ export interface DossierPerformance {
 
 /** Everything the dossier is assembled from, gathered by the application from each source. */
 export interface DossierInputs {
-  readonly projectId: string;
+  /** Null before the brand's research program exists (nothing recorded yet). */
+  readonly programId: string | null;
   readonly brandId: string;
-  readonly stage: OpenStage;
+  readonly stage: ProgramStage;
   readonly generatedAt: string;
-  readonly brief: DossierBrief | null;
+  readonly scope: DossierScope | null;
   readonly evidence: {
     readonly total: number;
     readonly bySourceType: readonly { readonly sourceType: string; readonly count: number }[];
@@ -166,9 +168,17 @@ export interface DossierInputs {
     readonly comparison: GeoComparison | null;
   };
   readonly performance: DossierPerformance;
+  /**
+   * True when the brand has the health_wellness claim pack (ADR 0049): only then does
+   * `no_health_segmentation` look for health terms. Not kept in the dossier.
+   */
+  readonly healthGuard: boolean;
 }
 
-export type ResearchDossier = Omit<DossierInputs, 'evidenceExcerpts' | 'gapNotes'> & {
+export type ResearchDossier = Omit<
+  DossierInputs,
+  'evidenceExcerpts' | 'gapNotes' | 'healthGuard'
+> & {
   readonly checks: readonly DossierCheck[];
   /** True when every check passes: only then can research be submitted for approval. */
   readonly passed: boolean;
@@ -186,14 +196,14 @@ function check(
   return { id, pass, reason, detail };
 }
 
-function briefCheck(inputs: DossierInputs): DossierCheck {
-  const brief = inputs.brief;
-  return brief === null
-    ? check('brief_complete', false, 'No launch brief has been saved')
-    : check('brief_complete', true, 'The brief has goals, audiences and a baseline', {
-        version: brief.version,
-        goals: brief.goals.length,
-        audiences: brief.audiences.length,
+function scopeCheck(inputs: DossierInputs): DossierCheck {
+  const scope = inputs.scope;
+  return scope === null
+    ? check('scope_complete', false, 'No research scope has been saved')
+    : check('scope_complete', true, 'The scope has goals, audiences and a baseline', {
+        version: scope.version,
+        goals: scope.goals.length,
+        audiences: scope.audiences.length,
       });
 }
 
@@ -229,7 +239,7 @@ function findingsCheck(inputs: DossierInputs, personas: readonly DossierPersona[
   );
 }
 
-/** The audiences of the brief with no confirmed persona (stale ones do not count). */
+/** The audiences of the scope with no confirmed persona (stale ones do not count). */
 export function uncoveredAudiences(
   audiences: readonly BriefAudience[],
   personas: readonly { readonly audience: Audience; readonly status: PersonaStatus }[],
@@ -245,17 +255,17 @@ export function uncoveredAudiences(
 }
 
 function personasCheck(inputs: DossierInputs): DossierCheck {
-  if (inputs.brief === null) {
-    return check('personas_per_audience', false, 'The brief names no audience yet');
+  if (inputs.scope === null) {
+    return check('personas_per_audience', false, 'The research scope names no audience yet');
   }
-  const missing = uncoveredAudiences(inputs.brief.audiences, inputs.personas);
+  const missing = uncoveredAudiences(inputs.scope.audiences, inputs.personas);
   return check(
     'personas_per_audience',
     missing.length === 0,
     missing.length === 0
       ? 'Every targeted audience has a confirmed persona'
       : `No confirmed persona for: ${missing.join(', ')}`,
-    { audiences: inputs.brief.audiences.length, missing: missing.join(',') },
+    { audiences: inputs.scope.audiences.length, missing: missing.join(',') },
   );
 }
 
@@ -354,7 +364,7 @@ function performanceCheck(inputs: DossierInputs): DossierCheck {
       waived: true,
     });
   }
-  if (inputs.brief !== null && inputs.brief.currentSiteUrl === null) {
+  if (inputs.scope !== null && inputs.scope.currentSiteUrl === null) {
     return check('performance_baseline', true, 'The brand has no current site to measure', {
       currentSite: false,
     });
@@ -367,6 +377,14 @@ function performanceCheck(inputs: DossierInputs): DossierCheck {
 }
 
 function healthCheck(inputs: DossierInputs, personas: readonly DossierPersona[]): DossierCheck {
+  if (!inputs.healthGuard) {
+    return check(
+      'no_health_segmentation',
+      true,
+      'Not applicable: the brand has no health_wellness claim pack',
+      { places: 0 },
+    );
+  }
   const used = new Set(personas.flatMap((persona) => persona.findingIds));
   const fields: Record<string, string> = {};
   for (const persona of personas) {
@@ -375,8 +393,8 @@ function healthCheck(inputs: DossierInputs, personas: readonly DossierPersona[])
   for (const finding of inputs.findings) {
     if (used.has(finding.id)) fields[`finding:${finding.id}`] = finding.statement;
   }
-  for (const audience of inputs.brief?.audiences ?? []) {
-    fields[`brief:${audience.audience}`] = audience.description;
+  for (const audience of inputs.scope?.audiences ?? []) {
+    fields[`scope:${audience.audience}`] = audience.description;
   }
   for (const opportunity of inputs.opportunities) {
     if (opportunity.status === 'active') {
@@ -412,7 +430,7 @@ function privacyCheck(inputs: DossierInputs): DossierCheck {
 export function dossierChecks(inputs: DossierInputs): DossierCheck[] {
   const personas = inputs.personas.filter((persona) => IN_USE.includes(persona.status));
   return [
-    briefCheck(inputs),
+    scopeCheck(inputs),
     evidenceCheck(inputs),
     findingsCheck(inputs, personas),
     personasCheck(inputs),
@@ -433,11 +451,11 @@ export function dossierChecks(inputs: DossierInputs): DossierCheck[] {
 export function assembleDossier(inputs: DossierInputs): ResearchDossier {
   const checks = dossierChecks(inputs);
   return {
-    projectId: inputs.projectId,
+    programId: inputs.programId,
     brandId: inputs.brandId,
     stage: inputs.stage,
     generatedAt: inputs.generatedAt,
-    brief: inputs.brief,
+    scope: inputs.scope,
     evidence: inputs.evidence,
     findings: inputs.findings,
     personas: inputs.personas,

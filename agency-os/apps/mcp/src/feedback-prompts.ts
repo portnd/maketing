@@ -1,5 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { CLAIM_PACK_RULES } from './playbook-text.js';
+
+/** The claim rules, indented under the drafting rules' bullet. */
+const INDENTED_CLAIM_RULES = CLAIM_PACK_RULES.split('\n').join('\n     ');
 
 /**
  * Feedback Loop prompts (ADR 0038, ACTION_PLAN §8.12 first cycle): the weekly review that turns
@@ -53,7 +57,7 @@ Steps:
 3. Write the document in Markdown, in the brand voice (voice.traits, voice.formality, voice.preferredTerms) and in Thai unless the profile says otherwise. For a faq, one heading per question in the customers' words (paraphrased, never quoting a person), each answered plainly. Keep it focused on this one gap.
 4. Rules:
    - Never invent prices, times, addresses, policies, credentials, results or offers. Where a fact is missing, write [ต้องยืนยัน: what to confirm] and list it for the user to ask the client.
-   - Never make a claim the profile's guardrails.prohibitedClaims forbid, and avoid every voice.avoidTerms word. For wellness this always means: no cure or treatment of any illness or symptom, no effect on a named medical condition, no replacing medical care, no guaranteed results. For health questions (pregnancy, conditions, medication), say to consult a doctor first unless the brand's own material says more.
+   - ${INDENTED_CLAIM_RULES}
    - Include every guardrails.requiredDisclaimers text, word for word, where it applies.
    - Never put customer names, contact details or other personal data in the document.
 5. Save it with draft_gap_document: the topicId, a clear title, the kind, the body and sourceQuestionIds (the topic's questions it answers). If it is refused, fix what it names and save again; to change a draft later, pass its draftId.

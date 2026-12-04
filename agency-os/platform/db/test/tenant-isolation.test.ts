@@ -26,6 +26,7 @@ const APPLICATION_SCHEMAS = [
   'feedback',
   'growth',
   'insight',
+  'local_search',
   'media',
   'onboarding',
   'pipeline',
@@ -163,10 +164,61 @@ async function grantsTo(role: string, schemas?: readonly string[]): Promise<stri
   });
 }
 
+/**
+ * One row in every local_search table for a tenant's brand (migration 0048): a listing with a
+ * rating snapshot, an escalated review with a reply draft, a review request, an area page (on the
+ * seeded content item) and a GEO fact check.
+ */
+async function seedLocalSearch(
+  client: AdminClient,
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+): Promise<void> {
+  const locationId = uuidV7Generator.next();
+  const reviewId = uuidV7Generator.next();
+  await client.query(
+    `INSERT INTO local_search.locations (id, tenant_id, brand_id, place_id, name, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 'ChIJseedplace01', 'Listing', 'system', 'seed')`,
+    [locationId, tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO local_search.rating_snapshots (id, tenant_id, brand_id, location_id, captured_on, rating_x100, review_count, source, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, $4, '2026-12-01', 470, 12, 'manual', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId, locationId],
+  );
+  await client.query(
+    `INSERT INTO local_search.reviews (id, tenant_id, brand_id, location_id, external_hash, rating, reviewed_on, body, escalation, escalated_at, imported_by_type, imported_by_id)
+     VALUES ($1, $2, $3, $4, repeat('a', 64), 2, '2026-11-30', 'รอนาน', 'open', now(), 'system', 'seed')`,
+    [reviewId, tenantId, brandId, locationId],
+  );
+  await client.query(
+    `INSERT INTO local_search.review_replies (id, tenant_id, brand_id, review_id, body, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, $4, 'ขออภัยค่ะ', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId, reviewId],
+  );
+  await client.query(
+    `INSERT INTO local_search.review_requests (id, tenant_id, brand_id, location_id, contact_kind, contact_ref, trigger_kind, channel, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, $4, 'external', 'INV-1', 'manual', 'line', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId, locationId],
+  );
+  await client.query(
+    `INSERT INTO local_search.area_pages (id, tenant_id, brand_id, area, area_key, keywords, content_item_id, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 'ลำปาง', 'ลำปาง', '{โซลาร์ ลำปาง}', $4, 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId, itemId],
+  );
+  await client.query(
+    `INSERT INTO local_search.geo_fact_checks (id, tenant_id, brand_id, assistant, observed_on, question, answer_excerpt, topic, profile_fact, verdict, status, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 'chatgpt', '2026-12-01', 'Q', 'A', 'price', 'P', 'accurate', 'no_action', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId],
+  );
+}
+
 /** One row in every booking table for a tenant's brand (migration 0019). */
 /**
- * One row in every web table for a tenant's brand (migration 0031): a launch project in research
- * with its stage change and brief, research artefacts, a performance run and a dossier.
+ * One row in every web table for a tenant's brand (migrations 0031 and 0032): a launch project in
+ * research with its stage change and brief, the brand's research program with its scope, research
+ * artefacts written the ADR 0047 way (program_id, no project_id), a performance run and a dossier.
  */
 async function seedWeb(
   client: AdminClient,
@@ -194,25 +246,36 @@ async function seedWeb(
      VALUES ($1, $2, $3, 1, '{More bookings}', '[{"audience":"b2c"}]', '{}', 'system', 'seed')`,
     [uuidV7Generator.next(), tenantId, projectId],
   );
+  const programId = uuidV7Generator.next();
   await client.query(
-    `INSERT INTO web.keywords (id, tenant_id, project_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.research_programs (id, tenant_id, brand_id, stage, scope_version, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 'collecting', 1, 'system', 'seed')`,
+    [programId, tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO web.research_scopes (id, tenant_id, program_id, version, goals, audiences, baseline, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 1, '{More bookings}', '[{"audience":"b2c"}]', '{}', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, programId],
+  );
+  await client.query(
+    `INSERT INTO web.keywords (id, tenant_id, program_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, 'sound bath bangkok', 'en', 'local', 'sound bath', 'search_console', 'system', 'seed')`,
-    [keywordId, tenantId, projectId],
+    [keywordId, tenantId, programId],
   );
   await client.query(
-    `INSERT INTO web.competitors (id, tenant_id, project_id, name, site_url, host, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.competitors (id, tenant_id, program_id, name, site_url, host, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, 'Rival', 'https://rival.example/', 'rival.example', 'system', 'seed')`,
-    [competitorId, tenantId, projectId],
+    [competitorId, tenantId, programId],
   );
   await client.query(
-    `INSERT INTO web.competitor_gaps (id, tenant_id, project_id, competitor_id, topic, page_url, evidence_id, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.competitor_gaps (id, tenant_id, program_id, competitor_id, topic, page_url, evidence_id, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, $4, 'Prices', 'https://rival.example/prices', $5, 'system', 'seed')`,
-    [uuidV7Generator.next(), tenantId, projectId, competitorId, links.evidenceId],
+    [uuidV7Generator.next(), tenantId, programId, competitorId, links.evidenceId],
   );
   await client.query(
-    `INSERT INTO web.content_opportunities (id, tenant_id, project_id, title, cluster, intent, audience, status, content_item_id, sent_at, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.content_opportunities (id, tenant_id, program_id, title, cluster, intent, audience, status, content_item_id, sent_at, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, 'Prices explained', 'sound bath', 'commercial', 'b2c', 'active', $4, now(), 'system', 'seed')`,
-    [opportunityId, tenantId, projectId, links.itemId],
+    [opportunityId, tenantId, programId, links.itemId],
   );
   await client.query(
     `INSERT INTO web.opportunity_keywords (tenant_id, opportunity_id, keyword_id) VALUES ($1, $2, $3)`,
@@ -227,29 +290,29 @@ async function seedWeb(
     [tenantId, opportunityId, links.evidenceId],
   );
   await client.query(
-    `INSERT INTO web.geo_questions (id, tenant_id, project_id, question, question_key, language, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.geo_questions (id, tenant_id, program_id, question, question_key, language, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, 'Best sound bath?', 'best sound bath?', 'en', 'system', 'seed')`,
-    [questionId, tenantId, projectId],
+    [questionId, tenantId, programId],
   );
   await client.query(
-    `INSERT INTO web.geo_observations (id, tenant_id, project_id, question_id, assistant, observed_on, brand_mentioned, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.geo_observations (id, tenant_id, program_id, question_id, assistant, observed_on, brand_mentioned, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, $4, 'gemini', '2026-12-01', false, 'system', 'seed')`,
-    [uuidV7Generator.next(), tenantId, projectId, questionId],
+    [uuidV7Generator.next(), tenantId, programId, questionId],
   );
   await client.query(
-    `INSERT INTO web.geo_baselines (id, tenant_id, project_id, captured_on, summary, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.geo_baselines (id, tenant_id, program_id, captured_on, summary, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, '2026-12-01', '{}', 'system', 'seed')`,
-    [uuidV7Generator.next(), tenantId, projectId],
+    [uuidV7Generator.next(), tenantId, programId],
   );
   await client.query(
-    `INSERT INTO web.performance_runs (id, tenant_id, project_id, url, strategy, status, requested_by_type, requested_by_id, requested_at)
+    `INSERT INTO web.performance_runs (id, tenant_id, program_id, url, strategy, status, requested_by_type, requested_by_id, requested_at)
      VALUES ($1, $2, $3, 'https://brand.example/', 'mobile', 'requested', 'system', 'seed', now())`,
-    [uuidV7Generator.next(), tenantId, projectId],
+    [uuidV7Generator.next(), tenantId, programId],
   );
   await client.query(
-    `INSERT INTO web.research_dossiers (id, tenant_id, project_id, version, content, sha256, created_by_type, created_by_id)
+    `INSERT INTO web.research_dossiers (id, tenant_id, program_id, version, content, sha256, created_by_type, created_by_id)
      VALUES ($1, $2, $3, 1, '{}', repeat('a', 64), 'system', 'seed')`,
-    [uuidV7Generator.next(), tenantId, projectId],
+    [uuidV7Generator.next(), tenantId, programId],
   );
 }
 
@@ -387,6 +450,13 @@ describe('structural guarantees (every table)', () => {
       'insight.findings',
       'insight.persona_findings',
       'insight.personas',
+      'local_search.area_pages',
+      'local_search.geo_fact_checks',
+      'local_search.locations',
+      'local_search.rating_snapshots',
+      'local_search.review_replies',
+      'local_search.review_requests',
+      'local_search.reviews',
       'media.budget_proposal_changes',
       'media.budget_proposals',
       'media.guardrails',
@@ -415,6 +485,8 @@ describe('structural guarantees (every table)', () => {
       'web.opportunity_personas',
       'web.performance_runs',
       'web.research_dossiers',
+      'web.research_programs',
+      'web.research_scopes',
     ]);
   });
 
@@ -531,7 +603,7 @@ describe('structural guarantees (every table)', () => {
         policy: 'connections_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
-      // Provisioning (migration 0032, ADR 0048), here and below. Each is pinned to its columns by
+      // Provisioning (migration 0049, ADR 0048), here and below. Each is pinned to its columns by
       // the provisioner's privilege test; every provisioner write is tenant-scoped. The accept
       // path reads the one invitation whose token hash it presents, nothing else.
       {
@@ -1008,6 +1080,7 @@ describe('behavioural guarantees', () => {
           [tenant.tenantId, personaId, findingId],
         );
         await seedWeb(client, tenant.tenantId, brandId, { evidenceId, personaId, itemId });
+        await seedLocalSearch(client, tenant.tenantId, brandId, itemId);
         await client.query(
           `INSERT INTO media.guardrails (tenant_id, brand_id, max_change_bp, proposal_validity_days, allowed_campaign_ids)
            VALUES ($1, $2, 3000, 7, '{120000000001}')`,
@@ -1081,6 +1154,13 @@ describe('behavioural guarantees', () => {
     'insight.findings',
     'insight.persona_findings',
     'insight.personas',
+    'local_search.area_pages',
+    'local_search.geo_fact_checks',
+    'local_search.locations',
+    'local_search.rating_snapshots',
+    'local_search.review_replies',
+    'local_search.review_requests',
+    'local_search.reviews',
     'media.budget_proposal_changes',
     'media.budget_proposals',
     'media.guardrails',
@@ -1109,6 +1189,8 @@ describe('behavioural guarantees', () => {
     'web.opportunity_personas',
     'web.performance_runs',
     'web.research_dossiers',
+    'web.research_programs',
+    'web.research_scopes',
   ] as const;
 
   it.each(TENANT_TABLES)('%s: a tenant sees only its own rows', async (table) => {
@@ -1294,11 +1376,29 @@ describe('behavioural guarantees', () => {
     ["UPDATE web.competitors SET name = 'x'"],
     ['DELETE FROM web.geo_observations'],
     ['DELETE FROM web.research_dossiers'],
+    // Brand research programs (migration 0032): a program is never deleted, a scope never changes.
+    ['DELETE FROM web.research_programs'],
+    ["UPDATE web.research_scopes SET goals = '{x}'"],
+    ['DELETE FROM web.research_scopes'],
+    // Local Search (migration 0048): no DELETE anywhere; snapshots and area pages are written
+    // once; a review's imported content never changes, only its escalation.
+    ['DELETE FROM local_search.locations'],
+    ['DELETE FROM local_search.rating_snapshots'],
+    ['DELETE FROM local_search.reviews'],
+    ['DELETE FROM local_search.review_replies'],
+    ['DELETE FROM local_search.review_requests'],
+    ['DELETE FROM local_search.area_pages'],
+    ['DELETE FROM local_search.geo_fact_checks'],
+    ['UPDATE local_search.rating_snapshots SET review_count = 1'],
+    ["UPDATE local_search.area_pages SET area = 'x'"],
+    ["UPDATE local_search.reviews SET body = 'x'"],
+    ['UPDATE local_search.reviews SET rating = 5'],
+    ["UPDATE local_search.reviews SET external_hash = repeat('b', 64)"],
     // The kill switch and its history stay with the brand; a draft's changes are replaced as a
     // set, never updated (migration 0024).
     ['DELETE FROM media.guardrails'],
     ["UPDATE media.budget_proposal_changes SET campaign_name = 'x'"],
-    // Provisioning (migration 0032) is the provisioner role's path, never the application's.
+    // Provisioning (migration 0049) is the provisioner role's path, never the application's.
     ['SELECT count(*) FROM core.invitations'],
     ['SELECT granted_by FROM core.platform_operators'],
     ['INSERT INTO core.platform_operators (user_id) VALUES (gen_random_uuid())'],
@@ -1374,7 +1474,7 @@ describe('outbox relay role', () => {
 });
 
 /**
- * The provisioning role (migration 0032, ADR 0048). It reads the tenant list, budgets and users
+ * The provisioning role (migration 0049, ADR 0048). It reads the tenant list, budgets and users
  * across tenants by design; every write is tied to the tenant its transaction declares, and the
  * only invitation it can find outside a tenant scope is the one whose token hash it presents.
  */

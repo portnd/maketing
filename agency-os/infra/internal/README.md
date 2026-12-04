@@ -241,7 +241,7 @@ What the deploy does by itself (no manual step):
 
 - `generate-env.sh` adds `PROVISIONER_DB_PASSWORD` and `PROVISIONER_CLIENT_SECRET` to `.env`;
 - `db-roles` creates the login `agency_provisioner_login` (group role `agency_provisioner` comes
-  from migration 0032: no BYPASSRLS, column grants only);
+  from migration 0049: no BYPASSRLS, column grants only);
 - `keycloak-setup.sh` creates the confidential client `agency-os-provisioner`: client credentials
   only, its service account holds realm-management `manage-users` and nothing else, scoped to the
   client, with the `kc-admin-api` scope (the audience Keycloak's admin API requires);

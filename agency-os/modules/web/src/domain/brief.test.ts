@@ -1,5 +1,16 @@
+import { resolvePlaybook } from '@agency-os/onboarding/contract';
 import { describe, expect, it } from 'vitest';
-import { baselineRange, baselineWindow, validateBrief, type LaunchBriefInput } from './brief.js';
+import {
+  baselineRange,
+  baselineWindow,
+  validateBrief as validateFor,
+  type LaunchBriefInput,
+} from './brief.js';
+
+const LEGACY = resolvePlaybook({ businessModel: null, claimPacks: [] });
+const SOLAR = resolvePlaybook({ businessModel: 'quote_project', claimPacks: ['financial_return'] });
+/** The brief checked on the legacy playbook (a brand without a business model). */
+const validateBrief = (brief: LaunchBriefInput) => validateFor(brief, LEGACY);
 
 const input = (overrides: Partial<LaunchBriefInput> = {}): LaunchBriefInput => ({
   goals: ['  เพิ่มการจอง session ที่บ้าน ', 'ได้ลูกค้าองค์กรมากขึ้น'],
@@ -125,6 +136,96 @@ describe('validateBrief', () => {
     expect(reasonOf(validateBrief(input({ goals: ['Reach people with insomnia'] })))).toBe(
       'health_condition_segmentation',
     );
+  });
+
+  it("keeps the legacy playbook's conflict message and allowed list", () => {
+    const result = validateBrief(
+      input({
+        audiences: [{ audience: 'b2c', primaryConversion: 'quote_request', description: 'x' }],
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        message: 'A b2c audience converts by line_add or booking_request',
+        details: { allowed: ['line_add', 'booking_request'] },
+      },
+    });
+  });
+
+  it("measures each audience by a conversion the brand's playbook allows (ADR 0049)", () => {
+    const solar = input({
+      goals: ['ได้ลูกค้าติดโซลาร์บ้านเพิ่ม'],
+      audiences: [
+        { audience: 'b2c', primaryConversion: 'quote_request', description: 'เจ้าของบ้านในลำปาง' },
+        { audience: 'b2b', primaryConversion: 'phone_call', description: 'โรงงานที่ค่าไฟสูง' },
+      ],
+    });
+    expect(validateFor(solar, SOLAR)).toMatchObject({ ok: true });
+    expect(
+      validateFor(
+        input({
+          audiences: [{ audience: 'b2c', primaryConversion: 'booking_request', description: 'x' }],
+        }),
+        SOLAR,
+      ),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFLICT',
+        details: {
+          reason: 'conversion_audience_mismatch',
+          allowed: ['quote_request', 'line_add', 'phone_call', 'form_lead'],
+        },
+      },
+    });
+  });
+
+  it('refuses an audience the business model does not serve', () => {
+    const b2b = resolvePlaybook({ businessModel: 'b2b_sales', claimPacks: [] });
+    expect(
+      validateFor(
+        input({
+          audiences: [{ audience: 'b2c', primaryConversion: 'form_lead', description: 'x' }],
+        }),
+        b2b,
+      ),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        message: "The brand's business model serves no b2c audience",
+        details: { reason: 'conversion_audience_mismatch', allowed: [] },
+      },
+    });
+  });
+
+  it('checks health segmentation only with the health_wellness claim pack', () => {
+    const health = input({
+      goals: ['Reach people with insomnia'],
+      audiences: [
+        { audience: 'b2c', primaryConversion: 'quote_request', description: 'คนที่นอนไม่หลับ' },
+      ],
+    });
+    expect(validateFor(health, SOLAR)).toMatchObject({
+      ok: true,
+      value: { goals: ['Reach people with insomnia'] },
+    });
+    const wellness = resolvePlaybook({
+      businessModel: 'quote_project',
+      claimPacks: ['health_wellness'],
+    });
+    expect(reasonOf(validateFor(health, wellness))).toBe('health_condition_segmentation');
+  });
+
+  it('names the launch brief in every validation message', () => {
+    for (const overrides of [
+      { goals: [] },
+      { audiences: [] },
+      { constraints: Array.from({ length: 11 }, (_, i) => `c${String(i)}`) },
+    ]) {
+      const result = validateBrief(input(overrides));
+      expect(result.ok ? '' : result.error.message).toMatch(/^Invalid launch brief: /);
+    }
   });
 });
 

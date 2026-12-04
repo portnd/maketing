@@ -4,6 +4,7 @@ import { attempt, invalidForm, type FormState } from './form-state';
 import {
   id,
   parseBrandForm,
+  parseBusinessModelForm,
   parseDecisionForm,
   parseDocumentForm,
   parseErasureForm,
@@ -59,6 +60,27 @@ export async function createBrand(
     await api.createBrand(tenantId, input.data.name);
   }, `สร้างแบรนด์ "${input.data.name}" แล้ว`);
   return { state, revalidate: `/t/${tenantId}` };
+}
+
+/**
+ * Sets how the brand sells (ADR 0049). The API allows it to people who sign off the profile
+ * (brand.profile.approve), because claim packs switch guards on and off.
+ */
+export async function setBusinessModel(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = ''] = checked;
+  const input = parseBusinessModelForm(form);
+  if (!input.success) return { state: invalidForm(input.error) };
+  const state = await attempt(async () => {
+    await api.setBusinessModel(tenantId, brandId, input.data);
+  }, 'บันทึกรูปแบบธุรกิจแล้ว ทุกส่วนของระบบจะใช้ playbook ของรูปแบบนี้');
+  return { state, revalidate: brandPath(tenantId, brandId) };
 }
 
 export async function addDocument(

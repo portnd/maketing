@@ -45,7 +45,7 @@ describe('runMigrateCommand', () => {
     expect(code).toBe(0);
     expect(lines.at(-1)).toMatchObject({
       message: 'migrations complete',
-      applied: 32,
+      applied: 49,
       alreadyApplied: 0,
     });
     const tables = await withClient(database.url, async (client) => {
@@ -54,7 +54,7 @@ describe('runMigrateCommand', () => {
       );
       return (result.rows[0] as { n: number }).n;
     });
-    // 9 core tables + platform_operators and invitations (0032, ADR 0048).
+    // 9 core tables + platform_operators and invitations (0049, ADR 0048).
     expect(tables).toBe(11);
   });
 
