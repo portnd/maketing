@@ -7,6 +7,7 @@ import {
   createAnalyticsFacts,
   createBrandBrainFacts,
   createOnboardingAdapter,
+  createResearchFacts,
   toReadinessDto,
 } from './onboarding.js';
 
@@ -90,6 +91,23 @@ describe('onboarding adapters', () => {
       { provider: 'search_console', status: 'active', syncedThrough: '2026-11-28' },
     ]);
     expect(listConnections).toHaveBeenCalledWith(REF);
+  });
+
+  it('createResearchFacts reads the program stage and approved dossier, or none', async () => {
+    const program = {
+      stage: 'approved' as const,
+      approvedDossierVersion: 2,
+    };
+    const getProgram = vi
+      .fn()
+      .mockResolvedValueOnce(ok({ program }))
+      .mockResolvedValueOnce(ok({ program: null }))
+      .mockResolvedValueOnce(err(new AppError('NOT_FOUND', 'Brand not found')));
+    const facts = createResearchFacts({ getProgram });
+    expect(await facts.research(REF)).toEqual({ stage: 'approved', approvedDossierVersion: 2 });
+    expect(await facts.research(REF)).toEqual({ stage: null, approvedDossierVersion: null });
+    expect(await facts.research(REF)).toEqual({ stage: null, approvedDossierVersion: null });
+    expect(getProgram).toHaveBeenCalledWith(REF);
   });
 
   it('toReadinessDto leaves out empty fields and writes dates as ISO strings', () => {

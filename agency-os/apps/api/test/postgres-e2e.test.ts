@@ -69,6 +69,7 @@ import { createBrandBrainAdapter } from '../src/adapters/brand-brain.js';
 import {
   createAnalyticsFacts,
   createBrandBrainFacts,
+  createResearchFacts,
   createOnboardingAdapter,
 } from '../src/adapters/onboarding.js';
 import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
@@ -413,6 +414,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           store: createRequirementStatusStore({ db, ids: uuidV7Generator, now: () => NOW }),
           brandFacts: createBrandBrainFacts(brandBrain),
           connectionFacts: createAnalyticsFacts(connections),
+          researchFacts: createResearchFacts(createResearchProgramService(webDependencies)),
         }),
       ),
       booking: (() => {

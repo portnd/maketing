@@ -14,12 +14,14 @@ import type {
   BrandRef,
   ConnectionFactsSource,
   RequirementStatusStore,
+  ResearchFactsSource,
 } from './ports.js';
 
 export interface OnboardingServiceDependencies {
   readonly store: RequirementStatusStore;
   readonly brandFacts: BrandFactsSource;
   readonly connectionFacts: ConnectionFactsSource;
+  readonly researchFacts: ResearchFactsSource;
 }
 
 export type SetRequirementStatusCommand = BrandRef &
@@ -40,19 +42,25 @@ export interface OnboardingService {
 }
 
 /** Manual requirements read nothing from the facts; this keeps the signature honest. */
-const NO_FACTS: AutoFacts = { documents: {}, approvedProfileVersion: null, connections: [] };
+const NO_FACTS: AutoFacts = {
+  documents: {},
+  approvedProfileVersion: null,
+  connections: [],
+  research: { stage: null, approvedDossierVersion: null },
+};
 
 export function createOnboardingService(deps: OnboardingServiceDependencies): OnboardingService {
   return {
     async getReadiness(ref) {
       // Independent reads, each in its own module and transaction (no cross-module joins).
-      const [brand, connections, recorded] = await Promise.all([
+      const [brand, connections, research, recorded] = await Promise.all([
         deps.brandFacts.brandFacts(ref),
         deps.connectionFacts.connections(ref),
+        deps.researchFacts.research(ref),
         deps.store.list(ref),
       ]);
       if (!brand.ok) return brand;
-      return ok(assessReadiness(REQUIREMENTS, recorded, { ...brand.value, connections }));
+      return ok(assessReadiness(REQUIREMENTS, recorded, { ...brand.value, connections, research }));
     },
 
     async setRequirementStatus(command) {

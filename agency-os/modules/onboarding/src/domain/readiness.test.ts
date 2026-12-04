@@ -16,7 +16,12 @@ import {
 } from './readiness.js';
 import { ENGINES, LEVELS, REQUIREMENTS, findRequirement, type Requirement } from './registry.js';
 
-const NO_FACTS: AutoFacts = { documents: {}, approvedProfileVersion: null, connections: [] };
+const NO_FACTS: AutoFacts = {
+  documents: {},
+  approvedProfileVersion: null,
+  connections: [],
+  research: { stage: null, approvedDossierVersion: null },
+};
 const AT = new Date('2026-12-02T03:00:00.000Z');
 
 /** Applicable statuses in the order a requirement moves through them. */
@@ -188,6 +193,25 @@ describe('deriveStatus', () => {
       note: null,
     });
     expect(deriveStatus(fact, NO_FACTS)).toEqual({ status: 'missing', note: null });
+  });
+
+  it('reads the brand research: approved is verified, submitted waits, collecting is missing', () => {
+    const fact = { kind: 'research_approved' } as const;
+    const research = (
+      stage: AutoFacts['research']['stage'],
+      approvedDossierVersion: number | null = null,
+    ) => deriveStatus(fact, { ...NO_FACTS, research: { stage, approvedDossierVersion } });
+    expect(research('approved', 2)).toEqual({
+      status: 'verified',
+      note: 'อนุมัติแล้ว (Research Dossier เวอร์ชัน 2)',
+    });
+    expect(research('approved')).toEqual({ status: 'missing', note: null });
+    expect(research('submitted')).toEqual({
+      status: 'requested',
+      note: 'ส่ง Research Dossier ขออนุมัติแล้ว รอการตัดสิน',
+    });
+    expect(research('collecting')).toEqual({ status: 'missing', note: 'กำลังเก็บข้อมูลวิจัย' });
+    expect(research(null)).toEqual({ status: 'missing', note: null });
   });
 
   it('treats an approved profile as verified: a person approved it', () => {
@@ -373,6 +397,7 @@ describe('assessReadiness', () => {
           { provider: 'search_console', status: 'active', syncedThrough: '2026-11-28' },
           { provider: 'ga4', status: 'active', syncedThrough: null },
         ],
+        research: { stage: 'submitted', approvedDossierVersion: null },
       },
     );
     const byKey = Object.fromEntries(result.requirements.map((r) => [r.key, r.status]));
@@ -382,9 +407,11 @@ describe('assessReadiness', () => {
       'reporting.search_console': 'verified',
       'reporting.ga4': 'provided',
       'conversation.line_oa_messaging_api': 'verified',
+      'research.dossier_approved': 'requested',
     });
     const engines = Object.fromEntries(result.engines.map((e) => [e.engine, e.ready]));
     expect(engines).toMatchObject({
+      research: false,
       brand_brain: true,
       reporting: true,
       conversation: true,
@@ -409,6 +436,7 @@ describe('assessReadiness', () => {
         { provider: 'ga4', status: 'active', syncedThrough: '2026-11-28' },
         { provider: 'meta_ads', status: 'active', syncedThrough: '2026-11-28' },
       ],
+      research: { stage: 'approved', approvedDossierVersion: 1 },
     });
     expect(result.engines.every((e) => e.ready)).toBe(true);
     expect(result.score).toBe(100);

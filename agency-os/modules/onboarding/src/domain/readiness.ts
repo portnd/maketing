@@ -91,8 +91,15 @@ export interface ConnectionFact {
   readonly syncedThrough: string | null;
 }
 
+/** Where the brand's research program stands (ADR 0046); null stage before it exists. */
+export interface ResearchFact {
+  readonly stage: 'collecting' | 'submitted' | 'approved' | null;
+  readonly approvedDossierVersion: number | null;
+}
+
 export interface AutoFacts extends BrandFacts {
   readonly connections: readonly ConnectionFact[];
+  readonly research: ResearchFact;
 }
 
 /** What a person recorded about a manual requirement. */
@@ -159,7 +166,26 @@ export function deriveStatus(fact: AutoFact, facts: AutoFacts): Derived {
         ? { status: 'missing', note: null }
         : { status: best.status, note: best.note };
     }
+    case 'research_approved':
+      return researchStatus(facts.research);
   }
+}
+
+/** Approved research is proven by its dossier version; a submitted one waits for a decision. */
+function researchStatus(research: ResearchFact): Derived {
+  if (research.stage === 'approved' && research.approvedDossierVersion !== null) {
+    return {
+      status: 'verified',
+      note: `อนุมัติแล้ว (Research Dossier เวอร์ชัน ${String(research.approvedDossierVersion)})`,
+    };
+  }
+  if (research.stage === 'submitted') {
+    return { status: 'requested', note: 'ส่ง Research Dossier ขออนุมัติแล้ว รอการตัดสิน' };
+  }
+  return {
+    status: 'missing',
+    note: research.stage === 'collecting' ? 'กำลังเก็บข้อมูลวิจัย' : null,
+  };
 }
 
 export interface RequirementReadiness {

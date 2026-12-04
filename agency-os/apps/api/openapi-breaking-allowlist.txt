@@ -54,3 +54,6 @@ POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the r
 POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/openGate` from the response with the `200` status
 POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/performanceWaiver` from the response with the `200` status
 POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/submittedDossierVersion` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness added the new `research` enum value to the `engines/items/engine` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/onboarding/readiness added the new `research` enum value to the `requirements/items/engine` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/onboarding/requirements/{key} added the new `research` enum value to the `engine` response property for the response status `200`

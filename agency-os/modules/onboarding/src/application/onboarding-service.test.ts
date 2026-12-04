@@ -1,6 +1,11 @@
 import { AppError, err, ok, type TenantId } from '@agency-os/kernel';
 import { describe, expect, it } from 'vitest';
-import type { BrandFacts, ConnectionFact, RecordedStatus } from '../domain/readiness.js';
+import type {
+  BrandFacts,
+  ConnectionFact,
+  RecordedStatus,
+  ResearchFact,
+} from '../domain/readiness.js';
 import type { BrandId } from '../domain/registry.js';
 import { createOnboardingService } from './onboarding-service.js';
 import type { RequirementStatusStore } from './ports.js';
@@ -38,6 +43,7 @@ function service(options: {
   readonly rows?: RecordedStatus[];
   readonly brand?: BrandFacts | AppError;
   readonly connections?: readonly ConnectionFact[];
+  readonly research?: ResearchFact;
 }) {
   const { store, calls } = fakeStore(options.rows);
   const seen: string[] = [];
@@ -60,16 +66,23 @@ function service(options: {
           return Promise.resolve(options.connections ?? []);
         },
       },
+      researchFacts: {
+        research: (ref) => {
+          seen.push(`research:${ref.brandId}`);
+          return Promise.resolve(options.research ?? { stage: null, approvedDossierVersion: null });
+        },
+      },
     }),
   };
 }
 
 describe('onboarding service', () => {
   describe('getReadiness', () => {
-    it('combines Brand Brain facts, data connections and recorded statuses', async () => {
+    it('combines Brand Brain facts, data connections, research and recorded statuses', async () => {
       const { service: onboarding, seen } = service({
         brand: { documents: { service_doc: 1 }, approvedProfileVersion: 2 },
         connections: [{ provider: 'ga4', status: 'active', syncedThrough: '2026-11-28' }],
+        research: { stage: 'approved', approvedDossierVersion: 3 },
         rows: [
           {
             key: 'booking.services',
@@ -82,13 +95,22 @@ describe('onboarding service', () => {
         ],
       });
       const result = await onboarding.getReadiness(REF);
-      expect(seen.sort()).toEqual([`brand:${REF.brandId}`, `connections:${REF.brandId}`]);
+      expect(seen.sort()).toEqual([
+        `brand:${REF.brandId}`,
+        `connections:${REF.brandId}`,
+        `research:${REF.brandId}`,
+      ]);
       if (!result.ok) throw result.error;
       const byKey = Object.fromEntries(result.value.requirements.map((r) => [r.key, r]));
       expect(byKey['brand_brain.services_pricing']?.status).toBe('verified');
       expect(byKey['brand_brain.approved_profile']?.status).toBe('verified');
       expect(byKey['reporting.ga4']?.status).toBe('verified');
       expect(byKey['reporting.search_console']?.status).toBe('missing');
+      expect(byKey['research.dossier_approved']).toMatchObject({
+        status: 'verified',
+        note: 'อนุมัติแล้ว (Research Dossier เวอร์ชัน 3)',
+      });
+      expect(result.value.engines.find((e) => e.engine === 'research')?.ready).toBe(true);
       expect(byKey['booking.services']).toMatchObject({
         status: 'provided',
         note: 'ส่งมาทาง LINE',

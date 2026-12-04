@@ -11,6 +11,7 @@ export type BrandId = Id<'BrandId'>;
 
 export const ENGINES = [
   'brand_brain',
+  'research',
   'reporting',
   'media',
   'conversation',
@@ -22,6 +23,7 @@ export type Engine = (typeof ENGINES)[number];
 
 export const ENGINE_LABELS: Readonly<Record<Engine, string>> = {
   brand_brain: 'Brand Brain (ความรู้ของแบรนด์)',
+  research: 'วิจัยแบรนด์ (ตลาดและกลุ่มลูกค้า)',
   reporting: 'รายงานผล',
   media: 'โฆษณา (Media)',
   conversation: 'แชตกับลูกค้า (LINE)',
@@ -46,7 +48,9 @@ export type ProviderFact = 'search_console' | 'ga4' | 'meta_ads';
 export type AutoFact =
   | { readonly kind: 'documents'; readonly documentKind: DocumentKindFact }
   | { readonly kind: 'approved_profile' }
-  | { readonly kind: 'connection'; readonly provider: ProviderFact };
+  | { readonly kind: 'connection'; readonly provider: ProviderFact }
+  /** The brand's research program has an approved Research Dossier (ADR 0046). */
+  | { readonly kind: 'research_approved' };
 
 interface RequirementBase {
   /** `engine.name`; stored as the row key of manual statuses, so never renamed. */
@@ -139,6 +143,16 @@ export const REQUIREMENTS: readonly Requirement[] = [
     defaultOwner: 'client',
     source: 'auto',
     fact: documents('testimonial'),
+  },
+  {
+    key: 'research.dossier_approved',
+    engine: 'research',
+    level: 'blocker',
+    label: 'งานวิจัยแบรนด์ที่อนุมัติแล้ว (Research Dossier)',
+    howToObtain: 'ให้ AI วิจัยตลาดใน Claude chat แล้วผู้มีสิทธิ์อนุมัติ Research Dossier ในแท็บวิจัยแบรนด์',
+    defaultOwner: 'agency',
+    source: 'auto',
+    fact: { kind: 'research_approved' },
   },
   {
     key: 'reporting.search_console',

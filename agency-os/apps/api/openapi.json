@@ -3789,6 +3789,7 @@
                             "type": "string",
                             "enum": [
                               "brand_brain",
+                              "research",
                               "reporting",
                               "media",
                               "conversation",
@@ -3816,6 +3817,7 @@
                             "type": "string",
                             "enum": [
                               "brand_brain",
+                              "research",
                               "reporting",
                               "media",
                               "conversation",
@@ -3944,6 +3946,7 @@
                       "type": "string",
                       "enum": [
                         "brand_brain",
+                        "research",
                         "reporting",
                         "media",
                         "conversation",

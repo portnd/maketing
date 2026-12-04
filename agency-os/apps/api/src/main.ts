@@ -128,6 +128,7 @@ import {
 import {
   createAnalyticsFacts,
   createBrandBrainFacts,
+  createResearchFacts,
   createOnboardingAdapter,
 } from './adapters/onboarding.js';
 import {
@@ -337,6 +338,7 @@ const webDependencies = {
   ids: uuidV7Generator,
   clock: systemClock,
 };
+const researchPrograms = createResearchProgramService(webDependencies);
 
 const app = await buildApp({
   logger,
@@ -412,6 +414,7 @@ const app = await buildApp({
       }),
       brandFacts: createBrandBrainFacts(brandBrain),
       connectionFacts: createAnalyticsFacts(connections),
+      researchFacts: createResearchFacts(researchPrograms),
     }),
   ),
   pipeline: createPipelineAdapter(pipeline),
@@ -436,10 +439,7 @@ const app = await buildApp({
   growth: createGrowthAdapter(growth),
   insight: createInsightAdapter(insight, insightReadModels),
   launch: createLaunchAdapter(createLaunchService(webDependencies)),
-  research: createResearchAdapter(
-    createResearchProgramService(webDependencies),
-    createResearchService(webDependencies),
-  ),
+  research: createResearchAdapter(researchPrograms, createResearchService(webDependencies)),
   media: createMediaAdapter(
     createMediaService({
       uow: createKyselyMediaUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
