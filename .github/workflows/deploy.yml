@@ -69,6 +69,8 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+          # Dated exceptions with their reasons (ADR 0020, 2026-12-04 amendment).
+          trivyignores: agency-os/.trivyignore
       - name: Worker image vulnerabilities and secrets (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -77,6 +79,8 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+          # Dated exceptions with their reasons (ADR 0020, 2026-12-04 amendment).
+          trivyignores: agency-os/.trivyignore
       - name: Console image vulnerabilities and secrets (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -85,6 +89,8 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+          # Dated exceptions with their reasons (ADR 0020, 2026-12-04 amendment).
+          trivyignores: agency-os/.trivyignore
       - name: MCP image vulnerabilities and secrets (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -93,6 +99,8 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+          # Dated exceptions with their reasons (ADR 0020, 2026-12-04 amendment).
+          trivyignores: agency-os/.trivyignore
       - name: Push images
         env:
           SHA: ${{ github.sha }}
