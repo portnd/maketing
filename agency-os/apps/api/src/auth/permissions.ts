@@ -47,7 +47,9 @@ export const PERMISSIONS = [
   'media.kill',
   'web.launch.read',
   'web.launch.manage',
-  'web.launch.approve_client',
+  'research.read',
+  'research.write',
+  'research.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -173,19 +175,32 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   like the profile, signed off by the Creative Director side and the client (§8.15.4: the client
  *   confirms personas). No new permission: it would hold exactly the same roles.
  *
- * Website launches (ADR 0044, ACTION_PLAN §8.15.9): the launch project, its research artefacts
- * (keywords, competitors, opportunities, GEO and performance baselines) and the research gates.
- * Competitor and GEO data are public business information; nothing here is personal data.
- * - web.launch.read: every role (as insight.read): the project, its stage and progress, the
- *   artefacts and the Research Dossier.
+ * Website launches (ADR 0044 as amended by ADR 0046, ACTION_PLAN §8.15.9): the launch project,
+ * its intake brief and stage machine. Research is the brand's research program below.
+ * - web.launch.read: every role (as insight.read): the project, its stage, history and the brand
+ *   research it waits on or consumed.
  * - web.launch.manage: §8.15.9 gives it to agency_owner and strategist, who run the launch:
- *   intake, recording research, sending opportunities to content, measurements and waivers,
- *   submitting both gates, deciding the research_approved gate, going back a stage and starting
- *   the strategy. Not creative: creative's sign-off in research is persona confirmation
- *   (brand.profile.approve), which the dossier requires before the gate can open.
- * - web.launch.approve_client: §8.15.9 gives it to client_admin and client_approver: the client
- *   confirms the personas a launch is built on (the personas_confirmed gate). The agency cannot
- *   decide it for the client.
+ *   intake, approving the intake, going back a stage and starting the strategy on approved
+ *   research.
+ * - The launch-level persona gate (web.launch.approve_client) is gone (ADR 0046): the client still
+ *   confirms each persona (brand.profile.approve, ADR 0035), and the dossier check
+ *   personas_per_audience needs a confirmed persona per scope audience before research is
+ *   submitted.
+ *
+ * Brand research (ADR 0046): one research program per brand, shared by the content, ads, B2B and
+ * web engines: the scope, keywords, competitors, opportunities, GEO and performance baselines and
+ * the Research Dossier with its one gate. Competitor and GEO data are public business
+ * information; nothing here is personal data. The same role spread as the launch permissions it
+ * replaces for research, so nobody gains or loses access in the move.
+ * - research.read: every role (as insight.read and web.launch.read): the program, its scope and
+ *   progress, every artefact and the Research Dossier.
+ * - research.write: agency_owner and strategist (as web.launch.manage), who research the market:
+ *   the scope, recording artefacts, sending opportunities to content, measurements and waivers.
+ *   Not creative: creative's sign-off in research is persona confirmation (brand.profile.approve).
+ * - research.manage: agency_owner and strategist: submitting the dossier, deciding the
+ *   research_approved gate (approval kind web.research.dossier_approved, decided in this module
+ *   only) and reopening approved research. Separate from research.write so the gate can move to
+ *   a narrower set of roles without touching who records research.
  */
 const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
   agency_owner: [
@@ -222,6 +237,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.kill',
     'web.launch.read',
     'web.launch.manage',
+    'research.read',
+    'research.write',
+    'research.manage',
   ],
   strategist: [
     'tenant.read',
@@ -247,6 +265,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.write',
     'web.launch.read',
     'web.launch.manage',
+    'research.read',
+    'research.write',
+    'research.manage',
   ],
   creative: [
     'tenant.read',
@@ -269,6 +290,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.write',
     'media.read',
     'web.launch.read',
+    'research.read',
   ],
   // Engineers operate the platform; they do not approve or author client-facing material.
   engineer: [
@@ -284,6 +306,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.read',
     'media.read',
     'web.launch.read',
+    'research.read',
   ],
   performance: [
     'tenant.read',
@@ -303,6 +326,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.approve',
     'media.kill',
     'web.launch.read',
+    'research.read',
   ],
   // Ops runs the booking desk (the schedule, the catalogue, contacting customers) and keeps the
   // B2B pipeline's records; it does not approve outreach or proposals.
@@ -325,6 +349,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.read',
     'media.read',
     'web.launch.read',
+    'research.read',
   ],
   client_admin: [
     'tenant.read',
@@ -358,7 +383,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.approve',
     'media.kill',
     'web.launch.read',
-    'web.launch.approve_client',
+    'research.read',
   ],
   client_approver: [
     'tenant.read',
@@ -378,7 +403,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.read',
     'media.read',
     'web.launch.read',
-    'web.launch.approve_client',
+    'research.read',
   ],
   client_viewer: [
     'tenant.read',
@@ -393,6 +418,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.read',
     'media.read',
     'web.launch.read',
+    'research.read',
   ],
 };
 

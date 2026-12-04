@@ -445,7 +445,7 @@ describe('createTemporalEventPublisher', () => {
     const runId = randomUUID();
     const requested = event('web.performance_run_requested', {
       runId,
-      projectId: randomUUID(),
+      programId: randomUUID(),
       brandId: randomUUID(),
     });
     await publisher().publish(requested);
@@ -453,6 +453,19 @@ describe('createTemporalEventPublisher', () => {
     const handle = client.workflow.getHandle(sitePerformanceWorkflowId(runId));
     expect((await handle.describe()).type).toBe('sitePerformanceMeasurement');
     expect(await handle.result()).toBe('succeeded');
+  });
+
+  it('still starts a measurement requested before ADR 0046 (projectId in the payload)', async () => {
+    const runId = randomUUID();
+    await publisher().publish(
+      event('web.performance_run_requested', {
+        runId,
+        projectId: randomUUID(),
+        brandId: randomUUID(),
+      }),
+    );
+    const handle = client.workflow.getHandle(sitePerformanceWorkflowId(runId));
+    expect((await handle.describe()).type).toBe('sitePerformanceMeasurement');
   });
 
   it('acknowledges events nobody here subscribes to', async () => {
@@ -467,7 +480,8 @@ describe('createTemporalEventPublisher', () => {
     ['brand_document.added', { documentId: 'not-a-uuid', brandId: randomUUID() }],
     ['content.published', { itemId: 'not-a-uuid', brandId: randomUUID() }],
     ['brand_profile.extraction_requested', { extractionId: 'not-a-uuid', brandId: randomUUID() }],
-    ['web.performance_run_requested', { runId: 'not-a-uuid', projectId: randomUUID() }],
+    ['web.performance_run_requested', { runId: 'not-a-uuid', brandId: randomUUID() }],
+    ['web.performance_run_requested', { runId: randomUUID() }],
   ])(
     'rejects a malformed %s payload so the relay retries and dead-letters it',
     async (type, payload) => {

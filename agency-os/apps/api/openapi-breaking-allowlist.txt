@@ -1,1 +1,56 @@
 GET /v1/me removed the enum constraint from the `memberships/items/permissions/items` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `collectors` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `progress` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `project/approvedDossierVersion` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `project/openApprovalId` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `project/openGate` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `project/performanceWaiver` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch removed the required property `project/submittedDossierVersion` from the response with the `200` status
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/competitors API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/competitors API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/competitors/{competitorId}/gaps API path removed without deprecation
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/dossier API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/gates/personas_confirmed/decide API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/gates/personas_confirmed/submit API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/gates/research_approved/decide API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/gates/research_approved/submit API path removed without deprecation
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/geo API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/geo/baseline API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/geo/observations API path removed without deprecation
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `collectors` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `progress` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `project/approvedDossierVersion` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `project/openApprovalId` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `project/openGate` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `project/performanceWaiver` from the response with the `200` status
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/intake removed the required property `project/submittedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `collectors` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `progress` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `project/approvedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `project/openApprovalId` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `project/openGate` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `project/performanceWaiver` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve removed the required property `project/submittedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/keyword-metrics API path removed without deprecation
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/keywords API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/keywords API path removed without deprecation
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/opportunities API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/opportunities API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/opportunities/{opportunityId}/send-to-content API path removed without deprecation
+GET /v1/tenants/{tenantId}/brands/{brandId}/launch/performance API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/performance/runs API path removed without deprecation
+PUT /v1/tenants/{tenantId}/brands/{brandId}/launch/performance/waiver API path removed without deprecation
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `collectors` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `progress` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `project/approvedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `project/openApprovalId` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `project/openGate` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `project/performanceWaiver` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/reopen removed the required property `project/submittedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `collectors` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `progress` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/approvedDossierVersion` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/openApprovalId` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/openGate` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/performanceWaiver` from the response with the `200` status
+POST /v1/tenants/{tenantId}/brands/{brandId}/launch/strategy/start removed the required property `project/submittedDossierVersion` from the response with the `200` status
