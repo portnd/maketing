@@ -1800,11 +1800,16 @@ export interface LessonInputDto {
   readonly evidenceTo: string;
 }
 
+/** The default landing page and one per lead conversion (ADR 0049). */
 export interface LandingPagesDto {
   readonly default: string | null;
   readonly line_add: string | null;
   readonly booking_request: string | null;
+  readonly quote_request: string | null;
   readonly b2b_quote: string | null;
+  readonly phone_call: string | null;
+  readonly form_lead: string | null;
+  readonly purchase: string | null;
 }
 
 export interface GrowthSettingsDto {
@@ -1815,13 +1820,7 @@ export interface GrowthSettingsDto {
 
 export interface GrowthSettingsInputDto {
   readonly landingPages?:
-    | {
-        readonly default?: string | null | undefined;
-        readonly line_add?: string | null | undefined;
-        readonly booking_request?: string | null | undefined;
-        readonly b2b_quote?: string | null | undefined;
-      }
-    | undefined;
+    { readonly [K in keyof LandingPagesDto]?: string | null | undefined } | undefined;
   readonly halfLifeWeeks?: number | undefined;
   readonly staleAfterWeeks?: number | undefined;
 }

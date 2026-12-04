@@ -464,6 +464,10 @@ describe('growth (PostgreSQL)', () => {
           landingPages: {
             default: 'https://brand.example/?utm_source=x',
             booking_request: 'https://brand.example/book',
+            quote_request: 'https://brand.example/survey',
+            phone_call: 'https://brand.example/call',
+            form_lead: 'https://brand.example/form',
+            purchase: 'https://brand.example/shop',
           },
           halfLifeWeeks: 4,
         },
@@ -475,7 +479,11 @@ describe('growth (PostgreSQL)', () => {
         default: 'https://brand.example/',
         line_add: null,
         booking_request: 'https://brand.example/book',
+        quote_request: 'https://brand.example/survey',
         b2b_quote: null,
+        phone_call: 'https://brand.example/call',
+        form_lead: 'https://brand.example/form',
+        purchase: 'https://brand.example/shop',
       },
       halfLifeWeeks: 4,
       staleAfterWeeks: 8,
@@ -483,6 +491,10 @@ describe('growth (PostgreSQL)', () => {
     expect(value(await service.updateSettings(ref, { staleAfterWeeks: 10 }, CHAT))).toMatchObject({
       halfLifeWeeks: 4,
       staleAfterWeeks: 10,
+      landingPages: {
+        quote_request: 'https://brand.example/survey',
+        purchase: 'https://brand.example/shop',
+      },
     });
     expect(await service.updateSettings(ref, { halfLifeWeeks: 99 }, CHAT)).toMatchObject({
       ok: false,

@@ -214,7 +214,11 @@ describe('the creator brief and the tracking link (ADR 0040)', () => {
     default: 'https://brand.example/',
     line_add: null,
     booking_request: 'https://brand.example/book',
+    quote_request: null,
     b2b_quote: null,
+    phone_call: null,
+    form_lead: null,
+    purchase: null,
   };
 
   it('shows the brief, the campaign and the link to the goal’s landing page', () => {
