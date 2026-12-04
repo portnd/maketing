@@ -89,6 +89,8 @@ describe('loadMigrations', () => {
       'web_launch_research_dossier_index',
       'web_research_programs_validate',
       'web_research_dossier_fks_validate',
+      'business_model_playbooks',
+      'business_model_playbooks_validate',
     ]);
   });
 });
