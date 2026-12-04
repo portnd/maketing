@@ -94,8 +94,8 @@ Forces:
 ### 2. Evidence: `keyword_planner` allows `manual`, through an approved export only
 
 - `SOURCE_METHODS.keyword_planner` becomes `['api', 'manual']`, and so does the database CHECK.
-  - Migration 0032 replaces the CHECK `NOT VALID`.
-  - Migration 0033 validates it. It only widens what is allowed, and Squawk wants the two steps
+  - Migration 0046 replaces the CHECK `NOT VALID`.
+  - Migration 0047 validates it. It only widens what is allowed, and Squawk wants the two steps
     apart.
 - `prepareEvidence` refuses `keyword_planner` + `manual` with 409 `planner_export_required`
   unless the call comes from an export's approval. `record_evidence` and the generic evidence
@@ -149,7 +149,7 @@ Forces:
     status. A pending export shows every row with the text exactly as Planner showed it, plus the
     approve and reject buttons.
   - The approvals queue links `insight.planner_export` requests there.
-  - On the Launch tab's keyword table, a volume from an export is marked "Planner (export)", with
+  - On the brand research tab's keyword table ("วิจัยแบรนด์", ADR 0047), a volume from an export is marked "Planner (export)", with
     the shown text, the label and the export day.
   - The dossier export prints the same marking.
 

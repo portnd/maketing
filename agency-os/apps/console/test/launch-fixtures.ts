@@ -1,17 +1,22 @@
-/** Launch API responses (ADR 0044) as the console receives them, for view and export tests. */
+/**
+ * Launch and brand research API responses (ADR 0044, ADR 0047) as the console receives them, for
+ * view and export tests.
+ */
+import type { LaunchProjectView } from '../src/server/api/launch-client';
 import type {
   CompetitorBoard,
   Dossier,
   GeoBoard,
   KeywordUniverse,
-  LaunchProjectView,
   Opportunity,
   PerformanceBoard,
-} from '../src/server/api/launch-client';
+  ResearchProgramView,
+} from '../src/server/api/research-client';
 
 const AT = '2026-12-03T03:00:00.000Z';
 const CHAT = { type: 'agent' as const, id: 'claude-chat:u-1' };
 export const OPPORTUNITY_ID = '01938f3e-0000-7000-8000-0000000000a5';
+export const PROGRAM_ID = '01938f3e-0000-7000-8000-0000000000b1';
 
 const kpis = {
   sessions: 400,
@@ -43,37 +48,23 @@ const baseline = {
 export function projectView(
   overrides: Partial<LaunchProjectView['project']> = {},
   next: Partial<LaunchProjectView['next']> = {},
+  research: Partial<LaunchProjectView['research']> = {},
 ): LaunchProjectView {
   return {
     project: {
       id: '01938f3e-0000-7000-8000-0000000000a1',
       brandId: '01938f3e-0000-7000-8000-000000000002',
       stage: 'research',
-      openGate: null,
-      openApprovalId: null,
       briefVersion: 1,
       approvedBriefVersion: 1,
-      submittedDossierVersion: null,
-      approvedDossierVersion: null,
-      performanceWaiver: null,
+      researchProgramId: null,
+      researchDossierVersion: null,
       createdBy: CHAT,
       createdAt: AT,
       updatedAt: AT,
       ...overrides,
     },
-    brief: {
-      version: 1,
-      goals: ['เพิ่มการจอง session ที่บ้าน'],
-      audiences: [
-        { audience: 'b2c', primaryConversion: 'booking_request', description: 'คนทำงานที่เครียดสะสม' },
-        { audience: 'b2b', primaryConversion: 'b2b_quote', description: 'ฝ่าย HR' },
-      ],
-      currentSiteUrl: 'https://brand.example/',
-      constraints: ['ห้ามอ้างผลทางการแพทย์'],
-      baseline,
-      createdBy: CHAT,
-      createdAt: AT,
-    },
+    brief: scope(),
     history: [
       {
         id: '01938f3e-0000-7000-8000-0000000000c1',
@@ -112,16 +103,69 @@ export function projectView(
         occurredAt: AT,
       },
     ],
+    research: {
+      programId: PROGRAM_ID,
+      stage: 'collecting',
+      approvedDossierVersion: null,
+      approved: false,
+      ...research,
+    },
     next: {
-      stage: 'research_approved',
+      stage: 'strategy',
       locked: false,
       prompt: 'research_market_and_audience',
       waitingOn: null,
       ...next,
     },
+  };
+}
+
+/** The scope (or the launch brief: the same fields). */
+function scope() {
+  return {
+    version: 1,
+    goals: ['เพิ่มการจอง session ที่บ้าน'],
+    audiences: [
+      {
+        audience: 'b2c' as const,
+        primaryConversion: 'booking_request' as const,
+        description: 'คนทำงานที่เครียดสะสม',
+      },
+      { audience: 'b2b' as const, primaryConversion: 'b2b_quote' as const, description: 'ฝ่าย HR' },
+    ],
+    currentSiteUrl: 'https://brand.example/',
+    constraints: ['ห้ามอ้างผลทางการแพทย์'],
+    baseline,
+    createdBy: CHAT,
+    createdAt: AT,
+  };
+}
+
+export function programView(
+  overrides: Partial<NonNullable<ResearchProgramView['program']>> = {},
+  next: Partial<ResearchProgramView['next']> = {},
+): ResearchProgramView {
+  return {
+    program: {
+      id: PROGRAM_ID,
+      brandId: '01938f3e-0000-7000-8000-000000000002',
+      stage: 'collecting',
+      openGate: null,
+      openApprovalId: null,
+      scopeVersion: 1,
+      submittedDossierVersion: null,
+      approvedDossierVersion: null,
+      performanceWaiver: null,
+      createdBy: CHAT,
+      createdAt: AT,
+      updatedAt: AT,
+      ...overrides,
+    },
+    scope: scope(),
+    next: { prompt: 'research_market_and_audience', waitingOn: null, ...next },
     progress: [
       { check: 'keyword_universe', done: false, have: 12, need: 150 },
-      { check: 'brief_complete', done: true, have: 1, need: 1 },
+      { check: 'scope_complete', done: true, have: 1, need: 1 },
     ],
     collectors: [
       {
@@ -350,22 +394,21 @@ export const performance = (): PerformanceBoard => ({
 });
 
 export function dossier(overrides: Partial<Dossier> = {}): Dossier {
-  const view = projectView();
-  const brief = view.brief;
-  if (brief === null) throw new Error('fixture');
+  const view = programView();
+  const fields = scope();
   const board = geo();
   return {
-    projectId: view.project.id,
-    brandId: view.project.brandId,
-    stage: 'research',
+    programId: PROGRAM_ID,
+    brandId: view.program?.brandId ?? '',
+    stage: 'collecting',
     generatedAt: AT,
-    brief: {
-      version: brief.version,
-      goals: brief.goals,
-      audiences: brief.audiences,
-      currentSiteUrl: brief.currentSiteUrl,
-      constraints: brief.constraints,
-      baseline: brief.baseline,
+    scope: {
+      version: fields.version,
+      goals: fields.goals,
+      audiences: fields.audiences,
+      currentSiteUrl: fields.currentSiteUrl,
+      constraints: fields.constraints,
+      baseline: fields.baseline,
     },
     evidence: { total: 36, bySourceType: [{ sourceType: 'pantip', count: 36 }] },
     findings: [
@@ -451,9 +494,9 @@ export function dossier(overrides: Partial<Dossier> = {}): Dossier {
     },
     checks: [
       {
-        id: 'brief_complete',
+        id: 'scope_complete',
         pass: true,
-        reason: 'The brief has goals, audiences and a baseline',
+        reason: 'The scope has goals, audiences and a baseline',
         detail: {},
       },
       {

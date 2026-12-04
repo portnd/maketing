@@ -14,6 +14,9 @@ import type {
   PerformanceRun,
   RankedOpportunity,
   ResearchDossier,
+  ResearchProgramId,
+  ResearchProgramService,
+  ResearchProgramView,
   ResearchService,
 } from '@agency-os/web';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,8 +24,10 @@ import {
   createContentIdeas,
   createLaunchAdapter,
   createLaunchAnalytics,
+  createResearchAdapter,
   createResearchSource,
   MAX_BASELINE_CAMPAIGNS,
+  toProgramViewDto,
   toProjectViewDto,
   toRunDto,
 } from './web.js';
@@ -35,6 +40,32 @@ const REF = { tenantId: TENANT, brandId: BRAND };
 const AT = new Date('2026-12-03T03:00:00.000Z');
 const USER = { type: 'user' as const, id: MEMBER };
 const ID = (n: number) => `01938f3e-0000-7000-8000-${String(n).padStart(12, '0')}`;
+const PROGRAM = ID(9) as ResearchProgramId;
+
+/** The fields a launch brief and a research scope share. */
+const fields = {
+  id: ID(11),
+  tenantId: TENANT,
+  version: 1,
+  goals: ['เพิ่มการจอง'],
+  audiences: [
+    {
+      audience: 'b2c' as const,
+      primaryConversion: 'booking_request' as const,
+      description: 'คนทำงาน',
+    },
+  ],
+  currentSiteUrl: null,
+  constraints: [],
+  baseline: {
+    capturedAt: AT.toISOString(),
+    through: '2026-12-02',
+    searchConsoleSyncedThrough: null,
+    windows: [],
+  },
+  createdBy: USER,
+  createdAt: AT,
+};
 
 const view: LaunchProjectView = {
   project: {
@@ -42,35 +73,15 @@ const view: LaunchProjectView = {
     tenantId: TENANT,
     brandId: BRAND,
     stage: 'research',
-    openGate: null,
-    openApprovalId: null,
     briefVersion: 1,
     approvedBriefVersion: 1,
-    submittedDossierVersion: null,
-    approvedDossierVersion: null,
-    performanceWaiver: null,
+    researchProgramId: null,
+    researchDossierVersion: null,
     createdBy: USER,
     createdAt: AT,
     updatedAt: AT,
   },
-  brief: {
-    id: ID(11),
-    tenantId: TENANT,
-    projectId: ID(10) as LaunchProjectView['project']['id'],
-    version: 1,
-    goals: ['เพิ่มการจอง'],
-    audiences: [{ audience: 'b2c', primaryConversion: 'booking_request', description: 'คนทำงาน' }],
-    currentSiteUrl: null,
-    constraints: [],
-    baseline: {
-      capturedAt: AT.toISOString(),
-      through: '2026-12-02',
-      searchConsoleSyncedThrough: null,
-      windows: [],
-    },
-    createdBy: USER,
-    createdAt: AT,
-  },
+  brief: { ...fields, projectId: ID(10) as LaunchProjectView['project']['id'] },
   history: [
     {
       id: ID(12),
@@ -85,20 +96,46 @@ const view: LaunchProjectView = {
       occurredAt: AT,
     },
   ],
+  research: {
+    programId: PROGRAM,
+    stage: 'collecting',
+    approvedDossierVersion: null,
+    approved: false,
+  },
   next: {
-    stage: 'research_approved',
+    stage: 'strategy',
     locked: false,
     prompt: 'research_market_and_audience',
     waitingOn: null,
   },
-  progress: [],
+};
+
+const programView: ResearchProgramView = {
+  program: {
+    id: PROGRAM,
+    tenantId: TENANT,
+    brandId: BRAND,
+    stage: 'submitted',
+    openGate: 'research_approved',
+    openApprovalId: ID(8),
+    scopeVersion: 1,
+    submittedDossierVersion: 1,
+    approvedDossierVersion: null,
+    performanceWaiver: null,
+    createdBy: USER,
+    createdAt: AT,
+    updatedAt: AT,
+  },
+  scope: { ...fields, programId: PROGRAM },
+  next: { prompt: null, waitingOn: 'research_approval' },
+  progress: [{ check: 'scope_complete', done: true, have: 1, need: 1 }],
   collectors: [{ name: 'pagespeed', state: 'ready' }],
 };
 
 const run: PerformanceRun = {
   id: ID(20) as PerformanceRun['id'],
   tenantId: TENANT,
-  projectId: view.project.id,
+  programId: PROGRAM,
   url: 'https://brand.example/',
   strategy: 'mobile',
   status: 'succeeded',
@@ -118,7 +155,7 @@ const run: PerformanceRun = {
 const opportunity: RankedOpportunity = {
   id: ID(30) as RankedOpportunity['id'],
   tenantId: TENANT,
-  projectId: view.project.id,
+  programId: PROGRAM,
   title: 'หัวข้อ',
   cluster: 'price',
   intent: 'commercial',
@@ -164,11 +201,11 @@ const summary = {
 };
 
 const dossier: ResearchDossier = {
-  projectId: view.project.id,
+  programId: PROGRAM,
   brandId: BRAND,
-  stage: 'research',
+  stage: 'collecting',
   generatedAt: AT.toISOString(),
-  brief: null,
+  scope: null,
   evidence: { total: 0, bySourceType: [] },
   findings: [],
   personas: [],
@@ -179,7 +216,7 @@ const dossier: ResearchDossier = {
   geo: { summary, baseline: null, comparison: null },
   performance: { run: null, waiver: null },
   checks: [
-    { id: 'brief_complete', pass: false, reason: 'No launch brief has been saved', detail: {} },
+    { id: 'scope_complete', pass: false, reason: 'No research scope has been saved', detail: {} },
   ],
   passed: false,
 };
@@ -187,7 +224,8 @@ const dossier: ResearchDossier = {
 describe('launch DTOs', () => {
   it('turns dates into ISO strings and keeps nulls', () => {
     const dto = toProjectViewDto(view);
-    expect(dto.project).toMatchObject({ createdAt: AT.toISOString(), openGate: null });
+    expect(dto.project).toMatchObject({ createdAt: AT.toISOString(), researchProgramId: null });
+    expect(dto.research).toEqual(view.research);
     expect(dto.brief).toMatchObject({ createdAt: AT.toISOString(), currentSiteUrl: null });
     expect(dto.history[0]).toMatchObject({ occurredAt: AT.toISOString(), from: null });
     expect(toProjectViewDto({ ...view, brief: null }).brief).toBeNull();
@@ -205,6 +243,21 @@ describe('launch DTOs', () => {
     ).toMatchObject({ completedAt: null, measurement: { field: null } });
     expect(toRunDto({ ...run, measurement: null }).measurement).toBeNull();
   });
+
+  it('maps a research program view, and one before the program exists', () => {
+    const dto = toProgramViewDto(programView);
+    expect(dto.program).toMatchObject({
+      id: PROGRAM,
+      openGate: 'research_approved',
+      createdAt: AT.toISOString(),
+    });
+    expect(dto.scope).toMatchObject({ version: 1, createdAt: AT.toISOString() });
+    expect(dto.next).toEqual({ prompt: null, waitingOn: 'research_approval' });
+    expect(toProgramViewDto({ ...programView, program: null, scope: null })).toMatchObject({
+      program: null,
+      scope: null,
+    });
+  });
 });
 
 describe('createLaunchAdapter', () => {
@@ -213,13 +266,37 @@ describe('createLaunchAdapter', () => {
     saveIntake: vi.fn(() => Promise.resolve(ok(view))),
     approveIntake: vi.fn(() => Promise.resolve(ok(view))),
     reopen: vi.fn(() => Promise.resolve(ok(view))),
-    startStrategy: vi.fn(() => Promise.resolve(ok(view))),
-    setPerformanceWaiver: vi.fn(() => Promise.resolve(ok(view))),
-    dossier: vi.fn(() => Promise.resolve(ok(dossier))),
-    submitResearch: vi.fn(() => Promise.resolve(ok(view))),
-    submitPersonas: vi.fn(() => Promise.resolve(ok(view))),
-    decideGate: vi.fn(() => Promise.resolve(err(new AppError('CONFLICT', 'x')))),
+    startStrategy: vi.fn(() => Promise.resolve(err(new AppError('CONFLICT', 'x')))),
   } satisfies LaunchService;
+  const port = createLaunchAdapter(launches);
+
+  it('acts for the calling user and maps every result', async () => {
+    expect(await port.getProject(SCOPE, BRAND)).toMatchObject({ ok: true });
+    await port.saveIntake(SCOPE, BRAND, { goals: ['x'], audiences: [] });
+    await port.approveIntake(SCOPE, BRAND);
+    await port.reopen(SCOPE, BRAND, { to: 'research', reason: 'new_evidence' });
+    expect(await port.startStrategy(SCOPE, BRAND)).toMatchObject({ ok: false });
+    expect(launches.approveIntake).toHaveBeenCalledWith(REF, USER);
+    expect(launches.saveIntake).toHaveBeenCalledWith(REF, { goals: ['x'], audiences: [] }, USER);
+    expect(launches.reopen).toHaveBeenCalledWith(
+      REF,
+      { to: 'research', reason: 'new_evidence' },
+      USER,
+    );
+    expect(launches.startStrategy).toHaveBeenCalledWith(REF, USER);
+  });
+});
+
+describe('createResearchAdapter', () => {
+  const programs = {
+    getProgram: vi.fn(() => Promise.resolve(ok(programView))),
+    saveScope: vi.fn(() => Promise.resolve(ok(programView))),
+    dossier: vi.fn(() => Promise.resolve(ok(dossier))),
+    submit: vi.fn(() => Promise.resolve(ok(programView))),
+    decide: vi.fn(() => Promise.resolve(err(new AppError('CONFLICT', 'x')))),
+    reopen: vi.fn(() => Promise.resolve(ok(programView))),
+    setPerformanceWaiver: vi.fn(() => Promise.resolve(ok(programView))),
+  } satisfies ResearchProgramService;
   const research = {
     listKeywords: vi.fn(() =>
       Promise.resolve(
@@ -250,7 +327,7 @@ describe('createLaunchAdapter', () => {
         ok({
           id: ID(40) as never,
           tenantId: TENANT,
-          projectId: view.project.id,
+          programId: PROGRAM,
           query: 'q',
           language: 'th' as const,
           intent: 'local' as const,
@@ -285,7 +362,7 @@ describe('createLaunchAdapter', () => {
             {
               id: ID(50) as never,
               tenantId: TENANT,
-              projectId: view.project.id,
+              programId: PROGRAM,
               name: 'Rival',
               siteUrl: 'https://rival.example/',
               host: 'rival.example',
@@ -298,7 +375,7 @@ describe('createLaunchAdapter', () => {
             {
               id: ID(51) as never,
               tenantId: TENANT,
-              projectId: view.project.id,
+              programId: PROGRAM,
               competitorId: ID(50) as never,
               topic: 't',
               cluster: null,
@@ -362,7 +439,7 @@ describe('createLaunchAdapter', () => {
           question: {
             id: ID(71) as never,
             tenantId: TENANT,
-            projectId: view.project.id,
+            programId: PROGRAM,
             question: 'q',
             questionKey: 'q',
             language: 'th' as const,
@@ -372,7 +449,7 @@ describe('createLaunchAdapter', () => {
           observation: {
             id: ID(72) as never,
             tenantId: TENANT,
-            projectId: view.project.id,
+            programId: PROGRAM,
             questionId: ID(71) as never,
             assistant: 'gemini' as const,
             observedOn: '2026-12-02',
@@ -399,32 +476,24 @@ describe('createLaunchAdapter', () => {
       Promise.resolve(ok({ ...run, status: 'requested' as const })),
     ),
   } satisfies ResearchService;
-  const port = createLaunchAdapter(launches, research);
+  const port = createResearchAdapter(programs, research);
 
   it('acts for the calling user and maps every result', async () => {
-    expect(await port.getProject(SCOPE, BRAND)).toMatchObject({ ok: true });
-    await port.saveIntake(SCOPE, BRAND, { goals: ['x'], audiences: [] });
-    await port.approveIntake(SCOPE, BRAND);
-    await port.reopen(SCOPE, BRAND, { to: 'research', reason: 'new_evidence' });
-    await port.startStrategy(SCOPE, BRAND);
-    await port.setPerformanceWaiver(SCOPE, BRAND, null);
-    expect(launches.approveIntake).toHaveBeenCalledWith(REF, USER);
-    expect(launches.setPerformanceWaiver).toHaveBeenCalledWith(REF, null, USER);
-    expect(await port.dossier(SCOPE, BRAND)).toMatchObject({ ok: true, value: { passed: false } });
-    await port.submitGate(SCOPE, BRAND, 'research_approved');
-    await port.submitGate(SCOPE, BRAND, 'personas_confirmed');
-    expect(launches.submitResearch).toHaveBeenCalledWith(REF, USER);
-    expect(launches.submitPersonas).toHaveBeenCalledWith(REF, USER);
-    expect(await port.decideGate(SCOPE, BRAND, 'personas_confirmed', 'reject', 'n')).toMatchObject({
-      ok: false,
+    expect(await port.getProgram(SCOPE, BRAND)).toMatchObject({
+      ok: true,
+      value: { program: { id: PROGRAM } },
     });
-    expect(launches.decideGate).toHaveBeenCalledWith(
-      REF,
-      'personas_confirmed',
-      'reject',
-      MEMBER,
-      'n',
-    );
+    await port.saveScope(SCOPE, BRAND, { goals: ['x'], audiences: [] });
+    await port.setPerformanceWaiver(SCOPE, BRAND, null);
+    expect(programs.saveScope).toHaveBeenCalledWith(REF, { goals: ['x'], audiences: [] }, USER);
+    expect(programs.setPerformanceWaiver).toHaveBeenCalledWith(REF, null, USER);
+    expect(await port.dossier(SCOPE, BRAND)).toMatchObject({ ok: true, value: { passed: false } });
+    expect(await port.submit(SCOPE, BRAND)).toMatchObject({ ok: true });
+    expect(programs.submit).toHaveBeenCalledWith(REF, USER);
+    expect(await port.decide(SCOPE, BRAND, 'reject', 'n')).toMatchObject({ ok: false });
+    expect(programs.decide).toHaveBeenCalledWith(REF, 'reject', MEMBER, 'n');
+    await port.reopen(SCOPE, BRAND, 'new_evidence');
+    expect(programs.reopen).toHaveBeenCalledWith(REF, 'new_evidence', USER);
     expect(await port.listKeywords(SCOPE, BRAND, { limit: 5 })).toMatchObject({
       ok: true,
       value: { keywords: [] },

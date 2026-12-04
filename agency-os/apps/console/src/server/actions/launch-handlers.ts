@@ -6,35 +6,39 @@ import type { Outcome } from './handlers';
 import { id } from './inputs';
 
 /**
- * The work behind the launch tab's Server Actions (ADR 0044), free of Next.js. Every input, ids
- * included, is validated: a Server Action is a public POST endpoint. The API checks permissions
- * (web.launch.manage to run the launch, web.launch.approve_client to confirm personas).
+ * The work behind the launch tab's Server Actions (ADR 0044 as amended by ADR 0047), free of
+ * Next.js, and the parts the research tab shares (reasons, the brief/scope form). Every input,
+ * ids included, is validated: a Server Action is a public POST endpoint. The API checks
+ * permissions (web.launch.manage to run the launch).
  */
 
-const BAD_REFERENCE: Outcome = {
+export const BAD_REFERENCE: Outcome = {
   state: { status: 'error', message: 'รหัสอ้างอิงไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่' },
 };
 const UNREACHABLE = 'ไม่สามารถติดต่อระบบได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง';
 
 /**
- * Thai explanations for the API's reasons on launch actions; other refusals fall back to the
- * generic message for their code.
+ * Thai explanations for the API's reasons on launch and research actions; other refusals fall
+ * back to the generic message for their code.
  */
 export const LAUNCH_REASONS: Readonly<Record<string, string>> = {
+  scope_locked: 'แก้ขอบเขตงานวิจัยได้เฉพาะตอนกำลังเก็บข้อมูล ให้เปิดงานวิจัยที่อนุมัติแล้วกลับมาก่อน',
+  scope_missing: 'ยังไม่มีขอบเขตงานวิจัย กรุณาบันทึกก่อน',
+  research_not_approved: 'งานวิจัยแบรนด์ยังไม่ได้รับอนุมัติ อนุมัติในแท็บวิจัยแบรนด์ก่อน',
+  research_program_not_found: 'ยังไม่มีงานวิจัยแบรนด์',
   brief_locked: 'แก้โจทย์ได้เฉพาะขั้นรับโจทย์ ให้ย้อนกลับไปขั้นรับโจทย์ก่อน',
   brief_missing: 'ยังไม่มีโจทย์ กรุณาบันทึก Launch Brief ก่อน',
   gate_pending: 'มีคำขออนุมัติค้างอยู่ ต้องตัดสินก่อน',
   gate_not_pending: 'ไม่มีคำขออนุมัติที่รออยู่',
   invalid_stage_transition: 'ขั้นปัจจุบันทำรายการนี้ไม่ได้',
   dossier_checks_failed: 'Research Dossier ยังไม่ผ่านด่านคุณภาพ ดูรายการที่ไม่ผ่านในหน้านี้',
-  personas_not_confirmed: 'ยังมีกลุ่มเป้าหมายที่ไม่มีกลุ่มลูกค้าที่ยืนยันแล้ว',
-  research_closed: 'บันทึกงานวิจัยได้เฉพาะขั้นรับโจทย์หรือวิจัย และต้องไม่มีคำขออนุมัติค้าง',
-  no_current_site: 'โจทย์ยังไม่ระบุเว็บเดิม จึงยังวัดความเร็วไม่ได้',
+  research_closed: 'บันทึกงานวิจัยได้เฉพาะตอนกำลังเก็บข้อมูล (ยังไม่ส่งหรือยังไม่อนุมัติ)',
+  no_current_site: 'ขอบเขตงานวิจัยยังไม่ระบุเว็บเดิม จึงยังวัดความเร็วไม่ได้',
   run_pending: 'กำลังวัดความเร็วอยู่ รอผลก่อน',
   limit_reached: 'ถึงจำนวนสูงสุดแล้ว',
   already_sent: 'หัวข้อนี้ส่งไปคอนเทนต์แล้ว',
   opportunity_excluded: 'หัวข้อที่ตัดออกส่งไปคอนเทนต์ไม่ได้',
-  audience_not_targeted: 'โจทย์ไม่ได้กำหนดกลุ่มเป้าหมายนี้',
+  audience_not_targeted: 'ขอบเขตงานวิจัยไม่ได้กำหนดกลุ่มเป้าหมายนี้',
   nothing_to_capture: 'ยังไม่มีคำตอบจากผู้ช่วย AI ให้บันทึกเป็น baseline',
   conversion_audience_mismatch:
     'Conversion หลักไม่ตรงกับกลุ่ม (B2C: เพิ่มเพื่อน LINE หรือขอจอง, B2B: ขอใบเสนอราคา)',
@@ -56,7 +60,7 @@ export async function launchAttempt(
   }
 }
 
-function ids(...values: readonly unknown[]): readonly string[] | undefined {
+export function ids(...values: readonly unknown[]): readonly string[] | undefined {
   const parsed: string[] = [];
   for (const value of values) {
     const result = id.safeParse(value);
@@ -131,6 +135,64 @@ const intakeForm = z
     }
   });
 
+/** The brief or scope as the API takes it (both have the D14 fields). */
+export interface BriefInput {
+  readonly goals: string[];
+  readonly audiences: (
+    | {
+        readonly audience: 'b2c';
+        readonly primaryConversion: 'line_add' | 'booking_request';
+        readonly description: string;
+      }
+    | {
+        readonly audience: 'b2b';
+        readonly primaryConversion: 'b2b_quote';
+        readonly description: string;
+      }
+  )[];
+  readonly currentSiteUrl: string | null;
+  readonly constraints: string[];
+}
+
+/** The intake/scope form, checked and shaped for the API, or the form's errors. */
+export function briefFromForm(
+  form: FormData,
+):
+  | { readonly ok: true; readonly input: BriefInput }
+  | { readonly ok: false; readonly state: FormState } {
+  const parsed = parseIntakeForm(form);
+  if (!parsed.success) return { ok: false, state: invalidForm(parsed.error) };
+  const data = parsed.data;
+  return {
+    ok: true,
+    input: {
+      goals: data.goals,
+      audiences: [
+        ...(data.b2c
+          ? [
+              {
+                audience: 'b2c' as const,
+                primaryConversion: data.b2cConversion,
+                description: data.b2cDescription,
+              },
+            ]
+          : []),
+        ...(data.b2b
+          ? [
+              {
+                audience: 'b2b' as const,
+                primaryConversion: 'b2b_quote' as const,
+                description: data.b2bDescription,
+              },
+            ]
+          : []),
+      ],
+      currentSiteUrl: data.currentSiteUrl,
+      constraints: data.constraints,
+    },
+  };
+}
+
 export function parseIntakeForm(form: FormData): ReturnType<typeof intakeForm.safeParse> {
   return intakeForm.safeParse({
     goals: lines(field(form, 'goals')),
@@ -144,16 +206,11 @@ export function parseIntakeForm(form: FormData): ReturnType<typeof intakeForm.sa
   });
 }
 
-const note = z
+export const note = z
   .string()
   .trim()
   .max(500, 'หมายเหตุยาวได้ไม่เกิน 500 ตัวอักษร')
   .transform((value) => (value === '' ? undefined : value));
-
-const decisionForm = z.object({
-  decision: z.enum(['approve', 'reject'], { error: 'กรุณาเลือกอนุมัติหรือไม่อนุมัติ' }),
-  note,
-});
 
 const reopenForm = z.object({
   to: z.enum(['intake', 'research'], { error: 'กรุณาเลือกขั้นที่จะย้อนกลับ' }),
@@ -166,20 +223,9 @@ const reopenForm = z.object({
   note,
 });
 
-const waiverForm = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(10, 'เหตุผลต้องยาวอย่างน้อย 10 ตัวอักษร')
-    .max(500, 'เหตุผลยาวได้ไม่เกิน 500 ตัวอักษร'),
-});
+export type Ids = readonly [string, string];
 
-const gate = z.enum(['research_approved', 'personas_confirmed']);
-const strategy = z.enum(['mobile', 'desktop'], { error: 'กรุณาเลือกมือถือหรือเดสก์ท็อป' });
-
-type Ids = readonly [string, string];
-
-function brand(rawTenantId: unknown, rawBrandId: unknown): Ids | undefined {
+export function brand(rawTenantId: unknown, rawBrandId: unknown): Ids | undefined {
   const checked = ids(rawTenantId, rawBrandId);
   return checked === undefined ? undefined : [checked[0] ?? '', checked[1] ?? ''];
 }
@@ -196,38 +242,11 @@ export async function saveIntake(
 ): Promise<Outcome> {
   const ref = brand(rawTenantId, rawBrandId);
   if (ref === undefined) return BAD_REFERENCE;
-  const input = parseIntakeForm(form);
-  if (!input.success) return { state: invalidForm(input.error) };
-  const data = input.data;
-  const audiences = [
-    ...(data.b2c
-      ? [
-          {
-            audience: 'b2c' as const,
-            primaryConversion: data.b2cConversion,
-            description: data.b2cDescription,
-          },
-        ]
-      : []),
-    ...(data.b2b
-      ? [
-          {
-            audience: 'b2b' as const,
-            primaryConversion: 'b2b_quote' as const,
-            description: data.b2bDescription,
-          },
-        ]
-      : []),
-  ];
+  const brief = briefFromForm(form);
+  if (!brief.ok) return { state: brief.state };
   return run(
     ref,
-    () =>
-      api.launch.saveIntake(ref[0], ref[1], {
-        goals: data.goals,
-        audiences,
-        currentSiteUrl: data.currentSiteUrl,
-        constraints: data.constraints,
-      }),
+    () => api.launch.saveIntake(ref[0], ref[1], brief.input),
     'บันทึกโจทย์แล้ว พร้อม baseline 28/90 วันจากข้อมูลการตลาด',
   );
 }
@@ -239,46 +258,10 @@ export async function approveIntake(
 ): Promise<Outcome> {
   const ref = brand(rawTenantId, rawBrandId);
   if (ref === undefined) return BAD_REFERENCE;
-  return run(ref, () => api.launch.approveIntake(ref[0], ref[1]), 'อนุมัติโจทย์แล้ว เริ่มขั้นวิจัย');
-}
-
-export async function submitGate(
-  api: ApiClient,
-  rawTenantId: unknown,
-  rawBrandId: unknown,
-  rawGate: unknown,
-): Promise<Outcome> {
-  const ref = brand(rawTenantId, rawBrandId);
-  const parsed = gate.safeParse(rawGate);
-  if (ref === undefined || !parsed.success) return BAD_REFERENCE;
   return run(
     ref,
-    () => api.launch.submitGate(ref[0], ref[1], parsed.data),
-    parsed.data === 'research_approved'
-      ? 'ส่ง Research Dossier ขออนุมัติแล้ว'
-      : 'ส่งให้ลูกค้ายืนยันกลุ่มลูกค้าแล้ว',
-  );
-}
-
-export async function decideGate(
-  api: ApiClient,
-  rawTenantId: unknown,
-  rawBrandId: unknown,
-  rawGate: unknown,
-  form: FormData,
-): Promise<Outcome> {
-  const ref = brand(rawTenantId, rawBrandId);
-  const parsed = gate.safeParse(rawGate);
-  if (ref === undefined || !parsed.success) return BAD_REFERENCE;
-  const input = decisionForm.safeParse({
-    decision: field(form, 'decision'),
-    note: field(form, 'note'),
-  });
-  if (!input.success) return { state: invalidForm(input.error) };
-  return run(
-    ref,
-    () => api.launch.decideGate(ref[0], ref[1], parsed.data, input.data.decision, input.data.note),
-    input.data.decision === 'approve' ? 'อนุมัติแล้ว' : 'บันทึกว่าไม่อนุมัติแล้ว',
+    () => api.launch.approveIntake(ref[0], ref[1]),
+    'อนุมัติโจทย์แล้ว โปรเจกต์รองานวิจัยแบรนด์ที่อนุมัติแล้ว',
   );
 }
 
@@ -312,76 +295,4 @@ export async function startStrategy(
   const ref = brand(rawTenantId, rawBrandId);
   if (ref === undefined) return BAD_REFERENCE;
   return run(ref, () => api.launch.startStrategy(ref[0], ref[1]), 'เริ่มขั้นวางกลยุทธ์แล้ว');
-}
-
-export async function setWaiver(
-  api: ApiClient,
-  rawTenantId: unknown,
-  rawBrandId: unknown,
-  form: FormData,
-): Promise<Outcome> {
-  const ref = brand(rawTenantId, rawBrandId);
-  if (ref === undefined) return BAD_REFERENCE;
-  const input = waiverForm.safeParse({ reason: field(form, 'reason') });
-  if (!input.success) return { state: invalidForm(input.error) };
-  return run(
-    ref,
-    () => api.launch.setPerformanceWaiver(ref[0], ref[1], input.data.reason),
-    'บันทึกการยกเว้นการวัดความเร็วแล้ว',
-  );
-}
-
-export async function clearWaiver(
-  api: ApiClient,
-  rawTenantId: unknown,
-  rawBrandId: unknown,
-): Promise<Outcome> {
-  const ref = brand(rawTenantId, rawBrandId);
-  if (ref === undefined) return BAD_REFERENCE;
-  return run(ref, () => api.launch.setPerformanceWaiver(ref[0], ref[1], null), 'ยกเลิกการยกเว้นแล้ว');
-}
-
-export async function sendToContent(
-  api: ApiClient,
-  rawTenantId: unknown,
-  rawBrandId: unknown,
-  rawOpportunityId: unknown,
-): Promise<Outcome> {
-  const checked = ids(rawTenantId, rawBrandId, rawOpportunityId);
-  if (checked === undefined) return BAD_REFERENCE;
-  const [tenantId = '', brandId = '', opportunityId = ''] = checked;
-  return run(
-    [tenantId, brandId],
-    () => api.launch.sendToContent(tenantId, brandId, opportunityId),
-    'ส่งไปเป็นไอเดียในแท็บคอนเทนต์แล้ว',
-  );
-}
-
-export async function captureGeoBaseline(
-  api: ApiClient,
-  rawTenantId: unknown,
-  rawBrandId: unknown,
-): Promise<Outcome> {
-  const ref = brand(rawTenantId, rawBrandId);
-  if (ref === undefined) return BAD_REFERENCE;
-  return run(ref, () => api.launch.captureGeoBaseline(ref[0], ref[1]), 'บันทึก GEO baseline แล้ว');
-}
-
-export async function requestPerformanceRun(
-  api: ApiClient,
-  rawTenantId: unknown,
-  rawBrandId: unknown,
-  form: FormData,
-): Promise<Outcome> {
-  const ref = brand(rawTenantId, rawBrandId);
-  if (ref === undefined) return BAD_REFERENCE;
-  const input = strategy.safeParse(field(form, 'strategy'));
-  if (!input.success) {
-    return { state: { status: 'error', message: 'กรุณาเลือกมือถือหรือเดสก์ท็อป' } };
-  }
-  return run(
-    ref,
-    () => api.launch.requestPerformanceRun(ref[0], ref[1], input.data),
-    'เริ่มวัดความเร็วแล้ว ผลจะขึ้นในไม่กี่นาที',
-  );
 }

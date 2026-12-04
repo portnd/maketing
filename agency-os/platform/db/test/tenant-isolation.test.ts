@@ -165,8 +165,9 @@ async function grantsTo(role: string, schemas?: readonly string[]): Promise<stri
 
 /** One row in every booking table for a tenant's brand (migration 0019). */
 /**
- * One row in every web table for a tenant's brand (migration 0031): a launch project in research
- * with its stage change and brief, research artefacts, a performance run and a dossier.
+ * One row in every web table for a tenant's brand (migrations 0031 and 0032): a launch project in
+ * research with its stage change and brief, the brand's research program with its scope, research
+ * artefacts written the ADR 0047 way (program_id, no project_id), a performance run and a dossier.
  */
 async function seedWeb(
   client: AdminClient,
@@ -194,25 +195,36 @@ async function seedWeb(
      VALUES ($1, $2, $3, 1, '{More bookings}', '[{"audience":"b2c"}]', '{}', 'system', 'seed')`,
     [uuidV7Generator.next(), tenantId, projectId],
   );
+  const programId = uuidV7Generator.next();
   await client.query(
-    `INSERT INTO web.keywords (id, tenant_id, project_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.research_programs (id, tenant_id, brand_id, stage, scope_version, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 'collecting', 1, 'system', 'seed')`,
+    [programId, tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO web.research_scopes (id, tenant_id, program_id, version, goals, audiences, baseline, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 1, '{More bookings}', '[{"audience":"b2c"}]', '{}', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, programId],
+  );
+  await client.query(
+    `INSERT INTO web.keywords (id, tenant_id, program_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, 'sound bath bangkok', 'en', 'local', 'sound bath', 'search_console', 'system', 'seed')`,
-    [keywordId, tenantId, projectId],
+    [keywordId, tenantId, programId],
   );
   await client.query(
-    `INSERT INTO web.competitors (id, tenant_id, project_id, name, site_url, host, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.competitors (id, tenant_id, program_id, name, site_url, host, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, 'Rival', 'https://rival.example/', 'rival.example', 'system', 'seed')`,
-    [competitorId, tenantId, projectId],
+    [competitorId, tenantId, programId],
   );
   await client.query(
-    `INSERT INTO web.competitor_gaps (id, tenant_id, project_id, competitor_id, topic, page_url, evidence_id, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.competitor_gaps (id, tenant_id, program_id, competitor_id, topic, page_url, evidence_id, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, $4, 'Prices', 'https://rival.example/prices', $5, 'system', 'seed')`,
-    [uuidV7Generator.next(), tenantId, projectId, competitorId, links.evidenceId],
+    [uuidV7Generator.next(), tenantId, programId, competitorId, links.evidenceId],
   );
   await client.query(
-    `INSERT INTO web.content_opportunities (id, tenant_id, project_id, title, cluster, intent, audience, status, content_item_id, sent_at, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.content_opportunities (id, tenant_id, program_id, title, cluster, intent, audience, status, content_item_id, sent_at, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, 'Prices explained', 'sound bath', 'commercial', 'b2c', 'active', $4, now(), 'system', 'seed')`,
-    [opportunityId, tenantId, projectId, links.itemId],
+    [opportunityId, tenantId, programId, links.itemId],
   );
   await client.query(
     `INSERT INTO web.opportunity_keywords (tenant_id, opportunity_id, keyword_id) VALUES ($1, $2, $3)`,
@@ -227,29 +239,29 @@ async function seedWeb(
     [tenantId, opportunityId, links.evidenceId],
   );
   await client.query(
-    `INSERT INTO web.geo_questions (id, tenant_id, project_id, question, question_key, language, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.geo_questions (id, tenant_id, program_id, question, question_key, language, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, 'Best sound bath?', 'best sound bath?', 'en', 'system', 'seed')`,
-    [questionId, tenantId, projectId],
+    [questionId, tenantId, programId],
   );
   await client.query(
-    `INSERT INTO web.geo_observations (id, tenant_id, project_id, question_id, assistant, observed_on, brand_mentioned, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.geo_observations (id, tenant_id, program_id, question_id, assistant, observed_on, brand_mentioned, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, $4, 'gemini', '2026-12-01', false, 'system', 'seed')`,
-    [uuidV7Generator.next(), tenantId, projectId, questionId],
+    [uuidV7Generator.next(), tenantId, programId, questionId],
   );
   await client.query(
-    `INSERT INTO web.geo_baselines (id, tenant_id, project_id, captured_on, summary, recorded_by_type, recorded_by_id)
+    `INSERT INTO web.geo_baselines (id, tenant_id, program_id, captured_on, summary, recorded_by_type, recorded_by_id)
      VALUES ($1, $2, $3, '2026-12-01', '{}', 'system', 'seed')`,
-    [uuidV7Generator.next(), tenantId, projectId],
+    [uuidV7Generator.next(), tenantId, programId],
   );
   await client.query(
-    `INSERT INTO web.performance_runs (id, tenant_id, project_id, url, strategy, status, requested_by_type, requested_by_id, requested_at)
+    `INSERT INTO web.performance_runs (id, tenant_id, program_id, url, strategy, status, requested_by_type, requested_by_id, requested_at)
      VALUES ($1, $2, $3, 'https://brand.example/', 'mobile', 'requested', 'system', 'seed', now())`,
-    [uuidV7Generator.next(), tenantId, projectId],
+    [uuidV7Generator.next(), tenantId, programId],
   );
   await client.query(
-    `INSERT INTO web.research_dossiers (id, tenant_id, project_id, version, content, sha256, created_by_type, created_by_id)
+    `INSERT INTO web.research_dossiers (id, tenant_id, program_id, version, content, sha256, created_by_type, created_by_id)
      VALUES ($1, $2, $3, 1, '{}', repeat('a', 64), 'system', 'seed')`,
-    [uuidV7Generator.next(), tenantId, projectId],
+    [uuidV7Generator.next(), tenantId, programId],
   );
 }
 
@@ -415,6 +427,8 @@ describe('structural guarantees (every table)', () => {
       'web.opportunity_personas',
       'web.performance_runs',
       'web.research_dossiers',
+      'web.research_programs',
+      'web.research_scopes',
     ]);
   });
 
@@ -1045,6 +1059,8 @@ describe('behavioural guarantees', () => {
     'web.opportunity_personas',
     'web.performance_runs',
     'web.research_dossiers',
+    'web.research_programs',
+    'web.research_scopes',
   ] as const;
 
   it.each(TENANT_TABLES)('%s: a tenant sees only its own rows', async (table) => {
@@ -1220,7 +1236,7 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM insight.finding_evidence'],
     ['DELETE FROM insight.persona_findings'],
     ['DELETE FROM insight.personas'],
-    // Keyword Planner exports are decided, never deleted; their rows never change (0032).
+    // Keyword Planner exports are decided, never deleted; their rows never change (0046).
     ['DELETE FROM insight.planner_exports'],
     ['DELETE FROM insight.planner_export_rows'],
     ["UPDATE insight.planner_export_rows SET shown = 'x'"],
@@ -1233,6 +1249,10 @@ describe('behavioural guarantees', () => {
     ["UPDATE web.competitors SET name = 'x'"],
     ['DELETE FROM web.geo_observations'],
     ['DELETE FROM web.research_dossiers'],
+    // Brand research programs (migration 0032): a program is never deleted, a scope never changes.
+    ['DELETE FROM web.research_programs'],
+    ["UPDATE web.research_scopes SET goals = '{x}'"],
+    ['DELETE FROM web.research_scopes'],
     // The kill switch and its history stay with the brand; a draft's changes are replaced as a
     // set, never updated (migration 0024).
     ['DELETE FROM media.guardrails'],

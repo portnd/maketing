@@ -21,6 +21,10 @@
 > their own Planner export in the Console (`insight.planner_exports`); `record_evidence` cannot
 > create it.
 
+> **Amended by [ADR 0047](0047-brand-research-programs.md) (2026-12-04).** The research artefacts
+> belong to the brand's research program (one per brand, shared by every engine), not to a launch
+> project; they still cite this module's evidence and personas.
+
 ## Context
 
 ADR 0033 (Web Engine) and ACTION_PLAN §8.15.9 require this ADR before any Web 0 code. It must

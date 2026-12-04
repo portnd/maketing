@@ -23,6 +23,7 @@ export default async function BrandLayout({
     { href: `${base}/feedback`, label: 'ช่องว่างความรู้' },
     { href: `${base}/growth`, label: 'เติบโต' },
     { href: `${base}/audience`, label: 'กลุ่มลูกค้า' },
+    { href: `${base}/research`, label: 'วิจัยแบรนด์' },
     { href: `${base}/launch`, label: 'เปิดตัวเว็บ' },
     { href: `${base}/media`, label: 'โฆษณา' },
     { href: `${base}/data`, label: 'ข้อมูลการตลาด' },

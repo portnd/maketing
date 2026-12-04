@@ -22,10 +22,14 @@ import type {
   LaunchService,
   PerformanceRun,
   RankedOpportunity,
+  ResearchProgramService,
+  ResearchProgramView,
+  ResearchScope,
   ResearchService,
   ResearchSource,
 } from '@agency-os/web';
-import type { LaunchPort, TenantAccessScope } from '../ports.js';
+import type { LaunchPort, ResearchPort, TenantAccessScope } from '../ports.js';
+import type { ProjectViewDto } from '../routes/launch-schemas.js';
 import {
   dossierDto,
   type CompetitorDto,
@@ -33,12 +37,67 @@ import {
   type GeoBaselineDto,
   type KeywordDto,
   type OpportunityDto,
-  type ProjectViewDto,
+  type ProgramViewDto,
   type RunDto,
-} from '../routes/launch-schemas.js';
+  type ScopeDto,
+} from '../routes/research-schemas.js';
 
 const iso = (value: Date) => value.toISOString();
 const isoOrNull = (value: Date | null) => (value === null ? null : value.toISOString());
+
+/** A research scope or a launch brief: the same fields (D14). */
+export const toScopeDto = (
+  scope: Pick<
+    ResearchScope,
+    | 'version'
+    | 'goals'
+    | 'audiences'
+    | 'currentSiteUrl'
+    | 'constraints'
+    | 'baseline'
+    | 'createdBy'
+    | 'createdAt'
+  >,
+): ScopeDto => ({
+  version: scope.version,
+  goals: [...scope.goals],
+  audiences: scope.audiences.map((audience) => ({ ...audience })),
+  currentSiteUrl: scope.currentSiteUrl,
+  constraints: [...scope.constraints],
+  baseline: {
+    ...scope.baseline,
+    windows: scope.baseline.windows.map((window) => ({ ...window, kpis: { ...window.kpis } })),
+  },
+  createdBy: scope.createdBy,
+  createdAt: iso(scope.createdAt),
+});
+
+export function toProgramViewDto(view: ResearchProgramView): ProgramViewDto {
+  const { program } = view;
+  return {
+    program:
+      program === null
+        ? null
+        : {
+            id: program.id,
+            brandId: program.brandId,
+            stage: program.stage,
+            openGate: program.openGate,
+            openApprovalId: program.openApprovalId,
+            scopeVersion: program.scopeVersion,
+            submittedDossierVersion: program.submittedDossierVersion,
+            approvedDossierVersion: program.approvedDossierVersion,
+            performanceWaiver: program.performanceWaiver,
+            createdBy: program.createdBy,
+            createdAt: iso(program.createdAt),
+            updatedAt: iso(program.updatedAt),
+          },
+    scope: view.scope === null ? null : toScopeDto(view.scope),
+    next: { ...view.next },
+    progress: view.progress.map((item) => ({ ...item })),
+    collectors: view.collectors.map((collector) => ({ ...collector })),
+  };
+}
 
 export function toProjectViewDto(view: LaunchProjectView): ProjectViewDto {
   const { project, brief } = view;
@@ -47,36 +106,15 @@ export function toProjectViewDto(view: LaunchProjectView): ProjectViewDto {
       id: project.id,
       brandId: project.brandId,
       stage: project.stage,
-      openGate: project.openGate,
-      openApprovalId: project.openApprovalId,
       briefVersion: project.briefVersion,
       approvedBriefVersion: project.approvedBriefVersion,
-      submittedDossierVersion: project.submittedDossierVersion,
-      approvedDossierVersion: project.approvedDossierVersion,
-      performanceWaiver: project.performanceWaiver,
+      researchProgramId: project.researchProgramId,
+      researchDossierVersion: project.researchDossierVersion,
       createdBy: project.createdBy,
       createdAt: iso(project.createdAt),
       updatedAt: iso(project.updatedAt),
     },
-    brief:
-      brief === null
-        ? null
-        : {
-            version: brief.version,
-            goals: [...brief.goals],
-            audiences: brief.audiences.map((audience) => ({ ...audience })),
-            currentSiteUrl: brief.currentSiteUrl,
-            constraints: [...brief.constraints],
-            baseline: {
-              ...brief.baseline,
-              windows: brief.baseline.windows.map((window) => ({
-                ...window,
-                kpis: { ...window.kpis },
-              })),
-            },
-            createdBy: brief.createdBy,
-            createdAt: iso(brief.createdAt),
-          },
+    brief: brief === null ? null : toScopeDto(brief),
     history: view.history.map((change) => ({
       id: change.id,
       from: change.from,
@@ -89,9 +127,8 @@ export function toProjectViewDto(view: LaunchProjectView): ProjectViewDto {
       actor: change.actor,
       occurredAt: iso(change.occurredAt),
     })),
+    research: { ...view.research },
     next: { ...view.next },
-    progress: view.progress.map((item) => ({ ...item })),
-    collectors: view.collectors.map((collector) => ({ ...collector })),
   };
 }
 
@@ -206,16 +243,14 @@ export const toRunDto = (run: PerformanceRun): RunDto => ({
   failureCode: run.failureCode,
 });
 
-/** Launch projects (ADR 0044) as the HTTP layer sees them: the actor is the calling user. */
-export function createLaunchAdapter(
-  launches: LaunchService,
-  research: ResearchService,
-): LaunchPort {
-  const brand = (scope: TenantAccessScope, brandId: string) => ({
-    tenantId: scope.tenantId,
-    brandId: brandId as BrandId,
-  });
-  const user = (scope: TenantAccessScope) => ({ type: 'user' as const, id: scope.userId });
+const brand = (scope: TenantAccessScope, brandId: string) => ({
+  tenantId: scope.tenantId,
+  brandId: brandId as BrandId,
+});
+const user = (scope: TenantAccessScope) => ({ type: 'user' as const, id: scope.userId });
+
+/** Website launches (ADR 0044, ADR 0047) as the HTTP layer sees them: the actor is the caller. */
+export function createLaunchAdapter(launches: LaunchService): LaunchPort {
   const view = (result: Result<LaunchProjectView, AppError>) => map(result, toProjectViewDto);
   return {
     async getProject(scope, brandId) {
@@ -233,27 +268,39 @@ export function createLaunchAdapter(
     async startStrategy(scope, brandId) {
       return view(await launches.startStrategy(brand(scope, brandId), user(scope)));
     },
+  };
+}
+
+/** Brand research programs (ADR 0047) as the HTTP layer sees them: the actor is the caller. */
+export function createResearchAdapter(
+  programs: ResearchProgramService,
+  research: ResearchService,
+): ResearchPort {
+  const view = (result: Result<ResearchProgramView, AppError>) => map(result, toProgramViewDto);
+  return {
+    async getProgram(scope, brandId) {
+      return view(await programs.getProgram(brand(scope, brandId)));
+    },
+    async saveScope(scope, brandId, input) {
+      return view(await programs.saveScope(brand(scope, brandId), input, user(scope)));
+    },
     async setPerformanceWaiver(scope, brandId, reason) {
-      return view(await launches.setPerformanceWaiver(brand(scope, brandId), reason, user(scope)));
+      return view(await programs.setPerformanceWaiver(brand(scope, brandId), reason, user(scope)));
     },
     async dossier(scope, brandId) {
       // The dossier is plain JSON already; parsing it checks it against the published contract.
-      return map(await launches.dossier(brand(scope, brandId)), (dossier) =>
+      return map(await programs.dossier(brand(scope, brandId)), (dossier) =>
         dossierDto.parse(dossier),
       );
     },
-    async submitGate(scope, brandId, gate) {
-      const ref = brand(scope, brandId);
-      return view(
-        gate === 'research_approved'
-          ? await launches.submitResearch(ref, user(scope))
-          : await launches.submitPersonas(ref, user(scope)),
-      );
+    async submit(scope, brandId) {
+      return view(await programs.submit(brand(scope, brandId), user(scope)));
     },
-    async decideGate(scope, brandId, gate, decision, note) {
-      return view(
-        await launches.decideGate(brand(scope, brandId), gate, decision, scope.userId, note),
-      );
+    async decide(scope, brandId, decision, note) {
+      return view(await programs.decide(brand(scope, brandId), decision, scope.userId, note));
+    },
+    async reopen(scope, brandId, reason) {
+      return view(await programs.reopen(brand(scope, brandId), reason, user(scope)));
     },
     async listKeywords(scope, brandId, query) {
       return map(await research.listKeywords(brand(scope, brandId), query), (universe) => ({

@@ -9,6 +9,7 @@ import * as growth from '../server/actions/growth-handlers';
 import * as insight from '../server/actions/insight-handlers';
 import * as handlers from '../server/actions/handlers';
 import * as launch from '../server/actions/launch-handlers';
+import * as research from '../server/actions/research-handlers';
 import * as media from '../server/actions/media-handlers';
 import * as pipeline from '../server/actions/pipeline-handlers';
 import { requireApi } from '../server/request';
@@ -540,7 +541,7 @@ export async function decidePlannerExportAction(
   );
 }
 
-// Website launches (ADR 0044).
+// Website launches (ADR 0044 as amended by ADR 0047).
 
 export async function saveLaunchIntakeAction(
   tenantId: string,
@@ -558,26 +559,6 @@ export async function approveLaunchIntakeAction(
   _form: FormData,
 ): Promise<FormState> {
   return finish(await launch.approveIntake(await requireApi('/'), tenantId, brandId));
-}
-
-export async function submitLaunchGateAction(
-  tenantId: string,
-  brandId: string,
-  gate: string,
-  _previous: FormState,
-  _form: FormData,
-): Promise<FormState> {
-  return finish(await launch.submitGate(await requireApi('/'), tenantId, brandId, gate));
-}
-
-export async function decideLaunchGateAction(
-  tenantId: string,
-  brandId: string,
-  gate: string,
-  _previous: FormState,
-  form: FormData,
-): Promise<FormState> {
-  return finish(await launch.decideGate(await requireApi('/'), tenantId, brandId, gate, form));
 }
 
 export async function reopenLaunchAction(
@@ -598,22 +579,60 @@ export async function startLaunchStrategyAction(
   return finish(await launch.startStrategy(await requireApi('/'), tenantId, brandId));
 }
 
-export async function setLaunchWaiverAction(
+// Brand research (ADR 0047).
+
+export async function saveResearchScopeAction(
   tenantId: string,
   brandId: string,
   _previous: FormState,
   form: FormData,
 ): Promise<FormState> {
-  return finish(await launch.setWaiver(await requireApi('/'), tenantId, brandId, form));
+  return finish(await research.saveScope(await requireApi('/'), tenantId, brandId, form));
 }
 
-export async function clearLaunchWaiverAction(
+export async function submitResearchAction(
   tenantId: string,
   brandId: string,
   _previous: FormState,
   _form: FormData,
 ): Promise<FormState> {
-  return finish(await launch.clearWaiver(await requireApi('/'), tenantId, brandId));
+  return finish(await research.submitResearch(await requireApi('/'), tenantId, brandId));
+}
+
+export async function decideResearchAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await research.decideResearch(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function reopenResearchAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await research.reopenResearch(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function setResearchWaiverAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await research.setWaiver(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function clearResearchWaiverAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await research.clearWaiver(await requireApi('/'), tenantId, brandId));
 }
 
 export async function sendOpportunityToContentAction(
@@ -624,7 +643,7 @@ export async function sendOpportunityToContentAction(
   _form: FormData,
 ): Promise<FormState> {
   return finish(
-    await launch.sendToContent(await requireApi('/'), tenantId, brandId, opportunityId),
+    await research.sendToContent(await requireApi('/'), tenantId, brandId, opportunityId),
   );
 }
 
@@ -634,7 +653,7 @@ export async function captureGeoBaselineAction(
   _previous: FormState,
   _form: FormData,
 ): Promise<FormState> {
-  return finish(await launch.captureGeoBaseline(await requireApi('/'), tenantId, brandId));
+  return finish(await research.captureGeoBaseline(await requireApi('/'), tenantId, brandId));
 }
 
 export async function requestPerformanceRunAction(
@@ -643,5 +662,7 @@ export async function requestPerformanceRunAction(
   _previous: FormState,
   form: FormData,
 ): Promise<FormState> {
-  return finish(await launch.requestPerformanceRun(await requireApi('/'), tenantId, brandId, form));
+  return finish(
+    await research.requestPerformanceRun(await requireApi('/'), tenantId, brandId, form),
+  );
 }

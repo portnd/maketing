@@ -18,6 +18,13 @@
 > query, read when the universe is read; a `keyword_planner` keyword recorded from the chat cites
 > that export's evidence. §3's "only through its collector" no longer applies. Thresholds and the
 > scoring formula are unchanged.
+>
+> **Amended by [ADR 0047](0047-brand-research-programs.md) (2026-12-04).** Research is a
+> brand-level research program shared by every engine, with one gate
+> (`web.research.dossier_approved`) and its own scope. A launch keeps its intake and stage machine,
+> waits at research until the brand's research is approved and records the dossier version it
+> consumes; the launch gates `research_approved` and `personas_confirmed`, the research routes
+> under `/launch` and `web.launch.approve_client` are gone.
 
 ## Context
 

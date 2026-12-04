@@ -1,6 +1,6 @@
 import type { TenantId } from '@agency-os/kernel';
 import { describe, expect, it } from 'vitest';
-import type { KeywordId, LaunchProjectId } from './common.js';
+import type { KeywordId, ResearchProgramId } from './common.js';
 import {
   prepareKeyword,
   sortUniverse,
@@ -16,7 +16,7 @@ const EVIDENCE = '0190a000-0000-7000-8000-0000000000e1';
 const context = {
   id: '0190a000-0000-7000-8000-000000000010' as KeywordId,
   tenantId: '0190a000-0000-7000-8000-000000000002' as TenantId,
-  projectId: '0190a000-0000-7000-8000-000000000001' as LaunchProjectId,
+  programId: '0190a000-0000-7000-8000-000000000001' as ResearchProgramId,
   recordedBy: { type: 'agent' as const, id: 'claude-chat:u-1' },
   now: NOW,
 };
@@ -40,7 +40,7 @@ describe('prepareKeyword', () => {
       value: {
         id: context.id,
         tenantId: context.tenantId,
-        projectId: context.projectId,
+        programId: context.programId,
         recordedBy: context.recordedBy,
         query: 'sound bath bangkok',
         language: 'en',

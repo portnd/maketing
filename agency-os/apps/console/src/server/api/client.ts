@@ -3,6 +3,7 @@ import { createFeedbackClient, type FeedbackClient } from './feedback-client';
 import { createGrowthClient, type GrowthClient } from './growth-client';
 import { createInsightClient, type InsightClient } from './insight-client';
 import { createLaunchClient, type LaunchClient } from './launch-client';
+import { createResearchClient, type ResearchClient } from './research-client';
 import { createMediaClient, type MediaClient } from './media-client';
 import { createPipelineClient, type PipelineClient } from './pipeline-client';
 import { ApiProblem } from './problem';
@@ -300,8 +301,10 @@ export interface ApiClient {
   readonly growth: GrowthClient;
   /** Insight (ADR 0035): evidence, findings, personas and leads per persona. */
   readonly insight: InsightClient;
-  /** Website launches (ADR 0044): the launch project, its research and the dossier. */
+  /** Website launches (ADR 0044, ADR 0047): the launch project, its intake and stages. */
   readonly launch: LaunchClient;
+  /** Brand research (ADR 0047): the research program, its artefacts and the dossier. */
+  readonly research: ResearchClient;
   /** Media Engine L1: guardrails, kill switch, performance and budget proposals (ADR 0042). */
   readonly media: MediaClient;
   /** Content items of a brand, newest first; without a status, everything but archived. */
@@ -536,6 +539,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     growth: createGrowthClient(client),
     insight: createInsightClient(client),
     launch: createLaunchClient(client),
+    research: createResearchClient(client),
     media: createMediaClient(client),
 
     async me(): Promise<Me> {

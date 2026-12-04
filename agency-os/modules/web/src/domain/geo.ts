@@ -18,7 +18,7 @@ import {
   type GeoObservationId,
   type GeoQuestionId,
   type Language,
-  type LaunchProjectId,
+  type ResearchProgramId,
 } from './common.js';
 
 /**
@@ -53,7 +53,7 @@ export const TOP_COMPETITORS = 10;
 export interface GeoQuestion {
   readonly id: GeoQuestionId;
   readonly tenantId: TenantId;
-  readonly projectId: LaunchProjectId;
+  readonly programId: ResearchProgramId;
   readonly question: string;
   readonly questionKey: string;
   readonly language: Language;
@@ -64,7 +64,7 @@ export interface GeoQuestion {
 export interface GeoObservation {
   readonly id: GeoObservationId;
   readonly tenantId: TenantId;
-  readonly projectId: LaunchProjectId;
+  readonly programId: ResearchProgramId;
   readonly questionId: GeoQuestionId;
   readonly assistant: GeoAssistant;
   readonly observedOn: string;
@@ -91,7 +91,7 @@ export interface GeoObservationInput {
 interface Context<I> {
   readonly id: I;
   readonly tenantId: TenantId;
-  readonly projectId: LaunchProjectId;
+  readonly programId: ResearchProgramId;
   readonly recordedBy: Actor;
   readonly now: Date;
 }
@@ -111,7 +111,7 @@ export function prepareGeoQuestion(
   return ok({
     id: context.id,
     tenantId: context.tenantId,
-    projectId: context.projectId,
+    programId: context.programId,
     question,
     questionKey: phraseKey(question),
     language,
@@ -201,7 +201,7 @@ export function prepareGeoObservation(
   return ok({
     id: context.id,
     tenantId: context.tenantId,
-    projectId: context.projectId,
+    programId: context.programId,
     questionId: question.id,
     assistant,
     observedOn,

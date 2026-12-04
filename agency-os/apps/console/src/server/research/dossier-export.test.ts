@@ -8,7 +8,7 @@ describe('dossier Markdown', () => {
     for (const heading of [
       '# Research Dossier',
       '## ด่านคุณภาพ',
-      '## โจทย์',
+      '## ขอบเขตงานวิจัย',
       '## กลุ่มลูกค้า',
       '## ข้อค้นพบ',
       '## คีย์เวิร์ด',
@@ -76,9 +76,9 @@ describe('dossier Markdown', () => {
     expect(text).toContain('| a\\\\\\|b c\\\\d |');
   });
 
-  it('writes a dossier without a brief or a run', () => {
-    const base = dossier({ passed: true, brief: null });
-    expect(dossierMarkdown(base)).toContain('ยังไม่มีโจทย์');
+  it('writes a dossier without a research scope or a run', () => {
+    const base = dossier({ passed: true, scope: null });
+    expect(dossierMarkdown(base)).toContain('ยังไม่มีขอบเขตงานวิจัย');
     expect(dossierMarkdown(base)).toContain('ผ่านด่านคุณภาพทุกข้อ');
     expect(dossierMarkdown({ ...base, performance: { run: null, waiver: null } })).toContain(
       'ยังไม่ได้วัด',
@@ -94,9 +94,9 @@ describe('dossier Markdown', () => {
     });
     expect(noLab).toContain('LCP -');
     const noSite = dossier();
-    if (noSite.brief === null) throw new Error('fixture');
+    if (noSite.scope === null) throw new Error('fixture');
     expect(
-      dossierMarkdown({ ...noSite, brief: { ...noSite.brief, currentSiteUrl: null } }),
+      dossierMarkdown({ ...noSite, scope: { ...noSite.scope, currentSiteUrl: null } }),
     ).toContain('- เว็บเดิม: ยังไม่มี');
     const plain = dossier();
     expect(
@@ -116,7 +116,7 @@ describe('dossier CSV', () => {
     const rows = csv.replaceAll('﻿', '').trimEnd().split('\r\n');
     expect(rows[0]).toBe('"ส่วน","รายการ","ผล / intent","คะแนน / อันดับ","รายละเอียด"');
     expect(rows[1]).toBe(
-      '"ด่านคุณภาพ","มีโจทย์ (Launch Brief) ครบ","ผ่าน","","The brief has goals, audiences and a baseline"',
+      '"ด่านคุณภาพ","มีขอบเขตงานวิจัยครบ","ผ่าน","","The scope has goals, audiences and a baseline"',
     );
     expect(csv).toContain('"หัวข้อคอนเทนต์","ซาวด์บาธที่บ้าน ราคาเท่าไหร่","เปรียบเทียบ","36","ใช้ได้"');
     // A title starting with "=" is shown as text, never run as a formula.

@@ -1,10 +1,17 @@
-/** Launch projects against PostgreSQL 17: intake, research artefacts, gates, dossier, RLS. */
+/**
+ * Brand research programs and launches against PostgreSQL 17 (ADR 0044, ADR 0047): the scope,
+ * research artefacts, the dossier and its gate, launches consuming approved research, RLS.
+ */
 import { createDatabase, type Database } from '@agency-os/db';
 import { AppError, ok, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
 import { ManualClock, withClient } from '@agency-os/testing';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createLaunchService, type LaunchService } from '../src/application/launch-service.js';
+import {
+  createResearchProgramService,
+  type ResearchProgramService,
+} from '../src/application/program-service.js';
 import type {
   ContentIdea,
   LaunchAnalytics,
@@ -35,7 +42,9 @@ import { stored, baselineSchema } from '../src/infrastructure/json-schemas.js';
 import {
   createKyselyLaunchUnitOfWork,
   narrow,
+  programOf,
   toKeyword,
+  toProgram,
   toProject,
   toRun,
 } from '../src/infrastructure/kysely-web.js';
@@ -72,7 +81,7 @@ interface InsightState {
   planner?: PlannerVolumeRow[];
 }
 
-const brief = (overrides: Partial<LaunchBriefInput> = {}): LaunchBriefInput => ({
+const scope = (overrides: Partial<LaunchBriefInput> = {}): LaunchBriefInput => ({
   goals: ['เพิ่มการจอง session ที่บ้าน'],
   audiences: [
     { audience: 'b2c', primaryConversion: 'booking_request', description: 'คนทำงานที่เครียดสะสม' },
@@ -90,9 +99,10 @@ const MEASURED: Measurement = {
   analysedAt: new Date('2026-12-03T03:00:30.000Z'),
 };
 
-describe('launch projects (PostgreSQL)', () => {
+describe('brand research and launches (PostgreSQL)', () => {
   let db: Database;
   let launches: LaunchService;
+  let programs: ResearchProgramService;
   let research: ResearchService;
   let measurer: PerformanceMeasurer;
   let baseDeps: Parameters<typeof createLaunchService>[0];
@@ -197,6 +207,7 @@ describe('launch projects (PostgreSQL)', () => {
     };
     baseDeps = deps;
     launches = createLaunchService(deps);
+    programs = createResearchProgramService(deps);
     research = createResearchService(deps);
     measurer = createPerformanceMeasurer({ uow: deps.uow, probe, ids, clock });
   });
@@ -302,19 +313,44 @@ describe('launch projects (PostgreSQL)', () => {
       [tenantId],
     );
 
-  async function inResearch(): Promise<Ref> {
+  /** The launch brief has the same shape as the research scope. */
+  const brief = scope;
+  const PERSON = (ref: Ref) => ({ type: 'user' as const, id: ref.user });
+
+  /** A brand whose research program has a scope (research needs no launch). */
+  async function scoped(overrides: Partial<LaunchBriefInput> = {}): Promise<Ref> {
     const ref = await brand();
-    value(await launches.saveIntake(ref, brief(), CHAT));
-    value(await launches.approveIntake(ref, { type: 'user', id: ref.user }));
+    value(await programs.saveScope(ref, scope(overrides), CHAT));
     return ref;
   }
 
-  it('creates the project on the first intake and saves each brief with its baseline', async () => {
+  const programIdOf = async (ref: Ref): Promise<string> => {
+    const program = value(await programs.getProgram(ref)).program;
+    if (program === null) throw new Error('no program');
+    return program.id;
+  };
+
+  it('reads research before anything is recorded, then creates the program on the first scope save', async () => {
     const ref = await brand();
-    expect(reasonOf(await launches.getProject(ref))).toBe('launch_project_not_found');
-    const first = value(await launches.saveIntake(ref, brief(), CHAT));
-    expect(first.project).toMatchObject({ stage: 'intake', briefVersion: 1, openGate: null });
-    expect(first.brief).toMatchObject({
+    const empty = value(await programs.getProgram(ref));
+    expect(empty).toMatchObject({
+      program: null,
+      scope: null,
+      next: { prompt: 'research_market_and_audience', waitingOn: null },
+    });
+    expect(empty.progress.every((row) => !row.done)).toBe(true);
+    expect(empty.collectors).toEqual([
+      {
+        name: 'keyword_planner',
+        state: 'not_configured',
+        reason: 'keyword_planner_not_configured',
+      },
+      { name: 'youtube', state: 'not_configured', reason: 'youtube_not_configured' },
+      { name: 'pagespeed', state: 'ready' },
+    ]);
+    const first = value(await programs.saveScope(ref, scope(), CHAT));
+    expect(first.program).toMatchObject({ stage: 'collecting', scopeVersion: 1, openGate: null });
+    expect(first.scope).toMatchObject({
       version: 1,
       goals: ['เพิ่มการจอง session ที่บ้าน'],
       currentSiteUrl: 'https://brand.example/',
@@ -324,15 +360,82 @@ describe('launch projects (PostgreSQL)', () => {
         searchConsoleSyncedThrough: '2026-11-30',
       },
     });
-    expect(first.brief?.baseline.windows.map((window) => [window.days, window.from])).toEqual([
+    expect(first.scope?.baseline.windows.map((window) => [window.days, window.from])).toEqual([
       [28, '2026-11-05'],
       [90, '2026-09-04'],
     ]);
-    expect(first.brief?.baseline.windows[0]?.kpis).toMatchObject({
+    expect(first.scope?.baseline.windows[0]?.kpis).toMatchObject({
       sessions: 400,
       keyEventRate: 0.05,
       searchCtr: 0.03,
       metaLeads: 7,
+    });
+    expect(first.progress.find((row) => row.check === 'scope_complete')?.done).toBe(true);
+    const second = value(await programs.saveScope(ref, scope({ goals: ['ได้ลูกค้าองค์กร'] }), CHAT));
+    expect(second.program?.scopeVersion).toBe(2);
+    expect(second.scope?.goals).toEqual(['ได้ลูกค้าองค์กร']);
+    expect(reasonOf(await programs.saveScope(ref, scope({ goals: [] }), CHAT))).toBe(
+      'VALIDATION_FAILED',
+    );
+    expect((await auditOf(ref.tenantId)).map((row) => row.action)).toEqual([
+      'web.research_program_created',
+      'web.research_scope_saved',
+      'web.research_scope_saved',
+    ]);
+    expect((await outboxOf(ref.tenantId)).at(-1)).toMatchObject({
+      event_type: 'web.research_scope_saved',
+      payload: { version: 2, goals: 1, audiences: ['b2c', 'b2b'] },
+    });
+  });
+
+  it('creates the program once on the first research write, with no launch and no scope', async () => {
+    const ref = await brand();
+    searchQueries.set('sound bath first', 8);
+    searchQueries.set('sound bath second', 8);
+    const keyword = (query: string) => ({
+      query,
+      language: 'en',
+      intent: 'local',
+      cluster: 'local',
+      source: 'search_console',
+    });
+    // Two first writes at once: one creates the program, the other waits and uses it.
+    const [one, two] = await Promise.all([
+      research.recordKeyword(ref, keyword('sound bath first'), CHAT),
+      research.recordKeyword(ref, keyword('sound bath second'), CHAT),
+    ]);
+    const programId = await programIdOf(ref);
+    expect([value(one).programId, value(two).programId]).toEqual([programId, programId]);
+    const view = value(await programs.getProgram(ref));
+    expect(view.program).toMatchObject({ stage: 'collecting', scopeVersion: 0 });
+    expect(view.scope).toBeNull();
+    expect(reasonOf(await launches.getProject(ref))).toBe('launch_project_not_found');
+    expect(
+      (await auditOf(ref.tenantId)).filter((row) => row.action === 'web.research_program_created'),
+    ).toHaveLength(1);
+    // A waiver before any other research also creates the program.
+    const waived = await brand();
+    expect(
+      value(await programs.setPerformanceWaiver(waived, 'ลูกค้ายังไม่มีเว็บที่วัดได้', CHAT)).program,
+    ).toMatchObject({ performanceWaiver: 'ลูกค้ายังไม่มีเว็บที่วัดได้' });
+  });
+
+  it('runs the launch intake on its own, waiting at research for the brand research', async () => {
+    const ref = await brand();
+    expect(reasonOf(await launches.getProject(ref))).toBe('launch_project_not_found');
+    const first = value(await launches.saveIntake(ref, brief(), CHAT));
+    expect(first.project).toMatchObject({
+      stage: 'intake',
+      briefVersion: 1,
+      researchProgramId: null,
+      researchDossierVersion: null,
+    });
+    expect(first.brief?.baseline.through).toBe('2026-12-02');
+    expect(first.research).toEqual({
+      programId: null,
+      stage: null,
+      approvedDossierVersion: null,
+      approved: false,
     });
     expect(first.next).toEqual({
       stage: 'research',
@@ -341,38 +444,21 @@ describe('launch projects (PostgreSQL)', () => {
       waitingOn: null,
     });
     expect(first.history.map((row) => row.action)).toEqual(['created']);
-    expect(first.progress.find((row) => row.check === 'brief_complete')?.done).toBe(true);
-    expect(first.collectors).toEqual([
-      {
-        name: 'keyword_planner',
-        state: 'not_configured',
-        reason: 'keyword_planner_not_configured',
-      },
-      { name: 'youtube', state: 'not_configured', reason: 'youtube_not_configured' },
-      { name: 'pagespeed', state: 'ready' },
-    ]);
-    const second = value(await launches.saveIntake(ref, brief({ goals: ['ได้ลูกค้าองค์กร'] }), CHAT));
-    expect(second.project.briefVersion).toBe(2);
-    expect(second.brief?.goals).toEqual(['ได้ลูกค้าองค์กร']);
+    expect(
+      value(await launches.saveIntake(ref, brief({ goals: ['B2B'] }), CHAT)).brief?.version,
+    ).toBe(2);
     expect(reasonOf(await launches.saveIntake(ref, brief({ goals: [] }), CHAT))).toBe(
       'VALIDATION_FAILED',
     );
-    expect((await auditOf(ref.tenantId)).map((row) => row.action)).toEqual([
-      'web.launch_created',
-      'web.launch_brief_saved',
-      'web.launch_brief_saved',
-    ]);
-    expect((await outboxOf(ref.tenantId)).at(-1)).toMatchObject({
-      event_type: 'web.launch_brief_saved',
-      payload: { version: 2, goals: 1, audiences: ['b2c', 'b2b'] },
+    const approved = value(await launches.approveIntake(ref, PERSON(ref)));
+    expect(approved.project).toMatchObject({ stage: 'research', approvedBriefVersion: 2 });
+    expect(approved.next).toEqual({
+      stage: 'strategy',
+      locked: false,
+      prompt: 'research_market_and_audience',
+      waitingOn: null,
     });
-  });
-
-  it('approves the intake and then locks the brief until the launch goes back to intake', async () => {
-    const ref = await inResearch();
-    const view = value(await launches.getProject(ref));
-    expect(view.project).toMatchObject({ stage: 'research', approvedBriefVersion: 1 });
-    expect(view.next.prompt).toBe('research_market_and_audience');
+    expect(reasonOf(await launches.startStrategy(ref, PERSON(ref)))).toBe('research_not_approved');
     expect(reasonOf(await launches.saveIntake(ref, brief(), CHAT))).toBe('brief_locked');
     expect(reasonOf(await launches.approveIntake(ref, CHAT))).toBe('invalid_stage_transition');
     const reopened = value(
@@ -387,8 +473,8 @@ describe('launch projects (PostgreSQL)', () => {
       action: 'reopened',
       reason: 'brief_changed',
       note: 'ลูกค้าเปลี่ยนเป้า',
+      gate: null,
     });
-    expect(value(await launches.saveIntake(ref, brief(), CHAT)).project.briefVersion).toBe(2);
     expect(
       reasonOf(await launches.reopen(ref, { to: 'nowhere', reason: 'brief_changed' }, CHAT)),
     ).toBe('VALIDATION_FAILED');
@@ -407,43 +493,53 @@ describe('launch projects (PostgreSQL)', () => {
     expect(
       reasonOf(await launches.reopen(ref, { to: 'intake', reason: 'brief_changed' }, CHAT)),
     ).toBe('invalid_stage_transition');
+    expect((await auditOf(ref.tenantId)).map((row) => row.action)).toEqual([
+      'web.launch_created',
+      'web.launch_brief_saved',
+      'web.launch_brief_saved',
+      'web.launch_intake_approved',
+      'web.launch_reopened',
+    ]);
   });
 
-  it('refuses everything for an unknown brand and every artefact before the project exists', async () => {
+  it('refuses everything for an unknown brand and reads empty research before any is recorded', async () => {
     const stranger = { tenantId: ids.next<'TenantId'>(), brandId: ids.next<'BrandId'>() };
     expect(reasonOf(await launches.getProject(stranger))).toBe('NOT_FOUND');
     expect(reasonOf(await launches.saveIntake(stranger, brief(), CHAT))).toBe('NOT_FOUND');
+    expect(reasonOf(await programs.getProgram(stranger))).toBe('NOT_FOUND');
+    expect(reasonOf(await programs.saveScope(stranger, scope(), CHAT))).toBe('NOT_FOUND');
+    expect(reasonOf(await research.listKeywords(stranger, { limit: 1 }))).toBe('NOT_FOUND');
     const ref = await brand();
     expect(reasonOf(await launches.approveIntake(ref, CHAT))).toBe('launch_project_not_found');
-    expect(reasonOf(await launches.dossier(ref))).toBe('launch_project_not_found');
-    expect(reasonOf(await research.listKeywords(ref, { limit: 10 }))).toBe(
-      'launch_project_not_found',
+    expect(reasonOf(await launches.startStrategy(ref, CHAT))).toBe('launch_project_not_found');
+    const dossier = value(await programs.dossier(ref));
+    expect(dossier).toMatchObject({ programId: null, stage: 'collecting', scope: null });
+    expect(dossier.passed).toBe(false);
+    expect(value(await research.listKeywords(ref, { limit: 10 })).keywords).toEqual([]);
+    expect(value(await research.listCompetitors(ref))).toMatchObject({ competitors: [], rows: [] });
+    expect(value(await research.listOpportunities(ref))).toEqual([]);
+    expect(value(await research.geo(ref))).toMatchObject({ questions: [], baseline: null });
+    expect(value(await research.performance(ref))).toEqual({
+      currentSiteUrl: null,
+      waiver: null,
+      runs: [],
+    });
+    expect(reasonOf(await research.captureGeoBaseline(ref, CHAT))).toBe('nothing_to_capture');
+    expect(reasonOf(await research.sendToContent(ref, ids.next(), CHAT))).toBe('NOT_FOUND');
+    expect(reasonOf(await programs.submit(ref, CHAT))).toBe('dossier_checks_failed');
+    expect(reasonOf(await programs.decide(ref, 'approve', ref.user))).toBe(
+      'research_program_not_found',
     );
-    expect(
-      reasonOf(
-        await research.recordKeyword(
-          ref,
-          { query: 'q', language: 'th', intent: 'local', cluster: 'c', source: 'search_console' },
-          CHAT,
-        ),
-      ),
-    ).toBe('launch_project_not_found');
-    expect(reasonOf(await research.listCompetitors(ref))).toBe('launch_project_not_found');
-    expect(reasonOf(await research.listOpportunities(ref))).toBe('launch_project_not_found');
-    expect(reasonOf(await research.geo(ref))).toBe('launch_project_not_found');
-    expect(reasonOf(await research.captureGeoBaseline(ref, CHAT))).toBe('launch_project_not_found');
-    expect(reasonOf(await research.performance(ref))).toBe('launch_project_not_found');
-    expect(reasonOf(await research.sendToContent(ref, ids.next(), CHAT))).toBe(
-      'launch_project_not_found',
+    expect(reasonOf(await programs.reopen(ref, 'new_evidence', CHAT))).toBe(
+      'research_program_not_found',
     );
-    expect(reasonOf(await research.requestPerformanceRun(ref, 'mobile', CHAT))).toBe(
-      'launch_project_not_found',
-    );
-    expect(reasonOf(await launches.submitPersonas(ref, CHAT))).toBe('personas_not_confirmed');
+    expect(reasonOf(await programs.reopen(ref, 'whim', CHAT))).toBe('VALIDATION_FAILED');
+    // Reads never create the program.
+    expect(value(await programs.getProgram(ref)).program).toBeNull();
   });
 
   it('records the keyword universe with rankings, sources, citations and replacements', async () => {
-    const ref = await inResearch();
+    const ref = await scoped();
     const [evidenceId] = await addEvidence(ref, 1);
     searchQueries.set('ซาวด์บาธ ราคา', 12.34);
     const owned = value(
@@ -533,7 +629,7 @@ describe('launch projects (PostgreSQL)', () => {
   });
 
   it('reads volumes from a person’s approved Planner export and cites it (ADR 0045)', async () => {
-    const ref = await inResearch();
+    const ref = await scoped();
     const [pageEvidence = '', exportEvidence = ''] = await addEvidence(ref, 2);
     const exportId = ids.next();
     const planned = (query: string, shown: string, min: number, max: number) => ({
@@ -611,7 +707,7 @@ describe('launch projects (PostgreSQL)', () => {
   });
 
   it('records competitors and the topics their own pages cover, with the gap table', async () => {
-    const ref = await inResearch();
+    const ref = await scoped();
     const [evidenceId = ''] = await addEvidence(ref, 2);
     searchQueries.set('corporate sound bath', 4);
     value(
@@ -704,7 +800,7 @@ describe('launch projects (PostgreSQL)', () => {
   });
 
   it('records ranked opportunities, excludes health topics and sends one to content once', async () => {
-    const ref = await inResearch();
+    const ref = await scoped();
     const evidence = await addEvidence(ref, 2);
     const b2b = await addPersona(ref, 'b2b');
     const b2c = await addPersona(ref, 'b2c');
@@ -815,17 +911,10 @@ describe('launch projects (PostgreSQL)', () => {
     });
   });
 
-  it('refuses to send a topic for an audience the brief does not target', async () => {
-    const ref = await brand();
-    value(
-      await launches.saveIntake(
-        ref,
-        brief({
-          audiences: [{ audience: 'b2c', primaryConversion: 'line_add', description: 'คนเมือง' }],
-        }),
-        CHAT,
-      ),
-    );
+  it('refuses to send a topic for an audience the research scope does not target', async () => {
+    const ref = await scoped({
+      audiences: [{ audience: 'b2c', primaryConversion: 'line_add', description: 'คนเมือง' }],
+    });
     const evidence = await addEvidence(ref, 1);
     searchQueries.set('hr wellbeing', 30);
     const keyword = value(
@@ -862,7 +951,7 @@ describe('launch projects (PostgreSQL)', () => {
   });
 
   it('records GEO answers per question, assistant and day, and captures the baseline', async () => {
-    const ref = await inResearch();
+    const ref = await scoped();
     expect(reasonOf(await research.captureGeoBaseline(ref, CHAT))).toBe('nothing_to_capture');
     const answer = {
       question: 'ซาวด์บาธ กรุงเทพ ที่ไหนดี',
@@ -919,7 +1008,7 @@ describe('launch projects (PostgreSQL)', () => {
   });
 
   it('measures the current site through the probe, outside any transaction', async () => {
-    const ref = await inResearch();
+    const ref = await scoped();
     const run = value(await research.requestPerformanceRun(ref, 'mobile', CHAT));
     expect(run).toMatchObject({ status: 'requested', url: 'https://brand.example/' });
     expect((await outboxOf(ref.tenantId)).at(-1)).toMatchObject({
@@ -980,7 +1069,7 @@ describe('launch projects (PostgreSQL)', () => {
     expect((await auditOf(ref.tenantId)).map((row) => row.action)).toEqual(
       expect.arrayContaining(['web.performance_run_completed', 'web.performance_run_failed']),
     );
-    const view = value(await launches.getProject(ref));
+    const view = value(await programs.getProgram(ref));
     expect(view.collectors.at(-1)).toEqual({
       name: 'pagespeed',
       state: 'ready',
@@ -989,12 +1078,11 @@ describe('launch projects (PostgreSQL)', () => {
   });
 
   it('caps measurements per day and needs a current site; waivers need a reason', async () => {
-    const ref = await brand();
-    value(await launches.saveIntake(ref, brief({ currentSiteUrl: null }), CHAT));
-    expect(reasonOf(await research.requestPerformanceRun(ref, 'mobile', CHAT))).toBe(
+    const noSite = await scoped({ currentSiteUrl: null });
+    expect(reasonOf(await research.requestPerformanceRun(noSite, 'mobile', CHAT))).toBe(
       'no_current_site',
     );
-    const capped = await inResearch();
+    const capped = await scoped();
     for (let n = 0; n < 10; n += 1) {
       const run = value(await research.requestPerformanceRun(capped, 'mobile', CHAT));
       value(await measurer.failRunAfterRetries(capped.tenantId, run.id, 'test'));
@@ -1002,40 +1090,39 @@ describe('launch projects (PostgreSQL)', () => {
     expect(reasonOf(await research.requestPerformanceRun(capped, 'mobile', CHAT))).toBe(
       'limit_reached',
     );
-    expect(reasonOf(await launches.setPerformanceWaiver(capped, 'short', CHAT))).toBe(
+    expect(reasonOf(await programs.setPerformanceWaiver(capped, 'short', CHAT))).toBe(
       'VALIDATION_FAILED',
     );
-    const waived = value(await launches.setPerformanceWaiver(capped, 'ลูกค้ายังไม่ให้วัดเว็บเดิม', CHAT));
-    expect(waived.project.performanceWaiver).toBe('ลูกค้ายังไม่ให้วัดเว็บเดิม');
+    const waived = value(await programs.setPerformanceWaiver(capped, 'ลูกค้ายังไม่ให้วัดเว็บเดิม', CHAT));
+    expect(waived.program?.performanceWaiver).toBe('ลูกค้ายังไม่ให้วัดเว็บเดิม');
     expect(waived.progress.find((row) => row.check === 'performance_baseline')?.done).toBe(true);
+    expect(value(await research.performance(capped)).waiver).toBe('ลูกค้ายังไม่ให้วัดเว็บเดิม');
     expect(
-      value(await launches.setPerformanceWaiver(capped, null, CHAT)).project.performanceWaiver,
+      value(await programs.setPerformanceWaiver(capped, null, CHAT)).program?.performanceWaiver,
     ).toBeNull();
-    expect(reasonOf(await launches.setPerformanceWaiver(await brand(), null, CHAT))).toBe(
-      'launch_project_not_found',
+    expect((await auditOf(capped.tenantId)).map((row) => row.action)).toEqual(
+      expect.arrayContaining([
+        'web.research_performance_waived',
+        'web.research_performance_waiver_cleared',
+      ]),
     );
   });
 
-  it('assembles the dossier, gates research approval on its checks and runs both gates', async () => {
-    const ref = await inResearch();
-    const failing = value(await launches.dossier(ref));
-    expect(failing.passed).toBe(false);
-    expect(reasonOf(await launches.submitResearch(ref, CHAT))).toBe('dossier_checks_failed');
-
-    // Build a dossier that passes every check.
+  /** Records research that passes every dossier check, the slow parts in bulk SQL. */
+  async function passingResearch(ref: Ref) {
     const evidence = await addEvidence(ref, DOSSIER_THRESHOLDS.minEvidence);
     stateOf(ref.brandId).types = DOSSIER_THRESHOLDS.minEvidenceSourceTypes;
     const b2c = await addPersona(ref, 'b2c');
     const b2b = await addPersona(ref, 'b2b');
     // The universe is seeded in one statement (each recordKeyword is covered above); the gate
     // only needs the rows. Search Console knows every query at position 14.
-    const project = value(await launches.getProject(ref)).project;
+    const programId = await programIdOf(ref);
     const keywordRows = await admin<{ id: string; query: string }>(
-      `INSERT INTO web.keywords (id, tenant_id, project_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
+      `INSERT INTO web.keywords (id, tenant_id, program_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
        SELECT gen_random_uuid(), $1, $2, 'ซาวด์บาธ คำที่ ' || n, 'th', 'commercial', 'c' || (n % 10), 'search_console', 'agent', 'test'
        FROM generate_series(0, $3::int - 1) AS n
        RETURNING id, query`,
-      [ref.tenantId, project.id, DOSSIER_THRESHOLDS.minKeywords],
+      [ref.tenantId, programId, DOSSIER_THRESHOLDS.minKeywords],
     );
     for (const row of keywordRows) searchQueries.set(row.query, 14);
     const keywordIds = keywordRows.map((row) => row.id);
@@ -1080,57 +1167,72 @@ describe('launch projects (PostgreSQL)', () => {
     }
     // GEO answers in two statements (recordGeoObservation is covered above).
     await admin(
-      `INSERT INTO web.geo_questions (id, tenant_id, project_id, question, question_key, language, recorded_by_type, recorded_by_id)
+      `INSERT INTO web.geo_questions (id, tenant_id, program_id, question, question_key, language, recorded_by_type, recorded_by_id)
        SELECT gen_random_uuid(), $1, $2, 'คำถาม ' || n, 'คำถาม ' || n, 'th', 'agent', 'test'
        FROM generate_series(0, $3::int - 1) AS n`,
-      [ref.tenantId, project.id, DOSSIER_THRESHOLDS.minGeoQuestions],
+      [ref.tenantId, programId, DOSSIER_THRESHOLDS.minGeoQuestions],
     );
     await admin(
-      `INSERT INTO web.geo_observations (id, tenant_id, project_id, question_id, assistant, observed_on, brand_mentioned, recorded_by_type, recorded_by_id)
-       SELECT gen_random_uuid(), q.tenant_id, q.project_id, q.id, a.assistant, '2026-12-02', false, 'agent', 'test'
+      `INSERT INTO web.geo_observations (id, tenant_id, program_id, question_id, assistant, observed_on, brand_mentioned, recorded_by_type, recorded_by_id)
+       SELECT gen_random_uuid(), q.tenant_id, q.program_id, q.id, a.assistant, '2026-12-02', false, 'agent', 'test'
        FROM web.geo_questions q CROSS JOIN (VALUES ('chatgpt'), ('perplexity')) AS a(assistant)
-       WHERE q.project_id = $1`,
-      [project.id],
+       WHERE q.program_id = $1`,
+      [programId],
     );
     value(await research.captureGeoBaseline(ref, CHAT));
     const run = value(await research.requestPerformanceRun(ref, 'mobile', CHAT));
     probeAnswer = () => Promise.resolve(ok(MEASURED));
     value(await measurer.measureRun(ref.tenantId, run.id));
+    return { evidence, keywordIds, b2b, programId };
+  }
 
-    const progress = value(await launches.getProject(ref)).progress;
+  it('assembles the dossier, approves research through one gate and lets a launch consume it', async () => {
+    const ref = await scoped();
+    expect(value(await programs.dossier(ref)).passed).toBe(false);
+    expect(reasonOf(await programs.submit(ref, CHAT))).toBe('dossier_checks_failed');
+    const { evidence, keywordIds, b2b, programId } = await passingResearch(ref);
+
+    const progress = value(await programs.getProgram(ref)).progress;
     expect(progress.every((row) => row.done)).toBe(true);
-    const dossier = value(await launches.dossier(ref));
+    const dossier = value(await programs.dossier(ref));
     expect(dossier.checks.filter((row) => !row.pass)).toEqual([]);
+    expect(dossier).toMatchObject({ programId, stage: 'collecting', scope: { version: 1 } });
     expect(dossier.performance.run).toMatchObject({
       measuredOn: '2026-12-03',
       scores: { performance: 71 },
     });
 
     // Submit: the gate opens with the stored dossier; research is frozen while it waits.
-    const submitted = value(await launches.submitResearch(ref, CHAT));
-    expect(submitted.project).toMatchObject({
-      stage: 'research',
+    const submitted = value(await programs.submit(ref, CHAT));
+    expect(submitted.program).toMatchObject({
+      stage: 'submitted',
       openGate: 'research_approved',
       submittedDossierVersion: 1,
     });
-    expect(submitted.next).toMatchObject({ prompt: null, waitingOn: 'research_approval' });
+    expect(submitted.next).toEqual({ prompt: null, waitingOn: 'research_approval' });
     const [approval] = await admin<{
       kind: string;
       status: string;
+      subject_type: string;
+      subject_id: string;
       payload: Record<string, unknown>;
-    }>('SELECT kind, status, payload FROM core.approval_requests WHERE id = $1', [
-      submitted.project.openApprovalId,
-    ]);
+    }>(
+      'SELECT kind, status, subject_type, subject_id, payload FROM core.approval_requests WHERE id = $1',
+      [submitted.program?.openApprovalId],
+    );
     expect(approval).toMatchObject({
-      kind: 'web.launch.research_approved',
+      kind: 'web.research.dossier_approved',
       status: 'pending',
-      payload: { gate: 'research_approved', dossierVersion: 1, keywords: 150 },
+      subject_type: 'research_program',
+      subject_id: programId,
+      payload: { programId, dossierVersion: 1, keywords: 150 },
     });
-    const [dossierRow] = await admin<{ sha256: string; version: string }>(
-      'SELECT sha256, version FROM web.research_dossiers WHERE project_id = $1',
-      [submitted.project.id],
+    const [dossierRow] = await admin<{ sha256: string; project_id: string | null }>(
+      'SELECT sha256, project_id FROM web.research_dossiers WHERE program_id = $1',
+      [programId],
     );
     expect(dossierRow?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(dossierRow?.project_id).toBeNull();
     expect(approval?.payload['sha256']).toBe(dossierRow?.sha256);
     expect(
       reasonOf(
@@ -1147,7 +1249,9 @@ describe('launch projects (PostgreSQL)', () => {
         ),
       ),
     ).toBe('research_closed');
-    expect(reasonOf(await launches.submitResearch(ref, CHAT))).toBe('gate_pending');
+    expect(reasonOf(await programs.submit(ref, CHAT))).toBe('gate_pending');
+    expect(reasonOf(await programs.saveScope(ref, scope(), CHAT))).toBe('scope_locked');
+    expect(reasonOf(await programs.setPerformanceWaiver(ref, null, CHAT))).toBe('research_closed');
     expect(reasonOf(await research.captureGeoBaseline(ref, CHAT))).toBe('research_closed');
     expect(reasonOf(await research.requestPerformanceRun(ref, 'mobile', CHAT))).toBe(
       'research_closed',
@@ -1187,83 +1291,144 @@ describe('launch projects (PostgreSQL)', () => {
         ),
       ),
     ).toBe('research_closed');
+    expect(
+      reasonOf(
+        await research.recordKeyword(
+          ref,
+          {
+            query: 'late',
+            language: 'en',
+            intent: 'local',
+            cluster: 'c',
+            source: 'chat_recorded',
+            evidenceId: evidence[0],
+          },
+          CHAT,
+        ),
+      ),
+    ).toBe('research_closed');
+    // Sending a topic to content works in every stage.
+    const [topic] = value(await research.listOpportunities(ref));
+    expect(value(await research.sendToContent(ref, topic?.id ?? '', CHAT)).contentItemId).not.toBe(
+      null,
+    );
+
+    // A launch waits at research while the research waits for approval.
+    value(await launches.saveIntake(ref, brief(), CHAT));
+    const waiting = value(await launches.approveIntake(ref, PERSON(ref)));
+    expect(waiting.research).toEqual({
+      programId,
+      stage: 'submitted',
+      approvedDossierVersion: null,
+      approved: false,
+    });
+    expect(waiting.next).toEqual({
+      stage: 'strategy',
+      locked: false,
+      prompt: null,
+      waitingOn: 'research_approval',
+    });
 
     // Rejected, then resubmitted and approved: the approved version is the second dossier.
-    expect(
-      value(await launches.decideGate(ref, 'research_approved', 'reject', ref.user, 'เพิ่มคู่แข่ง'))
-        .project,
-    ).toMatchObject({ stage: 'research', openGate: null });
-    expect(reasonOf(await launches.decideGate(ref, 'research_approved', 'approve', ref.user))).toBe(
-      'gate_not_pending',
+    const rejected = value(await programs.decide(ref, 'reject', ref.user, 'เพิ่มคู่แข่ง'));
+    expect(rejected.program).toMatchObject({ stage: 'collecting', openGate: null });
+    expect(reasonOf(await programs.decide(ref, 'approve', ref.user))).toBe('gate_not_pending');
+    expect(reasonOf(await programs.reopen(ref, 'new_evidence', CHAT))).toBe(
+      'invalid_stage_transition',
     );
-    value(await launches.submitResearch(ref, CHAT));
-    const approved = value(
-      await launches.decideGate(ref, 'research_approved', 'approve', ref.user, '   '),
-    );
-    expect(approved.project).toMatchObject({
-      stage: 'research_approved',
+    value(await programs.submit(ref, CHAT));
+    const approved = value(await programs.decide(ref, 'approve', ref.user, '   '));
+    expect(approved.program).toMatchObject({
+      stage: 'approved',
       approvedDossierVersion: 2,
       submittedDossierVersion: 2,
     });
+    expect(approved.next).toEqual({ prompt: null, waitingOn: null });
+    expect(reasonOf(await programs.saveScope(ref, scope(), CHAT))).toBe('scope_locked');
 
-    // Personas: every targeted audience needs a confirmed persona at submit and at decision.
+    // The launch consumes the approved dossier; personas need no launch gate of their own.
     setStatus(b2b, 'stale');
-    expect(await launches.submitPersonas(ref, CHAT)).toMatchObject({
-      ok: false,
-      error: { details: { reason: 'personas_not_confirmed', missing: ['b2b'] } },
+    const ready = value(await launches.getProject(ref));
+    expect(ready.research).toMatchObject({ approved: true, approvedDossierVersion: 2 });
+    expect(ready.next).toEqual({ stage: 'strategy', locked: false, prompt: null, waitingOn: null });
+    const strategy = value(await launches.startStrategy(ref, PERSON(ref)));
+    expect(strategy.project).toMatchObject({
+      stage: 'strategy',
+      researchProgramId: programId,
+      researchDossierVersion: 2,
     });
-    setStatus(b2b, 'confirmed');
-    const waiting = value(await launches.submitPersonas(ref, CHAT));
-    expect(waiting.next.waitingOn).toBe('client_confirmation');
-    setStatus(b2b, 'stale');
-    expect(
-      reasonOf(await launches.decideGate(ref, 'personas_confirmed', 'approve', ref.user)),
-    ).toBe('personas_not_confirmed');
-    setStatus(b2b, 'confirmed');
-    const confirmed = value(
-      await launches.decideGate(ref, 'personas_confirmed', 'approve', ref.user),
-    );
-    expect(confirmed.project.stage).toBe('personas_confirmed');
-    expect(reasonOf(await launches.setPerformanceWaiver(ref, null, CHAT))).toBe('research_closed');
-    const strategy = value(await launches.startStrategy(ref, CHAT));
-    expect(strategy.project.stage).toBe('strategy');
     expect(strategy.next).toEqual({ stage: 'design', locked: true, prompt: null, waitingOn: null });
     expect(strategy.history.map((row) => row.action)).toEqual([
       'created',
       'intake_approved',
-      'gate_submitted',
-      'gate_rejected',
-      'gate_submitted',
-      'gate_approved',
-      'gate_submitted',
-      'gate_approved',
       'strategy_started',
     ]);
+    expect((await outboxOf(ref.tenantId)).at(-1)).toMatchObject({
+      event_type: 'web.launch_strategy_started',
+      payload: { researchProgramId: programId, researchDossierVersion: 2 },
+    });
+
+    // Reopening research keeps what the launch consumed; the launch goes back on its own.
+    const reopened = value(await programs.reopen(ref, 'new_evidence', CHAT));
+    expect(reopened.program).toMatchObject({ stage: 'collecting', approvedDossierVersion: null });
+    expect(value(await launches.getProject(ref)).project.researchDossierVersion).toBe(2);
     const back = value(
       await launches.reopen(ref, { to: 'research', reason: 'new_evidence' }, CHAT),
     );
-    expect(back.project).toMatchObject({ stage: 'research', approvedDossierVersion: null });
+    expect(back.project).toMatchObject({ stage: 'research', researchDossierVersion: null });
+    expect(reasonOf(await launches.startStrategy(ref, PERSON(ref)))).toBe('research_not_approved');
+
     const decided = await admin<{ status: string }>(
-      `SELECT status FROM core.approval_requests WHERE tenant_id = $1 AND kind LIKE 'web.launch.%' ORDER BY id`,
+      `SELECT status FROM core.approval_requests WHERE tenant_id = $1 ORDER BY id`,
       [ref.tenantId],
     );
-    expect(decided.map((row) => row.status)).toEqual(['rejected', 'approved', 'approved']);
+    expect(decided.map((row) => row.status)).toEqual(['rejected', 'approved']);
     expect((await auditOf(ref.tenantId)).map((row) => row.action)).toEqual(
       expect.arrayContaining([
-        'web.launch_gate_submitted',
-        'web.launch_gate_approved',
-        'web.launch_gate_rejected',
+        'web.research_submitted',
+        'web.research_rejected',
+        'web.research_approved',
+        'web.research_reopened',
       ]),
     );
+    // The generic approvals route never decides the research gate (module-decided kind).
+    expect(
+      (await outboxOf(ref.tenantId)).filter((row) => row.event_type === 'approval.decided'),
+    ).toHaveLength(2);
   }, 60_000);
 
-  it('caps every research list of a launch', async () => {
-    const ref = await inResearch();
-    const project = value(await launches.getProject(ref)).project;
-    const [evidenceId = ''] = await addEvidence(ref, 1);
-    const base = [ref.tenantId, project.id];
+  it('carries a launch left at a legacy stage on to strategy once research is approved', async () => {
+    const ref = await scoped();
+    await passingResearch(ref);
+    value(await programs.submit(ref, CHAT));
+    value(await programs.decide(ref, 'approve', ref.user));
+    value(await launches.saveIntake(ref, brief(), CHAT));
+    const project = value(await launches.approveIntake(ref, PERSON(ref))).project;
+    // As migration 0032 leaves a launch that confirmed personas under ADR 0044.
     await admin(
-      `INSERT INTO web.competitors (id, tenant_id, project_id, name, site_url, host, recorded_by_type, recorded_by_id)
+      `UPDATE web.launch_projects SET stage = 'personas_confirmed', research_program_id = $2, research_dossier_version = 1 WHERE id = $1`,
+      [project.id, await programIdOf(ref)],
+    );
+    const legacy = value(await launches.getProject(ref));
+    expect(legacy.next).toEqual({
+      stage: 'strategy',
+      locked: false,
+      prompt: null,
+      waitingOn: null,
+    });
+    expect(value(await launches.startStrategy(ref, PERSON(ref))).project).toMatchObject({
+      stage: 'strategy',
+      researchDossierVersion: 1,
+    });
+  }, 60_000);
+
+  it('caps every research list of a program', async () => {
+    const ref = await scoped();
+    const programId = await programIdOf(ref);
+    const [evidenceId = ''] = await addEvidence(ref, 1);
+    const base = [ref.tenantId, programId];
+    await admin(
+      `INSERT INTO web.competitors (id, tenant_id, program_id, name, site_url, host, recorded_by_type, recorded_by_id)
        SELECT gen_random_uuid(), $1, $2, 'C' || n, 'https://c' || n || '.example/', 'c' || n || '.example', 'user', 'u'
        FROM generate_series(1, 30) AS n`,
       base,
@@ -1279,7 +1444,7 @@ describe('launch projects (PostgreSQL)', () => {
     ).toBe('limit_reached');
     const [competitor] = value(await research.listCompetitors(ref)).competitors;
     await admin(
-      `INSERT INTO web.competitor_gaps (id, tenant_id, project_id, competitor_id, topic, page_url, evidence_id, recorded_by_type, recorded_by_id)
+      `INSERT INTO web.competitor_gaps (id, tenant_id, program_id, competitor_id, topic, page_url, evidence_id, recorded_by_type, recorded_by_id)
        SELECT gen_random_uuid(), $1, $2, $3, 'Topic ' || n, 'https://c1.example/' || n, $4, 'user', 'u'
        FROM generate_series(1, 500) AS n`,
       [...base, competitor?.id, evidenceId],
@@ -1295,7 +1460,7 @@ describe('launch projects (PostgreSQL)', () => {
       ),
     ).toBe('limit_reached');
     await admin(
-      `INSERT INTO web.keywords (id, tenant_id, project_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
+      `INSERT INTO web.keywords (id, tenant_id, program_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
        SELECT gen_random_uuid(), $1, $2, 'q' || n, 'th', 'local', 'c', 'search_console', 'user', 'u'
        FROM generate_series(1, 2000) AS n`,
       base,
@@ -1331,7 +1496,7 @@ describe('launch projects (PostgreSQL)', () => {
       ),
     ).toMatchObject({ ok: true, value: { intent: 'commercial' } });
     await admin(
-      `INSERT INTO web.content_opportunities (id, tenant_id, project_id, title, cluster, intent, audience, status, recorded_by_type, recorded_by_id)
+      `INSERT INTO web.content_opportunities (id, tenant_id, program_id, title, cluster, intent, audience, status, recorded_by_type, recorded_by_id)
        SELECT gen_random_uuid(), $1, $2, 'Title ' || n, 'c', 'local', 'b2c', 'active', 'user', 'u'
        FROM generate_series(1, 300) AS n`,
       base,
@@ -1354,7 +1519,7 @@ describe('launch projects (PostgreSQL)', () => {
       ),
     ).toBe('limit_reached');
     await admin(
-      `INSERT INTO web.geo_questions (id, tenant_id, project_id, question, question_key, language, recorded_by_type, recorded_by_id)
+      `INSERT INTO web.geo_questions (id, tenant_id, program_id, question, question_key, language, recorded_by_type, recorded_by_id)
        SELECT gen_random_uuid(), $1, $2, 'Q' || n, 'q' || n, 'th', 'user', 'u'
        FROM generate_series(1, 50) AS n`,
       base,
@@ -1392,7 +1557,7 @@ describe('launch projects (PostgreSQL)', () => {
   });
 
   it('sends a topic without a confirmed persona, with its angle, in Thai', async () => {
-    const ref = await inResearch();
+    const ref = await scoped();
     const evidence = await addEvidence(ref, 1);
     const draft = await addPersona(ref, 'b2c', 'pending_confirmation');
     searchQueries.set('ซาวด์บาธที่บ้าน', 25);
@@ -1435,16 +1600,20 @@ describe('launch projects (PostgreSQL)', () => {
     expect(ideas.at(-1)?.notes).toContain('Angle: เตรียมพื้นที่ให้พร้อม.');
   });
 
-  it('keeps every tenant’s launch to itself', async () => {
-    const ref = await inResearch();
+  it('keeps every tenant’s research and launch to itself', async () => {
+    const ref = await scoped();
+    value(await launches.saveIntake(ref, brief(), CHAT));
     const other = await brand();
     const hijack = { tenantId: other.tenantId, brandId: ref.brandId };
     brands.add(ref.brandId);
     expect(reasonOf(await launches.getProject(hijack))).toBe('launch_project_not_found');
+    expect(value(await programs.getProgram(hijack)).program).toBeNull();
     const rows = await withClient(appUrl, async (client) => {
       await client.query('BEGIN');
       await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [other.tenantId]);
-      const result = await client.query<{ id: string }>('SELECT id FROM web.launch_projects');
+      const result = await client.query<{ id: string }>(
+        'SELECT id FROM web.launch_projects UNION ALL SELECT id FROM web.research_programs UNION ALL SELECT id FROM web.research_scopes',
+      );
       await client.query('ROLLBACK');
       return result.rows;
     });
@@ -1454,18 +1623,16 @@ describe('launch projects (PostgreSQL)', () => {
   it('refuses to map stored values the code does not understand', () => {
     expect(() => narrow(['a'], 'b', 'thing')).toThrow('Unexpected thing value from database');
     expect(() => narrow(['a'], 3, 'thing')).toThrow();
+    expect(() => programOf(null)).toThrow('Unexpected research row without a program');
     const row = {
       id: 'p',
       tenant_id: 't',
       brand_id: 'b',
       stage: 'design',
-      open_gate: null,
-      open_approval_id: null,
       brief_version: '0',
       approved_brief_version: null,
-      submitted_dossier_version: null,
-      approved_dossier_version: null,
-      performance_waiver: null,
+      research_program_id: null,
+      research_dossier_version: null,
       created_by_type: 'user',
       created_by_id: 'u',
       created_at: new Date(),
@@ -1475,12 +1642,46 @@ describe('launch projects (PostgreSQL)', () => {
     expect(() => toProject({ ...row, stage: 'intake', created_by_type: 'robot' })).toThrow(
       'actor type',
     );
+    expect(
+      toProject({
+        ...row,
+        stage: 'strategy',
+        research_program_id: 'g',
+        research_dossier_version: '4',
+      }),
+    ).toMatchObject({ researchProgramId: 'g', researchDossierVersion: 4 });
+    const program = {
+      id: 'g',
+      tenant_id: 't',
+      brand_id: 'b',
+      stage: 'submitted',
+      open_gate: 'research_approved',
+      open_approval_id: 'a',
+      scope_version: '2',
+      submitted_dossier_version: '3',
+      approved_dossier_version: null,
+      performance_waiver: null,
+      created_by_type: 'agent',
+      created_by_id: 'c',
+      created_at: new Date(),
+      updated_at: new Date(),
+    };
+    expect(toProgram(program)).toMatchObject({
+      stage: 'submitted',
+      openGate: 'research_approved',
+      scopeVersion: 2,
+      submittedDossierVersion: 3,
+    });
+    expect(() => toProgram({ ...program, stage: 'draft' })).toThrow('research stage');
+    expect(() => toProgram({ ...program, open_gate: 'personas_confirmed' })).toThrow(
+      'research gate',
+    );
     expect(() => stored(baselineSchema, { nope: true }, 'brief baseline')).toThrow(
       'Unexpected brief baseline value from database',
     );
     const keyword = {
       id: 'k',
-      project_id: 'p',
+      program_id: 'p',
       query: 'q',
       language: 'th',
       intent: 'local',
@@ -1497,6 +1698,9 @@ describe('launch projects (PostgreSQL)', () => {
       updated_at: new Date(),
     };
     expect(() => toKeyword(keyword, 't' as TenantId)).toThrow('keyword source');
+    expect(() =>
+      toKeyword({ ...keyword, source: 'search_console', program_id: null }, 't' as TenantId),
+    ).toThrow('without a program');
     expect(
       toKeyword(
         {
@@ -1515,7 +1719,7 @@ describe('launch projects (PostgreSQL)', () => {
     });
     const run = {
       id: 'r',
-      project_id: 'p',
+      program_id: 'p',
       url: 'https://a.example/',
       strategy: 'mobile',
       status: 'succeeded',
@@ -1547,52 +1751,90 @@ describe('launch projects (PostgreSQL)', () => {
     expect(() => toRun({ ...run, status: 'queued' }, 't' as TenantId)).toThrow('run status');
   });
 
-  it('constrains the tables beyond the domain: locked stages, gate approvals, sent topics', async () => {
-    const ref = await inResearch();
-    const view = value(await launches.getProject(ref));
+  it('constrains the tables beyond the domain: gates, dossiers, consumed research, citations', async () => {
+    const ref = await scoped();
+    const programId = await programIdOf(ref);
+    value(await launches.saveIntake(ref, brief(), CHAT));
+    const project = value(await launches.approveIntake(ref, PERSON(ref))).project;
     const attempt = (sql: string, params: unknown[]) => admin(sql, params);
     await expect(
-      attempt(`UPDATE web.launch_projects SET stage = 'design' WHERE id = $1`, [view.project.id]),
+      attempt(`UPDATE web.launch_projects SET stage = 'design' WHERE id = $1`, [project.id]),
     ).rejects.toThrow(/violates check constraint/);
     await expect(
-      attempt(`UPDATE web.launch_projects SET open_gate = 'research_approved' WHERE id = $1`, [
-        view.project.id,
-      ]),
-    ).rejects.toThrow(/launch_projects_gate_has_approval/);
+      attempt(`UPDATE web.launch_projects SET stage = 'strategy' WHERE id = $1`, [project.id]),
+    ).rejects.toThrow(/launch_projects_research_consumed/);
     await expect(
-      attempt(`UPDATE web.launch_projects SET stage = 'research_approved' WHERE id = $1`, [
-        view.project.id,
+      attempt(`UPDATE web.launch_projects SET research_dossier_version = 1 WHERE id = $1`, [
+        project.id,
       ]),
-    ).rejects.toThrow(/launch_projects_dossier_approved/);
+    ).rejects.toThrow(/launch_projects_research_consumed_pair/);
     await expect(
-      attempt(`UPDATE web.launch_projects SET approved_dossier_version = 3 WHERE id = $1`, [
-        view.project.id,
-      ]),
-    ).rejects.toThrow(/launch_projects_approved_dossier_fk/);
+      attempt(
+        `UPDATE web.launch_projects SET research_program_id = $2, research_dossier_version = 7 WHERE id = $1`,
+        [project.id, programId],
+      ),
+    ).rejects.toThrow(/launch_projects_research_dossier_fk/);
     await expect(
-      attempt(`UPDATE web.launch_stage_changes SET note = 'x' WHERE project_id = $1`, [
-        view.project.id,
+      attempt(`UPDATE web.research_programs SET open_gate = 'research_approved' WHERE id = $1`, [
+        programId,
       ]),
+    ).rejects.toThrow(/research_programs_gate_has_approval/);
+    await expect(
+      attempt(`UPDATE web.research_programs SET stage = 'approved' WHERE id = $1`, [programId]),
+    ).rejects.toThrow(/research_programs_approved_has_dossier/);
+    await expect(
+      attempt(`UPDATE web.research_programs SET approved_dossier_version = 3 WHERE id = $1`, [
+        programId,
+      ]),
+    ).rejects.toThrow(
+      /research_programs_approved_has_dossier|research_programs_approved_dossier_fk/,
+    );
+    await expect(
+      attempt(
+        `UPDATE web.research_programs SET scope_version = 0, stage = 'submitted' WHERE id = $1`,
+        [programId],
+      ),
+    ).rejects.toThrow(/violates check constraint/);
+    await expect(
+      attempt(`UPDATE web.research_scopes SET goals = '{x}' WHERE program_id = $1`, [programId]),
+    ).rejects.toThrow(/append-only/);
+    await expect(
+      attempt(
+        `INSERT INTO web.research_programs (id, tenant_id, brand_id, stage, created_by_type, created_by_id)
+         VALUES ($1, $2, $3, 'collecting', 'user', 'u')`,
+        [ids.next(), ref.tenantId, ref.brandId],
+      ),
+    ).rejects.toThrow(/research_programs_one_per_brand/);
+    await expect(
+      attempt(`UPDATE web.launch_stage_changes SET note = 'x' WHERE project_id = $1`, [project.id]),
     ).rejects.toThrow(/append-only|not allowed|forbid/i);
     await expect(
       attempt(
-        `INSERT INTO web.keywords (id, tenant_id, project_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
+        `INSERT INTO web.keywords (id, tenant_id, program_id, query, language, intent, cluster, source, recorded_by_type, recorded_by_id)
          VALUES ($1, $2, $3, 'q', 'th', 'local', 'c', 'chat_recorded', 'user', 'u')`,
-        [ids.next(), ref.tenantId, view.project.id],
+        [ids.next(), ref.tenantId, programId],
       ),
     ).rejects.toThrow(/keywords_chat_cited/);
     await expect(
       attempt(
-        `INSERT INTO web.geo_questions (id, tenant_id, project_id, question, question_key, language, recorded_by_type, recorded_by_id)
+        `INSERT INTO web.geo_questions (id, tenant_id, program_id, question, question_key, language, recorded_by_type, recorded_by_id)
          VALUES ($1, $2, $3, 'q', 'q', 'th', 'user', 'u')`,
-        [ids.next(), ref.tenantId, view.project.id],
+        [ids.next(), ref.tenantId, programId],
       ).then(() =>
         attempt(
-          `INSERT INTO web.geo_observations (id, tenant_id, project_id, question_id, assistant, observed_on, brand_mentioned, position, recorded_by_type, recorded_by_id)
-           SELECT $1, $2, $3, id, 'chatgpt', '2026-12-01', false, 3, 'user', 'u' FROM web.geo_questions WHERE project_id = $3`,
-          [ids.next(), ref.tenantId, view.project.id],
+          `INSERT INTO web.geo_observations (id, tenant_id, program_id, question_id, assistant, observed_on, brand_mentioned, position, recorded_by_type, recorded_by_id)
+           SELECT $1, $2, $3, id, 'chatgpt', '2026-12-01', false, 3, 'user', 'u' FROM web.geo_questions WHERE program_id = $3`,
+          [ids.next(), ref.tenantId, programId],
         ),
       ),
     ).rejects.toThrow(/geo_observations_position/);
+    await expect(
+      attempt(
+        `INSERT INTO web.performance_runs (id, tenant_id, program_id, url, strategy, status, requested_by_type, requested_by_id, requested_at)
+         SELECT gen_random_uuid(), $1, $2, 'https://brand.example/', 'mobile', 'requested', 'user', 'u', now()
+         FROM generate_series(1, 2)`,
+        [ref.tenantId, programId],
+      ),
+    ).rejects.toThrow(/performance_runs_program_one_requested/);
   });
 });

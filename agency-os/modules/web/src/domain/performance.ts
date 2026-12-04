@@ -4,7 +4,7 @@ import {
   conflict,
   invalid,
   type Actor,
-  type LaunchProjectId,
+  type ResearchProgramId,
   type PerformanceRunId,
 } from './common.js';
 
@@ -25,7 +25,7 @@ export type FieldSource = (typeof FIELD_SOURCES)[number];
 export const KEY_MODES = ['keyed', 'keyless'] as const;
 export type KeyMode = (typeof KEY_MODES)[number];
 
-/** Measurements one launch may request per Bangkok day. */
+/** Measurements one research program may request per Bangkok day. */
 export const MAX_RUNS_PER_DAY = 10;
 export const MIN_WAIVER_CHARS = 10;
 export const MAX_WAIVER_CHARS = 500;
@@ -80,7 +80,7 @@ export interface Measurement {
 export interface PerformanceRun {
   readonly id: PerformanceRunId;
   readonly tenantId: TenantId;
-  readonly projectId: LaunchProjectId;
+  readonly programId: ResearchProgramId;
   readonly url: string;
   readonly strategy: PerformanceStrategy;
   readonly status: RunStatus;
@@ -91,11 +91,11 @@ export interface PerformanceRun {
   readonly failureCode: string | null;
 }
 
-/** A requested measurement of the brief's current site. */
+/** A requested measurement of the research scope's current site. */
 export function requestRun(context: {
   readonly id: PerformanceRunId;
   readonly tenantId: TenantId;
-  readonly projectId: LaunchProjectId;
+  readonly programId: ResearchProgramId;
   readonly url: string;
   readonly strategy: PerformanceStrategy;
   readonly requestedBy: Actor;
@@ -104,7 +104,7 @@ export function requestRun(context: {
   return {
     id: context.id,
     tenantId: context.tenantId,
-    projectId: context.projectId,
+    programId: context.programId,
     url: context.url,
     strategy: context.strategy,
     status: 'requested',
@@ -148,7 +148,7 @@ export function failRun(
   });
 }
 
-/** A person's reason for launching without a performance baseline (10–500 characters). */
+/** A person's reason for researching without a performance baseline (10–500 characters). */
 export function checkWaiver(reason: string): Result<string, AppError> {
   const line = boundedLine(reason, MAX_WAIVER_CHARS);
   if (line === undefined || Array.from(line).length < MIN_WAIVER_CHARS) {

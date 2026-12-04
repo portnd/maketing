@@ -2,6 +2,7 @@ import { AppError, type Id } from '@agency-os/kernel';
 
 export type BrandId = Id<'BrandId'>;
 export type LaunchProjectId = Id<'LaunchProjectId'>;
+export type ResearchProgramId = Id<'ResearchProgramId'>;
 export type KeywordId = Id<'KeywordId'>;
 export type CompetitorId = Id<'CompetitorId'>;
 export type CompetitorGapId = Id<'CompetitorGapId'>;
