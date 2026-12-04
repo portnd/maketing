@@ -3,7 +3,7 @@ import type { FormState } from '../server/actions/form-state';
 import type { InviteState } from '../server/actions/provisioning-handlers';
 import type { MemberRole, Members } from '../server/api/provisioning-client';
 import { Badge, Card, EmptyState } from './components';
-import { formatDate, formatDateTime } from './format';
+import { formatDateTime } from './format';
 import { roleLabel } from './labels';
 import { ConfirmButton, InviteMemberForm, MemberRoleForm } from './forms/provisioning-forms';
 import type { FormAction } from './forms/use-action-form';
@@ -91,7 +91,7 @@ export function MembersPanel({
                         roleLabel(member.role)
                       )}
                     </td>
-                    <td className="py-2 pr-3 text-slate-600">{formatDate(member.joinedAt)}</td>
+                    <td className="py-2 pr-3 text-slate-600">{formatDateTime(member.joinedAt)}</td>
                     <td className="py-2">
                       {editable && actions ? (
                         <ConfirmButton
