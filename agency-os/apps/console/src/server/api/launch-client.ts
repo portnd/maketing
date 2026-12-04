@@ -3,7 +3,7 @@ import { ApiProblem } from './problem';
 import type { paths } from './schema';
 
 /**
- * The launch API (ADR 0044 as amended by ADR 0046) as the console uses it: intake and the stage
+ * The launch API (ADR 0044 as amended by ADR 0047) as the console uses it: intake and the stage
  * machine. Research is the brand research program (research-client).
  */
 

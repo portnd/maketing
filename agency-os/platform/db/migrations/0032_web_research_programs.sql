@@ -1,4 +1,4 @@
--- Brand research programs (ADR 0046): brand market research becomes a brand-level stage every
+-- Brand research programs (ADR 0047): brand market research becomes a brand-level stage every
 -- brand goes through, shared by the content, ads, B2B and web engines, instead of living inside a
 -- website launch. In schema web (owned by modules/web):
 --   research_programs  one per brand: collecting → submitted → approved through one gate
@@ -19,7 +19,7 @@
 -- Nothing old is dropped here (project_id columns, launch gate columns): a later contract
 -- migration does that once no deployed code reads them.
 --
--- Runbook: no research writes between this migration and the app deploy that ships ADR 0046
+-- Runbook: no research writes between this migration and the app deploy that ships ADR 0047
 -- (rows the previous app writes would carry project_id only).
 
 SET LOCAL lock_timeout = '5s';
@@ -70,7 +70,7 @@ CREATE TABLE web.research_programs (
 );
 
 COMMENT ON TABLE web.research_programs IS
-  'One brand research program per brand (ADR 0046): stage, open gate, scope and dossier versions.';
+  'One brand research program per brand (ADR 0047): stage, open gate, scope and dossier versions.';
 
 CREATE INDEX research_programs_open_approval_idx ON web.research_programs (open_approval_id)
   WHERE open_approval_id IS NOT NULL;
@@ -251,23 +251,23 @@ ALTER TABLE web.research_dossiers ADD CONSTRAINT research_dossiers_program_fk
   FOREIGN KEY (tenant_id, program_id)
   REFERENCES web.research_programs (tenant_id, id) ON DELETE RESTRICT NOT VALID;
 
-COMMENT ON COLUMN web.keywords.program_id IS 'The brand research program (ADR 0046); project_id is legacy.';
-COMMENT ON COLUMN web.competitors.program_id IS 'The brand research program (ADR 0046); project_id is legacy.';
-COMMENT ON COLUMN web.competitor_gaps.program_id IS 'The brand research program (ADR 0046); project_id is legacy.';
-COMMENT ON COLUMN web.content_opportunities.program_id IS 'The brand research program (ADR 0046); project_id is legacy.';
-COMMENT ON COLUMN web.geo_questions.program_id IS 'The brand research program (ADR 0046); project_id is legacy.';
-COMMENT ON COLUMN web.geo_observations.program_id IS 'The brand research program (ADR 0046); project_id is legacy.';
-COMMENT ON COLUMN web.geo_baselines.program_id IS 'The brand research program (ADR 0046); project_id is legacy.';
-COMMENT ON COLUMN web.performance_runs.program_id IS 'The brand research program (ADR 0046); project_id is legacy.';
-COMMENT ON COLUMN web.research_dossiers.program_id IS 'The brand research program (ADR 0046); project_id is legacy.';
+COMMENT ON COLUMN web.keywords.program_id IS 'The brand research program (ADR 0047); project_id is legacy.';
+COMMENT ON COLUMN web.competitors.program_id IS 'The brand research program (ADR 0047); project_id is legacy.';
+COMMENT ON COLUMN web.competitor_gaps.program_id IS 'The brand research program (ADR 0047); project_id is legacy.';
+COMMENT ON COLUMN web.content_opportunities.program_id IS 'The brand research program (ADR 0047); project_id is legacy.';
+COMMENT ON COLUMN web.geo_questions.program_id IS 'The brand research program (ADR 0047); project_id is legacy.';
+COMMENT ON COLUMN web.geo_observations.program_id IS 'The brand research program (ADR 0047); project_id is legacy.';
+COMMENT ON COLUMN web.geo_baselines.program_id IS 'The brand research program (ADR 0047); project_id is legacy.';
+COMMENT ON COLUMN web.performance_runs.program_id IS 'The brand research program (ADR 0047); project_id is legacy.';
+COMMENT ON COLUMN web.research_dossiers.program_id IS 'The brand research program (ADR 0047); project_id is legacy.';
 
 -- ---- launches consume an approved research dossier ------------------------------------------
 ALTER TABLE web.launch_projects ADD COLUMN research_program_id uuid;
 ALTER TABLE web.launch_projects ADD COLUMN research_dossier_version bigint;
 COMMENT ON COLUMN web.launch_projects.research_program_id IS
-  'The research program whose approved dossier the launch consumed when strategy started (ADR 0046).';
+  'The research program whose approved dossier the launch consumed when strategy started (ADR 0047).';
 COMMENT ON COLUMN web.launch_projects.research_dossier_version IS
-  'The approved research dossier version the launch is built on (ADR 0046).';
+  'The approved research dossier version the launch is built on (ADR 0047).';
 
 -- The launch-level dossier pointers are legacy: the dossier now belongs to the program. Dropping
 -- them (squawk ban-drop-constraint) only relaxes what the previous app writes; the consumed dossier

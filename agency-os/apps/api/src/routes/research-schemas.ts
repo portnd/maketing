@@ -47,7 +47,7 @@ import {
 import { z } from 'zod';
 
 /**
- * Request and response schemas of the brand research routes (ADR 0044 §3, ADR 0046) and the parts
+ * Request and response schemas of the brand research routes (ADR 0044 §3, ADR 0047) and the parts
  * the launch routes share. The DTO types the ports and the adapter use are derived from them, so
  * the contract and the code cannot drift.
  */

@@ -248,7 +248,7 @@ const brand = (scope: TenantAccessScope, brandId: string) => ({
 });
 const user = (scope: TenantAccessScope) => ({ type: 'user' as const, id: scope.userId });
 
-/** Website launches (ADR 0044, ADR 0046) as the HTTP layer sees them: the actor is the caller. */
+/** Website launches (ADR 0044, ADR 0047) as the HTTP layer sees them: the actor is the caller. */
 export function createLaunchAdapter(launches: LaunchService): LaunchPort {
   const view = (result: Result<LaunchProjectView, AppError>) => map(result, toProjectViewDto);
   return {
@@ -270,7 +270,7 @@ export function createLaunchAdapter(launches: LaunchService): LaunchPort {
   };
 }
 
-/** Brand research programs (ADR 0046) as the HTTP layer sees them: the actor is the caller. */
+/** Brand research programs (ADR 0047) as the HTTP layer sees them: the actor is the caller. */
 export function createResearchAdapter(
   programs: ResearchProgramService,
   research: ResearchService,

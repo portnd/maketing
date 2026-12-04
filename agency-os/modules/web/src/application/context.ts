@@ -95,7 +95,7 @@ export function withProgram<T>(
 
 /**
  * The brand's research program locked for update, created (and audited) on the first research
- * write or scope save: research needs no launch and no intake (ADR 0046).
+ * write or scope save: research needs no launch and no intake (ADR 0047).
  */
 export async function ensureProgram(
   deps: WebDependencies,
@@ -169,7 +169,7 @@ export function rankingRange(
 export const conflictOf = (message: string, details: Record<string, unknown>): AppError =>
   new AppError('CONFLICT', message, { details });
 
-/** Research is recorded while the program collects: never submitted or approved (ADR 0046). */
+/** Research is recorded while the program collects: never submitted or approved (ADR 0047). */
 export const researchClosed = (program: ResearchProgram): AppError =>
   conflictOf(
     'Research can be recorded only while it is collecting: reopen approved research first',

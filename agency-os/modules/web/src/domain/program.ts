@@ -3,7 +3,7 @@ import { conflict, type Actor, type BrandId, type ResearchProgramId } from './co
 import { REOPEN_REASONS, type ReopenReason } from './stage.js';
 
 /**
- * A brand's market research (ADR 0046): one program per brand, shared by every engine (content,
+ * A brand's market research (ADR 0047): one program per brand, shared by every engine (content,
  * ads, B2B, web). It collects research, is submitted with its dossier and approved once.
  */
 export const PROGRAM_STAGES = ['collecting', 'submitted', 'approved'] as const;
@@ -120,7 +120,7 @@ function moved(
 }
 
 /**
- * The research program state machine (ADR 0046). Pure: the dossier checks are run by the caller
+ * The research program state machine (ADR 0047). Pure: the dossier checks are run by the caller
  * before it submits.
  * - collecting → submitted with a scope and a stored dossier version, opening the gate;
  * - deciding the gate: approved stores the submitted dossier version, rejected collects again;

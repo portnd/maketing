@@ -124,7 +124,7 @@ const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').diges
 const toJson = (dossier: ResearchDossier) => JSON.parse(JSON.stringify(dossier)) as JsonObject;
 
 /**
- * Brand research programs (ADR 0046): the scope, the Research Dossier, its one approval gate and
+ * Brand research programs (ADR 0047): the scope, the Research Dossier, its one approval gate and
  * the performance waiver. Every engine builds on the approved dossier.
  */
 export function createResearchProgramService(deps: WebDependencies): ResearchProgramService {

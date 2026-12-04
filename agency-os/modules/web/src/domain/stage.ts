@@ -34,7 +34,7 @@ export const OPEN_STAGES = [
 export type OpenStage = (typeof OPEN_STAGES)[number];
 
 /**
- * Stages new code never enters (ADR 0046): research is approved on the brand's research program
+ * Stages new code never enters (ADR 0047): research is approved on the brand's research program
  * and personas are confirmed one by one in insight. Launches already in them carry on to strategy.
  */
 export const LEGACY_STAGES = [
@@ -43,7 +43,7 @@ export const LEGACY_STAGES = [
 ] as const satisfies readonly OpenStage[];
 
 /**
- * The launch gates of ADR 0044, superseded by the research program's gate (ADR 0046). Stored stage
+ * The launch gates of ADR 0044, superseded by the research program's gate (ADR 0047). Stored stage
  * history still names them, and their approval kinds stay module-decided so the generic approvals
  * route can never decide one.
  */
@@ -106,7 +106,7 @@ export type StageCommand =
     }
   | { readonly type: 'reopen'; readonly to: ReopenTarget; readonly reason: ReopenReason };
 
-/** One audited step: what moved, why, and (in history before ADR 0046) through which approval. */
+/** One audited step: what moved, why, and (in history before ADR 0047) through which approval. */
 export interface StageChange {
   readonly from: OpenStage | null;
   readonly to: OpenStage;
@@ -190,7 +190,7 @@ function moved(
 }
 
 /**
- * The launch state machine (ACTION_PLAN §8.15.2, ADR 0044 §2 as amended by ADR 0046). Pure: that
+ * The launch state machine (ACTION_PLAN §8.15.2, ADR 0044 §2 as amended by ADR 0047). Pure: that
  * the brand's research is approved is checked by the caller before it asks.
  * - intake → research when a brief exists (`approve_intake`); the launch then waits at research
  *   until the brand's research program is approved;

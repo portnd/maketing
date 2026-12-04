@@ -167,7 +167,7 @@ async function grantsTo(role: string, schemas?: readonly string[]): Promise<stri
 /**
  * One row in every web table for a tenant's brand (migrations 0031 and 0032): a launch project in
  * research with its stage change and brief, the brand's research program with its scope, research
- * artefacts written the ADR 0046 way (program_id, no project_id), a performance run and a dossier.
+ * artefacts written the ADR 0047 way (program_id, no project_id), a performance run and a dossier.
  */
 async function seedWeb(
   client: AdminClient,

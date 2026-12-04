@@ -1,5 +1,5 @@
 /**
- * Launch and brand research API responses (ADR 0044, ADR 0046) as the console receives them, for
+ * Launch and brand research API responses (ADR 0044, ADR 0047) as the console receives them, for
  * view and export tests.
  */
 import type { LaunchProjectView } from '../src/server/api/launch-client';

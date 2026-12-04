@@ -91,7 +91,7 @@ export interface ConnectionFact {
   readonly syncedThrough: string | null;
 }
 
-/** Where the brand's research program stands (ADR 0046); null stage before it exists. */
+/** Where the brand's research program stands (ADR 0047); null stage before it exists. */
 export interface ResearchFact {
   readonly stage: 'collecting' | 'submitted' | 'approved' | null;
   readonly approvedDossierVersion: number | null;

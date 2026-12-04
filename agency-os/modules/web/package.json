@@ -2,7 +2,7 @@
   "name": "@agency-os/web",
   "version": "0.0.0",
   "private": true,
-  "description": "Web Engine: one brand research program per brand shared by every engine (ADR 0046) with its scope, keyword universe, competitor gaps, ranked content opportunities, GEO baseline, site performance and the Research Dossier with its one approval gate; website launches (ADR 0044) with intake and a stage machine that consumes approved research.",
+  "description": "Web Engine: one brand research program per brand shared by every engine (ADR 0047) with its scope, keyword universe, competitor gaps, ranked content opportunities, GEO baseline, site performance and the Research Dossier with its one approval gate; website launches (ADR 0044) with intake and a stage machine that consumes approved research.",
   "type": "module",
   "exports": {
     ".": {

@@ -1130,7 +1130,7 @@ export interface WebCompetitorGaps {
   note: string | null;
   page_url: string;
   /**
-   * The brand research program (ADR 0046); project_id is legacy.
+   * The brand research program (ADR 0047); project_id is legacy.
    */
   program_id: string | null;
   project_id: string | null;
@@ -1148,7 +1148,7 @@ export interface WebCompetitors {
   id: string;
   name: string;
   /**
-   * The brand research program (ADR 0046); project_id is legacy.
+   * The brand research program (ADR 0047); project_id is legacy.
    */
   program_id: string | null;
   project_id: string | null;
@@ -1171,7 +1171,7 @@ export interface WebContentOpportunities {
   id: string;
   intent: string;
   /**
-   * The brand research program (ADR 0046); project_id is legacy.
+   * The brand research program (ADR 0047); project_id is legacy.
    */
   program_id: string | null;
   project_id: string | null;
@@ -1189,7 +1189,7 @@ export interface WebGeoBaselines {
   created_at: Generated<Timestamp>;
   id: string;
   /**
-   * The brand research program (ADR 0046); project_id is legacy.
+   * The brand research program (ADR 0047); project_id is legacy.
    */
   program_id: string | null;
   project_id: string | null;
@@ -1210,7 +1210,7 @@ export interface WebGeoObservations {
   observed_on: Timestamp;
   position: Int8 | null;
   /**
-   * The brand research program (ADR 0046); project_id is legacy.
+   * The brand research program (ADR 0047); project_id is legacy.
    */
   program_id: string | null;
   project_id: string | null;
@@ -1227,7 +1227,7 @@ export interface WebGeoQuestions {
   id: string;
   language: string;
   /**
-   * The brand research program (ADR 0046); project_id is legacy.
+   * The brand research program (ADR 0047); project_id is legacy.
    */
   program_id: string | null;
   project_id: string | null;
@@ -1248,7 +1248,7 @@ export interface WebKeywords {
   language: string;
   mentions_health: Generated<boolean>;
   /**
-   * The brand research program (ADR 0046); project_id is legacy.
+   * The brand research program (ADR 0047); project_id is legacy.
    */
   program_id: string | null;
   project_id: string | null;
@@ -1292,11 +1292,11 @@ export interface WebLaunchProjects {
   open_gate: string | null;
   performance_waiver: string | null;
   /**
-   * The approved research dossier version the launch is built on (ADR 0046).
+   * The approved research dossier version the launch is built on (ADR 0047).
    */
   research_dossier_version: Int8 | null;
   /**
-   * The research program whose approved dossier the launch consumed when strategy started (ADR 0046).
+   * The research program whose approved dossier the launch consumed when strategy started (ADR 0047).
    */
   research_program_id: string | null;
   stage: string;
@@ -1366,7 +1366,7 @@ export interface WebPerformanceRuns {
   lab_tbt_ms: Int8 | null;
   performance_score: Int8 | null;
   /**
-   * The brand research program (ADR 0046); project_id is legacy.
+   * The brand research program (ADR 0047); project_id is legacy.
    */
   program_id: string | null;
   project_id: string | null;
@@ -1388,7 +1388,7 @@ export interface WebResearchDossiers {
   created_by_type: string;
   id: string;
   /**
-   * The brand research program (ADR 0046); project_id is legacy.
+   * The brand research program (ADR 0047); project_id is legacy.
    */
   program_id: string | null;
   project_id: string | null;

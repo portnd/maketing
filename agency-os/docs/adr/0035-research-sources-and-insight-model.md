@@ -16,7 +16,7 @@
 > performance baselines) live in schema `web` with the launch project, citing this module's
 > evidence and personas; §6's "added to schema `insight`" no longer applies.
 
-> **Amended by [ADR 0046](0046-brand-research-programs.md) (2026-12-04).** The research artefacts
+> **Amended by [ADR 0047](0047-brand-research-programs.md) (2026-12-04).** The research artefacts
 > belong to the brand's research program (one per brand, shared by every engine), not to a launch
 > project; they still cite this module's evidence and personas.
 

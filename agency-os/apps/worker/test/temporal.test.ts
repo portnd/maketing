@@ -455,7 +455,7 @@ describe('createTemporalEventPublisher', () => {
     expect(await handle.result()).toBe('succeeded');
   });
 
-  it('still starts a measurement requested before ADR 0046 (projectId in the payload)', async () => {
+  it('still starts a measurement requested before ADR 0047 (projectId in the payload)', async () => {
     const runId = randomUUID();
     await publisher().publish(
       event('web.performance_run_requested', {

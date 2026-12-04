@@ -10037,7 +10037,7 @@ export type paths = {
     get?: never;
     /**
      * Save the launch brief (a new version), creating the project on the first save
-     * @description D14: 1–3 goals; one audience each of b2c (line_add or booking_request) and b2b (b2b_quote); the current site (https) or null; up to 10 constraints. The 28/90-day baseline is captured from analytics with each save. Only at intake (409 `brief_locked`). Research does not wait for the intake (ADR 0046).
+     * @description D14: 1–3 goals; one audience each of b2c (line_add or booking_request) and b2b (b2b_quote); the current site (https) or null; up to 10 constraints. The 28/90-day baseline is captured from analytics with each save. Only at intake (409 `brief_locked`). Research does not wait for the intake (ADR 0047).
      */
     put: {
       parameters: {

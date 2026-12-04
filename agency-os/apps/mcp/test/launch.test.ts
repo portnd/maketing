@@ -1,4 +1,4 @@
-/** The launch tools and prompt over MCP (ADR 0044 as amended by ADR 0046), and the launch API client. */
+/** The launch tools and prompt over MCP (ADR 0044 as amended by ADR 0047), and the launch API client. */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';

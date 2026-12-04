@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
 /**
- * Launch prompts (ADR 0044 as amended by ADR 0046, ACTION_PLAN §8.15.3): the intake brief. It
+ * Launch prompts (ADR 0044 as amended by ADR 0047, ACTION_PLAN §8.15.3): the intake brief. It
  * reads the launch project first and stops when the launch is not at intake. The market and
  * audience research is the brand's research program (research-prompts.ts), not a launch stage.
  */

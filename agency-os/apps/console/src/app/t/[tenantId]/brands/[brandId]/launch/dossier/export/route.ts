@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
-/** The dossier export moved to the brand research tab (ADR 0046); old links land there. */
+/** The dossier export moved to the brand research tab (ADR 0047); old links land there. */
 export async function GET(
   request: NextRequest,
   { params }: { readonly params: Promise<{ readonly tenantId: string; readonly brandId: string }> },

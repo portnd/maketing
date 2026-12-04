@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { actor, instant, scopeBody, scopeDto } from './research-schemas.js';
 
 /**
- * Request and response schemas of the launch routes (ADR 0044 as amended by ADR 0046): the launch
+ * Request and response schemas of the launch routes (ADR 0044 as amended by ADR 0047): the launch
  * project, its brief and stage history, and the brand research it consumes. The DTO types the
  * port and the adapter use are derived from them.
  */

@@ -301,9 +301,9 @@ export interface ApiClient {
   readonly growth: GrowthClient;
   /** Insight (ADR 0035): evidence, findings, personas and leads per persona. */
   readonly insight: InsightClient;
-  /** Website launches (ADR 0044, ADR 0046): the launch project, its intake and stages. */
+  /** Website launches (ADR 0044, ADR 0047): the launch project, its intake and stages. */
   readonly launch: LaunchClient;
-  /** Brand research (ADR 0046): the research program, its artefacts and the dossier. */
+  /** Brand research (ADR 0047): the research program, its artefacts and the dossier. */
   readonly research: ResearchClient;
   /** Media Engine L1: guardrails, kill switch, performance and budget proposals (ADR 0042). */
   readonly media: MediaClient;

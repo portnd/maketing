@@ -1,4 +1,4 @@
-# 0046. Brand research programs: market research as a brand-level stage every engine shares
+# 0047. Brand research programs: market research as a brand-level stage every engine shares
 
 - **Status:** Accepted
 - **Date:** 2026-12-04

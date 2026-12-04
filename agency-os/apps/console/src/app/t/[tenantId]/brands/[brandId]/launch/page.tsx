@@ -16,7 +16,7 @@ import { BriefSummary, StageTimeline } from '../../../../../../ui/launch-view';
 export const metadata: Metadata = { title: 'เปิดตัวเว็บ' };
 
 /**
- * Website launch (ADR 0044 as amended by ADR 0046): the launch project's stage, its brief and
+ * Website launch (ADR 0044 as amended by ADR 0047): the launch project's stage, its brief and
  * baseline, and the brand research it waits on. Research lives in the research tab; the launch
  * starts its strategy once that research is approved.
  */

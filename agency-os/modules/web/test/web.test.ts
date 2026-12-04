@@ -1,5 +1,5 @@
 /**
- * Brand research programs and launches against PostgreSQL 17 (ADR 0044, ADR 0046): the scope,
+ * Brand research programs and launches against PostgreSQL 17 (ADR 0044, ADR 0047): the scope,
  * research artefacts, the dossier and its gate, launches consuming approved research, RLS.
  */
 import { createDatabase, type Database } from '@agency-os/db';

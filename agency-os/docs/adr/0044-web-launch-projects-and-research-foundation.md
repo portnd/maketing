@@ -13,7 +13,7 @@
   artefacts live), [0037](0037-content-engine.md), [0040](0040-growth-content-loop.md),
   [0041](0041-learning-content-creator.md), [0043](0043-learning-level-1-retrieval-and-bandit.md).
 
-> **Amended by [ADR 0046](0046-brand-research-programs.md) (2026-12-04).** Research is a
+> **Amended by [ADR 0047](0047-brand-research-programs.md) (2026-12-04).** Research is a
 > brand-level research program shared by every engine, with one gate
 > (`web.research.dossier_approved`) and its own scope. A launch keeps its intake and stage machine,
 > waits at research until the brand's research is approved and records the dossier version it

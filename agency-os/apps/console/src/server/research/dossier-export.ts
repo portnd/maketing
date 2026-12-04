@@ -10,7 +10,7 @@ import {
 } from '../../ui/launch-labels';
 
 /**
- * The brand Research Dossier as files for the client (ADR 0044, ADR 0046): Markdown for reading and sharing,
+ * The brand Research Dossier as files for the client (ADR 0044, ADR 0047): Markdown for reading and sharing,
  * CSV for spreadsheets. Both are rendered here from the API's JSON, so the console never trusts
  * the text inside them: Markdown cells have pipes, line breaks and angle brackets neutralised,
  * CSV cells get the formula-injection guard of `csvDocument`.

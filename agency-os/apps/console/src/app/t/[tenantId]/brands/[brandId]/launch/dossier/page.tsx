@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 
-/** The dossier moved to the brand research tab (ADR 0046); old links land there. */
+/** The dossier moved to the brand research tab (ADR 0047); old links land there. */
 export default async function LaunchDossierRedirect({
   params,
 }: {

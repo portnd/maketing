@@ -548,7 +548,7 @@ describe('insight grants (ADR 0035)', () => {
   });
 });
 
-describe('web launch grants (ADR 0044, ADR 0046)', () => {
+describe('web launch grants (ADR 0044, ADR 0047)', () => {
   const holders = (permission: Permission) => ROLES.filter((role) => roleGrants(role, permission));
 
   it('lets every role read the launch project and the research it consumes', () => {
@@ -564,7 +564,7 @@ describe('web launch grants (ADR 0044, ADR 0046)', () => {
   });
 });
 
-describe('brand research grants (ADR 0046)', () => {
+describe('brand research grants (ADR 0047)', () => {
   const holders = (permission: Permission) => ROLES.filter((role) => roleGrants(role, permission));
 
   it('lets every role read the research program, its artefacts and the dossier', () => {

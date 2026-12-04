@@ -1,5 +1,5 @@
 /**
- * Migration 0032 (ADR 0046) against real data: a database at 0031 with launches in every
+ * Migration 0032 (ADR 0047) against real data: a database at 0031 with launches in every
  * interesting state, migrated to the latest schema. Each launch becomes a research program with
  * the same id, its briefs become scopes, every research row gains program_id, launch-level gates
  * still pending are cancelled, and a launch past research records the dossier it consumed.

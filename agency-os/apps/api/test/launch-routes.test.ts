@@ -177,7 +177,7 @@ describe('launch routes', () => {
     'gates/personas_confirmed/submit',
     'gates/research_approved/decide',
     'gates/personas_confirmed/decide',
-  ])('no longer serves the launch gate route %s (ADR 0046)', async (path) => {
+  ])('no longer serves the launch gate route %s (ADR 0047)', async (path) => {
     const response = await send({
       method: 'POST',
       url: `${BASE}/${path}`,

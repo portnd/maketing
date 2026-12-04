@@ -2369,7 +2369,7 @@ export interface InsightPort {
 }
 
 /**
- * Website launches (ADR 0044 as amended by ADR 0046): intake and the stage machine, consuming the
+ * Website launches (ADR 0044 as amended by ADR 0047): intake and the stage machine, consuming the
  * brand's approved research, as the HTTP layer sees them. DTO types come from the route schemas.
  */
 export interface LaunchPort {
@@ -2395,7 +2395,7 @@ export interface LaunchPort {
 }
 
 /**
- * Brand research programs (ADR 0046): the scope, research artefacts, the Research Dossier and its
+ * Brand research programs (ADR 0047): the scope, research artefacts, the Research Dossier and its
  * one gate, shared by every engine, as the HTTP layer sees them.
  */
 export interface ResearchPort {

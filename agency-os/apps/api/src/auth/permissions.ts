@@ -175,19 +175,19 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   like the profile, signed off by the Creative Director side and the client (§8.15.4: the client
  *   confirms personas). No new permission: it would hold exactly the same roles.
  *
- * Website launches (ADR 0044 as amended by ADR 0046, ACTION_PLAN §8.15.9): the launch project,
+ * Website launches (ADR 0044 as amended by ADR 0047, ACTION_PLAN §8.15.9): the launch project,
  * its intake brief and stage machine. Research is the brand's research program below.
  * - web.launch.read: every role (as insight.read): the project, its stage, history and the brand
  *   research it waits on or consumed.
  * - web.launch.manage: §8.15.9 gives it to agency_owner and strategist, who run the launch:
  *   intake, approving the intake, going back a stage and starting the strategy on approved
  *   research.
- * - The launch-level persona gate (web.launch.approve_client) is gone (ADR 0046): the client still
+ * - The launch-level persona gate (web.launch.approve_client) is gone (ADR 0047): the client still
  *   confirms each persona (brand.profile.approve, ADR 0035), and the dossier check
  *   personas_per_audience needs a confirmed persona per scope audience before research is
  *   submitted.
  *
- * Brand research (ADR 0046): one research program per brand, shared by the content, ads, B2B and
+ * Brand research (ADR 0047): one research program per brand, shared by the content, ads, B2B and
  * web engines: the scope, keywords, competitors, opportunities, GEO and performance baselines and
  * the Research Dossier with its one gate. Competitor and GEO data are public business
  * information; nothing here is personal data. The same role spread as the launch permissions it

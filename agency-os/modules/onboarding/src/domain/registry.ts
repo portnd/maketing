@@ -49,7 +49,7 @@ export type AutoFact =
   | { readonly kind: 'documents'; readonly documentKind: DocumentKindFact }
   | { readonly kind: 'approved_profile' }
   | { readonly kind: 'connection'; readonly provider: ProviderFact }
-  /** The brand's research program has an approved Research Dossier (ADR 0046). */
+  /** The brand's research program has an approved Research Dossier (ADR 0047). */
   | { readonly kind: 'research_approved' };
 
 interface RequirementBase {

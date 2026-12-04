@@ -161,7 +161,7 @@ export interface ResearchService {
 }
 
 /**
- * Brand research artefacts (ADR 0044 §3, ADR 0046): keywords, competitors, opportunities, GEO and
+ * Brand research artefacts (ADR 0044 §3, ADR 0047): keywords, competitors, opportunities, GEO and
  * performance, recorded on the brand's research program, which the first write creates.
  */
 export function createResearchService(deps: WebDependencies): ResearchService {

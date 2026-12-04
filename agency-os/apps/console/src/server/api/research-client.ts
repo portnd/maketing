@@ -2,7 +2,7 @@ import type { Client } from 'openapi-fetch';
 import { ApiProblem } from './problem';
 import type { paths } from './schema';
 
-/** The brand research API (ADR 0046) as the console uses it: one program per brand. */
+/** The brand research API (ADR 0047) as the console uses it: one program per brand. */
 
 type Json<P extends keyof paths, M extends keyof paths[P], S extends number> = paths[P][M] extends {
   responses: Record<S, { content: { 'application/json': infer T } }>;

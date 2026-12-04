@@ -9,7 +9,7 @@ import { FormNotice } from './form-notice';
 import { fieldError, useActionForm, type FormAction } from './use-action-form';
 
 /**
- * The launch and research tabs' forms (ADR 0044, ADR 0046). The API decides who may submit each
+ * The launch and research tabs' forms (ADR 0044, ADR 0047). The API decides who may submit each
  * (web.launch.manage for the launch; research.write and research.manage for research); the page
  * only hides what the role lacks.
  */

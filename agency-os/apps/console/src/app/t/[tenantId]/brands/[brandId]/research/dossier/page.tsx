@@ -7,7 +7,7 @@ import { DossierDocument } from '../../../../../../../ui/launch-view';
 export const metadata: Metadata = { title: 'Research Dossier' };
 
 /**
- * The brand Research Dossier as one printable document (ADR 0044, ADR 0046): a clean layout
+ * The brand Research Dossier as one printable document (ADR 0044, ADR 0047): a clean layout
  * the browser prints as is (navigation hidden by the print stylesheet); no script, no print
  * dialog.
  */

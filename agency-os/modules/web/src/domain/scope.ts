@@ -12,7 +12,7 @@ import type { Actor, ResearchProgramId } from './common.js';
 export type ScopeAudience = BriefAudience;
 
 /**
- * What a brand's market research covers (ADR 0046): the launch brief's fields, moved to the
+ * What a brand's market research covers (ADR 0047): the launch brief's fields, moved to the
  * brand's research program so every engine shares them. Each save is a new version.
  */
 export interface ResearchScope {

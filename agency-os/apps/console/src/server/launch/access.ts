@@ -1,7 +1,7 @@
 import type { Membership } from '../api/client';
 
 /**
- * What the launch tab offers a member (ADR 0044 as amended by ADR 0046), from the permissions
+ * What the launch tab offers a member (ADR 0044 as amended by ADR 0047), from the permissions
  * GET /v1/me reports for them: the same table the API enforces, so the page never offers what the
  * API would refuse.
  */

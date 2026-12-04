@@ -33,7 +33,7 @@ import type { BrandRef, LaunchTransaction, StageChangeRecord } from './ports.js'
 export const MAX_HISTORY = 200;
 export const MAX_NOTE_CHARS = 500;
 
-/** The brand's research as a launch sees it (ADR 0046): the launch builds on it once approved. */
+/** The brand's research as a launch sees it (ADR 0047): the launch builds on it once approved. */
 export interface LaunchResearch {
   /** Null until the brand's research program exists. */
   readonly programId: string | null;
@@ -86,7 +86,7 @@ const STAGE_EVENTS: Readonly<Record<StageAction, string>> = {
 };
 
 /**
- * Website launches (ADR 0044 as amended by ADR 0046): intake and the stage machine. Research is
+ * Website launches (ADR 0044 as amended by ADR 0047): intake and the stage machine. Research is
  * the brand's research program; a launch waits at research until it is approved, then consumes
  * its approved dossier when the strategy starts.
  */

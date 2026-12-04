@@ -56,7 +56,7 @@ export interface DossierCheck {
   readonly detail: Readonly<Record<string, number | string | boolean | null>>;
 }
 
-/** The research scope the dossier was assembled for (ADR 0046). */
+/** The research scope the dossier was assembled for (ADR 0047). */
 export interface DossierScope {
   readonly version: number;
   readonly goals: readonly string[];

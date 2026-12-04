@@ -39,7 +39,7 @@ import { ProgramStatus } from '../../../../../../ui/research-view';
 export const metadata: Metadata = { title: 'วิจัยแบรนด์' };
 
 /**
- * Brand research (ADR 0046): one research program per brand, shared by the content, ads, B2B and
+ * Brand research (ADR 0047): one research program per brand, shared by the content, ads, B2B and
  * web engines. Its stage and gate, the scope and baseline, the research Claude recorded over MCP,
  * and the Research Dossier with its quality checks.
  */

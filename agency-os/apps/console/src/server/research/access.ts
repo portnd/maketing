@@ -1,7 +1,7 @@
 import type { Membership } from '../api/client';
 
 /**
- * What the research tab offers a member (ADR 0046), from the permissions GET /v1/me reports for
+ * What the research tab offers a member (ADR 0047), from the permissions GET /v1/me reports for
  * them: the same table the API enforces, so the page never offers what the API would refuse.
  */
 export interface ResearchAccess {

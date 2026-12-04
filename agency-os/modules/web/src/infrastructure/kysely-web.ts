@@ -95,7 +95,7 @@ const actor = (type: string, id: string): Actor => ({
 });
 
 /**
- * Research rows written before ADR 0046 were backfilled with their program, and every new row
+ * Research rows written before ADR 0047 were backfilled with their program, and every new row
  * carries one; a row without it is a bug, so it throws.
  */
 export function programOf(value: string | null): ResearchProgramId {

@@ -1,12 +1,12 @@
 /**
- * Thai names for the launch and brand research APIs' enums (ADR 0044, ADR 0046); unknown values
+ * Thai names for the launch and brand research APIs' enums (ADR 0044, ADR 0047); unknown values
  * show as-is.
  */
 function lookup(table: Readonly<Record<string, string>>, value: string): string {
   return table[value] ?? value;
 }
 
-/** Launch stages; research_approved and personas_confirmed are legacy (ADR 0046). */
+/** Launch stages; research_approved and personas_confirmed are legacy (ADR 0047). */
 const STAGE: Readonly<Record<string, string>> = {
   intake: 'รับโจทย์ (Intake)',
   research: 'รองานวิจัยแบรนด์',
@@ -21,7 +21,7 @@ const STAGE: Readonly<Record<string, string>> = {
   live: 'ใช้งานจริง',
 };
 
-/** The brand research program's stages (ADR 0046). */
+/** The brand research program's stages (ADR 0047). */
 const PROGRAM_STAGE: Readonly<Record<string, string>> = {
   collecting: 'กำลังเก็บข้อมูลวิจัย',
   submitted: 'ส่งขออนุมัติแล้ว รอตัดสิน',

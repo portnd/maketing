@@ -76,7 +76,7 @@ export function createAnalyticsFacts(
 }
 
 /**
- * The brand's research program as onboarding sees it (ADR 0046): its stage and approved dossier
+ * The brand's research program as onboarding sees it (ADR 0047): its stage and approved dossier
  * version, through the web module's program service. A failed read counts as no research yet.
  */
 export function createResearchFacts(

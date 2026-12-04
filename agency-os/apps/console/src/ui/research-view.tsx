@@ -6,7 +6,7 @@ import { programStageLabel } from './launch-labels';
 import { waitingText } from './launch-view';
 
 /**
- * The research tab's status view (ADR 0046): the brand research program's stage, the gate that
+ * The research tab's status view (ADR 0047): the brand research program's stage, the gate that
  * waits, the dossier versions and the MCP prompt for the work. Buttons and forms are passed in,
  * so it renders without Next.js in tests.
  */

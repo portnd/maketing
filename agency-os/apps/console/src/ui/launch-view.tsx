@@ -42,7 +42,7 @@ import {
 } from './launch-labels';
 
 /**
- * The launch and research tabs' views (ADR 0044, ADR 0046): the launch stage timeline with the
+ * The launch and research tabs' views (ADR 0044, ADR 0047): the launch stage timeline with the
  * brand research it waits on, progress towards the dossier checks, the brief or scope and its
  * baseline, the research tables, the GEO and performance baselines and the dossier. Buttons and
  * forms are passed in, so these render without Next.js in tests. Text written from public pages
@@ -55,7 +55,7 @@ const TD = 'px-3 py-2 text-slate-800';
 
 /**
  * The stages of §8.15.2 a new launch goes through; those after strategy are locked until Web 1.
- * research_approved and personas_confirmed are legacy stages (ADR 0046), shown only when a launch
+ * research_approved and personas_confirmed are legacy stages (ADR 0047), shown only when a launch
  * is still in one.
  */
 const STAGES = [

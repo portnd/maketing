@@ -533,7 +533,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           role: 'client_admin',
           // The client's admin holds every permission but insight.write, web.launch.manage and
           // research writes: the agency researches, proposes personas and runs the launch; the
-          // client confirms personas and reads the research (permissions.ts, ADR 0035, 0044, 0046).
+          // client confirms personas and reads the research (permissions.ts, ADR 0035, 0044, 0047).
           permissions: PERMISSIONS.filter(
             (permission) =>
               !['insight.write', 'web.launch.manage', 'research.write', 'research.manage'].includes(
@@ -1997,7 +1997,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         next: { prompt: 'research_market_and_audience' },
       });
 
-      // Research needs no launch: the first write creates the brand's program (ADR 0046).
+      // Research needs no launch: the first write creates the brand's program (ADR 0047).
       const evidence = await call(
         owner.subject,
         'POST',

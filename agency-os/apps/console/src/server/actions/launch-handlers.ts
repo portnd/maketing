@@ -6,7 +6,7 @@ import type { Outcome } from './handlers';
 import { id } from './inputs';
 
 /**
- * The work behind the launch tab's Server Actions (ADR 0044 as amended by ADR 0046), free of
+ * The work behind the launch tab's Server Actions (ADR 0044 as amended by ADR 0047), free of
  * Next.js, and the parts the research tab shares (reasons, the brief/scope form). Every input,
  * ids included, is validated: a Server Action is a public POST endpoint. The API checks
  * permissions (web.launch.manage to run the launch).

@@ -47,7 +47,7 @@ import {
 import { failure, refusal, result } from './tool-results.js';
 
 /**
- * Brand research tools (ADR 0046): the chat reads where the brand's research program stands,
+ * Brand research tools (ADR 0047): the chat reads where the brand's research program stands,
  * saves its scope and records the research (keywords, competitors, opportunities, GEO answers)
  * under the D13 rules, then submits the Research Dossier for approval. Research is a stage every
  * brand goes through, used by content, ads, B2B and web: none of this needs a launch, and the
@@ -146,7 +146,7 @@ export function registerResearchTools(server: McpServer, api: AgencyApi, token: 
     'get_research_program',
     {
       title: 'Get the brand research program',
-      description: `Where the brand's market research stands (ADR 0046): the stage (collecting, submitted, approved), the scope with its 28/90-day baseline, progress towards the Research Dossier checks, which collectors work and the MCP prompt for this stage's work (next.prompt). program is null until the first research write or scope save. Research is shared by content, ads, B2B and web and needs no launch. Call this first in any research conversation and follow next.prompt; a stage with no prompt waits on a person. ${GATE_NOTE}`,
+      description: `Where the brand's market research stands (ADR 0047): the stage (collecting, submitted, approved), the scope with its 28/90-day baseline, progress towards the Research Dossier checks, which collectors work and the MCP prompt for this stage's work (next.prompt). program is null until the first research write or scope save. Research is shared by content, ads, B2B and web and needs no launch. Call this first in any research conversation and follow next.prompt; a stage with no prompt waits on a person. ${GATE_NOTE}`,
       inputSchema: { tenantId, brandId },
       annotations: READ_ONLY,
     },

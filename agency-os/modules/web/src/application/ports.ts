@@ -52,7 +52,7 @@ export interface BriefStore {
   latest(projectId: LaunchProjectId): Promise<LaunchBrief | undefined>;
 }
 
-/** Research programs of the transaction's tenant (RLS): one per brand (ADR 0046). */
+/** Research programs of the transaction's tenant (RLS): one per brand (ADR 0047). */
 export interface ProgramStore {
   find(brandId: BrandId, forUpdate: boolean): Promise<ResearchProgram | undefined>;
   /**

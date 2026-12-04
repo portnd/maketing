@@ -19,7 +19,7 @@ const asId = (value: unknown): string | undefined =>
  *   under `media.approve`;
  * - persona confirmations (ADR 0035): the brand's audience tab, which shows the persona with its
  *   findings and evidence, under `brand.profile.approve`;
- * - the brand research gate (ADR 0046): the brand's research tab, which shows the dossier and its
+ * - the brand research gate (ADR 0047): the brand's research tab, which shows the dossier and its
  *   checks, under `research.manage`; the launch gates it replaced (ADR 0044) link there too, for
  *   any request still listed from before.
  * Undefined for every other kind. The payload is data from the API; only well-formed ids make

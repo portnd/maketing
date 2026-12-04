@@ -1,4 +1,4 @@
--- Brand research programs (ADR 0046), step 3: validates the program foreign keys and CHECKs added
+-- Brand research programs (ADR 0047), step 3: validates the program foreign keys and CHECKs added
 -- NOT VALID in 0032 (VALIDATE takes only a SHARE UPDATE EXCLUSIVE lock, so reads and writes
 -- continue), then adds the dossier foreign keys that need the unique index of 0042, NOT VALID
 -- (validated in 0045).

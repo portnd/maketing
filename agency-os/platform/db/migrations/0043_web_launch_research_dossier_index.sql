@@ -1,6 +1,6 @@
 -- migrate:no-transaction
 -- A launch's consumed research dossier (the foreign key added in 0044).
--- Built concurrently so writes are never blocked (ADR 0046). A no-transaction migration is one
+-- Built concurrently so writes are never blocked (ADR 0047). A no-transaction migration is one
 -- statement, so the runner applies the session lock/statement timeouts before executing it.
 -- squawk-ignore require-lock-timeout, require-statement-timeout
 CREATE INDEX CONCURRENTLY IF NOT EXISTS launch_projects_research_dossier_idx

@@ -126,7 +126,7 @@ function lines(
 }
 
 /**
- * Checks a launch brief or a research scope (D14, ADR 0046): 1–3 goals; one or two audiences,
+ * Checks a launch brief or a research scope (D14, ADR 0047): 1–3 goals; one or two audiences,
  * each once, with a primary conversion that fits it (B2C: line_add or booking_request; B2B:
  * b2b_quote); an https site or none; up to 10 constraints. Goals and audience descriptions never
  * segment by health condition. `entity` names what is checked in the error message.

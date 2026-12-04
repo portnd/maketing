@@ -13,7 +13,7 @@ import {
 } from './launch-handlers';
 
 /**
- * The work behind the research tab's Server Actions (ADR 0046), free of Next.js. Every input, ids
+ * The work behind the research tab's Server Actions (ADR 0047), free of Next.js. Every input, ids
  * included, is validated: a Server Action is a public POST endpoint. The API checks permissions
  * (research.write to record, research.manage to submit, decide and reopen).
  */

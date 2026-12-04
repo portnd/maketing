@@ -319,7 +319,7 @@ const content = createContentService({
   clock: systemClock,
 });
 
-// Brand research (ADR 0046) and website launches (ADR 0044): analytics, insight and content only
+// Brand research (ADR 0047) and website launches (ADR 0044): analytics, insight and content only
 // through their public services. Keyword Planner and YouTube fail closed until their credentials
 // exist; PageSpeed is measured by the worker, never here.
 const webDependencies = {
@@ -363,7 +363,7 @@ const app = await buildApp({
       // Decided with their own record, under their own permission: the pipeline's outreach and
       // proposals (ADR 0036), content reviews (ADR 0037), gap documents (ADR 0038), playbook
       // lessons (ADR 0040), budget proposals (ADR 0042), persona confirmations (ADR 0035), the
-      // brand research gate (ADR 0046) and the launch gates it replaced (ADR 0044; any left
+      // brand research gate (ADR 0047) and the launch gates it replaced (ADR 0044; any left
       // pending were cancelled by migration 0032, and they stay refused here).
       moduleDecidedKinds: [
         ...PIPELINE_APPROVAL_KINDS,

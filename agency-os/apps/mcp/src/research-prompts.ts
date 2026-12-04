@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
 /**
- * Brand research prompt (ADR 0046, ACTION_PLAN §8.15.4): the market and audience research that
+ * Brand research prompt (ADR 0047, ACTION_PLAN §8.15.4): the market and audience research that
  * fills the Research Dossier, a stage every brand goes through and every engine (content, ads,
  * B2B, web) builds on. It reads the brand's research program first, never a launch, and stops
  * when the research is not collecting.
@@ -17,7 +17,7 @@ export function researchMarketAndAudiencePrompt(
   focus?: string,
 ): string {
   const about = focus === undefined ? 'the brand’s market and audiences' : `this focus: ${focus}`;
-  return `Research ${about} for brand ${brandId} in workspace ${tenantId} and fill its Research Dossier (ACTION_PLAN §8.15.4, ADR 0046), with the Agency OS tools and your own web tools. This is the brand's own research, shared by content, ads, B2B and the website; it needs no launch project.
+  return `Research ${about} for brand ${brandId} in workspace ${tenantId} and fill its Research Dossier (ACTION_PLAN §8.15.4, ADR 0047), with the Agency OS tools and your own web tools. This is the brand's own research, shared by content, ads, B2B and the website; it needs no launch project.
 
 Steps (record as you go; nothing lives only in this chat):
 1. Call get_research_program first.

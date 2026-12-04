@@ -46,7 +46,7 @@ export interface ConnectionFactsSource {
 }
 
 /**
- * Where the brand's research program stands (the web module's public service, ADR 0046); a brand
+ * Where the brand's research program stands (the web module's public service, ADR 0047); a brand
  * with no program yet has a null stage.
  */
 export interface ResearchFactsSource {

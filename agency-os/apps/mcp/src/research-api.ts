@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { defined, type LaunchIntake } from './launch-api.js';
 
 /**
- * The brand research part of the Agency OS API (ADR 0046), as the MCP server reads it: the
+ * The brand research part of the Agency OS API (ADR 0047), as the MCP server reads it: the
  * brand's research program and its next step, the research scope, the research artefacts, the
  * GEO baseline and the Research Dossier. None of it needs a launch. Deciding the research gate is
  * not here: a person does it in the Ops Console. Responses are passed on as the API gives them

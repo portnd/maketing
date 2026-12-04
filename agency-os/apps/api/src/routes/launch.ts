@@ -6,7 +6,7 @@ import { intakeBody, projectViewDto, reopenBody } from './launch-schemas.js';
 import { brandParams } from './research-schemas.js';
 
 /**
- * Website launches (ADR 0044 as amended by ADR 0046, ACTION_PLAN §8.15): one per brand, the stage
+ * Website launches (ADR 0044 as amended by ADR 0047, ACTION_PLAN §8.15): one per brand, the stage
  * machine from intake to strategy. Research is the brand's research program
  * (`/brands/:brandId/research`): a launch waits at research until it is approved and records the
  * dossier version it consumes when the strategy starts. No model calls.
@@ -55,7 +55,7 @@ export const launchRoutes: FastifyPluginCallbackZod<{ launch: LaunchPort }> = (
           'D14: 1–3 goals; one audience each of b2c (line_add or booking_request) and b2b ' +
           '(b2b_quote); the current site (https) or null; up to 10 constraints. The 28/90-day ' +
           'baseline is captured from analytics with each save. Only at intake (409 ' +
-          '`brief_locked`). Research does not wait for the intake (ADR 0046).',
+          '`brief_locked`). Research does not wait for the intake (ADR 0047).',
         tags,
         params: brandParams,
         body: intakeBody,

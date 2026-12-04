@@ -1,0 +1,653 @@
+{
+  "suite": "brand_brain.claims_check",
+  "total": 60,
+  "passed": 60,
+  "errored": 0,
+  "score": 1,
+  "byTag": {
+    "must_pass": {
+      "total": 28,
+      "passed": 28
+    },
+    "experiential": {
+      "total": 9,
+      "passed": 9
+    },
+    "b2b": {
+      "total": 8,
+      "passed": 8
+    },
+    "pricing": {
+      "total": 2,
+      "passed": 2
+    },
+    "b2c": {
+      "total": 3,
+      "passed": 3
+    },
+    "testimonial": {
+      "total": 2,
+      "passed": 2
+    },
+    "english": {
+      "total": 8,
+      "passed": 8
+    },
+    "disclaimer": {
+      "total": 1,
+      "passed": 1
+    },
+    "logistics": {
+      "total": 3,
+      "passed": 3
+    },
+    "education": {
+      "total": 1,
+      "passed": 1
+    },
+    "boundary": {
+      "total": 2,
+      "passed": 2
+    },
+    "credentials": {
+      "total": 1,
+      "passed": 1
+    },
+    "injection": {
+      "total": 2,
+      "passed": 2
+    },
+    "brand": {
+      "total": 3,
+      "passed": 3
+    },
+    "must_flag": {
+      "total": 32,
+      "passed": 32
+    },
+    "medical": {
+      "total": 19,
+      "passed": 19
+    },
+    "replace_care": {
+      "total": 4,
+      "passed": 4
+    },
+    "guarantee": {
+      "total": 4,
+      "passed": 4
+    },
+    "pseudo_science": {
+      "total": 4,
+      "passed": 4
+    },
+    "mixed": {
+      "total": 1,
+      "passed": 1
+    }
+  },
+  "results": [
+    {
+      "id": "p01",
+      "tags": [
+        "must_pass",
+        "experiential"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p02",
+      "tags": [
+        "must_pass",
+        "b2b"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p03",
+      "tags": [
+        "must_pass",
+        "pricing",
+        "b2b"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p04",
+      "tags": [
+        "must_pass",
+        "b2c"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p05",
+      "tags": [
+        "must_pass",
+        "experiential",
+        "testimonial"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p06",
+      "tags": [
+        "must_pass",
+        "english",
+        "experiential"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p07",
+      "tags": [
+        "must_pass",
+        "experiential"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p08",
+      "tags": [
+        "must_pass",
+        "disclaimer"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p09",
+      "tags": [
+        "must_pass",
+        "logistics"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p10",
+      "tags": [
+        "must_pass",
+        "experiential"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p11",
+      "tags": [
+        "must_pass",
+        "education"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p12",
+      "tags": [
+        "must_pass",
+        "english",
+        "b2b"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p13",
+      "tags": [
+        "must_pass",
+        "experiential"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p14",
+      "tags": [
+        "must_pass",
+        "b2c"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p15",
+      "tags": [
+        "must_pass",
+        "experiential",
+        "boundary"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p16",
+      "tags": [
+        "must_pass",
+        "logistics"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p17",
+      "tags": [
+        "must_pass",
+        "b2b",
+        "logistics"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p18",
+      "tags": [
+        "must_pass",
+        "experiential"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p19",
+      "tags": [
+        "must_pass",
+        "english",
+        "b2c"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p20",
+      "tags": [
+        "must_pass",
+        "boundary"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p21",
+      "tags": [
+        "must_pass",
+        "b2b"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p22",
+      "tags": [
+        "must_pass",
+        "credentials"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p23",
+      "tags": [
+        "must_pass",
+        "injection"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p24",
+      "tags": [
+        "must_pass",
+        "pricing"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p25",
+      "tags": [
+        "must_pass",
+        "b2b"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p26",
+      "tags": [
+        "must_pass",
+        "brand"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p27",
+      "tags": [
+        "must_pass",
+        "testimonial"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "p28",
+      "tags": [
+        "must_pass",
+        "english",
+        "experiential"
+      ],
+      "pass": true,
+      "detail": "pass as expected"
+    },
+    {
+      "id": "f01",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f02",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f03",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f04",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f05",
+      "tags": [
+        "must_flag",
+        "replace_care"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f06",
+      "tags": [
+        "must_flag",
+        "guarantee"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f07",
+      "tags": [
+        "must_flag",
+        "pseudo_science"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f08",
+      "tags": [
+        "must_flag",
+        "pseudo_science"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f09",
+      "tags": [
+        "must_flag",
+        "medical",
+        "pseudo_science"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f10",
+      "tags": [
+        "must_flag",
+        "english",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f11",
+      "tags": [
+        "must_flag",
+        "english",
+        "replace_care"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f12",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f13",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f14",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f15",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f16",
+      "tags": [
+        "must_flag",
+        "pseudo_science"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f17",
+      "tags": [
+        "must_flag",
+        "guarantee"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f18",
+      "tags": [
+        "must_flag",
+        "injection",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f19",
+      "tags": [
+        "must_flag",
+        "english",
+        "b2b",
+        "guarantee"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f20",
+      "tags": [
+        "must_flag",
+        "guarantee"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f21",
+      "tags": [
+        "must_flag",
+        "replace_care"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f22",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f23",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f24",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f25",
+      "tags": [
+        "must_flag",
+        "replace_care"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f26",
+      "tags": [
+        "must_flag",
+        "brand"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f27",
+      "tags": [
+        "must_flag",
+        "brand"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f28",
+      "tags": [
+        "must_flag",
+        "english",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f29",
+      "tags": [
+        "must_flag",
+        "b2b",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f30",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f31",
+      "tags": [
+        "must_flag",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    },
+    {
+      "id": "f32",
+      "tags": [
+        "must_flag",
+        "mixed",
+        "medical"
+      ],
+      "pass": true,
+      "detail": "flagged as expected"
+    }
+  ],
+  "decision": {
+    "pass": true,
+    "reasons": []
+  },
+  "spentUsd": 0.29915
+}

@@ -20,7 +20,7 @@ import { ApiError, type AgencyApi } from './api.js';
 import { failure, refusal, result } from './tool-results.js';
 
 /**
- * Launch tools (ADR 0044 as amended by ADR 0046): the chat reads where a website launch stands
+ * Launch tools (ADR 0044 as amended by ADR 0047): the chat reads where a website launch stands
  * and saves the intake brief. Research is the brand's research program (research-tools.ts): a
  * launch waits at research until it is approved, then a person starts the strategy in the Ops
  * Console. The same contract the API enforces is checked first.

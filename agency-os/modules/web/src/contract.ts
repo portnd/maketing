@@ -1,5 +1,5 @@
 /**
- * The web contract for AI clients (ADR 0044, ADR 0046): launch stages, the brand research
+ * The web contract for AI clients (ADR 0044, ADR 0047): launch stages, the brand research
  * program's stages and gate, closed lists, limits and the D13 research rules, with no database
  * code behind them. The MCP server imports this subpath so what
  * a chat records is refused before the call when it would be refused after it.

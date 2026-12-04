@@ -529,7 +529,7 @@ export async function retirePersonaAction(
   return finish(await insight.retirePersona(await requireApi('/'), tenantId, brandId, personaId));
 }
 
-// Website launches (ADR 0044 as amended by ADR 0046).
+// Website launches (ADR 0044 as amended by ADR 0047).
 
 export async function saveLaunchIntakeAction(
   tenantId: string,
@@ -567,7 +567,7 @@ export async function startLaunchStrategyAction(
   return finish(await launch.startStrategy(await requireApi('/'), tenantId, brandId));
 }
 
-// Brand research (ADR 0046).
+// Brand research (ADR 0047).
 
 export async function saveResearchScopeAction(
   tenantId: string,

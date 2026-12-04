@@ -1,4 +1,4 @@
-/** The brand research tools and prompt over MCP (ADR 0046), and the research API client. */
+/** The brand research tools and prompt over MCP (ADR 0047), and the research API client. */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';
@@ -181,7 +181,7 @@ describe('brand research over MCP', () => {
       'getResearchDossier',
       'submitResearchForApproval',
     ]);
-    // Nothing here reads or needs a launch project (ADR 0046).
+    // Nothing here reads or needs a launch project (ADR 0047).
     expect(api.calls.some((call) => call.method.includes('Launch'))).toBe(false);
     expect(api.calls[1]?.args[3]).toEqual(SCOPE);
     expect(api.calls[3]?.args[3]).toEqual({ cluster: 'price', limit: 500 });

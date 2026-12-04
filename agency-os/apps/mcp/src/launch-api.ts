@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * The launch part of the Agency OS API (ADR 0044 as amended by ADR 0046), as the MCP server reads
+ * The launch part of the Agency OS API (ADR 0044 as amended by ADR 0047), as the MCP server reads
  * it: the launch project, its next step and the brand research it waits on or consumed, and the
  * intake. Research lives in research-api.ts. Responses are passed on as the API gives them; only
  * the fields the tools rely on are checked.

@@ -1,4 +1,4 @@
--- Brand research programs (ADR 0046), step 4: validates the dossier foreign keys added NOT VALID
+-- Brand research programs (ADR 0047), step 4: validates the dossier foreign keys added NOT VALID
 -- in 0044. VALIDATE takes only a SHARE UPDATE EXCLUSIVE lock, so reads and writes continue.
 
 SET LOCAL lock_timeout = '5s';
