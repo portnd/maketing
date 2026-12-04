@@ -22,6 +22,8 @@ const asId = (value: unknown): string | undefined =>
  * - the brand research gate (ADR 0047): the brand's research tab, which shows the dossier and its
  *   checks, under `research.manage`; the launch gates it replaced (ADR 0044) link there too, for
  *   any request still listed from before.
+ * - review replies and review requests (ADR 0050): the brand's Local / รีวิว tab, at the reply
+ *   or request with the review it answers, under `local_search.approve`.
  * Undefined for every other kind. The payload is data from the API; only well-formed ids make
  * it into a link.
  */
@@ -59,6 +61,14 @@ export function moduleDecisionHref(tenantId: string, approval: Approval): string
     approval.kind === 'web.launch.personas_confirmed'
   ) {
     return `${brand}/research#gate`;
+  }
+  if (approval.kind === 'local_search.review_reply') {
+    const replyId = asId(approval.payload['replyId']);
+    return replyId === undefined ? undefined : `${brand}/local#reply-${replyId}`;
+  }
+  if (approval.kind === 'local_search.review_request') {
+    const requestId = asId(approval.payload['requestId']);
+    return requestId === undefined ? undefined : `${brand}/local#request-${requestId}`;
   }
   if (approval.kind === 'media.budget_proposal') {
     const proposalId = asId(approval.subject.id);

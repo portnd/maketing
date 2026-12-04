@@ -21,6 +21,8 @@ import {
   type ExtractBrandProfileInput,
 } from '../workflows/extract-brand-profile.js';
 import type { SitePerformanceInput } from '../activities/web-activities.js';
+import type { BookingCompletedInput, DealWonInput } from '../activities/local-search-activities.js';
+import { reviewRequestForBooking, reviewRequestForDeal } from '../workflows/local-search.js';
 import { sitePerformanceMeasurement } from '../workflows/site-performance.js';
 
 export const approvalGateWorkflowId = (approvalId: string): string => `approval-gate-${approvalId}`;
@@ -34,6 +36,20 @@ export const brandProfileExtractionWorkflowId = (extractionId: string): string =
   `brand-profile-extraction-${extractionId}`;
 
 export const sitePerformanceWorkflowId = (runId: string): string => `site-performance-${runId}`;
+
+export const bookingReviewRequestWorkflowId = (bookingId: string): string =>
+  `review-request-booking-${bookingId}`;
+
+export const dealReviewRequestWorkflowId = (dealId: string): string =>
+  `review-request-deal-${dealId}`;
+
+const bookingCompletedPayload = z.object({ bookingId: z.uuid(), brandId: z.uuid() });
+const dealStageChangedPayload = z.object({
+  dealId: z.uuid(),
+  brandId: z.uuid(),
+  accountId: z.uuid(),
+  to: z.string().min(1).max(40),
+});
 
 const documentAddedPayload = z.object({ documentId: z.uuid(), brandId: z.uuid() });
 const contentPublishedPayload = z.object({ itemId: z.uuid(), brandId: z.uuid() });
@@ -163,6 +179,42 @@ export function createTemporalEventPublisher(options: TemporalPublisherOptions):
             options.workflows.start(sitePerformanceMeasurement, {
               ...start,
               workflowId: sitePerformanceWorkflowId(payload.runId),
+              args: [input],
+            }),
+          );
+          return;
+        }
+        case 'booking.completed': {
+          // A review request draft when the brand's playbook asks after bookings (ADR 0050).
+          const payload = bookingCompletedPayload.parse(event.payload);
+          const input: BookingCompletedInput = {
+            tenantId: event.tenantId,
+            brandId: payload.brandId,
+            bookingId: payload.bookingId,
+          };
+          await idempotently(() =>
+            options.workflows.start(reviewRequestForBooking, {
+              ...start,
+              workflowId: bookingReviewRequestWorkflowId(payload.bookingId),
+              args: [input],
+            }),
+          );
+          return;
+        }
+        case 'pipeline.deal_stage_changed': {
+          // Only a won deal can ask for a review (quote_project, b2b_sales; ADR 0050).
+          const payload = dealStageChangedPayload.parse(event.payload);
+          if (payload.to !== 'won') return;
+          const input: DealWonInput = {
+            tenantId: event.tenantId,
+            brandId: payload.brandId,
+            dealId: payload.dealId,
+            accountId: payload.accountId,
+          };
+          await idempotently(() =>
+            options.workflows.start(reviewRequestForDeal, {
+              ...start,
+              workflowId: dealReviewRequestWorkflowId(payload.dealId),
               args: [input],
             }),
           );

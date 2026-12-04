@@ -57,6 +57,8 @@ describe('data requirement registry', () => {
       'reporting.search_console': { kind: 'connection', provider: 'search_console' },
       'reporting.ga4': { kind: 'connection', provider: 'ga4' },
       'reporting.meta_ads': { kind: 'connection', provider: 'meta_ads' },
+      'local_search.google_business_profile_manager': { kind: 'gbp_manager_access' },
+      'local_search.location_verified': { kind: 'gbp_location_verified' },
     });
   });
 
@@ -70,7 +72,6 @@ describe('data requirement registry', () => {
       'media.approved_budget',
       'media.meta_pixel_capi',
       'conversation.line_oa_messaging_api',
-      'local_search.google_business_profile_manager',
       'booking.services',
       'booking.providers',
       'booking.availability',

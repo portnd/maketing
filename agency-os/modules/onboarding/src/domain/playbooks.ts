@@ -135,6 +135,14 @@ export const CLAIM_PACK_SEEDS: Readonly<Record<ClaimPack, readonly string[]>> = 
   ],
 };
 
+/**
+ * What finished piece of work makes a brand ask a customer for a Google review (ADR 0050): a
+ * completed booking, or a won deal for brands that quote. Only these system events exist; there
+ * is no job-completion event yet, so installers are asked about once their deal is won.
+ */
+export const REVIEW_REQUEST_TRIGGERS = ['booking_completed', 'deal_won'] as const;
+export type ReviewRequestTrigger = (typeof REVIEW_REQUEST_TRIGGERS)[number];
+
 export interface Playbook {
   readonly model: BusinessModel;
   /**
@@ -154,6 +162,11 @@ export interface Playbook {
   readonly channelMix: Readonly<Record<Audience, string>>;
   /** Claims the model never allows whatever the pack, seeding a new brand's guardrails. */
   readonly prohibitedClaimSeeds: readonly string[];
+  /**
+   * The events that open a review request draft (ADR 0050); empty: requests are made by hand
+   * only. Every request is still approved and sent by a person.
+   */
+  readonly reviewRequestTriggers: readonly ReviewRequestTrigger[];
 }
 
 const NO_CHANNELS = 'not served by this business model';
@@ -192,6 +205,7 @@ export const PLAYBOOKS: Readonly<Record<BusinessModel, Playbook>> = {
       b2b: 'LinkedIn and the website',
     },
     prohibitedClaimSeeds: [],
+    reviewRequestTriggers: ['booking_completed'],
   },
   quote_project: {
     model: 'quote_project',
@@ -225,6 +239,7 @@ export const PLAYBOOKS: Readonly<Record<BusinessModel, Playbook>> = {
       b2b: 'the website, LinkedIn, Facebook and LINE',
     },
     prohibitedClaimSeeds: ['ราคานี้ไม่มีค่าใช้จ่ายเพิ่มแน่นอน', 'no extra costs guaranteed'],
+    reviewRequestTriggers: ['deal_won'],
   },
   b2b_sales: {
     model: 'b2b_sales',
@@ -252,6 +267,7 @@ export const PLAYBOOKS: Readonly<Record<BusinessModel, Playbook>> = {
     },
     channelMix: { b2c: NO_CHANNELS, b2b: 'LinkedIn, the website and email' },
     prohibitedClaimSeeds: [],
+    reviewRequestTriggers: ['deal_won'],
   },
   ecommerce: {
     model: 'ecommerce',
@@ -282,6 +298,7 @@ export const PLAYBOOKS: Readonly<Record<BusinessModel, Playbook>> = {
       b2b: 'the website and LINE',
     },
     prohibitedClaimSeeds: [],
+    reviewRequestTriggers: [],
   },
   local_retail: {
     model: 'local_retail',
@@ -314,6 +331,7 @@ export const PLAYBOOKS: Readonly<Record<BusinessModel, Playbook>> = {
       b2b: 'LINE and Facebook',
     },
     prohibitedClaimSeeds: [],
+    reviewRequestTriggers: [],
   },
   lead_gen: {
     model: 'lead_gen',
@@ -345,6 +363,7 @@ export const PLAYBOOKS: Readonly<Record<BusinessModel, Playbook>> = {
       b2b: 'LinkedIn, the website and the landing page',
     },
     prohibitedClaimSeeds: [],
+    reviewRequestTriggers: [],
   },
 };
 

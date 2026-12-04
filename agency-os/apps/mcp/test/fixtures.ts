@@ -711,6 +711,60 @@ export const LAUNCH_DOSSIER = {
   ],
 };
 
+export const LOCATION = '01938f3e-0000-7000-8000-00000000c001';
+export const REVIEW = '01938f3e-0000-7000-8000-00000000c002';
+export const REPLY = '01938f3e-0000-7000-8000-00000000c003';
+export const LOCAL_LOCATION = {
+  id: LOCATION,
+  placeId: 'ChIJ0000000000000000',
+  reviewUrl: 'https://g.page/r/example-listing/review',
+  name: 'บ้านเสียงบำบัด สาขาตัวอย่าง',
+  categories: ['สปา'],
+  verified: true,
+  managerAccess: true,
+};
+export const LOCAL_RATING = {
+  id: '01938f3e-0000-7000-8000-00000000c004',
+  locationId: LOCATION,
+  capturedOn: '2026-12-03',
+  rating: 4.7,
+  reviewCount: 32,
+  source: 'manual',
+};
+export const LOCAL_REVIEW = {
+  id: REVIEW,
+  locationId: LOCATION,
+  rating: 2,
+  reviewedOn: '2026-12-01',
+  body: 'รอนานกว่าที่นัดไว้',
+  ownerReplied: false,
+  escalation: 'open',
+};
+export const LOCAL_REPLY = {
+  id: REPLY,
+  reviewId: REVIEW,
+  body: 'ขออภัยค่ะ รบกวนทักไลน์ของร้านเพื่อให้ทีมงานช่วยดูแลนะคะ',
+  status: 'draft',
+};
+export const LOCAL_REQUEST = {
+  id: '01938f3e-0000-7000-8000-00000000c005',
+  contact: { kind: 'booking_customer', ref: '01938f3e-0000-7000-8000-00000000c006' },
+  trigger: 'booking_completed',
+  channel: 'line',
+  message: 'ขอบคุณที่ใช้บริการค่ะ',
+  status: 'draft',
+  createdAt: '2026-12-03T03:00:00.000Z',
+};
+export const LOCAL_FACT_CHECK = {
+  id: '01938f3e-0000-7000-8000-00000000c007',
+  assistant: 'chatgpt',
+  observedOn: '2026-12-02',
+  topic: 'price',
+  verdict: 'outdated',
+  fixTarget: 'website',
+  status: 'open',
+};
+
 export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[] }[] } {
   const calls: { method: string; args: unknown[] }[] = [];
   const record = <T>(method: string, args: unknown[], value: T) => {
@@ -1212,6 +1266,28 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         },
         allowedActions: ['approve', 'reject'],
       }),
+    recordGbpLocation: (...args) => record('recordGbpLocation', args, LOCAL_LOCATION),
+    recordRatingSnapshot: (...args) => record('recordRatingSnapshot', args, LOCAL_RATING),
+    importReviews: (...args) =>
+      record('importReviews', args, {
+        received: 2,
+        imported: 1,
+        duplicates: 1,
+        escalated: 1,
+        reviews: [LOCAL_REVIEW],
+      }),
+    listReviews: (...args) =>
+      record('listReviews', args, { items: [LOCAL_REVIEW], nextCursor: 'next-page' }),
+    getReview: (...args) => record('getReview', args, LOCAL_REVIEW),
+    draftReviewReply: (...args) => record('draftReviewReply', args, LOCAL_REPLY),
+    submitReviewReply: (...args) =>
+      record('submitReviewReply', args, {
+        ...LOCAL_REPLY,
+        status: 'pending_approval',
+        approvalId: '01938f3e-0000-7000-8000-00000000c008',
+      }),
+    listReviewRequests: (...args) => record('listReviewRequests', args, { items: [LOCAL_REQUEST] }),
+    recordGeoFactCheck: (...args) => record('recordGeoFactCheck', args, LOCAL_FACT_CHECK),
     getLaunchProject: (...args) => record('getLaunchProject', args, LAUNCH_VIEW),
     saveLaunchIntake: (...args) => record('saveLaunchIntake', args, LAUNCH_VIEW),
     getResearchProgram: (...args) => record('getResearchProgram', args, RESEARCH_VIEW),
