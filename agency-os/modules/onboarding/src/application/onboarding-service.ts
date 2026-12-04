@@ -13,6 +13,7 @@ import type {
   BrandFactsSource,
   BrandRef,
   ConnectionFactsSource,
+  LocalSearchFactsSource,
   RequirementStatusStore,
   ResearchFactsSource,
 } from './ports.js';
@@ -22,6 +23,7 @@ export interface OnboardingServiceDependencies {
   readonly brandFacts: BrandFactsSource;
   readonly connectionFacts: ConnectionFactsSource;
   readonly researchFacts: ResearchFactsSource;
+  readonly localSearchFacts: LocalSearchFactsSource;
 }
 
 export type SetRequirementStatusCommand = BrandRef &
@@ -49,20 +51,29 @@ const NO_FACTS: AutoFacts = {
   approvedProfileVersion: null,
   connections: [],
   research: { stage: null, approvedDossierVersion: null },
+  localSearch: { locations: 0, managerAccess: 0, verified: 0 },
 };
 
 export function createOnboardingService(deps: OnboardingServiceDependencies): OnboardingService {
   return {
     async getReadiness(ref) {
       // Independent reads, each in its own module and transaction (no cross-module joins).
-      const [brand, connections, research, recorded] = await Promise.all([
+      const [brand, connections, research, localSearch, recorded] = await Promise.all([
         deps.brandFacts.brandFacts(ref),
         deps.connectionFacts.connections(ref),
         deps.researchFacts.research(ref),
+        deps.localSearchFacts.localSearch(ref),
         deps.store.list(ref),
       ]);
       if (!brand.ok) return brand;
-      return ok(assessReadiness(REQUIREMENTS, recorded, { ...brand.value, connections, research }));
+      return ok(
+        assessReadiness(REQUIREMENTS, recorded, {
+          ...brand.value,
+          connections,
+          research,
+          localSearch,
+        }),
+      );
     },
 
     async setRequirementStatus(command) {

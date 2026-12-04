@@ -106,9 +106,20 @@ export interface ResearchFact {
   readonly approvedDossierVersion: number | null;
 }
 
+/**
+ * The brand's Google Business Profile listings as the Local Search engine recorded them
+ * (ADR 0050): how many there are, and how many the agency manages and Google has verified.
+ */
+export interface LocalSearchFact {
+  readonly locations: number;
+  readonly managerAccess: number;
+  readonly verified: number;
+}
+
 export interface AutoFacts extends BrandFacts {
   readonly connections: readonly ConnectionFact[];
   readonly research: ResearchFact;
+  readonly localSearch: LocalSearchFact;
 }
 
 /** What a person recorded about a manual requirement. */
@@ -177,7 +188,34 @@ export function deriveStatus(fact: AutoFact, facts: AutoFacts): Derived {
     }
     case 'research_approved':
       return researchStatus(facts.research);
+    case 'gbp_manager_access':
+      return listingStatus(facts.localSearch, facts.localSearch.managerAccess, {
+        yes: 'เอเจนซี่เป็น manager แล้ว',
+        none: 'เอเจนซี่ยังไม่ได้เป็น manager',
+      });
+    case 'gbp_location_verified':
+      return listingStatus(facts.localSearch, facts.localSearch.verified, {
+        yes: 'Google ยืนยันแล้ว',
+        none: 'Google ยังไม่ยืนยัน',
+      });
   }
+}
+
+/**
+ * A listing fact is proven when at least one recorded listing has it. A person records it from
+ * what Google Business Profile shows (manual mode until API access, C5), so the system holds the
+ * record itself: verified, like stored documents.
+ */
+function listingStatus(
+  listings: LocalSearchFact,
+  matching: number,
+  words: { readonly yes: string; readonly none: string },
+): Derived {
+  if (listings.locations === 0) return { status: 'missing', note: null };
+  const total = String(listings.locations);
+  return matching === 0
+    ? { status: 'missing', note: `บันทึกโปรไฟล์ไว้ ${total} แห่ง ${words.none}` }
+    : { status: 'verified', note: `${words.yes} ${String(matching)} จาก ${total} แห่ง` };
 }
 
 /** Approved research is proven by its dossier version; a submitted one waits for a decision. */

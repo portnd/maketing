@@ -148,6 +148,21 @@ import {
   createMediaBrandSource,
   createMediaPerformanceSource,
 } from '../src/adapters/media.js';
+import {
+  APPROVAL_KINDS as LOCAL_SEARCH_APPROVAL_KINDS,
+  createKyselyLocalSearchUnitOfWork,
+  createLocalSearchService,
+  createUnconfiguredGbpConnector,
+  type LocalSearchService,
+} from '@agency-os/local-search';
+import {
+  createLocalSearchAdapter,
+  createLocalSearchApprovals,
+  createLocalSearchBrandFacts,
+  createLocalSearchContentIdeas,
+  createLocalSearchFacts,
+  createLocalSearchResearch,
+} from '../src/adapters/local-search.js';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
 import { PERMISSIONS } from '../src/auth/permissions.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
@@ -241,6 +256,8 @@ describe('API end to end (PostgreSQL + RLS)', () => {
   let issuer: TestIssuer;
   /** The worker's side of Brand Brain (embedding), driven directly here. */
   let brandBrain: BrandBrainService;
+  /** The worker's side of Local Search (event-triggered review requests), driven directly here. */
+  let localSearch: LocalSearchService;
 
   beforeAll(async () => {
     db = createDatabase({
@@ -364,6 +381,19 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       ids: uuidV7Generator,
       clock: fixedClock,
     };
+    localSearch = createLocalSearchService({
+      uow: createKyselyLocalSearchUnitOfWork({
+        db,
+        ids: uuidV7Generator,
+        approvalsIn: createLocalSearchApprovals({ ids: uuidV7Generator, clock: fixedClock }),
+      }),
+      brands: createLocalSearchBrandFacts(brandBrain),
+      research: createLocalSearchResearch(createResearchService(webDependencies)),
+      content: createLocalSearchContentIdeas(contentService),
+      gbp: createUnconfiguredGbpConnector(),
+      ids: uuidV7Generator,
+      clock: fixedClock,
+    });
     app = await buildApp({
       logger: createLogger({ service: 'api-e2e', level: 'silent', environment: 'test' }),
       version: 'e2e',
@@ -388,6 +418,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             MEDIA_PROPOSAL_KIND,
             PERSONA_APPROVAL_KIND,
             RESEARCH_APPROVAL_KIND,
+            ...Object.values(LOCAL_SEARCH_APPROVAL_KINDS),
             ...Object.values(LEGACY_LAUNCH_GATE_KINDS),
           ],
         }),
@@ -415,6 +446,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           brandFacts: createBrandBrainFacts(brandBrain),
           connectionFacts: createAnalyticsFacts(connections),
           researchFacts: createResearchFacts(createResearchProgramService(webDependencies)),
+          localSearchFacts: createLocalSearchFacts(localSearch),
         }),
       ),
       booking: (() => {
@@ -455,6 +487,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       ),
       content: createContentAdapter(contentService, createLandingPageSource(growth)),
       launch: createLaunchAdapter(createLaunchService(webDependencies)),
+      localSearch: createLocalSearchAdapter(localSearch),
       research: createResearchAdapter(
         createResearchProgramService(webDependencies),
         createResearchService(webDependencies),
@@ -2678,6 +2711,249 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           )
         ).statusCode,
       ).toBe(403);
+    });
+  });
+
+  describe('Local Search', () => {
+    const call = async (
+      subject: string,
+      method: 'GET' | 'POST' | 'PUT',
+      url: string,
+      payload?: Record<string, unknown>,
+    ) =>
+      app.inject({
+        method,
+        url,
+        headers: { authorization: `Bearer ${await issuer.sign({ sub: subject })}` },
+        ...(payload !== undefined && { payload }),
+      });
+
+    it('records a listing, imports de-identified reviews, escalates and routes the reply through its own approval', async () => {
+      const owner = await seed('agency_owner');
+      const brands = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', brands, { name: 'Lampang Solar' })).json<{
+        id: string;
+      }>().id;
+      expect(
+        (
+          await call(owner.subject, 'PUT', `${brands}/${brandId}/business-model`, {
+            businessModel: 'quote_project',
+            claimPacks: ['financial_return'],
+          })
+        ).statusCode,
+      ).toBe(200);
+      const base = `${brands}/${brandId}/local-search`;
+      interface Report {
+        readonly requirements: readonly { readonly key: string; readonly status: string }[];
+      }
+      const readiness = async () =>
+        Object.fromEntries(
+          (await call(owner.subject, 'GET', `${brands}/${brandId}/onboarding/readiness`))
+            .json<Report>()
+            .requirements.filter((row) => row.key.startsWith('local_search.'))
+            .map((row) => [row.key, row.status]),
+        );
+      expect(await readiness()).toEqual({
+        'local_search.google_business_profile_manager': 'missing',
+        'local_search.location_verified': 'missing',
+      });
+
+      const location = await call(owner.subject, 'POST', `${base}/locations`, {
+        placeId: 'ChIJfictionalLampang01',
+        reviewUrl: 'https://g.page/r/fictional-lampang/review',
+        name: 'Lampang Solar',
+        categories: ['Solar energy contractor'],
+        verified: true,
+        managerAccess: true,
+      });
+      expect(location.statusCode).toBe(201);
+      const locationId = location.json<{ id: string }>().id;
+      expect(await readiness()).toEqual({
+        'local_search.google_business_profile_manager': 'verified',
+        'local_search.location_verified': 'verified',
+      });
+
+      const rating = await call(owner.subject, 'POST', `${base}/locations/${locationId}/ratings`, {
+        capturedOn: '2026-11-30',
+        rating: 4.6,
+        reviewCount: 18,
+      });
+      expect(rating.json()).toMatchObject({ rating: 4.6, ratingX100: 460, reviewCount: 18 });
+
+      const csv = [
+        'review_id,reviewer,rating,date,text',
+        'fictional-r1,สมชาย ทดสอบ,2,2026-11-28,สมชาย รอช่างนานมาก โทร 0812345678',
+        'fictional-r2,Anna Example,5,2026-11-29,Great work by the team',
+      ].join('\n');
+      const imported = await call(
+        owner.subject,
+        'POST',
+        `${base}/locations/${locationId}/reviews/import`,
+        { csv },
+      );
+      expect(imported.json()).toMatchObject({ received: 2, imported: 2, escalated: 1 });
+      expect(imported.body).not.toContain('สมชาย');
+      expect(imported.body).not.toContain('0812345678');
+      const again = await call(
+        owner.subject,
+        'POST',
+        `${base}/locations/${locationId}/reviews/import`,
+        { csv },
+      );
+      expect(again.json()).toMatchObject({ imported: 0, duplicates: 2 });
+
+      const negative = await call(owner.subject, 'GET', `${base}/reviews?escalation=open`);
+      const [review] = negative.json<{ items: { id: string; rating: number }[] }>().items;
+      expect(review).toMatchObject({ rating: 2 });
+      const reviewId = review?.id ?? '';
+
+      const refused = await call(owner.subject, 'POST', `${base}/reviews/${reviewId}/replies`, {
+        body: 'ขอบคุณค่ะ เราคืนเงินให้เต็มจำนวน',
+      });
+      expect(refused.statusCode).toBe(400);
+      const drafted = await call(owner.subject, 'POST', `${base}/reviews/${reviewId}/replies`, {
+        body: 'ขออภัยในความไม่สะดวกค่ะ รบกวนติดต่อเราทางไลน์ของร้าน เพื่อให้ทีมงานดูแลต่อค่ะ',
+      });
+      expect(drafted.statusCode).toBe(201);
+      const replyId = drafted.json<{ id: string }>().id;
+      const submitted = await call(owner.subject, 'POST', `${base}/replies/${replyId}/submit`);
+      expect(submitted.json()).toMatchObject({ status: 'pending_approval' });
+      const approvalId = submitted.json<{ approvalId: string }>().approvalId;
+      const queue = await call(owner.subject, 'GET', `/v1/tenants/${owner.tenantId}/approvals`);
+      expect(queue.json()).toMatchObject({
+        items: [
+          {
+            id: approvalId,
+            kind: 'local_search.review_reply',
+            payload: { replyId, reviewId, rating: 2 },
+          },
+        ],
+      });
+      // The generic queue cannot decide it: local_search.approve decides, with the reply.
+      const generic = await call(
+        owner.subject,
+        'POST',
+        `/v1/tenants/${owner.tenantId}/approvals/${approvalId}/decision`,
+        { decision: 'approve' },
+      );
+      expect(generic.statusCode).toBe(409);
+      const approved = await call(owner.subject, 'POST', `${base}/replies/${replyId}/approve`, {
+        note: 'ok',
+      });
+      expect(approved.json()).toMatchObject({ status: 'approved', decidedBy: owner.userId });
+      const posted = await call(owner.subject, 'POST', `${base}/replies/${replyId}/mark-posted`);
+      expect(posted.json()).toMatchObject({ status: 'posted', postedBy: owner.userId });
+      const approvalRow = await withClient(adminUrl, (client) =>
+        client.query<{ status: string; decided_by: string }>(
+          'SELECT status, decided_by FROM core.approval_requests WHERE id = $1',
+          [approvalId],
+        ),
+      );
+      expect(approvalRow.rows).toEqual([{ status: 'approved', decided_by: owner.userId }]);
+
+      // An approval request that expired meanwhile cannot be decided: the reply stays pending.
+      const positive = (
+        await call(owner.subject, 'GET', `${base}/reviews?locationId=${locationId}`)
+      )
+        .json<{ items: { id: string; rating: number }[] }>()
+        .items.find((row) => row.rating === 5);
+      const thanks = await call(
+        owner.subject,
+        'POST',
+        `${base}/reviews/${positive?.id ?? ''}/replies`,
+        {
+          body: 'ขอบคุณมากค่ะ ดีใจที่ทีมงานดูแลได้ดี',
+        },
+      );
+      const thanksId = thanks.json<{ id: string }>().id;
+      const pending = await call(owner.subject, 'POST', `${base}/replies/${thanksId}/submit`);
+      await withClient(adminUrl, (client) =>
+        client.query("UPDATE core.approval_requests SET status = 'expired' WHERE id = $1", [
+          pending.json<{ approvalId: string }>().approvalId,
+        ]),
+      );
+      const late = await call(owner.subject, 'POST', `${base}/replies/${thanksId}/approve`, {});
+      expect(late.statusCode).toBe(409);
+      expect(
+        (await call(owner.subject, 'GET', `${base}/replies/${thanksId}`)).json(),
+      ).toMatchObject({ status: 'pending_approval' });
+
+      const outbox = await withClient(adminUrl, (client) =>
+        client.query<{ payload: Record<string, unknown> }>(
+          "SELECT payload FROM core.outbox_events WHERE tenant_id = $1 AND event_type = 'local_search.negative_review_escalated'",
+          [owner.tenantId],
+        ),
+      );
+      expect(outbox.rows.map((row) => row.payload)).toEqual([
+        { reviewId, brandId, locationId, rating: 2 },
+      ]);
+      const audit = await withClient(adminUrl, (client) =>
+        client.query<{ action: string; metadata: unknown }>(
+          "SELECT action, metadata FROM core.audit_events WHERE tenant_id = $1 AND action LIKE 'local_search.%' ORDER BY seq",
+          [owner.tenantId],
+        ),
+      );
+      expect(audit.rows.map((row) => row.action)).toEqual(
+        expect.arrayContaining(['local_search.reviews_imported', 'local_search.reply_approved']),
+      );
+      const text = JSON.stringify([audit.rows, outbox.rows]);
+      for (const personal of ['สมชาย', 'Anna', '0812345678']) expect(text).not.toContain(personal);
+
+      // A won deal opens a review request draft for a quote_project brand (the worker's path).
+      const pipeline = `${brands}/${brandId}/pipeline`;
+      const accountId = (
+        await call(owner.subject, 'POST', `${pipeline}/accounts`, {
+          name: 'Fictional Factory Co., Ltd.',
+          source: 'referral',
+        })
+      ).json<{ id: string }>().id;
+      const dealId = (
+        await call(owner.subject, 'POST', `${pipeline}/deals`, {
+          accountId,
+          title: 'Rooftop 50 kW',
+          valueMinor: 150_000_000,
+        })
+      ).json<{ id: string }>().id;
+      for (const stage of ['contacted', 'proposal_sent', 'won']) {
+        expect(
+          (await call(owner.subject, 'POST', `${pipeline}/deals/${dealId}/stage`, { stage }))
+            .statusCode,
+        ).toBe(200);
+      }
+      const opened = await localSearch.openTriggeredRequest({
+        tenantId: owner.tenantId,
+        brandId: brandId as BrandId,
+        trigger: 'deal_won',
+        triggerRef: dealId,
+        contact: { kind: 'pipeline_account', ref: accountId },
+      });
+      expect(opened).toMatchObject({ ok: true, value: { outcome: 'opened' } });
+      const requests = await call(owner.subject, 'GET', `${base}/review-requests`);
+      expect(requests.json()).toMatchObject({
+        items: [
+          {
+            trigger: 'deal_won',
+            triggerRef: dealId,
+            contact: { kind: 'pipeline_account', ref: accountId },
+            status: 'draft',
+            locationId,
+          },
+        ],
+      });
+      expect(requests.json<{ items: { message?: string }[] }>().items[0]?.message).toContain(
+        'https://g.page/r/fictional-lampang/review',
+      );
+
+      const viewer = await seed('engineer');
+      expect(
+        (
+          await call(
+            viewer.subject,
+            'GET',
+            `/v1/tenants/${viewer.tenantId}/brands/${brandId}/local-search`,
+          )
+        ).statusCode,
+      ).toBe(404);
     });
   });
 });

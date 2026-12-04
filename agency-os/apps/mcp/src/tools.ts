@@ -26,6 +26,7 @@ import { registerGrowthTools, registerLearningTools } from './growth-tools.js';
 import { registerInsightTools } from './insight-tools.js';
 import { registerLaunchTools } from './launch-tools.js';
 import { registerResearchTools } from './research-tools.js';
+import { registerLocalSearchTools } from './local-search-tools.js';
 import { registerMediaTools } from './media-tools.js';
 import { registerPipelineTools } from './pipeline-tools.js';
 import { run } from './tool-results.js';
@@ -976,4 +977,5 @@ export function registerTools(server: McpServer, api: AgencyApi, token: string):
   registerInsightTools(server, api, token);
   registerLaunchTools(server, api, token);
   registerResearchTools(server, api, token);
+  registerLocalSearchTools(server, api, token);
 }

@@ -593,6 +593,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **GEO fact-check:** นอกจากวัดว่าแบรนด์ถูกพูดถึงไหม ให้ตรวจคำตอบของ AI search เทียบกับ Brand Profile ที่อนุมัติ (ราคา, บริการ, คำกล่าวอ้าง) ถ้าผิดให้เสนอเนื้อหาไปแก้ที่ต้นทาง
 - **Quick win:** รายงาน keyword ที่ติดหน้า 2 (อันดับ 11–20) จาก Search Console จัดอันดับตามโอกาส แล้วส่งเป็น content brief เข้า Content Engine (เผยแพร่หลังคนอนุมัติเท่านั้น)
 - **KPI:** การแสดงผลและการกดบน Maps, จำนวนและคะแนนรีวิว, อันดับคำค้นหลัก และ share of voice ในคำตอบของ AI
+- **สถานะ (2026-12-04, ADR 0050):** v1 สร้างแล้วในโหมดกรอกเอง/CSV ระหว่างรอ GBP API (C5): โปรไฟล์และคะแนน, รีวิวของแบรนด์เอง (ลบข้อมูลส่วนบุคคลตอนนำเข้า), คำตอบและคำขอรีวิวผ่าน approval, คำขอรีวิวตาม playbook (จองเสร็จ/ดีลปิดได้) พร้อมเพดาน 180 วันต่อคน, หน้าตามพื้นที่เข้า Content Engine และ GEO fact check; ยังไม่ได้ทำ: connector GBP API, การแจ้งเตือนรีวิวลบ (มี event ใน outbox แล้ว) และการส่ง keyword หน้า 2 เป็น brief อัตโนมัติ (ยังใช้ `get_seo_page_two` ใน chat)
 
 ### 8.7 B2B Pipeline Engine
 - **เป้าหมาย:** สร้างดีลองค์กรต่อเนื่องโดยไม่ต้องมีทีมขายใหญ่
@@ -716,7 +717,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
      - **Conversation:** สิทธิ์ LINE OA Messaging API
      - **Reporting:** สิทธิ์ GA4 และ Search Console, Meta Pixel/CAPI ที่ยิงถูกต้อง
      - **Media:** สิทธิ์ partner ใน Business Manager ของลูกค้า, วิธีชำระเงินของบัญชีโฆษณา และงบที่อนุมัติ
-     - **Local Search:** สิทธิ์ manager ของ Google Business Profile
+     - **Local Search:** สิทธิ์ manager ของ Google Business Profile และโปรไฟล์ที่ Google ยืนยันแล้ว (ระบบตรวจเองจากโปรไฟล์ที่บันทึกในแท็บ Local / รีวิว, ADR 0050)
      - **Booking:** บริการ ผู้ให้บริการ วันว่าง และพื้นที่
      - **Compliance:** privacy notice, consent banner, ความยินยอมใช้รีวิว และคำกล่าวอ้างต้องห้าม
      - **ตาม business model ของแบรนด์ (ADR 0049):** ทะเบียนเพิ่ม engine `content`, `pipeline`, `web` และแต่ละรายการระบุ `appliesTo` (เช่น ข้อมูลระบบจองถามเฉพาะ `service_booking`, ผู้รับ lead ถามเฉพาะแบรนด์ที่ทำงานกับ lead); readiness report นับเฉพาะรายการที่ใช้กับ model ของแบรนด์และเรียง engine ตามลำดับที่ playbook แนะนำ (`engineOrder`) ยังเป็นรายงานอย่างเดียว ไม่คุมการเปิด engine; แบรนด์ที่ยังไม่ตั้ง business model ใช้ playbook เดิม (wellness แบบจองคิว) จนกว่าจะมีคนตั้งในแท็บตั้งค่าแบรนด์
@@ -974,7 +975,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - **Intake (D14):** เป้าหมาย 1–3 ข้อ, กลุ่ม B2C/B2B พร้อม conversion หลัก, เว็บเดิม, ข้อจำกัด และ baseline 28/90 วันจาก analytics (sessions, key events, อัตรา, คลิก/impression/CTR, คำค้นใน 10 อันดับแรก, ลีด Meta)
   - **Keyword universe:** intent 5 แบบ + cluster + แหล่ง (`search_console` ตรวจว่ามีในข้อมูลจริง, `chat_recorded` ต้องอ้างหลักฐาน, Keyword Planner ผ่าน collector หรือไฟล์ export ที่คนอนุมัติแล้ว ดู ADR 0045) ปริมาณค้นหาเก็บเป็นช่วงพร้อมแหล่ง และอันดับปัจจุบันจาก Search Console
   - **ปริมาณค้นหาจากไฟล์ export ของ Founder (D17, ADR 0045, 2026-12-03, รอ merge):**
-    - ตาราง `insight.planner_exports` + `insight.planner_export_rows` (migration 0048, FORCE RLS, ไม่มี DELETE, แถวแก้ไม่ได้) และ CHECK ของหลักฐานยอมให้ `keyword_planner` เป็น `manual` (เพิ่ม `NOT VALID` แล้ว validate ใน 0049)
+    - ตาราง `insight.planner_exports` + `insight.planner_export_rows` (migration 0049, FORCE RLS, ไม่มี DELETE, แถวแก้ไม่ได้) และ CHECK ของหลักฐานยอมให้ `keyword_planner` เป็น `manual` (เพิ่ม `NOT VALID` แล้ว validate ใน 0050)
     - chat ส่งไฟล์ผ่าน `record_planner_export`: เก็บข้อความที่ Planner แสดงตรงตัว (`10 – 100`, `1K – 10K`) และ server แปลงเป็นช่วงเอง จากนั้นรออนุมัติ (`insight.planner_export`)
     - คนที่มีสิทธิ์ `brand.profile.approve` อนุมัติในแท็บ "กลุ่มลูกค้า": ระบบบันทึกหลักฐาน `keyword_planner`/`manual` ในชื่อผู้อนุมัติ, audit + outbox ครบ
     - keyword universe อ่านปริมาณจาก export ล่าสุดที่อนุมัติแล้วและไม่เกิน 365 วัน (query เดียวทั้ง universe) แทนช่วงที่ chat เห็นบนหน้าเว็บ
@@ -1311,10 +1312,17 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
-- **2026-12-05** — v1.41 ปริมาณค้นหาจาก Keyword Planner ที่ Founder export เอง (D17, ADR 0045; แก้ ADR 0035 และ 0044):
-  - insight: ไฟล์ export + แถว (migration 0048–0049), ส่งผ่าน MCP `record_planner_export` / `list_planner_exports`, อนุมัติหรือปฏิเสธโดยคนใน Console (API 5 route), อนุมัติแล้วบันทึกหลักฐาน `keyword_planner`/`manual`
+- **2026-12-05** — v1.42 ปริมาณค้นหาจาก Keyword Planner ที่ Founder export เอง (D17, ADR 0045; แก้ ADR 0035 และ 0044):
+  - insight: ไฟล์ export + แถว (migration 0049–0050), ส่งผ่าน MCP `record_planner_export` / `list_planner_exports`, อนุมัติหรือปฏิเสธโดยคนใน Console (API 5 route), อนุมัติแล้วบันทึกหลักฐาน `keyword_planner`/`manual`
   - web: keyword universe, คะแนน opportunity และ dossier อ่านปริมาณจาก export ที่อนุมัติแล้ว; ไม่เปลี่ยนเกณฑ์หรือสูตร
   - `D13_RULES` และพรอมต์ `research_market_and_audience` ขั้น 3a บอกให้ขอไฟล์ export จาก Founder แทนการเดาตัวเลข
+- **2026-12-04** — v1.41 Local Search engine v1 (ข้อ 8.6, Founder ตัดสินใจ 2026-12-04, ADR 0050; ระหว่างรอสิทธิ์ GBP API (C5) ใช้โหมดกรอกเองและ CSV):
+  - `modules/local-search` + schema `local_search` (migration 0048): โปรไฟล์ธุรกิจ Google, คะแนนรีวิวรายวัน, รีวิวของแบรนด์เองที่นำเข้าจาก CSV (ลบข้อมูลส่วนบุคคลก่อนเก็บ ไม่เก็บชื่อผู้รีวิว กันนำเข้าซ้ำด้วย SHA-256 รีวิว 1–3 ดาวส่งต่อคนทันที), ร่างคำตอบรีวิวและคำขอรีวิวที่ต้องผ่าน approval (`local_search.review_reply`, `local_search.review_request`) แล้วคนโพสต์หรือส่งเอง, หน้าบริการตามพื้นที่ และ GEO fact check; ไม่เก็บรีวิวของคู่แข่ง (ADR 0035 แถว 8)
+  - คำขอรีวิวตาม playbook: `service_booking` เมื่อการจองเสร็จจริง, `quote_project`/`b2b_sales` เมื่อดีลปิดได้ (ยังไม่มี event งานติดตั้งเสร็จ), แบบอื่นสร้างเอง; ระบบเปิดเป็นร่างผ่าน outbox → Temporal เท่านั้น, ถามแต่ละคนได้ไม่เกินครั้งละ 180 วัน, อ้างถึงผู้รับด้วยรหัสอ้างอิงเท่านั้น และข้อความห้ามมีของแลก ห้ามขอเฉพาะคนที่พอใจ
+  - หน้าตามพื้นที่: จาก `serviceAreas` ใน Brand Profile ที่อนุมัติ + keyword งานวิจัยที่มีชื่อพื้นที่ ส่งเป็นไอเดียคอนเทนต์ (บทความเว็บ สถานะ idea) เฉพาะพื้นที่ที่มีคนค้นหา; GEO อ่าน baseline จากงานวิจัยแบรนด์และบันทึกการตรวจคำตอบ AI เทียบ profile พร้อมจุดที่ต้องแก้
+  - readiness: `local_search.google_business_profile_manager` เปลี่ยนเป็นตรวจเองจากโปรไฟล์ที่บันทึก และเพิ่ม `local_search.location_verified` (ข้อ 8.13); สถานะที่เคยกรอกเองของรายการ manager จะไม่ถูกนับ
+  - API `/local-search/*` + สิทธิ์ `local_search.read/write/approve`, MCP 7 tools (ร่างได้ ส่งขออนุมัติได้ แต่อนุมัติ/ทำเครื่องหมายว่าโพสต์แล้วไม่ได้) + prompt `reply_to_reviews`, Console แท็บ "Local / รีวิว", eval `review_reply` 52 เคส (สมมติทั้งหมด รันเองผ่าน `llm-evals.yml`)
+  - เลขเวอร์ชันนี้ต่อจาก v1.39 ของ branch ฐาน ถ้า rebase หลัง PR อื่น merge ให้เลื่อนเลข
 - **2026-12-04** — v1.40 Business-model playbooks: แพลตฟอร์มรองรับหลาย business model (Founder ตัดสินใจ 2026-12-04, ADR 0049; ลูกค้า #2 คือผู้ติดตั้งโซลาร์ที่ขายแบบสำรวจหน้างานแล้วเสนอราคา):
   - แบรนด์มี `business_model` (`service_booking`, `quote_project`, `b2b_sales`, `ecommerce`, `local_retail`, `lead_gen`) และ `claim_packs` (`health_wellness`, `financial_return`, `regulated_finance`) ตั้งในแท็บ "ตั้งค่าแบรนด์" ด้วยสิทธิ์ `brand.profile.approve` (audit ทุกครั้ง); แบรนด์เดิมไม่ backfill ค่าว่างใช้ playbook เดิมทุกอย่าง
   - playbook ในโค้ด (`@agency-os/onboarding/contract`): conversion ต่อกลุ่มลูกค้าและค่าเริ่มต้น, ลำดับ engine, คำ CTA, ช่องทาง และคำกล่าวอ้างต้องห้ามตั้งต้น; conversion เป็นชุดปิด `line_add, booking_request, quote_request, b2b_quote, phone_call, form_lead, purchase, awareness` ใช้กับ persona, research scope/launch brief, เป้าหมายคอนเทนต์, lesson และหน้า landing ของ tracking link

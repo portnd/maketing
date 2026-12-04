@@ -905,6 +905,153 @@ export interface InsightPlannerExports {
   updated_at: Generated<Timestamp>;
 }
 
+export interface LocalSearchAreaPages {
+  area: string;
+  area_key: string;
+  brand_id: string;
+  content_item_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  keywords: string[];
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface LocalSearchGeoFactChecks {
+  answer_excerpt: string;
+  assistant: string;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  fix_target: string | null;
+  id: string;
+  observation_id: string | null;
+  observed_on: Timestamp;
+  profile_fact: string;
+  proposed_fix: string | null;
+  question: string;
+  resolution_note: string | null;
+  resolved_at: Timestamp | null;
+  resolved_by: string | null;
+  status: string;
+  tenant_id: string;
+  topic: string;
+  updated_at: Generated<Timestamp>;
+  verdict: string;
+}
+
+export interface LocalSearchLocations {
+  address: string | null;
+  brand_id: string;
+  categories: Generated<string[]>;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  hours: Generated<Json>;
+  id: string;
+  /**
+   * The agency is a manager of the listing (onboarding requirement local_search.google_business_profile_manager).
+   */
+  manager_access: Generated<boolean>;
+  maps_url: string | null;
+  name: string;
+  place_id: string | null;
+  review_url: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  verified: Generated<boolean>;
+}
+
+export interface LocalSearchRatingSnapshots {
+  brand_id: string;
+  captured_on: Timestamp;
+  created_at: Generated<Timestamp>;
+  id: string;
+  location_id: string;
+  rating_x100: Int8;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  review_count: Int8;
+  source: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface LocalSearchReviewReplies {
+  approval_id: string | null;
+  body: string;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision_note: string | null;
+  id: string;
+  posted_at: Timestamp | null;
+  posted_by: string | null;
+  review_id: string;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface LocalSearchReviewRequests {
+  approval_id: string | null;
+  brand_id: string;
+  channel: string;
+  contact_kind: string;
+  /**
+   * Id of the booking customer, pipeline account or contact, or an opaque external reference: never a name, phone or email.
+   */
+  contact_ref: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision_note: string | null;
+  id: string;
+  location_id: string | null;
+  message: string | null;
+  sent_at: Timestamp | null;
+  sent_by: string | null;
+  skip_reason: string | null;
+  status: Generated<string>;
+  tenant_id: string;
+  trigger_kind: string;
+  trigger_ref: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface LocalSearchReviews {
+  body: string | null;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  escalated_at: Timestamp | null;
+  escalation: string;
+  /**
+   * SHA-256 dedupe key of the Google review (its review id, or the row as exported); one-way, never shown.
+   */
+  external_hash: string;
+  id: string;
+  imported_by_id: string;
+  imported_by_type: string;
+  location_id: string;
+  owner_replied: Generated<boolean>;
+  rating: Int8;
+  redacted_items: Generated<Int8>;
+  resolution_note: string | null;
+  resolved_at: Timestamp | null;
+  resolved_by: string | null;
+  reviewed_on: Timestamp;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface MediaBudgetProposalChanges {
   campaign_id: string;
   campaign_name: string;
@@ -1532,6 +1679,13 @@ export interface DB {
   'insight.personas': InsightPersonas;
   'insight.planner_export_rows': InsightPlannerExportRows;
   'insight.planner_exports': InsightPlannerExports;
+  'local_search.area_pages': LocalSearchAreaPages;
+  'local_search.geo_fact_checks': LocalSearchGeoFactChecks;
+  'local_search.locations': LocalSearchLocations;
+  'local_search.rating_snapshots': LocalSearchRatingSnapshots;
+  'local_search.review_replies': LocalSearchReviewReplies;
+  'local_search.review_requests': LocalSearchReviewRequests;
+  'local_search.reviews': LocalSearchReviews;
   'media.budget_proposal_changes': MediaBudgetProposalChanges;
   'media.budget_proposals': MediaBudgetProposals;
   'media.guardrails': MediaGuardrails;

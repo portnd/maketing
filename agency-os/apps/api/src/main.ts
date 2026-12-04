@@ -78,6 +78,12 @@ import {
 } from '@agency-os/media';
 import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
 import {
+  APPROVAL_KINDS as LOCAL_SEARCH_APPROVAL_KINDS,
+  createKyselyLocalSearchUnitOfWork,
+  createLocalSearchService,
+  createUnconfiguredGbpConnector,
+} from '@agency-os/local-search';
+import {
   BOOKING_TIME_ZONE,
   createBookingService,
   createCatalogueService,
@@ -137,6 +143,14 @@ import {
   createPipelineAdapter,
   createPipelineApprovals,
 } from './adapters/pipeline.js';
+import {
+  createLocalSearchAdapter,
+  createLocalSearchApprovals,
+  createLocalSearchBrandFacts,
+  createLocalSearchContentIdeas,
+  createLocalSearchFacts,
+  createLocalSearchResearch,
+} from './adapters/local-search.js';
 import { createPostgresAdapters } from './adapters/postgres.js';
 import { createValkeyClient } from './adapters/valkey.js';
 import { activePublicKey } from '@agency-os/vault';
@@ -339,6 +353,23 @@ const webDependencies = {
   clock: systemClock,
 };
 const researchPrograms = createResearchProgramService(webDependencies);
+const research = createResearchService(webDependencies);
+
+// Local Search (ADR 0050): Brand Brain, brand research and the Content Engine only through their
+// public services; the GBP API fails closed until access (C5). Nothing here posts or sends.
+const localSearch = createLocalSearchService({
+  uow: createKyselyLocalSearchUnitOfWork({
+    db,
+    ids: uuidV7Generator,
+    approvalsIn: createLocalSearchApprovals({ ids: uuidV7Generator, clock: systemClock }),
+  }),
+  brands: createLocalSearchBrandFacts(brandBrain),
+  research: createLocalSearchResearch(research),
+  content: createLocalSearchContentIdeas(content),
+  gbp: createUnconfiguredGbpConnector(),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
 
 const app = await buildApp({
   logger,
@@ -373,6 +404,7 @@ const app = await buildApp({
         MEDIA_PROPOSAL_KIND,
         PERSONA_APPROVAL_KIND,
         RESEARCH_APPROVAL_KIND,
+        ...Object.values(LOCAL_SEARCH_APPROVAL_KINDS),
         ...Object.values(LEGACY_LAUNCH_GATE_KINDS),
       ],
     }),
@@ -415,6 +447,7 @@ const app = await buildApp({
       brandFacts: createBrandBrainFacts(brandBrain),
       connectionFacts: createAnalyticsFacts(connections),
       researchFacts: createResearchFacts(researchPrograms),
+      localSearchFacts: createLocalSearchFacts(localSearch),
     }),
   ),
   pipeline: createPipelineAdapter(pipeline),
@@ -439,7 +472,8 @@ const app = await buildApp({
   growth: createGrowthAdapter(growth),
   insight: createInsightAdapter(insight, insightReadModels),
   launch: createLaunchAdapter(createLaunchService(webDependencies)),
-  research: createResearchAdapter(researchPrograms, createResearchService(webDependencies)),
+  research: createResearchAdapter(researchPrograms, research),
+  localSearch: createLocalSearchAdapter(localSearch),
   media: createMediaAdapter(
     createMediaService({
       uow: createKyselyMediaUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),

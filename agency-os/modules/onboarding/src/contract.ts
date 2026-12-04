@@ -25,6 +25,7 @@ export {
   PLAYBOOKS,
   prohibitedClaimSeeds,
   resolvePlaybook,
+  REVIEW_REQUEST_TRIGGERS,
   type Audience,
   type BrandModelFacts,
   type BusinessModel,
@@ -33,4 +34,5 @@ export {
   type LeadConversion,
   type Playbook,
   type ResolvedPlaybook,
+  type ReviewRequestTrigger,
 } from './domain/playbooks.js';

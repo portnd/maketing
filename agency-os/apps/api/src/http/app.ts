@@ -37,6 +37,7 @@ import type {
   IdentityDirectory,
   InsightPort,
   LaunchPort,
+  LocalSearchPort,
   MediaPort,
   OnboardingPort,
   PipelinePort,
@@ -62,6 +63,7 @@ import { growthRoutes } from '../routes/growth.js';
 import { healthRoutes } from '../routes/health.js';
 import { insightRoutes } from '../routes/insight.js';
 import { launchRoutes } from '../routes/launch.js';
+import { localSearchRoutes } from '../routes/local-search.js';
 import { researchRoutes } from '../routes/research.js';
 import { mediaRoutes } from '../routes/media.js';
 import { meRoutes } from '../routes/me.js';
@@ -94,6 +96,7 @@ export interface ApiDependencies {
   readonly insight: InsightPort;
   readonly launch: LaunchPort;
   readonly research: ResearchPort;
+  readonly localSearch: LocalSearchPort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
     readonly max: number;
@@ -308,6 +311,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(insightRoutes, { insight: deps.insight });
   await app.register(launchRoutes, { launch: deps.launch });
   await app.register(researchRoutes, { research: deps.research });
+  await app.register(localSearchRoutes, { localSearch: deps.localSearch });
 
   return app;
 }

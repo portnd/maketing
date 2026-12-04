@@ -26,6 +26,7 @@ const APPLICATION_SCHEMAS = [
   'feedback',
   'growth',
   'insight',
+  'local_search',
   'media',
   'onboarding',
   'pipeline',
@@ -161,6 +162,56 @@ async function grantsTo(role: string, schemas?: readonly string[]): Promise<stri
     );
     return result.rows.map((row) => row.line);
   });
+}
+
+/**
+ * One row in every local_search table for a tenant's brand (migration 0048): a listing with a
+ * rating snapshot, an escalated review with a reply draft, a review request, an area page (on the
+ * seeded content item) and a GEO fact check.
+ */
+async function seedLocalSearch(
+  client: AdminClient,
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+): Promise<void> {
+  const locationId = uuidV7Generator.next();
+  const reviewId = uuidV7Generator.next();
+  await client.query(
+    `INSERT INTO local_search.locations (id, tenant_id, brand_id, place_id, name, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 'ChIJseedplace01', 'Listing', 'system', 'seed')`,
+    [locationId, tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO local_search.rating_snapshots (id, tenant_id, brand_id, location_id, captured_on, rating_x100, review_count, source, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, $4, '2026-12-01', 470, 12, 'manual', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId, locationId],
+  );
+  await client.query(
+    `INSERT INTO local_search.reviews (id, tenant_id, brand_id, location_id, external_hash, rating, reviewed_on, body, escalation, escalated_at, imported_by_type, imported_by_id)
+     VALUES ($1, $2, $3, $4, repeat('a', 64), 2, '2026-11-30', 'รอนาน', 'open', now(), 'system', 'seed')`,
+    [reviewId, tenantId, brandId, locationId],
+  );
+  await client.query(
+    `INSERT INTO local_search.review_replies (id, tenant_id, brand_id, review_id, body, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, $4, 'ขออภัยค่ะ', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId, reviewId],
+  );
+  await client.query(
+    `INSERT INTO local_search.review_requests (id, tenant_id, brand_id, location_id, contact_kind, contact_ref, trigger_kind, channel, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, $4, 'external', 'INV-1', 'manual', 'line', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId, locationId],
+  );
+  await client.query(
+    `INSERT INTO local_search.area_pages (id, tenant_id, brand_id, area, area_key, keywords, content_item_id, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 'ลำปาง', 'ลำปาง', '{โซลาร์ ลำปาง}', $4, 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId, itemId],
+  );
+  await client.query(
+    `INSERT INTO local_search.geo_fact_checks (id, tenant_id, brand_id, assistant, observed_on, question, answer_excerpt, topic, profile_fact, verdict, status, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 'chatgpt', '2026-12-01', 'Q', 'A', 'price', 'P', 'accurate', 'no_action', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId],
+  );
 }
 
 /** One row in every booking table for a tenant's brand (migration 0019). */
@@ -399,6 +450,13 @@ describe('structural guarantees (every table)', () => {
       'insight.personas',
       'insight.planner_export_rows',
       'insight.planner_exports',
+      'local_search.area_pages',
+      'local_search.geo_fact_checks',
+      'local_search.locations',
+      'local_search.rating_snapshots',
+      'local_search.review_replies',
+      'local_search.review_requests',
+      'local_search.reviews',
       'media.budget_proposal_changes',
       'media.budget_proposals',
       'media.guardrails',
@@ -956,6 +1014,7 @@ describe('behavioural guarantees', () => {
           [tenant.tenantId, plannerExportId],
         );
         await seedWeb(client, tenant.tenantId, brandId, { evidenceId, personaId, itemId });
+        await seedLocalSearch(client, tenant.tenantId, brandId, itemId);
         await client.query(
           `INSERT INTO media.guardrails (tenant_id, brand_id, max_change_bp, proposal_validity_days, allowed_campaign_ids)
            VALUES ($1, $2, 3000, 7, '{120000000001}')`,
@@ -1031,6 +1090,13 @@ describe('behavioural guarantees', () => {
     'insight.personas',
     'insight.planner_export_rows',
     'insight.planner_exports',
+    'local_search.area_pages',
+    'local_search.geo_fact_checks',
+    'local_search.locations',
+    'local_search.rating_snapshots',
+    'local_search.review_replies',
+    'local_search.review_requests',
+    'local_search.reviews',
     'media.budget_proposal_changes',
     'media.budget_proposals',
     'media.guardrails',
@@ -1236,7 +1302,7 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM insight.finding_evidence'],
     ['DELETE FROM insight.persona_findings'],
     ['DELETE FROM insight.personas'],
-    // Keyword Planner exports are decided, never deleted; their rows never change (0048).
+    // Keyword Planner exports are decided, never deleted; their rows never change (0049).
     ['DELETE FROM insight.planner_exports'],
     ['DELETE FROM insight.planner_export_rows'],
     ["UPDATE insight.planner_export_rows SET shown = 'x'"],
@@ -1253,6 +1319,20 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM web.research_programs'],
     ["UPDATE web.research_scopes SET goals = '{x}'"],
     ['DELETE FROM web.research_scopes'],
+    // Local Search (migration 0048): no DELETE anywhere; snapshots and area pages are written
+    // once; a review's imported content never changes, only its escalation.
+    ['DELETE FROM local_search.locations'],
+    ['DELETE FROM local_search.rating_snapshots'],
+    ['DELETE FROM local_search.reviews'],
+    ['DELETE FROM local_search.review_replies'],
+    ['DELETE FROM local_search.review_requests'],
+    ['DELETE FROM local_search.area_pages'],
+    ['DELETE FROM local_search.geo_fact_checks'],
+    ['UPDATE local_search.rating_snapshots SET review_count = 1'],
+    ["UPDATE local_search.area_pages SET area = 'x'"],
+    ["UPDATE local_search.reviews SET body = 'x'"],
+    ['UPDATE local_search.reviews SET rating = 5'],
+    ["UPDATE local_search.reviews SET external_hash = repeat('b', 64)"],
     // The kill switch and its history stay with the brand; a draft's changes are replaced as a
     // set, never updated (migration 0024).
     ['DELETE FROM media.guardrails'],

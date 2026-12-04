@@ -10,6 +10,7 @@ import * as insight from '../server/actions/insight-handlers';
 import * as handlers from '../server/actions/handlers';
 import * as launch from '../server/actions/launch-handlers';
 import * as research from '../server/actions/research-handlers';
+import * as local from '../server/actions/local-search-handlers';
 import * as media from '../server/actions/media-handlers';
 import * as pipeline from '../server/actions/pipeline-handlers';
 import { requireApi } from '../server/request';
@@ -511,6 +512,192 @@ export async function markBudgetProposalAppliedAction(
 ): Promise<FormState> {
   return finish(
     await media.markProposalApplied(await requireApi('/'), tenantId, brandId, proposalId, form),
+  );
+}
+
+// Local Search (ADR 0050): records and approvals only; nothing is posted on Google or sent.
+
+export async function recordLocalLocationAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.recordLocation(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function updateLocalLocationAction(
+  tenantId: string,
+  brandId: string,
+  locationId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.updateLocation(await requireApi('/'), tenantId, brandId, locationId, form),
+  );
+}
+
+export async function recordLocalRatingAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.recordRating(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function importLocalReviewsAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.importReviews(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function resolveReviewEscalationAction(
+  tenantId: string,
+  brandId: string,
+  reviewId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.resolveEscalation(await requireApi('/'), tenantId, brandId, reviewId, form),
+  );
+}
+
+export async function draftReviewReplyAction(
+  tenantId: string,
+  brandId: string,
+  reviewId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.draftReply(await requireApi('/'), tenantId, brandId, reviewId, form));
+}
+
+export async function updateReviewReplyAction(
+  tenantId: string,
+  brandId: string,
+  replyId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.updateReply(await requireApi('/'), tenantId, brandId, replyId, form));
+}
+
+export async function submitReviewReplyAction(
+  tenantId: string,
+  brandId: string,
+  replyId: string,
+): Promise<FormState> {
+  return finish(
+    await local.itemStep(await requireApi('/'), 'submitReply', tenantId, brandId, replyId),
+  );
+}
+
+export async function markReviewReplyPostedAction(
+  tenantId: string,
+  brandId: string,
+  replyId: string,
+): Promise<FormState> {
+  return finish(
+    await local.itemStep(await requireApi('/'), 'markReplyPosted', tenantId, brandId, replyId),
+  );
+}
+
+export async function decideReviewReplyAction(
+  tenantId: string,
+  brandId: string,
+  replyId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.decideItem(await requireApi('/'), 'reply', tenantId, brandId, replyId, form),
+  );
+}
+
+export async function createReviewRequestAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.createRequest(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function updateReviewRequestAction(
+  tenantId: string,
+  brandId: string,
+  requestId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.updateRequest(await requireApi('/'), tenantId, brandId, requestId, form),
+  );
+}
+
+export async function submitReviewRequestAction(
+  tenantId: string,
+  brandId: string,
+  requestId: string,
+): Promise<FormState> {
+  return finish(
+    await local.itemStep(await requireApi('/'), 'submitRequest', tenantId, brandId, requestId),
+  );
+}
+
+export async function markReviewRequestSentAction(
+  tenantId: string,
+  brandId: string,
+  requestId: string,
+): Promise<FormState> {
+  return finish(
+    await local.itemStep(await requireApi('/'), 'markRequestSent', tenantId, brandId, requestId),
+  );
+}
+
+export async function decideReviewRequestAction(
+  tenantId: string,
+  brandId: string,
+  requestId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.decideItem(await requireApi('/'), 'request', tenantId, brandId, requestId, form),
+  );
+}
+
+export async function generateAreaPagesAction(
+  tenantId: string,
+  brandId: string,
+): Promise<FormState> {
+  return finish(await local.generateAreaPages(await requireApi('/'), tenantId, brandId));
+}
+
+export async function recordGeoFactCheckAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await local.recordFactCheck(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function resolveGeoFactCheckAction(
+  tenantId: string,
+  brandId: string,
+  factCheckId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await local.resolveFactCheck(await requireApi('/'), tenantId, brandId, factCheckId, form),
   );
 }
 

@@ -8,6 +8,7 @@ import { registerGrowthPrompts } from './growth-prompts.js';
 import { PERSONA_GUIDANCE, registerInsightPrompts } from './insight-prompts.js';
 import { registerLaunchPrompts } from './launch-prompts.js';
 import { registerResearchPrompts } from './research-prompts.js';
+import { registerLocalSearchPrompts } from './local-search-prompts.js';
 import { registerMediaPrompts } from './media-prompts.js';
 import { registerPipelinePrompts } from './pipeline-prompts.js';
 
@@ -357,4 +358,5 @@ export function registerPrompts(server: McpServer): void {
   registerInsightPrompts(server);
   registerLaunchPrompts(server);
   registerResearchPrompts(server);
+  registerLocalSearchPrompts(server);
 }
