@@ -5,6 +5,7 @@ import { createKeycloakAdmin, FIRST_SIGN_IN_ACTIONS } from './keycloak-admin.js'
 
 const BASE = 'http://keycloak.test:8080';
 const EMAIL = 'somchai@je-solar.co.th' as Email;
+// nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_secret -- test fixture, checked never to leak
 const SECRET = 'provisioner-secret-must-never-leak';
 const INVITED_AT = new Date('2026-12-04T03:00:00.000Z');
 
@@ -142,6 +143,19 @@ describe('createKeycloakAdmin', () => {
     const body = JSON.parse(calls[2]?.body ?? '{}') as Record<string, unknown>;
     expect(body['firstName']).toBe('Somchai');
     expect(body).not.toHaveProperty('lastName');
+  });
+
+  it.each([
+    ['Somchai  Na  Ayutthaya', { firstName: 'Somchai', lastName: 'Na  Ayutthaya' }],
+    [`!${'\t'.repeat(50_000)}x`, { firstName: '!', lastName: 'x' }],
+  ])('splits %j at the first whitespace, in linear time', async (displayName, names) => {
+    const { adapter, calls } = admin([
+      () => token(),
+      () => json(200, []),
+      () => empty(201, { location: `${BASE}/admin/realms/agency-os/users/kc-new-id` }),
+    ]);
+    await adapter.ensureAccount({ email: EMAIL, displayName, unusedSince: INVITED_AT });
+    expect(JSON.parse(calls[2]?.body ?? '{}')).toMatchObject(names);
   });
 
   it('only links an existing account that has signed in before: no password', async () => {

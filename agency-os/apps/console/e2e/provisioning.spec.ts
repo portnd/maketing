@@ -63,9 +63,10 @@ test('a platform operator creates a workspace and the invitee accepts the one-ti
   await expect(invitee.getByText(email)).toBeVisible();
   await expect(invitee.getByText('รหัสผ่านชั่วคราว (แสดงครั้งเดียว):')).toBeVisible();
 
-  // The link works once.
-  await invitee.goto(link);
-  await expect(invitee.getByRole('alert')).toContainText('ลิงก์เชิญนี้ถูกใช้ไปแล้ว');
+  // The link works once. A fresh page: on /invite, going to /invite#… is only a fragment change.
+  const again = await inviteeContext.newPage();
+  await again.goto(link);
+  await expect(again.getByText('ลิงก์เชิญนี้ถูกใช้ไปแล้ว')).toBeVisible();
   await inviteeContext.close();
 
   expect(violations).toEqual([]);

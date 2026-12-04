@@ -53,10 +53,11 @@ function unavailable(operation: string, detail: string, cause?: unknown): AppErr
 
 /** Keycloak's own given/family name fields, from the one name the invitee typed. */
 function nameParts(displayName: string): { firstName: string; lastName?: string } {
-  const [, first, rest] = /^(\S+)\s+(.+)$/.exec(displayName) ?? [];
-  return first !== undefined && rest !== undefined
-    ? { firstName: first, lastName: rest }
-    : { firstName: displayName };
+  // A linear scan, not a backtracking regex: the name is untrusted input (ReDoS).
+  const space = displayName.search(/\s/);
+  const first = space > 0 ? displayName.slice(0, space) : displayName;
+  const rest = space > 0 ? displayName.slice(space).trim() : '';
+  return rest === '' ? { firstName: first } : { firstName: first, lastName: rest };
 }
 
 export function createKeycloakAdmin(
