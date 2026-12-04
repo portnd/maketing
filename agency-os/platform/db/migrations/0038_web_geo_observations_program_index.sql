@@ -1,0 +1,7 @@
+-- migrate:no-transaction
+-- Brand research: a program's GEO answers, newest first (and the program foreign key).
+-- Built concurrently so writes are never blocked (ADR 0046). A no-transaction migration is one
+-- statement, so the runner applies the session lock/statement timeouts before executing it.
+-- squawk-ignore require-lock-timeout, require-statement-timeout
+CREATE INDEX CONCURRENTLY IF NOT EXISTS geo_observations_program_idx
+  ON web.geo_observations (tenant_id, program_id, observed_on DESC, id DESC);
