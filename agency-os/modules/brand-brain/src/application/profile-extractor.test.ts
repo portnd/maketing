@@ -11,6 +11,7 @@ import {
   MAX_EXTRACT_CHARS,
   MAX_EXTRACT_DOCUMENTS,
   PROFILE_EXTRACT_INSTRUCTIONS,
+  profileExtractInstructions,
   type SourceDocument,
 } from './profile-extractor.js';
 
@@ -57,6 +58,21 @@ describe('createProfileExtractor', () => {
       },
     ]);
     expect(runtime.schemas[0]).toBe(brandProfileSchema);
+  });
+
+  it("drafts under the brand's playbook when its business model is given", async () => {
+    await extractor.extract({
+      tenantId: TENANT,
+      brandName: 'Solar Co',
+      documents: [doc()],
+      brand: { businessModel: 'quote_project' as const, claimPacks: ['financial_return' as const] },
+    });
+    expect(runtime.calls[0]?.prompt.instructions).toBe(
+      profileExtractInstructions({
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      }),
+    );
   });
 
   it('returns the drafted profile with call metadata', async () => {

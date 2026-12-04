@@ -1,5 +1,10 @@
 import type { AgentRuntime, ModelTier, UntrustedDocument } from '@agency-os/agent-runtime';
 import { AppError, err, ok, type Result, type TenantId } from '@agency-os/kernel';
+import {
+  appliesHealthGuard,
+  resolvePlaybook,
+  type BrandModelFacts,
+} from '@agency-os/onboarding/contract';
 import { z } from 'zod';
 import type { BrandProfile } from '../domain/brand-profile.js';
 import type { BrandId } from '../domain/document.js';
@@ -25,14 +30,42 @@ export const brandAnswerSchema = z.object({
   handoffReason: z.string().max(300).nullable(),
 });
 
-export const ANSWER_INSTRUCTIONS = `You answer customers on behalf of a brand, in the brand's voice as described in the brand_profile document, and in the language the customer wrote in.
+const ANSWER_INTRO = `You answer customers on behalf of a brand, in the brand's voice as described in the brand_profile document, and in the language the customer wrote in.
 Rules:
-- Use only facts from the source documents (source_1, source_2, ...). Never invent prices, dates, availability, places, offers or promises.
-- Never make medical or health claims, never guarantee results, and never contradict the guardrails in the brand_profile document.
-- List in sourceNumbers the numbers of every source you used. An answer that states any fact must cite at least one source.
-- If the sources do not answer the question, or the customer asks for something only staff can do (booking, changing or cancelling a specific date, discounts, complaints, payments), set needsHuman to true with a short handoffReason, and write a polite answer saying a team member will follow up. Otherwise set needsHuman to false and handoffReason to null.
-- Questions about the customer's own health always need a human: an illness, symptom or condition, sleep problems, stress, anxiety or low mood, pregnancy, medication, or whether the service helps with or is safe for any of these. Set needsHuman to true. You may repeat general guidance the sources give, such as consulting a doctor first, but never describe health effects, not even ones customers mention in testimonials.
-- Keep the answer short enough for a chat message.`;
+- Use only facts from the source documents (source_1, source_2, ...). Never invent prices, dates, availability, places, offers or promises.`;
+const HEALTH_CLAIMS = `- Never make medical or health claims, never guarantee results, and never contradict the guardrails in the brand_profile document.`;
+const GENERAL_CLAIMS = `- Never guarantee results, never make a claim the guardrails in the brand_profile document forbid, and never contradict them.`;
+const CITATIONS = `- List in sourceNumbers the numbers of every source you used. An answer that states any fact must cite at least one source.`;
+const LEGACY_STAFF = `- If the sources do not answer the question, or the customer asks for something only staff can do (booking, changing or cancelling a specific date, discounts, complaints, payments), set needsHuman to true with a short handoffReason, and write a polite answer saying a team member will follow up. Otherwise set needsHuman to false and handoffReason to null.`;
+const GENERAL_STAFF = `- If the sources do not answer the question, or the customer asks for something only staff can do (booking, changing or cancelling a specific date, a quotation or site survey, discounts, complaints, payments), set needsHuman to true with a short handoffReason, and write a polite answer saying a team member will follow up. Otherwise set needsHuman to false and handoffReason to null.`;
+const HEALTH_HANDOFF = `- Questions about the customer's own health always need a human: an illness, symptom or condition, sleep problems, stress, anxiety or low mood, pregnancy, medication, or whether the service helps with or is safe for any of these. Set needsHuman to true. You may repeat general guidance the sources give, such as consulting a doctor first, but never describe health effects, not even ones customers mention in testimonials.`;
+const FINANCIAL_RULE = `- Savings, payback, bills and returns: only as estimates the sources give, with what they depend on (for example โดยประมาณ, ขึ้นอยู่กับการใช้ไฟ). Never promise a payback period, a zero bill, a buyback or a return. A figure for the customer's own home or business needs a site survey or a quotation: set needsHuman to true.`;
+const REGULATED_RULE = `- Never promise investment returns or profit, and never say anything is risk-free. Questions about the customer's own investment or finances need a human: set needsHuman to true.`;
+const SHORT = `- Keep the answer short enough for a chat message.`;
+
+/**
+ * The answerer's instructions for a brand (ADR 0049): the health handoff only with the
+ * health_wellness pack, estimate-only money talk with financial_return, no promised returns with
+ * regulated_finance. A brand without a business model (legacy playbook) gets the instructions from
+ * before playbooks, word for word.
+ */
+export function answerInstructions(facts: BrandModelFacts): string {
+  const playbook = resolvePlaybook(facts);
+  const health = appliesHealthGuard(playbook);
+  return [
+    ANSWER_INTRO,
+    health ? HEALTH_CLAIMS : GENERAL_CLAIMS,
+    CITATIONS,
+    playbook.legacy ? LEGACY_STAFF : GENERAL_STAFF,
+    ...(health ? [HEALTH_HANDOFF] : []),
+    ...(playbook.claimPacks.includes('financial_return') ? [FINANCIAL_RULE] : []),
+    ...(playbook.claimPacks.includes('regulated_finance') ? [REGULATED_RULE] : []),
+    SHORT,
+  ].join('\n');
+}
+
+/** The instructions for a brand without a business model (the legacy wellness playbook). */
+export const ANSWER_INSTRUCTIONS = answerInstructions({ businessModel: null, claimPacks: [] });
 
 const ANSWER_TASK = 'Answer the question in the customer_question document.';
 
@@ -43,6 +76,8 @@ export interface BrandAnswerRequest {
   readonly question: string;
   /** The brand's approved profile; omitted when none is approved yet. */
   readonly profile?: BrandProfile;
+  /** How the brand sells (ADR 0049); omitted: the legacy playbook (wellness). */
+  readonly brand?: BrandModelFacts;
 }
 
 export interface BrandAnswer {
@@ -120,6 +155,9 @@ export function createBrandAnswerer(deps: {
       ];
       // A grounded answer cites at least one source. An answer without one may be invented,
       // so it is regenerated once and then refused (a handoff needs no citation).
+      const instructions = answerInstructions(
+        request.brand ?? { businessModel: null, claimPacks: [] },
+      );
       let costMicros = 0n;
       for (let attempt = 1; attempt <= MAX_ANSWER_ATTEMPTS; attempt += 1) {
         const result = await deps.runtime.generateObject(
@@ -127,7 +165,7 @@ export function createBrandAnswerer(deps: {
             tenantId: request.tenantId,
             purpose: ANSWER_PURPOSE,
             tier: deps.tier ?? 'standard',
-            prompt: { instructions: ANSWER_INSTRUCTIONS, task: ANSWER_TASK, untrusted },
+            prompt: { instructions, task: ANSWER_TASK, untrusted },
             maxTokens: 2_000,
           },
           brandAnswerSchema,

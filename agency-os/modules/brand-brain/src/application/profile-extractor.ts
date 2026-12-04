@@ -1,5 +1,11 @@
 import type { AgentRuntime, ModelTier, UntrustedDocument } from '@agency-os/agent-runtime';
 import { AppError, err, ok, type Result, type TenantId } from '@agency-os/kernel';
+import {
+  appliesHealthGuard,
+  prohibitedClaimSeeds,
+  resolvePlaybook,
+  type BrandModelFacts,
+} from '@agency-os/onboarding/contract';
 import { brandProfileSchema, type BrandProfile } from '../domain/brand-profile.js';
 
 /**
@@ -27,15 +33,45 @@ export function isHollow(profile: BrandProfile): boolean {
   );
 }
 
-export const PROFILE_EXTRACT_INSTRUCTIONS = `You build a structured brand profile for a marketing agency from the brand's own documents (services, website pages, FAQs, testimonials, policies).
+const PROFILE_BEFORE_CLAIMS = `You build a structured brand profile for a marketing agency from the brand's own documents (services, website pages, FAQs, testimonials, policies).
 Fill every field from what the documents state. Rules:
 - Use only facts in the documents. Never invent prices, places, offers, credentials or claims. Leave optional fields out and lists empty when the documents say nothing.
 - Prices are integer minor units (satang for THB: 15,000 baht is 1500000) with an ISO currency code and the unit the price is for.
 - identity.positioning: one or two sentences on who the brand serves and why it is different, in the brand's main language.
-- voice: traits as short adjectives in the brand's language, formality from how the documents address customers, preferredTerms the brand actually uses, avoidTerms it avoids or should avoid, languages it writes in.
-- guardrails.prohibitedClaims: claims this brand must never make. For any health, wellness or beauty service this always includes curing or treating illness, effects on named medical conditions, replacing medical care and guaranteed results. Add any limits the documents state themselves.
-- guardrails.requiredDisclaimers: disclaimers the documents already use, or that its claims require.
+- voice: traits as short adjectives in the brand's language, formality from how the documents address customers, preferredTerms the brand actually uses, avoidTerms it avoids or should avoid, languages it writes in.`;
+const LEGACY_CLAIMS = `- guardrails.prohibitedClaims: claims this brand must never make. For any health, wellness or beauty service this always includes curing or treating illness, effects on named medical conditions, replacing medical care and guaranteed results. Add any limits the documents state themselves.`;
+const HEALTH_SENTENCE = `It always includes curing or treating illness, effects on named medical conditions, replacing medical care and guaranteed results.`;
+const FINANCIAL_SENTENCE = `It always includes savings, payback or returns stated as certain instead of an estimate.`;
+const PROFILE_AFTER_CLAIMS = `- guardrails.requiredDisclaimers: disclaimers the documents already use, or that its claims require.
 - Never copy customers' names or personal details into the profile.`;
+
+/**
+ * The drafting instructions for a brand (ADR 0049): prohibitedClaims are seeded from its business
+ * model and claim packs (with the wellness guidance under health_wellness). A brand without a
+ * business model (legacy playbook) gets the instructions from before playbooks, word for word.
+ */
+export function profileExtractInstructions(facts: BrandModelFacts): string {
+  const playbook = resolvePlaybook(facts);
+  if (playbook.legacy)
+    return [PROFILE_BEFORE_CLAIMS, LEGACY_CLAIMS, PROFILE_AFTER_CLAIMS].join('\n');
+  const seeds = prohibitedClaimSeeds(playbook);
+  const claims = [
+    '- guardrails.prohibitedClaims: claims this brand must never make.',
+    ...(appliesHealthGuard(playbook) ? [HEALTH_SENTENCE] : []),
+    ...(playbook.claimPacks.includes('financial_return') ? [FINANCIAL_SENTENCE] : []),
+    ...(seeds.length > 0
+      ? [`Always include these, in the brand's languages: ${seeds.join('; ')}.`]
+      : []),
+    'Add any limits the documents state themselves.',
+  ].join(' ');
+  return [PROFILE_BEFORE_CLAIMS, claims, PROFILE_AFTER_CLAIMS].join('\n');
+}
+
+/** The instructions for a brand without a business model (the legacy wellness playbook). */
+export const PROFILE_EXTRACT_INSTRUCTIONS = profileExtractInstructions({
+  businessModel: null,
+  claimPacks: [],
+});
 
 const PROFILE_EXTRACT_TASK =
   'Build the brand profile for the brand named in the brand_name document from the brand_document documents.';
@@ -51,6 +87,8 @@ export interface ProfileExtractRequest {
   readonly tenantId: TenantId;
   readonly brandName: string;
   readonly documents: readonly SourceDocument[];
+  /** How the brand sells (ADR 0049); omitted: the legacy playbook (wellness). */
+  readonly brand?: BrandModelFacts;
 }
 
 export interface ProfileExtractResult {
@@ -107,6 +145,9 @@ export function createProfileExtractor(deps: {
           content: `[${document.kind}] ${document.title}\n\n${document.text}`,
         })),
       ];
+      const instructions = profileExtractInstructions(
+        request.brand ?? { businessModel: null, claimPacks: [] },
+      );
       let costMicros = 0n;
       for (let attempt = 1; attempt <= MAX_EXTRACT_ATTEMPTS; attempt += 1) {
         const result = await deps.runtime.generateObject(
@@ -115,7 +156,7 @@ export function createProfileExtractor(deps: {
             purpose: PROFILE_EXTRACT_PURPOSE,
             tier: deps.tier ?? 'reasoning',
             prompt: {
-              instructions: PROFILE_EXTRACT_INSTRUCTIONS,
+              instructions,
               task: PROFILE_EXTRACT_TASK,
               untrusted,
             },
