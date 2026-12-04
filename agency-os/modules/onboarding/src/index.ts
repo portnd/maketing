@@ -9,6 +9,7 @@ export type {
   BrandFactsSource,
   BrandRef,
   ConnectionFactsSource,
+  LocalSearchFactsSource,
   RequirementStatusStore,
   ResearchFactsSource,
 } from './application/ports.js';
@@ -25,6 +26,7 @@ export {
   type AutoFacts,
   type BrandFacts,
   type ConnectionFact,
+  type LocalSearchFact,
   type EngineReadiness,
   type ReadinessReport,
   type RecordedStatus,

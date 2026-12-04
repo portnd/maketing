@@ -21,6 +21,7 @@ import {
   PLAYBOOKS,
   prohibitedClaimSeeds,
   resolvePlaybook,
+  REVIEW_REQUEST_TRIGGERS,
 } from './playbooks.js';
 
 const thai = /[฀-๿]/;
@@ -137,6 +138,24 @@ describe('playbooks', () => {
     expect(PLAYBOOKS.b2b_sales.conversionsByAudience.b2c).toEqual([]);
     expect(PLAYBOOKS.b2b_sales.channelMix.b2c).toBe('not served by this business model');
     expect(PLAYBOOKS.ecommerce.defaultConversion.b2c).toBe('purchase');
+  });
+
+  it('asks for reviews after a completed booking or a won deal, by hand for everyone else', () => {
+    expect(REVIEW_REQUEST_TRIGGERS).toEqual(['booking_completed', 'deal_won']);
+    expect(
+      Object.fromEntries(BUSINESS_MODELS.map((m) => [m, PLAYBOOKS[m].reviewRequestTriggers])),
+    ).toEqual({
+      service_booking: ['booking_completed'],
+      quote_project: ['deal_won'],
+      b2b_sales: ['deal_won'],
+      ecommerce: [],
+      local_retail: [],
+      lead_gen: [],
+    });
+    // A brand without a business model keeps the booking business it was built for.
+    expect(resolvePlaybook({ businessModel: null, claimPacks: [] }).reviewRequestTriggers).toEqual([
+      'booking_completed',
+    ]);
   });
 });
 

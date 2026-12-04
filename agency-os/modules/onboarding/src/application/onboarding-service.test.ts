@@ -4,6 +4,7 @@ import type {
   BrandFacts,
   ConnectionFact,
   RecordedStatus,
+  LocalSearchFact,
   ResearchFact,
 } from '../domain/readiness.js';
 import type { BrandId } from '../domain/registry.js';
@@ -44,6 +45,7 @@ function service(options: {
   readonly brand?: BrandFacts | AppError;
   readonly connections?: readonly ConnectionFact[];
   readonly research?: ResearchFact;
+  readonly localSearch?: LocalSearchFact;
 }) {
   const { store, calls } = fakeStore(options.rows);
   const seen: string[] = [];
@@ -75,6 +77,14 @@ function service(options: {
         research: (ref) => {
           seen.push(`research:${ref.brandId}`);
           return Promise.resolve(options.research ?? { stage: null, approvedDossierVersion: null });
+        },
+      },
+      localSearchFacts: {
+        localSearch: (ref) => {
+          seen.push(`local_search:${ref.brandId}`);
+          return Promise.resolve(
+            options.localSearch ?? { locations: 0, managerAccess: 0, verified: 0 },
+          );
         },
       },
     }),
@@ -114,6 +124,7 @@ describe('onboarding service', () => {
         },
         connections: [{ provider: 'ga4', status: 'active', syncedThrough: '2026-11-28' }],
         research: { stage: 'approved', approvedDossierVersion: 3 },
+        localSearch: { locations: 1, managerAccess: 1, verified: 0 },
         rows: [
           {
             key: 'booking.services',
@@ -129,6 +140,7 @@ describe('onboarding service', () => {
       expect(seen.sort()).toEqual([
         `brand:${REF.brandId}`,
         `connections:${REF.brandId}`,
+        `local_search:${REF.brandId}`,
         `research:${REF.brandId}`,
       ]);
       if (!result.ok) throw result.error;
@@ -142,6 +154,10 @@ describe('onboarding service', () => {
         note: 'อนุมัติแล้ว (Research Dossier เวอร์ชัน 3)',
       });
       expect(result.value.engines.find((e) => e.engine === 'research')?.ready).toBe(true);
+      expect(byKey['local_search.google_business_profile_manager']?.status).toBe('verified');
+      expect(result.value.engines.find((e) => e.engine === 'local_search')?.openBlockers).toEqual([
+        'local_search.location_verified',
+      ]);
       expect(byKey['booking.services']).toMatchObject({
         status: 'provided',
         note: 'ส่งมาทาง LINE',

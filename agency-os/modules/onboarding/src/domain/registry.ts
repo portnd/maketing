@@ -31,7 +31,11 @@ export type AutoFact =
   | { readonly kind: 'approved_profile' }
   | { readonly kind: 'connection'; readonly provider: ProviderFact }
   /** The brand's research program has an approved Research Dossier (ADR 0047). */
-  | { readonly kind: 'research_approved' };
+  | { readonly kind: 'research_approved' }
+  /** A recorded Google Business Profile listing the agency manages (ADR 0050). */
+  | { readonly kind: 'gbp_manager_access' }
+  /** A recorded Google Business Profile listing Google has verified (ADR 0050). */
+  | { readonly kind: 'gbp_location_verified' };
 
 interface RequirementBase {
   /** `engine.name`; stored as the row key of manual statuses, so never renamed. */
@@ -68,6 +72,14 @@ const documents = (documentKind: DocumentKindFact): AutoFact => ({
   documentKind,
 });
 const connection = (provider: ProviderFact): AutoFact => ({ kind: 'connection', provider });
+
+/** Business models whose customers find them on Google Maps (ADR 0049 §6, ADR 0050). */
+const LOCAL_SEARCH_MODELS: readonly BusinessModel[] = [
+  'service_booking',
+  'quote_project',
+  'local_retail',
+  'lead_gen',
+];
 
 export const REQUIREMENTS: readonly Requirement[] = [
   {
@@ -243,15 +255,29 @@ export const REQUIREMENTS: readonly Requirement[] = [
     defaultOwner: 'client',
     source: 'manual',
   },
+  // Derived from the listings the Local Search engine holds (ADR 0050); statuses people recorded
+  // for the manager key before it became automatic are ignored, like every non-manual key.
   {
     key: 'local_search.google_business_profile_manager',
-    appliesTo: ['service_booking', 'quote_project', 'local_retail', 'lead_gen'],
+    appliesTo: LOCAL_SEARCH_MODELS,
     engine: 'local_search',
     level: 'blocker',
     label: 'สิทธิ์ manager ของ Google Business Profile',
-    howToObtain: 'ลูกค้าเชิญอีเมลของเอเจนซี่เป็น manager ในโปรไฟล์ธุรกิจ',
+    howToObtain: 'ลูกค้าเชิญอีเมลของเอเจนซี่เป็น manager ในโปรไฟล์ธุรกิจ แล้วบันทึกโปรไฟล์ในแท็บ Local / รีวิว',
     defaultOwner: 'client',
-    source: 'manual',
+    source: 'auto',
+    fact: { kind: 'gbp_manager_access' },
+  },
+  {
+    key: 'local_search.location_verified',
+    appliesTo: LOCAL_SEARCH_MODELS,
+    engine: 'local_search',
+    level: 'blocker',
+    label: 'โปรไฟล์ธุรกิจที่ Google ยืนยันแล้ว',
+    howToObtain: 'ยืนยันโปรไฟล์ธุรกิจกับ Google (โปสการ์ด โทรศัพท์ หรือวิดีโอ) แล้วบันทึกสถานะในแท็บ Local / รีวิว',
+    defaultOwner: 'client',
+    source: 'auto',
+    fact: { kind: 'gbp_location_verified' },
   },
   {
     key: 'booking.services',

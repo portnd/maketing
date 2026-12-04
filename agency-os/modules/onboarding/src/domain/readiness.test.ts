@@ -23,6 +23,7 @@ const NO_FACTS: AutoFacts = {
   approvedProfileVersion: null,
   connections: [],
   research: { stage: null, approvedDossierVersion: null },
+  localSearch: { locations: 0, managerAccess: 0, verified: 0 },
 };
 const AT = new Date('2026-12-02T03:00:00.000Z');
 
@@ -214,6 +215,33 @@ describe('deriveStatus', () => {
     });
     expect(research('collecting')).toEqual({ status: 'missing', note: 'กำลังเก็บข้อมูลวิจัย' });
     expect(research(null)).toEqual({ status: 'missing', note: null });
+  });
+
+  it('reads the Google Business Profile listings: one managed or verified listing is enough', () => {
+    const listings = (locations: number, managerAccess: number, verified: number) => ({
+      ...NO_FACTS,
+      localSearch: { locations, managerAccess, verified },
+    });
+    const manager = { kind: 'gbp_manager_access' } as const;
+    const verifiedFact = { kind: 'gbp_location_verified' } as const;
+    expect(deriveStatus(manager, NO_FACTS)).toEqual({ status: 'missing', note: null });
+    expect(deriveStatus(verifiedFact, NO_FACTS)).toEqual({ status: 'missing', note: null });
+    expect(deriveStatus(manager, listings(2, 0, 2))).toEqual({
+      status: 'missing',
+      note: 'บันทึกโปรไฟล์ไว้ 2 แห่ง เอเจนซี่ยังไม่ได้เป็น manager',
+    });
+    expect(deriveStatus(manager, listings(2, 1, 0))).toEqual({
+      status: 'verified',
+      note: 'เอเจนซี่เป็น manager แล้ว 1 จาก 2 แห่ง',
+    });
+    expect(deriveStatus(verifiedFact, listings(2, 1, 0))).toEqual({
+      status: 'missing',
+      note: 'บันทึกโปรไฟล์ไว้ 2 แห่ง Google ยังไม่ยืนยัน',
+    });
+    expect(deriveStatus(verifiedFact, listings(3, 0, 3))).toEqual({
+      status: 'verified',
+      note: 'Google ยืนยันแล้ว 3 จาก 3 แห่ง',
+    });
   });
 
   it('treats an approved profile as verified: a person approved it', () => {
@@ -463,6 +491,7 @@ describe('assessReadiness', () => {
           { provider: 'ga4', status: 'active', syncedThrough: null },
         ],
         research: { stage: 'submitted', approvedDossierVersion: null },
+        localSearch: { locations: 1, managerAccess: 1, verified: 0 },
       },
     );
     const byKey = Object.fromEntries(result.requirements.map((r) => [r.key, r.status]));
@@ -504,6 +533,7 @@ describe('assessReadiness', () => {
         { provider: 'meta_ads', status: 'active', syncedThrough: '2026-11-28' },
       ],
       research: { stage: 'approved', approvedDossierVersion: 1 },
+      localSearch: { locations: 2, managerAccess: 1, verified: 2 },
     });
     expect(result.engines.every((e) => e.ready)).toBe(true);
     expect(result.score).toBe(100);

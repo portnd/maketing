@@ -50,6 +50,9 @@ export const PERMISSIONS = [
   'research.read',
   'research.write',
   'research.manage',
+  'local_search.read',
+  'local_search.write',
+  'local_search.approve',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -201,6 +204,21 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   research_approved gate (approval kind web.research.dossier_approved, decided in this module
  *   only) and reopening approved research. Separate from research.write so the gate can move to
  *   a narrower set of roles without touching who records research.
+ *
+ * Local Search (ADR 0050): Google Business Profile listings and ratings, the brand's own reviews
+ * (de-identified on import), owner replies, review requests, area page ideas and GEO fact checks.
+ * Review requests name a contact by reference only; nothing here is posted or sent by the system.
+ * - local_search.read: every role (as content.read and research.read): listings, ratings, reviews
+ *   without reviewer names, replies, requests, area pages and the GEO view.
+ * - local_search.write: records listings, ratings and review imports, drafts replies and requests,
+ *   submits them, marks them posted or sent after doing it by hand, resolves escalations, plans
+ *   area pages and records GEO fact checks: the people who run the brand's reputation and local
+ *   presence: agency_owner, strategist, creative (writes replies in the brand's voice), ops (the
+ *   Commerce & Community Lead handles reviews, ACTION_PLAN §9.4) and client_admin.
+ * - local_search.approve: signs off a public reply or a request before a person posts or sends it,
+ *   in the client's name: as content.approve (agency_owner, creative, client_admin,
+ *   client_approver). Decided in this module only (approval kinds local_search.review_reply and
+ *   local_search.review_request are module-decided), never through the generic approvals route.
  */
 const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
   agency_owner: [
@@ -240,6 +258,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'research.read',
     'research.write',
     'research.manage',
+    'local_search.read',
+    'local_search.write',
+    'local_search.approve',
   ],
   strategist: [
     'tenant.read',
@@ -268,6 +289,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'research.read',
     'research.write',
     'research.manage',
+    'local_search.read',
+    'local_search.write',
   ],
   creative: [
     'tenant.read',
@@ -291,6 +314,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.read',
     'web.launch.read',
     'research.read',
+    'local_search.read',
+    'local_search.write',
+    'local_search.approve',
   ],
   // Engineers operate the platform; they do not approve or author client-facing material.
   engineer: [
@@ -307,6 +333,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.read',
     'web.launch.read',
     'research.read',
+    'local_search.read',
   ],
   performance: [
     'tenant.read',
@@ -327,6 +354,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.kill',
     'web.launch.read',
     'research.read',
+    'local_search.read',
   ],
   // Ops runs the booking desk (the schedule, the catalogue, contacting customers) and keeps the
   // B2B pipeline's records; it does not approve outreach or proposals.
@@ -350,6 +378,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.read',
     'web.launch.read',
     'research.read',
+    'local_search.read',
+    'local_search.write',
   ],
   client_admin: [
     'tenant.read',
@@ -384,6 +414,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.kill',
     'web.launch.read',
     'research.read',
+    'local_search.read',
+    'local_search.write',
+    'local_search.approve',
   ],
   client_approver: [
     'tenant.read',
@@ -404,6 +437,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.read',
     'web.launch.read',
     'research.read',
+    'local_search.read',
+    'local_search.approve',
   ],
   client_viewer: [
     'tenant.read',
@@ -419,6 +454,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.read',
     'web.launch.read',
     'research.read',
+    'local_search.read',
   ],
 };
 

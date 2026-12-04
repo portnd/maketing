@@ -34,8 +34,12 @@ describe('roleGrants', () => {
   // insight.read, insight.write,
   // media.read, media.write, media.approve, media.kill,
   // web.launch.read, web.launch.manage,
-  // research.read, research.write, research.manage
+  // research.read, research.write, research.manage,
+  // local_search.read, local_search.write, local_search.approve
   type Row = [
+    boolean,
+    boolean,
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -111,6 +115,9 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      T,
+      T,
     ],
     strategist: [
       T,
@@ -149,6 +156,9 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      T,
+      F,
     ],
     creative: [
       T,
@@ -187,6 +197,9 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      T,
+      T,
+      T,
     ],
     engineer: [
       T,
@@ -221,6 +234,9 @@ describe('roleGrants', () => {
       F,
       F,
       T,
+      F,
+      T,
+      F,
       F,
       T,
       F,
@@ -263,6 +279,9 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      T,
+      F,
+      F,
     ],
     ops: [
       T,
@@ -300,6 +319,9 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      F,
+      T,
+      T,
       F,
     ],
     client_admin: [
@@ -339,6 +361,9 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      T,
+      T,
+      T,
     ],
     client_approver: [
       T,
@@ -377,6 +402,9 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      T,
+      F,
+      T,
     ],
     client_viewer: [
       T,
@@ -415,11 +443,14 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      T,
+      F,
+      F,
     ],
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(36);
+    expect(PERMISSIONS).toHaveLength(39);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [
@@ -459,7 +490,30 @@ describe('grantedPermissions', () => {
       'media.read',
       'web.launch.read',
       'research.read',
+      'local_search.read',
     ]);
+  });
+});
+
+describe('local search grants (ADR 0050)', () => {
+  const holders = (permission: Permission) => ROLES.filter((role) => roleGrants(role, permission));
+
+  it('lets every role read listings, de-identified reviews, replies, requests and the GEO view', () => {
+    expect(holders('local_search.read')).toEqual([...ROLES]);
+  });
+
+  it('lets the people who run the brand’s reputation record, draft, submit and mark done', () => {
+    expect(holders('local_search.write')).toEqual([
+      'agency_owner',
+      'strategist',
+      'creative',
+      'ops',
+      'client_admin',
+    ]);
+  });
+
+  it('signs public replies and requests off with the people who approve content', () => {
+    expect(holders('local_search.approve')).toEqual(holders('content.approve'));
   });
 });
 
