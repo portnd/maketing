@@ -530,7 +530,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           role: 'client_admin',
           // The client's admin holds every permission but insight.write, web.launch.manage and
           // budget.read: the agency researches, proposes personas, runs the launch and watches
-          // its own AI spend; the client confirms (permissions.ts, ADR 0035, 0044, 0045).
+          // its own AI spend; the client confirms (permissions.ts, ADR 0035, 0044, 0048).
           permissions: PERMISSIONS.filter(
             (permission) =>
               permission !== 'insight.write' &&

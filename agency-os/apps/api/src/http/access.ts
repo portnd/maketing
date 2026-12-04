@@ -10,7 +10,7 @@ export type RouteAccess =
   | { readonly kind: 'public' }
   | { readonly kind: 'authenticated' }
   | { readonly kind: 'tenant'; readonly permission: Permission }
-  /** Platform operators only (core.platform_operators, ADR 0045): outside every tenant. */
+  /** Platform operators only (core.platform_operators, ADR 0048): outside every tenant. */
   | { readonly kind: 'platform' };
 
 export const access = {

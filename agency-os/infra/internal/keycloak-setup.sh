@@ -143,7 +143,7 @@ if ! kc get "clients/$MCP_ID/protocol-mappers/models" -r agency-os --fields name
   echo "added audience mapper to agency-os-mcp"
 fi
 
-# Provisioning (ADR 0045): the API's service account. Confidential, client credentials only (no
+# Provisioning (ADR 0048): the API's service account. Confidential, client credentials only (no
 # browser flow), and its token carries one role, realm-management `manage-users`, scoped to this
 # client (fullScopeAllowed=false). The `kc-admin-api` client scope adds the audience Keycloak's
 # admin API requires. The secret comes from .env (generate-env.sh) on stdin, never argv.

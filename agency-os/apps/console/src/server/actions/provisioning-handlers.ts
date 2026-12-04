@@ -7,7 +7,7 @@ import type { Outcome } from './handlers';
 import { id } from './inputs';
 
 /**
- * The work behind provisioning's Server Actions (ADR 0045), free of Next.js. Every input, ids
+ * The work behind provisioning's Server Actions (ADR 0048), free of Next.js. Every input, ids
  * included, is validated: a Server Action is a public POST endpoint. The API decides who may do
  * what (platform operators, member.manage, the client-admin role limit).
  */

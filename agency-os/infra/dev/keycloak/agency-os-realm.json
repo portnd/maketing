@@ -78,7 +78,7 @@
     },
     {
       "clientId": "agency-os-provisioner",
-      "name": "Agency OS provisioning (API service account, ADR 0045)",
+      "name": "Agency OS provisioning (API service account, ADR 0048)",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",

@@ -6,7 +6,7 @@ import { acceptInvitationAction, previewInvitationAction } from '../provisioning
 export const metadata: Metadata = { title: 'รับคำเชิญ', referrer: 'no-referrer' };
 
 /**
- * Accepting a one-time invite link (ADR 0045). Public: the invitee has no account yet. The token
+ * Accepting a one-time invite link (ADR 0048). Public: the invitee has no account yet. The token
  * is in the link's fragment (`/invite#…`), read in the browser and posted to a Server Action, so
  * it never appears in a URL the server sees.
  */

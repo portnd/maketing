@@ -439,7 +439,7 @@ describe('structural guarantees (every table)', () => {
     });
     // memberships also lets users see their own rows; every other tenant table is tenant-only.
     // The relay's policies, analytics.agent_scopes and the provisioner's token lookup and budget
-    // list (ADR 0045) are the listed exceptions in the next test.
+    // list (ADR 0048) are the listed exceptions in the next test.
     expect(unscoped).toEqual([]);
   });
 
@@ -531,7 +531,7 @@ describe('structural guarantees (every table)', () => {
         policy: 'connections_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
-      // Provisioning (migration 0032, ADR 0045), here and below. Each is pinned to its columns by
+      // Provisioning (migration 0032, ADR 0048), here and below. Each is pinned to its columns by
       // the provisioner's privilege test; every provisioner write is tenant-scoped. The accept
       // path reads the one invitation whose token hash it presents, nothing else.
       {
@@ -686,10 +686,10 @@ describe('structural guarantees (every table)', () => {
     ]);
   });
 
-  // ADR 0045: the provisioning path. Column grants keep it from reading invite token hashes,
+  // ADR 0048: the provisioning path. Column grants keep it from reading invite token hashes,
   // rewriting a user's identity, moving a membership to another tenant or user, changing a
   // budget's currency, or touching anything outside tenancy and the audit chain.
-  it('grants agency_provisioner exactly the provisioning columns of ADR 0045, in every schema', async () => {
+  it('grants agency_provisioner exactly the provisioning columns of ADR 0048, in every schema', async () => {
     expect(await grantsTo('agency_provisioner')).toEqual([
       'DELETE core.memberships',
       'EXECUTE core.current_invitation_token_sha256()',
@@ -717,7 +717,7 @@ describe('structural guarantees (every table)', () => {
     ]);
   });
 
-  it('grants agency_app only its own operator flag and nothing on invitations (ADR 0045)', async () => {
+  it('grants agency_app only its own operator flag and nothing on invitations (ADR 0048)', async () => {
     const lines = (await grantsTo('agency_app', ['core'])).filter((line) =>
       /core\.(platform_operators|invitations)\b/.test(line),
     );
@@ -1374,7 +1374,7 @@ describe('outbox relay role', () => {
 });
 
 /**
- * The provisioning role (migration 0032, ADR 0045). It reads the tenant list, budgets and users
+ * The provisioning role (migration 0032, ADR 0048). It reads the tenant list, budgets and users
  * across tenants by design; every write is tied to the tenant its transaction declares, and the
  * only invitation it can find outside a tenant scope is the one whose token hash it presents.
  */

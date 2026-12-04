@@ -1,5 +1,5 @@
 -- Login roles for the API/worker (RLS-scoped agency_app), the outbox relay and the API's
--- provisioning pool (agency_provisioner, ADR 0045). The group roles come from the migrations;
+-- provisioning pool (agency_provisioner, ADR 0048). The group roles come from the migrations;
 -- these only add logins. Safe to run on every deploy.
 SELECT format('CREATE ROLE agency_app_login LOGIN NOBYPASSRLS IN ROLE agency_app PASSWORD %L', :'app_pw')
  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'agency_app_login') \gexec

@@ -1,4 +1,4 @@
--- Tenant, member and budget provisioning (ADR 0045).
+-- Tenant, member and budget provisioning (ADR 0048).
 --
 -- Until now tenants, users, memberships and budgets were created only by hand-run SQL as the
 -- schema owner. This migration adds the privileged path the API uses instead:
@@ -53,7 +53,7 @@ CREATE TABLE core.platform_operators (
   CONSTRAINT platform_operators_not_self_granted CHECK (granted_by IS DISTINCT FROM user_id)
 );
 COMMENT ON TABLE core.platform_operators IS
-  'Agency staff who may create and manage tenants (ADR 0045). Granted by SQL only; revoke by deleting the row.';
+  'Agency staff who may create and manage tenants (ADR 0048). Granted by SQL only; revoke by deleting the row.';
 CREATE INDEX platform_operators_granted_by_idx ON core.platform_operators (granted_by)
   WHERE granted_by IS NOT NULL;
 
@@ -104,7 +104,7 @@ CREATE TABLE core.invitations (
   CONSTRAINT invitations_single_outcome CHECK (accepted_at IS NULL OR revoked_at IS NULL)
 );
 COMMENT ON TABLE core.invitations IS
-  'One-time invite links (ADR 0045). PII: email. The token is never stored, only its SHA-256.';
+  'One-time invite links (ADR 0048). PII: email. The token is never stored, only its SHA-256.';
 
 -- At most one open invitation per person and tenant: a new invite revokes the previous one.
 CREATE UNIQUE INDEX invitations_open_email_key ON core.invitations (tenant_id, email)

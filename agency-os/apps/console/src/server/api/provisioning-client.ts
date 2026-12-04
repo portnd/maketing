@@ -2,7 +2,7 @@ import createClient, { type Client } from 'openapi-fetch';
 import { ApiProblem } from './problem';
 import type { paths } from './schema';
 
-/** Provisioning (ADR 0045) as the console uses it: platform, members and invite links. */
+/** Provisioning (ADR 0048) as the console uses it: platform, members and invite links. */
 
 type Json<P extends keyof paths, M extends keyof paths[P], S extends number> = paths[P][M] extends {
   responses: Record<S, { content: { 'application/json': infer T } }>;

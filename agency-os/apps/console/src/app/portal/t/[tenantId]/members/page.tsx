@@ -4,7 +4,7 @@ import { MembersContent } from '../../../../_members/members-content';
 
 export const metadata: Metadata = { title: 'ทีมของคุณ' };
 
-/** The client admin runs the client's own team here (client roles only, ADR 0045). */
+/** The client admin runs the client's own team here (client roles only, ADR 0048). */
 export default async function PortalMembersPage({
   params,
 }: {

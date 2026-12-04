@@ -14,7 +14,7 @@ export type InvitationId = Id<'InvitationId'>;
 
 /**
  * How long an invite link works. Long enough to pass a link on by LINE over a weekend, short
- * enough that a forgotten link stops working (ADR 0045). The database allows at most 7 days.
+ * enough that a forgotten link stops working (ADR 0048). The database allows at most 7 days.
  */
 export const INVITATION_TTL_MS = 72 * 60 * 60 * 1000;
 

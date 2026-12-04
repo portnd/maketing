@@ -42,7 +42,7 @@ export function createPostgresAdapters(db: Database, clock: Clock = systemClock)
 
     findRole: (userId, tenantId) =>
       withAccessScope(db, { tenantId, userId }, async (trx) => {
-        // A suspended or offboarded tenant is closed to its members (ADR 0045); operators still
+        // A suspended or offboarded tenant is closed to its members (ADR 0048); operators still
         // manage it through the platform routes.
         const row = await trx
           .selectFrom('core.memberships as m')

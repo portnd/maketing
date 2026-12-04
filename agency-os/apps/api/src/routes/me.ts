@@ -9,7 +9,7 @@ const meResponse = z.object({
   platformOperator: z
     .boolean()
     .describe(
-      'Whether the user may create and manage tenants (ADR 0045); the API checks every call.',
+      'Whether the user may create and manage tenants (ADR 0048); the API checks every call.',
     ),
   memberships: z.array(
     z.object({

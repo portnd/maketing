@@ -2,7 +2,7 @@
   "name": "@agency-os/tenancy",
   "version": "0.0.0",
   "private": true,
-  "description": "Tenant, member and budget provisioning with one-time invite links (ADR 0045).",
+  "description": "Tenant, member and budget provisioning with one-time invite links (ADR 0048).",
   "type": "module",
   "exports": {
     ".": {

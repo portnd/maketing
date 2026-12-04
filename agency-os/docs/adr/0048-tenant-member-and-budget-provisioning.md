@@ -1,4 +1,4 @@
-# 0045. Tenant, member and budget provisioning: platform operators, a dedicated provisioner role and one-time invite links
+# 0048. Tenant, member and budget provisioning: platform operators, a dedicated provisioner role and one-time invite links
 
 - **Status:** Accepted
 - **Date:** 2026-12-04

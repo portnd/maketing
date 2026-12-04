@@ -28,7 +28,7 @@ const STATUS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Platform administration (ADR 0045), for platform operators only: every client workspace, its
+ * Platform administration (ADR 0048), for platform operators only: every client workspace, its
  * monthly AI budget and status, creating a workspace and inviting its first people. Everyone else
  * gets the not-found page; the API refuses them anyway.
  */

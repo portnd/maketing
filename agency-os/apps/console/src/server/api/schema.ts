@@ -165,7 +165,7 @@ export type paths = {
                 tenantId: string;
                 tenantName: string;
               }[];
-              /** @description Whether the user may create and manage tenants (ADR 0045); the API checks every call. */
+              /** @description Whether the user may create and manage tenants (ADR 0048); the API checks every call. */
               platformOperator: boolean;
               /** Format: uuid */
               userId: string;

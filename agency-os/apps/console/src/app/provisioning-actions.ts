@@ -7,7 +7,7 @@ import { createInvitationClient } from '../server/api/provisioning-client';
 import { requireApi, runtime } from '../server/request';
 
 /**
- * Server Actions for provisioning (ADR 0045): thin wrappers over `provisioning-handlers`, which
+ * Server Actions for provisioning (ADR 0048): thin wrappers over `provisioning-handlers`, which
  * validate every input. Next.js rejects action POSTs from other origins (CSRF); the API decides
  * who may do what. The invite actions are public: the one-time token is their only authority.
  */

@@ -1,5 +1,5 @@
 /**
- * Provisioning end to end (ADR 0045): the HTTP API on real PostgreSQL with RLS, the application
+ * Provisioning end to end (ADR 0048): the HTTP API on real PostgreSQL with RLS, the application
  * pool as agency_app and the provisioning pool as agency_provisioner, real JWT verification and
  * real audit chains. Only the identity provider is local: a fake Keycloak admin that hands out
  * subjects (its real adapter has a contract test against the dev Keycloak in modules/tenancy).

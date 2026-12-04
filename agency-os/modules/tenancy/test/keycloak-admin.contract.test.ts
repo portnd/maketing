@@ -1,7 +1,7 @@
 /**
  * Contract test for the Keycloak adapter against the real development Keycloak: the image pinned
  * in compose.yaml and the realm in infra/dev/keycloak/, so the `agency-os-provisioner` service
- * account is exactly what local development and stage 0 configure (ADR 0045).
+ * account is exactly what local development and stage 0 configure (ADR 0048).
  */
 import { systemClock } from '@agency-os/kernel';
 import { randomBytes } from 'node:crypto';

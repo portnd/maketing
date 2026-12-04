@@ -8,7 +8,7 @@ import { roleLabel } from './labels';
 import { ConfirmButton, InviteMemberForm, MemberRoleForm } from './forms/provisioning-forms';
 import type { FormAction } from './forms/use-action-form';
 
-/** The actions a members page binds per row (ADR 0045); the API checks each call again. */
+/** The actions a members page binds per row (ADR 0048); the API checks each call again. */
 export interface MembersActions {
   readonly invite: FormAction<InviteState>;
   readonly changeRole: (membershipId: string) => FormAction<FormState>;

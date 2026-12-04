@@ -103,7 +103,7 @@ function unwrap<T>(result: { ok: true; value: T } | { ok: false; error: Error })
 }
 
 /**
- * Provisioning over HTTP (ADR 0045):
+ * Provisioning over HTTP (ADR 0048):
  * - /v1/platform/…: platform operators create tenants, suspend them, set budgets and invite the
  *   first members. Outside every tenant, so no tenant role can reach them.
  * - /v1/tenants/:tenantId/members|invitations|budget: a tenant's own team, by permission.

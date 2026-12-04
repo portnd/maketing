@@ -229,7 +229,7 @@ Once, before the first deploy that includes it:
 - loopback redirect URIs and the claude.ai connector callback;
 - the `agency-os-api` audience mapper.
 
-## Tenant, member and budget provisioning (ADR 0045)
+## Tenant, member and budget provisioning (ADR 0048)
 
 Platform operators create client workspaces in the console at `https://app.agency.how.co.th/admin`:
 tenant, monthly AI budget, and a **one-time invite link** for the first person (stage 0 Keycloak
@@ -285,7 +285,7 @@ console.log("admin api", users.status);'
 
 If the second line is `401`, accepting an invite fails with "บริการที่เกี่ยวข้องไม่พร้อมใช้งาน"
 (nothing is half-created: the account is made before any database write, and a retry reuses it).
-Record the result in ADR 0045.
+Record the result in ADR 0048.
 
 To revoke an operator: `DELETE FROM core.platform_operators WHERE user_id = '<id>';` as the schema
 owner. To rotate the client secret: change `PROVISIONER_CLIENT_SECRET` in `.env`, run

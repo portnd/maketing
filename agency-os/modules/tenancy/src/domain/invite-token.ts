@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 /**
  * The secret in an invite link: 32 random bytes as unpadded base64url (43 characters). It is
  * shown once to whoever created the invitation and never stored; the database keeps only its
- * SHA-256, which cannot be turned back into a working link (ADR 0045).
+ * SHA-256, which cannot be turned back into a working link (ADR 0048).
  */
 export type InviteToken = Brand<string, 'InviteToken'>;
 

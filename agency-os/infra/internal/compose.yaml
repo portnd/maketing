@@ -197,7 +197,7 @@ services:
       BOOKING_DATA_KEYS: ${BOOKING_DATA_KEYS:?}
       BOOKING_DATA_ACTIVE_KEY_ID: ${BOOKING_DATA_ACTIVE_KEY_ID:?}
       BOOKING_LOOKUP_KEY: ${BOOKING_LOOKUP_KEY:?}
-      # Tenant, member and budget provisioning (ADR 0045): its own pool as agency_provisioner,
+      # Tenant, member and budget provisioning (ADR 0048): its own pool as agency_provisioner,
       # and Keycloak's admin API on the internal network through the `agency-os-provisioner`
       # service account (realm-management manage-users only). /admin is never public (Caddy).
       DATABASE_PROVISIONER_URL: postgres://agency_provisioner_login:${PROVISIONER_DB_PASSWORD}@agency-os-postgres:5432/agency_os

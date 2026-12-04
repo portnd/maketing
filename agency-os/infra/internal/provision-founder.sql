@@ -1,5 +1,5 @@
 -- Stage 0 only: links the Keycloak `founder` account to Agency OS, gives it an internal test
--- tenant and makes it a platform operator (ADR 0045: operators are granted by SQL only, never
+-- tenant and makes it a platform operator (ADR 0048: operators are granted by SQL only, never
 -- through the API). Idempotent. Run as the schema owner:
 --   docker compose exec -T postgres psql -U agency_owner -d agency_os -v sub=<keycloak user id> -f - < provision-founder.sql
 INSERT INTO core.users (id, idp_subject, email, display_name)

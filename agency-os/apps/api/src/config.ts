@@ -60,7 +60,7 @@ export const apiConfigSchema = z
     BOOKING_LOOKUP_KEY: bookingLookupKeySchema.optional(),
 
     /**
-     * Provisioning (ADR 0045): a login role in agency_provisioner, and Keycloak's
+     * Provisioning (ADR 0048): a login role in agency_provisioner, and Keycloak's
      * `agency-os-provisioner` service account (realm-management manage-users only). The three
      * required values go together; without them provisioning routes fail closed.
      */

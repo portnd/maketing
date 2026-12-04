@@ -20,7 +20,7 @@ add AGENCY_OS_VERSION "${AGENCY_OS_VERSION:-dev}"
 add POSTGRES_OWNER_PASSWORD "$(secret)"
 add APP_DB_PASSWORD "$(secret)"
 add RELAY_DB_PASSWORD "$(secret)"
-# Provisioning (ADR 0045): the API's agency_provisioner login and the Keycloak service account.
+# Provisioning (ADR 0048): the API's agency_provisioner login and the Keycloak service account.
 add PROVISIONER_DB_PASSWORD "$(secret)"
 add PROVISIONER_CLIENT_SECRET "$(secret)"
 add KEYCLOAK_DB_PASSWORD "$(secret)"

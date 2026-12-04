@@ -2,7 +2,7 @@ import type { AppError, Result, TenantId, UserId } from '@agency-os/kernel';
 import type { Role } from './auth/permissions.js';
 
 /**
- * Tenant, member and budget provisioning as the HTTP layer sees it (ADR 0045). Kept apart from
+ * Tenant, member and budget provisioning as the HTTP layer sees it (ADR 0048). Kept apart from
  * ports.ts because it is one bounded context with its own pool and identity-provider client.
  */
 

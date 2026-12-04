@@ -12,7 +12,7 @@ export interface ProvidedPostgres {
   readonly relayUrl: string;
   /** Login role that inherits `agency_agent_reader` — what agent-written SQL runs as. */
   readonly readerUrl: string;
-  /** Login role that inherits `agency_provisioner` — the API's provisioning path (ADR 0045). */
+  /** Login role that inherits `agency_provisioner` — the API's provisioning path (ADR 0048). */
   readonly provisionerUrl: string;
 }
 

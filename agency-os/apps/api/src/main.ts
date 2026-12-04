@@ -184,7 +184,7 @@ const db = createDatabase({
     config.DATABASE_TLS_CA === undefined ? 'disabled' : { caCertificate: config.DATABASE_TLS_CA },
 });
 
-// Provisioning (ADR 0045) has its own pool, as the agency_provisioner login role: a small one, it
+// Provisioning (ADR 0048) has its own pool, as the agency_provisioner login role: a small one, it
 // serves rare operator and invite actions. The config already checked the three settings come
 // together; without them (local development) provisioning routes fail closed.
 const provisionerDb =

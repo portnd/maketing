@@ -4,7 +4,7 @@ import type { IdentityAccount, IdentityProviderAdmin, SecureRandom } from '../ap
 import type { Email } from '../domain/values.js';
 
 /**
- * Keycloak's admin REST API through the `agency-os-provisioner` service account (ADR 0045):
+ * Keycloak's admin REST API through the `agency-os-provisioner` service account (ADR 0048):
  * a confidential client whose only role is realm-management `manage-users`. The secret stays in
  * this adapter; nothing it returns or throws contains the secret, a token or a password.
  */

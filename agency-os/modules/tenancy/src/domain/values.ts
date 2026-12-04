@@ -67,7 +67,7 @@ export function changeTenantStatus(
 
 /**
  * Monthly AI/API spend caps are kept in USD micro-units, the cost ledger's currency
- * (core.tenant_budgets, ADR 0045). The upper bound only catches typing mistakes.
+ * (core.tenant_budgets, ADR 0048). The upper bound only catches typing mistakes.
  */
 export const BUDGET_CURRENCY = 'USD';
 export const MAX_MONTHLY_CAP_MICROS = 100_000n * 1_000_000n;

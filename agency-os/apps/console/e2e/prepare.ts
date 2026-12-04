@@ -54,7 +54,7 @@ try {
       [subject, role],
     );
   }
-  // The e2e owner is also a platform operator (ADR 0045): it opens /admin in the provisioning
+  // The e2e owner is also a platform operator (ADR 0048): it opens /admin in the provisioning
   // journey. Granted by SQL only, as on every stage.
   await client.query(
     `INSERT INTO core.platform_operators (user_id)

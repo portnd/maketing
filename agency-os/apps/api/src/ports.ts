@@ -113,7 +113,7 @@ export interface IdentityDirectory {
   /** The user's role in an active tenant; undefined when not a member or the tenant is not active. */
   findRole(userId: UserId, tenantId: TenantId): Promise<Role | undefined>;
   listMemberships(userId: UserId): Promise<MembershipView[]>;
-  /** Whether the user may create and manage tenants (core.platform_operators, ADR 0045). */
+  /** Whether the user may create and manage tenants (core.platform_operators, ADR 0048). */
   isPlatformOperator(userId: UserId): Promise<boolean>;
 }
 
@@ -131,7 +131,7 @@ export interface TenantView {
 
 export interface TenantReader {
   getTenant(scope: TenantAccessScope): Promise<TenantView | undefined>;
-  /** Month-to-date spend against the tenant's AI/API budget (ADR 0045, budget.read). */
+  /** Month-to-date spend against the tenant's AI/API budget (ADR 0048, budget.read). */
   getBudgetStatus(scope: TenantAccessScope): Promise<BudgetStatusDto>;
 }
 

@@ -15,7 +15,7 @@ import { FormNotice } from './form-notice';
 import { fieldError, useActionForm, type FormAction } from './use-action-form';
 
 /**
- * Provisioning forms (ADR 0045). An invite link is shown once, right after it is made: the API
+ * Provisioning forms (ADR 0048). An invite link is shown once, right after it is made: the API
  * returns its secret only in that response and stores only a hash.
  */
 

@@ -97,7 +97,7 @@ export interface ApiDependencies {
   readonly growth: GrowthPort;
   readonly insight: InsightPort;
   readonly launch: LaunchPort;
-  /** Tenant, member and budget provisioning (ADR 0045). */
+  /** Tenant, member and budget provisioning (ADR 0048). */
   readonly provisioning: ProvisioningPort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
@@ -229,7 +229,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
     );
   });
 
-  // Platform routes (ADR 0045): only platform operators, whatever their tenant roles.
+  // Platform routes (ADR 0048): only platform operators, whatever their tenant roles.
   app.addHook('preHandler', (request, _reply, done) => {
     if (request.routeOptions.config.access?.kind !== 'platform') {
       done();

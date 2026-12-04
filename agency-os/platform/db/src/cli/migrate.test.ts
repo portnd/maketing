@@ -54,7 +54,7 @@ describe('runMigrateCommand', () => {
       );
       return (result.rows[0] as { n: number }).n;
     });
-    // 9 core tables + platform_operators and invitations (0032, ADR 0045).
+    // 9 core tables + platform_operators and invitations (0032, ADR 0048).
     expect(tables).toBe(11);
   });
 

@@ -1,6 +1,6 @@
 /**
  * Membership roles (mirrors the CHECK on core.memberships.role and core.invitations.role) and who
- * may hand them out (ADR 0045). The API's permission table decides what each role may do; this
+ * may hand them out (ADR 0048). The API's permission table decides what each role may do; this
  * decides only which roles a manager may assign, change or remove.
  */
 export const MEMBER_ROLES = [

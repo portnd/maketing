@@ -265,7 +265,7 @@ export interface FakeWorld {
   failIdentity: boolean;
   failRoleLookup: boolean;
   approvals: Map<string, ApprovalView>;
-  /** Users who are platform operators (ADR 0045). */
+  /** Users who are platform operators (ADR 0048). */
   operators: Set<string>;
   budgetStatus: BudgetStatusDto;
 }

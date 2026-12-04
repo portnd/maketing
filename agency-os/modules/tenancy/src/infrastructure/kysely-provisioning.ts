@@ -410,7 +410,7 @@ function invitations(trx: ScopedTransaction): InvitationStore {
 }
 
 /**
- * The provisioning unit of work on the agency_provisioner pool (ADR 0045). The tenant scope is
+ * The provisioning unit of work on the agency_provisioner pool (ADR 0048). The tenant scope is
  * the only tenant a transaction can write to; the presented token hash is the only invitation it
  * can read outside a tenant.
  */

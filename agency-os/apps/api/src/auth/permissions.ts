@@ -190,7 +190,7 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   confirms the personas a launch is built on (the personas_confirmed gate). The agency cannot
  *   decide it for the client.
  *
- * Members and budget (ADR 0045). Who belongs to a tenant is personal data (names, emails), and
+ * Members and budget (ADR 0048). Who belongs to a tenant is personal data (names, emails), and
  * changing it changes who can see the client's data:
  * - member.read: the member list and open invitations: the people who run the account
  *   (agency_owner, strategist) and the client's admin, who runs the client's own team.

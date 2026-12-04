@@ -308,9 +308,9 @@ export interface ApiClient {
   readonly insight: InsightClient;
   /** Website launches (ADR 0044): the launch project, its research and the dossier. */
   readonly launch: LaunchClient;
-  /** Platform operators (ADR 0045): tenants, their status and budgets, first invitations. */
+  /** Platform operators (ADR 0048): tenants, their status and budgets, first invitations. */
   readonly platform: PlatformClient;
-  /** A tenant's members, invite links and budget status (ADR 0045). */
+  /** A tenant's members, invite links and budget status (ADR 0048). */
   readonly members: MembersClient;
   /** Media Engine L1: guardrails, kill switch, performance and budget proposals (ADR 0042). */
   readonly media: MediaClient;
