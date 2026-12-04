@@ -16,12 +16,23 @@ export const metadata: Metadata = { title: 'เลือก tenant' };
 export default async function HomePage(): Promise<ReactNode> {
   const api = await requireApi('/');
   const me = await load('/', () => api.me());
+  // An operator with one tenant also lands in it; the tenant's menu links to the platform admin.
   const home = homeRedirect(me.memberships);
   if (home !== undefined) redirect(home);
 
   return (
     <main className="mx-auto mt-16 max-w-xl px-4">
       <h1 className="mb-6 text-2xl font-semibold">เลือก tenant</h1>
+      {me.platformOperator ? (
+        <div className="mb-4">
+          <Card>
+            <Link href="/admin" className="flex items-center justify-between hover:text-slate-600">
+              <span className="font-medium">ผู้ดูแลแพลตฟอร์ม</span>
+              <span className="text-xs text-slate-500">สร้าง workspace · งบ · เชิญคน</span>
+            </Link>
+          </Card>
+        </div>
+      ) : null}
       <Card>
         {me.memberships.length === 0 ? (
           <EmptyState>บัญชีนี้ยังไม่ได้รับสิทธิ์เข้าถึง tenant ใด กรุณาติดต่อผู้ดูแลระบบ</EmptyState>

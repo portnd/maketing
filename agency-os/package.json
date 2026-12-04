@@ -1,7 +1,7 @@
 {
   "name": "agency-os",
   "private": true,
-  "description": "Agency OS \u2014 core system of an AI-native marketing agency",
+  "description": "Agency OS — core system of an AI-native marketing agency",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
@@ -27,6 +27,7 @@
     "openapi:check": "pnpm --filter @agency-os/api openapi:check",
     "test:mutation": "turbo run test:mutation --concurrency=1",
     "db:dev-relay-role": "docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U agency_owner -d agency_os -c \"DO \\$\\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'agency_relay_dev') THEN CREATE ROLE agency_relay_dev LOGIN NOBYPASSRLS PASSWORD 'agency_relay_dev_local_only' IN ROLE agency_outbox_relay; END IF; END \\$\\$;\"",
+    "db:dev-provisioner-role": "docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U agency_owner -d agency_os -c \"DO \\$\\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'agency_provisioner_dev') THEN CREATE ROLE agency_provisioner_dev LOGIN NOBYPASSRLS PASSWORD 'agency_provisioner_dev_local_only' IN ROLE agency_provisioner; END IF; END \\$\\$;\"",
     "evals": "pnpm --filter @agency-os/brand-brain eval",
     "demo": "pnpm --filter @agency-os/demo demo",
     "test:e2e": "pnpm --filter @agency-os/console test:e2e",

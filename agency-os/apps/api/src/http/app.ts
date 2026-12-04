@@ -70,6 +70,12 @@ import { meRoutes } from '../routes/me.js';
 import { onboardingRoutes } from '../routes/onboarding.js';
 import { openApiRoutes } from '../routes/openapi.js';
 import { pipelineRoutes } from '../routes/pipeline.js';
+import {
+  DEFAULT_INVITATION_LIMITS,
+  provisioningRoutes,
+  type InvitationRouteLimits,
+} from '../routes/provisioning.js';
+import type { ProvisioningPort } from '../provisioning-port.js';
 import { tenantRoutes } from '../routes/tenants.js';
 import type { Principal } from './access.js';
 import { mapError } from './problem.js';
@@ -97,6 +103,8 @@ export interface ApiDependencies {
   readonly launch: LaunchPort;
   readonly research: ResearchPort;
   readonly localSearch: LocalSearchPort;
+  /** Tenant, member and budget provisioning (ADR 0048). */
+  readonly provisioning: ProvisioningPort;
   readonly readiness: ReadinessProbe;
   readonly rateLimit: {
     readonly max: number;
@@ -107,6 +115,8 @@ export interface ApiDependencies {
     readonly brandBrain?: BrandBrainRouteLimits;
     /** Tighter limits on routes that open customers' personal data; DEFAULT_BOOKING_LIMITS. */
     readonly booking?: BookingRouteLimits;
+    /** Public invite preview/accept routes; DEFAULT_INVITATION_LIMITS. */
+    readonly invitations?: InvitationRouteLimits;
   };
   readonly trustProxy: boolean;
 }
@@ -225,6 +235,32 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
     );
   });
 
+  // Platform routes (ADR 0048): only platform operators, whatever their tenant roles.
+  app.addHook('preHandler', (request, _reply, done) => {
+    if (request.routeOptions.config.access?.kind !== 'platform') {
+      done();
+      return;
+    }
+    const principal = request.principal;
+    if (!principal) {
+      done(new Error(`Platform route ${request.routeOptions.url ?? ''} is missing a principal`));
+      return;
+    }
+    deps.identity.isPlatformOperator(principal.userId).then(
+      (operator) => {
+        if (!operator) {
+          done(new AppError('FORBIDDEN', 'Platform operators only'));
+          return;
+        }
+        request.principal = { ...principal, platformOperator: true };
+        done();
+      },
+      (error: unknown) => {
+        done(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+
   // Authorization runs after validation, so `tenantId` is already a well-formed UUID.
   app.addHook('preHandler', (request, _reply, done) => {
     const policy = request.routeOptions.config.access;
@@ -291,6 +327,11 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(healthRoutes, { readiness: deps.readiness });
   await app.register(openApiRoutes);
   await app.register(meRoutes, { identity: deps.identity });
+  await app.register(provisioningRoutes, {
+    provisioning: deps.provisioning,
+    tenants: deps.tenants,
+    limits: deps.rateLimit.invitations ?? DEFAULT_INVITATION_LIMITS,
+  });
   await app.register(tenantRoutes, { tenants: deps.tenants, audit: deps.audit });
   await app.register(approvalRoutes, { approvals: deps.approvals });
   await app.register(brandBrainRoutes, {

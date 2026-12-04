@@ -429,8 +429,10 @@ describe('structural guarantees (every table)', () => {
       'core.audit_chain_heads',
       'core.audit_events',
       'core.cost_entries',
+      'core.invitations',
       'core.memberships',
       'core.outbox_events',
+      'core.platform_operators',
       'core.tenant_budgets',
       'core.tenants',
       'core.users',
@@ -503,13 +505,15 @@ describe('structural guarantees (every table)', () => {
           WHERE schemaname || '.' || tablename = ANY($1)
             AND NOT ${TENANT_SCOPED_POLICY}
             AND NOT (roles @> ARRAY['agency_outbox_relay']::name[])
-            AND schemaname || '.' || tablename <> 'analytics.agent_scopes'`,
+            AND schemaname || '.' || tablename <> 'analytics.agent_scopes'
+            AND policyname NOT IN ('invitations_provisioner_token_lookup', 'tenant_budgets_provisioner_read')`,
         [tenantTables],
       );
       return result.rows.map((row) => row.table);
     });
     // memberships also lets users see their own rows; every other tenant table is tenant-only.
-    // The relay's policies and analytics.agent_scopes are the listed exceptions in the next test.
+    // The relay's policies, analytics.agent_scopes and the provisioner's token lookup and budget
+    // list (ADR 0048) are the listed exceptions in the next test.
     expect(unscoped).toEqual([]);
   });
 
@@ -559,7 +563,7 @@ describe('structural guarantees (every table)', () => {
     ]);
   });
 
-  it('allows cross-tenant access only to the outbox relay: outbox events, confirmed bookings, due connections, published items, live trends, approved lessons and confirmed personas', async () => {
+  it('allows cross-tenant access only to the outbox relay (outbox events, confirmed bookings, due connections, published items, live trends, approved lessons, confirmed personas) and the provisioner (tenants, budgets, users, one invitation by token)', async () => {
     const crossTenant = await asAdmin(async (client) => {
       const result = await client.query<{ table: string; policy: string; roles: string[] }>(
         `SELECT schemaname || '.' || tablename AS table, policyname AS policy, roles::text[] AS roles
@@ -601,6 +605,14 @@ describe('structural guarantees (every table)', () => {
         policy: 'connections_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
+      // Provisioning (migration 0049, ADR 0048), here and below. Each is pinned to its columns by
+      // the provisioner's privilege test; every provisioner write is tenant-scoped. The accept
+      // path reads the one invitation whose token hash it presents, nothing else.
+      {
+        table: 'core.invitations',
+        policy: 'invitations_provisioner_token_lookup',
+        roles: ['agency_provisioner'],
+      },
       // The embedding back-fill (migration 0027): tenant ids of published content items only.
       {
         table: 'content.items',
@@ -629,15 +641,44 @@ describe('structural guarantees (every table)', () => {
         policy: 'personas_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
+      // A user may learn whether they are a platform operator: their own row only.
+      {
+        table: 'core.platform_operators',
+        policy: 'platform_operators_own_row',
+        roles: ['agency_app'],
+      },
+      // Operators see every tenant's cap in the tenant list.
+      {
+        table: 'core.tenant_budgets',
+        policy: 'tenant_budgets_provisioner_read',
+        roles: ['agency_provisioner'],
+      },
+      // Operators list every tenant.
+      {
+        table: 'core.tenants',
+        policy: 'tenants_provisioner_read',
+        roles: ['agency_provisioner'],
+      },
       {
         table: 'growth.trend_signals',
         policy: 'trend_signals_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
+      // Users are global identities: an invitee is matched by email, and created once.
+      {
+        table: 'core.users',
+        policy: 'users_provisioner_insert',
+        roles: ['agency_provisioner'],
+      },
+      {
+        table: 'core.users',
+        policy: 'users_provisioner_read',
+        roles: ['agency_provisioner'],
+      },
     ]);
   });
 
-  it.each(['agency_app', 'agency_outbox_relay', 'agency_agent_reader'])(
+  it.each(['agency_app', 'agency_outbox_relay', 'agency_agent_reader', 'agency_provisioner'])(
     'gives the %s role no superuser, BYPASSRLS, login or table ownership',
     async (roleName) => {
       const facts = await asAdmin(async (client) => {
@@ -717,6 +758,44 @@ describe('structural guarantees (every table)', () => {
       'USAGE SCHEMA growth',
       'USAGE SCHEMA insight',
     ]);
+  });
+
+  // ADR 0048: the provisioning path. Column grants keep it from reading invite token hashes,
+  // rewriting a user's identity, moving a membership to another tenant or user, changing a
+  // budget's currency, or touching anything outside tenancy and the audit chain.
+  it('grants agency_provisioner exactly the provisioning columns of ADR 0048, in every schema', async () => {
+    expect(await grantsTo('agency_provisioner')).toEqual([
+      'DELETE core.memberships',
+      'EXECUTE core.current_invitation_token_sha256()',
+      'EXECUTE core.current_tenant_id()',
+      'EXECUTE core.current_user_id()',
+      'INSERT core.audit_chain_heads',
+      'INSERT core.audit_events',
+      'INSERT core.invitations(created_by, email, expires_at, id, role, tenant_id, token_sha256)',
+      'INSERT core.memberships(id, role, tenant_id, user_id)',
+      'INSERT core.tenant_budgets(currency, monthly_cap_micros, tenant_id, warning_ratio)',
+      'INSERT core.tenants(id, name, slug)',
+      'INSERT core.users(display_name, email, id, idp_subject)',
+      'SELECT core.audit_chain_heads',
+      'SELECT core.invitations(accepted_at, accepted_by, created_at, created_by, email, expires_at, id, revoked_at, role, tenant_id)',
+      'SELECT core.memberships(created_at, id, role, tenant_id, user_id)',
+      'SELECT core.tenant_budgets(currency, monthly_cap_micros, tenant_id, warning_ratio)',
+      'SELECT core.tenants(created_at, id, name, slug, status)',
+      'SELECT core.users(display_name, email, id, idp_subject, status)',
+      'UPDATE core.audit_chain_heads',
+      'UPDATE core.invitations(accepted_at, accepted_by, revoked_at)',
+      'UPDATE core.memberships(role)',
+      'UPDATE core.tenant_budgets(monthly_cap_micros, warning_ratio)',
+      'UPDATE core.tenants(status)',
+      'USAGE SCHEMA core',
+    ]);
+  });
+
+  it('grants agency_app only its own operator flag and nothing on invitations (ADR 0048)', async () => {
+    const lines = (await grantsTo('agency_app', ['core'])).filter((line) =>
+      /core\.(platform_operators|invitations)\b/.test(line),
+    );
+    expect(lines).toEqual(['SELECT core.platform_operators(user_id)']);
   });
 
   // Facts are upserted and deleted with their connection; sync runs are append-only; anomalies
@@ -1145,6 +1224,7 @@ describe('behavioural guarantees', () => {
     'core.users',
     'core.memberships',
     'core.audit_events',
+    'core.platform_operators',
   ])('%s: no rows are visible without an access scope', async (table) => {
     const count = await withAccessScope(db, {}, async (trx) => {
       const result = await sql<{
@@ -1302,7 +1382,7 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM insight.finding_evidence'],
     ['DELETE FROM insight.persona_findings'],
     ['DELETE FROM insight.personas'],
-    // Keyword Planner exports are decided, never deleted; their rows never change (0049).
+    // Keyword Planner exports are decided, never deleted; their rows never change (0050).
     ['DELETE FROM insight.planner_exports'],
     ['DELETE FROM insight.planner_export_rows'],
     ["UPDATE insight.planner_export_rows SET shown = 'x'"],
@@ -1337,6 +1417,13 @@ describe('behavioural guarantees', () => {
     // set, never updated (migration 0024).
     ['DELETE FROM media.guardrails'],
     ["UPDATE media.budget_proposal_changes SET campaign_name = 'x'"],
+    // Provisioning (migration 0049) is the provisioner role's path, never the application's.
+    ['SELECT count(*) FROM core.invitations'],
+    ['SELECT granted_by FROM core.platform_operators'],
+    ['INSERT INTO core.platform_operators (user_id) VALUES (gen_random_uuid())'],
+    ['DELETE FROM core.platform_operators'],
+    ['UPDATE core.tenant_budgets SET monthly_cap_micros = 1'],
+    ["UPDATE core.tenants SET status = 'suspended'"],
   ])('denies the application role privileges it was never granted: %s', async (statement) => {
     const attempt = withAccessScope(db, { tenantId: a.tenantId }, async (trx) => {
       await sql.raw(statement).execute(trx);
@@ -1402,6 +1489,244 @@ describe('outbox relay role', () => {
     ['SELECT count(*) FROM core.audit_events'],
   ])('is denied: %s', async (statement) => {
     await expect(sql.raw(statement).execute(relay)).rejects.toThrow(/permission denied/);
+  });
+});
+
+/**
+ * The provisioning role (migration 0049, ADR 0048). It reads the tenant list, budgets and users
+ * across tenants by design; every write is tied to the tenant its transaction declares, and the
+ * only invitation it can find outside a tenant scope is the one whose token hash it presents.
+ */
+describe('provisioner role', () => {
+  let provisioner: Database;
+  let a: SeededTenant;
+  let b: SeededTenant;
+  const invitations = { a: uuidV7Generator.next(), b: uuidV7Generator.next() };
+  const tokenHash = { a: 'a1'.repeat(32), b: 'b2'.repeat(32) };
+
+  /** A provisioner transaction with the given scope, plus an optional presented token hash. */
+  function asProvisioner<T>(
+    scope: { readonly tenantId?: TenantId; readonly tokenSha256?: string },
+    work: (trx: ScopedTransaction) => Promise<T>,
+  ): Promise<T> {
+    return withAccessScope(
+      provisioner,
+      { ...(scope.tenantId && { tenantId: scope.tenantId }) },
+      async (trx) => {
+        await sql`SELECT set_config('app.invitation_token_sha256', ${scope.tokenSha256 ?? ''}, true)`.execute(
+          trx,
+        );
+        return work(trx);
+      },
+    );
+  }
+
+  beforeAll(async () => {
+    provisioner = databaseAs(postgres().provisionerUrl, 'provisioner-tests');
+    [a, b] = await Promise.all([seedTenantWithMember(), seedTenantWithMember()]);
+    await asAdmin(async (client) => {
+      for (const [key, tenant] of [
+        ['a', a],
+        ['b', b],
+      ] as const) {
+        await client.query(
+          `INSERT INTO core.invitations (id, tenant_id, email, role, token_sha256, expires_at, created_by)
+           VALUES ($1, $2, $3, 'client_viewer', decode($4, 'hex'), now() + interval '72 hours', $5)`,
+          [
+            invitations[key],
+            tenant.tenantId,
+            `invitee-${key}@example.com`,
+            tokenHash[key],
+            tenant.userId,
+          ],
+        );
+        await client.query(
+          `INSERT INTO core.tenant_budgets (tenant_id, monthly_cap_micros, currency) VALUES ($1, 5000000, 'USD')`,
+          [tenant.tenantId],
+        );
+      }
+    });
+  });
+
+  afterAll(async () => {
+    await provisioner.destroy();
+  });
+
+  it('lists every tenant and budget, which operators manage', async () => {
+    const seen = await asProvisioner({}, async (trx) => ({
+      tenants: await trx
+        .selectFrom('core.tenants')
+        .select('id')
+        .where('id', 'in', [a.tenantId, b.tenantId])
+        .execute(),
+      budgets: await trx
+        .selectFrom('core.tenant_budgets')
+        .select('tenant_id')
+        .where('tenant_id', 'in', [a.tenantId, b.tenantId])
+        .execute(),
+    }));
+    expect(seen.tenants).toHaveLength(2);
+    expect(seen.budgets).toHaveLength(2);
+  });
+
+  it("creates a tenant only in that tenant's own scope", async () => {
+    const id = uuidV7Generator.next<'TenantId'>();
+    const slug = `prov-${id.slice(-12)}`;
+    await expect(
+      asProvisioner({ tenantId: a.tenantId }, (trx) =>
+        trx.insertInto('core.tenants').values({ id, slug, name: 'Wrong scope' }).execute(),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    await asProvisioner({ tenantId: id }, (trx) =>
+      trx.insertInto('core.tenants').values({ id, slug, name: 'New client' }).execute(),
+    );
+    const created = await asProvisioner({}, (trx) =>
+      trx.selectFrom('core.tenants').select('status').where('id', '=', id).executeTakeFirst(),
+    );
+    expect(created).toEqual({ status: 'active' });
+  });
+
+  it("changes a tenant's status only within its scope", async () => {
+    const result = await asProvisioner({ tenantId: a.tenantId }, (trx) =>
+      trx
+        .updateTable('core.tenants')
+        .set({ status: 'active' })
+        .where('id', '=', b.tenantId)
+        .executeTakeFirst(),
+    );
+    expect(result.numUpdatedRows).toBe(0n);
+  });
+
+  it('sees and changes memberships of the scoped tenant only', async () => {
+    const visible = await asProvisioner({ tenantId: a.tenantId }, (trx) =>
+      trx.selectFrom('core.memberships').select('tenant_id').execute(),
+    );
+    expect(visible).toEqual([{ tenant_id: a.tenantId }]);
+    await expect(
+      asProvisioner({ tenantId: a.tenantId }, (trx) =>
+        trx
+          .insertInto('core.memberships')
+          .values({
+            id: uuidV7Generator.next(),
+            tenant_id: b.tenantId,
+            user_id: a.userId,
+            role: 'client_viewer',
+          })
+          .execute(),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    const removed = await asProvisioner({ tenantId: a.tenantId }, (trx) =>
+      trx.deleteFrom('core.memberships').where('tenant_id', '=', b.tenantId).executeTakeFirst(),
+    );
+    expect(removed.numDeletedRows).toBe(0n);
+  });
+
+  it('sets a budget only in its tenant scope', async () => {
+    const updated = await asProvisioner({ tenantId: a.tenantId }, (trx) =>
+      trx
+        .updateTable('core.tenant_budgets')
+        .set({ monthly_cap_micros: '7000000' })
+        .where('tenant_id', 'in', [a.tenantId, b.tenantId])
+        .executeTakeFirst(),
+    );
+    expect(updated.numUpdatedRows).toBe(1n);
+  });
+
+  it('finds no invitation without a scope or a presented token', async () => {
+    const seen = await asProvisioner({}, (trx) =>
+      trx.selectFrom('core.invitations').select('id').execute(),
+    );
+    expect(seen).toEqual([]);
+  });
+
+  it('finds exactly the invitation whose token hash is presented, in any tenant', async () => {
+    const seen = await asProvisioner({ tokenSha256: tokenHash.b }, (trx) =>
+      trx.selectFrom('core.invitations').select(['id', 'tenant_id']).execute(),
+    );
+    expect(seen).toEqual([{ id: invitations.b, tenant_id: b.tenantId }]);
+  });
+
+  it.each(['not-hex', 'A1'.repeat(32), 'a1'.repeat(31)])(
+    'fails closed on a malformed token hash setting: %s',
+    async (setting) => {
+      const seen = await asProvisioner({ tokenSha256: setting }, (trx) =>
+        trx.selectFrom('core.invitations').select('id').execute(),
+      );
+      expect(seen).toEqual([]);
+    },
+  );
+
+  it("sees only the scoped tenant's invitations and cannot revoke another tenant's", async () => {
+    const result = await asProvisioner({ tenantId: a.tenantId }, async (trx) => ({
+      seen: await trx.selectFrom('core.invitations').select('id').execute(),
+      revoked: await trx
+        .updateTable('core.invitations')
+        .set({ revoked_at: new Date() })
+        .where('id', '=', invitations.b)
+        .executeTakeFirst(),
+    }));
+    expect(result.seen).toEqual([{ id: invitations.a }]);
+    expect(result.revoked.numUpdatedRows).toBe(0n);
+  });
+
+  it("cannot accept another tenant's invitation found by its token", async () => {
+    // Read access by token does not extend to writes: those need the invitation's tenant scope.
+    const result = await asProvisioner({ tokenSha256: tokenHash.b }, (trx) =>
+      trx
+        .updateTable('core.invitations')
+        .set({ accepted_at: new Date(), accepted_by: b.userId })
+        .where('id', '=', invitations.b)
+        .executeTakeFirst(),
+    );
+    expect(result.numUpdatedRows).toBe(0n);
+  });
+
+  it("cannot append to another tenant's audit chain", async () => {
+    await expect(
+      asProvisioner({ tenantId: a.tenantId }, (trx) =>
+        trx
+          .insertInto('core.audit_chain_heads')
+          .values({ tenant_id: b.tenantId, last_seq: '0', last_hash: Buffer.alloc(32) })
+          .execute(),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it.each([
+    // The token hash itself never leaves the database.
+    ['SELECT token_sha256 FROM core.invitations'],
+    ['DELETE FROM core.invitations'],
+    ["UPDATE core.invitations SET email = 'x@example.com'"],
+    ['UPDATE core.invitations SET expires_at = now()'],
+    // Tenants are never renamed, re-keyed or deleted on this path.
+    ["UPDATE core.tenants SET name = 'x'"],
+    ["UPDATE core.tenants SET slug = 'x'"],
+    ['DELETE FROM core.tenants'],
+    // Identities are created once and never rewritten or deleted here.
+    ["UPDATE core.users SET email = 'x@example.com'"],
+    ["UPDATE core.users SET idp_subject = 'x'"],
+    ["UPDATE core.users SET status = 'disabled'"],
+    ['DELETE FROM core.users'],
+    // A membership's role changes; its tenant and user never do.
+    ['UPDATE core.memberships SET tenant_id = gen_random_uuid()'],
+    ['UPDATE core.memberships SET user_id = gen_random_uuid()'],
+    ["UPDATE core.tenant_budgets SET currency = 'THB'"],
+    ['DELETE FROM core.tenant_budgets'],
+    // Operators are granted by SQL only (provision-founder.sql).
+    ['SELECT count(*) FROM core.platform_operators'],
+    ['INSERT INTO core.platform_operators (user_id) VALUES (gen_random_uuid())'],
+    // The audit chain is append-only, and nothing else in any schema is reachable.
+    ['SELECT count(*) FROM core.audit_events'],
+    ['DELETE FROM core.audit_chain_heads'],
+    ['SELECT count(*) FROM core.cost_entries'],
+    ['SELECT count(*) FROM core.outbox_events'],
+    ['SELECT count(*) FROM core.approval_requests'],
+    ['SELECT count(*) FROM brand_brain.brands'],
+    ['SELECT count(*) FROM vault.credentials'],
+  ])('is denied: %s', async (statement) => {
+    await expect(
+      asProvisioner({ tenantId: a.tenantId }, (trx) => sql.raw(statement).execute(trx)),
+    ).rejects.toThrow(/permission denied/);
   });
 });
 

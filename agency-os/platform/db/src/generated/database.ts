@@ -564,6 +564,21 @@ export interface CoreCostEntries {
   updated_at: Generated<Timestamp>;
 }
 
+export interface CoreInvitations {
+  accepted_at: Timestamp | null;
+  accepted_by: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  email: string;
+  expires_at: Timestamp;
+  id: string;
+  revoked_at: Timestamp | null;
+  role: string;
+  tenant_id: string;
+  token_sha256: Buffer;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface CoreMemberships {
   created_at: Generated<Timestamp>;
   id: string;
@@ -589,6 +604,14 @@ export interface CoreOutboxEvents {
   published_at: Timestamp | null;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface CorePlatformOperators {
+  created_at: Generated<Timestamp>;
+  granted_at: Generated<Timestamp>;
+  granted_by: string | null;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
 }
 
 export interface CoreTenantBudgets {
@@ -1658,8 +1681,10 @@ export interface DB {
   'core.audit_chain_heads': CoreAuditChainHeads;
   'core.audit_events': CoreAuditEvents;
   'core.cost_entries': CoreCostEntries;
+  'core.invitations': CoreInvitations;
   'core.memberships': CoreMemberships;
   'core.outbox_events': CoreOutboxEvents;
+  'core.platform_operators': CorePlatformOperators;
   'core.tenant_budgets': CoreTenantBudgets;
   'core.tenants': CoreTenants;
   'core.users': CoreUsers;

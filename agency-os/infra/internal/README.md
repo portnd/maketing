@@ -229,6 +229,68 @@ Once, before the first deploy that includes it:
 - loopback redirect URIs and the claude.ai connector callback;
 - the `agency-os-api` audience mapper.
 
+## Tenant, member and budget provisioning (ADR 0048)
+
+Platform operators create client workspaces in the console at `https://app.agency.how.co.th/admin`:
+tenant, monthly AI budget, and a **one-time invite link** for the first person (stage 0 Keycloak
+has no SMTP, so nothing is emailed). The link is shown once; send it privately (for example LINE).
+The invitee opens it, types a display name and gets a sign-in name and a one-time password; at
+first sign-in Keycloak makes them set a new password and an authenticator app.
+
+What the deploy does by itself (no manual step):
+
+- `generate-env.sh` adds `PROVISIONER_DB_PASSWORD` and `PROVISIONER_CLIENT_SECRET` to `.env`;
+- `db-roles` creates the login `agency_provisioner_login` (group role `agency_provisioner` comes
+  from migration 0049: no BYPASSRLS, column grants only);
+- `keycloak-setup.sh` creates the confidential client `agency-os-provisioner`: client credentials
+  only, its service account holds realm-management `manage-users` and nothing else, scoped to the
+  client, with the `kc-admin-api` scope (the audience Keycloak's admin API requires);
+- the API gets `DATABASE_PROVISIONER_URL`, `KEYCLOAK_ADMIN_URL=http://agency-os-keycloak:8080`
+  (internal network; `/admin` stays blocked at Caddy) and the client secret.
+
+Once, after the first deploy that includes it, make the founder a platform operator (operators
+are granted by SQL only, never through the API):
+
+```sh
+cd ~/agency-os/deploy
+SUB=$(./keycloak-setup.sh | tail -1)   # prints the founder's Keycloak user id
+docker compose exec -T postgres psql -U agency_owner -d agency_os -v sub="$SUB" -f - < provision-founder.sql
+```
+
+The last query prints `platform_operator = t`. Sign out and in again; the console shows
+"ผู้ดูแลแพลตฟอร์ม" in the menu.
+
+**TO VERIFY on the first deploy (owner: founder):** with `KC_HOSTNAME_ADMIN` set to the loopback
+admin URL, the admin API must accept the service account's token when called on the internal URL.
+Check from inside the API container (the secret never leaves it); both lines must end in `200`:
+
+```sh
+docker compose exec -T api node --input-type=module -e '
+const base = process.env.KEYCLOAK_ADMIN_URL;
+const token = await fetch(`${base}/realms/agency-os/protocol/openid-connect/token`, {
+  method: "POST",
+  body: new URLSearchParams({
+    grant_type: "client_credentials",
+    client_id: "agency-os-provisioner",
+    client_secret: process.env.KEYCLOAK_PROVISIONER_CLIENT_SECRET,
+  }),
+});
+console.log("token", token.status);
+const { access_token } = await token.json();
+const users = await fetch(`${base}/admin/realms/agency-os/users?max=1`, {
+  headers: { authorization: `Bearer ${access_token}` },
+});
+console.log("admin api", users.status);'
+```
+
+If the second line is `401`, accepting an invite fails with "บริการที่เกี่ยวข้องไม่พร้อมใช้งาน"
+(nothing is half-created: the account is made before any database write, and a retry reuses it).
+Record the result in ADR 0048.
+
+To revoke an operator: `DELETE FROM core.platform_operators WHERE user_id = '<id>';` as the schema
+owner. To rotate the client secret: change `PROVISIONER_CLIENT_SECRET` in `.env`, run
+`./keycloak-setup.sh` and `docker compose up -d api`.
+
 ## Keycloak admin console
 
 Only on the server's loopback interface. From a developer machine:

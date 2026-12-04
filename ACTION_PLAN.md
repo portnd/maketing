@@ -975,7 +975,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - **Intake (D14):** เป้าหมาย 1–3 ข้อ, กลุ่ม B2C/B2B พร้อม conversion หลัก, เว็บเดิม, ข้อจำกัด และ baseline 28/90 วันจาก analytics (sessions, key events, อัตรา, คลิก/impression/CTR, คำค้นใน 10 อันดับแรก, ลีด Meta)
   - **Keyword universe:** intent 5 แบบ + cluster + แหล่ง (`search_console` ตรวจว่ามีในข้อมูลจริง, `chat_recorded` ต้องอ้างหลักฐาน, Keyword Planner ผ่าน collector หรือไฟล์ export ที่คนอนุมัติแล้ว ดู ADR 0045) ปริมาณค้นหาเก็บเป็นช่วงพร้อมแหล่ง และอันดับปัจจุบันจาก Search Console
   - **ปริมาณค้นหาจากไฟล์ export ของ Founder (D17, ADR 0045, 2026-12-03, รอ merge):**
-    - ตาราง `insight.planner_exports` + `insight.planner_export_rows` (migration 0049, FORCE RLS, ไม่มี DELETE, แถวแก้ไม่ได้) และ CHECK ของหลักฐานยอมให้ `keyword_planner` เป็น `manual` (เพิ่ม `NOT VALID` แล้ว validate ใน 0050)
+    - ตาราง `insight.planner_exports` + `insight.planner_export_rows` (migration 0050, FORCE RLS, ไม่มี DELETE, แถวแก้ไม่ได้) และ CHECK ของหลักฐานยอมให้ `keyword_planner` เป็น `manual` (เพิ่ม `NOT VALID` แล้ว validate ใน 0051)
     - chat ส่งไฟล์ผ่าน `record_planner_export`: เก็บข้อความที่ Planner แสดงตรงตัว (`10 – 100`, `1K – 10K`) และ server แปลงเป็นช่วงเอง จากนั้นรออนุมัติ (`insight.planner_export`)
     - คนที่มีสิทธิ์ `brand.profile.approve` อนุมัติในแท็บ "กลุ่มลูกค้า": ระบบบันทึกหลักฐาน `keyword_planner`/`manual` ในชื่อผู้อนุมัติ, audit + outbox ครบ
     - keyword universe อ่านปริมาณจาก export ล่าสุดที่อนุมัติแล้วและไม่เกิน 365 วัน (query เดียวทั้ง universe) แทนช่วงที่ chat เห็นบนหน้าเว็บ
@@ -1128,7 +1128,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - Mutation testing (Stryker) สำหรับ domain packages
 - Semgrep/ESLint custom rules ที่ ADR อ้างถึง (ห้าม import LLM SDK นอก `agent-runtime` ฯลฯ), OpenAPI breaking-change check, Temporal replay tests
 - Dockerfile + Trivy image scan, `CODEOWNERS` (ต้องใช้ GitHub username ของทีม), Renovate config
-- เชื่อม IdP จริง (WorkOS หรือ Auth0 ตาม ADR 0013) และ endpoint สำหรับ provisioning tenant/user
+- ~~เชื่อม IdP จริง (WorkOS หรือ Auth0 ตาม ADR 0013) และ endpoint สำหรับ provisioning tenant/user~~ → IdP เป็น Keycloak ติดตั้งเอง (ADR 0026) และ provisioning tenant/สมาชิก/งบ สร้างแล้วตาม ADR 0048 (2026-12-04)
 
 **สิ่งที่ต้องการจาก Founder**
 - ตัดสินใจ D6 (ชื่อเอเจนซี่และโดเมน) และ D8 (ระบบจองที่ลูกค้า #1 ใช้อยู่)
@@ -1161,7 +1161,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - `apps/worker` + Temporal: รัน outbox relay, workflow ที่รอ `approval.decided`, sweeper ปิด approval ที่หมดอายุ
 - `platform/agent-runtime`: model routing (Opus/Sonnet/Haiku), budget guard ก่อนทุก call, บันทึก cost ledger, tracing (Langfuse) — เป็นที่เดียวที่ ESLint อนุญาตให้ import LLM SDK
 - Brand Brain v1 (W3 ในแผน) สำหรับลูกค้า #1
-- เชื่อม IdP จริง + provisioning tenant/user/budget (ต้องรอการเลือก WorkOS/Auth0 ตาม ADR 0013)
+- ~~เชื่อม IdP จริง + provisioning tenant/user/budget (ต้องรอการเลือก WorkOS/Auth0 ตาม ADR 0013)~~ → Keycloak (ADR 0026) + provisioning (ADR 0048)
 
 ## 14. Sprint 3: สถานะ (เสร็จ 2026-12-01, branch `sprint-3/agent-runtime-worker`)
 
@@ -1185,7 +1185,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 **Backlog Sprint 4**
 - Brand Brain v1 สำหรับลูกค้า #1 (ต้องได้ข้อมูลจาก discovery กับลูกค้าก่อน)
 - กระทบยอด cost รายเดือนกับ Usage & Cost API ของ Anthropic
-- เชื่อม IdP จริง + provisioning tenant/user/budget (รอเลือก WorkOS/Auth0)
+- ~~เชื่อม IdP จริง + provisioning tenant/user/budget (รอเลือก WorkOS/Auth0)~~ → Keycloak (ADR 0026) + provisioning (ADR 0048)
 - ลดขนาด image worker; ตั้ง AWS (Terraform apply) เมื่อเปิดบัญชีแล้ว
 
 ## 15. Sprint 4: สถานะ (เสร็จ 2026-12-01, branch `sprint-4/brand-brain`)
@@ -1312,10 +1312,18 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
-- **2026-12-05** — v1.42 ปริมาณค้นหาจาก Keyword Planner ที่ Founder export เอง (D17, ADR 0045; แก้ ADR 0035 และ 0044):
-  - insight: ไฟล์ export + แถว (migration 0049–0050), ส่งผ่าน MCP `record_planner_export` / `list_planner_exports`, อนุมัติหรือปฏิเสธโดยคนใน Console (API 5 route), อนุมัติแล้วบันทึกหลักฐาน `keyword_planner`/`manual`
+- **2026-12-05** — v1.43 ปริมาณค้นหาจาก Keyword Planner ที่ Founder export เอง (D17, ADR 0045; แก้ ADR 0035 และ 0044):
+  - insight: ไฟล์ export + แถว (migration 0050–0051), ส่งผ่าน MCP `record_planner_export` / `list_planner_exports`, อนุมัติหรือปฏิเสธโดยคนใน Console (API 5 route), อนุมัติแล้วบันทึกหลักฐาน `keyword_planner`/`manual`
   - web: keyword universe, คะแนน opportunity และ dossier อ่านปริมาณจาก export ที่อนุมัติแล้ว; ไม่เปลี่ยนเกณฑ์หรือสูตร
   - `D13_RULES` และพรอมต์ `research_market_and_audience` ขั้น 3a บอกให้ขอไฟล์ export จาก Founder แทนการเดาตัวเลข
+- **2026-12-04** — v1.42 Provisioning workspace ลูกค้า สมาชิก และงบ (ADR 0048; Founder ตัดสิน 2026-12-04 ให้ลูกค้า #2 เป็นต้นไปมี workspace ของตัวเอง และเชิญด้วยลิงก์ใช้ครั้งเดียวเพราะ Keycloak stage 0 ไม่มี SMTP):
+  - **Platform operator** (`core.platform_operators`, ให้สิทธิ์ด้วย SQL เท่านั้น: `provision-founder.sql`) สร้าง workspace + งบ AI ต่อเดือน + ลิงก์เชิญคนแรก, ระงับ/เปิดใช้ และตั้งงบที่ Console `/admin`; API `/v1/platform/*` ไม่สนใจ role ใน tenant
+  - **Role DB แยก `agency_provisioner`** (ไม่มี BYPASSRLS, grant ระดับคอลัมน์, เขียนได้เฉพาะ tenant ที่ transaction ประกาศ, อ่านคำเชิญข้าม tenant ได้แค่แถวที่ token hash ตรง) + pool แยก `DATABASE_PROVISIONER_URL` (migration 0049)
+  - **ลิงก์เชิญใช้ครั้งเดียว** (72 ชั่วโมง, เก็บแค่ SHA-256, token อยู่ใน fragment `/invite#…` จึงไม่เข้า log): รับคำเชิญแล้ว API สร้างบัญชี Keycloak ผ่าน service account `agency-os-provisioner` (manage-users อย่างเดียว) นอก transaction พร้อมรหัสผ่านชั่วคราว + บังคับตั้งรหัสใหม่และแอปยืนยันตัวตน; คนที่มีบัญชีแล้วได้แค่ membership
+  - **สมาชิก:** หน้า "สมาชิก" (Console) และ "ทีม" (Portal) — `member.read` (agency_owner, strategist, client_admin), `member.manage` (agency_owner ทุก role; client_admin เฉพาะ role ฝั่งลูกค้า), `budget.read`; ห้ามแก้สิทธิ์ตัวเอง; tenant ที่ถูกระงับปิดสำหรับสมาชิก
+  - audit ทุกขั้นลง hash chain ของ tenant นั้นเอง; ไม่มีเครื่องมือ MCP สำหรับ provisioning
+  - ต้องทำบน stage 0 หลัง deploy: รัน `provision-founder.sql` อีกครั้งเพื่อให้ founder เป็น operator และตรวจ TO VERIFY เรื่อง audience ของ Keycloak admin API (`infra/internal/README.md`)
+  - ถัดไป: ย้าย JE Solar ออกจาก workspace ทดสอบไป workspace ของตัวเอง (ต้องถาม Founder เพราะเป็นการย้ายข้อมูล)
 - **2026-12-04** — v1.41 Local Search engine v1 (ข้อ 8.6, Founder ตัดสินใจ 2026-12-04, ADR 0050; ระหว่างรอสิทธิ์ GBP API (C5) ใช้โหมดกรอกเองและ CSV):
   - `modules/local-search` + schema `local_search` (migration 0048): โปรไฟล์ธุรกิจ Google, คะแนนรีวิวรายวัน, รีวิวของแบรนด์เองที่นำเข้าจาก CSV (ลบข้อมูลส่วนบุคคลก่อนเก็บ ไม่เก็บชื่อผู้รีวิว กันนำเข้าซ้ำด้วย SHA-256 รีวิว 1–3 ดาวส่งต่อคนทันที), ร่างคำตอบรีวิวและคำขอรีวิวที่ต้องผ่าน approval (`local_search.review_reply`, `local_search.review_request`) แล้วคนโพสต์หรือส่งเอง, หน้าบริการตามพื้นที่ และ GEO fact check; ไม่เก็บรีวิวของคู่แข่ง (ADR 0035 แถว 8)
   - คำขอรีวิวตาม playbook: `service_booking` เมื่อการจองเสร็จจริง, `quote_project`/`b2b_sales` เมื่อดีลปิดได้ (ยังไม่มี event งานติดตั้งเสร็จ), แบบอื่นสร้างเอง; ระบบเปิดเป็นร่างผ่าน outbox → Temporal เท่านั้น, ถามแต่ละคนได้ไม่เกินครั้งละ 180 วัน, อ้างถึงผู้รับด้วยรหัสอ้างอิงเท่านั้น และข้อความห้ามมีของแลก ห้ามขอเฉพาะคนที่พอใจ

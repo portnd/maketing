@@ -35,8 +35,12 @@ describe('roleGrants', () => {
   // media.read, media.write, media.approve, media.kill,
   // web.launch.read, web.launch.manage,
   // research.read, research.write, research.manage,
-  // local_search.read, local_search.write, local_search.approve
+  // local_search.read, local_search.write, local_search.approve,
+  // member.read, member.manage, budget.read
   type Row = [
+    boolean,
+    boolean,
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -118,6 +122,9 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      T,
+      T,
     ],
     strategist: [
       T,
@@ -159,6 +166,9 @@ describe('roleGrants', () => {
       T,
       T,
       F,
+      T,
+      F,
+      T,
     ],
     creative: [
       T,
@@ -200,6 +210,9 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      F,
+      F,
+      F,
     ],
     engineer: [
       T,
@@ -241,6 +254,9 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      F,
+      F,
+      T,
     ],
     performance: [
       T,
@@ -282,6 +298,9 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      F,
+      F,
+      T,
     ],
     ops: [
       T,
@@ -322,6 +341,9 @@ describe('roleGrants', () => {
       F,
       T,
       T,
+      F,
+      F,
+      F,
       F,
     ],
     client_admin: [
@@ -364,6 +386,9 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      T,
+      F,
     ],
     client_approver: [
       T,
@@ -405,6 +430,9 @@ describe('roleGrants', () => {
       T,
       F,
       T,
+      F,
+      F,
+      F,
     ],
     client_viewer: [
       T,
@@ -446,11 +474,14 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      F,
+      F,
+      F,
     ],
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(39);
+    expect(PERMISSIONS).toHaveLength(42);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [

@@ -53,6 +53,9 @@ export const PERMISSIONS = [
   'local_search.read',
   'local_search.write',
   'local_search.approve',
+  'member.read',
+  'member.manage',
+  'budget.read',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -219,6 +222,20 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   in the client's name: as content.approve (agency_owner, creative, client_admin,
  *   client_approver). Decided in this module only (approval kinds local_search.review_reply and
  *   local_search.review_request are module-decided), never through the generic approvals route.
+ *
+ * Members and budget (ADR 0048). Who belongs to a tenant is personal data (names, emails), and
+ * changing it changes who can see the client's data:
+ * - member.read: the member list and open invitations: the people who run the account
+ *   (agency_owner, strategist) and the client's admin, who runs the client's own team.
+ * - member.manage: invites (one-time links), role changes, removals and revoking links:
+ *   agency_owner for every role, client_admin for client roles only (so a client can run its own
+ *   team but never grant itself agency access). The role limit is a domain rule in the tenancy
+ *   module (mayManageRole), checked on every call; nobody changes or removes their own membership.
+ * - budget.read: the tenant's monthly AI/API spend cap and month-to-date spend: the agency side
+ *   that runs the account and the platform (agency_owner, strategist, engineer, performance).
+ *   Setting the cap is a platform-operator action (access.platform), not a tenant permission.
+ * Creating tenants, suspending them and setting budgets need a platform operator
+ * (core.platform_operators, granted by SQL only), never a tenant role.
  */
 const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
   agency_owner: [
@@ -261,6 +278,9 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'local_search.read',
     'local_search.write',
     'local_search.approve',
+    'member.read',
+    'member.manage',
+    'budget.read',
   ],
   strategist: [
     'tenant.read',
@@ -291,6 +311,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'research.manage',
     'local_search.read',
     'local_search.write',
+    'member.read',
+    'budget.read',
   ],
   creative: [
     'tenant.read',
@@ -334,6 +356,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'web.launch.read',
     'research.read',
     'local_search.read',
+    'budget.read',
   ],
   performance: [
     'tenant.read',
@@ -355,6 +378,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'web.launch.read',
     'research.read',
     'local_search.read',
+    'budget.read',
   ],
   // Ops runs the booking desk (the schedule, the catalogue, contacting customers) and keeps the
   // B2B pipeline's records; it does not approve outreach or proposals.
@@ -417,6 +441,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'local_search.read',
     'local_search.write',
     'local_search.approve',
+    'member.read',
+    'member.manage',
   ],
   client_approver: [
     'tenant.read',

@@ -15,6 +15,11 @@ const ports = {
 export const E2E = {
   ownerDatabaseUrl: `postgres://agency_owner:agency_owner_local_only@localhost:${String(ports.postgres)}/agency_os`,
   appDatabaseUrl: `postgres://agency_app_dev:agency_app_dev_local_only@localhost:${String(ports.postgres)}/agency_os`,
+  // The provisioning pool (ADR 0048): a login role in agency_provisioner.
+  provisionerDatabaseUrl: `postgres://agency_provisioner_dev:agency_provisioner_dev_local_only@localhost:${String(ports.postgres)}/agency_os`,
+  keycloakUrl: `http://localhost:${String(ports.keycloak)}`,
+  // The realm's provisioning service account (infra/dev/keycloak).
+  provisionerClientSecret: 'provisioner-dev-secret-local-only',
   issuer: `http://localhost:${String(ports.keycloak)}/realms/agency-os`,
   apiUrl: `http://localhost:${String(ports.api)}`,
   consoleUrl: `http://localhost:${String(ports.console)}`,

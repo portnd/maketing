@@ -7,6 +7,12 @@ import { createResearchClient, type ResearchClient } from './research-client';
 import { createLocalSearchClient, type LocalSearchClient } from './local-search-client';
 import { createMediaClient, type MediaClient } from './media-client';
 import { createPipelineClient, type PipelineClient } from './pipeline-client';
+import {
+  createMembersClient,
+  createPlatformClient,
+  type MembersClient,
+  type PlatformClient,
+} from './provisioning-client';
 import { ApiProblem } from './problem';
 import type { paths } from './schema';
 
@@ -318,6 +324,10 @@ export interface ApiClient {
   readonly launch: LaunchClient;
   /** Brand research (ADR 0047): the research program, its artefacts and the dossier. */
   readonly research: ResearchClient;
+  /** Platform operators (ADR 0048): tenants, their status and budgets, first invitations. */
+  readonly platform: PlatformClient;
+  /** A tenant's members, invite links and budget status (ADR 0048). */
+  readonly members: MembersClient;
   /** Media Engine L1: guardrails, kill switch, performance and budget proposals (ADR 0042). */
   readonly media: MediaClient;
   /** Local Search (ADR 0050): listings, own reviews, replies, requests, area pages, GEO. */
@@ -555,6 +565,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     insight: createInsightClient(client),
     launch: createLaunchClient(client),
     research: createResearchClient(client),
+    platform: createPlatformClient(client),
+    members: createMembersClient(client),
     media: createMediaClient(client),
     localSearch: createLocalSearchClient(client),
 
