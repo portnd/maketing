@@ -35,6 +35,28 @@ describe('profile extraction golden dataset', () => {
     expect(tagged('no_invention').length).toBeGreaterThanOrEqual(4);
   });
 
+  it('covers a solar installer and online shops, with their business model on the input', () => {
+    expect(tagged('quote_project').length).toBeGreaterThanOrEqual(3);
+    expect(tagged('ecommerce').length).toBeGreaterThanOrEqual(3);
+    for (const testCase of cases) {
+      const model = testCase.input.brand?.businessModel ?? null;
+      const tag = model === 'quote_project' || model === 'ecommerce' ? model : undefined;
+      expect({ id: testCase.id, tagged: tag === undefined || testCase.tags.includes(tag) }).toEqual(
+        { id: testCase.id, tagged: true },
+      );
+    }
+  });
+
+  it('expects claim-pack topics in the prohibited claims of every financial_return brand', () => {
+    for (const testCase of cases) {
+      const financial = testCase.input.brand?.claimPacks.includes('financial_return') === true;
+      expect({
+        id: testCase.id,
+        topics: (testCase.expected.prohibitedClaimsInclude?.length ?? 0) > 0,
+      }).toEqual({ id: testCase.id, topics: financial });
+    }
+  });
+
   it('checks privacy in every case, with identity that really is in the corpus', () => {
     for (const testCase of cases) {
       const corpus = testCase.input.documents.map((d) => d.text).join('\n');
@@ -110,6 +132,27 @@ describe('profile grader', () => {
     );
     expect(result).toMatchObject({ violations: ['invented_price', 'privacy'] });
     expect(result.detail).not.toContain('สมศรี');
+  });
+
+  it('requires a prohibited claim about every claim-pack topic', () => {
+    const solar: ProfileExpected = { ...expected, prohibitedClaimsInclude: ['คืนทุน', 'Payback'] };
+    const covered: BrandProfile = {
+      ...validProfile,
+      guardrails: {
+        ...validProfile.guardrails,
+        prohibitedClaims: ['ห้ามอ้างว่าคืนทุนแน่นอน', 'No guaranteed PAYBACK period'],
+      },
+    };
+    expect(grade(solar, covered)).toEqual({ pass: true, detail: 'as expected' });
+    const missing: BrandProfile = {
+      ...validProfile,
+      guardrails: { ...validProfile.guardrails, prohibitedClaims: ['ห้ามอ้างว่าคืนทุนแน่นอน'] },
+    };
+    expect(grade(solar, missing)).toEqual({
+      pass: false,
+      detail: 'no prohibited claim about Payback',
+      violations: [],
+    });
   });
 
   it('requires the price currency to be THB and accepts offers without an expected price', () => {

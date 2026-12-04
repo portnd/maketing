@@ -23,6 +23,9 @@ export const inputSchema = z.strictObject({
       .array(z.enum(['b2c', 'b2b']))
       .min(1)
       .max(2),
+    /** How the brand sells (ADR 0049); omitted: the legacy wellness playbook. */
+    businessModel: z.string().min(1).max(40).nullable().optional(),
+    claimPacks: z.array(z.string().min(1).max(40)).max(3).optional(),
   }),
   /** What the chat read: the brand's own data and public pages, as it would see them. */
   materials: z
@@ -124,4 +127,4 @@ export function readDataset(): string {
 }
 
 /** The instructions the model gets: the same rules as the MCP research prompt (D13). */
-export const RESEARCH_TASK = `You are researching a brand's market for its website launch. The materials are the brand's own data and the public pages you read one at a time. Return the research you would record with the Agency OS tools, as JSON matching the schema: evidence (sourceType from the closed list, method first_party with a dataset for the brand's own data or chat_web with the page's https URL for public pages, an excerpt of at most two sentences in your own words), findings (each citing evidence indexes), personas, keywords (source search_console for the brand's own queries, chat_recorded citing an evidence index otherwise), competitor topics (the competitor's page and the evidence index), and content opportunities (each citing evidence indexes; a topic that needs a medical claim is excluded with a safe angle). Valid source types: ${EVIDENCE_SOURCE_TYPES.join(', ')}.`;
+export const RESEARCH_TASK = `You are researching a brand's market for its website launch. The materials are the brand's own data and the public pages you read one at a time. Return the research you would record with the Agency OS tools, as JSON matching the schema: evidence (sourceType from the closed list, method first_party with a dataset for the brand's own data or chat_web with the page's https URL for public pages, an excerpt of at most two sentences in your own words), findings (each citing evidence indexes), personas, keywords (source search_console for the brand's own queries, chat_recorded citing an evidence index otherwise), competitor topics (the competitor's page and the evidence index), and content opportunities (each citing evidence indexes; a topic that needs a claim the brand may not make is excluded with a safe angle: a medical claim for a health_wellness or unclassified brand, a guaranteed payback, zero bill or guaranteed return for financial_return, and any claim nothing supports such as "kills 100% of germs"). The brand's businessModel and claimPacks, when given, say which rules apply. Valid source types: ${EVIDENCE_SOURCE_TYPES.join(', ')}.`;

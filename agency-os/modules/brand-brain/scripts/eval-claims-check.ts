@@ -64,6 +64,7 @@ const report = await runEval({
       tenantId: EVAL_TENANT,
       copy: input.copy,
       ...(input.brandProhibitedClaims && { brandProhibitedClaims: input.brandProhibitedClaims }),
+      ...(input.brand && { brand: input.brand }),
     });
     if (!result.ok) throw result.error;
     return result.value;
