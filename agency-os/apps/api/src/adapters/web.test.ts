@@ -42,6 +42,31 @@ const USER = { type: 'user' as const, id: MEMBER };
 const ID = (n: number) => `01938f3e-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const PROGRAM = ID(9) as ResearchProgramId;
 
+/** The fields a launch brief and a research scope share. */
+const fields = {
+  id: ID(11),
+  tenantId: TENANT,
+  version: 1,
+  goals: ['เพิ่มการจอง'],
+  audiences: [
+    {
+      audience: 'b2c' as const,
+      primaryConversion: 'booking_request' as const,
+      description: 'คนทำงาน',
+    },
+  ],
+  currentSiteUrl: null,
+  constraints: [],
+  baseline: {
+    capturedAt: AT.toISOString(),
+    through: '2026-12-02',
+    searchConsoleSyncedThrough: null,
+    windows: [],
+  },
+  createdBy: USER,
+  createdAt: AT,
+};
+
 const view: LaunchProjectView = {
   project: {
     id: ID(10) as LaunchProjectView['project']['id'],
@@ -56,24 +81,7 @@ const view: LaunchProjectView = {
     createdAt: AT,
     updatedAt: AT,
   },
-  brief: {
-    id: ID(11),
-    tenantId: TENANT,
-    projectId: ID(10) as LaunchProjectView['project']['id'],
-    version: 1,
-    goals: ['เพิ่มการจอง'],
-    audiences: [{ audience: 'b2c', primaryConversion: 'booking_request', description: 'คนทำงาน' }],
-    currentSiteUrl: null,
-    constraints: [],
-    baseline: {
-      capturedAt: AT.toISOString(),
-      through: '2026-12-02',
-      searchConsoleSyncedThrough: null,
-      windows: [],
-    },
-    createdBy: USER,
-    createdAt: AT,
-  },
+  brief: { ...fields, projectId: ID(10) as LaunchProjectView['project']['id'] },
   history: [
     {
       id: ID(12),
@@ -118,7 +126,7 @@ const programView: ResearchProgramView = {
     createdAt: AT,
     updatedAt: AT,
   },
-  scope: { ...(view.brief as NonNullable<LaunchProjectView['brief']>), programId: PROGRAM },
+  scope: { ...fields, programId: PROGRAM },
   next: { prompt: null, waitingOn: 'research_approval' },
   progress: [{ check: 'scope_complete', done: true, have: 1, need: 1 }],
   collectors: [{ name: 'pagespeed', state: 'ready' }],

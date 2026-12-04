@@ -239,12 +239,13 @@ describe('research program properties', () => {
   it('approves only by deciding the open gate, with the submitted dossier', () => {
     fc.assert(
       fc.property(starts, sequences, (start, commands) => {
-        for (const { before, command, move } of walk(start, commands).steps) {
-          if (move.program.stage === 'approved' && before.stage !== 'approved') {
-            expect(command).toEqual({ type: 'decide', decision: 'approve' });
-            expect(move.program.approvedDossierVersion).toBe(before.submittedDossierVersion);
-            expect(move.change.approvalId).toBe(before.openApprovalId);
-          }
+        const approvals = walk(start, commands).steps.filter(
+          ({ before, move }) => move.program.stage === 'approved' && before.stage !== 'approved',
+        );
+        for (const { before, command, move } of approvals) {
+          expect(command).toEqual({ type: 'decide', decision: 'approve' });
+          expect(move.program.approvedDossierVersion).toBe(before.submittedDossierVersion);
+          expect(move.change.approvalId).toBe(before.openApprovalId);
         }
       }),
     );

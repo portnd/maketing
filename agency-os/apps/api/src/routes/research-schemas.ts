@@ -53,7 +53,7 @@ import { z } from 'zod';
  */
 
 // Raw text may be longer than the cleaned limit (whitespace collapses); the module checks it.
-export const text = (max: number) =>
+export const text = (max: number): z.ZodString =>
   z
     .string()
     .min(1)
