@@ -739,6 +739,12 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - ดีไซน์แต่ละแบบ (`DesignDirection`) ประกอบด้วยแนวคิด, design tokens (สี ตัวอักษร ระยะ มุม เงา การเคลื่อนไหว), แนวภาพ และการเรียง section ของแต่ละหน้า
   - แสดงผลด้วย component ที่ทีมรีวิวแล้วใน `packages/site-kit` เท่านั้น AI ไม่เขียน HTML/CSS/JS ที่รันบนเว็บ
   - ผลคือคุณภาพขั้นต่ำเท่ากันทุกเว็บ (WCAG 2.2 AA, Lighthouse ≥ 95, ตัวอักษรไทย, schema.org, consent banner, CSP) และกันสคริปต์แปลกปลอมจาก output ของโมเดล
+- **Design Studio (ADR 0046, Proposed 2026-12-03):** หลังจาก Founder ไม่ผ่านดีไซน์ของลูกค้า #1 สามรอบ ดีไซน์ทุกแบบต้องผ่านขั้นนี้:
+  - เริ่มจาก art direction: big idea ที่ผูกกับ finding ของ persona, reference อย่างน้อย 6 ชิ้น, signature element, ระบบตัวอักษรไทย/อังกฤษ, จังหวะ layout, แนวภาพ + shot list และ motion โดย 3 แบบในรอบเดียวกันต้องต่างกันจริง
+  - คลังความรู้ดีไซน์ (`packages/design-knowledge`): เว็บอ้างอิง, กฎ typography ภาษาไทย และรายการ "หน้าตาแบบ AI" ที่ห้ามใช้
+  - วงจรวิจารณ์: render ด้วย Playwright → chat ให้คะแนน 10 เกณฑ์เทียบกับคู่แข่งที่ดีที่สุด ต้องไม่มีข้อไหนต่ำกว่า 4, เฉลี่ย ≥ 4.3 และอย่างน้อย 2 รอบ ก่อนถึง Creative Director
+  - site-kit มี section variant และ motion ที่ยืดหยุ่นพอจะสื่อแนวคิด, ภาพจริงก่อน (stock มีใบอนุญาตใช้ได้แค่ preview), บทเรียนดีไซน์ที่คนอนุมัติแล้วโหลดทุกครั้ง
+  - pilot: Claude Code สร้าง 3 แบบของลูกค้า #1 เป็น prototype HTML/CSS ตามขั้นตอนนี้ก่อนเริ่มโค้ด Web 1
 - **ขั้นตอน:**
   1. **ร่าง:** Claude chat อ่าน profile ที่อนุมัติแล้วกับ asset แล้วร่าง 3 ดีไซน์ต่อรอบผ่าน MCP (`draft_design_directions` → `save_design_direction_draft`) ตาม ADR 0030
   2. **ตรวจอัตโนมัติ:** schema, contrast ทุกคู่สีที่ใช้, render หน้า home/บริการ/องค์กร ที่ 390/768/1,440 px แล้วรัน axe + Lighthouse และ claims checker กับข้อความทั้งหมด ดีไซน์ที่ไม่ผ่านจะไม่ถูกส่งให้ลูกค้า
@@ -944,7 +950,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 | Sprint | งาน | Exit criteria |
 |---|---|---|
 | **Web 0 · Research foundation** (สร้างแล้ว 2026-12-03: ADR 0035 + ADR 0044, migration 0028–0031; รอ merge และการวิจัยจริงของลูกค้า #1) | ADR 0035 + แก้ ADR 0033; module `insight` + migration + isolation suite; `launch_projects` + state machine + gate (ใช้ approvals เดิม); collector Keyword Planner (ถ้ามี token), YouTube, PageSpeed/CrUX; API + MCP สำหรับขั้น 0–1; prompt `launch_intake`, `research_market_and_audience`; Console หน้า Launch Project + Research Dossier; eval `launch_research`; data catalog | Research Dossier ของลูกค้า #1 ผ่านด่านคุณภาพอัตโนมัติ และผ่าน `research_approved` + `personas_confirmed` |
-| **Web 1 · Strategy + site-kit + design** | Site Strategy (schema, prompt, ตรวจอัตโนมัติ, Console sitemap/page brief); site-kit v1 (ข้อ 8.14); design directions + renderer + ตรวจอัตโนมัติ + หน้าเปรียบเทียบ; eval `site_strategy` | strategy ผ่าน `strategy_approved` และลูกค้าเลือกดีไซน์ในระบบ |
+| **Web 1 · Strategy + site-kit + design** | Site Strategy (schema, prompt, ตรวจอัตโนมัติ, Console sitemap/page brief); site-kit v1 (ข้อ 8.14) พร้อม variant ระดับพรีเมียมจาก pilot; design directions + art direction + renderer + ตรวจอัตโนมัติ + วงจรวิจารณ์ `critique_design`/`get_design_render` + บทเรียนดีไซน์ + `packages/design-knowledge` (ADR 0046) + หน้าเปรียบเทียบ; eval `design_critique`; eval `site_strategy` | strategy ผ่าน `strategy_approved` และลูกค้าเลือกดีไซน์ในระบบ |
 | **Web 2 · Content + workspace + staging** | `write_site_content` + ตรวจข้อเท็จจริงกับ Brand Brain; provision workspace + repo; schema `web` คอนเทนต์ + Content Delivery API; managed hosting + Cloudflare; staging; หน้ากฎหมายจาก template ทนาย; eval `site_content` | staging มีครบทุกหน้า ผ่าน `content_approved` |
 | **Web 3 · QA + launch** | Launch Readiness Report อัตโนมัติ; redirect/migration; monitoring + alert; runbook launch/rollback; go/no-go flow; แผนประกาศเปิดตัวผ่าน Content/Media + approval | เว็บลูกค้า #1 ขึ้น production, Readiness ผ่าน 100%, rollback ทดสอบจริงแล้ว |
 | **Web 4 · Hypercare + adapters + loop** | รายงาน hypercare/30/60/90 วัน; refresh วิจัยรายเดือน; Experiment จากสมมติฐาน; adapter `client_static` / `client_git` / `client_cms` + contract test | hypercare ปิด, รายงาน 30 วันเทียบ baseline ส่งถึงลูกค้า, adapter ผ่าน contract test ครบ |
@@ -1288,6 +1294,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-03** — v1.38 เสนอ Design Studio (ข้อ 8.14, ADR 0046 สถานะ Proposed; แก้ ADR 0033): art direction ก่อน token, คลังความรู้ดีไซน์ + กฎตัวอักษรไทย + รายการหน้าตาแบบ AI ที่ห้ามใช้, วงจรวิจารณ์ที่ให้คะแนนเทียบคู่แข่งก่อนคนเห็น, site-kit ที่ยืดหยุ่นขึ้น, ภาพจริงก่อนพร้อม shot list, บทเรียนดีไซน์ที่คนอนุมัติ และ pilot 3 แบบของลูกค้า #1 ก่อนเริ่ม Web 1
 - **2026-12-03** — v1.37 Web 0 ส่วนที่เหลือ: launch project, งานวิจัย และ Research Dossier (ข้อ 8.15.10, ADR 0044; แก้ ADR 0035):
   - `modules/web` + schema `web` (migration 0031): state machine ของการเปิดตัวเว็บพร้อม property test, ด่าน `research_approved`/`personas_confirmed` ผ่าน approvals, brief ตาม D14 + baseline 28/90 วัน
   - keyword universe, ตาราง gap คู่แข่ง, content opportunity ที่จัดอันดับด้วยสูตรที่เขียนไว้, GEO baseline, การวัด PageSpeed/CrUX บน Temporal (คีย์เลือกได้ ไม่อยู่ใน URL) และ collector YouTube/Keyword Planner แบบปฏิเสธเสมอ
