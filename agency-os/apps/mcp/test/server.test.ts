@@ -1175,6 +1175,8 @@ describe('MCP server over HTTP', () => {
     expect(text).toContain('save_brand_profile_draft');
     expect(text).toContain('Never invent prices');
     expect(text).toContain('record_unanswered_question');
+    expect(text).toContain('playbook.prohibitedClaimSeeds');
+    expect(text).toContain('apply only with the health_wellness pack');
     await expect(
       client.getPrompt({
         name: 'draft_brand_profile',

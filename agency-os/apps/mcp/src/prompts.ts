@@ -24,7 +24,7 @@ export function draftProfilePrompt(tenantId: string, brandId: string): string {
 Steps:
 1. Call list_brand_documents. If there are none, stop and say the brand needs documents first.
 2. Read every document in full with read_brand_document, following nextChunk until it is absent.
-3. Call get_brand_profile without a version to see the approved profile, if there is one, and keep what the documents still support.
+3. Call get_brand_profile without a version to see the approved profile, if there is one, and keep what the documents still support. Check how the brand sells in list_brands (businessModel, claimPacks; ADR 0049): when businessModel is set, guardrails.prohibitedClaims starts from the claims its claim packs never allow (get_brand_profile's playbook.prohibitedClaimSeeds once a profile is approved) and the health, wellness and beauty defaults in the rules below apply only with the health_wellness pack; with businessModel null, follow the rules below as written.
 4. Draft the profile by the rules below, then save it with save_brand_profile_draft. If it is rejected, fix the named fields and save again.
 5. Tell the user which version you saved, summarise it in a few lines, list anything the documents did not say, and remind them that a person with approval rights must approve it in the Ops Console before agents use it.
 6. For each thing the documents did not say that customers will ask about, call record_unanswered_question (channel claude_chat) so the weekly review closes the gap.
