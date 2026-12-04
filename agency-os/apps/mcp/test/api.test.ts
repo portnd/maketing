@@ -444,7 +444,16 @@ describe('Agency OS API client', () => {
 
   it('reads and writes the growth loop with the caller token, sending only the fields given', async () => {
     const settings = {
-      landingPages: { default: null, line_add: null, booking_request: null, b2b_quote: null },
+      landingPages: {
+        default: null,
+        line_add: null,
+        booking_request: null,
+        quote_request: 'https://brand.example/survey',
+        b2b_quote: null,
+        phone_call: null,
+        form_lead: null,
+        purchase: null,
+      },
       halfLifeWeeks: 6,
       staleAfterWeeks: 8,
     };
