@@ -396,4 +396,36 @@ describe('claim packs (ADR 0049)', () => {
       ),
     );
   });
+
+  it.each(
+    (['financial_return', 'regulated_finance'] as const).flatMap((pack) =>
+      PACK_CLAIM_PHRASES[pack].map((phrase) => [pack, phrase] as const),
+    ),
+  )('flags every %s phrase: %s', (pack, phrase) => {
+    const check = checkGuardrails(
+      content({ title: 'x', body: `ข้อความ ${phrase} ประมาณการ` }),
+      rules({ claimPacks: [pack] }),
+      AT,
+    );
+    expect(check.findings.some((f) => f.kind === 'pack_claim' && f.term === phrase)).toBe(true);
+  });
+
+  it.each(ESTIMATE_TOPICS.map((topic) => [topic]))('flags the unframed topic %s', (topic) => {
+    const check = checkGuardrails(content({ title: 'x', body: `เรื่อง ${topic} 40%` }), solar, AT);
+    expect(kinds(check)).toEqual([['unframed_estimate', topic, 'body']]);
+  });
+
+  it('only lets a pack phrase in the same field cover a topic, and only where it covers it', () => {
+    const check = checkGuardrails(
+      content({ title: 'การันตีผลตอบแทน', body: 'ผลตอบแทนดี การันตีผลตอบแทน' }),
+      solar,
+      AT,
+    );
+    expect(kinds(check)).toEqual([
+      ['pack_claim', 'การันตีผลตอบแทน', 'title'],
+      ['unframed_estimate', 'ผลตอบแทน', 'body'],
+      ['pack_claim', 'การันตีผลตอบแทน', 'body'],
+    ]);
+    expect(check.findings[1]).toMatchObject({ start: 0, end: 8, index: null });
+  });
 });
