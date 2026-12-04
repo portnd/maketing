@@ -14,7 +14,7 @@ import {
   type Actor,
   type Audience,
   type Intent,
-  type LaunchProjectId,
+  type ResearchProgramId,
   type OpportunityId,
 } from './common.js';
 import type { KeywordView } from './keyword.js';
@@ -46,13 +46,13 @@ export const MAX_ANGLE_CHARS = 300;
 export const MAX_OPPORTUNITY_KEYWORDS = 20;
 export const MAX_OPPORTUNITY_PERSONAS = 5;
 export const MAX_OPPORTUNITY_EVIDENCE = 20;
-/** Opportunities one launch holds at most. */
+/** Opportunities one research program holds at most. */
 export const MAX_OPPORTUNITIES = 300;
 
 export interface Opportunity {
   readonly id: OpportunityId;
   readonly tenantId: TenantId;
-  readonly projectId: LaunchProjectId;
+  readonly programId: ResearchProgramId;
   readonly title: string;
   readonly cluster: string;
   readonly intent: Intent;
@@ -128,7 +128,7 @@ export function prepareOpportunity(
   context: {
     readonly id: OpportunityId;
     readonly tenantId: TenantId;
-    readonly projectId: LaunchProjectId;
+    readonly programId: ResearchProgramId;
     readonly recordedBy: Actor;
     readonly now: Date;
   },
@@ -177,7 +177,7 @@ export function prepareOpportunity(
   return ok({
     id: context.id,
     tenantId: context.tenantId,
-    projectId: context.projectId,
+    programId: context.programId,
     title,
     cluster: phraseKey(cluster),
     intent,
@@ -210,7 +210,7 @@ export interface ScoreInputs {
   readonly keywords: readonly KeywordView[];
   /** Cluster (or topic) keys some competitor covers (from the gap rows). */
   readonly competitorKeys: ReadonlySet<string>;
-  /** The newest brief's audiences, or null before a brief exists. */
+  /** The newest research scope's audiences, or null before a scope exists. */
   readonly audiences: readonly BriefAudience[] | null;
   /** The opportunity's own personas. */
   readonly personas: readonly PersonaFact[];
@@ -240,7 +240,7 @@ export interface ScoreBreakdown {
  * - gap: best position ≤ 3 → 0, ≤ 10 → 1, beyond or none → 2; + 1 when a competitor covers the
  *   cluster, at most 3;
  * - intent fit: transactional or local → 3, commercial → 2, informational → 1, navigational → 0;
- *   0 when the brief does not target the audience;
+ *   0 when the research scope does not target the audience;
  * - persona fit: a confirmed persona of the audience → 3, stale → 2, pending or draft → 1, else 0.
  */
 export const DEMAND_STEPS = [50, 500] as const;

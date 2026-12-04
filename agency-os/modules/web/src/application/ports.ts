@@ -12,13 +12,16 @@ import type {
   LaunchProjectId,
   OpportunityId,
   PerformanceRunId,
+  ResearchProgramId,
 } from '../domain/common.js';
 import type { Competitor, CompetitorGap } from '../domain/competitor.js';
 import type { GeoBaseline, GeoObservation, GeoQuestion } from '../domain/geo.js';
 import type { Keyword, RankingRow } from '../domain/keyword.js';
 import type { Opportunity } from '../domain/opportunity.js';
 import type { Measurement, PerformanceRun, PerformanceStrategy } from '../domain/performance.js';
-import type { Gate, LaunchProject, StageChange } from '../domain/stage.js';
+import type { ResearchProgram } from '../domain/program.js';
+import type { ResearchScope } from '../domain/scope.js';
+import type { LaunchProject, StageChange } from '../domain/stage.js';
 
 export interface BrandRef {
   readonly tenantId: TenantId;
@@ -49,50 +52,70 @@ export interface BriefStore {
   latest(projectId: LaunchProjectId): Promise<LaunchBrief | undefined>;
 }
 
+/** Research programs of the transaction's tenant (RLS): one per brand (ADR 0046). */
+export interface ProgramStore {
+  find(brandId: BrandId, forUpdate: boolean): Promise<ResearchProgram | undefined>;
+  /**
+   * Inserts the program unless the brand already has one, then returns the brand's program locked
+   * for update, and whether this call created it.
+   */
+  ensure(program: ResearchProgram): Promise<{
+    readonly program: ResearchProgram;
+    readonly created: boolean;
+  }>;
+  /** Replaces the mutable columns; returns the row as stored. */
+  update(program: ResearchProgram): Promise<ResearchProgram>;
+}
+
+export interface ScopeStore {
+  insert(scope: ResearchScope): Promise<void>;
+  latest(programId: ResearchProgramId): Promise<ResearchScope | undefined>;
+}
+
 export interface KeywordStore {
   /** Inserts, or replaces the row with the same query; returns the row as stored. */
   upsert(keyword: Keyword): Promise<Keyword>;
   /** By cluster, then query. */
-  list(projectId: LaunchProjectId, limit: number): Promise<Keyword[]>;
-  byIds(projectId: LaunchProjectId, ids: readonly string[]): Promise<Keyword[]>;
-  exists(projectId: LaunchProjectId, query: string): Promise<boolean>;
-  count(projectId: LaunchProjectId): Promise<number>;
+  list(programId: ResearchProgramId, limit: number): Promise<Keyword[]>;
+  byIds(programId: ResearchProgramId, ids: readonly string[]): Promise<Keyword[]>;
+  exists(programId: ResearchProgramId, query: string): Promise<boolean>;
+  count(programId: ResearchProgramId): Promise<number>;
 }
 
 export interface CompetitorStore {
   insert(competitor: Competitor): Promise<void>;
-  find(projectId: LaunchProjectId, id: CompetitorId): Promise<Competitor | undefined>;
-  byHost(projectId: LaunchProjectId, host: string): Promise<Competitor | undefined>;
+  find(programId: ResearchProgramId, id: CompetitorId): Promise<Competitor | undefined>;
+  byHost(programId: ResearchProgramId, host: string): Promise<Competitor | undefined>;
   /** Oldest first. */
-  list(projectId: LaunchProjectId): Promise<Competitor[]>;
+  list(programId: ResearchProgramId): Promise<Competitor[]>;
   insertGap(gap: CompetitorGap): Promise<void>;
   /** Oldest first. */
-  listGaps(projectId: LaunchProjectId, limit: number): Promise<CompetitorGap[]>;
+  listGaps(programId: ResearchProgramId, limit: number): Promise<CompetitorGap[]>;
   gapExists(competitorId: CompetitorId, topic: string): Promise<boolean>;
-  countGaps(projectId: LaunchProjectId): Promise<number>;
+  countGaps(programId: ResearchProgramId): Promise<number>;
 }
 
 export interface OpportunityStore {
   /** Inserts it with its keyword, persona and evidence links. */
   insert(opportunity: Opportunity): Promise<void>;
   find(
-    projectId: LaunchProjectId,
+    programId: ResearchProgramId,
     id: OpportunityId,
     forUpdate: boolean,
   ): Promise<Opportunity | undefined>;
   /** Oldest first. */
-  list(projectId: LaunchProjectId, limit: number): Promise<Opportunity[]>;
-  titleExists(projectId: LaunchProjectId, title: string): Promise<boolean>;
+  list(programId: ResearchProgramId, limit: number): Promise<Opportunity[]>;
+  titleExists(programId: ResearchProgramId, title: string): Promise<boolean>;
   /** Records the content item it became; returns the row as stored. */
   markSent(opportunity: Opportunity): Promise<Opportunity>;
-  count(projectId: LaunchProjectId): Promise<number>;
+  count(programId: ResearchProgramId): Promise<number>;
 }
 
 export interface GeoStore {
-  findQuestion(projectId: LaunchProjectId, key: string): Promise<GeoQuestion | undefined>;
+  findQuestion(programId: ResearchProgramId, key: string): Promise<GeoQuestion | undefined>;
   insertQuestion(question: GeoQuestion): Promise<void>;
   /** Oldest first. */
-  listQuestions(projectId: LaunchProjectId): Promise<GeoQuestion[]>;
+  listQuestions(programId: ResearchProgramId): Promise<GeoQuestion[]>;
   observationExists(
     questionId: GeoQuestionId,
     assistant: string,
@@ -100,9 +123,9 @@ export interface GeoStore {
   ): Promise<boolean>;
   insertObservation(observation: GeoObservation): Promise<void>;
   /** Newest first. */
-  listObservations(projectId: LaunchProjectId, limit: number): Promise<GeoObservation[]>;
-  insertBaseline(projectId: LaunchProjectId, baseline: GeoBaseline): Promise<void>;
-  latestBaseline(projectId: LaunchProjectId): Promise<GeoBaseline | undefined>;
+  listObservations(programId: ResearchProgramId, limit: number): Promise<GeoObservation[]>;
+  insertBaseline(programId: ResearchProgramId, baseline: GeoBaseline): Promise<void>;
+  latestBaseline(programId: ResearchProgramId): Promise<GeoBaseline | undefined>;
 }
 
 export interface PerformanceStore {
@@ -111,9 +134,9 @@ export interface PerformanceStore {
   /** Replaces the result columns; returns the row as stored. */
   update(run: PerformanceRun): Promise<PerformanceRun>;
   /** Newest first. */
-  list(projectId: LaunchProjectId, limit: number): Promise<PerformanceRun[]>;
-  pending(projectId: LaunchProjectId): Promise<PerformanceRun | undefined>;
-  countSince(projectId: LaunchProjectId, since: Date): Promise<number>;
+  list(programId: ResearchProgramId, limit: number): Promise<PerformanceRun[]>;
+  pending(programId: ResearchProgramId): Promise<PerformanceRun | undefined>;
+  countSince(programId: ResearchProgramId, since: Date): Promise<number>;
 }
 
 export interface StoredDossier {
@@ -125,22 +148,20 @@ export interface StoredDossier {
 }
 
 export interface DossierStore {
-  insert(projectId: LaunchProjectId, id: string, dossier: StoredDossier): Promise<void>;
-  latestVersion(projectId: LaunchProjectId): Promise<number>;
+  insert(programId: ResearchProgramId, id: string, dossier: StoredDossier): Promise<void>;
+  latestVersion(programId: ResearchProgramId): Promise<number>;
 }
 
-/** The two research gates as approvals (modules/approvals), inside the project's transaction. */
-export interface LaunchGate {
+/** The research gate as an approval (modules/approvals), inside the program's transaction. */
+export interface ResearchGate {
   open(request: {
     readonly approvalId: string;
-    readonly gate: Gate;
-    readonly projectId: LaunchProjectId;
+    readonly programId: ResearchProgramId;
     readonly requestedBy: Actor;
     readonly summary: JsonObject;
   }): Promise<Result<void, AppError>>;
   decide(decision: {
     readonly approvalId: string;
-    readonly gate: Gate;
     readonly decision: 'approve' | 'reject';
     readonly by: UserId;
     readonly note?: string | undefined;
@@ -155,13 +176,15 @@ export interface LaunchEffects {
 export interface LaunchTransaction {
   readonly launches: LaunchStore;
   readonly briefs: BriefStore;
+  readonly programs: ProgramStore;
+  readonly scopes: ScopeStore;
   readonly keywords: KeywordStore;
   readonly competitors: CompetitorStore;
   readonly opportunities: OpportunityStore;
   readonly geo: GeoStore;
   readonly performance: PerformanceStore;
   readonly dossiers: DossierStore;
-  readonly gate: LaunchGate;
+  readonly gate: ResearchGate;
   readonly effects: LaunchEffects;
 }
 

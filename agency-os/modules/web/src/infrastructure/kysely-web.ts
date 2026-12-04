@@ -15,12 +15,14 @@ import type {
   DossierStore,
   GeoStore,
   KeywordStore,
-  LaunchGate,
   LaunchStore,
   LaunchTransaction,
   LaunchUnitOfWork,
   OpportunityStore,
   PerformanceStore,
+  ProgramStore,
+  ResearchGate,
+  ScopeStore,
   StageChangeRecord,
 } from '../application/ports.js';
 import type { LaunchBrief } from '../domain/brief.js';
@@ -38,6 +40,7 @@ import {
   type LaunchProjectId,
   type OpportunityId,
   type PerformanceRunId,
+  type ResearchProgramId,
 } from '../domain/common.js';
 import type { Competitor, CompetitorGap } from '../domain/competitor.js';
 import { GEO_ASSISTANTS, type GeoObservation, type GeoQuestion } from '../domain/geo.js';
@@ -56,8 +59,14 @@ import {
   type PerformanceRun,
 } from '../domain/performance.js';
 import {
-  GATE_KINDS,
-  GATES,
+  PROGRAM_STAGES,
+  RESEARCH_APPROVAL_KIND,
+  RESEARCH_GATE,
+  type ResearchProgram,
+} from '../domain/program.js';
+import type { ResearchScope } from '../domain/scope.js';
+import {
+  LEGACY_GATES,
   OPEN_STAGES,
   REOPEN_REASONS,
   STAGE_ACTIONS,
@@ -85,6 +94,15 @@ const actor = (type: string, id: string): Actor => ({
   id,
 });
 
+/**
+ * Research rows written before ADR 0046 were backfilled with their program, and every new row
+ * carries one; a row without it is a bug, so it throws.
+ */
+export function programOf(value: string | null): ResearchProgramId {
+  if (value === null) throw new Error('Unexpected research row without a program');
+  return value as ResearchProgramId;
+}
+
 /** bigint and numeric columns arrive as strings. */
 const num = (value: string | number): number => Number(value);
 const numOrNull = (value: string | number | null): number | null =>
@@ -97,13 +115,10 @@ const PROJECT_COLUMNS = [
   'tenant_id',
   'brand_id',
   'stage',
-  'open_gate',
-  'open_approval_id',
   'brief_version',
   'approved_brief_version',
-  'submitted_dossier_version',
-  'approved_dossier_version',
-  'performance_waiver',
+  'research_program_id',
+  'research_dossier_version',
   'created_by_type',
   'created_by_id',
   'created_at',
@@ -115,13 +130,10 @@ interface ProjectRow {
   tenant_id: string;
   brand_id: string;
   stage: string;
-  open_gate: string | null;
-  open_approval_id: string | null;
   brief_version: string | number;
   approved_brief_version: string | number | null;
-  submitted_dossier_version: string | number | null;
-  approved_dossier_version: string | number | null;
-  performance_waiver: string | null;
+  research_program_id: string | null;
+  research_dossier_version: string | number | null;
   created_by_type: string;
   created_by_id: string;
   created_at: Date;
@@ -134,13 +146,10 @@ export function toProject(row: ProjectRow): LaunchProject {
     tenantId: row.tenant_id as TenantId,
     brandId: row.brand_id as BrandId,
     stage: narrow(OPEN_STAGES, row.stage, 'launch stage'),
-    openGate: nullable(GATES, row.open_gate, 'launch gate'),
-    openApprovalId: row.open_approval_id,
     briefVersion: num(row.brief_version),
     approvedBriefVersion: numOrNull(row.approved_brief_version),
-    submittedDossierVersion: numOrNull(row.submitted_dossier_version),
-    approvedDossierVersion: numOrNull(row.approved_dossier_version),
-    performanceWaiver: row.performance_waiver,
+    researchProgramId: row.research_program_id as ResearchProgramId | null,
+    researchDossierVersion: numOrNull(row.research_dossier_version),
     createdBy: actor(row.created_by_type, row.created_by_id),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -157,13 +166,10 @@ function launchStore(trx: ScopedTransaction, tenantId: TenantId): LaunchStore {
           tenant_id: tenantId,
           brand_id: project.brandId,
           stage: project.stage,
-          open_gate: project.openGate,
-          open_approval_id: project.openApprovalId,
           brief_version: project.briefVersion,
           approved_brief_version: project.approvedBriefVersion,
-          submitted_dossier_version: project.submittedDossierVersion,
-          approved_dossier_version: project.approvedDossierVersion,
-          performance_waiver: project.performanceWaiver,
+          research_program_id: project.researchProgramId,
+          research_dossier_version: project.researchDossierVersion,
           created_by_type: project.createdBy.type,
           created_by_id: project.createdBy.id,
           created_at: project.createdAt,
@@ -186,13 +192,10 @@ function launchStore(trx: ScopedTransaction, tenantId: TenantId): LaunchStore {
         .updateTable('web.launch_projects')
         .set({
           stage: project.stage,
-          open_gate: project.openGate,
-          open_approval_id: project.openApprovalId,
           brief_version: project.briefVersion,
           approved_brief_version: project.approvedBriefVersion,
-          submitted_dossier_version: project.submittedDossierVersion,
-          approved_dossier_version: project.approvedDossierVersion,
-          performance_waiver: project.performanceWaiver,
+          research_program_id: project.researchProgramId,
+          research_dossier_version: project.researchDossierVersion,
         })
         .where('tenant_id', '=', tenantId)
         .where('id', '=', project.id)
@@ -247,7 +250,7 @@ function launchStore(trx: ScopedTransaction, tenantId: TenantId): LaunchStore {
         from: nullable(OPEN_STAGES, row.from_stage, 'launch stage'),
         to: narrow(OPEN_STAGES, row.to_stage, 'launch stage'),
         action: narrow(STAGE_ACTIONS, row.action, 'stage action'),
-        gate: nullable(GATES, row.gate, 'launch gate'),
+        gate: nullable(LEGACY_GATES, row.gate, 'launch gate'),
         approvalId: row.approval_id,
         reason: nullable(REOPEN_REASONS, row.reason, 'reopen reason'),
         note: row.note,
@@ -321,11 +324,188 @@ function briefStore(trx: ScopedTransaction, tenantId: TenantId): BriefStore {
   };
 }
 
+// ---- research programs and scopes ----------------------------------------------------------------
+
+const PROGRAM_COLUMNS = [
+  'id',
+  'tenant_id',
+  'brand_id',
+  'stage',
+  'open_gate',
+  'open_approval_id',
+  'scope_version',
+  'submitted_dossier_version',
+  'approved_dossier_version',
+  'performance_waiver',
+  'created_by_type',
+  'created_by_id',
+  'created_at',
+  'updated_at',
+] as const;
+
+interface ProgramRow {
+  id: string;
+  tenant_id: string;
+  brand_id: string;
+  stage: string;
+  open_gate: string | null;
+  open_approval_id: string | null;
+  scope_version: string | number;
+  submitted_dossier_version: string | number | null;
+  approved_dossier_version: string | number | null;
+  performance_waiver: string | null;
+  created_by_type: string;
+  created_by_id: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export function toProgram(row: ProgramRow): ResearchProgram {
+  return {
+    id: row.id as ResearchProgramId,
+    tenantId: row.tenant_id as TenantId,
+    brandId: row.brand_id as BrandId,
+    stage: narrow(PROGRAM_STAGES, row.stage, 'research stage'),
+    openGate: nullable([RESEARCH_GATE], row.open_gate, 'research gate'),
+    openApprovalId: row.open_approval_id,
+    scopeVersion: num(row.scope_version),
+    submittedDossierVersion: numOrNull(row.submitted_dossier_version),
+    approvedDossierVersion: numOrNull(row.approved_dossier_version),
+    performanceWaiver: row.performance_waiver,
+    createdBy: actor(row.created_by_type, row.created_by_id),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function programStore(trx: ScopedTransaction, tenantId: TenantId): ProgramStore {
+  const find = async (brandId: BrandId, forUpdate: boolean) => {
+    let query = trx
+      .selectFrom('web.research_programs')
+      .select(PROGRAM_COLUMNS)
+      .where('tenant_id', '=', tenantId)
+      .where('brand_id', '=', brandId);
+    if (forUpdate) query = query.forUpdate();
+    const row = await query.executeTakeFirst();
+    return row === undefined ? undefined : toProgram(row);
+  };
+  return {
+    find,
+    async ensure(program) {
+      // Two first writes for one brand race here: one inserts, the other waits for it and reads it.
+      const inserted = await trx
+        .insertInto('web.research_programs')
+        .values({
+          id: program.id,
+          tenant_id: tenantId,
+          brand_id: program.brandId,
+          stage: program.stage,
+          open_gate: program.openGate,
+          open_approval_id: program.openApprovalId,
+          scope_version: program.scopeVersion,
+          submitted_dossier_version: program.submittedDossierVersion,
+          approved_dossier_version: program.approvedDossierVersion,
+          performance_waiver: program.performanceWaiver,
+          created_by_type: program.createdBy.type,
+          created_by_id: program.createdBy.id,
+          created_at: program.createdAt,
+          updated_at: program.updatedAt,
+        })
+        .onConflict((conflict) => conflict.columns(['tenant_id', 'brand_id']).doNothing())
+        .returning('id')
+        .executeTakeFirst();
+      const stored = await find(program.brandId, true);
+      /* v8 ignore next -- the row was just inserted or already existed */
+      if (stored === undefined) throw new Error('A research program was lost');
+      return { program: stored, created: inserted !== undefined };
+    },
+    async update(program) {
+      const row = await trx
+        .updateTable('web.research_programs')
+        .set({
+          stage: program.stage,
+          open_gate: program.openGate,
+          open_approval_id: program.openApprovalId,
+          scope_version: program.scopeVersion,
+          submitted_dossier_version: program.submittedDossierVersion,
+          approved_dossier_version: program.approvedDossierVersion,
+          performance_waiver: program.performanceWaiver,
+        })
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', program.id)
+        .returning(PROGRAM_COLUMNS)
+        .executeTakeFirstOrThrow();
+      return toProgram(row);
+    },
+  };
+}
+
+function scopeStore(trx: ScopedTransaction, tenantId: TenantId): ScopeStore {
+  return {
+    async insert(scope) {
+      await trx
+        .insertInto('web.research_scopes')
+        .values({
+          id: scope.id,
+          tenant_id: tenantId,
+          program_id: scope.programId,
+          version: scope.version,
+          goals: [...scope.goals],
+          audiences: JSON.stringify(scope.audiences),
+          current_site_url: scope.currentSiteUrl,
+          constraints: [...scope.constraints],
+          baseline: JSON.stringify(scope.baseline),
+          created_by_type: scope.createdBy.type,
+          created_by_id: scope.createdBy.id,
+          created_at: scope.createdAt,
+          updated_at: scope.createdAt,
+        })
+        .execute();
+    },
+    async latest(programId) {
+      const row = await trx
+        .selectFrom('web.research_scopes')
+        .select([
+          'id',
+          'program_id',
+          'version',
+          'goals',
+          'audiences',
+          'current_site_url',
+          'constraints',
+          'baseline',
+          'created_by_type',
+          'created_by_id',
+          'created_at',
+        ])
+        .where('tenant_id', '=', tenantId)
+        .where('program_id', '=', programId)
+        .orderBy('version', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      if (row === undefined) return undefined;
+      return {
+        id: row.id,
+        tenantId,
+        programId: row.program_id as ResearchProgramId,
+        version: num(row.version),
+        goals: row.goals,
+        audiences: stored(audiencesSchema, row.audiences, 'scope audiences'),
+        currentSiteUrl: row.current_site_url,
+        constraints: row.constraints,
+        baseline: stored(baselineSchema, row.baseline, 'scope baseline'),
+        createdBy: actor(row.created_by_type, row.created_by_id),
+        createdAt: row.created_at,
+      } satisfies ResearchScope;
+    },
+  };
+}
+
 // ---- keywords -----------------------------------------------------------------------------------
 
 const KEYWORD_COLUMNS = [
   'id',
-  'project_id',
+  'program_id',
   'query',
   'language',
   'intent',
@@ -344,7 +524,7 @@ const KEYWORD_COLUMNS = [
 
 interface KeywordRow {
   id: string;
-  project_id: string;
+  program_id: string | null;
   query: string;
   language: string;
   intent: string;
@@ -366,7 +546,7 @@ export function toKeyword(row: KeywordRow, tenantId: TenantId): Keyword {
   return {
     id: row.id as KeywordId,
     tenantId,
-    projectId: row.project_id as LaunchProjectId,
+    programId: programOf(row.program_id),
     query: row.query,
     language: narrow(LANGUAGES, row.language, 'language'),
     intent: narrow(INTENTS, row.intent, 'intent'),
@@ -385,12 +565,12 @@ export function toKeyword(row: KeywordRow, tenantId: TenantId): Keyword {
 }
 
 function keywordStore(trx: ScopedTransaction, tenantId: TenantId): KeywordStore {
-  const select = (projectId: LaunchProjectId) =>
+  const select = (programId: ResearchProgramId) =>
     trx
       .selectFrom('web.keywords')
       .select(KEYWORD_COLUMNS)
       .where('tenant_id', '=', tenantId)
-      .where('project_id', '=', projectId);
+      .where('program_id', '=', programId);
   return {
     async upsert(keyword) {
       const values = {
@@ -411,42 +591,42 @@ function keywordStore(trx: ScopedTransaction, tenantId: TenantId): KeywordStore 
         .values({
           id: keyword.id,
           tenant_id: tenantId,
-          project_id: keyword.projectId,
+          program_id: keyword.programId,
           query: keyword.query,
           ...values,
           created_at: keyword.createdAt,
           updated_at: keyword.updatedAt,
         })
         .onConflict((conflict) =>
-          conflict.columns(['tenant_id', 'project_id', 'query']).doUpdateSet(values),
+          conflict.columns(['tenant_id', 'program_id', 'query']).doUpdateSet(values),
         )
         .returning(KEYWORD_COLUMNS)
         .executeTakeFirstOrThrow();
       return toKeyword(row, tenantId);
     },
-    async list(projectId, limit) {
+    async list(programId, limit) {
       return (
-        await select(projectId).orderBy('cluster').orderBy('query').limit(limit).execute()
+        await select(programId).orderBy('cluster').orderBy('query').limit(limit).execute()
       ).map((row) => toKeyword(row, tenantId));
     },
-    async byIds(projectId, ids) {
+    async byIds(programId, ids) {
       if (ids.length === 0) return [];
       return (
-        await select(projectId)
+        await select(programId)
           .where('id', 'in', [...ids])
           .execute()
       ).map((row) => toKeyword(row, tenantId));
     },
-    async exists(projectId, query) {
-      const row = await select(projectId).where('query', '=', query).executeTakeFirst();
+    async exists(programId, query) {
+      const row = await select(programId).where('query', '=', query).executeTakeFirst();
       return row !== undefined;
     },
-    async count(projectId) {
+    async count(programId) {
       const row = await trx
         .selectFrom('web.keywords')
         .select(sql<string>`count(*)`.as('count'))
         .where('tenant_id', '=', tenantId)
-        .where('project_id', '=', projectId)
+        .where('program_id', '=', programId)
         .executeTakeFirstOrThrow();
       return num(row.count);
     },
@@ -457,7 +637,7 @@ function keywordStore(trx: ScopedTransaction, tenantId: TenantId): KeywordStore 
 
 const COMPETITOR_COLUMNS = [
   'id',
-  'project_id',
+  'program_id',
   'name',
   'site_url',
   'host',
@@ -469,7 +649,7 @@ const COMPETITOR_COLUMNS = [
 
 const GAP_COLUMNS = [
   'id',
-  'project_id',
+  'program_id',
   'competitor_id',
   'topic',
   'cluster',
@@ -482,15 +662,15 @@ const GAP_COLUMNS = [
 ] as const;
 
 function competitorStore(trx: ScopedTransaction, tenantId: TenantId): CompetitorStore {
-  const select = (projectId: LaunchProjectId) =>
+  const select = (programId: ResearchProgramId) =>
     trx
       .selectFrom('web.competitors')
       .select(COMPETITOR_COLUMNS)
       .where('tenant_id', '=', tenantId)
-      .where('project_id', '=', projectId);
+      .where('program_id', '=', programId);
   const toCompetitor = (row: {
     id: string;
-    project_id: string;
+    program_id: string | null;
     name: string;
     site_url: string;
     host: string;
@@ -501,7 +681,7 @@ function competitorStore(trx: ScopedTransaction, tenantId: TenantId): Competitor
   }): Competitor => ({
     id: row.id as CompetitorId,
     tenantId,
-    projectId: row.project_id as LaunchProjectId,
+    programId: programOf(row.program_id),
     name: row.name,
     siteUrl: row.site_url,
     host: row.host,
@@ -516,7 +696,7 @@ function competitorStore(trx: ScopedTransaction, tenantId: TenantId): Competitor
         .values({
           id: competitor.id,
           tenant_id: tenantId,
-          project_id: competitor.projectId,
+          program_id: competitor.programId,
           name: competitor.name,
           site_url: competitor.siteUrl,
           host: competitor.host,
@@ -528,16 +708,16 @@ function competitorStore(trx: ScopedTransaction, tenantId: TenantId): Competitor
         })
         .execute();
     },
-    async find(projectId, id) {
-      const row = await select(projectId).where('id', '=', id).executeTakeFirst();
+    async find(programId, id) {
+      const row = await select(programId).where('id', '=', id).executeTakeFirst();
       return row === undefined ? undefined : toCompetitor(row);
     },
-    async byHost(projectId, host) {
-      const row = await select(projectId).where('host', '=', host).executeTakeFirst();
+    async byHost(programId, host) {
+      const row = await select(programId).where('host', '=', host).executeTakeFirst();
       return row === undefined ? undefined : toCompetitor(row);
     },
-    async list(projectId) {
-      return (await select(projectId).orderBy('created_at').orderBy('id').execute()).map(
+    async list(programId) {
+      return (await select(programId).orderBy('created_at').orderBy('id').execute()).map(
         toCompetitor,
       );
     },
@@ -547,7 +727,7 @@ function competitorStore(trx: ScopedTransaction, tenantId: TenantId): Competitor
         .values({
           id: gap.id,
           tenant_id: tenantId,
-          project_id: gap.projectId,
+          program_id: gap.programId,
           competitor_id: gap.competitorId,
           topic: gap.topic,
           cluster: gap.cluster,
@@ -561,19 +741,19 @@ function competitorStore(trx: ScopedTransaction, tenantId: TenantId): Competitor
         })
         .execute();
     },
-    async listGaps(projectId, limit) {
+    async listGaps(programId, limit) {
       const rows = await trx
         .selectFrom('web.competitor_gaps')
         .select(GAP_COLUMNS)
         .where('tenant_id', '=', tenantId)
-        .where('project_id', '=', projectId)
+        .where('program_id', '=', programId)
         .orderBy('id')
         .limit(limit)
         .execute();
       return rows.map((row): CompetitorGap => ({
         id: row.id as CompetitorGapId,
         tenantId,
-        projectId: row.project_id as LaunchProjectId,
+        programId: programOf(row.program_id),
         competitorId: row.competitor_id as CompetitorId,
         topic: row.topic,
         cluster: row.cluster,
@@ -594,12 +774,12 @@ function competitorStore(trx: ScopedTransaction, tenantId: TenantId): Competitor
         .executeTakeFirst();
       return row !== undefined;
     },
-    async countGaps(projectId) {
+    async countGaps(programId) {
       const row = await trx
         .selectFrom('web.competitor_gaps')
         .select(sql<string>`count(*)`.as('count'))
         .where('tenant_id', '=', tenantId)
-        .where('project_id', '=', projectId)
+        .where('program_id', '=', programId)
         .executeTakeFirstOrThrow();
       return num(row.count);
     },
@@ -610,7 +790,7 @@ function competitorStore(trx: ScopedTransaction, tenantId: TenantId): Competitor
 
 const OPPORTUNITY_COLUMNS = [
   'id',
-  'project_id',
+  'program_id',
   'title',
   'cluster',
   'intent',
@@ -630,7 +810,7 @@ const OPPORTUNITY_COLUMNS = [
 
 interface OpportunityRow {
   id: string;
-  project_id: string;
+  program_id: string | null;
   title: string;
   cluster: string;
   intent: string;
@@ -649,12 +829,12 @@ interface OpportunityRow {
 }
 
 function opportunityStore(trx: ScopedTransaction, tenantId: TenantId): OpportunityStore {
-  const select = (projectId: LaunchProjectId) =>
+  const select = (programId: ResearchProgramId) =>
     trx
       .selectFrom('web.content_opportunities')
       .select(OPPORTUNITY_COLUMNS)
       .where('tenant_id', '=', tenantId)
-      .where('project_id', '=', projectId);
+      .where('program_id', '=', programId);
 
   /** The links of every given opportunity, in three reads (no N+1). */
   async function withLinks(rows: readonly OpportunityRow[]): Promise<Opportunity[]> {
@@ -703,7 +883,7 @@ function opportunityStore(trx: ScopedTransaction, tenantId: TenantId): Opportuni
     return rows.map((row) => ({
       id: row.id as OpportunityId,
       tenantId,
-      projectId: row.project_id as LaunchProjectId,
+      programId: programOf(row.program_id),
       title: row.title,
       cluster: row.cluster,
       intent: narrow(INTENTS, row.intent, 'intent'),
@@ -731,7 +911,7 @@ function opportunityStore(trx: ScopedTransaction, tenantId: TenantId): Opportuni
         .values({
           id: opportunity.id,
           tenant_id: tenantId,
-          project_id: opportunity.projectId,
+          program_id: opportunity.programId,
           title: opportunity.title,
           cluster: opportunity.cluster,
           intent: opportunity.intent,
@@ -782,19 +962,19 @@ function opportunityStore(trx: ScopedTransaction, tenantId: TenantId): Opportuni
         )
         .execute();
     },
-    async find(projectId, id, forUpdate) {
-      let query = select(projectId).where('id', '=', id);
+    async find(programId, id, forUpdate) {
+      let query = select(programId).where('id', '=', id);
       if (forUpdate) query = query.forUpdate();
       const row = await query.executeTakeFirst();
       if (row === undefined) return undefined;
       const [opportunity] = await withLinks([row]);
       return opportunity;
     },
-    async list(projectId, limit) {
-      return withLinks(await select(projectId).orderBy('id').limit(limit).execute());
+    async list(programId, limit) {
+      return withLinks(await select(programId).orderBy('id').limit(limit).execute());
     },
-    async titleExists(projectId, title) {
-      const row = await select(projectId).where('title', '=', title).executeTakeFirst();
+    async titleExists(programId, title) {
+      const row = await select(programId).where('title', '=', title).executeTakeFirst();
       return row !== undefined;
     },
     async markSent(opportunity) {
@@ -810,12 +990,12 @@ function opportunityStore(trx: ScopedTransaction, tenantId: TenantId): Opportuni
       if (stored === undefined) throw new Error('An opportunity was lost');
       return stored;
     },
-    async count(projectId) {
+    async count(programId) {
       const row = await trx
         .selectFrom('web.content_opportunities')
         .select(sql<string>`count(*)`.as('count'))
         .where('tenant_id', '=', tenantId)
-        .where('project_id', '=', projectId)
+        .where('program_id', '=', programId)
         .executeTakeFirstOrThrow();
       return num(row.count);
     },
@@ -826,7 +1006,7 @@ function opportunityStore(trx: ScopedTransaction, tenantId: TenantId): Opportuni
 
 const QUESTION_COLUMNS = [
   'id',
-  'project_id',
+  'program_id',
   'question',
   'question_key',
   'language',
@@ -837,7 +1017,7 @@ const QUESTION_COLUMNS = [
 
 const OBSERVATION_COLUMNS = [
   'id',
-  'project_id',
+  'program_id',
   'question_id',
   'assistant',
   'brand_mentioned',
@@ -853,7 +1033,7 @@ const OBSERVATION_COLUMNS = [
 function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
   const toQuestion = (row: {
     id: string;
-    project_id: string;
+    program_id: string | null;
     question: string;
     question_key: string;
     language: string;
@@ -863,7 +1043,7 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
   }): GeoQuestion => ({
     id: row.id as GeoQuestionId,
     tenantId,
-    projectId: row.project_id as LaunchProjectId,
+    programId: programOf(row.program_id),
     question: row.question,
     questionKey: row.question_key,
     language: narrow(LANGUAGES, row.language, 'language'),
@@ -871,12 +1051,12 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
     createdAt: row.created_at,
   });
   return {
-    async findQuestion(projectId, key) {
+    async findQuestion(programId, key) {
       const row = await trx
         .selectFrom('web.geo_questions')
         .select(QUESTION_COLUMNS)
         .where('tenant_id', '=', tenantId)
-        .where('project_id', '=', projectId)
+        .where('program_id', '=', programId)
         .where('question_key', '=', key)
         .executeTakeFirst();
       return row === undefined ? undefined : toQuestion(row);
@@ -887,7 +1067,7 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
         .values({
           id: question.id,
           tenant_id: tenantId,
-          project_id: question.projectId,
+          program_id: question.programId,
           question: question.question,
           question_key: question.questionKey,
           language: question.language,
@@ -898,13 +1078,13 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
         })
         .execute();
     },
-    async listQuestions(projectId) {
+    async listQuestions(programId) {
       return (
         await trx
           .selectFrom('web.geo_questions')
           .select(QUESTION_COLUMNS)
           .where('tenant_id', '=', tenantId)
-          .where('project_id', '=', projectId)
+          .where('program_id', '=', programId)
           .orderBy('created_at')
           .orderBy('id')
           .execute()
@@ -927,7 +1107,7 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
         .values({
           id: observation.id,
           tenant_id: tenantId,
-          project_id: observation.projectId,
+          program_id: observation.programId,
           question_id: observation.questionId,
           assistant: observation.assistant,
           observed_on: observation.observedOn,
@@ -943,12 +1123,12 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
         })
         .execute();
     },
-    async listObservations(projectId, limit) {
+    async listObservations(programId, limit) {
       const rows = await trx
         .selectFrom('web.geo_observations')
         .select([...OBSERVATION_COLUMNS, sql<string>`observed_on::text`.as('observed_on')])
         .where('tenant_id', '=', tenantId)
-        .where('project_id', '=', projectId)
+        .where('program_id', '=', programId)
         .orderBy('observed_on', 'desc')
         .orderBy('id', 'desc')
         .limit(limit)
@@ -956,7 +1136,7 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
       return rows.map((row): GeoObservation => ({
         id: row.id as GeoObservationId,
         tenantId,
-        projectId: row.project_id as LaunchProjectId,
+        programId: programOf(row.program_id),
         questionId: row.question_id as GeoQuestionId,
         assistant: narrow(GEO_ASSISTANTS, row.assistant, 'assistant'),
         observedOn: row.observed_on,
@@ -969,13 +1149,13 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
         createdAt: row.created_at,
       }));
     },
-    async insertBaseline(projectId, baseline) {
+    async insertBaseline(programId, baseline) {
       await trx
         .insertInto('web.geo_baselines')
         .values({
           id: baseline.id,
           tenant_id: tenantId,
-          project_id: projectId,
+          program_id: programId,
           captured_on: baseline.capturedOn,
           summary: JSON.stringify(baseline.summary),
           recorded_by_type: baseline.recordedBy.type,
@@ -985,7 +1165,7 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
         })
         .execute();
     },
-    async latestBaseline(projectId) {
+    async latestBaseline(programId) {
       const row = await trx
         .selectFrom('web.geo_baselines')
         .select([
@@ -997,7 +1177,7 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
           sql<string>`captured_on::text`.as('captured_on'),
         ])
         .where('tenant_id', '=', tenantId)
-        .where('project_id', '=', projectId)
+        .where('program_id', '=', programId)
         .orderBy('captured_on', 'desc')
         .orderBy('id', 'desc')
         .limit(1)
@@ -1018,7 +1198,7 @@ function geoStore(trx: ScopedTransaction, tenantId: TenantId): GeoStore {
 
 const RUN_COLUMNS = [
   'id',
-  'project_id',
+  'program_id',
   'url',
   'strategy',
   'status',
@@ -1045,7 +1225,7 @@ const RUN_COLUMNS = [
 
 interface RunRow {
   id: string;
-  project_id: string;
+  program_id: string | null;
   url: string;
   strategy: string;
   status: string;
@@ -1077,7 +1257,7 @@ export function toRun(row: RunRow, tenantId: TenantId): PerformanceRun {
   return {
     id: row.id as PerformanceRunId,
     tenantId,
-    projectId: row.project_id as LaunchProjectId,
+    programId: programOf(row.program_id),
     url: row.url,
     strategy: narrow(PERFORMANCE_STRATEGIES, row.strategy, 'strategy'),
     status,
@@ -1149,7 +1329,7 @@ function performanceStore(trx: ScopedTransaction, tenantId: TenantId): Performan
         .values({
           id: run.id,
           tenant_id: tenantId,
-          project_id: run.projectId,
+          program_id: run.programId,
           url: run.url,
           strategy: run.strategy,
           requested_by_type: run.requestedBy.type,
@@ -1181,35 +1361,35 @@ function performanceStore(trx: ScopedTransaction, tenantId: TenantId): Performan
         .executeTakeFirstOrThrow();
       return toRun(row, tenantId);
     },
-    async list(projectId, limit) {
+    async list(programId, limit) {
       return (
         await trx
           .selectFrom('web.performance_runs')
           .select(RUN_COLUMNS)
           .where('tenant_id', '=', tenantId)
-          .where('project_id', '=', projectId)
+          .where('program_id', '=', programId)
           .orderBy('requested_at', 'desc')
           .orderBy('id', 'desc')
           .limit(limit)
           .execute()
       ).map((row) => toRun(row, tenantId));
     },
-    async pending(projectId) {
+    async pending(programId) {
       const row = await trx
         .selectFrom('web.performance_runs')
         .select(RUN_COLUMNS)
         .where('tenant_id', '=', tenantId)
-        .where('project_id', '=', projectId)
+        .where('program_id', '=', programId)
         .where('status', '=', 'requested')
         .executeTakeFirst();
       return row === undefined ? undefined : toRun(row, tenantId);
     },
-    async countSince(projectId, since) {
+    async countSince(programId, since) {
       const row = await trx
         .selectFrom('web.performance_runs')
         .select(sql<string>`count(*)`.as('count'))
         .where('tenant_id', '=', tenantId)
-        .where('project_id', '=', projectId)
+        .where('program_id', '=', programId)
         .where('requested_at', '>=', since)
         .executeTakeFirstOrThrow();
       return num(row.count);
@@ -1221,13 +1401,13 @@ function performanceStore(trx: ScopedTransaction, tenantId: TenantId): Performan
 
 function dossierStore(trx: ScopedTransaction, tenantId: TenantId): DossierStore {
   return {
-    async insert(projectId, id, dossier) {
+    async insert(programId, id, dossier) {
       await trx
         .insertInto('web.research_dossiers')
         .values({
           id,
           tenant_id: tenantId,
-          project_id: projectId,
+          program_id: programId,
           version: dossier.version,
           content: JSON.stringify(dossier.content),
           sha256: dossier.sha256,
@@ -1238,43 +1418,43 @@ function dossierStore(trx: ScopedTransaction, tenantId: TenantId): DossierStore 
         })
         .execute();
     },
-    async latestVersion(projectId) {
+    async latestVersion(programId) {
       const row = await trx
         .selectFrom('web.research_dossiers')
         .select(sql<string | null>`max(version)`.as('version'))
         .where('tenant_id', '=', tenantId)
-        .where('project_id', '=', projectId)
+        .where('program_id', '=', programId)
         .executeTakeFirstOrThrow();
       return row.version === null ? 0 : num(row.version);
     },
   };
 }
 
-// ---- gates and the unit of work -----------------------------------------------------------------
+// ---- the research gate and the unit of work ------------------------------------------------------
 
 /**
- * The research gates as approvals, through the approvals service bound to the project's own
- * transaction (as persona confirmations are). Only this module decides these kinds.
+ * The research gate as an approval, through the approvals service bound to the program's own
+ * transaction (as persona confirmations are). Only this module decides this kind.
  */
-function launchGate(
+function researchGate(
   trx: ScopedTransaction,
   scope: ApprovalScope,
   ids: IdGenerator,
   clock: Clock,
-): LaunchGate {
+): ResearchGate {
   const approvals = createApprovalsService({
     uow: createScopedApprovalsUnitOfWork(trx, scope, ids),
     ids,
     clock,
-    moduleDecidedKinds: Object.values(GATE_KINDS),
+    moduleDecidedKinds: [RESEARCH_APPROVAL_KIND],
   });
   return {
     async open(request) {
       const opened = await approvals.request({
         id: request.approvalId as ApprovalId,
         tenantId: scope.tenantId,
-        kind: GATE_KINDS[request.gate],
-        subject: { type: 'launch_project', id: request.projectId },
+        kind: RESEARCH_APPROVAL_KIND,
+        subject: { type: 'research_program', id: request.programId },
         requestedBy: request.requestedBy,
         payload: request.summary,
       });
@@ -1284,7 +1464,7 @@ function launchGate(
       const decided = await approvals.decide({
         tenantId: scope.tenantId,
         approvalId: decision.approvalId as ApprovalId,
-        kind: GATE_KINDS[decision.gate],
+        kind: RESEARCH_APPROVAL_KIND,
         decision: decision.decision,
         decidedBy: decision.by,
         ...(decision.note !== undefined && { note: decision.note }),
@@ -1294,7 +1474,7 @@ function launchGate(
   };
 }
 
-/** One transaction per unit of work: the launch, its research, approvals, audit and outbox. */
+/** One transaction per unit of work: launches, research programs, approvals, audit and outbox. */
 export function createKyselyLaunchUnitOfWork(deps: {
   readonly db: Database;
   readonly ids: IdGenerator;
@@ -1306,13 +1486,15 @@ export function createKyselyLaunchUnitOfWork(deps: {
         const tx: LaunchTransaction = {
           launches: launchStore(trx, scope.tenantId),
           briefs: briefStore(trx, scope.tenantId),
+          programs: programStore(trx, scope.tenantId),
+          scopes: scopeStore(trx, scope.tenantId),
           keywords: keywordStore(trx, scope.tenantId),
           competitors: competitorStore(trx, scope.tenantId),
           opportunities: opportunityStore(trx, scope.tenantId),
           geo: geoStore(trx, scope.tenantId),
           performance: performanceStore(trx, scope.tenantId),
           dossiers: dossierStore(trx, scope.tenantId),
-          gate: launchGate(trx, scope, deps.ids, deps.clock),
+          gate: researchGate(trx, scope, deps.ids, deps.clock),
           effects: {
             audit: (event) =>
               appendAuditEvent(trx, { ...event, tenantId: scope.tenantId }, deps.ids),

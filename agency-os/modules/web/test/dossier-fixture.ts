@@ -14,7 +14,7 @@ function geo() {
   const questions: GeoQuestion[] = Array.from({ length: 20 }, (_, n) => ({
     id: id('9', n) as GeoQuestion['id'],
     tenantId: id('1', 0) as GeoQuestion['tenantId'],
-    projectId: id('2', 0) as GeoQuestion['projectId'],
+    programId: id('2', 0) as GeoQuestion['programId'],
     question: `คำถามที่ ${String(n + 1)} เรื่องซาวด์บาธ`,
     questionKey: `คำถามที่ ${String(n + 1)} เรื่องซาวด์บาธ`,
     language: 'th',
@@ -25,7 +25,7 @@ function geo() {
     ASSISTANTS.map((assistant) => ({
       id: `${question.id}-${assistant}` as GeoObservation['id'],
       tenantId: question.tenantId,
-      projectId: question.projectId,
+      programId: question.programId,
       questionId: question.id,
       assistant,
       observedOn: '2026-12-01',
@@ -45,11 +45,11 @@ export function passingDossierInputs(): DossierInputs {
   const summary = geo();
   const findingIds = Array.from({ length: 4 }, (_, n) => id('f', n));
   return {
-    projectId: id('2', 0),
+    programId: id('2', 0),
     brandId: id('3', 0),
-    stage: 'research',
+    stage: 'collecting',
     generatedAt: '2026-12-03T03:00:00.000Z',
-    brief: {
+    scope: {
       version: 1,
       goals: ['เพิ่มการจอง session ที่บ้าน', 'ได้ลูกค้าองค์กรมากขึ้น'],
       audiences: [

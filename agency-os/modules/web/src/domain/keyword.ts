@@ -14,7 +14,7 @@ import {
   type Intent,
   type KeywordId,
   type Language,
-  type LaunchProjectId,
+  type ResearchProgramId,
 } from './common.js';
 
 /**
@@ -34,7 +34,7 @@ export type VolumeSource = (typeof VOLUME_SOURCES)[number];
 
 export const MAX_QUERY_CHARS = 150;
 export const MAX_CLUSTER_CHARS = 80;
-/** Keywords one launch's universe holds at most. */
+/** Keywords one research program's universe holds at most. */
 export const MAX_KEYWORDS = 2_000;
 export const MAX_VOLUME = 10_000_000_000;
 
@@ -47,7 +47,7 @@ export interface VolumeRange {
 export interface Keyword {
   readonly id: KeywordId;
   readonly tenantId: TenantId;
-  readonly projectId: LaunchProjectId;
+  readonly programId: ResearchProgramId;
   /** Lower-cased, whitespace collapsed: the universe's key. */
   readonly query: string;
   readonly language: Language;
@@ -78,7 +78,7 @@ export interface KeywordInput {
 export interface KeywordContext {
   readonly id: KeywordId;
   readonly tenantId: TenantId;
-  readonly projectId: LaunchProjectId;
+  readonly programId: ResearchProgramId;
   readonly recordedBy: Actor;
   readonly now: Date;
   /** True only for the Keyword Planner collector. */
@@ -158,7 +158,7 @@ export function prepareKeyword(
   return ok({
     id: context.id,
     tenantId: context.tenantId,
-    projectId: context.projectId,
+    programId: context.programId,
     query: key,
     language,
     intent,

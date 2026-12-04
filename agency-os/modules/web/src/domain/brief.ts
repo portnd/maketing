@@ -26,13 +26,13 @@ export const MAX_AUDIENCE_DESCRIPTION_CHARS = 300;
 export const MAX_CONSTRAINTS = 10;
 export const MAX_CONSTRAINT_CHARS = 300;
 
-/** The windows of the intake baseline (D14: KPIs are compared with it at 30 and 90 days). */
+/** The windows of the analytics baseline (D14: KPIs are compared with it at 30 and 90 days). */
 export const BASELINE_WINDOWS = [28, 90] as const;
 export type BaselineDays = (typeof BASELINE_WINDOWS)[number];
 /** A query counts as ranking on page one at an impression-weighted position of 10 or better. */
 export const TOP_POSITION = 10;
 
-/** One audience the launch targets and the conversion it is measured by (D14). */
+/** One audience the brand targets and the conversion it is measured by (D14). */
 export interface BriefAudience {
   readonly audience: Audience;
   readonly primaryConversion: LeadGoal;
@@ -62,7 +62,7 @@ export interface BaselineWindow {
   readonly kpis: BaselineKpis;
 }
 
-/** The deterministic analytics snapshot taken when a brief is saved. */
+/** The deterministic analytics snapshot taken when a brief or a research scope is saved. */
 export interface Baseline {
   readonly capturedAt: string;
   /** The last day both windows cover (yesterday in Bangkok when captured). */
@@ -105,9 +105,8 @@ export interface BriefFields {
   readonly constraints: readonly string[];
 }
 
-const entity = 'launch brief';
-
 function lines(
+  entity: string,
   values: readonly string[],
   field: string,
   limits: { readonly min: number; readonly max: number; readonly chars: number },
@@ -127,12 +126,20 @@ function lines(
 }
 
 /**
- * Checks a brief (D14): 1–3 goals; one or two audiences, each once, with a primary conversion that
- * fits it (B2C: line_add or booking_request; B2B: b2b_quote); an https site or none; up to 10
- * constraints. Goals and audience descriptions never segment by health condition.
+ * Checks a launch brief or a research scope (D14, ADR 0046): 1–3 goals; one or two audiences,
+ * each once, with a primary conversion that fits it (B2C: line_add or booking_request; B2B:
+ * b2b_quote); an https site or none; up to 10 constraints. Goals and audience descriptions never
+ * segment by health condition. `entity` names what is checked in the error message.
  */
-export function validateBrief(input: LaunchBriefInput): Result<BriefFields, AppError> {
-  const goals = lines(input.goals, 'goals', { min: 1, max: MAX_GOALS, chars: MAX_GOAL_CHARS });
+export function validateBriefFields(
+  input: LaunchBriefInput,
+  entity: string,
+): Result<BriefFields, AppError> {
+  const goals = lines(entity, input.goals, 'goals', {
+    min: 1,
+    max: MAX_GOALS,
+    chars: MAX_GOAL_CHARS,
+  });
   if (!goals.ok) return goals;
   if (input.audiences.length < 1 || input.audiences.length > AUDIENCES.length) {
     return err(invalid(entity, 'audiences', `1–${String(AUDIENCES.length)} audiences`));
@@ -172,7 +179,7 @@ export function validateBrief(input: LaunchBriefInput): Result<BriefFields, AppE
     if (url === undefined) return err(invalid(entity, 'currentSiteUrl', 'an https URL'));
     currentSiteUrl = url;
   }
-  const constraints = lines(input.constraints ?? [], 'constraints', {
+  const constraints = lines(entity, input.constraints ?? [], 'constraints', {
     min: 0,
     max: MAX_CONSTRAINTS,
     chars: MAX_CONSTRAINT_CHARS,
@@ -186,6 +193,11 @@ export function validateBrief(input: LaunchBriefInput): Result<BriefFields, AppE
   });
   if (health !== undefined) return err(health);
   return ok({ goals: goals.value, audiences, currentSiteUrl, constraints: constraints.value });
+}
+
+/** Checks a launch brief (see `validateBriefFields`). */
+export function validateBrief(input: LaunchBriefInput): Result<BriefFields, AppError> {
+  return validateBriefFields(input, 'launch brief');
 }
 
 /** The raw totals of one window, summed by the analytics module. */
