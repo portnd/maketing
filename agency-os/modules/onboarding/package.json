@@ -2,13 +2,18 @@
   "name": "@agency-os/onboarding",
   "version": "0.0.0",
   "private": true,
-  "description": "Client onboarding and data readiness (ADR 0031): the data requirement registry, readiness scoring and the recorded status of manual requirements.",
+  "description": "Client onboarding and data readiness (ADR 0031): the data requirement registry, readiness scoring, the recorded status of manual requirements, and the business-model playbooks every engine reads (ADR 0049).",
   "type": "module",
   "exports": {
     ".": {
       "@agency-os/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./contract": {
+      "@agency-os/source": "./src/contract.ts",
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/contract.js"
     }
   },
   "files": [

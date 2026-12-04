@@ -32,19 +32,18 @@ export {
   type RequirementStatus,
   type ResearchFact,
 } from './domain/readiness.js';
+export * from './contract.js';
 export {
-  ENGINE_LABELS,
-  ENGINES,
   findRequirement,
   LEVELS,
   MANUAL_REQUIREMENT_KEYS,
   OWNERS,
   REQUIREMENT_KEY_FORMAT,
   REQUIREMENTS,
+  requirementsFor,
   type AutoFact,
   type BrandId,
   type DocumentKindFact,
-  type Engine,
   type Level,
   type Owner,
   type ProviderFact,
