@@ -32,7 +32,7 @@ describe('summariseQueries', () => {
   ];
 
   it('drops queries with personal data, ranks the rest and flags health conditions', () => {
-    const summary = summariseQueries(rows, (text) => text.includes('0812345678'));
+    const summary = summariseQueries(rows, (text) => text.includes('0812345678'), []);
     expect(summary.totalQueries).toBe(6);
     expect(summary.droppedForPersonalData).toBe(1);
     expect(summary.topQueries.map((row) => row.query)).toEqual([
@@ -70,7 +70,7 @@ describe('summariseQueries', () => {
     expect(summariseQueries(solar, noPersonalData, ['ลำปาง']).intents).toEqual([
       { theme: 'local', queries: 3, impressions: 220, clicks: 18 },
     ]);
-    expect(summariseQueries(solar, noPersonalData).intents).toEqual([
+    expect(summariseQueries(solar, noPersonalData, []).intents).toEqual([
       { theme: 'local', queries: 2, impressions: 130, clicks: 9 },
     ]);
   });
@@ -96,7 +96,7 @@ describe('summariseQueries', () => {
       impressions: i,
       clicks: 0,
     }));
-    expect(summariseQueries(many, noPersonalData).topQueries).toHaveLength(TOP_QUERIES);
+    expect(summariseQueries(many, noPersonalData, []).topQueries).toHaveLength(TOP_QUERIES);
   });
 });
 

@@ -1,7 +1,6 @@
 import { checkHealthSegmentation, LEAD_GOALS, type LeadGoal } from '@agency-os/insight/contract';
 import {
   appliesHealthGuard,
-  conversionFits,
   conversionsFor,
   type ResolvedPlaybook,
 } from '@agency-os/onboarding/contract';
@@ -157,9 +156,10 @@ export function validateBriefFields(
     if (audiences.some((known) => known.audience === audience)) {
       return err(invalid(entity, 'audiences', 'each audience once'));
     }
-    const goal = pickOne(LEAD_GOALS, raw.primaryConversion);
-    if (goal === undefined || !conversionFits(playbook, audience, goal)) {
-      const allowed = conversionsFor(playbook, audience);
+    const allowed = conversionsFor(playbook, audience);
+    // Unknown values and conversions the playbook does not allow for the audience alike.
+    const goal = allowed.find((conversion) => conversion === raw.primaryConversion);
+    if (goal === undefined) {
       return err(
         conflict(
           allowed.length === 0

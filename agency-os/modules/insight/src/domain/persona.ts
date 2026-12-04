@@ -1,7 +1,6 @@
 import { err, ok, type AppError, type Result, type TenantId, type UserId } from '@agency-os/kernel';
 import {
   appliesHealthGuard,
-  conversionFits,
   conversionsFor,
   LEAD_CONVERSIONS,
   type LeadConversion,
@@ -146,10 +145,10 @@ export function preparePersona(
   if (audience === undefined) return err(invalid(entity, 'audience', 'b2c or b2b'));
   const description = paragraph(input.description, 'description', MAX_PERSONA_DESCRIPTION_CHARS);
   if (!description.ok) return description;
-  const leadGoal = pickOne(LEAD_GOALS, input.leadGoal);
-  if (leadGoal === undefined) return err(invalid(entity, 'leadGoal', 'unknown lead goal'));
-  if (!conversionFits(context.playbook, audience, leadGoal)) {
-    const allowed = conversionsFor(context.playbook, audience);
+  const allowed = conversionsFor(context.playbook, audience);
+  // Unknown values and conversions the playbook does not allow for the audience alike.
+  const leadGoal = allowed.find((conversion) => conversion === input.leadGoal);
+  if (leadGoal === undefined) {
     return err(
       invalid(
         entity,

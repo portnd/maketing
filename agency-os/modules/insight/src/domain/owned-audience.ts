@@ -131,7 +131,7 @@ export function intentTerms(intent: SearchIntent, serviceAreas: readonly string[
 export function summariseQueries(
   rows: readonly QueryRow[],
   containsPersonalData: (text: string) => boolean,
-  serviceAreas: readonly string[] = [],
+  serviceAreas: readonly string[],
 ): QuerySummary {
   const termsByIntent = SEARCH_INTENT_NAMES.map(
     (intent) => [intent, intentTerms(intent, serviceAreas)] as const,
