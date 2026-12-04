@@ -88,7 +88,7 @@ export interface ProfileExtractRequest {
   readonly brandName: string;
   readonly documents: readonly SourceDocument[];
   /** How the brand sells (ADR 0049); omitted: the legacy playbook (wellness). */
-  readonly brand?: BrandModelFacts;
+  readonly brand?: BrandModelFacts | undefined;
 }
 
 export interface ProfileExtractResult {

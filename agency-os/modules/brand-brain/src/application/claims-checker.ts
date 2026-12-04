@@ -57,7 +57,7 @@ export interface ClaimsCheckRequest {
    * How the brand sells (ADR 0049); decides which claim categories apply. Omitted: the legacy
    * playbook (wellness).
    */
-  readonly brand?: BrandModelFacts;
+  readonly brand?: BrandModelFacts | undefined;
 }
 
 export interface ClaimsCheckResult {

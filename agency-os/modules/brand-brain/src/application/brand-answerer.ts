@@ -77,7 +77,7 @@ export interface BrandAnswerRequest {
   /** The brand's approved profile; omitted when none is approved yet. */
   readonly profile?: BrandProfile;
   /** How the brand sells (ADR 0049); omitted: the legacy playbook (wellness). */
-  readonly brand?: BrandModelFacts;
+  readonly brand?: BrandModelFacts | undefined;
 }
 
 export interface BrandAnswer {
