@@ -134,3 +134,24 @@ files): OSV-Scanner failed CI, and every fixed version had been published less t
   code path. Its `prepare` script does not run for registry installs.
 - Removed on 2026-12-02 after 04:05 UTC, once `cross-spawn@7.1.2` was past the wait. The
   `overrides` pin stays until ESLint and execa resolve to ≥ 7.1.0 without it.
+
+## Amendment — 2026-12-04: dated exceptions to the container image scan
+
+Trivy failed every pull request on two HIGH advisories in OpenSSL 3.5.9 (CVE-2026-107494,
+CVE-2026-124709: denial of service through crafted QUIC frames), found in Debian 13's
+`libssl3t64 3.5.9-1~deb13u1` inside the distroless runtime image. The fix (3.5.10-1~deb13u1) is in
+Debian, but no distroless image carries it yet (latest `nodejs24-debian13:nonroot` digest checked
+2026-12-04). Node itself does not load that library: its binary bundles its own OpenSSL, which is
+also 3.5.9.
+
+- Exceptions live in `agency-os/.trivyignore`, passed explicitly to every image scan in `ci.yml`
+  and `deploy.yml`. Never `--skip`, a severity change or a removed scanner.
+- Each entry names the advisory, why it does not apply, the fix we wait for, and carries an
+  expiry (`exp:YYYY-MM-DD`, at most 14 days). After it the gate fails again and the entry is
+  either renewed with a new check or removed.
+- Accepted only when the vulnerable code path is unreachable in our deployment. Here: QUIC is
+  unused (Node's QUIC is experimental and off; services speak HTTP/1.1 internally; public TLS ends
+  at Caddy).
+- First use: the two advisories above, expiring 2026-12-18. Remove them when a distroless digest
+  with libssl 3.5.10 and a Node 24 release bundling OpenSSL ≥ 3.5.10 are available (bump
+  `RUNTIME_IMAGE` and `BUILD_IMAGE` in the Dockerfile).
