@@ -742,6 +742,12 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - ดีไซน์แต่ละแบบ (`DesignDirection`) ประกอบด้วยแนวคิด, design tokens (สี ตัวอักษร ระยะ มุม เงา การเคลื่อนไหว), แนวภาพ และการเรียง section ของแต่ละหน้า
   - แสดงผลด้วย component ที่ทีมรีวิวแล้วใน `packages/site-kit` เท่านั้น AI ไม่เขียน HTML/CSS/JS ที่รันบนเว็บ
   - ผลคือคุณภาพขั้นต่ำเท่ากันทุกเว็บ (WCAG 2.2 AA, Lighthouse ≥ 95, ตัวอักษรไทย, schema.org, consent banner, CSP) และกันสคริปต์แปลกปลอมจาก output ของโมเดล
+- **Design Studio (ADR 0046, Proposed 2026-12-03):** หลังจาก Founder ไม่ผ่านดีไซน์ของลูกค้า #1 สามรอบ ดีไซน์ทุกแบบต้องผ่านขั้นนี้:
+  - เริ่มจาก art direction: big idea ที่ผูกกับ finding ของ persona, reference อย่างน้อย 6 ชิ้น, signature element, ระบบตัวอักษรไทย/อังกฤษ, จังหวะ layout, แนวภาพ + shot list และ motion โดย 3 แบบในรอบเดียวกันต้องต่างกันจริง
+  - คลังความรู้ดีไซน์ (`packages/design-knowledge`): เว็บอ้างอิง, กฎ typography ภาษาไทย และรายการ "หน้าตาแบบ AI" ที่ห้ามใช้
+  - วงจรวิจารณ์: render ด้วย Playwright → chat ให้คะแนน 10 เกณฑ์เทียบกับคู่แข่งที่ดีที่สุด ต้องไม่มีข้อไหนต่ำกว่า 4, เฉลี่ย ≥ 4.3 และอย่างน้อย 2 รอบ ก่อนถึง Creative Director
+  - site-kit มี section variant และ motion ที่ยืดหยุ่นพอจะสื่อแนวคิด, ภาพจริงก่อน (stock มีใบอนุญาตใช้ได้แค่ preview), บทเรียนดีไซน์ที่คนอนุมัติแล้วโหลดทุกครั้ง
+  - pilot: Claude Code สร้าง 3 แบบของลูกค้า #1 เป็น prototype HTML/CSS ตามขั้นตอนนี้ก่อนเริ่มโค้ด Web 1
 - **ขั้นตอน:**
   1. **ร่าง:** Claude chat อ่าน profile ที่อนุมัติแล้วกับ asset แล้วร่าง 3 ดีไซน์ต่อรอบผ่าน MCP (`draft_design_directions` → `save_design_direction_draft`) ตาม ADR 0030
   2. **ตรวจอัตโนมัติ:** schema, contrast ทุกคู่สีที่ใช้, render หน้า home/บริการ/องค์กร ที่ 390/768/1,440 px แล้วรัน axe + Lighthouse และ claims checker กับข้อความทั้งหมด ดีไซน์ที่ไม่ผ่านจะไม่ถูกส่งให้ลูกค้า
@@ -953,7 +959,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 | Sprint | งาน | Exit criteria |
 |---|---|---|
 | **Web 0 · Research foundation** (สร้างแล้ว 2026-12-03: ADR 0035 + ADR 0044, migration 0028–0031; รอ merge และการวิจัยจริงของลูกค้า #1) | ADR 0035 + แก้ ADR 0033; module `insight` + migration + isolation suite; `launch_projects` + state machine + gate (ใช้ approvals เดิม); collector Keyword Planner (ถ้ามี token), YouTube, PageSpeed/CrUX; API + MCP สำหรับขั้น 0–1; prompt `launch_intake`, `research_market_and_audience`; Console หน้า Launch Project + Research Dossier; eval `launch_research`; data catalog | Research Dossier ของลูกค้า #1 ผ่านด่านคุณภาพอัตโนมัติ และผ่าน `research_approved` + `personas_confirmed` |
-| **Web 1 · Strategy + site-kit + design** | Site Strategy (schema, prompt, ตรวจอัตโนมัติ, Console sitemap/page brief); site-kit v1 (ข้อ 8.14); design directions + renderer + ตรวจอัตโนมัติ + หน้าเปรียบเทียบ; eval `site_strategy` | strategy ผ่าน `strategy_approved` และลูกค้าเลือกดีไซน์ในระบบ |
+| **Web 1 · Strategy + site-kit + design** | Site Strategy (schema, prompt, ตรวจอัตโนมัติ, Console sitemap/page brief); site-kit v1 (ข้อ 8.14) พร้อม variant ระดับพรีเมียมจาก pilot; design directions + art direction + renderer + ตรวจอัตโนมัติ + วงจรวิจารณ์ `critique_design`/`get_design_render` + บทเรียนดีไซน์ + `packages/design-knowledge` (ADR 0046) + หน้าเปรียบเทียบ; eval `design_critique`; eval `site_strategy` | strategy ผ่าน `strategy_approved` และลูกค้าเลือกดีไซน์ในระบบ |
 | **Web 2 · Content + workspace + staging** | `write_site_content` + ตรวจข้อเท็จจริงกับ Brand Brain; provision workspace + repo; schema `web` คอนเทนต์ + Content Delivery API; managed hosting + Cloudflare; staging; หน้ากฎหมายจาก template ทนาย; eval `site_content` | staging มีครบทุกหน้า ผ่าน `content_approved` |
 | **Web 3 · QA + launch** | Launch Readiness Report อัตโนมัติ; redirect/migration; monitoring + alert; runbook launch/rollback; go/no-go flow; แผนประกาศเปิดตัวผ่าน Content/Media + approval | เว็บลูกค้า #1 ขึ้น production, Readiness ผ่าน 100%, rollback ทดสอบจริงแล้ว |
 | **Web 4 · Hypercare + adapters + loop** | รายงาน hypercare/30/60/90 วัน; refresh วิจัยรายเดือน; Experiment จากสมมติฐาน; adapter `client_static` / `client_git` / `client_cms` + contract test | hypercare ปิด, รายงาน 30 วันเทียบ baseline ส่งถึงลูกค้า, adapter ผ่าน contract test ครบ |
@@ -1298,23 +1304,24 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
-- **2026-12-04** — v1.40 Local Search engine v1 (ข้อ 8.6, Founder ตัดสินใจ 2026-12-04, ADR 0050; ระหว่างรอสิทธิ์ GBP API (C5) ใช้โหมดกรอกเองและ CSV):
+- **2026-12-04** — v1.41 Local Search engine v1 (ข้อ 8.6, Founder ตัดสินใจ 2026-12-04, ADR 0050; ระหว่างรอสิทธิ์ GBP API (C5) ใช้โหมดกรอกเองและ CSV):
   - `modules/local-search` + schema `local_search` (migration 0048): โปรไฟล์ธุรกิจ Google, คะแนนรีวิวรายวัน, รีวิวของแบรนด์เองที่นำเข้าจาก CSV (ลบข้อมูลส่วนบุคคลก่อนเก็บ ไม่เก็บชื่อผู้รีวิว กันนำเข้าซ้ำด้วย SHA-256 รีวิว 1–3 ดาวส่งต่อคนทันที), ร่างคำตอบรีวิวและคำขอรีวิวที่ต้องผ่าน approval (`local_search.review_reply`, `local_search.review_request`) แล้วคนโพสต์หรือส่งเอง, หน้าบริการตามพื้นที่ และ GEO fact check; ไม่เก็บรีวิวของคู่แข่ง (ADR 0035 แถว 8)
   - คำขอรีวิวตาม playbook: `service_booking` เมื่อการจองเสร็จจริง, `quote_project`/`b2b_sales` เมื่อดีลปิดได้ (ยังไม่มี event งานติดตั้งเสร็จ), แบบอื่นสร้างเอง; ระบบเปิดเป็นร่างผ่าน outbox → Temporal เท่านั้น, ถามแต่ละคนได้ไม่เกินครั้งละ 180 วัน, อ้างถึงผู้รับด้วยรหัสอ้างอิงเท่านั้น และข้อความห้ามมีของแลก ห้ามขอเฉพาะคนที่พอใจ
   - หน้าตามพื้นที่: จาก `serviceAreas` ใน Brand Profile ที่อนุมัติ + keyword งานวิจัยที่มีชื่อพื้นที่ ส่งเป็นไอเดียคอนเทนต์ (บทความเว็บ สถานะ idea) เฉพาะพื้นที่ที่มีคนค้นหา; GEO อ่าน baseline จากงานวิจัยแบรนด์และบันทึกการตรวจคำตอบ AI เทียบ profile พร้อมจุดที่ต้องแก้
   - readiness: `local_search.google_business_profile_manager` เปลี่ยนเป็นตรวจเองจากโปรไฟล์ที่บันทึก และเพิ่ม `local_search.location_verified` (ข้อ 8.13); สถานะที่เคยกรอกเองของรายการ manager จะไม่ถูกนับ
   - API `/local-search/*` + สิทธิ์ `local_search.read/write/approve`, MCP 7 tools (ร่างได้ ส่งขออนุมัติได้ แต่อนุมัติ/ทำเครื่องหมายว่าโพสต์แล้วไม่ได้) + prompt `reply_to_reviews`, Console แท็บ "Local / รีวิว", eval `review_reply` 52 เคส (สมมติทั้งหมด รันเองผ่าน `llm-evals.yml`)
   - เลขเวอร์ชันนี้ต่อจาก v1.39 ของ branch ฐาน ถ้า rebase หลัง PR อื่น merge ให้เลื่อนเลข
-- **2026-12-04** — v1.39 Business-model playbooks: แพลตฟอร์มรองรับหลาย business model (Founder ตัดสินใจ 2026-12-04, ADR 0049; ลูกค้า #2 คือผู้ติดตั้งโซลาร์ที่ขายแบบสำรวจหน้างานแล้วเสนอราคา):
+- **2026-12-04** — v1.40 Business-model playbooks: แพลตฟอร์มรองรับหลาย business model (Founder ตัดสินใจ 2026-12-04, ADR 0049; ลูกค้า #2 คือผู้ติดตั้งโซลาร์ที่ขายแบบสำรวจหน้างานแล้วเสนอราคา):
   - แบรนด์มี `business_model` (`service_booking`, `quote_project`, `b2b_sales`, `ecommerce`, `local_retail`, `lead_gen`) และ `claim_packs` (`health_wellness`, `financial_return`, `regulated_finance`) ตั้งในแท็บ "ตั้งค่าแบรนด์" ด้วยสิทธิ์ `brand.profile.approve` (audit ทุกครั้ง); แบรนด์เดิมไม่ backfill ค่าว่างใช้ playbook เดิมทุกอย่าง
   - playbook ในโค้ด (`@agency-os/onboarding/contract`): conversion ต่อกลุ่มลูกค้าและค่าเริ่มต้น, ลำดับ engine, คำ CTA, ช่องทาง และคำกล่าวอ้างต้องห้ามตั้งต้น; conversion เป็นชุดปิด `line_add, booking_request, quote_request, b2b_quote, phone_call, form_lead, purchase, awareness` ใช้กับ persona, research scope/launch brief, เป้าหมายคอนเทนต์, lesson และหน้า landing ของ tracking link
   - guard ตาม claim pack: ตรวจภาวะสุขภาพ (persona, finding, scope, dossier) เฉพาะ `health_wellness`; `financial_return` เพิ่มการตรวจคำว่า "คืนทุนแน่นอน", "ค่าไฟเป็นศูนย์", "การันตีผลตอบแทน" และตัวเลขความประหยัดที่ไม่บอกว่าเป็นค่าประมาณ; claims checker, ตัวตอบคำถาม, ตัวร่าง profile และ prompt ของ MCP อ่าน model และ pack ของแบรนด์แทนการผูกกับ sound healing; owned audience ใช้พื้นที่ให้บริการของแบรนด์แทนกรุงเทพ
   - migration 0046–0047 (ขยาย CHECK แบบ `NOT VALID` แล้ว validate, เพิ่มคอลัมน์หน้า landing ต่อ conversion), readiness ตาม playbook (ข้อ 8.13), eval เพิ่มเคสโซลาร์และร้านออนไลน์ (สมมติทั้งหมด)
-- **2026-12-04** — v1.38 การวิจัยแบรนด์เป็นขั้นที่ทุกแบรนด์ต้องผ่านและทุก engine ใช้ร่วมกัน (Founder ตัดสินใจ 2026-12-04, ADR 0047; แก้ ADR 0035 และ 0044):
+- **2026-12-04** — v1.39 การวิจัยแบรนด์เป็นขั้นที่ทุกแบรนด์ต้องผ่านและทุก engine ใช้ร่วมกัน (Founder ตัดสินใจ 2026-12-04, ADR 0047; แก้ ADR 0035 และ 0044):
   - research program หนึ่งชุดต่อแบรนด์ (`collecting` → `submitted` → `approved`) ด่านเดียว `web.research.dossier_approved`, research scope แยกจาก Launch Brief, สร้างอัตโนมัติเมื่อบันทึกงานวิจัยครั้งแรก
   - launch รอที่ `research` จน research อนุมัติ แล้วเริ่ม strategy พร้อมบันทึกเวอร์ชัน dossier; ตัดด่าน `research_approved`/`personas_confirmed` ระดับ launch และสิทธิ์ `web.launch.approve_client`
   - migration 0032–0045 (expand; backfill 1:1; ยกเลิกคำขออนุมัติด่านเก่าที่ค้าง), API `/research/*`, MCP, Console แท็บ "วิจัยแบรนด์", onboarding engine `research` (ข้อ 8.13)
   - runbook: ห้ามบันทึกงานวิจัยระหว่างรัน migration กับ deploy แอปเวอร์ชันนี้; ลบคอลัมน์เก่า (`project_id` ของตารางวิจัย, ด่านของ launch) ใน contract migration ภายหลัง
+- **2026-12-03** — v1.38 เสนอ Design Studio (ข้อ 8.14, ADR 0046 สถานะ Proposed; แก้ ADR 0033): art direction ก่อน token, คลังความรู้ดีไซน์ + กฎตัวอักษรไทย + รายการหน้าตาแบบ AI ที่ห้ามใช้, วงจรวิจารณ์ที่ให้คะแนนเทียบคู่แข่งก่อนคนเห็น, site-kit ที่ยืดหยุ่นขึ้น, ภาพจริงก่อนพร้อม shot list, บทเรียนดีไซน์ที่คนอนุมัติ และ pilot 3 แบบของลูกค้า #1 ก่อนเริ่ม Web 1
 - **2026-12-03** — v1.37 Web 0 ส่วนที่เหลือ: launch project, งานวิจัย และ Research Dossier (ข้อ 8.15.10, ADR 0044; แก้ ADR 0035):
   - `modules/web` + schema `web` (migration 0031): state machine ของการเปิดตัวเว็บพร้อม property test, ด่าน `research_approved`/`personas_confirmed` ผ่าน approvals, brief ตาม D14 + baseline 28/90 วัน
   - keyword universe, ตาราง gap คู่แข่ง, content opportunity ที่จัดอันดับด้วยสูตรที่เขียนไว้, GEO baseline, การวัด PageSpeed/CrUX บน Temporal (คีย์เลือกได้ ไม่อยู่ใน URL) และ collector YouTube/Keyword Planner แบบปฏิเสธเสมอ

@@ -1,0 +1,13 @@
+# Trivy exceptions for the container image scans (ADR 0020, amendment of 2026-12-04).
+# Every entry needs: the advisory, why it does not apply to us, the fix we wait for, and an
+# expiry (`exp:`). On the expiry date the entry stops applying and the gate fails again, so it
+# can never be forgotten. Remove an entry as soon as a fixed base image is available.
+
+# OpenSSL 3.5.9 (Debian 13 libssl3t64 3.5.9-1~deb13u1) in gcr.io/distroless/nodejs24-debian13:
+# denial of service through crafted QUIC frames. No Agency OS service uses QUIC: Node's QUIC is
+# experimental and off, every service speaks HTTP/1.1 inside the deployment, and public TLS ends
+# at Caddy. The latest distroless digest (checked 2026-12-04) still ships 3.5.9; fixed in
+# 3.5.10-1~deb13u1. Remove once distroless (and a Node 24 release, which bundles its own OpenSSL
+# 3.5.9) carry 3.5.10.
+CVE-2026-107494 exp:2026-12-18
+CVE-2026-124709 exp:2026-12-18
