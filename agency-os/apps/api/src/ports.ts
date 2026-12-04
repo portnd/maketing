@@ -33,7 +33,8 @@ import type {
   TrendState,
   TrendStatus,
 } from '@agency-os/growth/contract';
-import type { Gate, Intent } from '@agency-os/web/contract';
+import type { Intent } from '@agency-os/web/contract';
+import type { IntakeBody, ProjectViewDto, ReopenBody } from './routes/launch-schemas.js';
 import type {
   CompetitorBoardDto,
   CompetitorBody,
@@ -45,17 +46,16 @@ import type {
   GeoBoardDto,
   GeoObservationBody,
   GeoRecordedDto,
-  IntakeBody,
   KeywordBody,
   KeywordDto,
   OpportunityBody,
   OpportunityDto,
   PerformanceBoardDto,
-  ProjectViewDto,
-  ReopenBody,
+  ProgramViewDto,
   RunDto,
+  ScopeBody,
   UniverseDto,
-} from './routes/launch-schemas.js';
+} from './routes/research-schemas.js';
 import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
 import type {
   KillSwitchState,
@@ -2369,8 +2369,8 @@ export interface InsightPort {
 }
 
 /**
- * Launch projects (ADR 0044): the stage machine, the research gates, the research artefacts and
- * the Research Dossier, as the HTTP layer sees them. DTO types come from the route schemas.
+ * Website launches (ADR 0044 as amended by ADR 0047): intake and the stage machine, consuming the
+ * brand's approved research, as the HTTP layer sees them. DTO types come from the route schemas.
  */
 export interface LaunchPort {
   getProject(scope: TenantAccessScope, brandId: string): Promise<Result<ProjectViewDto, AppError>>;
@@ -2392,24 +2392,37 @@ export interface LaunchPort {
     scope: TenantAccessScope,
     brandId: string,
   ): Promise<Result<ProjectViewDto, AppError>>;
+}
+
+/**
+ * Brand research programs (ADR 0047): the scope, research artefacts, the Research Dossier and its
+ * one gate, shared by every engine, as the HTTP layer sees them.
+ */
+export interface ResearchPort {
+  getProgram(scope: TenantAccessScope, brandId: string): Promise<Result<ProgramViewDto, AppError>>;
+  saveScope(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: ScopeBody,
+  ): Promise<Result<ProgramViewDto, AppError>>;
   setPerformanceWaiver(
     scope: TenantAccessScope,
     brandId: string,
     reason: string | null,
-  ): Promise<Result<ProjectViewDto, AppError>>;
+  ): Promise<Result<ProgramViewDto, AppError>>;
   dossier(scope: TenantAccessScope, brandId: string): Promise<Result<DossierDto, AppError>>;
-  submitGate(
+  submit(scope: TenantAccessScope, brandId: string): Promise<Result<ProgramViewDto, AppError>>;
+  decide(
     scope: TenantAccessScope,
     brandId: string,
-    gate: Gate,
-  ): Promise<Result<ProjectViewDto, AppError>>;
-  decideGate(
-    scope: TenantAccessScope,
-    brandId: string,
-    gate: Gate,
     decision: 'approve' | 'reject',
     note?: string,
-  ): Promise<Result<ProjectViewDto, AppError>>;
+  ): Promise<Result<ProgramViewDto, AppError>>;
+  reopen(
+    scope: TenantAccessScope,
+    brandId: string,
+    reason: string,
+  ): Promise<Result<ProgramViewDto, AppError>>;
   listKeywords(
     scope: TenantAccessScope,
     brandId: string,

@@ -1,6 +1,7 @@
 /**
- * The launch contract for AI clients (ADR 0044): stages, gates, closed lists, limits and the D13
- * research rules, with no database code behind them. The MCP server imports this subpath so what
+ * The web contract for AI clients (ADR 0044, ADR 0047): launch stages, the brand research
+ * program's stages and gate, closed lists, limits and the D13 research rules, with no database
+ * code behind them. The MCP server imports this subpath so what
  * a chat records is refused before the call when it would be refused after it.
  */
 export { AUDIENCES, INTENTS, LANGUAGES, MAX_URL_LENGTH } from './domain/common.js';
@@ -15,18 +16,28 @@ export {
   MAX_GOALS,
 } from './domain/brief.js';
 export {
-  GATE_KINDS,
-  GATES,
   LAUNCH_STAGES,
+  LEGACY_GATE_KINDS,
+  LEGACY_GATES,
+  LEGACY_STAGES,
   OPEN_STAGES,
   REOPEN_REASONS,
   REOPEN_TARGETS,
   STAGE_ACTIONS,
   STAGE_PROMPTS,
-  type Gate,
   type LaunchStage,
+  type LegacyGate,
   type OpenStage,
 } from './domain/stage.js';
+export {
+  PROGRAM_ACTIONS,
+  PROGRAM_PROMPTS,
+  PROGRAM_REOPEN_REASONS,
+  PROGRAM_STAGES,
+  RESEARCH_APPROVAL_KIND,
+  RESEARCH_GATE,
+  type ProgramStage,
+} from './domain/program.js';
 export {
   KEYWORD_SOURCES,
   MAX_CLUSTER_CHARS,
@@ -85,7 +96,7 @@ export { MAX_PAGES_PER_RUN, RESEARCH_RULES, type ResearchRule } from './domain/r
 
 /**
  * The D13 research rules (ACTION_PLAN §2.1, ADR 0035 §1), stated the same way in the MCP research
- * prompts and the launch_research eval.
+ * prompts and the brand research eval.
  */
 export const D13_RULES = `Research rules (D13, approved by the founder):
 - Official APIs and public pages only, each page read one at a time with your own web tools: at most 30 pages per run. No crawling or bulk scraping, no SERP scrapers, no pages behind a login, no closed groups, no LinkedIn profiles; follow each site's terms and robots.txt. Pantip: single public threads by hand only.

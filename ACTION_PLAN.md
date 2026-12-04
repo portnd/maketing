@@ -711,6 +711,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   2. **ร่างข้อมูลแบรนด์ให้ก่อน:** ใช้ตัวร่าง profile (ข้อ 8.1) ร่าง Brand Profile จากข้อมูลสาธารณะ ติดป้าย "จากข้อมูลสาธารณะ ต้องยืนยัน" ลูกค้าแค่ตรวจแก้ ไม่ต้องกรอกจากศูนย์
   3. **ทะเบียนข้อมูลที่ต้องใช้ (Data Requirement Registry):** ระบุของแต่ละ engine พร้อมระดับ (blocker / สำคัญ / มีก็ดี), วิธีได้มา, ผู้รับผิดชอบ และฐานทางกฎหมาย
      - **Brand Brain:** บริการ ราคา นโยบาย FAQ และรีวิวที่ได้รับความยินยอม
+     - **วิจัยแบรนด์ (research, ADR 0047):** Research Dossier ที่อนุมัติแล้ว (blocker ระบบตรวจเองจาก research program ของแบรนด์) เป็นขั้นที่ทุกแบรนด์ต้องผ่านก่อน content, ads, B2B และเว็บ
      - **Conversation:** สิทธิ์ LINE OA Messaging API
      - **Reporting:** สิทธิ์ GA4 และ Search Console, Meta Pixel/CAPI ที่ยิงถูกต้อง
      - **Media:** สิทธิ์ partner ใน Business Manager ของลูกค้า, วิธีชำระเงินของบัญชีโฆษณา และงบที่อนุมัติ
@@ -771,6 +772,12 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 - **KPI:** เวลาตั้งแต่เริ่ม brief ถึงลูกค้าเลือกดีไซน์, อัตราที่ลูกค้าเลือกได้ในรอบแรก, Core Web Vitals ที่ p75, conversion rate ของฟอร์มและปุ่มจอง และจำนวนหน้าที่เผยแพร่ต่อเดือน
 
 ### 8.15 Website Launch Workflow: จากการวิจัยตลาดถึงวัน launch (ต่อยอดข้อ 8.14, รอ D9)
+
+> **แก้ไขโดย ADR 0047 (2026-12-04, Founder ตัดสินใจ):** ขั้น 1 · Research (ข้อ 8.15.4) ไม่ได้อยู่ใน launch แล้ว แต่เป็น **การวิจัยแบรนด์ (brand research program) หนึ่งชุดต่อแบรนด์ ที่ทุกแบรนด์ต้องผ่านและทุก engine ใช้ร่วมกัน** (content, ads, B2B และเว็บ) อยู่ที่ `/brands/:brandId/research` และแท็บ "วิจัยแบรนด์" ใน Console
+> - research program มีขั้น `collecting` → `submitted` → `approved` ผ่านด่านเดียว `web.research.dossier_approved` (สิทธิ์ `research.manage`) เปิดกลับไป `collecting` ได้พร้อมเหตุผลจากรายการเดิม ขอบเขตงานวิจัย (research scope: เป้าหมาย กลุ่ม B2C/B2B พร้อม conversion เว็บเดิม ข้อจำกัด และ baseline) ย้ายจาก Launch Brief มาอยู่ที่ program
+> - ไม่มีด่าน `personas_confirmed` ระดับ launch แล้ว: persona ยังต้องยืนยันทีละตัวใน insight และ dossier ตรวจว่าทุกกลุ่มใน scope มี persona ที่ยืนยันแล้ว
+> - launch ยังมี intake ของตัวเอง หลังอนุมัติ intake จะรอที่ `research` จน research ของแบรนด์อนุมัติ แล้ว `start_strategy` ไป `strategy` ทันทีพร้อมบันทึกเวอร์ชัน dossier ที่ใช้
+> - ข้อความในข้อ 8.15.2–8.15.4 ด้านล่างที่พูดถึง Launch Brief, `web.launch.research_approved` และ `web.launch.personas_confirmed` ให้อ่านตาม ADR 0047
 
 > **สำหรับ agent ที่รับช่วงไปทำ:** ข้อนี้คือสเปกที่ต้องทำตาม อ่านคู่กับข้อ 8.10–8.14, ADR 0026, 0028, 0030, 0031, 0032 (Booking), 0033 และ ENGINEERING_STANDARDS ห้ามเริ่มเขียนโค้ดก่อน Founder อนุมัติ D9 และ ADR 0035 (ข้อ 8.15.9) รายการที่ติด **TO VERIFY** ต้องตรวจจากเอกสารทางการก่อนใช้ และบันทึกผลใน ADR
 
@@ -845,7 +852,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 7. **GEO baseline:** รันชุดคำถาม 20 ข้อ บันทึกว่าแบรนด์/คู่แข่งถูกพูดถึงไหม และ AI อ้างแหล่งใด (ใช้เลือกที่ที่ควรมีข้อมูลของแบรนด์)
 8. **สังเคราะห์:** finding, persona, content opportunity, หัวข้อที่ห้ามใช้ และคำถามที่ยังตอบไม่ได้
 
-**ผลลัพธ์: Research Dossier** (เก็บเป็นข้อมูลมีโครงสร้างใน schema `insight` ดูข้อ 8.15.9)
+**ผลลัพธ์: Research Dossier** (evidence, finding และ persona อยู่ใน schema `insight`; งานวิจัยอื่นอยู่ใน schema `web` ของ research program ของแบรนด์ ตาม ADR 0044 และ 0047)
 - **Evidence:** แต่ละชิ้นมีแหล่ง (URL/dataset), วันที่เข้าถึง, วิธีได้มา (`api` / `chat_web` / `first_party` / `vendor` / `manual`), ตัวเลขหรือสรุปไม่เกิน 2 ประโยคด้วยคำของเรา (ไม่คัดลอกข้อความยาว), และไม่มีข้อมูลส่วนบุคคล
 - **Finding:** ข้อความ 1 ประโยค + ประเภท (`audience` / `demand` / `competitor` / `content_trend` / `voice_of_customer` / `geo`) + ระดับความมั่นใจ + evidence อย่างน้อย 1 ชิ้น + สถานะ `validated` / `hypothesis` + ข้อขัดแย้งที่พบ
 - **Persona (B2C และ B2B แยกกัน, 2–4 persona):** ชื่อเรียก, ใครและบริบท, งานที่อยากทำให้สำเร็จ (JTBD), pain, ผลลัพธ์ที่อยากได้, ข้อกังวลก่อนซื้อ, ตัวกระตุ้นให้ซื้อ, เกณฑ์ตัดสินใจ, ช่องทางที่ใช้, คำที่ใช้ค้นหา, คำที่ใช้พูดถึงปัญหา และสิ่งที่ต้องเห็นบนเว็บถึงจะเชื่อ
@@ -955,6 +962,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 | **Web 3 · QA + launch** | Launch Readiness Report อัตโนมัติ; redirect/migration; monitoring + alert; runbook launch/rollback; go/no-go flow; แผนประกาศเปิดตัวผ่าน Content/Media + approval | เว็บลูกค้า #1 ขึ้น production, Readiness ผ่าน 100%, rollback ทดสอบจริงแล้ว |
 | **Web 4 · Hypercare + adapters + loop** | รายงาน hypercare/30/60/90 วัน; refresh วิจัยรายเดือน; Experiment จากสมมติฐาน; adapter `client_static` / `client_git` / `client_cms` + contract test | hypercare ปิด, รายงาน 30 วันเทียบ baseline ส่งถึงลูกค้า, adapter ผ่าน contract test ครบ |
 
+- **การวิจัยแบรนด์ใช้ร่วมทุก engine (2026-12-04, ADR 0047):** งานวิจัยย้ายจาก launch project มาเป็น research program ต่อแบรนด์ (migration 0032–0045 แบบ expand: เพิ่ม `program_id` ให้ทุกตารางวิจัยและ backfill จาก launch เดิม 1:1, ยังไม่ลบคอลัมน์เก่า), API `/brands/:brandId/research/*` + สิทธิ์ `research.read`/`write`/`manage`, MCP เพิ่ม `get_research_program`/`save_research_scope` และเครื่องมือวิจัยไม่ต้องมี launch, Console แท็บ "วิจัยแบรนด์", onboarding เพิ่ม engine `research` ที่ต้องมี Research Dossier อนุมัติแล้ว
 - **ความคืบหน้า Web 0 (2026-12-03, สร้างครบตามแถว Web 0 แล้ว รอ merge):** ส่วนแรกคือ ADR 0035 + module `insight` (ข้อ 8.5.3) ส่วนที่สองตาม ADR 0044:
   - **module `web` + schema `web` (migration 0031, FORCE RLS, ไม่มี DELETE):** `launch_projects` หนึ่งโครงการต่อแบรนด์, ประวัติการเปลี่ยนขั้น, brief หลายเวอร์ชัน, keyword universe, คู่แข่ง + gap, content opportunity, GEO, การวัดความเร็วเว็บ และ dossier ที่ส่งอนุมัติ
   - **state machine:** `intake` → `research` → `research_approved` → `personas_confirmed` → `strategy` (ขั้นหลังจากนั้นประกาศไว้แต่ล็อกด้วย CHECK จนถึง Web 1) มี property test
@@ -1294,6 +1302,11 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-04** — v1.39 การวิจัยแบรนด์เป็นขั้นที่ทุกแบรนด์ต้องผ่านและทุก engine ใช้ร่วมกัน (Founder ตัดสินใจ 2026-12-04, ADR 0047; แก้ ADR 0035 และ 0044):
+  - research program หนึ่งชุดต่อแบรนด์ (`collecting` → `submitted` → `approved`) ด่านเดียว `web.research.dossier_approved`, research scope แยกจาก Launch Brief, สร้างอัตโนมัติเมื่อบันทึกงานวิจัยครั้งแรก
+  - launch รอที่ `research` จน research อนุมัติ แล้วเริ่ม strategy พร้อมบันทึกเวอร์ชัน dossier; ตัดด่าน `research_approved`/`personas_confirmed` ระดับ launch และสิทธิ์ `web.launch.approve_client`
+  - migration 0032–0045 (expand; backfill 1:1; ยกเลิกคำขออนุมัติด่านเก่าที่ค้าง), API `/research/*`, MCP, Console แท็บ "วิจัยแบรนด์", onboarding engine `research` (ข้อ 8.13)
+  - runbook: ห้ามบันทึกงานวิจัยระหว่างรัน migration กับ deploy แอปเวอร์ชันนี้; ลบคอลัมน์เก่า (`project_id` ของตารางวิจัย, ด่านของ launch) ใน contract migration ภายหลัง
 - **2026-12-03** — v1.38 เสนอ Design Studio (ข้อ 8.14, ADR 0046 สถานะ Proposed; แก้ ADR 0033): art direction ก่อน token, คลังความรู้ดีไซน์ + กฎตัวอักษรไทย + รายการหน้าตาแบบ AI ที่ห้ามใช้, วงจรวิจารณ์ที่ให้คะแนนเทียบคู่แข่งก่อนคนเห็น, site-kit ที่ยืดหยุ่นขึ้น, ภาพจริงก่อนพร้อม shot list, บทเรียนดีไซน์ที่คนอนุมัติ และ pilot 3 แบบของลูกค้า #1 ก่อนเริ่ม Web 1
 - **2026-12-03** — v1.37 Web 0 ส่วนที่เหลือ: launch project, งานวิจัย และ Research Dossier (ข้อ 8.15.10, ADR 0044; แก้ ADR 0035):
   - `modules/web` + schema `web` (migration 0031): state machine ของการเปิดตัวเว็บพร้อม property test, ด่าน `research_approved`/`personas_confirmed` ผ่าน approvals, brief ตาม D14 + baseline 28/90 วัน

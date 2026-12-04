@@ -52,7 +52,7 @@ import type {
   UserRecord,
   WeeklySummaryDto,
 } from '../src/ports.js';
-import { fakeLaunch } from './launch-fakes.js';
+import { fakeLaunch, fakeResearch } from './launch-fakes.js';
 import { fakeBooking } from './booking-fakes.js';
 import { fakeMedia } from './media-fakes.js';
 import { fakeFeedback } from './feedback-fakes.js';
@@ -1233,6 +1233,7 @@ export interface TestApi {
   growthPort: ReturnType<typeof fakeGrowth>;
   insightPort: ReturnType<typeof fakeInsight>;
   launchPort: ReturnType<typeof fakeLaunch>;
+  researchPort: ReturnType<typeof fakeResearch>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
   issuer: TestIssuer;
@@ -1271,6 +1272,7 @@ export async function createTestApi(
   const growthPort = fakeGrowth();
   const insightPort = fakeInsight();
   const launchPort = fakeLaunch();
+  const researchPort = fakeResearch();
   const app = await buildApp({
     logger,
     version: '1.0.0-test',
@@ -1308,6 +1310,7 @@ export async function createTestApi(
     growth: growthPort,
     insight: insightPort,
     launch: launchPort,
+    research: researchPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
       max: 1_000,
@@ -1334,6 +1337,7 @@ export async function createTestApi(
     growthPort,
     insightPort,
     launchPort,
+    researchPort,
     approvalsPort,
     brandBrainPort,
     issuer,

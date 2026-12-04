@@ -1,6 +1,6 @@
 import type { AppError, Result, TenantId } from '@agency-os/kernel';
 import { describe, expect, it } from 'vitest';
-import type { CompetitorGapId, CompetitorId, LaunchProjectId } from './common.js';
+import type { CompetitorGapId, CompetitorId, ResearchProgramId } from './common.js';
 import {
   coverageOf,
   gapView,
@@ -15,7 +15,7 @@ const NOW = new Date('2026-12-03T03:00:00Z');
 const EVIDENCE = '0190a000-0000-7000-8000-0000000000e1';
 const base = {
   tenantId: '0190a000-0000-7000-8000-000000000002' as TenantId,
-  projectId: '0190a000-0000-7000-8000-000000000001' as LaunchProjectId,
+  programId: '0190a000-0000-7000-8000-000000000001' as ResearchProgramId,
   recordedBy: { type: 'agent' as const, id: 'claude-chat:u-1' },
   now: NOW,
 };
@@ -78,7 +78,7 @@ describe('prepareGap', () => {
       value: {
         id: gapContext.id,
         tenantId: base.tenantId,
-        projectId: base.projectId,
+        programId: base.programId,
         recordedBy: base.recordedBy,
         competitorId: competitorContext.id,
         topic: 'ราคาคอร์สองค์กร',
@@ -134,7 +134,7 @@ describe('prepareGap', () => {
 const view = (query: string, cluster: string, position: number | null): KeywordView => ({
   id: query as KeywordView['id'],
   tenantId: base.tenantId,
-  projectId: base.projectId,
+  programId: base.programId,
   query,
   language: 'th',
   intent: 'commercial',

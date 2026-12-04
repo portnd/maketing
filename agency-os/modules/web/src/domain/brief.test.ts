@@ -126,6 +126,17 @@ describe('validateBrief', () => {
       'health_condition_segmentation',
     );
   });
+
+  it('names the launch brief in every validation message', () => {
+    for (const overrides of [
+      { goals: [] },
+      { audiences: [] },
+      { constraints: Array.from({ length: 11 }, (_, i) => `c${String(i)}`) },
+    ]) {
+      const result = validateBrief(input(overrides));
+      expect(result.ok ? '' : result.error.message).toMatch(/^Invalid launch brief: /);
+    }
+  });
 });
 
 describe('baseline', () => {

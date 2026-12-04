@@ -2,11 +2,17 @@ export * from './contract.js';
 export {
   createLaunchService,
   MAX_HISTORY,
-  type CollectorView,
   type LaunchProjectView,
+  type LaunchResearch,
   type LaunchService,
-  type ProgressItem,
 } from './application/launch-service.js';
+export {
+  createResearchProgramService,
+  type CollectorView,
+  type ProgressItem,
+  type ResearchProgramView,
+  type ResearchProgramService,
+} from './application/program-service.js';
 export {
   createResearchService,
   type CompetitorBoard,
@@ -37,7 +43,7 @@ export type {
   StageChangeRecord,
   TopicVideoSource,
 } from './application/ports.js';
-export type { Actor, BrandId } from './domain/common.js';
+export type { Actor, BrandId, ResearchProgramId } from './domain/common.js';
 export type {
   Baseline,
   BaselineKpis,
@@ -73,6 +79,8 @@ export type {
 } from './domain/performance.js';
 export type { DossierCheck, ResearchDossier } from './domain/dossier.js';
 export type { LaunchProject } from './domain/stage.js';
+export type { ResearchProgram } from './domain/program.js';
+export type { ResearchScope, ResearchScopeInput, ScopeAudience } from './domain/scope.js';
 export {
   checkResearch,
   type ResearchOutput,

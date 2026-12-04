@@ -1,5 +1,6 @@
 import { AppError, ok } from '@agency-os/kernel';
-import type { LaunchPort } from '../src/ports.js';
+import type { LaunchPort, ResearchPort } from '../src/ports.js';
+import type { ProjectViewDto } from '../src/routes/launch-schemas.js';
 import type {
   CompetitorBoardDto,
   CompetitorDto,
@@ -11,12 +12,13 @@ import type {
   KeywordDto,
   OpportunityDto,
   PerformanceBoardDto,
-  ProjectViewDto,
+  ProgramViewDto,
   RunDto,
   UniverseDto,
-} from '../src/routes/launch-schemas.js';
+} from '../src/routes/research-schemas.js';
 
 export const PROJECT_1 = '0190b000-0000-7000-8000-000000000a01';
+export const PROGRAM_1 = '0190b000-0000-7000-8000-000000000a10';
 export const KEYWORD_1 = '0190b000-0000-7000-8000-000000000a02';
 export const COMPETITOR_1 = '0190b000-0000-7000-8000-000000000a03';
 export const GAP_1 = '0190b000-0000-7000-8000-000000000a04';
@@ -48,6 +50,25 @@ const baseline = {
   windows: [{ days: 28, from: '2026-11-05', to: '2026-12-02', kpis }],
 };
 
+function scope() {
+  return {
+    version: 1,
+    goals: ['เพิ่มการจอง'],
+    audiences: [
+      {
+        audience: 'b2c' as const,
+        primaryConversion: 'booking_request' as const,
+        description: 'คนทำงาน',
+      },
+    ],
+    currentSiteUrl: 'https://brand.example/',
+    constraints: [],
+    baseline,
+    createdBy: CHAT,
+    createdAt: AT,
+  };
+}
+
 export const projectViewDto = (
   overrides: Partial<ProjectViewDto['project']> = {},
 ): ProjectViewDto => ({
@@ -55,28 +76,16 @@ export const projectViewDto = (
     id: PROJECT_1,
     brandId: BRAND,
     stage: 'research',
-    openGate: null,
-    openApprovalId: null,
     briefVersion: 1,
     approvedBriefVersion: 1,
-    submittedDossierVersion: null,
-    approvedDossierVersion: null,
-    performanceWaiver: null,
+    researchProgramId: null,
+    researchDossierVersion: null,
     createdBy: CHAT,
     createdAt: AT,
     updatedAt: AT,
     ...overrides,
   },
-  brief: {
-    version: 1,
-    goals: ['เพิ่มการจอง'],
-    audiences: [{ audience: 'b2c', primaryConversion: 'booking_request', description: 'คนทำงาน' }],
-    currentSiteUrl: 'https://brand.example/',
-    constraints: [],
-    baseline,
-    createdBy: CHAT,
-    createdAt: AT,
-  },
+  brief: scope(),
   history: [
     {
       id: '0190b000-0000-7000-8000-000000000c01',
@@ -91,12 +100,40 @@ export const projectViewDto = (
       occurredAt: AT,
     },
   ],
+  research: {
+    programId: PROGRAM_1,
+    stage: 'collecting',
+    approvedDossierVersion: null,
+    approved: false,
+  },
   next: {
-    stage: 'research_approved',
+    stage: 'strategy',
     locked: false,
     prompt: 'research_market_and_audience',
     waitingOn: null,
   },
+});
+
+export const programViewDto = (
+  overrides: Partial<NonNullable<ProgramViewDto['program']>> = {},
+): ProgramViewDto => ({
+  program: {
+    id: PROGRAM_1,
+    brandId: BRAND,
+    stage: 'collecting',
+    openGate: null,
+    openApprovalId: null,
+    scopeVersion: 1,
+    submittedDossierVersion: null,
+    approvedDossierVersion: null,
+    performanceWaiver: null,
+    createdBy: CHAT,
+    createdAt: AT,
+    updatedAt: AT,
+    ...overrides,
+  },
+  scope: scope(),
+  next: { prompt: 'research_market_and_audience', waitingOn: null },
   progress: [{ check: 'keyword_universe', done: false, have: 12, need: 150 }],
   collectors: [
     { name: 'keyword_planner', state: 'not_configured', reason: 'keyword_planner_not_configured' },
@@ -290,11 +327,11 @@ export const performanceBoardDto = (): PerformanceBoardDto => ({
 });
 
 export const dossierDto = (): DossierDto => ({
-  projectId: PROJECT_1,
+  programId: PROGRAM_1,
   brandId: BRAND,
-  stage: 'research',
+  stage: 'collecting',
   generatedAt: AT,
-  brief: null,
+  scope: null,
   evidence: { total: 0, bySourceType: [] },
   findings: [],
   personas: [],
@@ -305,31 +342,39 @@ export const dossierDto = (): DossierDto => ({
   geo: { summary, baseline: null, comparison: null },
   performance: { run: null, waiver: null },
   checks: [
-    { id: 'brief_complete', pass: false, reason: 'No launch brief has been saved', detail: {} },
+    { id: 'scope_complete', pass: false, reason: 'No research scope has been saved', detail: {} },
   ],
   passed: false,
 });
 
-interface LaunchCall {
-  method: keyof LaunchPort;
+interface Call<P> {
+  method: keyof P;
   args: unknown[];
 }
 
-/** A scripted launch port that records its calls; `next` fails the next call once. */
-export function fakeLaunch(): LaunchPort & {
-  calls: LaunchCall[];
+type Scripted<P> = P & {
+  calls: Call<P>[];
   next: { ok: false; error: AppError } | undefined;
-} {
+};
+
+/** Records each call and answers `value`, or the scripted failure once. */
+function scripted<P>() {
   const port = {
-    calls: [] as LaunchCall[],
+    calls: [] as Call<P>[],
     next: undefined as { ok: false; error: AppError } | undefined,
   };
-  const answer = <T>(method: keyof LaunchPort, args: unknown[], value: T) => {
+  const answer = <T>(method: keyof P, args: unknown[], value: T) => {
     port.calls.push({ method, args });
     const failure = port.next;
     port.next = undefined;
     return Promise.resolve(failure ?? ok(value));
   };
+  return { port, answer };
+}
+
+/** A scripted launch port that records its calls; `next` fails the next call once. */
+export function fakeLaunch(): Scripted<LaunchPort> {
+  const { port, answer } = scripted<LaunchPort>();
   const methods: LaunchPort = {
     getProject: (...args) => answer('getProject', args, projectViewDto()),
     saveIntake: (...args) => answer('saveIntake', args, projectViewDto({ stage: 'intake' })),
@@ -337,10 +382,21 @@ export function fakeLaunch(): LaunchPort & {
     reopen: (...args) => answer('reopen', args, projectViewDto({ stage: 'intake' })),
     startStrategy: (...args) =>
       answer('startStrategy', args, projectViewDto({ stage: 'strategy' })),
-    setPerformanceWaiver: (...args) => answer('setPerformanceWaiver', args, projectViewDto()),
+  };
+  return Object.assign(port, methods);
+}
+
+/** A scripted research port that records its calls; `next` fails the next call once. */
+export function fakeResearch(): Scripted<ResearchPort> {
+  const { port, answer } = scripted<ResearchPort>();
+  const methods: ResearchPort = {
+    getProgram: (...args) => answer('getProgram', args, programViewDto()),
+    saveScope: (...args) => answer('saveScope', args, programViewDto()),
+    setPerformanceWaiver: (...args) => answer('setPerformanceWaiver', args, programViewDto()),
     dossier: (...args) => answer('dossier', args, dossierDto()),
-    submitGate: (...args) => answer('submitGate', args, projectViewDto()),
-    decideGate: (...args) => answer('decideGate', args, projectViewDto()),
+    submit: (...args) => answer('submit', args, programViewDto({ stage: 'submitted' })),
+    decide: (...args) => answer('decide', args, programViewDto({ stage: 'approved' })),
+    reopen: (...args) => answer('reopen', args, programViewDto()),
     listKeywords: (...args) => answer('listKeywords', args, universeDto()),
     recordKeyword: (...args) => answer('recordKeyword', args, keywordDto()),
     requestKeywordMetrics: (...args) => {

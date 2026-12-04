@@ -64,10 +64,12 @@ import {
   createBrandFacts as createWebBrandFacts,
   createKyselyLaunchUnitOfWork,
   createLaunchService,
+  createResearchProgramService,
   createResearchService,
   createUnconfiguredKeywordPlanner,
   createUnconfiguredYouTubeSource,
-  GATE_KINDS as LAUNCH_GATE_KINDS,
+  LEGACY_GATE_KINDS as LEGACY_LAUNCH_GATE_KINDS,
+  RESEARCH_APPROVAL_KIND,
 } from '@agency-os/web';
 import {
   createKyselyMediaUnitOfWork,
@@ -115,6 +117,7 @@ import {
   createContentIdeas,
   createLaunchAdapter,
   createLaunchAnalytics,
+  createResearchAdapter,
   createResearchSource,
 } from './adapters/web.js';
 import {
@@ -125,6 +128,7 @@ import {
 import {
   createAnalyticsFacts,
   createBrandBrainFacts,
+  createResearchFacts,
   createOnboardingAdapter,
 } from './adapters/onboarding.js';
 import {
@@ -315,7 +319,7 @@ const content = createContentService({
   clock: systemClock,
 });
 
-// Website launches (ADR 0044): research artefacts and gates; analytics, insight and content only
+// Brand research (ADR 0047) and website launches (ADR 0044): analytics, insight and content only
 // through their public services. Keyword Planner and YouTube fail closed until their credentials
 // exist; PageSpeed is measured by the worker, never here.
 const webDependencies = {
@@ -334,6 +338,7 @@ const webDependencies = {
   ids: uuidV7Generator,
   clock: systemClock,
 };
+const researchPrograms = createResearchProgramService(webDependencies);
 
 const app = await buildApp({
   logger,
@@ -357,8 +362,9 @@ const app = await buildApp({
       clock: systemClock,
       // Decided with their own record, under their own permission: the pipeline's outreach and
       // proposals (ADR 0036), content reviews (ADR 0037), gap documents (ADR 0038), playbook
-      // lessons (ADR 0040), budget proposals (ADR 0042), persona confirmations (ADR 0035) and
-      // the launch research gates (ADR 0044).
+      // lessons (ADR 0040), budget proposals (ADR 0042), persona confirmations (ADR 0035), the
+      // brand research gate (ADR 0047) and the launch gates it replaced (ADR 0044; any left
+      // pending were cancelled by migration 0032, and they stay refused here).
       moduleDecidedKinds: [
         ...PIPELINE_APPROVAL_KINDS,
         CONTENT_REVIEW_KIND,
@@ -366,7 +372,8 @@ const app = await buildApp({
         LESSON_APPROVAL_KIND,
         MEDIA_PROPOSAL_KIND,
         PERSONA_APPROVAL_KIND,
-        ...Object.values(LAUNCH_GATE_KINDS),
+        RESEARCH_APPROVAL_KIND,
+        ...Object.values(LEGACY_LAUNCH_GATE_KINDS),
       ],
     }),
   ),
@@ -407,6 +414,7 @@ const app = await buildApp({
       }),
       brandFacts: createBrandBrainFacts(brandBrain),
       connectionFacts: createAnalyticsFacts(connections),
+      researchFacts: createResearchFacts(researchPrograms),
     }),
   ),
   pipeline: createPipelineAdapter(pipeline),
@@ -430,10 +438,8 @@ const app = await buildApp({
   ),
   growth: createGrowthAdapter(growth),
   insight: createInsightAdapter(insight, insightReadModels),
-  launch: createLaunchAdapter(
-    createLaunchService(webDependencies),
-    createResearchService(webDependencies),
-  ),
+  launch: createLaunchAdapter(createLaunchService(webDependencies)),
+  research: createResearchAdapter(researchPrograms, createResearchService(webDependencies)),
   media: createMediaAdapter(
     createMediaService({
       uow: createKyselyMediaUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),

@@ -10,6 +10,7 @@ import {
   type UserId,
 } from '@agency-os/kernel';
 import { addDays, bangkokDate, notFound, type Actor } from '../domain/common.js';
+import { newResearchProgram, type ResearchProgram } from '../domain/program.js';
 import type { LaunchProject } from '../domain/stage.js';
 import type {
   BrandFacts,
@@ -53,6 +54,11 @@ export const noProject = (): AppError =>
     details: { reason: 'launch_project_not_found' },
   });
 
+export const noProgram = (): AppError =>
+  new AppError('NOT_FOUND', 'Research program not found', {
+    details: { reason: 'research_program_not_found' },
+  });
+
 export async function withBrand<T>(
   deps: WebDependencies,
   ref: BrandRef,
@@ -72,6 +78,52 @@ export function withProject<T>(
     const project = await tx.launches.find(ref.brandId, options.forUpdate);
     return project === undefined ? err(noProject()) : work(tx, project);
   });
+}
+
+/** Runs `work` on the brand's research program inside one transaction (NOT_FOUND without one). */
+export function withProgram<T>(
+  deps: WebDependencies,
+  ref: BrandRef,
+  options: { readonly forUpdate: boolean; readonly userId?: UserId },
+  work: (tx: LaunchTransaction, program: ResearchProgram) => Promise<Result<T, AppError>>,
+): Promise<Result<T, AppError>> {
+  return deps.uow.run(scopeOf(ref.tenantId, options.userId), async (tx) => {
+    const program = await tx.programs.find(ref.brandId, options.forUpdate);
+    return program === undefined ? err(noProgram()) : work(tx, program);
+  });
+}
+
+/**
+ * The brand's research program locked for update, created (and audited) on the first research
+ * write or scope save: research needs no launch and no intake (ADR 0047).
+ */
+export async function ensureProgram(
+  deps: WebDependencies,
+  tx: LaunchTransaction,
+  ref: BrandRef,
+  actor: Actor,
+): Promise<ResearchProgram> {
+  const existing = await tx.programs.find(ref.brandId, true);
+  if (existing !== undefined) return existing;
+  const now = deps.clock.now();
+  const fresh = newResearchProgram({
+    id: deps.ids.next<'ResearchProgramId'>(),
+    tenantId: ref.tenantId,
+    brandId: ref.brandId,
+    createdBy: actor,
+    now,
+  });
+  const { program, created } = await tx.programs.ensure(fresh.program);
+  if (created) {
+    await emit(tx, {
+      action: 'web.research_program_created',
+      actor,
+      target: { type: 'research_program', id: program.id },
+      metadata: { programId: program.id, brandId: ref.brandId },
+      now,
+    });
+  }
+  return program;
 }
 
 /** Audit and outbox in the caller's transaction; metadata carries ids and counts, never text. */
@@ -117,12 +169,15 @@ export function rankingRange(
 export const conflictOf = (message: string, details: Record<string, unknown>): AppError =>
   new AppError('CONFLICT', message, { details });
 
-/** Research is recorded at intake or research, never while a gate is open (ADR 0044 §2). */
-export const researchClosed = (project: LaunchProject): AppError =>
-  conflictOf('Research can be recorded only at intake or research, with no gate open', {
-    reason: 'research_closed',
-    stage: project.stage,
-  });
+/** Research is recorded while the program collects: never submitted or approved (ADR 0047). */
+export const researchClosed = (program: ResearchProgram): AppError =>
+  conflictOf(
+    'Research can be recorded only while it is collecting: reopen approved research first',
+    {
+      reason: 'research_closed',
+      stage: program.stage,
+    },
+  );
 
 export const unknownEvidence = (): AppError =>
   conflictOf('Every cited evidence row must be the brand’s own insight evidence', {
@@ -130,7 +185,7 @@ export const unknownEvidence = (): AppError =>
   });
 
 export const limitReached = (what: string, max: number): AppError =>
-  conflictOf(`A launch holds at most ${String(max)} ${what}`, {
+  conflictOf(`A research program holds at most ${String(max)} ${what}`, {
     reason: 'limit_reached',
     max,
   });

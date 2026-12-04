@@ -2,7 +2,7 @@ import type { TenantId } from '@agency-os/kernel';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { BriefAudience } from './brief.js';
-import type { LaunchProjectId, OpportunityId } from './common.js';
+import type { ResearchProgramId, OpportunityId } from './common.js';
 import type { KeywordView } from './keyword.js';
 import {
   INTENT_FIT,
@@ -23,7 +23,7 @@ const E1 = '0190a000-0000-7000-8000-0000000000e1';
 const context = {
   id: '0190a000-0000-7000-8000-0000000000f1' as OpportunityId,
   tenantId: '0190a000-0000-7000-8000-000000000002' as TenantId,
-  projectId: '0190a000-0000-7000-8000-000000000001' as LaunchProjectId,
+  programId: '0190a000-0000-7000-8000-000000000001' as ResearchProgramId,
   recordedBy: { type: 'agent' as const, id: 'claude-chat:u-1' },
   now: NOW,
 };
@@ -55,7 +55,7 @@ describe('prepareOpportunity', () => {
     expect(opportunity()).toEqual({
       id: context.id,
       tenantId: context.tenantId,
-      projectId: context.projectId,
+      programId: context.programId,
       recordedBy: context.recordedBy,
       title: 'Sound bath สำหรับองค์กร ราคาเท่าไหร่',
       cluster: 'corporate',
@@ -149,7 +149,7 @@ const keyword = (
 ): KeywordView => ({
   id: K1 as KeywordView['id'],
   tenantId: context.tenantId,
-  projectId: context.projectId,
+  programId: context.programId,
   query: 'q',
   language: 'th',
   intent: 'commercial',

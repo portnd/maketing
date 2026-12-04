@@ -42,7 +42,7 @@ describe('data requirement registry', () => {
     }
   });
 
-  it('derives Brand Brain documents, the approved profile and the data connections', () => {
+  it('derives Brand Brain documents, the approved profile, approved research and connections', () => {
     const auto = REQUIREMENTS.filter((r) => r.source === 'auto').map((r) => [r.key, r.fact]);
     expect(Object.fromEntries(auto)).toEqual({
       'brand_brain.services_pricing': { kind: 'documents', documentKind: 'service_doc' },
@@ -51,6 +51,7 @@ describe('data requirement registry', () => {
       'brand_brain.faq': { kind: 'documents', documentKind: 'faq' },
       'brand_brain.policies': { kind: 'documents', documentKind: 'policy' },
       'brand_brain.testimonials': { kind: 'documents', documentKind: 'testimonial' },
+      'research.dossier_approved': { kind: 'research_approved' },
       'reporting.search_console': { kind: 'connection', provider: 'search_console' },
       'reporting.ga4': { kind: 'connection', provider: 'ga4' },
       'reporting.meta_ads': { kind: 'connection', provider: 'meta_ads' },

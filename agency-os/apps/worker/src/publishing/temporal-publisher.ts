@@ -38,11 +38,8 @@ export const sitePerformanceWorkflowId = (runId: string): string => `site-perfor
 const documentAddedPayload = z.object({ documentId: z.uuid(), brandId: z.uuid() });
 const contentPublishedPayload = z.object({ itemId: z.uuid(), brandId: z.uuid() });
 const extractionRequestedPayload = z.object({ extractionId: z.uuid(), brandId: z.uuid() });
-const performanceRequestedPayload = z.object({
-  runId: z.uuid(),
-  projectId: z.uuid(),
-  brandId: z.uuid(),
-});
+// The run is all the workflow needs; events carry programId since ADR 0047 (projectId before).
+const performanceRequestedPayload = z.object({ runId: z.uuid(), brandId: z.uuid() });
 
 const requestedPayload = z.object({
   approvalId: z.uuid(),
@@ -159,7 +156,7 @@ export function createTemporalEventPublisher(options: TemporalPublisherOptions):
           return;
         }
         case 'web.performance_run_requested': {
-          // One measurement per requested run (ADR 0044 §5); the run settles it once.
+          // One measurement per requested run (ADR 0044 §5, ADR 0047); the run settles it once.
           const payload = performanceRequestedPayload.parse(event.payload);
           const input: SitePerformanceInput = { tenantId: event.tenantId, runId: payload.runId };
           await idempotently(() =>

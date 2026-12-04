@@ -1129,7 +1129,11 @@ export interface WebCompetitorGaps {
   id: string;
   note: string | null;
   page_url: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   recorded_by_id: string;
   recorded_by_type: string;
   tenant_id: string;
@@ -1143,7 +1147,11 @@ export interface WebCompetitors {
   host: string;
   id: string;
   name: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   recorded_by_id: string;
   recorded_by_type: string;
   site_url: string;
@@ -1162,7 +1170,11 @@ export interface WebContentOpportunities {
   format: string | null;
   id: string;
   intent: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   recorded_by_id: string;
   recorded_by_type: string;
   sent_at: Timestamp | null;
@@ -1176,7 +1188,11 @@ export interface WebGeoBaselines {
   captured_on: Timestamp;
   created_at: Generated<Timestamp>;
   id: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   recorded_by_id: string;
   recorded_by_type: string;
   summary: Json;
@@ -1193,7 +1209,11 @@ export interface WebGeoObservations {
   id: string;
   observed_on: Timestamp;
   position: Int8 | null;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   question_id: string;
   recorded_by_id: string;
   recorded_by_type: string;
@@ -1206,7 +1226,11 @@ export interface WebGeoQuestions {
   created_at: Generated<Timestamp>;
   id: string;
   language: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   question: string;
   question_key: string;
   recorded_by_id: string;
@@ -1223,7 +1247,11 @@ export interface WebKeywords {
   intent: string;
   language: string;
   mentions_health: Generated<boolean>;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   query: string;
   recorded_by_id: string;
   recorded_by_type: string;
@@ -1263,6 +1291,14 @@ export interface WebLaunchProjects {
   open_approval_id: string | null;
   open_gate: string | null;
   performance_waiver: string | null;
+  /**
+   * The approved research dossier version the launch is built on (ADR 0047).
+   */
+  research_dossier_version: Int8 | null;
+  /**
+   * The research program whose approved dossier the launch consumed when strategy started (ADR 0047).
+   */
+  research_program_id: string | null;
   stage: string;
   submitted_dossier_version: Int8 | null;
   tenant_id: string;
@@ -1329,7 +1365,11 @@ export interface WebPerformanceRuns {
   lab_lcp_ms: Int8 | null;
   lab_tbt_ms: Int8 | null;
   performance_score: Int8 | null;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   requested_at: Timestamp;
   requested_by_id: string;
   requested_by_type: string;
@@ -1347,8 +1387,45 @@ export interface WebResearchDossiers {
   created_by_id: string;
   created_by_type: string;
   id: string;
-  project_id: string;
+  /**
+   * The brand research program (ADR 0047); project_id is legacy.
+   */
+  program_id: string | null;
+  project_id: string | null;
   sha256: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  version: Int8;
+}
+
+export interface WebResearchPrograms {
+  approved_dossier_version: Int8 | null;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  open_approval_id: string | null;
+  open_gate: string | null;
+  performance_waiver: string | null;
+  scope_version: Generated<Int8>;
+  stage: string;
+  submitted_dossier_version: Int8 | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebResearchScopes {
+  audiences: Json;
+  baseline: Json;
+  constraints: Generated<string[]>;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  current_site_url: string | null;
+  goals: string[];
+  id: string;
+  program_id: string;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
   version: Int8;
@@ -1436,4 +1513,6 @@ export interface DB {
   'web.opportunity_personas': WebOpportunityPersonas;
   'web.performance_runs': WebPerformanceRuns;
   'web.research_dossiers': WebResearchDossiers;
+  'web.research_programs': WebResearchPrograms;
+  'web.research_scopes': WebResearchScopes;
 }

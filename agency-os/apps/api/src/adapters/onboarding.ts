@@ -1,6 +1,7 @@
 import type { ConnectionsService } from '@agency-os/analytics';
 import type { BrandBrainService } from '@agency-os/brand-brain';
 import { map } from '@agency-os/kernel';
+import type { ResearchProgramService } from '@agency-os/web';
 import {
   REQUIREMENTS,
   type BrandFactsSource,
@@ -11,6 +12,7 @@ import {
   type ProviderFact,
   type ReadinessReport,
   type RequirementReadiness,
+  type ResearchFactsSource,
 } from '@agency-os/onboarding';
 import type {
   OnboardingPort,
@@ -69,6 +71,25 @@ export function createAnalyticsFacts(
           ? [{ provider: view.provider, status: view.status, syncedThrough: view.syncedThrough }]
           : [],
       );
+    },
+  };
+}
+
+/**
+ * The brand's research program as onboarding sees it (ADR 0047): its stage and approved dossier
+ * version, through the web module's program service. A failed read counts as no research yet.
+ */
+export function createResearchFacts(
+  programs: Pick<ResearchProgramService, 'getProgram'>,
+): ResearchFactsSource {
+  return {
+    async research(ref) {
+      const view = await programs.getProgram(ref);
+      const program = view.ok ? view.value.program : null;
+      return {
+        stage: program?.stage ?? null,
+        approvedDossierVersion: program?.approvedDossierVersion ?? null,
+      };
     },
   };
 }

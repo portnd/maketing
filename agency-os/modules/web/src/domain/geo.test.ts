@@ -1,6 +1,6 @@
 import type { TenantId } from '@agency-os/kernel';
 import { describe, expect, it } from 'vitest';
-import type { GeoObservationId, GeoQuestionId, LaunchProjectId } from './common.js';
+import type { GeoObservationId, GeoQuestionId, ResearchProgramId } from './common.js';
 import {
   compareGeo,
   geoSummary,
@@ -15,7 +15,7 @@ import {
 const NOW = new Date('2026-12-03T03:00:00Z');
 const base = {
   tenantId: '0190a000-0000-7000-8000-000000000002' as TenantId,
-  projectId: '0190a000-0000-7000-8000-000000000001' as LaunchProjectId,
+  programId: '0190a000-0000-7000-8000-000000000001' as ResearchProgramId,
   recordedBy: { type: 'agent' as const, id: 'claude-chat:u-1' },
   now: NOW,
 };

@@ -329,10 +329,17 @@ describe('labels and links', () => {
         approval({ kind: 'insight.persona', subject: { type: 'persona', id: 'nope' } }),
       ),
     ).toBeUndefined();
-    for (const kind of ['web.launch.research_approved', 'web.launch.personas_confirmed']) {
+    for (const kind of [
+      'web.research.dossier_approved',
+      'web.launch.research_approved',
+      'web.launch.personas_confirmed',
+    ]) {
       expect(
-        moduleDecisionHref(T, approval({ kind, subject: { type: 'launch_project', id: persona } })),
-      ).toBe(`/t/${T}/brands/${B}/launch#gates`);
+        moduleDecisionHref(
+          T,
+          approval({ kind, subject: { type: 'research_program', id: persona } }),
+        ),
+      ).toBe(`/t/${T}/brands/${B}/research#gate`);
     }
     expect(moduleDecisionHref(T, approval({ payload: { brandId: '../x' } }))).toBeUndefined();
     expect(moduleDecisionHref(T, approval({ payload: {} }))).toBeUndefined();

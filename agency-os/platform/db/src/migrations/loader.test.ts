@@ -75,6 +75,20 @@ describe('loadMigrations', () => {
       'content_items_persona_index',
       'content_items_persona_validate',
       'web_launch_research',
+      'web_research_programs',
+      'web_keywords_program_index',
+      'web_competitors_program_index',
+      'web_competitor_gaps_program_index',
+      'web_opportunities_program_index',
+      'web_geo_questions_program_index',
+      'web_geo_observations_program_index',
+      'web_geo_baselines_program_index',
+      'web_performance_runs_program_index',
+      'web_performance_runs_program_requested_index',
+      'web_research_dossiers_program_index',
+      'web_launch_research_dossier_index',
+      'web_research_programs_validate',
+      'web_research_dossier_fks_validate',
     ]);
   });
 });

@@ -1,5 +1,10 @@
 import type { AppError, Result, TenantId } from '@agency-os/kernel';
-import type { BrandFacts, ConnectionFact, RecordedStatus } from '../domain/readiness.js';
+import type {
+  BrandFacts,
+  ConnectionFact,
+  RecordedStatus,
+  ResearchFact,
+} from '../domain/readiness.js';
 import type { BrandId } from '../domain/registry.js';
 import type { StatusChange } from '../domain/status-change.js';
 
@@ -38,4 +43,12 @@ export interface BrandFactsSource {
 /** The brand's data connections and how far they synced, through the analytics module. */
 export interface ConnectionFactsSource {
   connections(ref: BrandRef): Promise<readonly ConnectionFact[]>;
+}
+
+/**
+ * Where the brand's research program stands (the web module's public service, ADR 0047); a brand
+ * with no program yet has a null stage.
+ */
+export interface ResearchFactsSource {
+  research(ref: BrandRef): Promise<ResearchFact>;
 }

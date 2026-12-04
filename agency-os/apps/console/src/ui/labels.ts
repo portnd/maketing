@@ -88,6 +88,7 @@ const CONNECTION_STATUS: Readonly<Record<DataConnection['status'], string>> = {
 
 const ENGINE: Readonly<Record<ReadinessRequirement['engine'], string>> = {
   brand_brain: 'Brand Brain',
+  research: 'วิจัยแบรนด์',
   reporting: 'รายงานผล',
   media: 'โฆษณา',
   conversation: 'แชต LINE',

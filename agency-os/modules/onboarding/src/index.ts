@@ -10,6 +10,7 @@ export type {
   BrandRef,
   ConnectionFactsSource,
   RequirementStatusStore,
+  ResearchFactsSource,
 } from './application/ports.js';
 export {
   assessReadiness,
@@ -29,6 +30,7 @@ export {
   type RecordedStatus,
   type RequirementReadiness,
   type RequirementStatus,
+  type ResearchFact,
 } from './domain/readiness.js';
 export {
   ENGINE_LABELS,

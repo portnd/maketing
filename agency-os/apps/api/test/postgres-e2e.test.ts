@@ -69,6 +69,7 @@ import { createBrandBrainAdapter } from '../src/adapters/brand-brain.js';
 import {
   createAnalyticsFacts,
   createBrandBrainFacts,
+  createResearchFacts,
   createOnboardingAdapter,
 } from '../src/adapters/onboarding.js';
 import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
@@ -102,16 +103,19 @@ import {
   createContentIdeas,
   createLaunchAdapter,
   createLaunchAnalytics,
+  createResearchAdapter,
   createResearchSource,
 } from '../src/adapters/web.js';
 import {
   createBrandFacts as createWebBrandFacts,
   createKyselyLaunchUnitOfWork,
   createLaunchService,
+  createResearchProgramService,
   createResearchService,
   createUnconfiguredKeywordPlanner,
   createUnconfiguredYouTubeSource,
-  GATE_KINDS as LAUNCH_GATE_KINDS,
+  LEGACY_GATE_KINDS as LEGACY_LAUNCH_GATE_KINDS,
+  RESEARCH_APPROVAL_KIND,
 } from '@agency-os/web';
 import {
   createInsightAdapter,
@@ -383,7 +387,8 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             LESSON_APPROVAL_KIND,
             MEDIA_PROPOSAL_KIND,
             PERSONA_APPROVAL_KIND,
-            ...Object.values(LAUNCH_GATE_KINDS),
+            RESEARCH_APPROVAL_KIND,
+            ...Object.values(LEGACY_LAUNCH_GATE_KINDS),
           ],
         }),
       ),
@@ -409,6 +414,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           store: createRequirementStatusStore({ db, ids: uuidV7Generator, now: () => NOW }),
           brandFacts: createBrandBrainFacts(brandBrain),
           connectionFacts: createAnalyticsFacts(connections),
+          researchFacts: createResearchFacts(createResearchProgramService(webDependencies)),
         }),
       ),
       booking: (() => {
@@ -448,8 +454,9 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         }),
       ),
       content: createContentAdapter(contentService, createLandingPageSource(growth)),
-      launch: createLaunchAdapter(
-        createLaunchService(webDependencies),
+      launch: createLaunchAdapter(createLaunchService(webDependencies)),
+      research: createResearchAdapter(
+        createResearchProgramService(webDependencies),
         createResearchService(webDependencies),
       ),
       feedback: createFeedbackAdapter(
@@ -524,11 +531,14 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           tenantId: seeded.tenantId,
           tenantName: 'Sound Healing Studio',
           role: 'client_admin',
-          // The client's admin holds every permission but insight.write and web.launch.manage:
-          // the agency researches, proposes personas and runs the launch; the client confirms
-          // (permissions.ts, ADR 0035, ADR 0044).
+          // The client's admin holds every permission but insight.write, web.launch.manage and
+          // research writes: the agency researches, proposes personas and runs the launch; the
+          // client confirms personas and reads the research (permissions.ts, ADR 0035, 0044, 0047).
           permissions: PERMISSIONS.filter(
-            (permission) => permission !== 'insight.write' && permission !== 'web.launch.manage',
+            (permission) =>
+              !['insight.write', 'web.launch.manage', 'research.write', 'research.manage'].includes(
+                permission,
+              ),
           ),
         },
       ],
@@ -1974,37 +1984,20 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       ).toBe(404);
     });
 
-    it('runs a launch: intake with its baseline, cited research, an opportunity sent to content and the gates', async () => {
+    it('runs brand research with no launch, then a launch that waits for it to be approved', async () => {
       const owner = await seed('agency_owner');
       const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
       const brandId = (
         await call(owner.subject, 'POST', ownerBase, { name: 'Launch Brand' })
       ).json<{ id: string }>().id;
+      const researchBase = `${ownerBase}/${brandId}/research`;
       const launchBase = `${ownerBase}/${brandId}/launch`;
-      expect((await call(owner.subject, 'GET', launchBase)).json()).toMatchObject({
-        details: { reason: 'launch_project_not_found' },
+      expect((await call(owner.subject, 'GET', researchBase)).json()).toMatchObject({
+        program: null,
+        next: { prompt: 'research_market_and_audience' },
       });
-      const intake = await call(owner.subject, 'PUT', `${launchBase}/intake`, {
-        goals: ['เพิ่มการจอง session ที่บ้าน'],
-        audiences: [
-          {
-            audience: 'b2c',
-            primaryConversion: 'booking_request',
-            description: 'คนทำงานที่เครียดสะสม',
-          },
-        ],
-        currentSiteUrl: 'https://brand.example/',
-      });
-      expect(intake.statusCode).toBe(200);
-      expect(intake.json()).toMatchObject({
-        project: { stage: 'intake', briefVersion: 1 },
-        brief: { baseline: { windows: [{ days: 28 }, { days: 90 }] } },
-        next: { prompt: 'launch_intake' },
-      });
-      expect(
-        (await call(owner.subject, 'POST', `${launchBase}/intake/approve`)).json(),
-      ).toMatchObject({ project: { stage: 'research' } });
 
+      // Research needs no launch: the first write creates the brand's program (ADR 0047).
       const evidence = await call(
         owner.subject,
         'POST',
@@ -2018,7 +2011,33 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         },
       );
       const evidenceId = evidence.json<{ id: string }>().id;
-      const keyword = await call(owner.subject, 'POST', `${launchBase}/keywords`, {
+      const competitor = await call(owner.subject, 'POST', `${researchBase}/competitors`, {
+        name: 'Rival Studio',
+        siteUrl: 'https://rival.example/',
+        evidenceId,
+      });
+      expect(competitor.statusCode).toBe(201);
+      expect((await call(owner.subject, 'GET', researchBase)).json()).toMatchObject({
+        program: { stage: 'collecting', scopeVersion: 0 },
+        scope: null,
+      });
+      const scope = await call(owner.subject, 'PUT', `${researchBase}/scope`, {
+        goals: ['เพิ่มการจอง session ที่บ้าน'],
+        audiences: [
+          {
+            audience: 'b2c',
+            primaryConversion: 'booking_request',
+            description: 'คนทำงานที่เครียดสะสม',
+          },
+        ],
+        currentSiteUrl: 'https://brand.example/',
+      });
+      expect(scope.statusCode).toBe(200);
+      expect(scope.json()).toMatchObject({
+        program: { scopeVersion: 1 },
+        scope: { baseline: { windows: [{ days: 28 }, { days: 90 }] } },
+      });
+      const keyword = await call(owner.subject, 'POST', `${researchBase}/keywords`, {
         query: 'Sound Bath Bangkok',
         language: 'en',
         intent: 'local',
@@ -2029,7 +2048,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       });
       expect(keyword.statusCode).toBe(201);
       expect(keyword.json()).toMatchObject({ query: 'sound bath bangkok', ranking: null });
-      const uncited = await call(owner.subject, 'POST', `${launchBase}/keywords`, {
+      const uncited = await call(owner.subject, 'POST', `${researchBase}/keywords`, {
         query: 'gong bath',
         language: 'en',
         intent: 'local',
@@ -2038,11 +2057,11 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       });
       expect(uncited.json()).toMatchObject({ details: { reason: 'not_in_search_console' } });
       // Fails closed: a 503 without calling anything (5xx carry no reason, ADR 0040).
-      const metrics = await call(owner.subject, 'POST', `${launchBase}/keyword-metrics`);
+      const metrics = await call(owner.subject, 'POST', `${researchBase}/keyword-metrics`);
       expect(metrics.statusCode).toBe(503);
       expect(metrics.json()).toMatchObject({ code: 'DEPENDENCY_UNAVAILABLE' });
 
-      const opportunity = await call(owner.subject, 'POST', `${launchBase}/opportunities`, {
+      const opportunity = await call(owner.subject, 'POST', `${researchBase}/opportunities`, {
         title: 'Sound bath ที่บ้าน ราคาเท่าไหร่',
         cluster: 'local',
         intent: 'transactional',
@@ -2055,7 +2074,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       const sent = await call(
         owner.subject,
         'POST',
-        `${launchBase}/opportunities/${opportunity.json<{ id: string }>().id}/send-to-content`,
+        `${researchBase}/opportunities/${opportunity.json<{ id: string }>().id}/send-to-content`,
       );
       expect(sent.statusCode).toBe(200);
       const itemId = sent.json<{ contentItemId: string }>().contentItemId;
@@ -2071,40 +2090,80 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         goal: 'booking_request',
       });
 
-      const dossier = await call(owner.subject, 'GET', `${launchBase}/dossier`);
+      const dossier = await call(owner.subject, 'GET', `${researchBase}/dossier`);
       expect(dossier.statusCode).toBe(200);
       expect(dossier.json()).toMatchObject({
         passed: false,
+        stage: 'collecting',
         keywords: [{ query: 'sound bath bangkok' }],
       });
-      const refused = await call(
-        owner.subject,
-        'POST',
-        `${launchBase}/gates/research_approved/submit`,
-      );
+      const refused = await call(owner.subject, 'POST', `${researchBase}/submit`);
       expect(refused.json()).toMatchObject({ details: { reason: 'dossier_checks_failed' } });
+      expect(
+        (
+          await call(owner.subject, 'POST', `${researchBase}/decide`, { decision: 'approve' })
+        ).json(),
+      ).toMatchObject({ details: { reason: 'gate_not_pending' } });
+
+      // The launch keeps its own intake and waits at research until research is approved.
+      expect((await call(owner.subject, 'GET', launchBase)).json()).toMatchObject({
+        details: { reason: 'launch_project_not_found' },
+      });
+      const intake = await call(owner.subject, 'PUT', `${launchBase}/intake`, {
+        goals: ['เว็บใหม่ที่จองได้'],
+        audiences: [
+          {
+            audience: 'b2c',
+            primaryConversion: 'booking_request',
+            description: 'คนทำงานที่เครียดสะสม',
+          },
+        ],
+        currentSiteUrl: 'https://brand.example/',
+      });
+      expect(intake.json()).toMatchObject({
+        project: { stage: 'intake', briefVersion: 1 },
+        next: { prompt: 'launch_intake' },
+      });
+      expect(
+        (await call(owner.subject, 'POST', `${launchBase}/intake/approve`)).json(),
+      ).toMatchObject({
+        project: { stage: 'research' },
+        research: { stage: 'collecting', approved: false },
+        next: { stage: 'strategy', prompt: 'research_market_and_audience' },
+      });
+      expect(
+        (await call(owner.subject, 'POST', `${launchBase}/strategy/start`)).json(),
+      ).toMatchObject({ details: { reason: 'research_not_approved' } });
 
       const client = await seedMember(owner.tenantId, 'client_approver');
+      expect((await call(client.subject, 'GET', researchBase)).statusCode).toBe(200);
       expect((await call(client.subject, 'POST', `${launchBase}/intake/approve`)).statusCode).toBe(
         403,
       );
       expect(
-        (
-          await call(client.subject, 'POST', `${launchBase}/gates/personas_confirmed/decide`, {
-            decision: 'approve',
-          })
-        ).json(),
-      ).toMatchObject({ details: { reason: 'personas_not_confirmed' } });
-      const outsider = await seed('agency_owner');
+        (await call(client.subject, 'POST', `${researchBase}/decide`, { decision: 'approve' }))
+          .statusCode,
+      ).toBe(403);
       expect(
         (
-          await call(
-            outsider.subject,
-            'GET',
-            `/v1/tenants/${outsider.tenantId}/brands/${brandId}/launch`,
-          )
+          await call(client.subject, 'POST', `${researchBase}/competitors`, {
+            name: 'Other',
+            siteUrl: 'https://other.example/',
+          })
         ).statusCode,
-      ).toBe(404);
+      ).toBe(403);
+      const outsider = await seed('agency_owner');
+      for (const path of ['launch', 'research']) {
+        expect(
+          (
+            await call(
+              outsider.subject,
+              'GET',
+              `/v1/tenants/${outsider.tenantId}/brands/${brandId}/${path}`,
+            )
+          ).statusCode,
+        ).toBe(404);
+      }
     });
 
     it('runs a budget proposal from guardrails to a manual application, and honours the kill switch', async () => {

@@ -5,7 +5,7 @@ import {
   dossierCsv,
   dossierFileName,
   dossierMarkdown,
-} from '../../../../../../../../server/launch/dossier-export';
+} from '../../../../../../../../server/research/dossier-export';
 import { requireApi } from '../../../../../../../../server/request';
 
 export const dynamic = 'force-dynamic';
@@ -20,9 +20,9 @@ export async function GET(
 ): Promise<NextResponse> {
   const { tenantId, brandId } = await params;
   const format = request.nextUrl.searchParams.get('format') === 'csv' ? 'csv' : 'md';
-  const api = await requireApi(`/t/${tenantId}/brands/${brandId}/launch/dossier`);
+  const api = await requireApi(`/t/${tenantId}/brands/${brandId}/research/dossier`);
   try {
-    const dossier = await api.launch.dossier(tenantId, brandId);
+    const dossier = await api.research.dossier(tenantId, brandId);
     const fileName = dossierFileName(dossier, format);
     if (format === 'csv') {
       return new NextResponse(dossierCsv(dossier), { headers: csvDownloadHeaders(fileName) });
@@ -36,8 +36,8 @@ export async function GET(
       },
     });
   } catch (error) {
-    // 401: the API no longer accepts the session's token; 403/404: not this user's brand or no
-    // launch yet. No redirect: the launch page signs the user in again when they return.
+    // 401: the API no longer accepts the session's token; 403/404: not this user's brand. No
+    // redirect: the research page signs the user in again when they return.
     if (error instanceof ApiProblem && [401, 403, 404].includes(error.status)) {
       return new NextResponse(null, { status: error.status });
     }

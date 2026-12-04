@@ -641,15 +641,35 @@ export const LAUNCH_KEYWORD = '01938f3e-0000-7000-8000-00000000a502';
 export const LAUNCH_COMPETITOR = '01938f3e-0000-7000-8000-00000000a503';
 export const LAUNCH_OPPORTUNITY = '01938f3e-0000-7000-8000-00000000a504';
 
+export const RESEARCH_PROGRAM = '01938f3e-0000-7000-8000-00000000a509';
+
 export const LAUNCH_VIEW = {
-  project: { id: LAUNCH_PROJECT, stage: 'research', openGate: null, briefVersion: 1 },
+  project: {
+    id: LAUNCH_PROJECT,
+    stage: 'research',
+    briefVersion: 1,
+    researchProgramId: null,
+    researchDossierVersion: null,
+  },
+  research: {
+    programId: RESEARCH_PROGRAM,
+    stage: 'collecting',
+    approvedDossierVersion: null,
+    approved: false,
+  },
   next: {
-    stage: 'research_approved',
+    stage: 'strategy',
     locked: false,
     prompt: 'research_market_and_audience',
     waitingOn: null,
   },
+};
+export const RESEARCH_VIEW = {
+  program: { id: RESEARCH_PROGRAM, stage: 'collecting', scopeVersion: 1, openGate: null },
+  scope: { version: 1, goals: ['เพิ่มการจอง'] },
+  next: { prompt: 'research_market_and_audience', waitingOn: null },
   progress: [{ check: 'keyword_universe', done: false, have: 1, need: 150 }],
+  collectors: [{ name: 'pagespeed', state: 'ready' }],
 };
 export const LAUNCH_KEYWORD_RECORD = {
   id: LAUNCH_KEYWORD,
@@ -1180,6 +1200,8 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
       }),
     getLaunchProject: (...args) => record('getLaunchProject', args, LAUNCH_VIEW),
     saveLaunchIntake: (...args) => record('saveLaunchIntake', args, LAUNCH_VIEW),
+    getResearchProgram: (...args) => record('getResearchProgram', args, RESEARCH_VIEW),
+    saveResearchScope: (...args) => record('saveResearchScope', args, RESEARCH_VIEW),
     recordKeyword: (...args) => record('recordKeyword', args, LAUNCH_KEYWORD_RECORD),
     listKeywordUniverse: (...args) => record('listKeywordUniverse', args, LAUNCH_UNIVERSE),
     recordCompetitor: (...args) => record('recordCompetitor', args, LAUNCH_COMPETITOR_RECORD),
@@ -1192,7 +1214,12 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     getGeoBaseline: (...args) => record('getGeoBaseline', args, LAUNCH_GEO_BOARD),
     captureGeoBaseline: (...args) => record('captureGeoBaseline', args, LAUNCH_GEO_BASELINE),
     getResearchDossier: (...args) => record('getResearchDossier', args, LAUNCH_DOSSIER),
-    submitResearchForApproval: (...args) => record('submitResearchForApproval', args, LAUNCH_VIEW),
+    submitResearchForApproval: (...args) =>
+      record('submitResearchForApproval', args, {
+        ...RESEARCH_VIEW,
+        program: { ...RESEARCH_VIEW.program, stage: 'submitted' },
+        next: { prompt: null, waitingOn: 'research_approval' },
+      }),
     recordEvidence: (...args) => record('recordEvidence', args, INSIGHT_EVIDENCE),
     listEvidence: (...args) => record('listEvidence', args, [INSIGHT_EVIDENCE]),
     proposeFinding: (...args) => record('proposeFinding', args, INSIGHT_FINDING),

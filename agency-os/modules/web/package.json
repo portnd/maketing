@@ -2,7 +2,7 @@
   "name": "@agency-os/web",
   "version": "0.0.0",
   "private": true,
-  "description": "Web Engine, Web 0 (ADR 0044): one launch project per brand with its stage machine and research gates; the intake brief and analytics baseline; keyword universe, competitor gaps, ranked content opportunities, GEO baseline and site performance; the Research Dossier and its quality checks.",
+  "description": "Web Engine: one brand research program per brand shared by every engine (ADR 0047) with its scope, keyword universe, competitor gaps, ranked content opportunities, GEO baseline, site performance and the Research Dossier with its one approval gate; website launches (ADR 0044) with intake and a stage machine that consumes approved research.",
   "type": "module",
   "exports": {
     ".": {
