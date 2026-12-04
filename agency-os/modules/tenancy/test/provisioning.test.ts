@@ -325,6 +325,17 @@ describe('provisioning on PostgreSQL as agency_provisioner', () => {
   });
 
   it('pages the tenant list by slug', async () => {
+    // Tests run in random order: make sure there are at least two tenants to page through.
+    for (const name of ['Page A', 'Page B']) {
+      expectOk(
+        await service.createTenant(operatorId, {
+          slug: `page-${suffix()}`,
+          name,
+          budget: { monthlyCapMicros: 1n },
+          joinAsOwner: false,
+        }),
+      );
+    }
     const first = await service.listTenants({ limit: 1 });
     expect(first.items).toHaveLength(1);
     expect(first.nextAfter).toBe(first.items[0]?.slug);
