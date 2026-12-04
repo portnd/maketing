@@ -18,11 +18,12 @@ export const MIN_GROUP_SIZE = 3;
 
 /**
  * Search intents found by literal terms (Thai matches anywhere, English as whole words after the
- * same normalisation as the guardrail check). A query can sit in more than one intent.
+ * same normalisation as the guardrail check). A query can sit in more than one intent. `local`
+ * holds the generic near-me words; the brand's own service areas are added per brand (ADR 0049).
  */
 export const SEARCH_INTENTS = {
   price: ['ราคา', 'เท่าไหร่', 'เท่าไร', 'โปรโมชั่น', 'price', 'cost', 'promotion'],
-  local: ['ใกล้ฉัน', 'ใกล้', 'แถว', 'ที่ไหน', 'กรุงเทพ', 'near me', 'bangkok', 'where'],
+  local: ['ใกล้ฉัน', 'ใกล้', 'แถว', 'ที่ไหน', 'near me', 'nearby', 'where'],
   reviews: ['รีวิว', 'ดีไหม', 'ดีมั้ย', 'pantip', 'review', 'best'],
   learn: ['คืออะไร', 'วิธี', 'ประโยชน์', 'ทำยังไง', 'what is', 'how to', 'benefit'],
   corporate: [
@@ -116,14 +117,25 @@ function addTo(map: Map<string, ThemeRow>, theme: string, row: QueryRow): void {
 const byImpressions = (a: ThemeRow, b: ThemeRow) =>
   firstNonZero(b.impressions - a.impressions, b.clicks - a.clicks, a.theme.localeCompare(b.theme));
 
+/** The terms of an intent for a brand: `local` adds the brand's approved service areas. */
+export function intentTerms(intent: SearchIntent, serviceAreas: readonly string[]): string[] {
+  const terms: readonly string[] = SEARCH_INTENTS[intent];
+  return intent === 'local' ? [...terms, ...serviceAreas] : [...terms];
+}
+
 /**
  * Top queries, intent buckets and the most frequent whitespace tokens of a brand's Search Console
- * queries. Queries holding personal identifiers are dropped (counted, never shown).
+ * queries. Queries holding personal identifiers are dropped (counted, never shown). A query names
+ * a local intent when it holds a near-me word or one of the brand's service areas.
  */
 export function summariseQueries(
   rows: readonly QueryRow[],
   containsPersonalData: (text: string) => boolean,
+  serviceAreas: readonly string[] = [],
 ): QuerySummary {
+  const termsByIntent = SEARCH_INTENT_NAMES.map(
+    (intent) => [intent, intentTerms(intent, serviceAreas)] as const,
+  );
   const kept = rows.filter((row) => !containsPersonalData(row.query));
   const sorted = [...kept].sort((a, b) =>
     firstNonZero(
@@ -135,10 +147,8 @@ export function summariseQueries(
   const intents = new Map<string, ThemeRow>();
   const tokens = new Map<string, ThemeRow>();
   for (const row of sorted) {
-    for (const intent of SEARCH_INTENT_NAMES) {
-      if (SEARCH_INTENTS[intent].some((term) => queryHasTerm(row.query, term))) {
-        addTo(intents, intent, row);
-      }
+    for (const [intent, terms] of termsByIntent) {
+      if (terms.some((term) => queryHasTerm(row.query, term))) addTo(intents, intent, row);
     }
     const seen = new Set(
       row.query

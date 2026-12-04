@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import type { TenantId, UserId } from '@agency-os/kernel';
+import { resolvePlaybook } from '@agency-os/onboarding/contract';
 import { describe, expect, it } from 'vitest';
 import type { BrandId, PersonaId } from './common.js';
 import {
@@ -32,6 +33,11 @@ const CONTEXT = {
   brandId: '01938f3e-0000-7000-8000-0000000000bb' as BrandId,
   createdBy: { type: 'agent' as const, id: 'claude-chat:u1' },
   now: NOW,
+  playbook: resolvePlaybook({ businessModel: null, claimPacks: [] }),
+};
+const SOLAR = {
+  ...CONTEXT,
+  playbook: resolvePlaybook({ businessModel: 'quote_project', claimPacks: ['financial_return'] }),
 };
 
 const input = (overrides: Partial<PersonaInput> = {}): PersonaInput => ({
@@ -43,6 +49,10 @@ const input = (overrides: Partial<PersonaInput> = {}): PersonaInput => ({
   findingIds: [F1, F2.toUpperCase(), F1],
   ...overrides,
 });
+
+/** The message of a refusal; empty when the result is not one. */
+const refusal = (result: ReturnType<typeof preparePersona>): string =>
+  result.ok ? '' : result.error.message;
 
 function draft(): Persona {
   const result = preparePersona(input(), CONTEXT);
@@ -80,6 +90,7 @@ describe('preparePersona', () => {
     expect(draft()).toEqual({
       ...CONTEXT,
       now: undefined,
+      playbook: undefined,
       name: 'คนทำงานที่เครียดสะสม',
       audience: 'b2c',
       description: 'ทำงานหนัก\nอยากพักผ่อนอย่างลึกในวันหยุด',
@@ -133,6 +144,59 @@ describe('preparePersona', () => {
         CONTEXT,
       ).ok,
     ).toBe(true);
+  });
+
+  it("keeps the legacy playbook's message for a brand without a business model", () => {
+    expect(refusal(preparePersona(input({ leadGoal: 'quote_request' }), CONTEXT))).toContain(
+      'b2c personas convert by line_add or booking_request',
+    );
+  });
+
+  it("converts by what the brand's playbook allows for the audience (ADR 0049)", () => {
+    expect(preparePersona(input({ leadGoal: 'quote_request' }), SOLAR)).toMatchObject({
+      ok: true,
+      value: { leadGoal: 'quote_request' },
+    });
+    expect(
+      preparePersona(
+        input({ audience: 'b2b', leadGoal: 'phone_call', name: 'ผู้จัดการโรงงาน' }),
+        SOLAR,
+      ).ok,
+    ).toBe(true);
+    const refused = preparePersona(input({ leadGoal: 'booking_request' }), SOLAR);
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED', details: { field: 'leadGoal' } },
+    });
+    expect(refusal(refused)).toContain(
+      'b2c personas convert by quote_request or line_add or phone_call or form_lead',
+    );
+  });
+
+  it('refuses a consumer persona for a business model that serves none', () => {
+    const b2b = {
+      ...CONTEXT,
+      playbook: resolvePlaybook({ businessModel: 'b2b_sales', claimPacks: [] }),
+    };
+    expect(refusal(preparePersona(input({ leadGoal: 'form_lead' }), b2b))).toContain(
+      'business model serves no b2c personas',
+    );
+  });
+
+  it('runs the health guard only with the health_wellness claim pack', () => {
+    const health = input({ leadGoal: 'quote_request', name: 'คนนอนไม่หลับ' });
+    expect(preparePersona(health, SOLAR).ok).toBe(true);
+    const wellness = {
+      ...SOLAR,
+      playbook: resolvePlaybook({
+        businessModel: 'quote_project',
+        claimPacks: ['health_wellness'],
+      }),
+    };
+    expect(preparePersona(health, wellness)).toMatchObject({
+      ok: false,
+      error: { details: { reason: 'health_condition_segmentation' } },
+    });
   });
 
   it.each([

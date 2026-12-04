@@ -926,6 +926,9 @@ importers:
       '@agency-os/kernel':
         specifier: workspace:*
         version: link:../../platform/kernel
+      '@agency-os/onboarding':
+        specifier: workspace:*
+        version: link:../onboarding
       '@agency-os/outbox':
         specifier: workspace:*
         version: link:../../platform/outbox
@@ -1065,6 +1068,9 @@ importers:
       '@agency-os/kernel':
         specifier: workspace:*
         version: link:../../platform/kernel
+      '@agency-os/onboarding':
+        specifier: workspace:*
+        version: link:../onboarding
       '@agency-os/outbox':
         specifier: workspace:*
         version: link:../../platform/outbox

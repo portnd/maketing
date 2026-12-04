@@ -117,16 +117,17 @@ export function createInsightReadModels(deps: ReadModelDependencies): InsightRea
         return err(new AppError('NOT_FOUND', 'Brand not found'));
       }
       const range = rangeOf(days);
-      const [queries, ga4, campaigns, bookings, icp] = await Promise.all([
+      const [queries, ga4, campaigns, bookings, icp, serviceAreas] = await Promise.all([
         deps.owned.searchQueries(ref, range, MAX_QUERY_ROWS),
         deps.owned.ga4Breakdown(ref, range, TOP_ROWS),
         deps.owned.metaCampaigns(ref, range, TOP_ROWS),
         deps.owned.bookings(ref, range),
         deps.owned.icp(ref),
+        deps.brands.serviceAreas(ref),
       ]);
       return ok({
         ...range,
-        searchConsole: summariseQueries(queries, deps.containsPersonalData),
+        searchConsole: summariseQueries(queries, deps.containsPersonalData, serviceAreas),
         ga4,
         metaAds: { campaigns },
         booking:
