@@ -2693,7 +2693,15 @@ export type paths = {
                   | 'linkedin_post'
                   | 'gbp_post';
                 /** @enum {string} */
-                goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+                goal?:
+                  | 'line_add'
+                  | 'booking_request'
+                  | 'quote_request'
+                  | 'b2b_quote'
+                  | 'phone_call'
+                  | 'form_lead'
+                  | 'purchase'
+                  | 'awareness';
                 guardrailCheck?: {
                   /** Format: date-time */
                   checkedAt: string;
@@ -2703,7 +2711,7 @@ export type paths = {
                     field: 'title' | 'body' | 'hashtags' | 'media_notes';
                     index?: number;
                     /** @enum {string} */
-                    kind: 'prohibited_claim' | 'avoid_term';
+                    kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                     start: number;
                     term: string;
                   }[];
@@ -2880,7 +2888,15 @@ export type paths = {
                   | 'linkedin_post'
                   | 'gbp_post';
                 /** @enum {string} */
-                goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+                goal?:
+                  | 'line_add'
+                  | 'booking_request'
+                  | 'quote_request'
+                  | 'b2b_quote'
+                  | 'phone_call'
+                  | 'form_lead'
+                  | 'purchase'
+                  | 'awareness';
                 guardrailCheck?: {
                   /** Format: date-time */
                   checkedAt: string;
@@ -2890,7 +2906,7 @@ export type paths = {
                     field: 'title' | 'body' | 'hashtags' | 'media_notes';
                     index?: number;
                     /** @enum {string} */
-                    kind: 'prohibited_claim' | 'avoid_term';
+                    kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                     start: number;
                     term: string;
                   }[];
@@ -2999,7 +3015,18 @@ export type paths = {
               | 'blog_post'
               | 'linkedin_post'
               | 'gbp_post';
-            goal?: ('line_add' | 'booking_request' | 'b2b_quote' | 'awareness') | null;
+            goal?:
+              | (
+                  | 'line_add'
+                  | 'booking_request'
+                  | 'quote_request'
+                  | 'b2b_quote'
+                  | 'phone_call'
+                  | 'form_lead'
+                  | 'purchase'
+                  | 'awareness'
+                )
+              | null;
             hashtags?: string[];
             hook?: string | null;
             hookType?:
@@ -3094,7 +3121,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3104,7 +3139,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -3259,7 +3294,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3269,7 +3312,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -3394,7 +3437,18 @@ export type paths = {
               | 'blog_post'
               | 'linkedin_post'
               | 'gbp_post';
-            goal?: ('line_add' | 'booking_request' | 'b2b_quote' | 'awareness') | null;
+            goal?:
+              | (
+                  | 'line_add'
+                  | 'booking_request'
+                  | 'quote_request'
+                  | 'b2b_quote'
+                  | 'phone_call'
+                  | 'form_lead'
+                  | 'purchase'
+                  | 'awareness'
+                )
+              | null;
             hashtags?: string[];
             hook?: string | null;
             hookType?:
@@ -3484,7 +3538,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3494,7 +3556,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -3656,7 +3718,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3666,7 +3736,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -3826,7 +3896,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3836,7 +3914,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -3996,7 +4074,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4006,7 +4092,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -4121,7 +4207,7 @@ export type paths = {
                 field: 'title' | 'body' | 'hashtags' | 'media_notes';
                 index?: number;
                 /** @enum {string} */
-                kind: 'prohibited_claim' | 'avoid_term';
+                kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                 start: number;
                 term: string;
               }[];
@@ -4298,7 +4384,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4308,7 +4402,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -4474,7 +4568,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4484,7 +4586,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -4644,7 +4746,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4654,7 +4764,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -4821,7 +4931,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4831,7 +4949,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -4991,7 +5109,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -5001,7 +5127,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -5161,7 +5287,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -5171,7 +5305,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -7005,7 +7139,15 @@ export type paths = {
               | 'linkedin_post'
               | 'gbp_post';
             /** @enum {string} */
-            goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+            goal?:
+              | 'line_add'
+              | 'booking_request'
+              | 'quote_request'
+              | 'b2b_quote'
+              | 'phone_call'
+              | 'form_lead'
+              | 'purchase'
+              | 'awareness';
             includeComebacks?: boolean;
             limit?: number;
             topic: string;
@@ -7276,7 +7418,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               /** @enum {string} */
               hookType?:
                 | 'question'
@@ -8105,7 +8255,11 @@ export type paths = {
                 b2b_quote: string | null;
                 booking_request: string | null;
                 default: string | null;
+                form_lead: string | null;
                 line_add: string | null;
+                phone_call: string | null;
+                purchase: string | null;
+                quote_request: string | null;
               };
               staleAfterWeeks: number;
             };
@@ -8115,7 +8269,7 @@ export type paths = {
     };
     /**
      * Change the brand's landing pages and freshness settings
-     * @description Landing pages (https) per lead goal, with a default, are where tracking links point: utm_ parameters in them are dropped. halfLifeWeeks (1–52) weights results by recency; staleAfterWeeks (2–52) is how long a lesson may go without fresh evidence. Fields left out stay; null clears a landing page.
+     * @description Landing pages (https) per lead goal, with a default, are where tracking links point: an item's goal page, else the default (always for awareness); utm_ parameters in them are dropped. halfLifeWeeks (1–52) weights results by recency; staleAfterWeeks (2–52) is how long a lesson may go without fresh evidence. Fields left out stay; null clears a landing page.
      */
     put: {
       parameters: {
@@ -8135,7 +8289,11 @@ export type paths = {
               b2b_quote?: string | null;
               booking_request?: string | null;
               default?: string | null;
+              form_lead?: string | null;
               line_add?: string | null;
+              phone_call?: string | null;
+              purchase?: string | null;
+              quote_request?: string | null;
             };
             staleAfterWeeks?: number;
           };
@@ -8154,7 +8312,11 @@ export type paths = {
                 b2b_quote: string | null;
                 booking_request: string | null;
                 default: string | null;
+                form_lead: string | null;
                 line_add: string | null;
+                phone_call: string | null;
+                purchase: string | null;
+                quote_request: string | null;
               };
               staleAfterWeeks: number;
             };

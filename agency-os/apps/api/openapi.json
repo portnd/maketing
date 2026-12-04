@@ -11960,7 +11960,12 @@
                                   "properties": {
                                     "kind": {
                                       "type": "string",
-                                      "enum": ["prohibited_claim", "avoid_term"]
+                                      "enum": [
+                                        "prohibited_claim",
+                                        "avoid_term",
+                                        "pack_claim",
+                                        "unframed_estimate"
+                                      ]
                                     },
                                     "term": { "type": "string" },
                                     "field": {
@@ -12069,7 +12074,16 @@
                           },
                           "goal": {
                             "type": "string",
-                            "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                            "enum": [
+                              "line_add",
+                              "booking_request",
+                              "quote_request",
+                              "b2b_quote",
+                              "phone_call",
+                              "form_lead",
+                              "purchase",
+                              "awareness"
+                            ]
                           },
                           "hook": { "type": "string" },
                           "hookType": {
@@ -12228,7 +12242,16 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                        "enum": [
+                          "line_add",
+                          "booking_request",
+                          "quote_request",
+                          "b2b_quote",
+                          "phone_call",
+                          "form_lead",
+                          "purchase",
+                          "awareness"
+                        ]
                       },
                       { "type": "null" }
                     ]
@@ -12400,7 +12423,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -12503,7 +12531,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -12719,7 +12756,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -12822,7 +12864,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -13006,7 +13057,16 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                        "enum": [
+                          "line_add",
+                          "booking_request",
+                          "quote_request",
+                          "b2b_quote",
+                          "phone_call",
+                          "form_lead",
+                          "purchase",
+                          "awareness"
+                        ]
                       },
                       { "type": "null" }
                     ]
@@ -13187,7 +13247,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -13290,7 +13355,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -13437,7 +13511,15 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "kind": { "type": "string", "enum": ["prohibited_claim", "avoid_term"] },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "prohibited_claim",
+                              "avoid_term",
+                              "pack_claim",
+                              "unframed_estimate"
+                            ]
+                          },
                           "term": { "type": "string" },
                           "field": {
                             "type": "string",
@@ -13611,7 +13693,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -13714,7 +13801,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -13931,7 +14027,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -14034,7 +14135,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -14251,7 +14361,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -14354,7 +14469,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -14571,7 +14695,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -14674,7 +14803,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -14891,7 +15029,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -14994,7 +15137,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -15223,7 +15375,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -15326,7 +15483,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -15558,7 +15724,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -15661,7 +15832,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -15897,7 +16077,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -16000,7 +16185,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -16237,7 +16431,12 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["prohibited_claim", "avoid_term"]
+                                "enum": [
+                                  "prohibited_claim",
+                                  "avoid_term",
+                                  "pack_claim",
+                                  "unframed_estimate"
+                                ]
                               },
                               "term": { "type": "string" },
                               "field": {
@@ -16340,7 +16539,16 @@
                     },
                     "goal": {
                       "type": "string",
-                      "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                      "enum": [
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase",
+                        "awareness"
+                      ]
                     },
                     "hook": { "type": "string" },
                     "hookType": {
@@ -16677,7 +16885,12 @@
                                   "properties": {
                                     "kind": {
                                       "type": "string",
-                                      "enum": ["prohibited_claim", "avoid_term"]
+                                      "enum": [
+                                        "prohibited_claim",
+                                        "avoid_term",
+                                        "pack_claim",
+                                        "unframed_estimate"
+                                      ]
                                     },
                                     "term": { "type": "string" },
                                     "field": {
@@ -16786,7 +16999,16 @@
                           },
                           "goal": {
                             "type": "string",
-                            "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                            "enum": [
+                              "line_add",
+                              "booking_request",
+                              "quote_request",
+                              "b2b_quote",
+                              "phone_call",
+                              "form_lead",
+                              "purchase",
+                              "awareness"
+                            ]
                           },
                           "hook": { "type": "string" },
                           "hookType": {
@@ -27312,7 +27534,16 @@
                   "audience": { "type": "string", "enum": ["b2c", "b2b"] },
                   "goal": {
                     "type": "string",
-                    "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                    "enum": [
+                      "line_add",
+                      "booking_request",
+                      "quote_request",
+                      "b2b_quote",
+                      "phone_call",
+                      "form_lead",
+                      "purchase",
+                      "awareness"
+                    ]
                   },
                   "limit": { "type": "integer", "minimum": 3, "maximum": 5 },
                   "includeComebacks": { "type": "boolean" }
@@ -28157,7 +28388,16 @@
                       "audience": { "type": "string", "enum": ["b2c", "b2b"] },
                       "goal": {
                         "type": "string",
-                        "enum": ["line_add", "booking_request", "b2b_quote", "awareness"]
+                        "enum": [
+                          "line_add",
+                          "booking_request",
+                          "quote_request",
+                          "b2b_quote",
+                          "phone_call",
+                          "form_lead",
+                          "purchase",
+                          "awareness"
+                        ]
                       }
                     },
                     "additionalProperties": false
@@ -29367,9 +29607,22 @@
                         "default": { "type": ["string", "null"] },
                         "line_add": { "type": ["string", "null"] },
                         "booking_request": { "type": ["string", "null"] },
-                        "b2b_quote": { "type": ["string", "null"] }
+                        "quote_request": { "type": ["string", "null"] },
+                        "b2b_quote": { "type": ["string", "null"] },
+                        "phone_call": { "type": ["string", "null"] },
+                        "form_lead": { "type": ["string", "null"] },
+                        "purchase": { "type": ["string", "null"] }
                       },
-                      "required": ["default", "line_add", "booking_request", "b2b_quote"],
+                      "required": [
+                        "default",
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase"
+                      ],
                       "additionalProperties": false
                     },
                     "halfLifeWeeks": {
@@ -29394,7 +29647,7 @@
       "put": {
         "summary": "Change the brand's landing pages and freshness settings",
         "tags": ["growth"],
-        "description": "Landing pages (https) per lead goal, with a default, are where tracking links point: utm_ parameters in them are dropped. halfLifeWeeks (1–52) weights results by recency; staleAfterWeeks (2–52) is how long a lesson may go without fresh evidence. Fields left out stay; null clears a landing page.",
+        "description": "Landing pages (https) per lead goal, with a default, are where tracking links point: an item's goal page, else the default (always for awareness); utm_ parameters in them are dropped. halfLifeWeeks (1–52) weights results by recency; staleAfterWeeks (2–52) is how long a lesson may go without fresh evidence. Fields left out stay; null clears a landing page.",
         "requestBody": {
           "required": true,
           "content": {
@@ -29423,7 +29676,31 @@
                           { "type": "null" }
                         ]
                       },
+                      "quote_request": {
+                        "anyOf": [
+                          { "type": "string", "maxLength": 2048, "format": "uri" },
+                          { "type": "null" }
+                        ]
+                      },
                       "b2b_quote": {
+                        "anyOf": [
+                          { "type": "string", "maxLength": 2048, "format": "uri" },
+                          { "type": "null" }
+                        ]
+                      },
+                      "phone_call": {
+                        "anyOf": [
+                          { "type": "string", "maxLength": 2048, "format": "uri" },
+                          { "type": "null" }
+                        ]
+                      },
+                      "form_lead": {
+                        "anyOf": [
+                          { "type": "string", "maxLength": 2048, "format": "uri" },
+                          { "type": "null" }
+                        ]
+                      },
+                      "purchase": {
                         "anyOf": [
                           { "type": "string", "maxLength": 2048, "format": "uri" },
                           { "type": "null" }
@@ -29476,9 +29753,22 @@
                         "default": { "type": ["string", "null"] },
                         "line_add": { "type": ["string", "null"] },
                         "booking_request": { "type": ["string", "null"] },
-                        "b2b_quote": { "type": ["string", "null"] }
+                        "quote_request": { "type": ["string", "null"] },
+                        "b2b_quote": { "type": ["string", "null"] },
+                        "phone_call": { "type": ["string", "null"] },
+                        "form_lead": { "type": ["string", "null"] },
+                        "purchase": { "type": ["string", "null"] }
                       },
-                      "required": ["default", "line_add", "booking_request", "b2b_quote"],
+                      "required": [
+                        "default",
+                        "line_add",
+                        "booking_request",
+                        "quote_request",
+                        "b2b_quote",
+                        "phone_call",
+                        "form_lead",
+                        "purchase"
+                      ],
                       "additionalProperties": false
                     },
                     "halfLifeWeeks": {
