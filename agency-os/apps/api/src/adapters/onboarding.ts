@@ -50,7 +50,12 @@ export function createBrandBrainFacts(
           if (status === 'failed' || !isCountedKind(kind)) continue;
           documents[kind] = (documents[kind] ?? 0) + count;
         }
-        return { documents, approvedProfileVersion: value.approvedProfileVersion };
+        return {
+          businessModel: value.businessModel,
+          claimPacks: value.claimPacks,
+          documents,
+          approvedProfileVersion: value.approvedProfileVersion,
+        };
       });
     },
   };
@@ -112,6 +117,9 @@ export function toRequirementDto(requirement: RequirementReadiness): ReadinessRe
 
 export function toReadinessDto(report: ReadinessReport): ReadinessDto {
   return {
+    businessModel: report.businessModel,
+    claimPacks: [...report.claimPacks],
+    engineOrder: [...report.engineOrder],
     score: report.score,
     engines: report.engines.map((engine) => ({
       engine: engine.engine,

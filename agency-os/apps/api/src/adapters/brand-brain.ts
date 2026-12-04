@@ -27,7 +27,13 @@ import type {
 } from '../ports.js';
 
 export function toBrandView(brand: BrandRecord): BrandView {
-  return { id: brand.id, name: brand.name, createdAt: brand.createdAt.toISOString() };
+  return {
+    id: brand.id,
+    name: brand.name,
+    businessModel: brand.businessModel,
+    claimPacks: [...brand.claimPacks],
+    createdAt: brand.createdAt.toISOString(),
+  };
 }
 
 export function toDocumentView(document: DocumentRecord): BrandDocumentView {
@@ -133,6 +139,17 @@ export function createBrandBrainAdapter(service: BrandBrainService): BrandBrainP
         await service.getBrand({ tenantId: scope.tenantId, brandId: brandId(id) }),
         toBrandView,
       );
+    },
+
+    async setBusinessModel(scope, id, setting) {
+      const result = await service.setBusinessModel({
+        tenantId: scope.tenantId,
+        brandId: brandId(id),
+        actor: actorOf(scope),
+        businessModel: setting.businessModel,
+        claimPacks: setting.claimPacks,
+      });
+      return map(result, toBrandView);
     },
 
     async listDocuments(scope, id, page) {

@@ -122,6 +122,8 @@ export const DOCUMENT_1 = '00000000-0000-7000-8000-0000000000c1';
 export const brandView = (id = BRAND_1): BrandView => ({
   id,
   name: 'Sonora Sound Studio',
+  businessModel: null,
+  claimPacks: [],
   createdAt: '2026-12-01T03:00:00.000Z',
 });
 
@@ -207,6 +209,12 @@ export function fakeBrandBrain(): BrandBrainPort & {
       answer('listBrands', args, { items: [brandView()], nextAfter: BRAND_1 }),
     createBrand: (...args) => answer('createBrand', args, brandView()),
     getBrand: (...args) => answer('getBrand', args, brandView()),
+    setBusinessModel: (...args) =>
+      answer('setBusinessModel', args, {
+        ...brandView(),
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      }),
     listDocuments: (...args) => answer('listDocuments', args, { items: [documentView()] }),
     addDocument: (...args) =>
       answer('addDocument', args, { document: documentView(), created: true }),
@@ -489,6 +497,9 @@ export function requirementDto(
 
 export function readinessDto(): ReadinessDto {
   return {
+    businessModel: 'quote_project',
+    claimPacks: ['financial_return'],
+    engineOrder: ['media'],
     score: 42,
     engines: [
       {

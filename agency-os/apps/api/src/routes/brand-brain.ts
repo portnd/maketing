@@ -17,13 +17,30 @@ import {
   MAX_TITLE_LENGTH,
   PROFILE_STATUSES,
 } from '@agency-os/brand-brain';
+import { BUSINESS_MODELS, CLAIM_PACKS } from '@agency-os/onboarding';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { access, requireTenantScope } from '../http/access.js';
 import { decodeIdCursor, encodeIdCursor } from '../http/cursor.js';
 import type { BrandBrainPort, IdPage, PageRequest } from '../ports.js';
 
-const brandView = z.object({ id: z.uuid(), name: z.string(), createdAt: z.iso.datetime() });
+const brandView = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  businessModel: z
+    .enum(BUSINESS_MODELS)
+    .nullable()
+    .describe('How the brand sells (ADR 0049); null = the legacy playbook until it is set'),
+  claimPacks: z
+    .array(z.enum(CLAIM_PACKS))
+    .describe('Regulated claim families its copy can touch; empty = none applies'),
+  createdAt: z.iso.datetime(),
+});
+
+const businessModelBody = z.strictObject({
+  businessModel: z.enum(BUSINESS_MODELS),
+  claimPacks: z.array(z.enum(CLAIM_PACKS)).max(CLAIM_PACKS.length),
+});
 
 const documentView = z.object({
   id: z.uuid(),
@@ -197,6 +214,32 @@ export const brandBrainRoutes: FastifyPluginCallbackZod<{
     async (request) =>
       unwrap(
         await brandBrain.getBrand(requireTenantScope(request.principal), request.params.brandId),
+      ),
+  );
+
+  app.put(
+    '/v1/tenants/:tenantId/brands/:brandId/business-model',
+    {
+      config: { access: access.tenant('brand.profile.approve') },
+      schema: {
+        summary: 'Set how the brand sells: its business model and claim packs (ADR 0049)',
+        description:
+          'Every engine reads its playbook from these: conversions, guards, engine order and ' +
+          'wording. Claim packs can switch guards off (no health_wellness: no health guard), so ' +
+          'setting them is a sign-off like approving the profile. Audited.',
+        tags: ['brand-brain'],
+        params: brandParams,
+        body: businessModelBody,
+        response: { 200: brandView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await brandBrain.setBusinessModel(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.body,
+        ),
       ),
   );
 

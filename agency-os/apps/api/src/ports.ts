@@ -65,6 +65,8 @@ import type {
   WindowDays,
 } from '@agency-os/media/contract';
 import type {
+  BusinessModel,
+  ClaimPack,
   Engine,
   Level,
   Owner,
@@ -186,6 +188,9 @@ export interface IdPage<T> {
 export interface BrandView {
   readonly id: string;
   readonly name: string;
+  /** How the brand sells (ADR 0049); null = the legacy playbook until someone sets it. */
+  readonly businessModel: BusinessModel | null;
+  readonly claimPacks: ClaimPack[];
   readonly createdAt: string;
 }
 
@@ -258,6 +263,11 @@ export interface BrandBrainPort {
   ): Promise<Result<IdPage<BrandView>, AppError>>;
   createBrand(scope: TenantAccessScope, name: string): Promise<Result<BrandView, AppError>>;
   getBrand(scope: TenantAccessScope, brandId: string): Promise<Result<BrandView, AppError>>;
+  setBusinessModel(
+    scope: TenantAccessScope,
+    brandId: string,
+    setting: { readonly businessModel: string; readonly claimPacks: readonly string[] },
+  ): Promise<Result<BrandView, AppError>>;
   listDocuments(
     scope: TenantAccessScope,
     brandId: string,
@@ -530,6 +540,9 @@ export interface ReadinessEngineDto {
 }
 
 export interface ReadinessDto {
+  readonly businessModel: BusinessModel | null;
+  readonly claimPacks: readonly ClaimPack[];
+  readonly engineOrder: readonly Engine[];
   readonly score: number;
   readonly engines: readonly ReadinessEngineDto[];
   readonly requirements: readonly ReadinessRequirementDto[];

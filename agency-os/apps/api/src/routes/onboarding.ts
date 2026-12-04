@@ -1,4 +1,6 @@
 import {
+  BUSINESS_MODELS,
+  CLAIM_PACKS,
   ENGINES,
   LEVELS,
   MAX_EVIDENCE_URL_LENGTH,
@@ -59,11 +61,17 @@ export const onboardingRoutes: FastifyPluginCallbackZod<{ onboarding: Onboarding
           'An engine is ready when all its blockers are provided, verified or not applicable. ' +
           'The score (0–100) weighs blockers 5, important 3, nice-to-have 1, and credits ' +
           'verified 100%, provided 80%, missing or requested 0; not-applicable items are left ' +
-          'out. `source: auto` items are derived from Brand Brain and the data connections.',
+          'out. `source: auto` items are derived from Brand Brain and the data connections. Only ' +
+          "requirements that apply to the brand's business model count, and engines come in " +
+          "its playbook's recommended order (`engineOrder`, ADR 0049). Report only: it gates " +
+          'nothing.',
         tags: ['onboarding'],
         params: brandParams,
         response: {
           200: z.object({
+            businessModel: z.enum(BUSINESS_MODELS).nullable(),
+            claimPacks: z.array(z.enum(CLAIM_PACKS)),
+            engineOrder: z.array(z.enum(ENGINES)),
             score,
             engines: z.array(
               z.object({
@@ -83,6 +91,9 @@ export const onboardingRoutes: FastifyPluginCallbackZod<{ onboarding: Onboarding
       const scope = requireTenantScope(request.principal);
       const report = unwrap(await onboarding.getReadiness(scope, request.params.brandId));
       return {
+        businessModel: report.businessModel,
+        claimPacks: [...report.claimPacks],
+        engineOrder: [...report.engineOrder],
         score: report.score,
         engines: report.engines.map((engine) => ({
           ...engine,
