@@ -302,6 +302,7 @@ export function createResearchProgramService(deps: WebDependencies): ResearchPro
         evidenceId: keyword.evidenceId,
         mentionsHealth: keyword.mentionsHealth,
         ranking: keyword.ranking,
+        plannerExport: keyword.plannerExport,
       })),
       competitors: snapshot.competitors.map((competitor) => ({
         id: competitor.id,

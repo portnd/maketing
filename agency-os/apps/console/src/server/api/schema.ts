@@ -10629,6 +10629,425 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/insight/planner-exports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The brand's Keyword Planner exports, newest first (without their rows) */
+    get: {
+      parameters: {
+        query?: {
+          limit?: number;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                decidedAt?: string;
+                /** Format: uuid */
+                decidedBy?: string;
+                /** Format: uuid */
+                evidenceId?: string;
+                /** Format: date */
+                exportedOn: string;
+                /** Format: uuid */
+                id: string;
+                label: string;
+                language: string;
+                locations: string;
+                /** Format: uuid */
+                openApprovalId?: string;
+                /** Format: date */
+                periodFrom: string;
+                /** Format: date */
+                periodTo: string;
+                requestedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                rowCount: number;
+                /** @enum {string} */
+                status: 'pending_approval' | 'approved' | 'rejected';
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Submit a person's own Keyword Planner export for approval
+     * @description ADR 0045. The rows exactly as Google Ads Keyword Planner showed them: each query once with the shown text (`10 – 100`, `1K – 10K`, `1,300`, `1 พัน – 1 หมื่น`), parsed here into a range (a row that cannot be parsed is refused with its index). The export day is in the last 365 days; the period it averaged over ends on or before it. Always stored `pending_approval` with an `insight.planner_export` approval: only a person approving it records its evidence and makes its volumes count. 409 `too_many_pending` beyond 5 waiting exports per brand.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: date */
+            exportedOn: string;
+            label: string;
+            language: string;
+            locations: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            rows: {
+              query: string;
+              shown: string;
+            }[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              /** Format: uuid */
+              evidenceId?: string;
+              /** Format: date */
+              exportedOn: string;
+              /** Format: uuid */
+              id: string;
+              label: string;
+              language: string;
+              locations: string;
+              /** Format: uuid */
+              openApprovalId?: string;
+              /** Format: date */
+              periodFrom: string;
+              /** Format: date */
+              periodTo: string;
+              requestedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              rowCount: number;
+              rows: {
+                max: number;
+                min: number;
+                query: string;
+                shown: string;
+              }[];
+              /** @enum {string} */
+              status: 'pending_approval' | 'approved' | 'rejected';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/insight/planner-exports/{exportId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One Keyword Planner export with every row as Planner showed it */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          exportId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              /** Format: uuid */
+              evidenceId?: string;
+              /** Format: date */
+              exportedOn: string;
+              /** Format: uuid */
+              id: string;
+              label: string;
+              language: string;
+              locations: string;
+              /** Format: uuid */
+              openApprovalId?: string;
+              /** Format: date */
+              periodFrom: string;
+              /** Format: date */
+              periodTo: string;
+              requestedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              rowCount: number;
+              rows: {
+                max: number;
+                min: number;
+                query: string;
+                shown: string;
+              }[];
+              /** @enum {string} */
+              status: 'pending_approval' | 'approved' | 'rejected';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/insight/planner-exports/{exportId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve a Keyword Planner export: its volumes count as demand
+     * @description Decides the export’s open `insight.planner_export` approval in the same transaction, by the people who approve the Brand Profile. Approving records one `keyword_planner` / `manual` evidence row in the approver’s name and links it. 409 when nothing is pending.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          exportId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              /** Format: uuid */
+              evidenceId?: string;
+              /** Format: date */
+              exportedOn: string;
+              /** Format: uuid */
+              id: string;
+              label: string;
+              language: string;
+              locations: string;
+              /** Format: uuid */
+              openApprovalId?: string;
+              /** Format: date */
+              periodFrom: string;
+              /** Format: date */
+              periodTo: string;
+              requestedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              rowCount: number;
+              rows: {
+                max: number;
+                min: number;
+                query: string;
+                shown: string;
+              }[];
+              /** @enum {string} */
+              status: 'pending_approval' | 'approved' | 'rejected';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/insight/planner-exports/{exportId}/reject': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reject a Keyword Planner export (its rows stay for the record)
+     * @description Decides the export’s open `insight.planner_export` approval in the same transaction, by the people who approve the Brand Profile. Approving records one `keyword_planner` / `manual` evidence row in the approver’s name and links it. 409 when nothing is pending.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          exportId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: date-time */
+              decidedAt?: string;
+              /** Format: uuid */
+              decidedBy?: string;
+              /** Format: uuid */
+              evidenceId?: string;
+              /** Format: date */
+              exportedOn: string;
+              /** Format: uuid */
+              id: string;
+              label: string;
+              language: string;
+              locations: string;
+              /** Format: uuid */
+              openApprovalId?: string;
+              /** Format: date */
+              periodFrom: string;
+              /** Format: date */
+              periodTo: string;
+              requestedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              rowCount: number;
+              rows: {
+                max: number;
+                min: number;
+                query: string;
+                shown: string;
+              }[];
+              /** @enum {string} */
+              status: 'pending_approval' | 'approved' | 'rejected';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/launch': {
     parameters: {
       query?: never;
@@ -19832,6 +20251,20 @@ export type paths = {
                 /** @enum {string} */
                 language: 'th' | 'en';
                 mentionsHealth: boolean;
+                plannerExport?: {
+                  /** Format: uuid */
+                  evidenceId: string;
+                  /** Format: date */
+                  exportedOn: string;
+                  /** Format: uuid */
+                  exportId: string;
+                  label: string;
+                  /** Format: date */
+                  periodFrom: string;
+                  /** Format: date */
+                  periodTo: string;
+                  shown: string;
+                } | null;
                 query: string;
                 ranking: {
                   clicks: number;
@@ -20437,6 +20870,20 @@ export type paths = {
                 /** @enum {string} */
                 language: 'th' | 'en';
                 mentionsHealth: boolean;
+                plannerExport: {
+                  /** Format: uuid */
+                  evidenceId: string;
+                  /** Format: date */
+                  exportedOn: string;
+                  /** Format: uuid */
+                  exportId: string;
+                  label: string;
+                  /** Format: date */
+                  periodFrom: string;
+                  /** Format: date */
+                  periodTo: string;
+                  shown: string;
+                } | null;
                 query: string;
                 ranking: {
                   clicks: number;
@@ -20478,6 +20925,7 @@ export type paths = {
                 ranking: number;
                 rankingTop10: number;
                 total: number;
+                withPlannerVolume: number;
                 withVolume: number;
               };
             };
@@ -20540,6 +20988,20 @@ export type paths = {
               /** @enum {string} */
               language: 'th' | 'en';
               mentionsHealth: boolean;
+              plannerExport: {
+                /** Format: uuid */
+                evidenceId: string;
+                /** Format: date */
+                exportedOn: string;
+                /** Format: uuid */
+                exportId: string;
+                label: string;
+                /** Format: date */
+                periodFrom: string;
+                /** Format: date */
+                periodTo: string;
+                shown: string;
+              } | null;
               query: string;
               ranking: {
                 clicks: number;

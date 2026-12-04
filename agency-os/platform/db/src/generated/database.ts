@@ -895,6 +895,39 @@ export interface InsightPersonas {
   updated_at: Generated<Timestamp>;
 }
 
+export interface InsightPlannerExportRows {
+  created_at: Generated<Timestamp>;
+  export_id: string;
+  query: string;
+  shown: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  volume_max: Int8;
+  volume_min: Int8;
+}
+
+export interface InsightPlannerExports {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  evidence_id: string | null;
+  exported_on: Timestamp;
+  id: string;
+  label: string;
+  language: string;
+  locations: string;
+  open_approval_id: string | null;
+  period_from: Timestamp;
+  period_to: Timestamp;
+  requested_by_id: string;
+  requested_by_type: string;
+  row_count: Int8;
+  status: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface LocalSearchAreaPages {
   area: string;
   area_key: string;
@@ -1669,6 +1702,8 @@ export interface DB {
   'insight.findings': InsightFindings;
   'insight.persona_findings': InsightPersonaFindings;
   'insight.personas': InsightPersonas;
+  'insight.planner_export_rows': InsightPlannerExportRows;
+  'insight.planner_exports': InsightPlannerExports;
   'local_search.area_pages': LocalSearchAreaPages;
   'local_search.geo_fact_checks': LocalSearchGeoFactChecks;
   'local_search.locations': LocalSearchLocations;

@@ -236,8 +236,17 @@ describe('brand research over MCP', () => {
       ],
       [
         'record_keyword',
-        { ...brand, ...KEYWORD, source: 'keyword_planner' },
-        'Keyword Planner is not available',
+        { ...brand, ...KEYWORD, source: 'keyword_planner', evidenceId: undefined },
+        'cites the evidenceId of the approved export',
+      ],
+      [
+        'record_keyword',
+        {
+          ...brand,
+          ...KEYWORD,
+          volume: { min: 1, max: 2, source: 'keyword_planner' },
+        },
+        'never type a Keyword Planner volume',
       ],
       ['record_keyword', { ...brand, ...KEYWORD, evidenceId: undefined }, 'cites the evidence'],
       [
@@ -351,7 +360,10 @@ describe('brand research over MCP', () => {
       'record_opportunity',
       'record_geo_observation',
       'submit_research_for_approval',
-      'Keyword Planner is not available yet',
+      'Never claim Planner numbers you were not given',
+      'record_planner_export',
+      'Never type a Planner volume on a keyword',
+      "source keyword_planner and the export's evidenceId",
     ]) {
       expect(text).toContain(phrase);
     }
@@ -375,6 +387,9 @@ describe('keyword pre-call checks', () => {
     expect(
       keywordProblem({ source: 'search_console', volume: { source: 'keyword_planner' } }),
     ).toContain('Keyword Planner');
+    // A Planner keyword cites the approved export; the API checks the query is in it.
+    expect(keywordProblem({ source: 'keyword_planner' })).toContain('approved export');
+    expect(keywordProblem({ source: 'keyword_planner', evidenceId: EVIDENCE })).toBeUndefined();
   });
 });
 

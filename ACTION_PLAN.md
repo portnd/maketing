@@ -64,6 +64,7 @@
 | D9 | อนุมัติ ADR 0033 (Web Engine) และลำดับงาน | **อนุมัติตามค่าที่แนะนำ (2026-12-02):** อนุมัติ แล้วเริ่ม Web 0 (research foundation, ข้อ 8.15.10) ต่อจาก Sprint 8 เพราะต้องใช้ creative registry, Keycloak และ Cloudflare ที่ขึ้นใน Sprint 7–8 | Web Engine ทั้งหมด (ข้อ 8.14) |
 | D13 | อนุมัติรายการแหล่งข้อมูลวิจัยและกติกาการเก็บ (ตารางข้อ 8.15.4) | **อนุมัติตามค่าที่แนะนำ (2026-12-02):** อนุมัติตามตาราง: API ทางการ + ให้ chat อ่านหน้าสาธารณะทีละหน้า, ไม่ crawl, ไม่เก็บข้อมูลส่วนบุคคล; Pantip ใช้ได้หลังตรวจข้อตกลงการใช้งาน | ขั้น Research (Web 0) |
 | D14 | เป้าหมายและ conversion หลักของเว็บลูกค้า #1 | **อนุมัติตามค่าที่แนะนำ (2026-12-02):** B2C: เพิ่มเพื่อน LINE และขอจอง; B2B: ขอใบเสนอราคา; KPI วัดเทียบ baseline ที่ 30/90 วัน | Launch Brief (ขั้น intake) |
+| D17 | แหล่ง demand ของแบรนด์ที่ไม่มีเว็บ (ไม่มี Search Console และยังไม่มี token Keyword Planner) | **ตัดสิน 2026-12-03:** รับปริมาณค้นหาที่ Founder export เองจาก Google Ads Keyword Planner ของตัวเอง ส่งผ่าน MCP แล้วคนอนุมัติใน Console; **ไม่ลดเกณฑ์** `DOSSIER_THRESHOLDS` หรือสูตรคะแนน | ADR 0045: `opportunities_ranked` ผ่านได้สำหรับแบรนด์ที่ไม่มีเว็บ (ลูกค้า #1) |
 
 ### 2.2 Tech Stack (ตัดสินใจแล้ว แต่ละข้อจะมี ADR ใน `docs/adr/`)
 
@@ -972,7 +973,14 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
     - ด่าน `web.launch.personas_confirmed` (สิทธิ์ `web.launch.approve_client`) ต้องมี persona ที่ยืนยันแล้วและไม่เก่าครบทุกกลุ่มใน brief ตรวจทั้งตอนส่งและตอนตัดสิน
     - ย้อนขั้นได้พร้อมเหตุผลจากรายการที่กำหนด และ audit ทุกครั้ง
   - **Intake (D14):** เป้าหมาย 1–3 ข้อ, กลุ่ม B2C/B2B พร้อม conversion หลัก, เว็บเดิม, ข้อจำกัด และ baseline 28/90 วันจาก analytics (sessions, key events, อัตรา, คลิก/impression/CTR, คำค้นใน 10 อันดับแรก, ลีด Meta)
-  - **Keyword universe:** intent 5 แบบ + cluster + แหล่ง (`search_console` ตรวจว่ามีในข้อมูลจริง, `chat_recorded` ต้องอ้างหลักฐาน, Keyword Planner ผ่าน collector เท่านั้น) ปริมาณค้นหาเก็บเป็นช่วงพร้อมแหล่ง และอันดับปัจจุบันจาก Search Console
+  - **Keyword universe:** intent 5 แบบ + cluster + แหล่ง (`search_console` ตรวจว่ามีในข้อมูลจริง, `chat_recorded` ต้องอ้างหลักฐาน, Keyword Planner ผ่าน collector หรือไฟล์ export ที่คนอนุมัติแล้ว ดู ADR 0045) ปริมาณค้นหาเก็บเป็นช่วงพร้อมแหล่ง และอันดับปัจจุบันจาก Search Console
+  - **ปริมาณค้นหาจากไฟล์ export ของ Founder (D17, ADR 0045, 2026-12-03, รอ merge):**
+    - ตาราง `insight.planner_exports` + `insight.planner_export_rows` (migration 0050, FORCE RLS, ไม่มี DELETE, แถวแก้ไม่ได้) และ CHECK ของหลักฐานยอมให้ `keyword_planner` เป็น `manual` (เพิ่ม `NOT VALID` แล้ว validate ใน 0051)
+    - chat ส่งไฟล์ผ่าน `record_planner_export`: เก็บข้อความที่ Planner แสดงตรงตัว (`10 – 100`, `1K – 10K`) และ server แปลงเป็นช่วงเอง จากนั้นรออนุมัติ (`insight.planner_export`)
+    - คนที่มีสิทธิ์ `brand.profile.approve` อนุมัติในแท็บ "กลุ่มลูกค้า": ระบบบันทึกหลักฐาน `keyword_planner`/`manual` ในชื่อผู้อนุมัติ, audit + outbox ครบ
+    - keyword universe อ่านปริมาณจาก export ล่าสุดที่อนุมัติแล้วและไม่เกิน 365 วัน (query เดียวทั้ง universe) แทนช่วงที่ chat เห็นบนหน้าเว็บ
+    - keyword ที่มาจาก export บันทึกเป็น `keyword_planner` ได้เมื่ออ้าง evidence ของ export นั้น (API ตรวจ) ส่วน chat พิมพ์ปริมาณ Planner เองไม่ได้
+    - Console ติดป้าย "Planner (export)" ในตาราง keyword และใน dossier export
   - **คู่แข่งและ gap:** หัวข้อจากหน้าของคู่แข่งเอง (ตรวจโดเมน) อ้างหลักฐาน และตาราง gap ที่คำนวณเทียบอันดับของแบรนด์
   - **Content opportunity:** คะแนน = demand × gap × intent fit × persona fit (ตัวละ 0–3 คำนวณจากข้อมูล) หัวข้อที่เป็นภาวะสุขภาพหรือต้องใช้คำกล่าวอ้างต้องห้ามไปอยู่ในรายการห้ามใช้พร้อมมุมทดแทน และส่งเป็นไอเดียเข้า Content Engine ได้ครั้งเดียว
   - **GEO baseline:** ชุดคำถาม + คำตอบที่ chat บันทึกต่อ assistant ต่อวัน (ไม่มีการถาม AI อัตโนมัติ) สรุป share of voice เก็บเป็น baseline และเทียบที่ 30/90 วัน
@@ -987,7 +995,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
     - Console แท็บ "เปิดตัวเว็บ" + หน้า dossier ที่พิมพ์ได้ + export CSV/Markdown
     - MCP 14 เครื่องมือ (ไม่มีเครื่องมืออนุมัติด่าน) + prompt `launch_intake` และ `research_market_and_audience`
   - **Eval `launch_research`:** 44 เคสพร้อมตัวตรวจแบบ deterministic ที่รันในเทสต์ปกติ ส่วนการรันกับโมเดลจริงทำเองผ่าน `llm-evals.yml`
-  - **ยังรอ:** token Keyword Planner ระดับ Basic (C5), คีย์ YouTube (C12), ตรวจ quota ของ PSI และ Web 1 (strategy + ปลดล็อกขั้นถัดไป)
+  - **ยังรอ:** token Keyword Planner ระดับ Basic (C5; ระหว่างรอใช้ไฟล์ export ตาม D17), คีย์ YouTube (C12), ตรวจ quota ของ PSI และ Web 1 (strategy + ปลดล็อกขั้นถัดไป)
   - Exit criteria ของ Web 0 (dossier ของลูกค้า #1 ผ่านด่าน) ต้องใช้ข้อมูลวิจัยจริงของลูกค้า #1 ซึ่งทำใน chat หลัง merge
 - **Definition of Done ของทุก sprint:** ตาม ENGINEERING_STANDARDS ข้อ 10 (เทสต์ในการเปลี่ยนแปลงเดียวกัน, `pnpm verify` ผ่าน, isolation + authorization suite ผ่าน, Semgrep 0, อัปเดต OpenAPI, data catalog และข้อ 17+ ของแผนนี้พร้อมผลจริง)
 - **ก่อนเริ่ม Web 0 Founder ต้องตัดสิน/จัดหา:** D9, D13, D14 และ C12–C14 (ข้อ 5); D15–D16 ตัดสินได้ระหว่าง Web 0–2
@@ -1304,6 +1312,10 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-05** — v1.43 ปริมาณค้นหาจาก Keyword Planner ที่ Founder export เอง (D17, ADR 0045; แก้ ADR 0035 และ 0044):
+  - insight: ไฟล์ export + แถว (migration 0050–0051), ส่งผ่าน MCP `record_planner_export` / `list_planner_exports`, อนุมัติหรือปฏิเสธโดยคนใน Console (API 5 route), อนุมัติแล้วบันทึกหลักฐาน `keyword_planner`/`manual`
+  - web: keyword universe, คะแนน opportunity และ dossier อ่านปริมาณจาก export ที่อนุมัติแล้ว; ไม่เปลี่ยนเกณฑ์หรือสูตร
+  - `D13_RULES` และพรอมต์ `research_market_and_audience` ขั้น 3a บอกให้ขอไฟล์ export จาก Founder แทนการเดาตัวเลข
 - **2026-12-04** — v1.42 Provisioning workspace ลูกค้า สมาชิก และงบ (ADR 0048; Founder ตัดสิน 2026-12-04 ให้ลูกค้า #2 เป็นต้นไปมี workspace ของตัวเอง และเชิญด้วยลิงก์ใช้ครั้งเดียวเพราะ Keycloak stage 0 ไม่มี SMTP):
   - **Platform operator** (`core.platform_operators`, ให้สิทธิ์ด้วย SQL เท่านั้น: `provision-founder.sql`) สร้าง workspace + งบ AI ต่อเดือน + ลิงก์เชิญคนแรก, ระงับ/เปิดใช้ และตั้งงบที่ Console `/admin`; API `/v1/platform/*` ไม่สนใจ role ใน tenant
   - **Role DB แยก `agency_provisioner`** (ไม่มี BYPASSRLS, grant ระดับคอลัมน์, เขียนได้เฉพาะ tenant ที่ transaction ประกาศ, อ่านคำเชิญข้าม tenant ได้แค่แถวที่ token hash ตรง) + pool แยก `DATABASE_PROVISIONER_URL` (migration 0049)

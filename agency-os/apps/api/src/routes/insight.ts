@@ -18,10 +18,16 @@ import {
   MAX_PERSONA_DESCRIPTION_CHARS,
   MAX_PERSONA_FINDINGS,
   MAX_PERSONA_NAME_CHARS,
+  MAX_PLANNER_LABEL_CHARS,
+  MAX_PLANNER_QUERY_CHARS,
+  MAX_PLANNER_ROWS,
+  MAX_PLANNER_SHOWN_CHARS,
+  MAX_PLANNER_TARGETING_CHARS,
   MAX_URL_LENGTH,
   MIN_LEAD_DAYS,
   MIN_OWNED_DAYS,
   PERSONA_STATUSES,
+  PLANNER_EXPORT_STATUSES,
   SEARCH_INTENT_NAMES,
   STRENGTH_LABELS,
 } from '@agency-os/insight/contract';
@@ -57,6 +63,39 @@ const evidenceView = z.object({
   observedOn: z.iso.date(),
   recordedBy: actor,
   createdAt: z.iso.datetime(),
+});
+
+const plannerExportParams = brandParams.extend({ exportId: z.uuid() });
+
+const plannerExportView = z.object({
+  id: z.uuid(),
+  brandId: z.uuid(),
+  label: z.string(),
+  exportedOn: z.iso.date(),
+  periodFrom: z.iso.date(),
+  periodTo: z.iso.date(),
+  locations: z.string(),
+  language: z.string(),
+  rowCount: z.number().int(),
+  status: z.enum(PLANNER_EXPORT_STATUSES),
+  openApprovalId: z.uuid().optional(),
+  evidenceId: z.uuid().optional(),
+  requestedBy: actor,
+  decidedBy: z.uuid().optional(),
+  decidedAt: z.iso.datetime().optional(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+
+const plannerExportDetail = plannerExportView.extend({
+  rows: z.array(
+    z.object({
+      query: z.string(),
+      shown: z.string(),
+      min: z.number().int(),
+      max: z.number().int(),
+    }),
+  ),
 });
 
 const strengthView = z.object({
@@ -538,6 +577,138 @@ export const insightRoutes: FastifyPluginCallbackZod<{ insight: InsightPort }> =
         ),
       ),
   );
+
+  app.post(
+    `${base}/planner-exports`,
+    {
+      config: { access: access.tenant('insight.write') },
+      schema: {
+        summary: "Submit a person's own Keyword Planner export for approval",
+        description:
+          'ADR 0045. The rows exactly as Google Ads Keyword Planner showed them: each query once ' +
+          'with the shown text (`10 – 100`, `1K – 10K`, `1,300`, `1 พัน – 1 หมื่น`), parsed here ' +
+          'into a range (a row that cannot be parsed is refused with its index). The export day ' +
+          'is in the last 365 days; the period it averaged over ends on or before it. Always ' +
+          'stored `pending_approval` with an `insight.planner_export` approval: only a person ' +
+          'approving it records its evidence and makes its volumes count. 409 `too_many_pending` ' +
+          'beyond 5 waiting exports per brand.',
+        tags: ['insight'],
+        params: brandParams,
+        body: z.strictObject({
+          label: text(MAX_PLANNER_LABEL_CHARS),
+          exportedOn: z.iso.date(),
+          periodFrom: z.iso.date(),
+          periodTo: z.iso.date(),
+          locations: text(MAX_PLANNER_TARGETING_CHARS),
+          language: text(MAX_PLANNER_TARGETING_CHARS),
+          rows: z
+            .array(
+              z.strictObject({
+                query: text(MAX_PLANNER_QUERY_CHARS),
+                shown: text(MAX_PLANNER_SHOWN_CHARS),
+              }),
+            )
+            .min(1)
+            .max(MAX_PLANNER_ROWS),
+        }),
+        response: { 201: plannerExportDetail },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .code(201)
+        .send(
+          unwrap(
+            await insight.recordPlannerExport(
+              requireTenantScope(request.principal),
+              request.params.brandId,
+              request.body,
+            ),
+          ),
+        ),
+  );
+
+  app.get(
+    `${base}/planner-exports`,
+    {
+      config: { access: access.tenant('insight.read') },
+      schema: {
+        summary: "The brand's Keyword Planner exports, newest first (without their rows)",
+        tags: ['insight'],
+        params: brandParams,
+        querystring: z.object({
+          limit: z.coerce.number().int().min(1).max(MAX_PAGE).default(50),
+        }),
+        response: { 200: z.object({ items: z.array(plannerExportView) }) },
+      },
+    },
+    async (request) => ({
+      items: unwrap(
+        await insight.listPlannerExports(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.query.limit,
+        ),
+      ),
+    }),
+  );
+
+  app.get(
+    `${base}/planner-exports/:exportId`,
+    {
+      config: { access: access.tenant('insight.read') },
+      schema: {
+        summary: 'One Keyword Planner export with every row as Planner showed it',
+        tags: ['insight'],
+        params: plannerExportParams,
+        response: { 200: plannerExportDetail },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await insight.getPlannerExport(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.exportId,
+        ),
+      ),
+  );
+
+  const plannerDecisionRoute = (path: 'approve' | 'reject') => {
+    app.post(
+      `${base}/planner-exports/:exportId/${path}`,
+      {
+        config: { access: access.tenant('brand.profile.approve') },
+        schema: {
+          summary:
+            path === 'approve'
+              ? 'Approve a Keyword Planner export: its volumes count as demand'
+              : 'Reject a Keyword Planner export (its rows stay for the record)',
+          description:
+            'Decides the export’s open `insight.planner_export` approval in the same transaction, ' +
+            'by the people who approve the Brand Profile. Approving records one `keyword_planner` ' +
+            '/ `manual` evidence row in the approver’s name and links it. 409 when nothing is ' +
+            'pending.',
+          tags: ['insight'],
+          params: plannerExportParams,
+          body: z.strictObject({ note: z.string().max(MAX_NOTE_CHARS).optional() }),
+          response: { 200: plannerExportDetail },
+        },
+      },
+      async (request) =>
+        unwrap(
+          await insight.decidePlannerExport(
+            requireTenantScope(request.principal),
+            request.params.brandId,
+            request.params.exportId,
+            path,
+            request.body.note,
+          ),
+        ),
+    );
+  };
+  plannerDecisionRoute('approve');
+  plannerDecisionRoute('reject');
 
   app.get(
     `${base}/owned-audience`,

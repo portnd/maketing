@@ -19,6 +19,7 @@ import type {
   ContentItemDto,
   ContentPort,
   EvidenceDto,
+  PlannerExportDetailDto,
   FindingDto,
   GrowthPort,
   InsightPort,
@@ -1097,6 +1098,29 @@ export const EVIDENCE_1 = '00000000-0000-7000-8000-0000000000e1';
 export const FINDING_1 = '00000000-0000-7000-8000-0000000000e2';
 export const PERSONA_1 = '00000000-0000-7000-8000-0000000000e3';
 
+export function plannerExportDto(
+  overrides: Partial<PlannerExportDetailDto> = {},
+): PlannerExportDetailDto {
+  return {
+    id: EVIDENCE_1,
+    brandId: BRAND_ID,
+    label: 'Seed keywords',
+    exportedOn: '2026-12-01',
+    periodFrom: '2025-12-01',
+    periodTo: '2026-11-30',
+    locations: 'Thailand',
+    language: 'Thai',
+    rowCount: 1,
+    status: 'pending_approval',
+    openApprovalId: EVIDENCE_1,
+    requestedBy: { type: 'user', id: 'user-1' },
+    createdAt: '2026-12-02T04:00:00.000Z',
+    updatedAt: '2026-12-02T04:00:00.000Z',
+    rows: [{ query: 'sound bath', shown: '1K – 10K', min: 1_000, max: 10_000 }],
+    ...overrides,
+  };
+}
+
 export function evidenceDto(overrides: Partial<EvidenceDto> = {}): EvidenceDto {
   return {
     id: EVIDENCE_1,
@@ -1248,6 +1272,22 @@ export function fakeInsight(): InsightPort & {
       ),
     ownedAudience: (...args) => answer('ownedAudience', args, ownedAudienceDto()),
     personaLeads: (...args) => answer('personaLeads', args, personaLeadsDto()),
+    recordPlannerExport: (...args) => answer('recordPlannerExport', args, plannerExportDto()),
+    listPlannerExports: (...args) => {
+      const { rows: _rows, ...summary } = plannerExportDto();
+      return answer('listPlannerExports', args, [summary]);
+    },
+    getPlannerExport: (...args) => answer('getPlannerExport', args, plannerExportDto()),
+    decidePlannerExport: (...args) => {
+      const { openApprovalId: _open, ...pending } = plannerExportDto();
+      return answer('decidePlannerExport', args, {
+        ...pending,
+        status: 'approved' as const,
+        evidenceId: EVIDENCE_1,
+        decidedBy: EVIDENCE_1,
+        decidedAt: '2026-12-02T04:00:00.000Z',
+      });
+    },
   };
   return Object.assign(port, methods);
 }

@@ -71,9 +71,11 @@ const CONFLICTS: Readonly<Record<string, string>> = {
     "each audience converts only by the conversions the brand's playbook allows (get_brand_profile: playbook.conversionsByAudience)",
   health_condition_segmentation: `it names a health condition. ${HEALTH_REFRAME_HINT}`,
   collector_only_source:
-    'Keyword Planner data comes only from its collector, which is not available yet (it needs a Basic token)',
+    'never type a Keyword Planner volume: volumes come from its collector (not available yet) or from a person’s approved export (record_planner_export), and attach on their own',
+  not_in_planner_export:
+    'that query is not in the approved Keyword Planner export whose evidenceId you cited (list_planner_exports shows the approved ones)',
   evidence_required:
-    'what you saw on a public page must cite the evidence you recorded (record_evidence first)',
+    'cite the evidence: what you saw on a public page (record_evidence first), or the approved Keyword Planner export a keyword_planner query comes from',
   not_in_search_console:
     'that query is not in the brand’s Search Console data; record it as chat_recorded with its evidence',
   unknown_evidence:
@@ -130,8 +132,11 @@ export function keywordProblem(keyword: {
   readonly volume?: { readonly source: (typeof VOLUME_SOURCES)[number] } | undefined;
   readonly evidenceId?: string | undefined;
 }): string | undefined {
-  if (keyword.source === 'keyword_planner' || keyword.volume?.source === 'keyword_planner') {
-    return 'Keyword Planner is not available yet (it needs a Basic token): never claim Planner data';
+  if (keyword.volume?.source === 'keyword_planner') {
+    return 'never type a Keyword Planner volume: a person’s approved export (record_planner_export) attaches its volumes on its own';
+  }
+  if (keyword.source === 'keyword_planner' && keyword.evidenceId === undefined) {
+    return 'a keyword_planner keyword cites the evidenceId of the approved export that holds the query (list_planner_exports)';
   }
   if (keyword.source === 'chat_recorded' && keyword.evidenceId === undefined) {
     return 'a chat_recorded keyword cites the evidence you recorded from the page (evidenceId)';
@@ -179,7 +184,7 @@ export function registerResearchTools(server: McpServer, api: AgencyApi, token: 
     'record_keyword',
     {
       title: 'Record a keyword',
-      description: `Adds a query to the brand's keyword universe (recording the same query again replaces it): Thai or English, its intent (informational, commercial, transactional, navigational, local) and a cluster. Sources: search_console (the query is in the brand's Search Console data; the API checks) or chat_recorded (you saw it on a public page: SERP, People Also Ask, Trends; cite the evidence id). Volumes are ranges with their source, only when a page you read shows them. Keyword Planner is not available yet. Health-condition queries are kept as demand and flagged, never targeted. Aim for at least ${String(DOSSIER_THRESHOLDS.minKeywords)} keywords.${UNTRUSTED}`,
+      description: `Adds a query to the brand's keyword universe (recording the same query again replaces it): Thai or English, its intent (informational, commercial, transactional, navigational, local) and a cluster. Sources: search_console (the query is in the brand's Search Console data; the API checks), chat_recorded (you saw it on a public page: SERP, People Also Ask, Trends; cite the evidence id) or keyword_planner (the query is in a person's Keyword Planner export that was approved in the Ops Console; cite that export's evidenceId from list_planner_exports; the API checks). Volumes are ranges with their source, only when a page you read shows them (chat_recorded). Never type a Keyword Planner volume: an approved export's volumes attach to matching queries on their own and win over a page's range. Health-condition queries are kept as demand and flagged, never targeted. Aim for at least ${String(DOSSIER_THRESHOLDS.minKeywords)} keywords.${UNTRUSTED}`,
       inputSchema: {
         tenantId,
         brandId,
@@ -195,7 +200,10 @@ export function registerResearchTools(server: McpServer, api: AgencyApi, token: 
             source: z.enum(VOLUME_SOURCES),
           })
           .optional(),
-        evidenceId: z.uuid().optional().describe('The evidence you recorded from the page'),
+        evidenceId: z
+          .uuid()
+          .optional()
+          .describe('The evidence you recorded from the page, or the approved Planner export’s'),
       },
       annotations: ADDS,
     },
@@ -210,7 +218,7 @@ export function registerResearchTools(server: McpServer, api: AgencyApi, token: 
     'list_keyword_universe',
     {
       title: 'List the keyword universe',
-      description: `The brand's keywords by cluster with where the brand ranks now (Search Console, 28 days), the counts by intent and how many have a volume.${UNTRUSTED}`,
+      description: `The brand's keywords by cluster with where the brand ranks now (Search Console, 28 days), the counts by intent and how many have a volume (and how many came from a person's approved Keyword Planner export: plannerExport names it, with the text Planner showed).${UNTRUSTED}`,
       inputSchema: {
         tenantId,
         brandId,

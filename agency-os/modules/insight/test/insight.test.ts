@@ -17,9 +17,10 @@ import type {
   PersonaLeadSource,
 } from '../src/application/ports.js';
 import { createInsightReadModels } from '../src/application/read-models.js';
-import type { BrandId } from '../src/domain/common.js';
+import { addDays, bangkokDate, type BrandId } from '../src/domain/common.js';
 import type { EvidenceInput } from '../src/domain/evidence.js';
 import type { PersonaInput } from '../src/domain/persona.js';
+import type { PlannerExportInput } from '../src/domain/planner-export.js';
 import { campaignCode } from '../src/domain/persona-leads.js';
 import {
   createInsightTenantDirectory,
@@ -28,6 +29,7 @@ import {
   toEvidence,
   toFinding,
   toPersona,
+  toPlannerExport,
 } from '../src/infrastructure/kysely-insight.js';
 import { createBrandFacts } from '../src/infrastructure/sources.js';
 
@@ -966,6 +968,344 @@ describe('insight (PostgreSQL)', () => {
         [],
       ),
     ).toThrow(/persona status/);
+  });
+
+  describe('Keyword Planner exports (ADR 0045)', () => {
+    const today = () => bangkokDate(clock.now());
+    const plannerInput = (overrides: Partial<PlannerExportInput> = {}): PlannerExportInput => ({
+      label: 'Seed keywords',
+      exportedOn: today(),
+      periodFrom: addDays(today(), -365),
+      periodTo: addDays(today(), -1),
+      locations: 'Thailand',
+      language: 'Thai',
+      rows: [
+        { query: 'Sound Bath', shown: '1K – 10K' },
+        { query: 'ซาวด์บาธ ที่บ้าน', shown: '10 – 100' },
+      ],
+      ...overrides,
+    });
+
+    it('keeps a submitted export pending behind an insight.planner_export approval', async () => {
+      const ref = await brand();
+      const submitted = value(await service.recordPlannerExport(ref, plannerInput(), CHAT));
+      expect(submitted).toMatchObject({
+        status: 'pending_approval',
+        evidenceId: null,
+        rowCount: 2,
+        requestedBy: CHAT,
+        rows: [
+          { query: 'sound bath', shown: '1K – 10K', min: 1_000, max: 10_000 },
+          { query: 'ซาวด์บาธ ที่บ้าน', shown: '10 – 100', min: 10, max: 100 },
+        ],
+      });
+      const [approval] = await admin<{
+        kind: string;
+        status: string;
+        subject_type: string;
+        subject_id: string;
+        payload: Record<string, unknown>;
+      }>(
+        'SELECT kind, status, subject_type, subject_id, payload FROM core.approval_requests WHERE id = $1',
+        [submitted.openApprovalId],
+      );
+      expect(approval).toEqual({
+        kind: 'insight.planner_export',
+        status: 'pending',
+        subject_type: 'planner_export',
+        subject_id: submitted.id,
+        payload: {
+          plannerExportId: submitted.id,
+          brandId: ref.brandId,
+          label: 'Seed keywords',
+          rows: 2,
+          exportedOn: today(),
+          periodFrom: submitted.periodFrom,
+          periodTo: submitted.periodTo,
+        },
+      });
+      // Pending is not demand, and no evidence exists yet.
+      expect(value(await service.plannerVolumes(ref, ['sound bath']))).toEqual([]);
+      expect(value(await service.listEvidence(ref, { limit: 10 }))).toEqual([]);
+      expect(value(await service.listPlannerExports(ref, { limit: 10 }))).toEqual([
+        expect.objectContaining({ id: submitted.id, status: 'pending_approval' }),
+      ]);
+      expect((await auditOf(ref.tenantId)).map((event) => event.action)).toEqual(
+        expect.arrayContaining(['approval.requested', 'insight.planner_export_submitted']),
+      );
+    });
+
+    it('records the evidence when a person approves, and the newest approved row wins', async () => {
+      const ref = await brand();
+      const older = value(
+        await service.recordPlannerExport(
+          ref,
+          plannerInput({
+            label: 'Older',
+            exportedOn: addDays(today(), -30),
+            periodTo: addDays(today(), -31),
+          }),
+          CHAT,
+        ),
+      );
+      const newer = value(
+        await service.recordPlannerExport(
+          ref,
+          plannerInput({ label: 'Newer', rows: [{ query: 'sound bath', shown: '100 – 1K' }] }),
+          CHAT,
+        ),
+      );
+      const approved = value(
+        await service.decidePlannerExport(ref, older.id, 'approve', ref.reviewer, 'matches'),
+      );
+      expect(approved).toMatchObject({
+        status: 'approved',
+        openApprovalId: null,
+        decidedBy: ref.reviewer,
+        rows: [{ query: 'sound bath' }, { query: 'ซาวด์บาธ ที่บ้าน' }],
+      });
+      const [evidence] = value(await service.listEvidence(ref, { limit: 10 }));
+      expect(evidence).toMatchObject({
+        id: approved.evidenceId,
+        sourceType: 'keyword_planner',
+        method: 'manual',
+        sourceUrl: null,
+        metric: { label: 'keywords', value: 2 },
+        observedOn: older.exportedOn,
+        recordedBy: { type: 'user', id: ref.reviewer },
+      });
+      expect(evidence?.dataset).toContain('"Older"');
+      expect(value(await service.plannerVolumes(ref, ['Sound  BATH', 'unknown']))).toEqual([
+        {
+          query: 'sound bath',
+          shown: '1K – 10K',
+          min: 1_000,
+          max: 10_000,
+          exportId: older.id,
+          evidenceId: approved.evidenceId,
+          label: 'Older',
+          exportedOn: older.exportedOn,
+          periodFrom: older.periodFrom,
+          periodTo: older.periodTo,
+        },
+      ]);
+
+      const second = value(
+        await service.decidePlannerExport(ref, newer.id, 'approve', ref.reviewer),
+      );
+      const volumes = value(await service.plannerVolumes(ref, ['sound bath', 'ซาวด์บาธ ที่บ้าน']));
+      expect(volumes).toEqual([
+        expect.objectContaining({ query: 'sound bath', shown: '100 – 1K', exportId: newer.id }),
+        expect.objectContaining({ query: 'ซาวด์บาธ ที่บ้าน', exportId: older.id }),
+      ]);
+      expect(second.evidenceId).not.toBe(approved.evidenceId);
+      const [decided] = await admin<{ status: string; decided_by: string }>(
+        'SELECT status, decided_by FROM core.approval_requests WHERE id = $1',
+        [older.openApprovalId],
+      );
+      expect(decided).toMatchObject({ status: 'approved', decided_by: ref.reviewer });
+      expect(
+        await service.decidePlannerExport(ref, older.id, 'reject', ref.reviewer),
+      ).toMatchObject({
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'invalid_transition' } },
+      });
+      const audit = await auditOf(ref.tenantId);
+      expect(audit.map((event) => event.action)).toEqual(
+        expect.arrayContaining([
+          'approval.approved',
+          'insight.evidence_recorded',
+          'insight.planner_export_approved',
+        ]),
+      );
+      const approvedEvent = audit.find(
+        (event) => event.action === 'insight.planner_export_approved',
+      );
+      expect(approvedEvent?.metadata).toMatchObject({ rows: 2, evidenceId: approved.evidenceId });
+      expect(JSON.stringify(audit)).not.toContain('1K – 10K');
+      expect((await outboxOf(ref.tenantId)).map((row) => row.event_type)).toContain(
+        'insight.planner_export_approved',
+      );
+    });
+
+    it('rejects without evidence or demand, and forgets exports older than a year', async () => {
+      const ref = await brand();
+      const rejected = value(await service.recordPlannerExport(ref, plannerInput(), CHAT));
+      expect(
+        value(await service.decidePlannerExport(ref, rejected.id, 'reject', ref.reviewer, 'typo')),
+      ).toMatchObject({ status: 'rejected', evidenceId: null, decidedBy: ref.reviewer });
+      expect(value(await service.listEvidence(ref, { limit: 10 }))).toEqual([]);
+      expect(value(await service.plannerVolumes(ref, ['sound bath']))).toEqual([]);
+      expect(value(await service.getPlannerExport(ref, rejected.id)).rows).toHaveLength(2);
+
+      const aging = value(
+        await service.recordPlannerExport(
+          ref,
+          plannerInput({
+            exportedOn: addDays(today(), -364),
+            periodFrom: addDays(today(), -700),
+            periodTo: addDays(today(), -365),
+          }),
+          CHAT,
+        ),
+      );
+      value(await service.decidePlannerExport(ref, aging.id, 'approve', ref.reviewer));
+      expect(value(await service.plannerVolumes(ref, ['sound bath']))).toHaveLength(1);
+      clock.advance(2 * DAY);
+      expect(value(await service.plannerVolumes(ref, ['sound bath']))).toEqual([]);
+    });
+
+    it('refuses an approval whose evidence is no longer fresh, leaving it pending', async () => {
+      const ref = await brand();
+      const late = value(
+        await service.recordPlannerExport(
+          ref,
+          plannerInput({
+            exportedOn: addDays(today(), -365),
+            periodFrom: addDays(today(), -700),
+            periodTo: addDays(today(), -366),
+          }),
+          CHAT,
+        ),
+      );
+      clock.advance(DAY);
+      expect(
+        await service.decidePlannerExport(ref, late.id, 'approve', ref.reviewer),
+      ).toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION_FAILED', details: { field: 'observedOn' } },
+      });
+      expect(value(await service.getPlannerExport(ref, late.id)).status).toBe('pending_approval');
+      value(await service.decidePlannerExport(ref, late.id, 'reject', ref.reviewer));
+    });
+
+    it('caps pending exports per brand and validates before writing', async () => {
+      const ref = await brand();
+      for (let index = 0; index < 5; index += 1) {
+        value(await service.recordPlannerExport(ref, plannerInput(), CHAT));
+      }
+      expect(await service.recordPlannerExport(ref, plannerInput(), CHAT)).toMatchObject({
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'too_many_pending', limit: 5 } },
+      });
+      const other = await brand();
+      expect(
+        await service.recordPlannerExport(
+          other,
+          plannerInput({ rows: [{ query: 'x', shown: 'lots' }] }),
+          CHAT,
+        ),
+      ).toMatchObject({ ok: false, error: { details: { field: 'rows.0.shown' } } });
+      expect(value(await service.listPlannerExports(other, { limit: 10 }))).toEqual([]);
+      expect(await service.listPlannerExports(other, { limit: 0 })).toMatchObject({ ok: false });
+      expect(
+        await service.plannerVolumes(
+          other,
+          Array.from({ length: 2_001 }, (_, index) => `q${String(index)}`),
+        ),
+      ).toMatchObject({ ok: false, error: { details: { field: 'queries' } } });
+      expect(value(await service.plannerVolumes(other, [' ', '']))).toEqual([]);
+    });
+
+    it('keeps every tenant’s exports to itself', async () => {
+      const ref = await brand();
+      const intruder = await brand();
+      const submitted = value(await service.recordPlannerExport(ref, plannerInput(), CHAT));
+      value(await service.decidePlannerExport(ref, submitted.id, 'approve', ref.reviewer));
+      const hijack = { tenantId: intruder.tenantId, brandId: ref.brandId };
+      expect(value(await service.listPlannerExports(hijack, { limit: 10 }))).toEqual([]);
+      expect(value(await service.plannerVolumes(hijack, ['sound bath']))).toEqual([]);
+      expect(await service.getPlannerExport(hijack, submitted.id)).toMatchObject({
+        ok: false,
+        error: { code: 'NOT_FOUND' },
+      });
+      expect(await service.getPlannerExport(ref, 'not-a-uuid')).toMatchObject({
+        ok: false,
+        error: { code: 'NOT_FOUND' },
+      });
+      expect(
+        await service.decidePlannerExport(hijack, submitted.id, 'reject', intruder.reviewer),
+      ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+      // Another brand of the same tenant sees nothing either.
+      const sibling = await brand(ref.tenantId);
+      expect(value(await service.plannerVolumes(sibling, ['sound bath']))).toEqual([]);
+      expect(
+        await service.recordPlannerExport({ ...ref, brandId: ids.next() }, plannerInput(), CHAT),
+      ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    });
+
+    it('refuses to map a status the code does not understand', () => {
+      const row = {
+        id: ids.next(),
+        tenant_id: ids.next(),
+        brand_id: ids.next(),
+        label: 'l',
+        locations: 'l',
+        language: 'l',
+        row_count: '1',
+        status: 'archived',
+        open_approval_id: null,
+        evidence_id: null,
+        requested_by_type: 'user',
+        requested_by_id: 'u',
+        decided_by: null,
+        decided_at: null,
+        created_at: new Date(),
+        updated_at: new Date(),
+        exported_on: '2026-12-01',
+        period_from: '2026-01-01',
+        period_to: '2026-11-30',
+      };
+      expect(() => toPlannerExport(row)).toThrow(/planner export status/);
+    });
+
+    it('constrains the tables beyond the domain', async () => {
+      const ref = await brand();
+      const insertExport = (status: string, approval: string | null, evidenceId: string | null) =>
+        admin(
+          `INSERT INTO insight.planner_exports (id, tenant_id, brand_id, label, exported_on, period_from, period_to, locations, language, row_count, status, open_approval_id, evidence_id, requested_by_type, requested_by_id)
+           VALUES ($1, $2, $3, 'l', '2026-12-01', '2026-01-01', '2026-11-30', 'TH', 'th', 1, $4, $5, $6, 'system', 't')`,
+          [ids.next(), ref.tenantId, ref.brandId, status, approval, evidenceId],
+        );
+      const submitted = value(await service.recordPlannerExport(ref, plannerInput(), CHAT));
+      const submittedApproval = submitted.openApprovalId;
+      await expect(insertExport('pending_approval', null, null)).rejects.toThrow(
+        /planner_exports_pending_has_approval/,
+      );
+      await expect(insertExport('approved', null, null)).rejects.toThrow(
+        /planner_exports_approved_has_evidence/,
+      );
+      await expect(
+        admin(
+          `INSERT INTO insight.planner_exports (id, tenant_id, brand_id, label, exported_on, period_from, period_to, locations, language, row_count, status, open_approval_id, requested_by_type, requested_by_id)
+           VALUES ($1, $2, $3, 'l', '2026-12-01', '2026-01-01', '2026-12-02', 'TH', 'th', 1, 'pending_approval', $4, 'system', 't')`,
+          [ids.next(), ref.tenantId, ref.brandId, submittedApproval],
+        ),
+      ).rejects.toThrow(/planner_exports_period_order/);
+      await expect(insertExport('rejected', null, null)).rejects.toThrow(
+        /planner_exports_decided_by_person/,
+      );
+      const insertRow = (query: string, min: number, max: number) =>
+        admin(
+          `INSERT INTO insight.planner_export_rows (tenant_id, export_id, query, shown, volume_min, volume_max)
+           VALUES ($1, $2, $3, 'x', $4, $5)`,
+          [ref.tenantId, submitted.id, query, min, max],
+        );
+      await expect(insertRow('Upper', 1, 2)).rejects.toThrow(/planner_export_rows_query_key/);
+      await expect(insertRow('lower', 3, 2)).rejects.toThrow(/planner_export_rows_volume_range/);
+      await expect(
+        admin(`UPDATE insight.planner_export_rows SET shown = 'y' WHERE export_id = $1`, [
+          submitted.id,
+        ]),
+      ).rejects.toThrow();
+      await expect(
+        admin(
+          `INSERT INTO insight.evidence (id, tenant_id, brand_id, source_type, method, source_url, excerpt, observed_on, recorded_by_type, recorded_by_id)
+           VALUES ($1, $2, $3, 'keyword_planner', 'chat_web', 'https://ads.google.com/', 'x', '2026-12-01', 'system', 't')`,
+          [ids.next(), ref.tenantId, ref.brandId],
+        ),
+      ).rejects.toThrow(/evidence_source_method_valid/);
+    });
   });
 
   it('constrains the tables beyond the domain: source and method pairs, citations, goals', async () => {

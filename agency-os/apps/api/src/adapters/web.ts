@@ -143,6 +143,7 @@ export const toKeywordDto = (keyword: KeywordView): KeywordDto => ({
   evidenceId: keyword.evidenceId,
   mentionsHealth: keyword.mentionsHealth,
   ranking: keyword.ranking === null ? null : { ...keyword.ranking },
+  plannerExport: keyword.plannerExport === null ? null : { ...keyword.plannerExport },
   recordedBy: keyword.recordedBy,
   createdAt: iso(keyword.createdAt),
   updatedAt: iso(keyword.updatedAt),
@@ -499,6 +500,9 @@ export function createResearchSource(insight: InsightService, page: number): Res
           findingIds: [...persona.findingIds],
         }),
       );
+    },
+    async plannerVolumes(ref, queries) {
+      return queries.length === 0 ? [] : unwrap(await insight.plannerVolumes(ref, queries));
     },
   };
 }

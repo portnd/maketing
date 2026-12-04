@@ -7,6 +7,7 @@ import {
   exclusionLabel,
   intentLabel,
   keywordSourceLabel,
+  plannerExportNote,
 } from '../../ui/launch-labels';
 
 /**
@@ -45,6 +46,18 @@ function table(header: readonly string[], rows: readonly (readonly string[])[]):
     `| ${header.map(() => '---').join(' | ')} |`,
     ...rows.map((row) => `| ${row.map(md).join(' | ')} |`),
   ];
+}
+
+type DossierKeyword = Dossier['keywords'][number];
+
+/**
+ * A keyword's volume for the files: the range and its source, or the "Planner (export)" marking
+ * with the text exactly as Planner showed it, the label and the export day (ADR 0045).
+ */
+function volumeText(keyword: DossierKeyword): string {
+  if (keyword.plannerExport) return plannerExportNote(keyword.plannerExport);
+  if (keyword.volume === null) return '-';
+  return `${String(keyword.volume.min)}–${String(keyword.volume.max)} (${keywordSourceLabel(keyword.volume.source)})`;
 }
 
 export function dossierMarkdown(dossier: Dossier): string {
@@ -112,12 +125,13 @@ export function dossierMarkdown(dossier: Dossier): string {
     '## คีย์เวิร์ด',
     '',
     ...table(
-      ['คำค้น', 'Intent', 'กลุ่ม', 'แหล่ง', 'อันดับ'],
+      ['คำค้น', 'Intent', 'กลุ่ม', 'แหล่ง', 'ปริมาณค้นหา', 'อันดับ'],
       dossier.keywords.map((keyword) => [
         keyword.query,
         intentLabel(keyword.intent),
         keyword.cluster,
         keywordSourceLabel(keyword.source),
+        volumeText(keyword),
         keyword.ranking === null ? '-' : String(keyword.ranking.position),
       ]),
     ),
@@ -172,7 +186,8 @@ const HEADER = ['ส่วน', 'รายการ', 'ผล / intent', 'คะ
 
 /**
  * One CSV with a "section" column, so it opens as a single sheet: every check, then every
- * opportunity, then every keyword.
+ * opportunity, then every keyword (its detail is the cluster, followed by the "Planner (export)"
+ * marking when its volume comes from an approved export).
  */
 export function dossierCsv(dossier: Dossier): string {
   const rows: (string | number)[][] = [
@@ -195,7 +210,9 @@ export function dossierCsv(dossier: Dossier): string {
       keyword.query,
       intentLabel(keyword.intent),
       keyword.ranking === null ? '' : keyword.ranking.position,
-      keyword.cluster,
+      keyword.plannerExport
+        ? `${keyword.cluster} · ${plannerExportNote(keyword.plannerExport)}`
+        : keyword.cluster,
     ]),
   ];
   return csvDocument(HEADER, rows);

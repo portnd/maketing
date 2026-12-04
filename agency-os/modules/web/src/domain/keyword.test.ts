@@ -5,8 +5,10 @@ import {
   prepareKeyword,
   sortUniverse,
   universeStats,
+  withPlannerVolumes,
   withRankings,
   type KeywordInput,
+  type PlannerVolumeRow,
 } from './keyword.js';
 
 const NOW = new Date('2026-12-03T03:00:00Z');
@@ -83,10 +85,26 @@ describe('prepareKeyword', () => {
     });
   });
 
-  it('takes Keyword Planner rows only from the collector', () => {
+  it('takes Planner volumes only from the collector, and Planner keywords with a citation', () => {
+    // Without the collector, a Planner keyword cites an approved export (the API checks it).
     expect(reasonOf(prepareKeyword(input({ source: 'keyword_planner' }), context))).toBe(
-      'collector_only_source',
+      'evidence_required',
     );
+    expect(
+      prepareKeyword(input({ source: 'keyword_planner', evidenceId: EVIDENCE }), context),
+    ).toMatchObject({ ok: true, value: { source: 'keyword_planner', evidenceId: EVIDENCE } });
+    expect(
+      reasonOf(
+        prepareKeyword(
+          input({
+            source: 'keyword_planner',
+            evidenceId: EVIDENCE,
+            volume: { min: 10, max: 100, source: 'keyword_planner' },
+          }),
+          context,
+        ),
+      ),
+    ).toBe('collector_only_source');
     expect(
       reasonOf(
         prepareKeyword(
@@ -200,9 +218,60 @@ describe('universe views', () => {
       clusters: 2,
       byIntent: { informational: 1, commercial: 0, transactional: 1, navigational: 0, local: 2 },
       withVolume: 0,
+      withPlannerVolume: 0,
       ranking: 2,
       rankingTop10: 1,
       mentionsHealth: 1,
     });
+  });
+
+  const planner = (query: string, shown: string, min: number, max: number): PlannerVolumeRow => ({
+    query,
+    shown,
+    min,
+    max,
+    exportId: '0190a000-0000-7000-8000-0000000000f1',
+    evidenceId: EVIDENCE,
+    label: 'Seed keywords',
+    exportedOn: '2026-12-01',
+    periodFrom: '2025-12-01',
+    periodTo: '2026-11-30',
+  });
+
+  it('reads Planner volumes from an approved export, which win over a range seen on a page', () => {
+    const seen = prepareKeyword(
+      input({
+        query: 'b',
+        cluster: 'x',
+        source: 'chat_recorded',
+        evidenceId: EVIDENCE,
+        volume: { min: 1, max: 5, source: 'chat_recorded' },
+      }),
+      context,
+    );
+    if (!seen.ok) throw seen.error;
+    const views = withPlannerVolumes(
+      withRankings([keyword('a', 'x'), seen.value, keyword('c', 'x')], []),
+      [planner('A', '1K – 10K', 1_000, 10_000), planner('b', '10 – 100', 10, 100)],
+    );
+    expect(
+      views.map((view) => [view.query, view.volume, view.plannerExport?.shown ?? null]),
+    ).toEqual([
+      ['a', { min: 1_000, max: 10_000, source: 'keyword_planner' }, '1K – 10K'],
+      ['b', { min: 10, max: 100, source: 'keyword_planner' }, '10 – 100'],
+      ['c', null, null],
+    ]);
+    expect(views[0]?.plannerExport).toEqual({
+      exportId: '0190a000-0000-7000-8000-0000000000f1',
+      evidenceId: EVIDENCE,
+      label: 'Seed keywords',
+      shown: '1K – 10K',
+      exportedOn: '2026-12-01',
+      periodFrom: '2025-12-01',
+      periodTo: '2026-11-30',
+    });
+    // The page citation of the query stays as recorded.
+    expect(views[1]?.evidenceId).toBe(EVIDENCE);
+    expect(universeStats(views)).toMatchObject({ withVolume: 2, withPlannerVolume: 2 });
   });
 });

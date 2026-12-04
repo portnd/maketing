@@ -38,6 +38,8 @@ export type {
   InsightUnitOfWork,
   OwnedAudienceSource,
   PersonaLeadSource,
+  PlannerExportGate,
+  PlannerExportStore,
 } from './application/ports.js';
 export type { Actor, BrandId, EvidenceId, FindingId, PersonaId } from './domain/common.js';
 export type { Evidence, EvidenceInput, EvidenceMetric } from './domain/evidence.js';
@@ -52,6 +54,15 @@ export type {
 } from './domain/owned-audience.js';
 export type { Persona, PersonaInput } from './domain/persona.js';
 export type { CampaignDay, MetaDay, PersonaItem } from './domain/persona-leads.js';
+export type {
+  PlannerExport,
+  PlannerExportId,
+  PlannerExportInput,
+  PlannerExportWithRows,
+  PlannerRow,
+  PlannerRowInput,
+  PlannerVolume,
+} from './domain/planner-export.js';
 export {
   createInsightTenantDirectory,
   createKyselyInsightUnitOfWork,

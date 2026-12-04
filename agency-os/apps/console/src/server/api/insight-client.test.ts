@@ -42,6 +42,11 @@ describe('insight client', () => {
     ['listEvidence', (api) => api.listEvidence(T, B), `GET ${I}/evidence?limit=200`],
     ['listFindings', (api) => api.listFindings(T, B), `GET ${I}/findings?limit=200`],
     ['listPersonas', (api) => api.listPersonas(T, B), `GET ${I}/personas?limit=200`],
+    [
+      'listPlannerExports',
+      (api) => api.listPlannerExports(T, B),
+      `GET ${I}/planner-exports?limit=200`,
+    ],
   ])('%s reads the first page', async (_name, call, expected) => {
     const { api, calls } = fakeApi();
     expect(await call(api)).toEqual([]);
@@ -63,6 +68,24 @@ describe('insight client', () => {
       { note: 'กว้างไป' },
     ],
     [
+      'getPlannerExport',
+      (api) => api.getPlannerExport(T, B, X),
+      `GET ${I}/planner-exports/${X}`,
+      undefined,
+    ],
+    [
+      'approve a planner export',
+      (api) => api.decidePlannerExport(T, B, X, 'approve', undefined),
+      `POST ${I}/planner-exports/${X}/approve`,
+      {},
+    ],
+    [
+      'reject a planner export with a note',
+      (api) => api.decidePlannerExport(T, B, X, 'reject', 'ช่วงเวลาผิด'),
+      `POST ${I}/planner-exports/${X}/reject`,
+      { note: 'ช่วงเวลาผิด' },
+    ],
+    [
       'retirePersona',
       (api) => api.retirePersona(T, B, X),
       `POST ${I}/personas/${X}/retire`,
@@ -80,6 +103,9 @@ describe('insight client', () => {
       Response.json({ status: 403, code: 'FORBIDDEN', requestId: 'req-1' }, { status: 403 }),
     );
     await expect(api.decidePersona(T, B, X, 'approve', undefined)).rejects.toEqual(
+      new ApiProblem(403, 'FORBIDDEN', 'req-1'),
+    );
+    await expect(api.decidePlannerExport(T, B, X, 'reject', undefined)).rejects.toEqual(
       new ApiProblem(403, 'FORBIDDEN', 'req-1'),
     );
   });

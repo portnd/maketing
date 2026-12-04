@@ -7,7 +7,7 @@ import type { Baseline, BriefAudience } from './brief.js';
 import type { Audience, Intent, Language } from './common.js';
 import type { GapRow } from './competitor.js';
 import type { GeoComparison, GeoSummary } from './geo.js';
-import type { KeywordRanking, KeywordSource, VolumeRange } from './keyword.js';
+import type { KeywordRanking, KeywordSource, PlannerExportRef, VolumeRange } from './keyword.js';
 import type { ExclusionReason, OpportunityFormat, ScoreBreakdown } from './opportunity.js';
 import type {
   FieldMetrics,
@@ -101,6 +101,8 @@ export interface DossierKeyword {
   readonly evidenceId: string | null;
   readonly mentionsHealth: boolean;
   readonly ranking: KeywordRanking | null;
+  /** Set when the volume came from a person's approved Planner export (ADR 0045). */
+  readonly plannerExport?: PlannerExportRef | null;
 }
 
 export interface DossierCompetitor {

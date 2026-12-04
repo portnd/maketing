@@ -185,6 +185,7 @@ export const universe = (): KeywordUniverse => ({
     clusters: 1,
     byIntent: { informational: 0, commercial: 1, transactional: 0, navigational: 0, local: 1 },
     withVolume: 1,
+    withPlannerVolume: 0,
     ranking: 1,
     rankingTop10: 0,
     mentionsHealth: 1,
@@ -198,6 +199,7 @@ export const universe = (): KeywordUniverse => ({
       cluster: 'price',
       source: 'search_console',
       volume: null,
+      plannerExport: null,
       evidenceId: null,
       mentionsHealth: false,
       ranking: { position: 12.3, clicks: 4, impressions: 300 },
@@ -213,6 +215,7 @@ export const universe = (): KeywordUniverse => ({
       cluster: 'price',
       source: 'chat_recorded',
       volume: { min: 100, max: 1000, source: 'chat_recorded' },
+      plannerExport: null,
       evidenceId: '01938f3e-0000-7000-8000-0000000000e1',
       mentionsHealth: true,
       ranking: null,
@@ -221,6 +224,19 @@ export const universe = (): KeywordUniverse => ({
       updatedAt: AT,
     },
   ],
+});
+
+/** An approved Keyword Planner export's marking on a keyword (ADR 0045). */
+export const plannerMark = (): NonNullable<
+  KeywordUniverse['keywords'][number]['plannerExport']
+> => ({
+  exportId: '01938f3e-0000-7000-8000-0000000000f7',
+  evidenceId: '01938f3e-0000-7000-8000-0000000000e7',
+  label: 'Planner TH ธ.ค.',
+  shown: '1K – 10K',
+  exportedOn: '2026-12-01',
+  periodFrom: '2025-12-01',
+  periodTo: '2026-11-30',
 });
 
 export const competitors = (): CompetitorBoard => ({
@@ -439,6 +455,7 @@ export function dossier(overrides: Partial<Dossier> = {}): Dossier {
       cluster: keyword.cluster,
       source: keyword.source,
       volume: keyword.volume,
+      plannerExport: keyword.plannerExport,
       evidenceId: keyword.evidenceId,
       mentionsHealth: keyword.mentionsHealth,
       ranking: keyword.ranking,

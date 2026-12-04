@@ -19,6 +19,8 @@ const asId = (value: unknown): string | undefined =>
  *   under `media.approve`;
  * - persona confirmations (ADR 0035): the brand's audience tab, which shows the persona with its
  *   findings and evidence, under `brand.profile.approve`;
+ * - Keyword Planner exports (ADR 0045): the brand's audience tab, which shows every row exactly as
+ *   Planner showed it, under `brand.profile.approve`;
  * - the brand research gate (ADR 0047): the brand's research tab, which shows the dossier and its
  *   checks, under `research.manage`; the launch gates it replaced (ADR 0044) link there too, for
  *   any request still listed from before.
@@ -54,6 +56,10 @@ export function moduleDecisionHref(tenantId: string, approval: Approval): string
   if (approval.kind === 'insight.persona') {
     const personaId = asId(approval.subject.id);
     return personaId === undefined ? undefined : `${brand}/audience#persona-${personaId}`;
+  }
+  if (approval.kind === 'insight.planner_export') {
+    const exportId = asId(approval.subject.id);
+    return exportId === undefined ? undefined : `${brand}/audience#planner-export-${exportId}`;
   }
   if (
     approval.kind === 'web.research.dossier_approved' ||

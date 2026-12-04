@@ -618,6 +618,19 @@ export const OWNED_AUDIENCE = {
   booking: { available: false },
 };
 
+export const PLANNER_EXPORT = {
+  id: '01938f3e-0000-7000-8000-0000000000f1',
+  label: 'Seed keywords',
+  exportedOn: '2026-12-01',
+  periodFrom: '2025-12-01',
+  periodTo: '2026-11-30',
+  locations: 'Thailand',
+  language: 'Thai',
+  rowCount: 1,
+  status: 'pending_approval',
+  rows: [{ query: 'sound bath', shown: '1K – 10K', min: 1_000, max: 10_000 }],
+};
+
 export const PERSONA_LEADS = {
   from: '2026-09-04',
   to: '2026-12-02',
@@ -1319,6 +1332,11 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     listPersonas: (...args) => record('listPersonas', args, [INSIGHT_PERSONA]),
     ownedAudience: (...args) => record('ownedAudience', args, OWNED_AUDIENCE),
     personaLeads: (...args) => record('personaLeads', args, PERSONA_LEADS),
+    recordPlannerExport: (...args) => record('recordPlannerExport', args, PLANNER_EXPORT),
+    listPlannerExports: (...args) =>
+      record('listPlannerExports', args, [
+        { ...PLANNER_EXPORT, status: 'approved', evidenceId: EVIDENCE, rows: undefined },
+      ]),
     saveProfileDraft: (...args) =>
       record('saveProfileDraft', args, {
         version: 3,

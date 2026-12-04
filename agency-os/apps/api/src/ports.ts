@@ -2186,6 +2186,46 @@ export interface EvidenceInputDto {
   readonly observedOn: string;
 }
 
+/** A person's own Keyword Planner export (ADR 0045), as the HTTP layer sees it. */
+export interface PlannerExportDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly label: string;
+  readonly exportedOn: string;
+  readonly periodFrom: string;
+  readonly periodTo: string;
+  readonly locations: string;
+  readonly language: string;
+  readonly rowCount: number;
+  readonly status: 'pending_approval' | 'approved' | 'rejected';
+  readonly openApprovalId?: string;
+  readonly evidenceId?: string;
+  readonly requestedBy: ActorDto;
+  readonly decidedBy?: string;
+  readonly decidedAt?: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface PlannerExportDetailDto extends PlannerExportDto {
+  readonly rows: {
+    readonly query: string;
+    readonly shown: string;
+    readonly min: number;
+    readonly max: number;
+  }[];
+}
+
+export interface PlannerExportInputDto {
+  readonly label: string;
+  readonly exportedOn: string;
+  readonly periodFrom: string;
+  readonly periodTo: string;
+  readonly locations: string;
+  readonly language: string;
+  readonly rows: readonly { readonly query: string; readonly shown: string }[];
+}
+
 export interface StrengthDto {
   readonly evidence: number;
   readonly sourceTypes: number;
@@ -2401,6 +2441,28 @@ export interface InsightPort {
     brandId: string,
     days: number,
   ): Promise<Result<PersonaLeadsDto, AppError>>;
+  recordPlannerExport(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: PlannerExportInputDto,
+  ): Promise<Result<PlannerExportDetailDto, AppError>>;
+  listPlannerExports(
+    scope: TenantAccessScope,
+    brandId: string,
+    limit: number,
+  ): Promise<Result<PlannerExportDto[], AppError>>;
+  getPlannerExport(
+    scope: TenantAccessScope,
+    brandId: string,
+    exportId: string,
+  ): Promise<Result<PlannerExportDetailDto, AppError>>;
+  decidePlannerExport(
+    scope: TenantAccessScope,
+    brandId: string,
+    exportId: string,
+    decision: 'approve' | 'reject',
+    note?: string,
+  ): Promise<Result<PlannerExportDetailDto, AppError>>;
 }
 
 /**

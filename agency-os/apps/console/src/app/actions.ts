@@ -725,6 +725,18 @@ export async function retirePersonaAction(
   return finish(await insight.retirePersona(await requireApi('/'), tenantId, brandId, personaId));
 }
 
+export async function decidePlannerExportAction(
+  tenantId: string,
+  brandId: string,
+  exportId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await insight.decidePlannerExport(await requireApi('/'), tenantId, brandId, exportId, form),
+  );
+}
+
 // Website launches (ADR 0044 as amended by ADR 0047).
 
 export async function saveLaunchIntakeAction(

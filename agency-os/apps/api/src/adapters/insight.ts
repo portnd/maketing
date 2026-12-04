@@ -17,6 +17,8 @@ import type {
   PersonaLeadSource,
   PersonaLeads,
   PersonaView,
+  PlannerExport,
+  PlannerExportWithRows,
   Strength,
 } from '@agency-os/insight';
 import { map, type AppError, type Result } from '@agency-os/kernel';
@@ -28,6 +30,8 @@ import type {
   OwnedAudienceDto,
   PersonaDto,
   PersonaLeadsDto,
+  PlannerExportDetailDto,
+  PlannerExportDto,
   StrengthDto,
   TenantAccessScope,
 } from '../ports.js';
@@ -52,6 +56,35 @@ export function toEvidenceDto(evidence: Evidence): EvidenceDto {
     createdAt: evidence.createdAt.toISOString(),
   };
 }
+
+export function toPlannerExportDto(plannerExport: PlannerExport): PlannerExportDto {
+  return {
+    id: plannerExport.id,
+    brandId: plannerExport.brandId,
+    label: plannerExport.label,
+    exportedOn: plannerExport.exportedOn,
+    periodFrom: plannerExport.periodFrom,
+    periodTo: plannerExport.periodTo,
+    locations: plannerExport.locations,
+    language: plannerExport.language,
+    rowCount: plannerExport.rowCount,
+    status: plannerExport.status,
+    ...present('openApprovalId', plannerExport.openApprovalId),
+    ...present('evidenceId', plannerExport.evidenceId),
+    requestedBy: plannerExport.requestedBy,
+    ...present('decidedBy', plannerExport.decidedBy),
+    ...present('decidedAt', plannerExport.decidedAt?.toISOString() ?? null),
+    createdAt: plannerExport.createdAt.toISOString(),
+    updatedAt: plannerExport.updatedAt.toISOString(),
+  };
+}
+
+export const toPlannerExportDetailDto = (
+  plannerExport: PlannerExportWithRows,
+): PlannerExportDetailDto => ({
+  ...toPlannerExportDto(plannerExport),
+  rows: plannerExport.rows.map((row) => ({ ...row })),
+});
 
 const toStrengthDto = (strength: Strength): StrengthDto => ({
   evidence: strength.evidence,
@@ -227,6 +260,35 @@ export function createInsightAdapter(
     },
     async personaLeads(scope, brandId, days) {
       return map(await readModels.personaLeads(brand(scope, brandId), days), toPersonaLeadsDto);
+    },
+    async recordPlannerExport(scope, brandId, input) {
+      return map(
+        await service.recordPlannerExport(brand(scope, brandId), input, user(scope)),
+        toPlannerExportDetailDto,
+      );
+    },
+    async listPlannerExports(scope, brandId, limit) {
+      return map(await service.listPlannerExports(brand(scope, brandId), { limit }), (rows) =>
+        rows.map(toPlannerExportDto),
+      );
+    },
+    async getPlannerExport(scope, brandId, exportId) {
+      return map(
+        await service.getPlannerExport(brand(scope, brandId), exportId),
+        toPlannerExportDetailDto,
+      );
+    },
+    async decidePlannerExport(scope, brandId, exportId, decision, note) {
+      return map(
+        await service.decidePlannerExport(
+          brand(scope, brandId),
+          exportId,
+          decision,
+          scope.userId,
+          note,
+        ),
+        toPlannerExportDetailDto,
+      );
     },
   };
 }

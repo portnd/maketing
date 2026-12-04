@@ -1,5 +1,10 @@
 import { conversionLabel } from './conversions';
-import type { EvidenceSourceType, FindingKind, PersonaStatus } from '../server/api/insight-client';
+import type {
+  EvidenceSourceType,
+  FindingKind,
+  PersonaStatus,
+  PlannerExportStatus,
+} from '../server/api/insight-client';
 
 /** Thai names for the insight API's enums (ADR 0035); unknown values show as-is. */
 function lookup<K extends string>(table: Readonly<Record<K, string>>, value: string): string {
@@ -67,6 +72,20 @@ export const PERSONA_TONE: Readonly<
   retired: 'neutral',
 };
 
+const PLANNER_EXPORT_STATUS: Readonly<Record<PlannerExportStatus, string>> = {
+  pending_approval: 'รออนุมัติ',
+  approved: 'อนุมัติแล้ว',
+  rejected: 'ไม่อนุมัติ',
+};
+
+export const PLANNER_EXPORT_TONE: Readonly<
+  Record<PlannerExportStatus, 'neutral' | 'success' | 'warning' | 'danger' | 'info'>
+> = {
+  pending_approval: 'info',
+  approved: 'success',
+  rejected: 'danger',
+};
+
 export const evidenceSourceLabel = (value: string): string => lookup(SOURCE, value);
 export const evidenceMethodLabel = (value: string): string => lookup(METHOD, value);
 export const findingKindLabel = (value: string): string => lookup(KIND, value);
@@ -74,3 +93,5 @@ export const personaStatusLabel = (value: string): string => lookup(STATUS, valu
 export const leadGoalLabel = (value: string): string => conversionLabel(value);
 export const audienceLabel = (value: string): string =>
   value === 'b2b' ? 'องค์กร (B2B)' : value === 'b2c' ? 'บุคคล (B2C)' : value;
+export const plannerExportStatusLabel = (value: string): string =>
+  lookup(PLANNER_EXPORT_STATUS, value);

@@ -9,7 +9,12 @@ import {
   type GeoQuestion,
   type GeoSummary,
 } from '../domain/geo.js';
-import { withRankings, type Keyword, type KeywordView } from '../domain/keyword.js';
+import {
+  withPlannerVolumes,
+  withRankings,
+  type Keyword,
+  type KeywordView,
+} from '../domain/keyword.js';
 import {
   rankOpportunities,
   scoreOpportunity,
@@ -93,7 +98,10 @@ export async function readSnapshot(
   };
 }
 
-/** Keywords with where the brand ranks now, from one Search Console read (no N+1). */
+/**
+ * Keywords with where the brand ranks now and the newest approved Planner volume, from one Search
+ * Console read and one insight read (no N+1).
+ */
 export async function rankedKeywords(
   deps: WebDependencies,
   ref: BrandRef,
@@ -103,14 +111,15 @@ export async function rankedKeywords(
     await deps.analytics.searchConsoleSyncedThrough(ref),
     deps.clock.now(),
   );
-  const rows =
+  const queries = keywords.map((keyword) => keyword.query);
+  const [rows, planner] =
     keywords.length === 0
-      ? []
-      : await deps.analytics.queryRankings(ref, range, {
-          queries: keywords.map((keyword) => keyword.query),
-          limit: keywords.length,
-        });
-  return { views: withRankings(keywords, rows), range };
+      ? [[], []]
+      : await Promise.all([
+          deps.analytics.queryRankings(ref, range, { queries, limit: keywords.length }),
+          deps.research.plannerVolumes(ref, queries),
+        ]);
+  return { views: withPlannerVolumes(withRankings(keywords, rows), planner), range };
 }
 
 /** Opportunities scored by the documented formula and ranked (ADR 0044 §4). */

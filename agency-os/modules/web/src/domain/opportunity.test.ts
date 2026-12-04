@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { BriefAudience } from './brief.js';
 import type { ResearchProgramId, OpportunityId } from './common.js';
-import type { KeywordView } from './keyword.js';
+import { withPlannerVolumes, type KeywordView } from './keyword.js';
 import {
   INTENT_FIT,
   prepareOpportunity,
@@ -162,6 +162,7 @@ const keyword = (
   createdAt: NOW,
   updatedAt: NOW,
   ranking: impressions === null || position === null ? null : { position, clicks: 0, impressions },
+  plannerExport: null,
 });
 
 const B2B: readonly BriefAudience[] = [
@@ -186,6 +187,42 @@ describe('scoreOpportunity', () => {
       demandSignal: 580,
       bestPosition: 14,
       competitorsCover: true,
+    });
+  });
+
+  it('scores a brand with no site once a person’s Planner export gives its keywords demand', () => {
+    const noSite = [keyword(null, null)];
+    const inputs = {
+      competitorKeys: new Set<string>(),
+      audiences: B2B,
+      personas: [confirmed],
+    };
+    expect(scoreOpportunity(opportunity(), { ...inputs, keywords: noSite })).toMatchObject({
+      demand: 0,
+      score: 0,
+    });
+    const withPlanner = withPlannerVolumes(noSite, [
+      {
+        query: 'q',
+        shown: '10 – 100',
+        min: 10,
+        max: 100,
+        exportId: P1,
+        evidenceId: E1,
+        label: 'Seed keywords',
+        exportedOn: '2026-12-01',
+        periodFrom: '2025-12-01',
+        periodTo: '2026-11-30',
+      },
+    ]);
+    // 10 – 100 scores by its midpoint, 55 a month: demand 2, the formula unchanged.
+    expect(scoreOpportunity(opportunity(), { ...inputs, keywords: withPlanner })).toMatchObject({
+      demand: 2,
+      demandSignal: 55,
+      gap: 2,
+      intentFit: 2,
+      personaFit: 3,
+      score: 24,
     });
   });
 

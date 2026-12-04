@@ -7,6 +7,7 @@ import {
   geo,
   opportunity,
   performance,
+  plannerMark,
   programView,
   projectView,
   PROGRAM_ID,
@@ -24,6 +25,7 @@ import {
   gateLabel,
   intentLabel,
   keywordSourceLabel,
+  plannerExportNote,
   programStageLabel,
   rateVital,
   REOPEN_REASONS,
@@ -214,6 +216,49 @@ describe('research tables', () => {
     expect(screen.getByText(/ยังไม่มีคีย์เวิร์ด/)).toBeTruthy();
   });
 
+  it('marks a volume from an approved Planner export with the shown text, label and day', () => {
+    const base = universe();
+    const [first, second] = base.keywords;
+    if (first === undefined || second === undefined) throw new Error('fixture');
+    render(
+      <KeywordTable
+        universe={{
+          ...base,
+          stats: { ...base.stats, withVolume: 2, withPlannerVolume: 1 },
+          keywords: [
+            {
+              ...first,
+              source: 'keyword_planner',
+              volume: { min: 1000, max: 10000, source: 'keyword_planner' },
+              plannerExport: plannerMark(),
+            },
+            second,
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText(/มีปริมาณค้นหา 2 คำ \(จาก Planner \(export\) 1 คำ\)/)).toBeTruthy();
+    const row = screen.getByRole('row', { name: /ซาวด์บาธ ราคา/ });
+    expect(within(row).getByText('Planner (export)')).toBeTruthy();
+    expect(within(row).getByText(/1,000–10,000/)).toBeTruthy();
+    expect(
+      within(row).getByText('แสดงใน Planner: 1K – 10K · Planner TH ธ.ค. · ส่งออกเมื่อ 1 ธ.ค. 2569'),
+    ).toBeTruthy();
+    // A volume without an export keeps its own source and no marking.
+    const other = screen.getByRole('row', { name: /ซาวด์บาธ นอนไม่หลับ/ });
+    expect(within(other).queryByText('Planner (export)')).toBeNull();
+    expect(within(other).getByText(/100–1,000 \(Claude บันทึก/)).toBeTruthy();
+  });
+
+  it('writes the Planner (export) note with ISO or formatted days', () => {
+    expect(plannerExportNote(plannerMark())).toBe(
+      'Planner (export): 1K – 10K · Planner TH ธ.ค. · ส่งออกเมื่อ 2026-12-01',
+    );
+    expect(plannerExportNote(plannerMark(), () => 'วันนี้')).toBe(
+      'Planner (export): 1K – 10K · Planner TH ธ.ค. · ส่งออกเมื่อ วันนี้',
+    );
+  });
+
   it('shows competitors and the gap table', () => {
     render(<CompetitorBoardView board={competitors()} />);
     expect(screen.getByRole('link', { name: 'Rival Studio' })).toHaveProperty(
@@ -378,6 +423,26 @@ describe('the dossier', () => {
     expect(screen.getByText(/=ซาวด์บาธรักษาโรคนอนไม่หลับ · อ้างภาวะสุขภาพ · มุมทดแทน/)).toBeTruthy();
     expect(screen.getByText(/อยากรู้ราคา \(อ่อน\)/)).toBeTruthy();
     expect(screen.getByText(/คีย์เวิร์ด \(2 คำ\)/)).toBeTruthy();
+    expect(screen.queryByText(/Planner \(export\)/)).toBeNull();
+  });
+
+  it('marks a dossier keyword whose volume comes from a Planner export', () => {
+    const base = dossier();
+    render(
+      <DossierDocument
+        dossier={{
+          ...base,
+          keywords: base.keywords.map((row, index) =>
+            index === 0 ? { ...row, plannerExport: plannerMark() } : row,
+          ),
+        }}
+      />,
+    );
+    expect(
+      screen.getByText(
+        /ซาวด์บาธ ราคา · .* · Planner \(export\): 1K – 10K · Planner TH ธ.ค. · ส่งออกเมื่อ 1 ธ.ค. 2569/,
+      ),
+    ).toBeTruthy();
   });
 
   it('renders a dossier without a scope, run or excluded topics', () => {

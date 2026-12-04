@@ -15,6 +15,11 @@
 > launch research artefacts (keyword universe, competitor gaps, content opportunities, GEO and
 > performance baselines) live in schema `web` with the launch project, citing this module's
 > evidence and personas; §6's "added to schema `insight`" no longer applies.
+>
+> **Amended by [ADR 0045](0045-keyword-planner-volumes-from-a-founder-export.md) (2026-12-03).**
+> Keyword Planner (§1 row 3) also allows method `manual`, written only when a person approves
+> their own Planner export in the Console (`insight.planner_exports`); `record_evidence` cannot
+> create it.
 
 > **Amended by [ADR 0047](0047-brand-research-programs.md) (2026-12-04).** The research artefacts
 > belong to the brand's research program (one per brand, shared by every engine), not to a launch

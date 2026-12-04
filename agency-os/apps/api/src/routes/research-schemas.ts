@@ -181,6 +181,17 @@ const volume = z.object({
   source: z.enum(VOLUME_SOURCES),
 });
 
+/** The approved Keyword Planner export a volume was read from (ADR 0045 §3). */
+const plannerExportRef = z.object({
+  exportId: z.uuid(),
+  evidenceId: z.uuid(),
+  label: z.string(),
+  shown: z.string(),
+  exportedOn: day,
+  periodFrom: day,
+  periodTo: day,
+});
+
 export const keywordDto = z.object({
   id: z.uuid(),
   query: z.string(),
@@ -194,6 +205,7 @@ export const keywordDto = z.object({
   ranking: z
     .object({ position: z.number(), clicks: z.number(), impressions: z.number() })
     .nullable(),
+  plannerExport: plannerExportRef.nullable(),
   recordedBy: actor,
   createdAt: instant,
   updatedAt: instant,
@@ -212,6 +224,7 @@ export const universeDto = z.object({
       >,
     ),
     withVolume: z.number().int(),
+    withPlannerVolume: z.number().int(),
     ranking: z.number().int(),
     rankingTop10: z.number().int(),
     mentionsHealth: z.number().int(),
@@ -560,18 +573,21 @@ export const dossierDto = z.object({
     }),
   ),
   keywords: z.array(
-    keywordDto.pick({
-      id: true,
-      query: true,
-      language: true,
-      intent: true,
-      cluster: true,
-      source: true,
-      volume: true,
-      evidenceId: true,
-      mentionsHealth: true,
-      ranking: true,
-    }),
+    keywordDto
+      .pick({
+        id: true,
+        query: true,
+        language: true,
+        intent: true,
+        cluster: true,
+        source: true,
+        volume: true,
+        evidenceId: true,
+        mentionsHealth: true,
+        ranking: true,
+      })
+      // Dossiers submitted before ADR 0045 have no marking.
+      .extend({ plannerExport: plannerExportRef.nullable().optional() }),
   ),
   competitors: z.array(
     z.object({ id: z.uuid(), name: z.string(), siteUrl: z.string(), gaps: z.number().int() }),
