@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, createAgencyApi, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
+import { CLAIM_PACK_RULES } from '../src/pipeline-prompts.js';
 import { buildMcpServer } from '../src/server.js';
 import {
   ACCOUNT,
@@ -469,6 +470,10 @@ describe('pipeline over MCP', () => {
     expect(outreachText).toContain('guardrails.prohibitedClaims');
     expect(outreachText).toContain('optedOut: true, stop');
     expect(outreachText).toContain('the system never sends');
+    // The claim rules come from the brand's claim packs, not one vertical (ADR 0049).
+    expect(outreachText).toContain(CLAIM_PACK_RULES);
+    expect(outreachText).toContain('playbook.ctaWording');
+    expect(outreachText).not.toMatch(/sound healing|team workshop/);
     const english = await client.getPrompt({
       name: 'draft_outreach_message',
       arguments: { ...brand, accountId: ACCOUNT, language: 'en' },
@@ -486,6 +491,9 @@ describe('pipeline over MCP', () => {
     expect(proposalText).toContain('Never invent, estimate or round a price');
     expect(proposalText).toContain('Do not write prices or totals in the body');
     expect(proposalText).toContain('exactly as draft_proposal returned them');
+    expect(proposalText).toContain(CLAIM_PACK_RULES);
+    expect(CLAIM_PACK_RULES).toContain('never a guaranteed payback, a zero bill');
+    expect(CLAIM_PACK_RULES).toContain('health_wellness also applies while businessModel is null');
 
     await expect(
       client.getPrompt({
