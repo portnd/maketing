@@ -1,0 +1,52 @@
+{
+  "name": "@agency-os/local-search",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local Search engine v1 (ADR 0050): Google Business Profile listings and rating snapshots, the brand's own reviews imported by CSV and de-identified, reply drafts and review requests that a person approves and sends, service-area page ideas for the Content Engine and GEO fact checks. Manual/CSV mode until GBP API access.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./contract": {
+      "@agency-os/source": "./src/contract.ts",
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/contract.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
+    "eval": "tsx --conditions=@agency-os/source scripts/eval-review-reply.ts"
+  },
+  "dependencies": {
+    "@agency-os/audit": "workspace:*",
+    "@agency-os/brand-brain": "workspace:*",
+    "@agency-os/db": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "@agency-os/onboarding": "workspace:*",
+    "@agency-os/outbox": "workspace:*",
+    "@agency-os/web": "workspace:*",
+    "kysely": "0.29.9"
+  },
+  "devDependencies": {
+    "@agency-os/agent-runtime": "workspace:*",
+    "@agency-os/config": "workspace:*",
+    "@agency-os/evals": "workspace:*",
+    "@agency-os/testing": "workspace:*",
+    "@types/pg": "8.23.1",
+    "fast-check": "4.11.0",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.2",
+    "tsx": "4.23.15",
+    "zod": "4.6.7"
+  }
+}
