@@ -298,18 +298,30 @@ describe('growth routes', () => {
       method: 'PUT',
       url: `${BASE}/settings`,
       payload: {
-        landingPages: { default: 'https://brand.example/', line_add: null },
+        landingPages: {
+          default: 'https://brand.example/',
+          line_add: null,
+          quote_request: 'https://brand.example/survey',
+          purchase: 'https://brand.example/shop',
+        },
         staleAfterWeeks: 10,
       },
     });
     expect(response.statusCode).toBe(200);
     expect(api.growthPort.calls[0]?.args[2]).toEqual({
-      landingPages: { default: 'https://brand.example/', line_add: null },
+      landingPages: {
+        default: 'https://brand.example/',
+        line_add: null,
+        quote_request: 'https://brand.example/survey',
+        purchase: 'https://brand.example/shop',
+      },
       staleAfterWeeks: 10,
     });
     for (const payload of [
       { landingPages: { default: 'http://brand.example/' } },
       { landingPages: { elsewhere: 'https://x.co/' } },
+      { landingPages: { awareness: 'https://x.co/' } },
+      { landingPages: { phone_call: 'tel:+6653000000' } },
       { halfLifeWeeks: 0 },
       { staleAfterWeeks: 1 },
     ]) {

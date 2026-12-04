@@ -1,5 +1,12 @@
 import { err, ok, type AppError, type Result, type TenantId, type UserId } from '@agency-os/kernel';
 import {
+  appliesHealthGuard,
+  conversionsFor,
+  LEAD_CONVERSIONS,
+  type LeadConversion,
+  type ResolvedPlaybook,
+} from '@agency-os/onboarding/contract';
+import {
   addDays,
   AUDIENCES,
   charLength,
@@ -28,15 +35,15 @@ export const PERSONA_STATUSES = [
 ] as const;
 export type PersonaStatus = (typeof PERSONA_STATUSES)[number];
 
-/** D14's lead goals: what a persona converts by. */
-export const LEAD_GOALS = ['line_add', 'booking_request', 'b2b_quote'] as const;
-export type LeadGoal = (typeof LEAD_GOALS)[number];
+/**
+ * What a persona converts by: the closed set of lead conversions (ADR 0049). Which of them an
+ * audience may use is the brand's playbook's rule.
+ */
+export const LEAD_GOALS = LEAD_CONVERSIONS;
+export type LeadGoal = LeadConversion;
 
-/** B2C converts by adding the LINE OA or requesting a booking; B2B by requesting a quote. */
-export const GOALS_BY_AUDIENCE: Readonly<Record<Audience, readonly LeadGoal[]>> = {
-  b2c: ['line_add', 'booking_request'],
-  b2b: ['b2b_quote'],
-};
+/** The part of the brand's playbook a persona or a finding is checked against (ADR 0049). */
+export type InsightPlaybook = Pick<ResolvedPlaybook, 'conversionsByAudience' | 'claimPacks'>;
 
 export const MAX_PERSONA_NAME_CHARS = 80;
 export const MAX_PERSONA_DESCRIPTION_CHARS = 1_000;
@@ -92,6 +99,8 @@ export interface PersonaContext {
   readonly brandId: BrandId;
   readonly createdBy: Actor;
   readonly now: Date;
+  /** The brand's playbook: which conversions fit each audience and whether the health guard runs. */
+  readonly playbook: InsightPlaybook;
 }
 
 const entity = 'persona';
@@ -120,9 +129,10 @@ function paragraph(value: string, field: string, max: number): Result<string, Ap
 }
 
 /**
- * A validated draft persona: name, B2C or B2B, description, a lead goal that fits the audience
- * (D14), a CTA and 1–30 finding ids. Name, description and CTA never segment by health condition
- * (CONFLICT `health_condition_segmentation`). Whether the findings exist and fit is checked by
+ * A validated draft persona: name, B2C or B2B, description, a lead goal the brand's playbook
+ * allows for the audience (D14, ADR 0049), a CTA and 1–30 finding ids. With the health_wellness
+ * claim pack, name, description and CTA never segment by health condition (CONFLICT
+ * `health_condition_segmentation`). Whether the findings exist and fit is checked by
  * {@link checkFindingsFit} with what the store holds.
  */
 export function preparePersona(
@@ -135,14 +145,17 @@ export function preparePersona(
   if (audience === undefined) return err(invalid(entity, 'audience', 'b2c or b2b'));
   const description = paragraph(input.description, 'description', MAX_PERSONA_DESCRIPTION_CHARS);
   if (!description.ok) return description;
-  const leadGoal = pickOne(LEAD_GOALS, input.leadGoal);
-  if (leadGoal === undefined) return err(invalid(entity, 'leadGoal', 'unknown lead goal'));
-  if (!GOALS_BY_AUDIENCE[audience].includes(leadGoal)) {
+  const allowed = conversionsFor(context.playbook, audience);
+  // Unknown values and conversions the playbook does not allow for the audience alike.
+  const leadGoal = allowed.find((conversion) => conversion === input.leadGoal);
+  if (leadGoal === undefined) {
     return err(
       invalid(
         entity,
         'leadGoal',
-        `${audience} personas convert by ${GOALS_BY_AUDIENCE[audience].join(' or ')}`,
+        allowed.length === 0
+          ? `the brand's business model serves no ${audience} personas`
+          : `${audience} personas convert by ${allowed.join(' or ')}`,
       ),
     );
   }
@@ -157,12 +170,14 @@ export function preparePersona(
   ) {
     return err(invalid(entity, 'findingIds', `1–${String(MAX_PERSONA_FINDINGS)} finding ids`));
   }
-  const health = checkHealthSegmentation({
-    name: name.value,
-    description: description.value,
-    cta: cta.value,
-  });
-  if (health !== undefined) return err(health);
+  if (appliesHealthGuard(context.playbook)) {
+    const health = checkHealthSegmentation({
+      name: name.value,
+      description: description.value,
+      cta: cta.value,
+    });
+    if (health !== undefined) return err(health);
+  }
   return ok({
     id: context.id,
     tenantId: context.tenantId,

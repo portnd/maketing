@@ -81,8 +81,10 @@ export const researchRoutes: FastifyPluginCallbackZod<{ research: ResearchPort }
       schema: {
         summary: 'Save the research scope (a new version), creating the program on the first save',
         description:
-          'D14: 1–3 goals; one audience each of b2c (line_add or booking_request) and b2b ' +
-          '(b2b_quote); the current site (https) or null; up to 10 constraints. The 28/90-day ' +
+          'D14: 1–3 goals; one audience each of b2c and b2b, each measured by a conversion the ' +
+          "brand's playbook allows for the audience (409 `conversion_audience_mismatch` with " +
+          'the allowed list, ADR 0049); the current site (https) or null; up to 10 constraints. ' +
+          'Health segmentation is refused only with the health_wellness claim pack. The 28/90-day ' +
           'baseline is captured from analytics with each save. Only while collecting (409 ' +
           '`scope_locked`).',
         tags,

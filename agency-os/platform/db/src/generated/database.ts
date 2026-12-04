@@ -337,6 +337,14 @@ export interface BookingWeeklyHours {
 }
 
 export interface BrandBrainBrands {
+  /**
+   * How the brand sells (ADR 0049); null = the legacy playbook (wellness booking) until set.
+   */
+  business_model: string | null;
+  /**
+   * Regulated claim families its copy can touch (ADR 0049); empty = none applies.
+   */
+  claim_packs: Generated<string[]>;
   created_at: Generated<Timestamp>;
   id: string;
   name: string;
@@ -728,8 +736,12 @@ export interface GrowthSettings {
   brand_id: string;
   created_at: Generated<Timestamp>;
   default_landing_url: string | null;
+  form_lead_landing_url: string | null;
   half_life_weeks: Generated<Int8>;
   line_add_landing_url: string | null;
+  phone_call_landing_url: string | null;
+  purchase_landing_url: string | null;
+  quote_request_landing_url: string | null;
   stale_after_weeks: Generated<Int8>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;

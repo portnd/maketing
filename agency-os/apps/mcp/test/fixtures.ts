@@ -723,7 +723,17 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
       record('workspaces', args, [
         { tenantId: TENANT, tenantName: 'Sound Healing', role: 'agency_owner' },
       ]),
-    brands: (...args) => record('brands', args, [{ id: BRAND, name: 'บ้านเสียงบำบัด' }]),
+    brands: (...args) =>
+      record('brands', args, [
+        { id: BRAND, name: 'บ้านเสียงบำบัด', businessModel: null, claimPacks: [] },
+      ]),
+    brand: (...args) =>
+      record('brand', args, {
+        id: BRAND,
+        name: 'บ้านเสียงบำบัด',
+        businessModel: null,
+        claimPacks: [],
+      }),
     dataConnections: (...args) =>
       record('dataConnections', args, [
         {
@@ -1177,7 +1187,11 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
           default: null,
           line_add: null,
           booking_request: 'https://sonora.example/book',
+          quote_request: null,
           b2b_quote: null,
+          phone_call: null,
+          form_lead: null,
+          purchase: null,
         },
         halfLifeWeeks: 6,
         staleAfterWeeks: 8,

@@ -1,3 +1,4 @@
+import { resolvePlaybook, type ResolvedPlaybook } from '@agency-os/onboarding/contract';
 import {
   AppError,
   err,
@@ -65,6 +66,16 @@ export async function withBrand<T>(
   work: () => Promise<Result<T, AppError>>,
 ): Promise<Result<T, AppError>> {
   return (await deps.brands.brandExists(ref)) ? work() : err(notFound('Brand'));
+}
+
+/** Runs `work` with the brand's playbook (ADR 0049); NOT_FOUND for an unknown brand. */
+export async function withPlaybook<T>(
+  deps: WebDependencies,
+  ref: BrandRef,
+  work: (playbook: ResolvedPlaybook) => Promise<Result<T, AppError>>,
+): Promise<Result<T, AppError>> {
+  const model = await deps.brands.brandModel(ref);
+  return model === null ? err(notFound('Brand')) : work(resolvePlaybook(model));
 }
 
 /** Runs `work` on the brand's launch project inside one transaction (NOT_FOUND without one). */

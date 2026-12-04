@@ -5,6 +5,8 @@ import type {
   CancellationReason,
   DataConnection,
   BrandDocument,
+  BusinessModel,
+  ClaimPack,
   DocumentKind,
   ErasureReason,
   Membership,
@@ -89,12 +91,32 @@ const CONNECTION_STATUS: Readonly<Record<DataConnection['status'], string>> = {
 const ENGINE: Readonly<Record<ReadinessRequirement['engine'], string>> = {
   brand_brain: 'Brand Brain',
   research: 'วิจัยแบรนด์',
+  content: 'คอนเทนต์',
+  pipeline: 'Pipeline (lead และใบเสนอราคา)',
+  web: 'เว็บไซต์',
   reporting: 'รายงานผล',
   media: 'โฆษณา',
   conversation: 'แชต LINE',
   local_search: 'Google Business Profile',
   booking: 'ระบบจอง',
   compliance: 'กฎหมายและคำกล่าวอ้าง',
+};
+
+/** How a brand sells (ADR 0049). */
+const BUSINESS_MODEL: Readonly<Record<BusinessModel, string>> = {
+  service_booking: 'บริการแบบจองคิว',
+  quote_project: 'งานโปรเจกต์ที่ต้องสำรวจและเสนอราคา',
+  b2b_sales: 'ขายให้องค์กร (B2B)',
+  ecommerce: 'ขายสินค้าออนไลน์',
+  local_retail: 'ร้านค้าในพื้นที่',
+  lead_gen: 'หา lead ให้ทีมขาย',
+};
+
+/** Regulated claim families a brand's copy can touch (ADR 0049). */
+const CLAIM_PACK: Readonly<Record<ClaimPack, string>> = {
+  health_wellness: 'สุขภาพและเวลเนส (ห้ามอ้างผลทางการแพทย์)',
+  financial_return: 'ความคุ้มค่าทางการเงิน (ความประหยัดและการคืนทุนเป็นค่าประมาณเท่านั้น)',
+  regulated_finance: 'การเงินที่มีกฎหมายกำกับ (ห้ามการันตีผลตอบแทน)',
 };
 
 const LEVEL: Readonly<Record<ReadinessRequirement['level'], string>> = {
@@ -161,6 +183,10 @@ export const providerLabel = (value: string): string => lookup(PROVIDER, value);
 export const connectionStatusLabel = (value: string): string => lookup(CONNECTION_STATUS, value);
 export const engineLabel = (value: string): string => lookup(ENGINE, value);
 export const levelLabel = (value: string): string => lookup(LEVEL, value);
+/** A brand without a business model runs on the legacy (wellness booking) playbook. */
+export const businessModelLabel = (value: string | null): string =>
+  value === null ? 'ยังไม่ได้ระบุ (ใช้ค่าเดิมแบบบริการเวลเนส)' : lookup(BUSINESS_MODEL, value);
+export const claimPackLabel = (value: string): string => lookup(CLAIM_PACK, value);
 export const requirementStatusLabel = (value: string): string => lookup(REQUIREMENT_STATUS, value);
 export const ownerLabel = (value: string): string => lookup(OWNER, value);
 export const metricLabel = (value: string): string => lookup(METRIC, value);

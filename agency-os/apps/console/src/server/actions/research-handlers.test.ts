@@ -49,6 +49,7 @@ const SCOPE = {
   b2cConversion: 'booking_request',
   b2cDescription: 'คนทำงาน',
   b2b: '',
+  b2bConversion: 'b2b_quote',
   b2bDescription: '',
   currentSiteUrl: '',
   constraints: '',

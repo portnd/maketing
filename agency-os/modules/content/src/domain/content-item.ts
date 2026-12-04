@@ -7,6 +7,7 @@ import {
   type TenantId,
   type UserId,
 } from '@agency-os/kernel';
+import { CONVERSIONS, type Conversion } from '@agency-os/onboarding/contract';
 import type { GuardrailCheck } from './guardrails.js';
 
 export type ContentItemId = Id<'ContentItemId'>;
@@ -97,11 +98,28 @@ export const MAX_URL_LENGTH = 2_048;
 export const MAX_COMMENT_CHARS = 2_000;
 
 /**
- * The lead action an item is made to drive (ADR 0040; D14 for client #1: B2C adds the LINE
- * account and requests a booking, B2B requests a quote). `awareness` is for reach-only posts.
+ * The lead action an item is made to drive (ADR 0040): the closed conversion set (ADR 0049).
+ * `awareness` is for reach-only posts. Which of these a brand may use is its playbook's
+ * content goals ({@link checkGoalFits}).
  */
-export const CONTENT_GOALS = ['line_add', 'booking_request', 'b2b_quote', 'awareness'] as const;
-export type ContentGoal = (typeof CONTENT_GOALS)[number];
+export const CONTENT_GOALS = CONVERSIONS;
+export type ContentGoal = Conversion;
+
+/**
+ * Refuses a goal the brand's playbook does not use (CONFLICT `goal_not_in_playbook`, with the
+ * allowed goals). An item without a goal, or one keeping the goal it already had (`before`), is
+ * always fine: a brand that changes its business model keeps its existing items editable.
+ */
+export function checkGoalFits(
+  goal: ContentGoal | null,
+  allowed: readonly ContentGoal[],
+  before?: ContentGoal | null,
+): AppError | undefined {
+  if (goal === null || goal === before || allowed.includes(goal)) return undefined;
+  return new AppError('CONFLICT', "The goal is not one of the brand's playbook goals", {
+    details: { reason: 'goal_not_in_playbook', field: 'goal', goal, allowed: [...allowed] },
+  });
+}
 
 /** How the opening line grabs attention; the scorecard compares leads per hook type. */
 export const HOOK_TYPES = [

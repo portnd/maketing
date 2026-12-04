@@ -8,7 +8,6 @@ import {
   FINDING_KINDS,
   FINDING_RULE,
   findHealthTerms,
-  GOALS_BY_AUDIENCE,
   HEALTH_REFRAME_HINT,
   LEAD_GOALS,
   MAX_DATASET_CHARS,
@@ -35,9 +34,11 @@ import {
 } from '@agency-os/insight/contract';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { appliesHealthGuard } from '@agency-os/onboarding/contract';
 import { z } from 'zod';
 import { ApiError, type AgencyApi } from './api.js';
 import type { Evidence, Finding, Persona } from './insight-api.js';
+import { brandPlaybook, conversionProblem } from './launch-tools.js';
 import { failure, refusal, result } from './tool-results.js';
 
 /**
@@ -98,7 +99,10 @@ async function run<T extends Record<string, unknown>>(
   }
 }
 
-/** The health guard's refusal, before the call; undefined when the text is fine. */
+/**
+ * The health guard's refusal, before the call; undefined when the text is fine. Only for a brand
+ * with the health_wellness claim pack (ADR 0049).
+ */
 function healthProblem(fields: Readonly<Record<string, string>>): string | undefined {
   const match = findHealthTerms(fields);
   return match.terms.length === 0
@@ -240,7 +244,7 @@ export function registerInsightTools(server: McpServer, api: AgencyApi, token: s
     'propose_finding',
     {
       title: 'Propose a finding',
-      description: `Proposes one finding about the audience (pain_point, desire, objection, language, channel or trigger), for b2c, b2b or both, backed by 1–${String(MAX_FINDING_EVIDENCE)} of the brand's evidence ids. It is supported with at least ${String(FINDING_RULE.minEvidence)} evidence rows from at least ${String(FINDING_RULE.minSourceTypes)} source types, otherwise labelled weak (a hypothesis). Never name a health condition: use stress or rest framing.${UNTRUSTED}`,
+      description: `Proposes one finding about the audience (pain_point, desire, objection, language, channel or trigger), for b2c, b2b or both, backed by 1–${String(MAX_FINDING_EVIDENCE)} of the brand's evidence ids. It is supported with at least ${String(FINDING_RULE.minEvidence)} evidence rows from at least ${String(FINDING_RULE.minSourceTypes)} source types, otherwise labelled weak (a hypothesis). For a brand with the health_wellness claim pack (get_brand_profile), never name a health condition: use stress or rest framing.${UNTRUSTED}`,
       inputSchema: {
         tenantId,
         brandId,
@@ -253,7 +257,15 @@ export function registerInsightTools(server: McpServer, api: AgencyApi, token: s
       annotations: ADDS,
     },
     async ({ tenantId: tenant, brandId: brand, ...draft }) => {
-      const problem = healthProblem({ statement: draft.statement });
+      let problem: string | undefined;
+      try {
+        const playbook = await brandPlaybook(api, token, tenant, brand);
+        problem = appliesHealthGuard(playbook)
+          ? healthProblem({ statement: draft.statement })
+          : undefined;
+      } catch (error) {
+        return failure(error);
+      }
       if (problem !== undefined) return refusal(problem);
       return run(async () => findingView(await api.proposeFinding(token, tenant, brand, draft)));
     },
@@ -300,7 +312,7 @@ export function registerInsightTools(server: McpServer, api: AgencyApi, token: s
     'propose_persona',
     {
       title: 'Propose a persona',
-      description: `Proposes a persona built from the brand's findings and puts it up for confirmation at once: a short name, b2c or b2b, a description, 1–${String(MAX_PERSONA_FINDINGS)} finding ids about its audience, and the lead goal and call to action that fit it (b2c: line_add or booking_request; b2b: b2b_quote). Built only from aggregated or de-identified evidence; never segmented by a health condition (use stress or rest framing). It needs evidence from the last ${String(PERSONA_FRESHNESS.staleAfterWeeks)} weeks. ${CONFIRM_NOTE} Content may use it only once confirmed.`,
+      description: `Proposes a persona built from the brand's findings and puts it up for confirmation at once: a short name, b2c or b2b, a description, 1–${String(MAX_PERSONA_FINDINGS)} finding ids about its audience, and the lead goal and call to action that fit it: a conversion the brand's playbook allows for the audience (get_brand_profile: playbook.conversionsByAudience, with its ctaWording). Built only from aggregated or de-identified evidence; for a brand with the health_wellness claim pack, never segmented by a health condition (use stress or rest framing). It needs evidence from the last ${String(PERSONA_FRESHNESS.staleAfterWeeks)} weeks. ${CONFIRM_NOTE} Content may use it only once confirmed.`,
       inputSchema: {
         tenantId,
         brandId,
@@ -315,15 +327,17 @@ export function registerInsightTools(server: McpServer, api: AgencyApi, token: s
       annotations: ADDS,
     },
     async ({ tenantId: tenant, brandId: brand, ...draft }) => {
-      const goals = GOALS_BY_AUDIENCE[draft.audience];
-      if (!goals.includes(draft.leadGoal)) {
-        return refusal(`a ${draft.audience} persona converts by ${goals.join(' or ')}`);
+      let problem: string | undefined;
+      try {
+        const playbook = await brandPlaybook(api, token, tenant, brand);
+        problem =
+          conversionProblem(playbook, draft.audience, draft.leadGoal, 'persona') ??
+          (appliesHealthGuard(playbook)
+            ? healthProblem({ name: draft.name, description: draft.description, cta: draft.cta })
+            : undefined);
+      } catch (error) {
+        return failure(error);
       }
-      const problem = healthProblem({
-        name: draft.name,
-        description: draft.description,
-        cta: draft.cta,
-      });
       if (problem !== undefined) return refusal(problem);
       return run(async () => personaView(await api.proposePersona(token, tenant, brand, draft)));
     },
@@ -350,7 +364,7 @@ export function registerInsightTools(server: McpServer, api: AgencyApi, token: s
     'get_owned_audience_data',
     {
       title: "Get the brand's own audience data",
-      description: `Aggregates of the brand's own data to cite as first-party evidence (record_evidence with method first_party and the dataset and dates): Search Console top queries, intents (price, local, reviews, learn, corporate) and repeated words, with queries holding personal data dropped and health conditions flagged (cite them as demand, never build a segment on them); GA4 sessions and key events by channel, device and landing page; Meta campaigns; bookings per service and area (groups under 3 merged) and the repeat rate; and the B2B ICP. No age, gender or region is synced.${UNTRUSTED}`,
+      description: `Aggregates of the brand's own data to cite as first-party evidence (record_evidence with method first_party and the dataset and dates): Search Console top queries, intents (price, local: near-me words and the approved profile's service areas, reviews, learn, corporate) and repeated words, with queries holding personal data dropped and health conditions flagged (cite them as demand, never build a segment on them); GA4 sessions and key events by channel, device and landing page; Meta campaigns; bookings per service and area (groups under 3 merged) and the repeat rate; and the B2B ICP. No age, gender or region is synced.${UNTRUSTED}`,
       inputSchema: {
         tenantId,
         brandId,

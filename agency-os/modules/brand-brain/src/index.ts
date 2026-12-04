@@ -30,9 +30,16 @@ export {
   type ReadDocumentTextQuery,
   type SaveProfileDraftCommand,
   type SearchQuery,
+  type SetBusinessModelCommand,
 } from './application/brand-brain-service.js';
 export {
+  validateBusinessModel,
+  type BusinessModelInput,
+  type BusinessModelSetting,
+} from './domain/business-model.js';
+export {
   ANSWER_INSTRUCTIONS,
+  answerInstructions,
   ANSWER_PURPOSE,
   ANSWER_SOURCES,
   MAX_ANSWER_ATTEMPTS,
@@ -47,6 +54,8 @@ export {
 export {
   CLAIM_CATEGORIES,
   CLAIMS_CHECK_INSTRUCTIONS,
+  BUSINESS_MODEL_DESCRIPTIONS,
+  claimsCheckInstructions,
   CLAIMS_CHECK_PURPOSE,
   claimsCheckOutputSchema,
   createClaimsChecker,
@@ -77,6 +86,7 @@ export {
   MAX_EXTRACT_CHARS,
   MAX_EXTRACT_DOCUMENTS,
   PROFILE_EXTRACT_INSTRUCTIONS,
+  profileExtractInstructions,
   PROFILE_EXTRACT_PURPOSE,
   type ProfileExtractor,
   type ProfileExtractRequest,

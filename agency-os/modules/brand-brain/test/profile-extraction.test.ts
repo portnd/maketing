@@ -203,6 +203,25 @@ describe('profile extraction (PostgreSQL)', () => {
   });
 
   describe('running', () => {
+    it("drafts under the brand's business model and claim packs", async () => {
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant, 'Solar Co');
+      await service.setBusinessModel({
+        tenantId: tenant.tenantId,
+        brandId,
+        actor: user(tenant),
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      });
+      await addDoc(tenant, brandId, 'ติดตั้งโซลาร์ 5 kW สำรวจหน้างานฟรี', 'Services');
+      const { extraction } = await request(tenant, brandId);
+      expect(await runner.run(jobRef(tenant, extraction.id))).toEqual(ok('succeeded'));
+      expect(extractor.requests[0]?.brand).toEqual({
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+      });
+    });
+
     it('drafts a profile from every document, rebuilt in full from its chunks', async () => {
       const tenant = await newTenant();
       const brandId = await brandFor(tenant);
@@ -221,6 +240,7 @@ describe('profile extraction (PostgreSQL)', () => {
       expect(extractor.requests[0]).toEqual({
         tenantId: tenant.tenantId,
         brandName: 'Hush Sound Studio',
+        brand: { businessModel: null, claimPacks: [] },
         documents: [
           { kind: 'service_doc', title: 'Private Session', text: normalizeText(long) },
           { kind: 'service_doc', title: 'Policy', text: 'ยกเลิกภายใน 24 ชั่วโมง ไม่คืนมัดจำ' },

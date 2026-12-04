@@ -13,6 +13,7 @@ import type {
   ContentStatus,
   HookType,
 } from '../domain/content-item.js';
+import type { BrandModelFacts } from '@agency-os/onboarding/contract';
 import type { GuardrailRules } from '../domain/guardrails.js';
 import type { ContentMetrics, MetricsSummaryRow, SummaryWindow } from '../domain/metrics.js';
 
@@ -185,7 +186,13 @@ export interface ContentUnitOfWork {
  */
 export interface BrandSource {
   brandExists(ref: BrandRef): Promise<boolean>;
+  /**
+   * The approved profile's guardrails with the brand's resolved claim packs (ADR 0049; a legacy
+   * brand has `health_wellness`); null when no profile is approved yet.
+   */
   approvedGuardrails(ref: BrandRef): Promise<GuardrailRules | null>;
+  /** How the brand sells (ADR 0049), for its playbook; null when the tenant has no such brand. */
+  businessModel(ref: BrandRef): Promise<BrandModelFacts | null>;
 }
 
 /**

@@ -1,6 +1,12 @@
 import {
+  resolvePlaybook,
+  type BrandModelFacts,
+  type BusinessModel,
+  type ClaimPack,
+} from './playbooks.js';
+import {
   ENGINE_LABELS,
-  ENGINES,
+  requirementsFor,
   type AutoFact,
   type DocumentKindFact,
   type Engine,
@@ -77,8 +83,11 @@ export function readinessScore(items: readonly Scorable[]): number {
   return weights === 0 ? 100 : Math.floor(weighted / weights);
 }
 
-/** What the system knows about a brand, gathered from other modules through ports. */
-export interface BrandFacts {
+/**
+ * What the system knows about a brand, gathered from other modules through ports: what Brand
+ * Brain holds and how the brand sells (its business model and claim packs, ADR 0049).
+ */
+export interface BrandFacts extends BrandModelFacts {
   /** Documents per kind that are stored and not failed (pending or embedded). */
   readonly documents: Readonly<Partial<Record<DocumentKindFact, number>>>;
   readonly approvedProfileVersion: number | null;
@@ -214,6 +223,12 @@ export interface EngineReadiness {
 }
 
 export interface ReadinessReport {
+  /** The brand's business model, or null before one is set (the legacy playbook applies). */
+  readonly businessModel: BusinessModel | null;
+  /** The claim packs in force, legacy `health_wellness` included. */
+  readonly claimPacks: readonly ClaimPack[];
+  /** The playbook's recommended engine order; `engines` follows it (ADR 0049). */
+  readonly engineOrder: readonly Engine[];
   readonly score: number;
   readonly engines: readonly EngineReadiness[];
   readonly requirements: readonly RequirementReadiness[];
@@ -274,21 +289,31 @@ export function engineReadiness(
 
 /**
  * The Data Readiness report (§8.13 step 4): the registry compared with what people recorded and
- * what the system holds. Recorded rows for keys that are not manual requirements (a requirement
- * since removed or made automatic) are ignored.
+ * what the system holds, for the brand's business-model playbook (ADR 0049): only requirements
+ * that apply to its model count, and engines come in the playbook's recommended order (engines
+ * with no applicable requirement are left out). Recorded rows for keys that are not manual
+ * requirements (a requirement since removed or made automatic) are ignored. Still a report: it
+ * gates nothing.
  */
 export function assessReadiness(
   registry: readonly Requirement[],
   recorded: readonly RecordedStatus[],
   facts: AutoFacts,
 ): ReadinessReport {
+  const playbook = resolvePlaybook(facts);
   const byKey = new Map(recorded.map((row) => [row.key, row]));
-  const requirements = registry.map((requirement) =>
+  const requirements = requirementsFor(playbook, registry).map((requirement) =>
     requirementReadiness(requirement, byKey.get(requirement.key), facts),
   );
+  const engineOrder = playbook.engineOrder.filter((engine) =>
+    requirements.some((requirement) => requirement.engine === engine),
+  );
   return {
+    businessModel: facts.businessModel,
+    claimPacks: playbook.claimPacks,
+    engineOrder,
     score: readinessScore(requirements),
-    engines: ENGINES.map((engine) => engineReadiness(engine, requirements)),
+    engines: engineOrder.map((engine) => engineReadiness(engine, requirements)),
     requirements,
   };
 }

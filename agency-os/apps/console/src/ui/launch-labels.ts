@@ -1,3 +1,5 @@
+import { conversionLabel } from './conversions';
+
 /**
  * Thai names for the launch and brand research APIs' enums (ADR 0044, ADR 0047); unknown values
  * show as-is.
@@ -132,12 +134,6 @@ const RUN_STATUS: Readonly<Record<string, string>> = {
 
 const STRATEGY: Readonly<Record<string, string>> = { mobile: 'มือถือ', desktop: 'เดสก์ท็อป' };
 
-const CONVERSION: Readonly<Record<string, string>> = {
-  line_add: 'เพิ่มเพื่อน LINE',
-  booking_request: 'ขอจอง',
-  b2b_quote: 'ขอใบเสนอราคา',
-};
-
 export const stageLabel = (value: string): string => lookup(STAGE, value);
 export const gateLabel = (value: string): string => lookup(GATE, value);
 export const programStageLabel = (value: string): string => lookup(PROGRAM_STAGE, value);
@@ -154,7 +150,7 @@ export const collectorStateLabel = (value: string): string => lookup(COLLECTOR_S
 export const formatLabel = (value: string): string => lookup(FORMAT, value);
 export const runStatusLabel = (value: string): string => lookup(RUN_STATUS, value);
 export const strategyLabel = (value: string): string => lookup(STRATEGY, value);
-export const conversionLabel = (value: string): string => lookup(CONVERSION, value);
+export { conversionLabel };
 
 /** The reopen reasons, in the order the form offers them. */
 export const REOPEN_REASONS = Object.keys(REOPEN);

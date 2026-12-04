@@ -718,6 +718,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
      - **Local Search:** สิทธิ์ manager ของ Google Business Profile
      - **Booking:** บริการ ผู้ให้บริการ วันว่าง และพื้นที่
      - **Compliance:** privacy notice, consent banner, ความยินยอมใช้รีวิว และคำกล่าวอ้างต้องห้าม
+     - **ตาม business model ของแบรนด์ (ADR 0049):** ทะเบียนเพิ่ม engine `content`, `pipeline`, `web` และแต่ละรายการระบุ `appliesTo` (เช่น ข้อมูลระบบจองถามเฉพาะ `service_booking`, ผู้รับ lead ถามเฉพาะแบรนด์ที่ทำงานกับ lead); readiness report นับเฉพาะรายการที่ใช้กับ model ของแบรนด์และเรียง engine ตามลำดับที่ playbook แนะนำ (`engineOrder`) ยังเป็นรายงานอย่างเดียว ไม่คุมการเปิด engine; แบรนด์ที่ยังไม่ตั้ง business model ใช้ playbook เดิม (wellness แบบจองคิว) จนกว่าจะมีคนตั้งในแท็บตั้งค่าแบรนด์
   4. **Data Readiness Report:** เทียบทะเบียนกับสิ่งที่สแกนพบและสิ่งที่ลูกค้าให้มาแล้ว แสดงว่ามีอะไร ขาดอะไร และอะไรต้องยืนยัน
   5. **ถามเฉพาะสิ่งที่ขาด:**
      - ระบบสร้างแบบฟอร์มภาษาไทย ส่งทาง LINE หรือเปิดผ่านลิงก์
@@ -1302,6 +1303,11 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
+- **2026-12-04** — v1.40 Business-model playbooks: แพลตฟอร์มรองรับหลาย business model (Founder ตัดสินใจ 2026-12-04, ADR 0049; ลูกค้า #2 คือผู้ติดตั้งโซลาร์ที่ขายแบบสำรวจหน้างานแล้วเสนอราคา):
+  - แบรนด์มี `business_model` (`service_booking`, `quote_project`, `b2b_sales`, `ecommerce`, `local_retail`, `lead_gen`) และ `claim_packs` (`health_wellness`, `financial_return`, `regulated_finance`) ตั้งในแท็บ "ตั้งค่าแบรนด์" ด้วยสิทธิ์ `brand.profile.approve` (audit ทุกครั้ง); แบรนด์เดิมไม่ backfill ค่าว่างใช้ playbook เดิมทุกอย่าง
+  - playbook ในโค้ด (`@agency-os/onboarding/contract`): conversion ต่อกลุ่มลูกค้าและค่าเริ่มต้น, ลำดับ engine, คำ CTA, ช่องทาง และคำกล่าวอ้างต้องห้ามตั้งต้น; conversion เป็นชุดปิด `line_add, booking_request, quote_request, b2b_quote, phone_call, form_lead, purchase, awareness` ใช้กับ persona, research scope/launch brief, เป้าหมายคอนเทนต์, lesson และหน้า landing ของ tracking link
+  - guard ตาม claim pack: ตรวจภาวะสุขภาพ (persona, finding, scope, dossier) เฉพาะ `health_wellness`; `financial_return` เพิ่มการตรวจคำว่า "คืนทุนแน่นอน", "ค่าไฟเป็นศูนย์", "การันตีผลตอบแทน" และตัวเลขความประหยัดที่ไม่บอกว่าเป็นค่าประมาณ; claims checker, ตัวตอบคำถาม, ตัวร่าง profile และ prompt ของ MCP อ่าน model และ pack ของแบรนด์แทนการผูกกับ sound healing; owned audience ใช้พื้นที่ให้บริการของแบรนด์แทนกรุงเทพ
+  - migration 0046–0047 (ขยาย CHECK แบบ `NOT VALID` แล้ว validate, เพิ่มคอลัมน์หน้า landing ต่อ conversion), readiness ตาม playbook (ข้อ 8.13), eval เพิ่มเคสโซลาร์และร้านออนไลน์ (สมมติทั้งหมด)
 - **2026-12-04** — v1.39 การวิจัยแบรนด์เป็นขั้นที่ทุกแบรนด์ต้องผ่านและทุก engine ใช้ร่วมกัน (Founder ตัดสินใจ 2026-12-04, ADR 0047; แก้ ADR 0035 และ 0044):
   - research program หนึ่งชุดต่อแบรนด์ (`collecting` → `submitted` → `approved`) ด่านเดียว `web.research.dossier_approved`, research scope แยกจาก Launch Brief, สร้างอัตโนมัติเมื่อบันทึกงานวิจัยครั้งแรก
   - launch รอที่ `research` จน research อนุมัติ แล้วเริ่ม strategy พร้อมบันทึกเวอร์ชัน dossier; ตัดด่าน `research_approved`/`personas_confirmed` ระดับ launch และสิทธิ์ `web.launch.approve_client`

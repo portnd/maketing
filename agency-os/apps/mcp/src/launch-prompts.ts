@@ -13,10 +13,10 @@ export function launchIntakePrompt(tenantId: string, brandId: string): string {
 
 Steps:
 1. Call get_launch_project first. If the project's stage is not "intake", stop and tell the user in Thai what stage it is at and what it waits on; do not continue. A brand with no project yet is at intake: save_launch_intake creates it.
-2. Call get_brand_profile without a version (stop if none is approved): note the offers, prices, areas, audiences and guardrails. Call get_data_readiness and the marketing data tools (get_marketing_daily, list_data_connections) to see which data exists.
+2. Call get_brand_profile without a version (stop if none is approved): note the offers, prices, areas, audiences, guardrails and the brand's playbook (businessModel, claimPacks, playbook). Call get_data_readiness and the marketing data tools (get_marketing_daily, list_data_connections) to see which data exists.
 3. Draft the brief with the user:
    - 1–3 business goals in plain Thai;
-   - one row per audience the site serves: B2C converts by line_add or booking_request, B2B by b2b_quote (D14); describe who they are by situation, stress or rest, never by a health condition;
+   - one row per audience the site serves, each with a primary conversion the brand's playbook allows for it (get_brand_profile: playbook.conversionsByAudience, defaultConversion first; D14, ADR 0049); describe who they are by situation (for a health_wellness brand: stress or rest, never a health condition);
    - the current site (https) if there is one, or null;
    - constraints (legal wording, deadlines, what must not appear).
 4. Save it with save_launch_intake. The 28/90-day baseline is captured from analytics with the save; read it back from the result and tell the user which KPIs have data and which start from zero.

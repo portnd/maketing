@@ -44,6 +44,7 @@ const INTAKE = {
   b2cConversion: 'line_add',
   b2cDescription: ' คนทำงาน ',
   b2b: 'on',
+  b2bConversion: 'b2b_quote',
   b2bDescription: 'ฝ่าย HR',
   currentSiteUrl: ' https://brand.example/ ',
   constraints: 'ห้ามอ้างผลทางการแพทย์',
@@ -72,6 +73,26 @@ describe('launch handlers', () => {
     });
   });
 
+  it("passes every conversion an audience can have to the API, which checks the brand's playbook", async () => {
+    const { api, launch } = stubApi();
+    await saveIntake(
+      api,
+      T,
+      B,
+      form({ ...INTAKE, b2cConversion: 'quote_request', b2bConversion: 'phone_call' }),
+    );
+    expect(launch.saveIntake).toHaveBeenCalledWith(
+      T,
+      B,
+      expect.objectContaining({
+        audiences: [
+          { audience: 'b2c', primaryConversion: 'quote_request', description: 'คนทำงาน' },
+          { audience: 'b2b', primaryConversion: 'phone_call', description: 'ฝ่าย HR' },
+        ],
+      }),
+    );
+  });
+
   it('saves an intake for one audience without a site', async () => {
     const { api, launch } = stubApi();
     await saveIntake(api, T, B, form({ ...INTAKE, b2b: '', currentSiteUrl: '', constraints: '' }));
@@ -96,6 +117,8 @@ describe('launch handlers', () => {
       'constraints',
     ],
     ['an unknown conversion', { b2cConversion: 'likes' }, 'b2cConversion'],
+    ['a B2C-only conversion for B2B', { b2bConversion: 'booking_request' }, 'b2bConversion'],
+    ['a B2B quote for B2C', { b2cConversion: 'b2b_quote' }, 'b2cConversion'],
   ])('refuses an intake with %s before calling the API', async (_name, overrides, fieldName) => {
     const { api, launch } = stubApi();
     const outcome = await saveIntake(api, T, B, form({ ...INTAKE, ...overrides }));

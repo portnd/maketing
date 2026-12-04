@@ -5,7 +5,7 @@ import { Badge, Card } from './components';
 import { formatDateTime } from './format';
 import type { FormAction } from './forms/use-action-form';
 import { RequirementStatusForm } from './forms/requirement-status-form';
-import { levelLabel, ownerLabel, requirementStatusLabel } from './labels';
+import { businessModelLabel, levelLabel, ownerLabel, requirementStatusLabel } from './labels';
 
 /**
  * The Data Readiness report (ADR 0031): a score, which engines can start, and a checklist of
@@ -39,13 +39,18 @@ export function ReadinessSummary({ readiness }: { readonly readiness: Readiness 
           พร้อมเริ่มงาน {ready} จาก {readiness.engines.length} ส่วน
         </p>
       </div>
-      <ul className="mt-4 flex flex-wrap gap-2" aria-label="ความพร้อมแต่ละส่วน">
-        {readiness.engines.map((engine) => (
+      <p className="mt-3 text-sm text-slate-600">
+        รูปแบบธุรกิจ: {businessModelLabel(readiness.businessModel)} · เรียงตามลำดับที่แนะนำให้เตรียมระบบ
+      </p>
+      <ol className="mt-3 flex flex-wrap gap-2" aria-label="ความพร้อมแต่ละส่วน">
+        {readiness.engines.map((engine, index) => (
           <li
             key={engine.engine}
             className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-1.5 text-sm"
           >
-            <span>{engine.label}</span>
+            <span>
+              {index + 1}. {engine.label}
+            </span>
             {engine.ready ? (
               <Badge tone="success">พร้อม</Badge>
             ) : (
@@ -53,7 +58,7 @@ export function ReadinessSummary({ readiness }: { readonly readiness: Readiness 
             )}
           </li>
         ))}
-      </ul>
+      </ol>
     </Card>
   );
 }

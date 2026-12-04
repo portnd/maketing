@@ -47,7 +47,12 @@ function service(options: {
 }) {
   const { store, calls } = fakeStore(options.rows);
   const seen: string[] = [];
-  const brand = options.brand ?? { documents: {}, approvedProfileVersion: null };
+  const brand = options.brand ?? {
+    businessModel: null,
+    claimPacks: [],
+    documents: {},
+    approvedProfileVersion: null,
+  };
   return {
     calls,
     seen,
@@ -78,9 +83,35 @@ function service(options: {
 
 describe('onboarding service', () => {
   describe('getReadiness', () => {
+    it('reports the brand on its business-model playbook', async () => {
+      const { service: onboarding } = service({
+        brand: {
+          businessModel: 'quote_project',
+          claimPacks: ['financial_return'],
+          documents: {},
+          approvedProfileVersion: null,
+        },
+      });
+      const result = await onboarding.getReadiness(REF);
+      if (!result.ok) throw result.error;
+      expect(result.value.businessModel).toBe('quote_project');
+      expect(result.value.claimPacks).toEqual(['financial_return']);
+      expect(result.value.engineOrder.slice(0, 3)).toEqual([
+        'brand_brain',
+        'compliance',
+        'research',
+      ]);
+      expect(result.value.requirements.some((r) => r.engine === 'booking')).toBe(false);
+    });
+
     it('combines Brand Brain facts, data connections, research and recorded statuses', async () => {
       const { service: onboarding, seen } = service({
-        brand: { documents: { service_doc: 1 }, approvedProfileVersion: 2 },
+        brand: {
+          businessModel: null,
+          claimPacks: [],
+          documents: { service_doc: 1 },
+          approvedProfileVersion: 2,
+        },
         connections: [{ provider: 'ga4', status: 'active', syncedThrough: '2026-11-28' }],
         research: { stage: 'approved', approvedDossierVersion: 3 },
         rows: [

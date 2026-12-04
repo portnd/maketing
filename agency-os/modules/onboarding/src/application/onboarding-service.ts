@@ -43,6 +43,8 @@ export interface OnboardingService {
 
 /** Manual requirements read nothing from the facts; this keeps the signature honest. */
 const NO_FACTS: AutoFacts = {
+  businessModel: null,
+  claimPacks: [],
   documents: {},
   approvedProfileVersion: null,
   connections: [],

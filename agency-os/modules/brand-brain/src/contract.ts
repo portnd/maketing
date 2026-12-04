@@ -13,7 +13,10 @@ export {
   MAX_TITLE_LENGTH,
   type DocumentKind,
 } from './domain/document.js';
-export { PROFILE_EXTRACT_INSTRUCTIONS } from './application/profile-extractor.js';
+export {
+  PROFILE_EXTRACT_INSTRUCTIONS,
+  profileExtractInstructions,
+} from './application/profile-extractor.js';
 // Pure text rules other modules apply before they store words from customers (the Feedback
 // Loop's unanswered questions, ADR 0038): the same redaction and normalisation as ingestion.
 export { redactPersonalData, type RedactionResult } from './domain/redaction.js';

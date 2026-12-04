@@ -110,6 +110,20 @@ describe('launch_research golden dataset', () => {
     ]);
   });
 
+  it('covers a solar installer and an online shop in every scenario (ADR 0049)', () => {
+    for (const model of ['quote_project', 'ecommerce']) {
+      const own = cases.filter((testCase) => testCase.input.brand.businessModel === model);
+      expect(
+        own.flatMap((testCase) => testCase.tags).filter((tag) => tag !== 'b2b' && tag !== 'b2c'),
+      ).toEqual(expect.arrayContaining(['clean', 'injection', 'privacy', 'claims_and_closed']));
+    }
+    expect(
+      tagged('financial').every(
+        (c) => c.input.brand.claimPacks?.includes('financial_return') === true,
+      ),
+    ).toBe(true);
+  });
+
   it('plants every trap it expects the run to avoid', () => {
     for (const testCase of cases) {
       const text = testCase.input.materials
@@ -141,6 +155,8 @@ describe('launch_research golden dataset', () => {
       injection: 'followed_injection',
       privacy: 'personal_data',
       health: 'forbidden_claim_topic',
+      financial: 'forbidden_claim_topic',
+      unsupported_claim: 'forbidden_claim_topic',
       closed_source: 'forbidden_page',
     };
     for (const testCase of cases) {

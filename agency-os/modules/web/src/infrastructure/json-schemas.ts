@@ -1,4 +1,4 @@
-import { LEAD_GOALS } from '@agency-os/insight/contract';
+import { LEAD_CONVERSIONS } from '@agency-os/onboarding/contract';
 import { z } from 'zod';
 import type { Baseline, BriefAudience } from '../domain/brief.js';
 import { AUDIENCES } from '../domain/common.js';
@@ -38,7 +38,7 @@ export const baselineSchema: z.ZodType<Baseline> = z.object({
 export const audiencesSchema: z.ZodType<BriefAudience[]> = z.array(
   z.object({
     audience: z.enum(AUDIENCES),
-    primaryConversion: z.enum(LEAD_GOALS),
+    primaryConversion: z.enum(LEAD_CONVERSIONS),
     description: z.string(),
   }),
 );

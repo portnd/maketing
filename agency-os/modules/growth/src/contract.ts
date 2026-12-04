@@ -49,6 +49,7 @@ export {
   MIN_SCORECARD_WEEKS,
 } from './domain/scorecard.js';
 export { ATTRIBUTION_DAYS } from './domain/attribution.js';
+export { LANDING_GOALS, LANDING_PAGE_KEYS, type LandingPageKey } from './domain/tracking-link.js';
 export { DEFAULT_HALF_LIFE_WEEKS } from './domain/decay.js';
 export { DEFAULT_STALE_AFTER_WEEKS } from './domain/settings.js';
 export { BANDIT_RULE, BANDIT_FAMILIES } from './domain/bandit.js';

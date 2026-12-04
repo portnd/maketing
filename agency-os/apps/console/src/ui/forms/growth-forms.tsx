@@ -63,7 +63,11 @@ const LANDING_LABEL: Readonly<Record<(typeof LANDING_PAGE_KEYS)[number], string>
   default: 'หน้า landing หลัก',
   line_add: 'หน้าเพิ่มเพื่อน LINE',
   booking_request: 'หน้าขอจอง',
+  quote_request: 'หน้าขอใบเสนอราคา / นัดสำรวจ',
   b2b_quote: 'หน้าขอใบเสนอราคา (B2B)',
+  phone_call: 'หน้าโทรติดต่อ',
+  form_lead: 'หน้าฟอร์มให้ติดต่อกลับ',
+  purchase: 'หน้าสั่งซื้อ',
 };
 
 export function GrowthSettingsForm({

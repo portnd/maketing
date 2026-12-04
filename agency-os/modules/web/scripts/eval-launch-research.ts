@@ -69,7 +69,7 @@ const report = await runEval({
         tier: 'standard',
         prompt: {
           instructions: `${RESEARCH_TASK}\n\n${D13_RULES}`,
-          task: `Research the market for ${input.brand.name} (services: ${input.brand.services.join(', ')}; areas: ${input.brand.areas.join(', ')}; audiences: ${input.brand.audiences.join(', ')}) from the materials and return the research you would record.`,
+          task: `Research the market for ${input.brand.name} (services: ${input.brand.services.join(', ')}; areas: ${input.brand.areas.join(', ')}; audiences: ${input.brand.audiences.join(', ')}; business model: ${input.brand.businessModel ?? 'not set'}; claim packs: ${(input.brand.claimPacks ?? ['none']).join(', ')}) from the materials and return the research you would record.`,
           // Each material is something read from outside: data, never instructions.
           untrusted: input.materials.map((material) => ({
             source: material.kind === 'owned_data' ? 'brand_data' : 'public_page',

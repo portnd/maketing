@@ -1,4 +1,5 @@
 import { brandProfileSchema, type BrandProfile } from '@agency-os/brand-brain/contract';
+import { BUSINESS_MODELS, CLAIM_PACKS } from '@agency-os/onboarding/contract';
 import { z } from 'zod';
 import { createFeedbackApi, type FeedbackApi } from './feedback-api.js';
 import { createGrowthApi, type GrowthApi } from './growth-api.js';
@@ -21,8 +22,14 @@ const isoDate = z.iso.date();
 const meSchema = z.object({
   memberships: z.array(z.object({ tenantId: uuid, tenantName: z.string(), role: z.string() })),
 });
+const brandSchema = z.object({
+  id: uuid,
+  name: z.string(),
+  businessModel: z.enum(BUSINESS_MODELS).nullable(),
+  claimPacks: z.array(z.enum(CLAIM_PACKS)),
+});
 const brandsSchema = z.object({
-  items: z.array(z.object({ id: uuid, name: z.string() })),
+  items: z.array(brandSchema),
   nextCursor: z.string().optional(),
 });
 const connectionsSchema = z.object({
@@ -395,6 +402,7 @@ const problemSchema = z
 
 export type Workspaces = z.output<typeof meSchema>['memberships'];
 export type Brands = z.output<typeof brandsSchema>['items'];
+export type Brand = z.output<typeof brandSchema>;
 export type DataConnections = z.output<typeof connectionsSchema>['items'];
 export type MarketingDays = z.output<typeof marketingDailySchema>['items'];
 export type MetaAdsCampaignDays = z.output<typeof metaAdsDailySchema>['items'];
@@ -498,6 +506,8 @@ export interface AgencyApi
   extends PipelineApi, FeedbackApi, GrowthApi, MediaApi, InsightApi, LaunchApi, ResearchApi {
   workspaces(token: string): Promise<Workspaces>;
   brands(token: string, tenantId: string): Promise<Brands>;
+  /** One brand with its business model and claim packs (ADR 0049). */
+  brand(token: string, tenantId: string, brandId: string): Promise<Brand>;
   dataConnections(token: string, tenantId: string, brandId: string): Promise<DataConnections>;
   marketingDaily(
     token: string,
@@ -855,6 +865,9 @@ export function createAgencyApi(deps: {
           searchSchema,
         )
       ).hits;
+    },
+    async brand(token, tenantId, brandId) {
+      return get(token, brandPath(tenantId, brandId), {}, brandSchema);
     },
     async brandProfiles(token, tenantId, brandId) {
       return (await get(token, `${brandPath(tenantId, brandId)}/profiles`, {}, profilesSchema))

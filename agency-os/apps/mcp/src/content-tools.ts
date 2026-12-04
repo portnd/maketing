@@ -95,7 +95,7 @@ const briefShape = {
   goal: z
     .enum(CONTENT_GOALS)
     .describe(
-      'The lead action the post drives: line_add (add the LINE account), booking_request, b2b_quote, or awareness for reach-only posts',
+      "The lead action the post drives: one of the brand's playbook.contentGoals from get_brand_profile (a conversion its audience converts by, e.g. a quote, booking, LINE add, call, form or purchase), or awareness for reach-only posts",
     ),
   hook: z
     .string()

@@ -300,6 +300,36 @@ describe('brand_brain', () => {
     ).resolves.toBeDefined();
   });
 
+  it('stores a business model and claim packs only from their closed lists (ADR 0049)', async () => {
+    const setModel = (model: string | null, packs: unknown) =>
+      asAdmin((client) =>
+        client.query(
+          'UPDATE brand_brain.brands SET business_model = $2, claim_packs = $3 WHERE id = $1',
+          [brandId, model, packs],
+        ),
+      );
+    const fresh = await asAdmin((client) =>
+      client.query<{ business_model: string | null; claim_packs: string[] }>(
+        'SELECT business_model, claim_packs FROM brand_brain.brands WHERE id = $1',
+        [otherBrandId],
+      ),
+    );
+    expect(fresh.rows[0]).toEqual({ business_model: null, claim_packs: [] });
+    await expect(setModel('quote_project', ['financial_return'])).resolves.toBeDefined();
+    await expect(setModel(null, [])).resolves.toBeDefined();
+    for (const [model, packs] of [
+      ['franchise', []],
+      ['quote_project', ['solar']],
+      ['quote_project', ['financial_return', null]],
+      [
+        'quote_project',
+        ['financial_return', 'financial_return', 'health_wellness', 'regulated_finance'],
+      ],
+    ] as const) {
+      await expect(setModel(model, packs)).rejects.toThrow(/violates check constraint/);
+    }
+  });
+
   it.each([
     ['an unknown kind', 'brochure', null, sha('1'), 'pending', null, null, null],
     ['a non-https source', 'website', 'http://example.com', sha('2'), 'pending', null, null, null],

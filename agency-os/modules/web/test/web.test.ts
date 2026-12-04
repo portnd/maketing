@@ -3,6 +3,7 @@
  * research artefacts, the dossier and its gate, launches consuming approved research, RLS.
  */
 import { createDatabase, type Database } from '@agency-os/db';
+import type { BrandModelFacts } from '@agency-os/onboarding/contract';
 import { AppError, ok, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
 import { ManualClock, withClient } from '@agency-os/testing';
 import { randomBytes } from 'node:crypto';
@@ -105,6 +106,8 @@ describe('brand research and launches (PostgreSQL)', () => {
   let baseDeps: Parameters<typeof createLaunchService>[0];
   const clock = new ManualClock(NOW);
   const brands = new Set<string>();
+  /** Business models per brand; a brand not listed has the legacy playbook (ADR 0049). */
+  const models = new Map<string, BrandModelFacts>();
   const insight = new Map<string, InsightState>();
   const ideas: ContentIdea[] = [];
   /** Search Console queries the fake analytics knows, with their positions. */
@@ -175,7 +178,10 @@ describe('brand research and launches (PostgreSQL)', () => {
         getBrand: (ref) =>
           Promise.resolve(
             brands.has(ref.brandId)
-              ? { ok: true as const, value: {} }
+              ? {
+                  ok: true as const,
+                  value: models.get(ref.brandId) ?? { businessModel: null, claimPacks: [] },
+                }
               : { ok: false as const, error: new AppError('NOT_FOUND', 'no') },
           ),
       }),
@@ -379,6 +385,39 @@ describe('brand research and launches (PostgreSQL)', () => {
       event_type: 'web.research_scope_saved',
       payload: { version: 2, goals: 1, audiences: ['b2c', 'b2b'] },
     });
+  });
+
+  it("checks the scope and the brief against the brand's playbook (ADR 0049)", async () => {
+    const solar = await brand();
+    models.set(solar.brandId, { businessModel: 'quote_project', claimPacks: ['financial_return'] });
+    const quote = {
+      goals: ['ได้ลูกค้าติดโซลาร์บ้านเพิ่ม'],
+      audiences: [
+        {
+          audience: 'b2c',
+          primaryConversion: 'quote_request',
+          description: 'คนที่นอนไม่หลับเพราะค่าไฟ',
+        },
+      ],
+    };
+    const saved = value(await programs.saveScope(solar, scope(quote), CHAT));
+    expect(saved.scope?.audiences).toEqual([
+      { audience: 'b2c', primaryConversion: 'quote_request', description: 'คนที่นอนไม่หลับเพราะค่าไฟ' },
+    ]);
+    expect(value(await launches.saveIntake(solar, brief(quote), CHAT)).brief?.version).toBe(1);
+    // No health_wellness pack: the dossier's health check does not apply.
+    expect(
+      value(await programs.dossier(solar)).checks.find(
+        (row) => row.id === 'no_health_segmentation',
+      ),
+    ).toMatchObject({ pass: true, detail: { places: 0 } });
+    const legacy = await brand();
+    expect(reasonOf(await programs.saveScope(legacy, scope(quote), CHAT))).toBe(
+      'conversion_audience_mismatch',
+    );
+    expect(reasonOf(await launches.saveIntake(legacy, brief(quote), CHAT))).toBe(
+      'conversion_audience_mismatch',
+    );
   });
 
   it('creates the program once on the first research write, with no launch and no scope', async () => {

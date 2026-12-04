@@ -328,6 +328,19 @@ export type paths = {
           content: {
             'application/json': {
               items: {
+                /** @description How the brand sells (ADR 0049); null = the legacy playbook until it is set */
+                businessModel:
+                  | (
+                      | 'service_booking'
+                      | 'quote_project'
+                      | 'b2b_sales'
+                      | 'ecommerce'
+                      | 'local_retail'
+                      | 'lead_gen'
+                    )
+                  | null;
+                /** @description Regulated claim families its copy can touch; empty = none applies */
+                claimPacks: ('health_wellness' | 'financial_return' | 'regulated_finance')[];
                 /** Format: date-time */
                 createdAt: string;
                 /** Format: uuid */
@@ -366,6 +379,19 @@ export type paths = {
           };
           content: {
             'application/json': {
+              /** @description How the brand sells (ADR 0049); null = the legacy playbook until it is set */
+              businessModel:
+                | (
+                    | 'service_booking'
+                    | 'quote_project'
+                    | 'b2b_sales'
+                    | 'ecommerce'
+                    | 'local_retail'
+                    | 'lead_gen'
+                  )
+                | null;
+              /** @description Regulated claim families its copy can touch; empty = none applies */
+              claimPacks: ('health_wellness' | 'financial_return' | 'regulated_finance')[];
               /** Format: date-time */
               createdAt: string;
               /** Format: uuid */
@@ -409,6 +435,19 @@ export type paths = {
           };
           content: {
             'application/json': {
+              /** @description How the brand sells (ADR 0049); null = the legacy playbook until it is set */
+              businessModel:
+                | (
+                    | 'service_booking'
+                    | 'quote_project'
+                    | 'b2b_sales'
+                    | 'ecommerce'
+                    | 'local_retail'
+                    | 'lead_gen'
+                  )
+                | null;
+              /** @description Regulated claim families its copy can touch; empty = none applies */
+              claimPacks: ('health_wellness' | 'financial_return' | 'regulated_finance')[];
               /** Format: date-time */
               createdAt: string;
               /** Format: uuid */
@@ -2310,6 +2349,81 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/business-model': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set how the brand sells: its business model and claim packs (ADR 0049)
+     * @description Every engine reads its playbook from these: conversions, guards, engine order and wording. Claim packs can switch guards off (no health_wellness: no health guard), so setting them is a sign-off like approving the profile. Audited.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            businessModel:
+              | 'service_booking'
+              | 'quote_project'
+              | 'b2b_sales'
+              | 'ecommerce'
+              | 'local_retail'
+              | 'lead_gen';
+            claimPacks: ('health_wellness' | 'financial_return' | 'regulated_finance')[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description How the brand sells (ADR 0049); null = the legacy playbook until it is set */
+              businessModel:
+                | (
+                    | 'service_booking'
+                    | 'quote_project'
+                    | 'b2b_sales'
+                    | 'ecommerce'
+                    | 'local_retail'
+                    | 'lead_gen'
+                  )
+                | null;
+              /** @description Regulated claim families its copy can touch; empty = none applies */
+              claimPacks: ('health_wellness' | 'financial_return' | 'regulated_finance')[];
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: uuid */
+              id: string;
+              name: string;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/connections': {
     parameters: {
       query?: never;
@@ -2579,7 +2693,15 @@ export type paths = {
                   | 'linkedin_post'
                   | 'gbp_post';
                 /** @enum {string} */
-                goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+                goal?:
+                  | 'line_add'
+                  | 'booking_request'
+                  | 'quote_request'
+                  | 'b2b_quote'
+                  | 'phone_call'
+                  | 'form_lead'
+                  | 'purchase'
+                  | 'awareness';
                 guardrailCheck?: {
                   /** Format: date-time */
                   checkedAt: string;
@@ -2589,7 +2711,7 @@ export type paths = {
                     field: 'title' | 'body' | 'hashtags' | 'media_notes';
                     index?: number;
                     /** @enum {string} */
-                    kind: 'prohibited_claim' | 'avoid_term';
+                    kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                     start: number;
                     term: string;
                   }[];
@@ -2766,7 +2888,15 @@ export type paths = {
                   | 'linkedin_post'
                   | 'gbp_post';
                 /** @enum {string} */
-                goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+                goal?:
+                  | 'line_add'
+                  | 'booking_request'
+                  | 'quote_request'
+                  | 'b2b_quote'
+                  | 'phone_call'
+                  | 'form_lead'
+                  | 'purchase'
+                  | 'awareness';
                 guardrailCheck?: {
                   /** Format: date-time */
                   checkedAt: string;
@@ -2776,7 +2906,7 @@ export type paths = {
                     field: 'title' | 'body' | 'hashtags' | 'media_notes';
                     index?: number;
                     /** @enum {string} */
-                    kind: 'prohibited_claim' | 'avoid_term';
+                    kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                     start: number;
                     term: string;
                   }[];
@@ -2885,7 +3015,18 @@ export type paths = {
               | 'blog_post'
               | 'linkedin_post'
               | 'gbp_post';
-            goal?: ('line_add' | 'booking_request' | 'b2b_quote' | 'awareness') | null;
+            goal?:
+              | (
+                  | 'line_add'
+                  | 'booking_request'
+                  | 'quote_request'
+                  | 'b2b_quote'
+                  | 'phone_call'
+                  | 'form_lead'
+                  | 'purchase'
+                  | 'awareness'
+                )
+              | null;
             hashtags?: string[];
             hook?: string | null;
             hookType?:
@@ -2980,7 +3121,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -2990,7 +3139,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -3145,7 +3294,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3155,7 +3312,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -3280,7 +3437,18 @@ export type paths = {
               | 'blog_post'
               | 'linkedin_post'
               | 'gbp_post';
-            goal?: ('line_add' | 'booking_request' | 'b2b_quote' | 'awareness') | null;
+            goal?:
+              | (
+                  | 'line_add'
+                  | 'booking_request'
+                  | 'quote_request'
+                  | 'b2b_quote'
+                  | 'phone_call'
+                  | 'form_lead'
+                  | 'purchase'
+                  | 'awareness'
+                )
+              | null;
             hashtags?: string[];
             hook?: string | null;
             hookType?:
@@ -3370,7 +3538,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3380,7 +3556,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -3542,7 +3718,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3552,7 +3736,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -3712,7 +3896,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3722,7 +3914,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -3882,7 +4074,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -3892,7 +4092,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -4007,7 +4207,7 @@ export type paths = {
                 field: 'title' | 'body' | 'hashtags' | 'media_notes';
                 index?: number;
                 /** @enum {string} */
-                kind: 'prohibited_claim' | 'avoid_term';
+                kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                 start: number;
                 term: string;
               }[];
@@ -4184,7 +4384,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4194,7 +4402,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -4360,7 +4568,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4370,7 +4586,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -4530,7 +4746,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4540,7 +4764,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -4707,7 +4931,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4717,7 +4949,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -4877,7 +5109,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4887,7 +5127,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -5047,7 +5287,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               guardrailCheck?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -5057,7 +5305,7 @@ export type paths = {
                   field: 'title' | 'body' | 'hashtags' | 'media_notes';
                   index?: number;
                   /** @enum {string} */
-                  kind: 'prohibited_claim' | 'avoid_term';
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
                   start: number;
                   term: string;
                 }[];
@@ -6891,7 +7139,15 @@ export type paths = {
               | 'linkedin_post'
               | 'gbp_post';
             /** @enum {string} */
-            goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+            goal?:
+              | 'line_add'
+              | 'booking_request'
+              | 'quote_request'
+              | 'b2b_quote'
+              | 'phone_call'
+              | 'form_lead'
+              | 'purchase'
+              | 'awareness';
             includeComebacks?: boolean;
             limit?: number;
             topic: string;
@@ -7162,7 +7418,15 @@ export type paths = {
                 | 'linkedin_post'
                 | 'gbp_post';
               /** @enum {string} */
-              goal?: 'line_add' | 'booking_request' | 'b2b_quote' | 'awareness';
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
               /** @enum {string} */
               hookType?:
                 | 'question'
@@ -7991,7 +8255,11 @@ export type paths = {
                 b2b_quote: string | null;
                 booking_request: string | null;
                 default: string | null;
+                form_lead: string | null;
                 line_add: string | null;
+                phone_call: string | null;
+                purchase: string | null;
+                quote_request: string | null;
               };
               staleAfterWeeks: number;
             };
@@ -8001,7 +8269,7 @@ export type paths = {
     };
     /**
      * Change the brand's landing pages and freshness settings
-     * @description Landing pages (https) per lead goal, with a default, are where tracking links point: utm_ parameters in them are dropped. halfLifeWeeks (1–52) weights results by recency; staleAfterWeeks (2–52) is how long a lesson may go without fresh evidence. Fields left out stay; null clears a landing page.
+     * @description Landing pages (https) per lead goal, with a default, are where tracking links point: an item's goal page, else the default (always for awareness); utm_ parameters in them are dropped. halfLifeWeeks (1–52) weights results by recency; staleAfterWeeks (2–52) is how long a lesson may go without fresh evidence. Fields left out stay; null clears a landing page.
      */
     put: {
       parameters: {
@@ -8021,7 +8289,11 @@ export type paths = {
               b2b_quote?: string | null;
               booking_request?: string | null;
               default?: string | null;
+              form_lead?: string | null;
               line_add?: string | null;
+              phone_call?: string | null;
+              purchase?: string | null;
+              quote_request?: string | null;
             };
             staleAfterWeeks?: number;
           };
@@ -8040,7 +8312,11 @@ export type paths = {
                 b2b_quote: string | null;
                 booking_request: string | null;
                 default: string | null;
+                form_lead: string | null;
                 line_add: string | null;
+                phone_call: string | null;
+                purchase: string | null;
+                quote_request: string | null;
               };
               staleAfterWeeks: number;
             };
@@ -8688,7 +8964,7 @@ export type paths = {
     put?: never;
     /**
      * Propose a finding backed by evidence
-     * @description One statement (≤ 300 characters) on 1–20 of the brand’s evidence rows. A statement that segments by a health condition is refused with 409 `health_condition_segmentation` (use stress or rest framing).
+     * @description One statement (≤ 300 characters) on 1–20 of the brand’s evidence rows. With the health_wellness claim pack, a statement that segments by a health condition is refused with 409 `health_condition_segmentation` (use stress or rest framing).
      */
     post: {
       parameters: {
@@ -8837,7 +9113,7 @@ export type paths = {
     };
     /**
      * Aggregates of the brand's own data, to cite as first-party evidence
-     * @description Search Console top queries, intents and repeated tokens (queries with personal data dropped; health conditions flagged), GA4 by channel, device and landing page, Meta per campaign, bookings per service and area (groups under 3 merged) with the repeat rate, and the B2B ICP. Up to yesterday, Bangkok time.
+     * @description Search Console top queries, intents (local: near-me words and the approved profile's service areas) and repeated tokens (queries with personal data dropped; health conditions flagged), GA4 by channel, device and landing page, Meta per campaign, bookings per service and area (groups under 3 merged) with the repeat rate, and the B2B ICP. Up to yesterday, Bangkok time.
      */
     get: {
       parameters: {
@@ -9107,7 +9383,14 @@ export type paths = {
                 /** Format: date-time */
                 lastConfirmedAt?: string;
                 /** @enum {string} */
-                leadGoal: 'line_add' | 'booking_request' | 'b2b_quote';
+                leadGoal:
+                  | 'line_add'
+                  | 'booking_request'
+                  | 'quote_request'
+                  | 'b2b_quote'
+                  | 'phone_call'
+                  | 'form_lead'
+                  | 'purchase';
                 name: string;
                 /** Format: uuid */
                 openApprovalId?: string;
@@ -9137,7 +9420,7 @@ export type paths = {
     put?: never;
     /**
      * Propose a persona built from findings
-     * @description B2C personas convert by line_add or booking_request, B2B by b2b_quote (D14). Name, description and CTA never segment by health condition (409). With `submit`, an `insight.persona` approval opens at once; it needs evidence from the last 8 weeks (409 `needs_fresh_evidence`) and nothing is saved when refused.
+     * @description A persona converts by a conversion the brand's playbook allows for its audience (D14, ADR 0049; 400 on `leadGoal` otherwise). With the health_wellness claim pack, name, description and CTA never segment by health condition (409). With `submit`, an `insight.persona` approval opens at once; it needs evidence from the last 8 weeks (409 `needs_fresh_evidence`) and nothing is saved when refused.
      */
     post: {
       parameters: {
@@ -9158,7 +9441,14 @@ export type paths = {
             description: string;
             findingIds: string[];
             /** @enum {string} */
-            leadGoal: 'line_add' | 'booking_request' | 'b2b_quote';
+            leadGoal:
+              | 'line_add'
+              | 'booking_request'
+              | 'quote_request'
+              | 'b2b_quote'
+              | 'phone_call'
+              | 'form_lead'
+              | 'purchase';
             name: string;
             /** @default false */
             submit?: boolean;
@@ -9225,7 +9515,14 @@ export type paths = {
               /** Format: date-time */
               lastConfirmedAt?: string;
               /** @enum {string} */
-              leadGoal: 'line_add' | 'booking_request' | 'b2b_quote';
+              leadGoal:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase';
               name: string;
               /** Format: uuid */
               openApprovalId?: string;
@@ -9337,7 +9634,14 @@ export type paths = {
               /** Format: date-time */
               lastConfirmedAt?: string;
               /** @enum {string} */
-              leadGoal: 'line_add' | 'booking_request' | 'b2b_quote';
+              leadGoal:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase';
               name: string;
               /** Format: uuid */
               openApprovalId?: string;
@@ -9462,7 +9766,14 @@ export type paths = {
               /** Format: date-time */
               lastConfirmedAt?: string;
               /** @enum {string} */
-              leadGoal: 'line_add' | 'booking_request' | 'b2b_quote';
+              leadGoal:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase';
               name: string;
               /** Format: uuid */
               openApprovalId?: string;
@@ -9585,7 +9896,14 @@ export type paths = {
               /** Format: date-time */
               lastConfirmedAt?: string;
               /** @enum {string} */
-              leadGoal: 'line_add' | 'booking_request' | 'b2b_quote';
+              leadGoal:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase';
               name: string;
               /** Format: uuid */
               openApprovalId?: string;
@@ -9699,7 +10017,14 @@ export type paths = {
               /** Format: date-time */
               lastConfirmedAt?: string;
               /** @enum {string} */
-              leadGoal: 'line_add' | 'booking_request' | 'b2b_quote';
+              leadGoal:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase';
               name: string;
               /** Format: uuid */
               openApprovalId?: string;
@@ -9816,7 +10141,14 @@ export type paths = {
               /** Format: date-time */
               lastConfirmedAt?: string;
               /** @enum {string} */
-              leadGoal: 'line_add' | 'booking_request' | 'b2b_quote';
+              leadGoal:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase';
               name: string;
               /** Format: uuid */
               openApprovalId?: string;
@@ -9884,7 +10216,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */
@@ -10037,7 +10376,7 @@ export type paths = {
     get?: never;
     /**
      * Save the launch brief (a new version), creating the project on the first save
-     * @description D14: 1–3 goals; one audience each of b2c (line_add or booking_request) and b2b (b2b_quote); the current site (https) or null; up to 10 constraints. The 28/90-day baseline is captured from analytics with each save. Only at intake (409 `brief_locked`). Research does not wait for the intake (ADR 0047).
+     * @description D14: 1–3 goals; one audience each of b2c and b2b, each measured by a conversion the brand's playbook allows for the audience (409 `conversion_audience_mismatch` with the allowed list, ADR 0049); the current site (https) or null; up to 10 constraints. Health segmentation is refused only with the health_wellness claim pack. The 28/90-day baseline is captured from analytics with each save. Only at intake (409 `brief_locked`). Research does not wait for the intake (ADR 0047).
      */
     put: {
       parameters: {
@@ -10057,7 +10396,14 @@ export type paths = {
               audience: 'b2c' | 'b2b';
               description: string;
               /** @enum {string} */
-              primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+              primaryConversion:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase';
             }[];
             constraints?: string[];
             currentSiteUrl?: string | null;
@@ -10079,7 +10425,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */
@@ -10256,7 +10609,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */
@@ -10450,7 +10810,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */
@@ -10626,7 +10993,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */
@@ -12673,7 +13047,7 @@ export type paths = {
     };
     /**
      * A brand's Data Readiness report: score, engine readiness and every requirement
-     * @description An engine is ready when all its blockers are provided, verified or not applicable. The score (0–100) weighs blockers 5, important 3, nice-to-have 1, and credits verified 100%, provided 80%, missing or requested 0; not-applicable items are left out. `source: auto` items are derived from Brand Brain and the data connections.
+     * @description An engine is ready when all its blockers are provided, verified or not applicable. The score (0–100) weighs blockers 5, important 3, nice-to-have 1, and credits verified 100%, provided 80%, missing or requested 0; not-applicable items are left out. `source: auto` items are derived from Brand Brain and the data connections. Only requirements that apply to the brand's business model count, and engines come in its playbook's recommended order (`engineOrder`, ADR 0049). Report only: it gates nothing.
      */
     get: {
       parameters: {
@@ -12694,11 +13068,38 @@ export type paths = {
           };
           content: {
             'application/json': {
+              businessModel:
+                | (
+                    | 'service_booking'
+                    | 'quote_project'
+                    | 'b2b_sales'
+                    | 'ecommerce'
+                    | 'local_retail'
+                    | 'lead_gen'
+                  )
+                | null;
+              claimPacks: ('health_wellness' | 'financial_return' | 'regulated_finance')[];
+              engineOrder: (
+                | 'brand_brain'
+                | 'research'
+                | 'content'
+                | 'pipeline'
+                | 'web'
+                | 'reporting'
+                | 'media'
+                | 'conversation'
+                | 'local_search'
+                | 'booking'
+                | 'compliance'
+              )[];
               engines: {
                 /** @enum {string} */
                 engine:
                   | 'brand_brain'
                   | 'research'
+                  | 'content'
+                  | 'pipeline'
+                  | 'web'
                   | 'reporting'
                   | 'media'
                   | 'conversation'
@@ -12715,6 +13116,9 @@ export type paths = {
                 engine:
                   | 'brand_brain'
                   | 'research'
+                  | 'content'
+                  | 'pipeline'
+                  | 'web'
                   | 'reporting'
                   | 'media'
                   | 'conversation'
@@ -12799,6 +13203,9 @@ export type paths = {
               engine:
                 | 'brand_brain'
                 | 'research'
+                | 'content'
+                | 'pipeline'
+                | 'web'
                 | 'reporting'
                 | 'media'
                 | 'conversation'
@@ -15949,7 +16356,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */
@@ -16311,7 +16725,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */
@@ -16653,7 +17074,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */
@@ -17806,7 +18234,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */
@@ -17960,7 +18395,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */
@@ -18020,7 +18462,7 @@ export type paths = {
     get?: never;
     /**
      * Save the research scope (a new version), creating the program on the first save
-     * @description D14: 1–3 goals; one audience each of b2c (line_add or booking_request) and b2b (b2b_quote); the current site (https) or null; up to 10 constraints. The 28/90-day baseline is captured from analytics with each save. Only while collecting (409 `scope_locked`).
+     * @description D14: 1–3 goals; one audience each of b2c and b2b, each measured by a conversion the brand's playbook allows for the audience (409 `conversion_audience_mismatch` with the allowed list, ADR 0049); the current site (https) or null; up to 10 constraints. Health segmentation is refused only with the health_wellness claim pack. The 28/90-day baseline is captured from analytics with each save. Only while collecting (409 `scope_locked`).
      */
     put: {
       parameters: {
@@ -18040,7 +18482,14 @@ export type paths = {
               audience: 'b2c' | 'b2b';
               description: string;
               /** @enum {string} */
-              primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+              primaryConversion:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase';
             }[];
             constraints?: string[];
             currentSiteUrl?: string | null;
@@ -18115,7 +18564,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */
@@ -18257,7 +18713,14 @@ export type paths = {
                   audience: 'b2c' | 'b2b';
                   description: string;
                   /** @enum {string} */
-                  primaryConversion: 'line_add' | 'booking_request' | 'b2b_quote';
+                  primaryConversion:
+                    | 'line_add'
+                    | 'booking_request'
+                    | 'quote_request'
+                    | 'b2b_quote'
+                    | 'phone_call'
+                    | 'form_lead'
+                    | 'purchase';
                 }[];
                 baseline: {
                   /** Format: date-time */

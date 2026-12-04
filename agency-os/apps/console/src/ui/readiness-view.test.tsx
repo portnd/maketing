@@ -10,6 +10,9 @@ import { ReadinessChecklist, ReadinessSummary } from './readiness-view';
 afterEach(cleanup);
 
 const READINESS: Readiness = {
+  businessModel: 'quote_project',
+  claimPacks: ['financial_return'],
+  engineOrder: ['reporting', 'media'],
   score: 37,
   engines: [
     {
@@ -80,10 +83,20 @@ describe('ReadinessSummary', () => {
     expect(screen.getByLabelText('คะแนนความพร้อม').textContent).toBe('37/100');
     expect(screen.getByText('พร้อมเริ่มงาน 1 จาก 2 ส่วน')).toBeTruthy();
     const engines = within(screen.getByRole('list', { name: 'ความพร้อมแต่ละส่วน' }));
-    expect(engines.getByText('รายงานผล').parentElement?.textContent).toContain('พร้อม');
-    expect(engines.getByText('โฆษณา (Media)').parentElement?.textContent).toContain(
+    expect(engines.getByText('1. รายงานผล').parentElement?.textContent).toContain('พร้อม');
+    expect(engines.getByText('2. โฆษณา (Media)').parentElement?.textContent).toContain(
       'ขาดสิ่งจำเป็น 2 รายการ',
     );
+  });
+
+  it("names the brand's business model and numbers the engines in the playbook's order", () => {
+    render(<ReadinessSummary readiness={READINESS} />);
+    expect(
+      screen.getByText('รูปแบบธุรกิจ: งานโปรเจกต์ที่ต้องสำรวจและเสนอราคา · เรียงตามลำดับที่แนะนำให้เตรียมระบบ'),
+    ).toBeTruthy();
+    cleanup();
+    render(<ReadinessSummary readiness={{ ...READINESS, businessModel: null }} />);
+    expect(screen.getByText(/ยังไม่ได้ระบุ \(ใช้ค่าเดิมแบบบริการเวลเนส\)/)).toBeTruthy();
   });
 });
 

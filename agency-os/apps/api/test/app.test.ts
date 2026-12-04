@@ -123,6 +123,7 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/booking/services',
       '/v1/tenants/{tenantId}/brands/{brandId}/booking/services/{serviceId}',
       '/v1/tenants/{tenantId}/brands/{brandId}/booking/settings',
+      '/v1/tenants/{tenantId}/brands/{brandId}/business-model',
       '/v1/tenants/{tenantId}/brands/{brandId}/connections',
       '/v1/tenants/{tenantId}/brands/{brandId}/connections/{connectionId}/status',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/calendar',
