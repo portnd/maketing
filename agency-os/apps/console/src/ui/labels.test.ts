@@ -39,6 +39,7 @@ describe('Thai labels', () => {
     [connectionStatusLabel, 'needs_attention', 'ต้องแก้สิทธิ์การเข้าถึง'],
     [engineLabel, 'local_search', 'Google Business Profile'],
     [engineLabel, 'research', 'วิจัยแบรนด์'],
+    [engineLabel, 'pipeline', 'ติดตามลูกค้าและใบเสนอราคา'],
     [levelLabel, 'blocker', 'จำเป็น'],
     [requirementStatusLabel, 'not_applicable', 'ไม่เกี่ยวกับแบรนด์นี้'],
     [ownerLabel, 'client', 'ลูกค้า'],

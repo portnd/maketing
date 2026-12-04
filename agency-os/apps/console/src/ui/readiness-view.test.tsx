@@ -10,6 +10,9 @@ import { ReadinessChecklist, ReadinessSummary } from './readiness-view';
 afterEach(cleanup);
 
 const READINESS: Readiness = {
+  businessModel: null,
+  claimPacks: ['health_wellness'],
+  engineOrder: ['reporting', 'media'],
   score: 37,
   engines: [
     {

@@ -40,8 +40,29 @@ describe('IntakeForm', () => {
       b2c: 'on',
       b2cConversion: 'booking_request',
       b2cDescription: 'คนทำงาน',
+      b2bConversion: 'b2b_quote',
     });
     expect(seen[0]).not.toHaveProperty('b2b');
+    // Every conversion an audience can have is offered; the API checks the brand's playbook.
+    expect(
+      Array.from(
+        screen.getByLabelText<HTMLSelectElement>('Conversion หลักของ B2C').options,
+        (option) => option.value,
+      ),
+    ).toEqual([
+      'line_add',
+      'booking_request',
+      'quote_request',
+      'phone_call',
+      'form_lead',
+      'purchase',
+    ]);
+    expect(
+      Array.from(
+        screen.getByLabelText<HTMLSelectElement>('Conversion หลักของ B2B').options,
+        (option) => option.textContent,
+      ),
+    ).toEqual(['ขอใบเสนอราคา (องค์กร)', 'เพิ่มเพื่อน LINE', 'โทรติดต่อ', 'กรอกฟอร์มให้ติดต่อกลับ']);
     // A saved brief stays in the form.
     expect(screen.getByLabelText('ใครคือกลุ่ม B2C')).toHaveProperty('value', 'คนทำงาน');
   });

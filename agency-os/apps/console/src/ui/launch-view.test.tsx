@@ -71,7 +71,8 @@ describe('launch labels', () => {
     expect(formatLabel('faq')).toBe('FAQ');
     expect(runStatusLabel('failed')).toBe('วัดไม่สำเร็จ');
     expect(strategyLabel('desktop')).toBe('เดสก์ท็อป');
-    expect(conversionLabel('b2b_quote')).toBe('ขอใบเสนอราคา');
+    expect(conversionLabel('b2b_quote')).toBe('ขอใบเสนอราคา (องค์กร)');
+    expect(conversionLabel('phone_call')).toBe('โทรติดต่อ');
     expect(stageLabel('mystery')).toBe('mystery');
     expect(REOPEN_REASONS).toHaveLength(5);
   });
