@@ -28,6 +28,7 @@ x-dev-volumes: &dev-volumes
   - dev-nm-modules-booking:/repo/modules/booking/node_modules
   - dev-nm-modules-brand-brain:/repo/modules/brand-brain/node_modules
   - dev-nm-modules-onboarding:/repo/modules/onboarding/node_modules
+  - dev-nm-modules-tenancy:/repo/modules/tenancy/node_modules
   - dev-nm-platform-agent-runtime:/repo/platform/agent-runtime/node_modules
   - dev-nm-platform-audit:/repo/platform/audit/node_modules
   - dev-nm-platform-config:/repo/platform/config/node_modules
@@ -178,6 +179,10 @@ services:
       OIDC_ISSUER: http://keycloak.localhost:58180/realms/agency-os
       OIDC_AUDIENCE: agency-os-api
       OIDC_JWKS_URL: http://keycloak.localhost:58180/realms/agency-os/protocol/openid-connect/certs
+      # Provisioning (ADR 0048): the provisioner pool and the realm's service account.
+      DATABASE_PROVISIONER_URL: postgres://agency_provisioner_dev:agency_provisioner_dev_local_only@postgres:5432/agency_os
+      KEYCLOAK_ADMIN_URL: http://keycloak.localhost:58180
+      KEYCLOAK_PROVISIONER_CLIENT_SECRET: provisioner-dev-secret-local-only
     ports:
       - '127.0.0.1:${AGENCY_OS_API_PORT:-58080}:8080'
     depends_on:
@@ -263,6 +268,7 @@ volumes:
   dev-nm-modules-booking:
   dev-nm-modules-brand-brain:
   dev-nm-modules-onboarding:
+  dev-nm-modules-tenancy:
   dev-nm-platform-agent-runtime:
   dev-nm-platform-audit:
   dev-nm-platform-config:

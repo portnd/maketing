@@ -43,6 +43,16 @@ export default async function TenantLayout({
             <Link href={portalBase(tenantId)} className="text-slate-700 hover:text-slate-900">
               มุมมองลูกค้า
             </Link>
+            {membership.permissions.includes('member.read') ? (
+              <Link href={`${here}/members`} className="text-slate-700 hover:text-slate-900">
+                สมาชิก
+              </Link>
+            ) : null}
+            {me.platformOperator ? (
+              <Link href="/admin" className="text-slate-700 hover:text-slate-900">
+                ผู้ดูแลแพลตฟอร์ม
+              </Link>
+            ) : null}
           </nav>
           <div className="ml-auto flex items-center gap-4 text-sm">
             <span className="text-slate-600">

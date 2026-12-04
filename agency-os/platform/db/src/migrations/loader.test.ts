@@ -92,6 +92,7 @@ describe('loadMigrations', () => {
       'business_model_playbooks',
       'business_model_playbooks_validate',
       'local_search_foundation',
+      'core_provisioning',
     ]);
   });
 });

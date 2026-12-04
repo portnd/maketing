@@ -6,6 +6,11 @@ import type { IdentityDirectory } from '../ports.js';
 
 const meResponse = z.object({
   userId: z.uuid(),
+  platformOperator: z
+    .boolean()
+    .describe(
+      'Whether the user may create and manage tenants (ADR 0048); the API checks every call.',
+    ),
   memberships: z.array(
     z.object({
       tenantId: z.uuid(),
@@ -39,9 +44,13 @@ export const meRoutes: FastifyPluginCallbackZod<{ identity: IdentityDirectory }>
     },
     async (request) => {
       const principal = requirePrincipal(request.principal);
-      const memberships = await options.identity.listMemberships(principal.userId);
+      const [memberships, platformOperator] = await Promise.all([
+        options.identity.listMemberships(principal.userId),
+        options.identity.isPlatformOperator(principal.userId),
+      ]);
       return {
         userId: principal.userId,
+        platformOperator,
         memberships: memberships.map((membership) => ({
           ...membership,
           // An unknown role fails the response schema below, so it never reaches a client.

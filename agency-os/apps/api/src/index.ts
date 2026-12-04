@@ -18,3 +18,4 @@ export { apiConfigSchema, type ApiConfig } from './config.js';
 export { access, type Principal, type RouteAccess } from './http/access.js';
 export { buildApp, type ApiDependencies, type ApiServer } from './http/app.js';
 export type * from './ports.js';
+export type * from './provisioning-port.js';

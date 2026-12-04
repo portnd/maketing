@@ -54,6 +54,26 @@ describe('apiConfigSchema', () => {
     expect(result.ok && result.value.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?.port).toBe('4318');
   });
 
+  it('configures provisioning only with its database role, Keycloak URL and client secret together', () => {
+    const full = {
+      ...minimal,
+      DATABASE_PROVISIONER_URL: 'postgres://provisioner:pw@localhost:5432/agency_os',
+      KEYCLOAK_ADMIN_URL: 'http://keycloak:8080',
+      KEYCLOAK_PROVISIONER_CLIENT_SECRET: 'not-a-real-secret',
+    };
+    const result = loadConfig(apiConfigSchema, full);
+    expect(result.ok && result.value.KEYCLOAK_REALM).toBe('agency-os');
+    expect(result.ok && result.value.KEYCLOAK_PROVISIONER_CLIENT_ID).toBe('agency-os-provisioner');
+    expect(result.ok && result.value.KEYCLOAK_PROVISIONER_CLIENT_SECRET?.reveal()).toBe(
+      'not-a-real-secret',
+    );
+    const { KEYCLOAK_ADMIN_URL: _omitted, ...partial } = full;
+    expect(issuesOf(partial).map((issue) => issue.path)).toEqual(['DATABASE_PROVISIONER_URL']);
+    expect(issuesOf({ ...full, KEYCLOAK_REALM: 'agency os' }).map((issue) => issue.path)).toEqual([
+      'KEYCLOAK_REALM',
+    ]);
+  });
+
   it('requires database TLS and https identity endpoints in production', () => {
     const paths = issuesOf({ ...minimal, NODE_ENV: 'production' }).map((issue) => issue.path);
     expect(paths.sort()).toEqual([

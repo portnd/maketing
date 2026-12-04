@@ -41,6 +41,9 @@ export default defineConfig({
         OIDC_ISSUER: E2E.issuer,
         OIDC_AUDIENCE: 'agency-os-api',
         OIDC_JWKS_URL: `${E2E.issuer}/protocol/openid-connect/certs`,
+        DATABASE_PROVISIONER_URL: E2E.provisionerDatabaseUrl,
+        KEYCLOAK_ADMIN_URL: E2E.keycloakUrl,
+        KEYCLOAK_PROVISIONER_CLIENT_SECRET: E2E.provisionerClientSecret,
       },
     },
     {

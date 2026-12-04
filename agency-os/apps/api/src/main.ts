@@ -152,6 +152,13 @@ import {
   createLocalSearchResearch,
 } from './adapters/local-search.js';
 import { createPostgresAdapters } from './adapters/postgres.js';
+import { createProvisioningAdapter, createUnconfiguredProvisioning } from './adapters/tenancy.js';
+import {
+  createKeycloakAdmin,
+  createKyselyProvisioningUnitOfWork,
+  createProvisioningService,
+} from '@agency-os/tenancy';
+import { randomBytes } from 'node:crypto';
 import { createValkeyClient } from './adapters/valkey.js';
 import { activePublicKey } from '@agency-os/vault';
 import { createJwtVerifier } from './auth/token-verifier.js';
@@ -194,6 +201,53 @@ const db = createDatabase({
   tls:
     config.DATABASE_TLS_CA === undefined ? 'disabled' : { caCertificate: config.DATABASE_TLS_CA },
 });
+
+// Provisioning (ADR 0048) has its own pool, as the agency_provisioner login role: a small one, it
+// serves rare operator and invite actions. The config already checked the three settings come
+// together; without them (local development) provisioning routes fail closed.
+const provisionerDb =
+  config.DATABASE_PROVISIONER_URL === undefined
+    ? undefined
+    : createDatabase({
+        connectionString: config.DATABASE_PROVISIONER_URL.reveal().href,
+        applicationName: 'agency-os-api-provisioner',
+        maxConnections: 2,
+        connectionTimeoutMs: 5_000,
+        idleTimeoutMs: 30_000,
+        statementTimeoutMs: 5_000,
+        lockTimeoutMs: 2_000,
+        idleInTransactionTimeoutMs: 10_000,
+        tls:
+          config.DATABASE_TLS_CA === undefined
+            ? 'disabled'
+            : { caCertificate: config.DATABASE_TLS_CA },
+      });
+const secureRandom = { bytes: (length: number) => new Uint8Array(randomBytes(length)) };
+const provisioning =
+  provisionerDb === undefined ||
+  config.KEYCLOAK_ADMIN_URL === undefined ||
+  config.KEYCLOAK_PROVISIONER_CLIENT_SECRET === undefined
+    ? createUnconfiguredProvisioning()
+    : createProvisioningAdapter(
+        createProvisioningService({
+          uow: createKyselyProvisioningUnitOfWork(provisionerDb, uuidV7Generator),
+          identityProvider: createKeycloakAdmin(
+            {
+              baseUrl: config.KEYCLOAK_ADMIN_URL,
+              realm: config.KEYCLOAK_REALM,
+              clientId: config.KEYCLOAK_PROVISIONER_CLIENT_ID,
+              clientSecret: config.KEYCLOAK_PROVISIONER_CLIENT_SECRET.reveal(),
+            },
+            { random: secureRandom, clock: systemClock },
+          ),
+          random: secureRandom,
+          ids: uuidV7Generator,
+          clock: systemClock,
+        }),
+      );
+if (provisionerDb === undefined) {
+  logger.warn('DATABASE_PROVISIONER_URL is not set: tenant and member provisioning is disabled');
+}
 
 // The config already checked that the active id is among the keys; this only narrows the type.
 const vaultKey = (() => {
@@ -385,7 +439,8 @@ const app = await buildApp({
     }),
     clock: systemClock,
   }),
-  ...createPostgresAdapters(db),
+  ...createPostgresAdapters(db, systemClock),
+  provisioning,
   approvals: createApprovalsAdapter(
     createApprovalsService({
       uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
@@ -498,6 +553,7 @@ async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, 'shutting down');
   await app.close();
   await db.destroy();
+  await provisionerDb?.destroy();
   await valkey?.quit();
   await telemetry.shutdown();
 }

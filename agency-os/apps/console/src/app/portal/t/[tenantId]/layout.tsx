@@ -34,6 +34,14 @@ export default async function PortalLayout({
           </Link>
           <span className="text-xs text-slate-500">พอร์ทัลลูกค้า · {roleLabel(membership.role)}</span>
           <div className="ml-auto flex items-center gap-3 text-sm">
+            {membership.permissions.includes('member.read') ? (
+              <Link
+                href={`${portalBase(tenantId)}/members`}
+                className="text-slate-600 hover:text-slate-900"
+              >
+                ทีม
+              </Link>
+            ) : null}
             {me.memberships.length > 1 ? (
               <Link href="/" className="text-slate-600 hover:text-slate-900">
                 เปลี่ยนบัญชี

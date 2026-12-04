@@ -9,18 +9,23 @@ import type { TenantAccessScope } from '../ports.js';
 export type RouteAccess =
   | { readonly kind: 'public' }
   | { readonly kind: 'authenticated' }
-  | { readonly kind: 'tenant'; readonly permission: Permission };
+  | { readonly kind: 'tenant'; readonly permission: Permission }
+  /** Platform operators only (core.platform_operators, ADR 0048): outside every tenant. */
+  | { readonly kind: 'platform' };
 
 export const access = {
   public: (): RouteAccess => ({ kind: 'public' }),
   authenticated: (): RouteAccess => ({ kind: 'authenticated' }),
   tenant: (permission: Permission): RouteAccess => ({ kind: 'tenant', permission }),
+  platform: (): RouteAccess => ({ kind: 'platform' }),
 };
 
 export interface Principal {
   readonly userId: UserId;
   readonly subject: string;
   readonly tenant?: { readonly tenantId: TenantId; readonly role: Role };
+  /** Set by the authorization hook on platform routes only. */
+  readonly platformOperator?: true;
 }
 
 /** The authentication hook guarantees a principal on every non-public route. */
@@ -40,6 +45,17 @@ export function requireTenantScope(principal: Principal | undefined): TenantAcce
     throw new Error('Tenant route reached without tenant authorization');
   }
   return { tenantId: principal.tenant.tenantId, userId: principal.userId };
+}
+
+/**
+ * The operator a platform route acts as. The authorization hook sets `platformOperator` before
+ * any platform handler runs; reaching a handler without it is a wiring bug.
+ */
+export function requirePlatformOperator(principal: Principal | undefined): UserId {
+  if (principal?.platformOperator !== true) {
+    throw new Error('Platform route reached without operator authorization');
+  }
+  return principal.userId;
 }
 
 declare module 'fastify' {

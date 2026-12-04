@@ -164,6 +164,7 @@ import {
   createLocalSearchResearch,
 } from '../src/adapters/local-search.js';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
+import { createUnconfiguredProvisioning } from '../src/adapters/tenancy.js';
 import { PERMISSIONS } from '../src/auth/permissions.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiServer } from '../src/http/app.js';
@@ -405,6 +406,8 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         clock: { now: () => NOW },
       }),
       ...createPostgresAdapters(db),
+      // Provisioning has its own end-to-end suite (provisioning-e2e.test.ts).
+      provisioning: createUnconfiguredProvisioning(),
       approvals: createApprovalsAdapter(
         createApprovalsService({
           uow: createKyselyApprovalsUnitOfWork(db, uuidV7Generator),
@@ -559,6 +562,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       userId: seeded.userId,
+      platformOperator: false,
       memberships: [
         {
           tenantId: seeded.tenantId,
@@ -566,12 +570,17 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           role: 'client_admin',
           // The client's admin holds every permission but insight.write, web.launch.manage and
           // research writes: the agency researches, proposes personas and runs the launch; the
-          // client confirms personas and reads the research (permissions.ts, ADR 0035, 0044, 0047).
+          // client confirms personas and reads the research; budget.read is the agency's own AI spend
+          // (permissions.ts, ADR 0035, 0044, 0047, 0048).
           permissions: PERMISSIONS.filter(
             (permission) =>
-              !['insight.write', 'web.launch.manage', 'research.write', 'research.manage'].includes(
-                permission,
-              ),
+              ![
+                'insight.write',
+                'web.launch.manage',
+                'research.write',
+                'research.manage',
+                'budget.read',
+              ].includes(permission),
           ),
         },
       ],
