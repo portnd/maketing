@@ -4,6 +4,7 @@ import {
   type Baseline,
   type BriefAudience,
   type BriefFields,
+  type BriefPlaybook,
   type LaunchBriefInput,
 } from './brief.js';
 import type { Actor, ResearchProgramId } from './common.js';
@@ -32,7 +33,13 @@ export interface ResearchScope {
 /** A scope as the chat or a person writes it: untrusted. */
 export type ResearchScopeInput = LaunchBriefInput;
 
-/** Checks a research scope with the brief's rules (D14; no health segmentation). */
-export function validateScope(input: ResearchScopeInput): Result<BriefFields, AppError> {
-  return validateBriefFields(input, 'research scope');
+/**
+ * Checks a research scope with the brief's rules for the brand's playbook (D14, ADR 0049:
+ * conversions per audience; no health segmentation with health_wellness).
+ */
+export function validateScope(
+  input: ResearchScopeInput,
+  playbook: BriefPlaybook,
+): Result<BriefFields, AppError> {
+  return validateBriefFields(input, 'research scope', playbook);
 }

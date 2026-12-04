@@ -1,3 +1,4 @@
+import type { BrandModelFacts } from '@agency-os/onboarding/contract';
 import { AppError, err, type Result } from '@agency-os/kernel';
 import type {
   BrandFacts,
@@ -39,17 +40,26 @@ export function createUnconfiguredYouTubeSource(): TopicVideoSource {
 
 /** The part of Brand Brain's service the web module uses. */
 export interface BrandBrainReader {
-  getBrand(ref: BrandRef): Promise<Result<unknown, AppError>>;
+  getBrand(ref: BrandRef): Promise<Result<BrandModelFacts, AppError>>;
 }
 
-/** Whether the brand exists; NOT_FOUND is an answer, any other failure propagates. */
+/**
+ * Whether the brand exists and how it sells (ADR 0049); NOT_FOUND is an answer, any other
+ * failure propagates.
+ */
 export function createBrandFacts(brandBrain: BrandBrainReader): BrandFacts {
+  async function brandModel(ref: BrandRef): Promise<BrandModelFacts | null> {
+    const result = await brandBrain.getBrand(ref);
+    if (result.ok) {
+      return { businessModel: result.value.businessModel, claimPacks: result.value.claimPacks };
+    }
+    if (result.error.code === 'NOT_FOUND') return null;
+    throw result.error;
+  }
   return {
     async brandExists(ref) {
-      const result = await brandBrain.getBrand(ref);
-      if (result.ok) return true;
-      if (result.error.code === 'NOT_FOUND') return false;
-      throw result.error;
+      return (await brandModel(ref)) !== null;
     },
+    brandModel,
   };
 }

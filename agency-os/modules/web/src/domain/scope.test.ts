@@ -1,5 +1,9 @@
+import { resolvePlaybook } from '@agency-os/onboarding/contract';
 import { describe, expect, it } from 'vitest';
-import { validateScope, type ResearchScopeInput } from './scope.js';
+import { validateScope as validateFor, type ResearchScopeInput } from './scope.js';
+
+const LEGACY = resolvePlaybook({ businessModel: null, claimPacks: [] });
+const validateScope = (scope: ResearchScopeInput) => validateFor(scope, LEGACY);
 
 const input = (overrides: Partial<ResearchScopeInput> = {}): ResearchScopeInput => ({
   goals: ['เพิ่มการจอง session ที่บ้าน'],
@@ -46,6 +50,19 @@ describe('validateScope', () => {
     expect(validateScope(input({ goals: ['Reach people with insomnia'] }))).toMatchObject({
       ok: false,
       error: { details: { reason: 'health_condition_segmentation' } },
+    });
+  });
+
+  it("follows the brand's playbook for conversions and the health guard", () => {
+    const ecommerce = resolvePlaybook({ businessModel: 'ecommerce', claimPacks: [] });
+    const shop = input({
+      goals: ['Reach people with insomnia'],
+      audiences: [{ audience: 'b2c', primaryConversion: 'purchase', description: 'คนซื้อของออนไลน์' }],
+    });
+    expect(validateFor(shop, ecommerce)).toMatchObject({ ok: true });
+    expect(validateScope(shop)).toMatchObject({
+      ok: false,
+      error: { details: { reason: 'conversion_audience_mismatch' } },
     });
   });
 });

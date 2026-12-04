@@ -29,6 +29,7 @@ describe('dossier checks', () => {
     expect(dossier.passed).toBe(true);
     expect(dossier).not.toHaveProperty('evidenceExcerpts');
     expect(dossier).not.toHaveProperty('gapNotes');
+    expect(dossier).not.toHaveProperty('healthGuard');
     expect(JSON.stringify(assembleDossier(base()))).toBe(JSON.stringify(dossier));
     expect(assembleDossier({ ...base(), scope: null }).passed).toBe(false);
   });
@@ -214,6 +215,24 @@ describe('dossier checks', () => {
         opportunities: [{ ...topic, title: 'insomnia', status: 'excluded' }, ...topics],
       })?.pass,
     ).toBe(true);
+  });
+
+  it('passes the health check as not applicable without the health_wellness pack (ADR 0049)', () => {
+    const inputs = base();
+    const [persona, ...personas] = inputs.personas;
+    if (persona === undefined) throw new Error('fixture');
+    const checks = dossierChecks({
+      ...inputs,
+      healthGuard: false,
+      personas: [{ ...persona, cta: 'แก้นอนไม่หลับ' }, ...personas],
+    });
+    expect(checks.map((row) => row.id)).toEqual(dossierChecks(inputs).map((row) => row.id));
+    expect(checks.find((row) => row.id === 'no_health_segmentation')).toEqual({
+      id: 'no_health_segmentation',
+      pass: true,
+      reason: 'Not applicable: the brand has no health_wellness claim pack',
+      detail: { places: 0 },
+    });
   });
 
   it('flags evidence or gap notes that still point at a person', () => {
