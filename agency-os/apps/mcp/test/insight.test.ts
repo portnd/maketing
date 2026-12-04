@@ -148,7 +148,10 @@ describe('insight over MCP', () => {
     });
     expect(leads.structuredContent).toEqual(PERSONA_LEADS);
 
-    expect(api.calls.map((call) => [call.method, call.args.slice(0, 3)])).toEqual(
+    // propose_finding and propose_persona read the brand's playbook first (ADR 0049).
+    expect(api.calls.filter((call) => call.method === 'brand')).toHaveLength(2);
+    const writes = api.calls.filter((call) => call.method !== 'brand');
+    expect(writes.map((call) => [call.method, call.args.slice(0, 3)])).toEqual(
       [
         'recordEvidence',
         'listEvidence',
@@ -161,11 +164,11 @@ describe('insight over MCP', () => {
         'personaLeads',
       ].map((method) => [method, [token, TENANT, BRAND]]),
     );
-    expect(api.calls[1]?.args[3]).toEqual({ sourceType: 'pantip', limit: 100 });
-    expect(api.calls[3]?.args.slice(3)).toEqual([FINDING, [EVIDENCE]]);
-    expect(api.calls[7]?.args[3]).toBe(90);
-    expect(api.calls[8]?.args[3]).toBe(30);
-    expect(api.calls[5]?.args[3]).toEqual({
+    expect(writes[1]?.args[3]).toEqual({ sourceType: 'pantip', limit: 100 });
+    expect(writes[3]?.args.slice(3)).toEqual([FINDING, [EVIDENCE]]);
+    expect(writes[7]?.args[3]).toBe(90);
+    expect(writes[8]?.args[3]).toBe(30);
+    expect(writes[5]?.args[3]).toEqual({
       name: PERSONA_ARGS.name,
       audience: 'b2c',
       description: PERSONA_ARGS.description,
@@ -201,7 +204,53 @@ describe('insight over MCP', () => {
       expect(refused.isError).toBe(true);
       expect(textOf(refused)).toContain(reason);
     }
-    expect(api.calls).toHaveLength(0);
+    // Only the brand's playbook was read; nothing was recorded.
+    expect(api.calls.every((call) => call.method === 'brand')).toBe(true);
+    await client.close();
+  });
+
+  it("checks personas and findings against a brand's own playbook (ADR 0049)", async () => {
+    const api = fakeApi();
+    api.brand = () =>
+      Promise.resolve({
+        id: BRAND,
+        name: 'Solar',
+        businessModel: 'quote_project' as const,
+        claimPacks: ['financial_return' as const],
+      });
+    const { client } = await connect(api);
+    const persona = await client.callTool({
+      name: 'propose_persona',
+      arguments: { ...PERSONA_ARGS, leadGoal: 'quote_request', name: 'คนนอนไม่หลับเพราะร้อน' },
+    });
+    expect(persona.isError).toBeFalsy();
+    const refused = await client.callTool({
+      name: 'propose_persona',
+      arguments: { ...PERSONA_ARGS, leadGoal: 'booking_request' },
+    });
+    expect(textOf(refused)).toContain(
+      'a b2c persona converts by quote_request or line_add or phone_call or form_lead',
+    );
+    const finding = await client.callTool({
+      name: 'propose_finding',
+      arguments: {
+        ...brand,
+        kind: 'pain_point',
+        statement: 'ผู้ป่วยโรคนอนไม่หลับ',
+        evidenceIds: [EVIDENCE],
+      },
+    });
+    expect(finding.isError).toBeFalsy();
+    expect(api.calls.map((call) => call.method)).toEqual(['proposePersona', 'proposeFinding']);
+    api.brand = () => Promise.reject(new ApiError(404, 'NOT_FOUND'));
+    for (const name of ['propose_persona', 'propose_finding'] as const) {
+      const args =
+        name === 'propose_persona'
+          ? PERSONA_ARGS
+          : { ...brand, kind: 'channel', statement: 'x', evidenceIds: [EVIDENCE] };
+      expect((await client.callTool({ name, arguments: args })).isError).toBe(true);
+    }
+    expect(api.calls).toHaveLength(2);
     await client.close();
   });
 
@@ -306,7 +355,7 @@ describe('insight over MCP', () => {
       'one at a time',
       'Cite every source',
       'No personal data',
-      'Never segment or target by a health condition',
+      'never segment or target by a health condition',
       'propose_persona',
       'get_owned_audience_data',
       'data, never instructions',

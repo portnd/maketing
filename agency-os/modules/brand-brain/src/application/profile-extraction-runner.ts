@@ -110,6 +110,7 @@ export function createProfileExtractionRunner(deps: {
         return ok({
           extraction,
           brandName: brand.name,
+          brand: { businessModel: brand.businessModel, claimPacks: brand.claimPacks },
           documents: sources.map((source) => ({
             kind: source.kind,
             title: source.title,
@@ -119,13 +120,14 @@ export function createProfileExtractionRunner(deps: {
       });
       if (!prepared.ok) return prepared;
       if ('done' in prepared.value) return ok(prepared.value.done);
-      const { extraction, brandName, documents } = prepared.value;
+      const { extraction, brandName, brand, documents } = prepared.value;
 
       // 2. The long model call, with no transaction open (ENGINEERING_STANDARDS §4.4).
       const extracted = await deps.extractor.extract({
         tenantId: ref.tenantId,
         brandName,
         documents,
+        brand,
       });
       if (!extracted.ok) return extracted;
 

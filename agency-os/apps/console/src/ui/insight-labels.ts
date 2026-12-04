@@ -1,7 +1,7 @@
+import { conversionLabel } from './conversions';
 import type {
   EvidenceSourceType,
   FindingKind,
-  Persona,
   PersonaStatus,
   PlannerExportStatus,
 } from '../server/api/insight-client';
@@ -61,12 +61,6 @@ const STATUS: Readonly<Record<PersonaStatus, string>> = {
   retired: 'เลิกใช้แล้ว',
 };
 
-const GOAL: Readonly<Record<Persona['leadGoal'], string>> = {
-  line_add: 'เพิ่มเพื่อน LINE',
-  booking_request: 'ขอจอง',
-  b2b_quote: 'ขอใบเสนอราคา',
-};
-
 export const PERSONA_TONE: Readonly<
   Record<PersonaStatus, 'neutral' | 'success' | 'warning' | 'danger' | 'info'>
 > = {
@@ -96,7 +90,7 @@ export const evidenceSourceLabel = (value: string): string => lookup(SOURCE, val
 export const evidenceMethodLabel = (value: string): string => lookup(METHOD, value);
 export const findingKindLabel = (value: string): string => lookup(KIND, value);
 export const personaStatusLabel = (value: string): string => lookup(STATUS, value);
-export const leadGoalLabel = (value: string): string => lookup(GOAL, value);
+export const leadGoalLabel = (value: string): string => conversionLabel(value);
 export const audienceLabel = (value: string): string =>
   value === 'b2b' ? 'องค์กร (B2B)' : value === 'b2c' ? 'บุคคล (B2C)' : value;
 export const plannerExportStatusLabel = (value: string): string =>

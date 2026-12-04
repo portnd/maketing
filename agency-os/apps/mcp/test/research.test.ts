@@ -163,10 +163,12 @@ describe('brand research over MCP', () => {
       expect(answer.structuredContent).toEqual(expected);
     }
     expect(api.calls.map((call) => call.args.slice(0, 3))).toEqual(
-      calls.map(() => [token, TENANT, BRAND]),
+      [...calls, 'brand'].map(() => [token, TENANT, BRAND]),
     );
     expect(api.calls.map((call) => call.method)).toEqual([
       'getResearchProgram',
+      // The brand's playbook is read first, for the scope's pre-call check (ADR 0049).
+      'brand',
       'saveResearchScope',
       'recordKeyword',
       'listKeywordUniverse',
@@ -183,9 +185,9 @@ describe('brand research over MCP', () => {
     ]);
     // Nothing here reads or needs a launch project (ADR 0047).
     expect(api.calls.some((call) => call.method.includes('Launch'))).toBe(false);
-    expect(api.calls[1]?.args[3]).toEqual(SCOPE);
-    expect(api.calls[3]?.args[3]).toEqual({ cluster: 'price', limit: 500 });
-    expect(api.calls[5]?.args.slice(3)).toEqual([
+    expect(api.calls[2]?.args[3]).toEqual(SCOPE);
+    expect(api.calls[4]?.args[3]).toEqual({ cluster: 'price', limit: 500 });
+    expect(api.calls[6]?.args.slice(3)).toEqual([
       LAUNCH_COMPETITOR,
       {
         topic: 'ราคาแพ็กเกจองค์กร',
@@ -193,7 +195,7 @@ describe('brand research over MCP', () => {
         evidenceId: EVIDENCE,
       },
     ]);
-    expect(api.calls[8]?.args[3]).toBe(LAUNCH_OPPORTUNITY);
+    expect(api.calls[9]?.args[3]).toBe(LAUNCH_OPPORTUNITY);
     await client.close();
   });
 
@@ -268,7 +270,8 @@ describe('brand research over MCP', () => {
       expect(refused.isError).toBe(true);
       expect(textOf(refused)).toContain(reason);
     }
-    expect(api.calls).toHaveLength(0);
+    // Only the brand's playbook was read; nothing was recorded.
+    expect(api.calls.every((call) => call.method === 'brand')).toBe(true);
     await client.close();
   });
 
@@ -287,7 +290,8 @@ describe('brand research over MCP', () => {
       const refused = await client.callTool({ name, arguments: args });
       expect(refused.isError).toBe(true);
     }
-    expect(api.calls).toHaveLength(0);
+    // Only the brand's playbook was read; nothing was recorded.
+    expect(api.calls.every((call) => call.method === 'brand')).toBe(true);
     await client.close();
   });
 

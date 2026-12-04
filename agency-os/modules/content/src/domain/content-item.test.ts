@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   allowedActions,
   BODY_LIMITS,
+  checkGoalFits,
   CONTENT_ACTIONS,
+  CONTENT_GOALS,
   CONTENT_FORMATS,
   CONTENT_STATUSES,
   createContentItem,
@@ -543,5 +545,51 @@ describe('the creator brief (ADR 0040)', () => {
     );
     const result = validateContentFields(input({ trendSignalIds: five, hook: 'ก'.repeat(300) }));
     expect(result.ok && result.value.trendSignalIds).toHaveLength(5);
+  });
+});
+
+describe('checkGoalFits (ADR 0049)', () => {
+  const solar = [
+    'quote_request',
+    'line_add',
+    'phone_call',
+    'form_lead',
+    'b2b_quote',
+    'awareness',
+  ] as const;
+
+  it('takes every conversion of the closed set as a goal', () => {
+    expect(CONTENT_GOALS).toEqual([
+      'line_add',
+      'booking_request',
+      'quote_request',
+      'b2b_quote',
+      'phone_call',
+      'form_lead',
+      'purchase',
+      'awareness',
+    ]);
+  });
+
+  it("accepts a goal of the brand's playbook and no goal at all", () => {
+    expect(checkGoalFits('quote_request', solar)).toBeUndefined();
+    expect(checkGoalFits('awareness', solar)).toBeUndefined();
+    expect(checkGoalFits(null, solar)).toBeUndefined();
+  });
+
+  it('refuses a goal outside the playbook with the allowed list', () => {
+    const error = checkGoalFits('booking_request', solar);
+    expect(error?.code).toBe('CONFLICT');
+    expect(error?.details).toEqual({
+      reason: 'goal_not_in_playbook',
+      field: 'goal',
+      goal: 'booking_request',
+      allowed: [...solar],
+    });
+  });
+
+  it('lets an item keep the goal it already had', () => {
+    expect(checkGoalFits('booking_request', solar, 'booking_request')).toBeUndefined();
+    expect(checkGoalFits('purchase', solar, 'booking_request')?.code).toBe('CONFLICT');
   });
 });

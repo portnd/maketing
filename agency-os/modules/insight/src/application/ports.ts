@@ -1,3 +1,4 @@
+import type { BrandModelFacts } from '@agency-os/onboarding/contract';
 import type { AuditEventInput, RecordedAuditEvent } from '@agency-os/audit';
 import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
 import type { OutboxEventId, OutboxEventInput } from '@agency-os/outbox';
@@ -145,9 +146,13 @@ export interface InsightUnitOfWork {
   run<T>(scope: InsightScope, work: (tx: InsightTransaction) => Promise<T>): Promise<T>;
 }
 
-/** Whether the brand exists (Brand Brain's public service, through the composition root). */
+/** What Brand Brain says about the brand (its public service, through the composition root). */
 export interface BrandFacts {
   brandExists(ref: BrandRef): Promise<boolean>;
+  /** How the brand sells (ADR 0049), or null when the tenant has no such brand. */
+  brandModel(ref: BrandRef): Promise<BrandModelFacts | null>;
+  /** The approved profile's service areas; empty without an approved profile. */
+  serviceAreas(ref: BrandRef): Promise<readonly string[]>;
 }
 
 export interface DimensionRow {

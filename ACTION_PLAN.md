@@ -719,6 +719,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
      - **Local Search:** สิทธิ์ manager ของ Google Business Profile
      - **Booking:** บริการ ผู้ให้บริการ วันว่าง และพื้นที่
      - **Compliance:** privacy notice, consent banner, ความยินยอมใช้รีวิว และคำกล่าวอ้างต้องห้าม
+     - **ตาม business model ของแบรนด์ (ADR 0049):** ทะเบียนเพิ่ม engine `content`, `pipeline`, `web` และแต่ละรายการระบุ `appliesTo` (เช่น ข้อมูลระบบจองถามเฉพาะ `service_booking`, ผู้รับ lead ถามเฉพาะแบรนด์ที่ทำงานกับ lead); readiness report นับเฉพาะรายการที่ใช้กับ model ของแบรนด์และเรียง engine ตามลำดับที่ playbook แนะนำ (`engineOrder`) ยังเป็นรายงานอย่างเดียว ไม่คุมการเปิด engine; แบรนด์ที่ยังไม่ตั้ง business model ใช้ playbook เดิม (wellness แบบจองคิว) จนกว่าจะมีคนตั้งในแท็บตั้งค่าแบรนด์
   4. **Data Readiness Report:** เทียบทะเบียนกับสิ่งที่สแกนพบและสิ่งที่ลูกค้าให้มาแล้ว แสดงว่ามีอะไร ขาดอะไร และอะไรต้องยืนยัน
   5. **ถามเฉพาะสิ่งที่ขาด:**
      - ระบบสร้างแบบฟอร์มภาษาไทย ส่งทาง LINE หรือเปิดผ่านลิงก์
@@ -973,7 +974,7 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
   - **Intake (D14):** เป้าหมาย 1–3 ข้อ, กลุ่ม B2C/B2B พร้อม conversion หลัก, เว็บเดิม, ข้อจำกัด และ baseline 28/90 วันจาก analytics (sessions, key events, อัตรา, คลิก/impression/CTR, คำค้นใน 10 อันดับแรก, ลีด Meta)
   - **Keyword universe:** intent 5 แบบ + cluster + แหล่ง (`search_console` ตรวจว่ามีในข้อมูลจริง, `chat_recorded` ต้องอ้างหลักฐาน, Keyword Planner ผ่าน collector หรือไฟล์ export ที่คนอนุมัติแล้ว ดู ADR 0045) ปริมาณค้นหาเก็บเป็นช่วงพร้อมแหล่ง และอันดับปัจจุบันจาก Search Console
   - **ปริมาณค้นหาจากไฟล์ export ของ Founder (D17, ADR 0045, 2026-12-03, รอ merge):**
-    - ตาราง `insight.planner_exports` + `insight.planner_export_rows` (migration 0046, FORCE RLS, ไม่มี DELETE, แถวแก้ไม่ได้) และ CHECK ของหลักฐานยอมให้ `keyword_planner` เป็น `manual` (เพิ่ม `NOT VALID` แล้ว validate ใน 0047)
+    - ตาราง `insight.planner_exports` + `insight.planner_export_rows` (migration 0048, FORCE RLS, ไม่มี DELETE, แถวแก้ไม่ได้) และ CHECK ของหลักฐานยอมให้ `keyword_planner` เป็น `manual` (เพิ่ม `NOT VALID` แล้ว validate ใน 0049)
     - chat ส่งไฟล์ผ่าน `record_planner_export`: เก็บข้อความที่ Planner แสดงตรงตัว (`10 – 100`, `1K – 10K`) และ server แปลงเป็นช่วงเอง จากนั้นรออนุมัติ (`insight.planner_export`)
     - คนที่มีสิทธิ์ `brand.profile.approve` อนุมัติในแท็บ "กลุ่มลูกค้า": ระบบบันทึกหลักฐาน `keyword_planner`/`manual` ในชื่อผู้อนุมัติ, audit + outbox ครบ
     - keyword universe อ่านปริมาณจาก export ล่าสุดที่อนุมัติแล้วและไม่เกิน 365 วัน (query เดียวทั้ง universe) แทนช่วงที่ chat เห็นบนหน้าเว็บ
@@ -1310,10 +1311,15 @@ Cross-cutting: AuditEvent (hash chain) · ApprovalRequest · CostEntry · Outbox
 ---
 
 ### Changelog
-- **2026-12-05** — v1.40 ปริมาณค้นหาจาก Keyword Planner ที่ Founder export เอง (D17, ADR 0045; แก้ ADR 0035 และ 0044):
-  - insight: ไฟล์ export + แถว (migration 0046–0047), ส่งผ่าน MCP `record_planner_export` / `list_planner_exports`, อนุมัติหรือปฏิเสธโดยคนใน Console (API 5 route), อนุมัติแล้วบันทึกหลักฐาน `keyword_planner`/`manual`
+- **2026-12-05** — v1.41 ปริมาณค้นหาจาก Keyword Planner ที่ Founder export เอง (D17, ADR 0045; แก้ ADR 0035 และ 0044):
+  - insight: ไฟล์ export + แถว (migration 0048–0049), ส่งผ่าน MCP `record_planner_export` / `list_planner_exports`, อนุมัติหรือปฏิเสธโดยคนใน Console (API 5 route), อนุมัติแล้วบันทึกหลักฐาน `keyword_planner`/`manual`
   - web: keyword universe, คะแนน opportunity และ dossier อ่านปริมาณจาก export ที่อนุมัติแล้ว; ไม่เปลี่ยนเกณฑ์หรือสูตร
   - `D13_RULES` และพรอมต์ `research_market_and_audience` ขั้น 3a บอกให้ขอไฟล์ export จาก Founder แทนการเดาตัวเลข
+- **2026-12-04** — v1.40 Business-model playbooks: แพลตฟอร์มรองรับหลาย business model (Founder ตัดสินใจ 2026-12-04, ADR 0049; ลูกค้า #2 คือผู้ติดตั้งโซลาร์ที่ขายแบบสำรวจหน้างานแล้วเสนอราคา):
+  - แบรนด์มี `business_model` (`service_booking`, `quote_project`, `b2b_sales`, `ecommerce`, `local_retail`, `lead_gen`) และ `claim_packs` (`health_wellness`, `financial_return`, `regulated_finance`) ตั้งในแท็บ "ตั้งค่าแบรนด์" ด้วยสิทธิ์ `brand.profile.approve` (audit ทุกครั้ง); แบรนด์เดิมไม่ backfill ค่าว่างใช้ playbook เดิมทุกอย่าง
+  - playbook ในโค้ด (`@agency-os/onboarding/contract`): conversion ต่อกลุ่มลูกค้าและค่าเริ่มต้น, ลำดับ engine, คำ CTA, ช่องทาง และคำกล่าวอ้างต้องห้ามตั้งต้น; conversion เป็นชุดปิด `line_add, booking_request, quote_request, b2b_quote, phone_call, form_lead, purchase, awareness` ใช้กับ persona, research scope/launch brief, เป้าหมายคอนเทนต์, lesson และหน้า landing ของ tracking link
+  - guard ตาม claim pack: ตรวจภาวะสุขภาพ (persona, finding, scope, dossier) เฉพาะ `health_wellness`; `financial_return` เพิ่มการตรวจคำว่า "คืนทุนแน่นอน", "ค่าไฟเป็นศูนย์", "การันตีผลตอบแทน" และตัวเลขความประหยัดที่ไม่บอกว่าเป็นค่าประมาณ; claims checker, ตัวตอบคำถาม, ตัวร่าง profile และ prompt ของ MCP อ่าน model และ pack ของแบรนด์แทนการผูกกับ sound healing; owned audience ใช้พื้นที่ให้บริการของแบรนด์แทนกรุงเทพ
+  - migration 0046–0047 (ขยาย CHECK แบบ `NOT VALID` แล้ว validate, เพิ่มคอลัมน์หน้า landing ต่อ conversion), readiness ตาม playbook (ข้อ 8.13), eval เพิ่มเคสโซลาร์และร้านออนไลน์ (สมมติทั้งหมด)
 - **2026-12-04** — v1.39 การวิจัยแบรนด์เป็นขั้นที่ทุกแบรนด์ต้องผ่านและทุก engine ใช้ร่วมกัน (Founder ตัดสินใจ 2026-12-04, ADR 0047; แก้ ADR 0035 และ 0044):
   - research program หนึ่งชุดต่อแบรนด์ (`collecting` → `submitted` → `approved`) ด่านเดียว `web.research.dossier_approved`, research scope แยกจาก Launch Brief, สร้างอัตโนมัติเมื่อบันทึกงานวิจัยครั้งแรก
   - launch รอที่ `research` จน research อนุมัติ แล้วเริ่ม strategy พร้อมบันทึกเวอร์ชัน dossier; ตัดด่าน `research_approved`/`personas_confirmed` ระดับ launch และสิทธิ์ `web.launch.approve_client`

@@ -36,7 +36,6 @@ export {
   type HealthMatch,
 } from './domain/health-guard.js';
 export {
-  GOALS_BY_AUDIENCE,
   LEAD_GOALS,
   MAX_PERSONA_CTA_CHARS,
   MAX_PERSONA_DESCRIPTION_CHARS,
@@ -45,6 +44,7 @@ export {
   PERSONA_APPROVAL_KIND,
   PERSONA_FRESHNESS,
   PERSONA_STATUSES,
+  type InsightPlaybook,
   type LeadGoal,
   type PersonaStatus,
 } from './domain/persona.js';

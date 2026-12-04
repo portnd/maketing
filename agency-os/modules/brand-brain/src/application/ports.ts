@@ -1,5 +1,6 @@
 import type { AuditEventInput, RecordedAuditEvent } from '@agency-os/audit';
 import type { AppError, Result, TenantId, UserId } from '@agency-os/kernel';
+import type { BusinessModel, ClaimPack } from '@agency-os/onboarding/contract';
 import type { OutboxEventId, OutboxEventInput } from '@agency-os/outbox';
 import type { BrandProfileVersion } from '../domain/brand-profile.js';
 import type { ProfileExtraction, ProfileExtractionId } from '../domain/profile-extraction.js';
@@ -20,6 +21,10 @@ export interface BrandRecord {
   readonly id: BrandId;
   readonly tenantId: TenantId;
   readonly name: string;
+  /** How the brand sells (ADR 0049); null until a person sets it (the legacy playbook). */
+  readonly businessModel: BusinessModel | null;
+  /** Regulated claim families its copy can touch, in catalogue order; empty = none. */
+  readonly claimPacks: readonly ClaimPack[];
   readonly createdAt: Date;
 }
 
@@ -88,7 +93,18 @@ export interface BrandBrainStore {
   /** Locks the brand row (SELECT … FOR UPDATE) to serialise profile changes; false if absent. */
   lockBrand(brandId: BrandId): Promise<boolean>;
   brandExists(brandId: BrandId): Promise<boolean>;
-  findBrand(brandId: BrandId): Promise<BrandRecord | undefined>;
+  findBrand(
+    brandId: BrandId,
+    options?: { readonly forUpdate: boolean },
+  ): Promise<BrandRecord | undefined>;
+  /** Stores the brand's business model and claim packs; the brand must exist (locked). */
+  updateBusinessModel(
+    brandId: BrandId,
+    setting: {
+      readonly businessModel: BusinessModel;
+      readonly claimPacks: readonly ClaimPack[];
+    },
+  ): Promise<void>;
   listBrands(page: IdPage): Promise<BrandRecord[]>;
 
   findDocumentByHash(brandId: BrandId, contentSha256: string): Promise<DocumentRecord | undefined>;

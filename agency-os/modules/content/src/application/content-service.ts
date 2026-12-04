@@ -10,9 +10,11 @@ import {
   type UserId,
 } from '@agency-os/kernel';
 import { calendarWindow, type CalendarPeriod, type CalendarWindow } from '../domain/calendar.js';
+import { resolvePlaybook } from '@agency-os/onboarding/contract';
 import {
   checkAction,
   checkEditable,
+  checkGoalFits,
   createContentItem,
   editContentItem,
   recordGuardrailCheck,
@@ -361,10 +363,13 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
         status: command.status,
       });
       if (!created.ok) return created;
-      if (await brandMissing(command)) return err(notFound('Brand'));
-      const trends = await unknownTrends(command, created.value.trendSignalIds);
-      if (!trends.ok) return trends;
+      const model = await deps.brands.businessModel(command);
+      if (model === null) return err(notFound('Brand'));
       const item = created.value;
+      const goalIssue = checkGoalFits(item.goal, resolvePlaybook(model).contentGoals);
+      if (goalIssue !== undefined) return err(goalIssue);
+      const trends = await unknownTrends(command, item.trendSignalIds);
+      if (!trends.ok) return trends;
       const personaIssue = await personaProblem(command, item, undefined);
       if (personaIssue !== undefined) return err(personaIssue);
       return deps.uow.run(scopeOf(command), async (tx) => {
@@ -412,12 +417,19 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
     async updateItem(command) {
       const trends = await unknownTrends(command, command.input.trendSignalIds);
       if (!trends.ok) return trends;
+      // Read before the transaction: no cross-module call while rows are locked.
+      const model = await deps.brands.businessModel(command);
+      // Without the brand there is no item of it either.
+      if (model === null) return err(notFound('Content item'));
+      const goals = resolvePlaybook(model).contentGoals;
       return deps.uow.run(scopeOf(command), async (tx): Promise<Result<ContentItem, AppError>> => {
         const item = await tx.items.findForUpdate(command.brandId, command.itemId);
         if (!item) return err(notFound('Content item'));
         const now = deps.clock.now();
         const edited = editContentItem(item, command.input, now);
         if (!edited.ok) return edited;
+        const goalIssue = checkGoalFits(edited.value.goal, goals, item.goal);
+        if (goalIssue !== undefined) return err(goalIssue);
         const personaIssue = await personaProblem(command, edited.value, item);
         if (personaIssue !== undefined) return err(personaIssue);
         const changed = changedFields(item, edited.value);

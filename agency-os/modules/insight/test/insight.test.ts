@@ -10,7 +10,12 @@ import {
   INSIGHT_TENANT_PAGE,
   type InsightService,
 } from '../src/application/insight-service.js';
-import type { OwnedAudienceSource, PersonaLeadSource } from '../src/application/ports.js';
+import type { BrandModelFacts } from '@agency-os/onboarding/contract';
+import type {
+  BrandFacts,
+  OwnedAudienceSource,
+  PersonaLeadSource,
+} from '../src/application/ports.js';
 import { createInsightReadModels } from '../src/application/read-models.js';
 import { addDays, bangkokDate, type BrandId } from '../src/domain/common.js';
 import type { EvidenceInput } from '../src/domain/evidence.js';
@@ -100,6 +105,10 @@ describe('insight (PostgreSQL)', () => {
   let service: InsightService;
   const clock = new ManualClock(NOW);
   const brands = new Set<string>();
+  /** Business models and service areas per brand; a brand not listed has the legacy playbook. */
+  const models = new Map<string, BrandModelFacts>();
+  const areas = new Map<string, readonly string[]>();
+  let facts: BrandFacts;
 
   beforeAll(() => {
     const options = {
@@ -114,16 +123,28 @@ describe('insight (PostgreSQL)', () => {
     };
     db = createDatabase({ connectionString: appUrl, ...options });
     relay = createDatabase({ connectionString: relayUrl, ...options });
+    facts = createBrandFacts({
+      getBrand: (ref) =>
+        Promise.resolve(
+          brands.has(ref.brandId)
+            ? {
+                ok: true as const,
+                value: models.get(ref.brandId) ?? { businessModel: null, claimPacks: [] },
+              }
+            : { ok: false as const, error: new AppError('NOT_FOUND', 'no') },
+        ),
+      getApprovedProfile: (ref) => {
+        const served = areas.get(ref.brandId);
+        return Promise.resolve(
+          served === undefined
+            ? { ok: false as const, error: new AppError('NOT_FOUND', 'no approved profile') }
+            : { ok: true as const, value: { profile: { serviceAreas: served } } },
+        );
+      },
+    });
     service = createInsightService({
       uow: createKyselyInsightUnitOfWork({ db, ids, clock }),
-      brands: createBrandFacts({
-        getBrand: (ref) =>
-          Promise.resolve(
-            brands.has(ref.brandId)
-              ? { ok: true as const, value: {} }
-              : { ok: false as const, error: new AppError('NOT_FOUND', 'no') },
-          ),
-      }),
+      brands: facts,
       tenants: createInsightTenantDirectory(relay),
       ids,
       clock,
@@ -353,6 +374,49 @@ describe('insight (PostgreSQL)', () => {
     );
   });
 
+  it("follows the brand's playbook: its conversions, and the health guard only with health_wellness", async () => {
+    const ref = await brand();
+    models.set(ref.brandId, { businessModel: 'quote_project', claimPacks: ['financial_return'] });
+    const { finding } = await supportedFinding(ref);
+    const solar = value(
+      await service.proposePersona(
+        ref,
+        personaInput([finding.id], {
+          name: 'เจ้าของบ้านที่ค่าไฟสูง',
+          description: 'บ้านเดี่ยวในลำปาง ค่าไฟเดือนละหลายพันบาท',
+          leadGoal: 'quote_request',
+          cta: 'นัดสำรวจหน้างานฟรี',
+        }),
+        CHAT,
+        { submit: false },
+      ),
+    );
+    expect(solar).toMatchObject({ leadGoal: 'quote_request', status: 'draft' });
+    expect(
+      await service.proposePersona(ref, personaInput([finding.id]), CHAT, { submit: false }),
+    ).toMatchObject({ ok: false, error: { details: { field: 'leadGoal' } } });
+    // No health_wellness pack: a statement naming a condition is not a health segment here.
+    expect(
+      await service.proposeFinding(
+        ref,
+        {
+          kind: 'pain_point',
+          statement: 'ผู้ป่วยไมเกรนเรื้อรังทำงานที่บ้าน',
+          evidenceIds: [finding.evidenceIds[0] ?? ''],
+        },
+        CHAT,
+      ),
+    ).toMatchObject({ ok: true });
+    const unknown = { ...ref, brandId: ids.next<'BrandId'>() };
+    expect(
+      await service.proposeFinding(
+        unknown,
+        { kind: 'channel', statement: 'x', evidenceIds: [] },
+        CHAT,
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+  });
+
   it('refuses a finding with more than 20 evidence rows once evidence is added', async () => {
     const ref = await brand();
     const rows = [];
@@ -541,7 +605,7 @@ describe('insight (PostgreSQL)', () => {
     const recheckClock = new ManualClock(NOW);
     const local = createInsightService({
       uow: createKyselyInsightUnitOfWork({ db, ids, clock: recheckClock }),
-      brands: { brandExists: (r) => Promise.resolve(brands.has(r.brandId)) },
+      brands: facts,
       tenants: createInsightTenantDirectory(relay),
       ids,
       clock: recheckClock,
@@ -601,14 +665,14 @@ describe('insight (PostgreSQL)', () => {
     expect(rest.every((id) => id > first)).toBe(true);
     const unscheduled = createInsightService({
       uow: createKyselyInsightUnitOfWork({ db, ids, clock }),
-      brands: { brandExists: () => Promise.resolve(true) },
+      brands: facts,
       ids,
       clock,
     });
     await expect(unscheduled.listRecheckTenants()).rejects.toThrow(/not configured/);
     const full = createInsightService({
       uow: createKyselyInsightUnitOfWork({ db, ids, clock }),
-      brands: { brandExists: () => Promise.resolve(true) },
+      brands: facts,
       tenants: {
         withConfirmedPersonas: () =>
           Promise.resolve(
@@ -666,6 +730,7 @@ describe('insight (PostgreSQL)', () => {
         seen.push(range);
         return Promise.resolve([
           { query: 'sound bath ราคา', impressions: 300, clicks: 20 },
+          { query: 'sound bath สาทร', impressions: 40, clicks: 2 },
           { query: 'sound bath 0812345678', impressions: 10, clicks: 0 },
         ]);
       },
@@ -704,7 +769,7 @@ describe('insight (PostgreSQL)', () => {
     };
     const models = createInsightReadModels({
       uow: createKyselyInsightUnitOfWork({ db, ids, clock: new ManualClock(NOW) }),
-      brands: { brandExists: (r) => Promise.resolve(brands.has(r.brandId)) },
+      brands: facts,
       owned,
       leads: {
         personaItems: () => Promise.resolve([]),
@@ -714,12 +779,19 @@ describe('insight (PostgreSQL)', () => {
       containsPersonalData: (text) => text.includes('0812345678'),
       clock: new ManualClock(NOW),
     });
+    areas.set(ref.brandId, ['สาทร']);
     const audience = value(await models.ownedAudience(ref, 90));
     expect(seen).toEqual([{ from: '2026-09-04', to: '2026-12-02' }]);
     expect(audience).toMatchObject({
       from: '2026-09-04',
       to: '2026-12-02',
-      searchConsole: { droppedForPersonalData: 1, intents: [{ theme: 'price', queries: 1 }] },
+      searchConsole: {
+        droppedForPersonalData: 1,
+        intents: [
+          { theme: 'price', queries: 1 },
+          { theme: 'local', queries: 1 },
+        ],
+      },
       metaAds: { campaigns: [{ campaignName: 'Leads' }] },
       booking: {
         available: true,
@@ -733,7 +805,12 @@ describe('insight (PostgreSQL)', () => {
       b2bIcp: null,
     });
     const other = await brand(ref.tenantId);
-    expect(value(await models.ownedAudience(other, 30)).booking).toEqual({ available: false });
+    const noProfile = value(await models.ownedAudience(other, 30));
+    expect(noProfile.booking).toEqual({ available: false });
+    // Without an approved profile there are no service areas: only near-me words are local.
+    expect(noProfile.searchConsole.intents).toEqual([
+      { theme: 'price', queries: 1, impressions: 300, clicks: 20 },
+    ]);
     expect(await models.ownedAudience(ref, 6)).toMatchObject({
       ok: false,
       error: { details: { field: 'days' } },
@@ -783,7 +860,7 @@ describe('insight (PostgreSQL)', () => {
     };
     const models = createInsightReadModels({
       uow: createKyselyInsightUnitOfWork({ db, ids, clock }),
-      brands: { brandExists: (r) => Promise.resolve(brands.has(r.brandId)) },
+      brands: facts,
       owned: {} as OwnedAudienceSource,
       leads,
       containsPersonalData: () => false,
@@ -828,13 +905,15 @@ describe('insight (PostgreSQL)', () => {
   });
 
   it('propagates Brand Brain failures other than NOT_FOUND', async () => {
-    const facts = createBrandFacts({
-      getBrand: () =>
-        Promise.resolve({ ok: false as const, error: new AppError('INTERNAL', 'down') }),
+    const down = { ok: false as const, error: new AppError('INTERNAL', 'down') };
+    const failing = createBrandFacts({
+      getBrand: () => Promise.resolve(down),
+      getApprovedProfile: () => Promise.resolve(down),
     });
-    await expect(facts.brandExists({ tenantId: ids.next(), brandId: ids.next() })).rejects.toThrow(
-      'down',
-    );
+    const anyRef = { tenantId: ids.next<'TenantId'>(), brandId: ids.next<'BrandId'>() };
+    await expect(failing.brandExists(anyRef)).rejects.toThrow('down');
+    await expect(failing.brandModel(anyRef)).rejects.toThrow('down');
+    await expect(failing.serviceAreas(anyRef)).rejects.toThrow('down');
   });
 
   it('refuses to map stored values the code does not understand', () => {
@@ -1248,13 +1327,24 @@ describe('insight (PostgreSQL)', () => {
     await expect(insert('pantip', 'chat_web', null, 'x')).rejects.toThrow(/evidence_cited/);
     await expect(insert('ga4', 'first_party', null, null)).rejects.toThrow(/evidence_cited/);
     await expect(insert('serp', 'chat_web', 'http://x.com', null)).rejects.toThrow(/https/);
-    await expect(
+    const persona = (audience: string, leadGoal: string) =>
       admin(
         `INSERT INTO insight.personas (id, tenant_id, brand_id, name, audience, description, lead_goal, cta, status, created_by_type, created_by_id)
-         VALUES ($1, $2, $3, 'n', 'b2b', 'd', 'line_add', 'c', 'draft', 'system', 't')`,
-        [ids.next(), ref.tenantId, ref.brandId],
-      ),
-    ).rejects.toThrow(/personas_goal_fits_audience/);
+         VALUES ($1, $2, $3, 'n', $4, 'd', $5, 'c', 'draft', 'system', 't')`,
+        [ids.next(), ref.tenantId, ref.brandId, audience, leadGoal],
+      );
+    // The widened rule (ADR 0049): the union over every playbook, per audience.
+    await expect(persona('b2c', 'quote_request')).resolves.toBeDefined();
+    await expect(persona('b2b', 'phone_call')).resolves.toBeDefined();
+    for (const [audience, goal] of [
+      ['b2b', 'booking_request'],
+      ['b2b', 'purchase'],
+      ['b2b', 'quote_request'],
+      ['b2c', 'b2b_quote'],
+      ['b2c', 'awareness'],
+    ] as const) {
+      await expect(persona(audience, goal)).rejects.toThrow(/personas_lead_goal_fits_audience/);
+    }
     await expect(
       admin(
         `INSERT INTO insight.personas (id, tenant_id, brand_id, name, audience, description, lead_goal, cta, status, created_by_type, created_by_id)

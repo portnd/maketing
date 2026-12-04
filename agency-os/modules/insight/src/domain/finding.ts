@@ -72,6 +72,8 @@ export interface FindingContext {
   readonly brandId: BrandId;
   readonly createdBy: Actor;
   readonly now: Date;
+  /** True when the brand has the health_wellness claim pack (ADR 0049). */
+  readonly healthGuard: boolean;
 }
 
 const entity = 'finding';
@@ -84,8 +86,9 @@ export function evidenceIdsOf(values: readonly string[]): EvidenceId[] | undefin
 }
 
 /**
- * A validated finding: a closed kind, an optional audience, one statement that does not segment by
- * health condition (CONFLICT `health_condition_segmentation`), and 1–20 evidence ids. Whether the
+ * A validated finding: a closed kind, an optional audience, one statement that (with the
+ * health_wellness claim pack) does not segment by health condition (CONFLICT
+ * `health_condition_segmentation`), and 1–20 evidence ids. Whether the
  * evidence exists for the brand is the application's check.
  */
 export function prepareFinding(
@@ -112,7 +115,7 @@ export function prepareFinding(
   ) {
     return err(invalid(entity, 'evidenceIds', `1–${String(MAX_FINDING_EVIDENCE)} evidence ids`));
   }
-  const health = checkHealthSegmentation({ statement });
+  const health = context.healthGuard ? checkHealthSegmentation({ statement }) : undefined;
   if (health !== undefined) return err(health);
   return ok({
     id: context.id,

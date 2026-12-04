@@ -1,3 +1,4 @@
+import { appliesHealthGuard, type ResolvedPlaybook } from '@agency-os/onboarding/contract';
 import {
   err,
   expectOk,
@@ -38,6 +39,7 @@ import {
   researchClosed,
   scopeOf,
   withBrand,
+  withPlaybook,
   withProgram,
   type WebDependencies,
 } from './context.js';
@@ -241,7 +243,7 @@ export function createResearchProgramService(deps: WebDependencies): ResearchPro
     });
   }
 
-  async function assemble(ref: BrandRef): Promise<ResearchDossier> {
+  async function assemble(ref: BrandRef, playbook: ResolvedPlaybook): Promise<ResearchDossier> {
     const snapshot = await readCurrent(ref);
     const { views } = await rankedKeywords(deps, ref, snapshot.keywords);
     const [evidence, excerpts, findings, personas] = [
@@ -260,6 +262,7 @@ export function createResearchProgramService(deps: WebDependencies): ResearchPro
     }
     const { program, scope } = snapshot;
     const inputs: DossierInputs = {
+      healthGuard: appliesHealthGuard(playbook),
       programId: program?.id ?? null,
       brandId: ref.brandId,
       stage: program?.stage ?? 'collecting',
@@ -372,8 +375,8 @@ export function createResearchProgramService(deps: WebDependencies): ResearchPro
     getProgram: (ref) => withBrand(deps, ref, () => view(ref)),
 
     saveScope: (ref, input, actor) =>
-      withBrand(deps, ref, async () => {
-        const fields = validateScope(input);
+      withPlaybook(deps, ref, async (playbook) => {
+        const fields = validateScope(input, playbook);
         if (!fields.ok) return fields;
         const baseline = await captureBaseline(deps, ref);
         const saved = await deps.uow.run(scopeOf(ref.tenantId), async (tx) => {
@@ -418,11 +421,12 @@ export function createResearchProgramService(deps: WebDependencies): ResearchPro
         return saved.ok ? view(ref) : saved;
       }),
 
-    dossier: (ref) => withBrand(deps, ref, async () => ok(await assemble(ref))),
+    dossier: (ref) =>
+      withPlaybook(deps, ref, async (playbook) => ok(await assemble(ref, playbook))),
 
     submit: (ref, actor) =>
-      withBrand(deps, ref, async () => {
-        const dossier = await assemble(ref);
+      withPlaybook(deps, ref, async (playbook) => {
+        const dossier = await assemble(ref, playbook);
         if (!dossier.passed) {
           return err(
             conflictOf('The Research Dossier does not pass its quality checks yet', {

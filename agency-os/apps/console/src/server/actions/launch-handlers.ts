@@ -1,3 +1,9 @@
+import {
+  B2B_CONVERSIONS,
+  B2C_CONVERSIONS,
+  type B2bConversion,
+  type B2cConversion,
+} from '../../ui/conversions';
 import { z } from 'zod';
 import type { ApiClient } from '../api/client';
 import { ApiProblem, problemMessage } from '../api/problem';
@@ -97,9 +103,10 @@ const intakeForm = z
       .min(1, 'กรุณาใส่เป้าหมายอย่างน้อย 1 ข้อ')
       .max(3, 'เป้าหมายได้ไม่เกิน 3 ข้อ'),
     b2c: z.boolean(),
-    b2cConversion: z.enum(['line_add', 'booking_request'], { error: 'กรุณาเลือก conversion หลัก' }),
+    b2cConversion: z.enum(B2C_CONVERSIONS, { error: 'กรุณาเลือก conversion หลัก' }),
     b2cDescription: z.string().trim(),
     b2b: z.boolean(),
+    b2bConversion: z.enum(B2B_CONVERSIONS, { error: 'กรุณาเลือก conversion หลัก' }),
     b2bDescription: z.string().trim(),
     currentSiteUrl: z
       .union([
@@ -141,12 +148,12 @@ export interface BriefInput {
   readonly audiences: (
     | {
         readonly audience: 'b2c';
-        readonly primaryConversion: 'line_add' | 'booking_request';
+        readonly primaryConversion: B2cConversion;
         readonly description: string;
       }
     | {
         readonly audience: 'b2b';
-        readonly primaryConversion: 'b2b_quote';
+        readonly primaryConversion: B2bConversion;
         readonly description: string;
       }
   )[];
@@ -181,7 +188,7 @@ export function briefFromForm(
           ? [
               {
                 audience: 'b2b' as const,
-                primaryConversion: 'b2b_quote' as const,
+                primaryConversion: data.b2bConversion,
                 description: data.b2bDescription,
               },
             ]
@@ -200,6 +207,7 @@ export function parseIntakeForm(form: FormData): ReturnType<typeof intakeForm.sa
     b2cConversion: field(form, 'b2cConversion'),
     b2cDescription: field(form, 'b2cDescription'),
     b2b: field(form, 'b2b') === 'on',
+    b2bConversion: field(form, 'b2bConversion'),
     b2bDescription: field(form, 'b2bDescription'),
     currentSiteUrl: field(form, 'currentSiteUrl').trim(),
     constraints: lines(field(form, 'constraints')),

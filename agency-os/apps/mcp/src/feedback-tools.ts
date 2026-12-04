@@ -201,7 +201,7 @@ export function registerFeedbackTools(server: McpServer, api: AgencyApi, token: 
           .min(1)
           .max(MAX_TOPIC_NAME_CHARS)
           .optional()
-          .describe('A short Thai name for the gap, e.g. "ที่จอดรถ" or "การตั้งครรภ์"'),
+          .describe('A short Thai name for the gap, e.g. "ที่จอดรถ" or "การรับประกัน"'),
       },
       outputSchema: {
         topicId: z.string(),

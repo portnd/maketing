@@ -170,9 +170,17 @@ export interface DossierInputs {
     readonly comparison: GeoComparison | null;
   };
   readonly performance: DossierPerformance;
+  /**
+   * True when the brand has the health_wellness claim pack (ADR 0049): only then does
+   * `no_health_segmentation` look for health terms. Not kept in the dossier.
+   */
+  readonly healthGuard: boolean;
 }
 
-export type ResearchDossier = Omit<DossierInputs, 'evidenceExcerpts' | 'gapNotes'> & {
+export type ResearchDossier = Omit<
+  DossierInputs,
+  'evidenceExcerpts' | 'gapNotes' | 'healthGuard'
+> & {
   readonly checks: readonly DossierCheck[];
   /** True when every check passes: only then can research be submitted for approval. */
   readonly passed: boolean;
@@ -371,6 +379,14 @@ function performanceCheck(inputs: DossierInputs): DossierCheck {
 }
 
 function healthCheck(inputs: DossierInputs, personas: readonly DossierPersona[]): DossierCheck {
+  if (!inputs.healthGuard) {
+    return check(
+      'no_health_segmentation',
+      true,
+      'Not applicable: the brand has no health_wellness claim pack',
+      { places: 0 },
+    );
+  }
   const used = new Set(personas.flatMap((persona) => persona.findingIds));
   const fields: Record<string, string> = {};
   for (const persona of personas) {

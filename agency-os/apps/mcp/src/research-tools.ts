@@ -39,6 +39,7 @@ import {
   brandId,
   briefFields,
   https,
+  brandPlaybook,
   intakeProblem,
   passthrough,
   READ_ONLY,
@@ -67,7 +68,7 @@ const CONFLICTS: Readonly<Record<string, string>> = {
   research_closed:
     'research is frozen while it waits for approval or once it is approved; a strategist reopens it with a reason in the Ops Console ("วิจัยแบรนด์" tab)',
   conversion_audience_mismatch:
-    'a B2C audience converts by line_add or booking_request, a B2B audience by b2b_quote',
+    "each audience converts only by the conversions the brand's playbook allows (get_brand_profile: playbook.conversionsByAudience)",
   health_condition_segmentation: `it names a health condition. ${HEALTH_REFRAME_HINT}`,
   collector_only_source:
     'never type a Keyword Planner volume: volumes come from its collector (not available yet) or from a person’s approved export (record_planner_export), and attach on their own',
@@ -163,12 +164,17 @@ export function registerResearchTools(server: McpServer, api: AgencyApi, token: 
     'save_research_scope',
     {
       title: 'Save the research scope',
-      description: `Saves what the brand's research covers as a new version (D14) and captures the analytics baseline (the last 28 and 90 days) with it; the first save creates the research program. 1–${String(MAX_GOALS)} business goals; one row per audience (b2c converts by line_add or booking_request, b2b by b2b_quote) with who they are, framed by situation, stress or rest, never by a health condition; the current site (https) or null; up to ${String(MAX_CONSTRAINTS)} constraints. Only while research is collecting.`,
+      description: `Saves what the brand's research covers as a new version (D14) and captures the analytics baseline (the last 28 and 90 days) with it; the first save creates the research program. 1–${String(MAX_GOALS)} business goals; one row per audience (b2c and/or b2b), each with a primary conversion the brand's playbook allows for it (get_brand_profile: playbook.conversionsByAudience and defaultConversion) and who they are (for a health_wellness brand, framed by situation, stress or rest, never by a health condition); the current site (https) or null; up to ${String(MAX_CONSTRAINTS)} constraints. Only while research is collecting.`,
       inputSchema: { tenantId, brandId, ...briefFields },
       annotations: ADDS,
     },
     async ({ tenantId: tenant, brandId: brand, ...scope }) => {
-      const problem = intakeProblem(scope);
+      let problem: string | undefined;
+      try {
+        problem = intakeProblem(scope, await brandPlaybook(api, token, tenant, brand));
+      } catch (error) {
+        return failure(error);
+      }
       if (problem !== undefined) return refusal(problem);
       return run(async () => passthrough(await api.saveResearchScope(token, tenant, brand, scope)));
     },
@@ -271,7 +277,7 @@ export function registerResearchTools(server: McpServer, api: AgencyApi, token: 
     'record_opportunity',
     {
       title: 'Record a content opportunity',
-      description: `Records a topic worth writing, linked to 1–${String(MAX_OPPORTUNITY_KEYWORDS)} keywords of the universe, up to ${String(MAX_OPPORTUNITY_PERSONAS)} personas of the same audience and 1–${String(MAX_OPPORTUNITY_EVIDENCE)} evidence rows. It is ranked by demand × gap × intent fit × persona fit (each 0–3). A topic that only works with a medical claim goes on the excluded list: pass exclude (forbidden_claim or off_brand) with a safe alternative angle; a title naming a health condition is excluded automatically. Aim for at least ${String(DOSSIER_THRESHOLDS.minOpportunities)} active topics.`,
+      description: `Records a topic worth writing, linked to 1–${String(MAX_OPPORTUNITY_KEYWORDS)} keywords of the universe, up to ${String(MAX_OPPORTUNITY_PERSONAS)} personas of the same audience and 1–${String(MAX_OPPORTUNITY_EVIDENCE)} evidence rows. It is ranked by demand × gap × intent fit × persona fit (each 0–3). A topic that only works with a claim the brand may not make (a medical claim, a guaranteed payback or return) goes on the excluded list: pass exclude (forbidden_claim or off_brand) with a safe alternative angle; a title naming a health condition is excluded automatically. Aim for at least ${String(DOSSIER_THRESHOLDS.minOpportunities)} active topics.`,
       inputSchema: {
         tenantId,
         brandId,

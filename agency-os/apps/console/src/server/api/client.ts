@@ -18,6 +18,13 @@ type Json<P extends keyof paths, M extends keyof paths[P], S extends number> = p
 export type Me = Json<'/v1/me', 'get', 200>;
 export type Membership = Me['memberships'][number];
 export type Brand = Json<'/v1/tenants/{tenantId}/brands/{brandId}', 'get', 200>;
+/** How a brand sells and the claim packs that apply (ADR 0049). */
+export type BusinessModel = NonNullable<Brand['businessModel']>;
+export type ClaimPack = Brand['claimPacks'][number];
+export interface BusinessModelSetting {
+  readonly businessModel: BusinessModel;
+  readonly claimPacks: readonly ClaimPack[];
+}
 export type BrandDocument = Json<
   '/v1/tenants/{tenantId}/brands/{brandId}/documents',
   'get',
@@ -226,6 +233,11 @@ export interface ApiClient {
   readonly listBrands: (tenantId: string) => Promise<readonly Brand[]>;
   readonly getBrand: (tenantId: string, brandId: string) => Promise<Brand>;
   readonly createBrand: (tenantId: string, name: string) => Promise<Brand>;
+  readonly setBusinessModel: (
+    tenantId: string,
+    brandId: string,
+    setting: BusinessModelSetting,
+  ) => Promise<Brand>;
   readonly listDocuments: (tenantId: string, brandId: string) => Promise<readonly BrandDocument[]>;
   readonly addDocument: (
     tenantId: string,
@@ -568,6 +580,19 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await client.POST('/v1/tenants/{tenantId}/brands', {
           params: { path: { tenantId } },
           body: { name },
+        }),
+      );
+    },
+
+    async setBusinessModel(
+      tenantId: string,
+      brandId: string,
+      setting: BusinessModelSetting,
+    ): Promise<Brand> {
+      return unwrap(
+        await client.PUT('/v1/tenants/{tenantId}/brands/{brandId}/business-model', {
+          params: brandPath(tenantId, brandId),
+          body: { businessModel: setting.businessModel, claimPacks: [...setting.claimPacks] },
         }),
       );
     },

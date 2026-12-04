@@ -1,4 +1,9 @@
 import {
+  appliesHealthGuard,
+  resolvePlaybook,
+  type ResolvedPlaybook,
+} from '@agency-os/onboarding/contract';
+import {
   AppError,
   err,
   expectOk,
@@ -278,6 +283,15 @@ export function createInsightService(deps: InsightServiceDependencies): InsightS
     return (await deps.brands.brandExists(ref)) ? work() : err(notFound('Brand'));
   }
 
+  /** Runs `work` with the brand's playbook (ADR 0049); NOT_FOUND for an unknown brand. */
+  async function withPlaybook<T>(
+    ref: BrandRef,
+    work: (playbook: ResolvedPlaybook) => Promise<Result<T, AppError>>,
+  ): Promise<Result<T, AppError>> {
+    const model = await deps.brands.brandModel(ref);
+    return model === null ? err(notFound('Brand')) : work(resolvePlaybook(model));
+  }
+
   /** Findings with their strength, from one read of all their evidence (no N+1). */
   async function findingViews(
     tx: InsightTransaction,
@@ -514,7 +528,7 @@ export function createInsightService(deps: InsightServiceDependencies): InsightS
     },
 
     proposeFinding: (ref, input, actor) =>
-      withBrand(ref, () => {
+      withPlaybook(ref, (playbook) => {
         const now = deps.clock.now();
         const prepared = prepareFinding(input, {
           id: deps.ids.next<'FindingId'>(),
@@ -522,6 +536,7 @@ export function createInsightService(deps: InsightServiceDependencies): InsightS
           brandId: ref.brandId,
           createdBy: actor,
           now,
+          healthGuard: appliesHealthGuard(playbook),
         });
         if (!prepared.ok) return Promise.resolve(prepared);
         const finding = prepared.value;
@@ -631,7 +646,7 @@ export function createInsightService(deps: InsightServiceDependencies): InsightS
       ),
 
     proposePersona: (ref, input, actor, options) =>
-      withBrand(ref, () => {
+      withPlaybook(ref, (playbook) => {
         const now = deps.clock.now();
         const prepared = preparePersona(input, {
           id: deps.ids.next<'PersonaId'>(),
@@ -639,6 +654,7 @@ export function createInsightService(deps: InsightServiceDependencies): InsightS
           brandId: ref.brandId,
           createdBy: actor,
           now,
+          playbook,
         });
         if (!prepared.ok) return Promise.resolve(prepared);
         const persona = prepared.value;

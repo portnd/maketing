@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { BusinessModel, ClaimPack } from '../api/client';
 import { field } from './form-state';
 
 /** Ids arrive from the browser (bound action arguments), so they are validated like any input. */
@@ -197,5 +198,38 @@ export function parseRequirementStatusForm(
     owner: field(form, 'owner'),
     note: field(form, 'note'),
     evidenceUrl: field(form, 'evidenceUrl').trim(),
+  });
+}
+
+/** The API's closed lists (ADR 0049); the compiler keeps them in step with its schema. */
+export const BUSINESS_MODELS = [
+  'service_booking',
+  'quote_project',
+  'b2b_sales',
+  'ecommerce',
+  'local_retail',
+  'lead_gen',
+] as const satisfies readonly BusinessModel[];
+
+export const CLAIM_PACKS = [
+  'health_wellness',
+  'financial_return',
+  'regulated_finance',
+] as const satisfies readonly ClaimPack[];
+
+const businessModelForm = z.object({
+  businessModel: z.enum(BUSINESS_MODELS, { error: 'กรุณาเลือกรูปแบบธุรกิจ' }),
+  claimPacks: z
+    .array(z.enum(CLAIM_PACKS, { error: 'หมวดคำกล่าวอ้างไม่ถูกต้อง' }))
+    .transform((packs) => CLAIM_PACKS.filter((pack) => packs.includes(pack))),
+});
+
+/** The business model and the ticked claim packs (checkboxes named `claimPacks`). */
+export function parseBusinessModelForm(
+  form: FormData,
+): ReturnType<typeof businessModelForm.safeParse> {
+  return businessModelForm.safeParse({
+    businessModel: field(form, 'businessModel'),
+    claimPacks: form.getAll('claimPacks').map((value) => (typeof value === 'string' ? value : '')),
   });
 }

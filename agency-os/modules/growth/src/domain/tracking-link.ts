@@ -1,3 +1,4 @@
+import { LEAD_CONVERSIONS, type LeadConversion } from '@agency-os/onboarding/contract';
 import { citedUrl, MAX_URL_LENGTH } from './trend-signal.js';
 
 /**
@@ -15,21 +16,25 @@ export const CAMPAIGN_PREFIX = 'ct-';
 export const CAMPAIGN_CODE_HEX = 12;
 export const UTM_MEDIUM = 'social';
 
-export const LANDING_GOALS = ['line_add', 'booking_request', 'b2b_quote'] as const;
-export type LandingGoal = (typeof LANDING_GOALS)[number];
+/** A landing page per lead conversion (ADR 0049); `awareness` uses the default page. */
+export const LANDING_GOALS = LEAD_CONVERSIONS;
+export type LandingGoal = LeadConversion;
 
-export interface LandingPages {
-  readonly default: string | null;
-  readonly line_add: string | null;
-  readonly booking_request: string | null;
-  readonly b2b_quote: string | null;
-}
+/** Every landing page key: the default, then one per lead conversion. */
+export const LANDING_PAGE_KEYS = ['default', ...LANDING_GOALS] as const;
+export type LandingPageKey = (typeof LANDING_PAGE_KEYS)[number];
+
+export type LandingPages = Readonly<Record<LandingPageKey, string | null>>;
 
 export const NO_LANDING_PAGES: LandingPages = {
   default: null,
   line_add: null,
   booking_request: null,
+  quote_request: null,
   b2b_quote: null,
+  phone_call: null,
+  form_lead: null,
+  purchase: null,
 };
 
 /** `ct-` and the last 12 hex characters of the item id: short, and random in a UUIDv7. */
@@ -85,7 +90,10 @@ export interface LinkedItem {
   readonly variantLabel: string | null;
 }
 
-/** The item's tracking link, or null (website items, or no landing page configured). */
+/**
+ * The item's tracking link, or null (website items, or no landing page configured): the page of
+ * the item's goal, else the default page (always for `awareness` and items without a goal).
+ */
 export function trackingLink(item: LinkedItem, pages: LandingPages): string | null {
   if (item.channel === 'website') return null;
   const goalPage = LANDING_GOALS.find((goal) => goal === item.goal);

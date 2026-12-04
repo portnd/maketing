@@ -1,4 +1,6 @@
 import type { Id } from '@agency-os/kernel';
+import { ENGINE_LABELS, ENGINES, type Engine } from './engines.js';
+import type { BusinessModel, ResolvedPlaybook } from './playbooks.js';
 
 /**
  * The Data Requirement Registry (ACTION_PLAN §8.13 step 3, ADR 0031): every piece of data an
@@ -9,28 +11,7 @@ import type { Id } from '@agency-os/kernel';
 
 export type BrandId = Id<'BrandId'>;
 
-export const ENGINES = [
-  'brand_brain',
-  'research',
-  'reporting',
-  'media',
-  'conversation',
-  'local_search',
-  'booking',
-  'compliance',
-] as const;
-export type Engine = (typeof ENGINES)[number];
-
-export const ENGINE_LABELS: Readonly<Record<Engine, string>> = {
-  brand_brain: 'Brand Brain (ความรู้ของแบรนด์)',
-  research: 'วิจัยแบรนด์ (ตลาดและกลุ่มลูกค้า)',
-  reporting: 'รายงานผล',
-  media: 'โฆษณา (Media)',
-  conversation: 'แชตกับลูกค้า (LINE)',
-  local_search: 'ค้นหาในพื้นที่ (Google Business Profile)',
-  booking: 'ระบบจอง',
-  compliance: 'กฎหมายและคำกล่าวอ้าง',
-};
+export { ENGINE_LABELS, ENGINES, type Engine };
 
 /** `blocker`: the engine cannot run without it. `important`: it runs, but worse. */
 export const LEVELS = ['blocker', 'important', 'nice_to_have'] as const;
@@ -62,6 +43,11 @@ interface RequirementBase {
   /** Thai, short: how the data is obtained. */
   readonly howToObtain: string;
   readonly defaultOwner: Owner;
+  /**
+   * The business models the requirement applies to (ADR 0049); absent means every model. A brand
+   * without a business model is read as `service_booking`.
+   */
+  readonly appliesTo?: readonly BusinessModel[];
 }
 
 /**
@@ -155,6 +141,34 @@ export const REQUIREMENTS: readonly Requirement[] = [
     fact: { kind: 'research_approved' },
   },
   {
+    key: 'content.publishing_access',
+    engine: 'content',
+    level: 'blocker',
+    label: 'สิทธิ์โพสต์ในช่องทางโซเชียลหลักของแบรนด์',
+    howToObtain: 'ลูกค้าเพิ่มเอเจนซี่เป็นผู้ดูแลหรือผู้แก้ไขในเพจและบัญชีที่ใช้โพสต์',
+    defaultOwner: 'client',
+    source: 'manual',
+  },
+  {
+    key: 'pipeline.lead_handler',
+    engine: 'pipeline',
+    level: 'blocker',
+    appliesTo: ['service_booking', 'quote_project', 'b2b_sales', 'lead_gen'],
+    label: 'ผู้รับ lead และขั้นตอนติดต่อกลับ (โทร นัดสำรวจ ใบเสนอราคา)',
+    howToObtain: 'ลูกค้าระบุคนรับเรื่อง เวลาตอบกลับ และขั้นตอนจนถึงใบเสนอราคา',
+    defaultOwner: 'client',
+    source: 'manual',
+  },
+  {
+    key: 'web.domain_access',
+    engine: 'web',
+    level: 'blocker',
+    label: 'สิทธิ์จัดการเว็บไซต์ โดเมน และ DNS',
+    howToObtain: 'ลูกค้าให้สิทธิ์ผู้ดูแลเว็บไซต์และ DNS กับเอเจนซี่ (ไม่ต้องให้รหัสผ่าน)',
+    defaultOwner: 'client',
+    source: 'manual',
+  },
+  {
     key: 'reporting.search_console',
     engine: 'reporting',
     level: 'blocker',
@@ -231,6 +245,7 @@ export const REQUIREMENTS: readonly Requirement[] = [
   },
   {
     key: 'local_search.google_business_profile_manager',
+    appliesTo: ['service_booking', 'quote_project', 'local_retail', 'lead_gen'],
     engine: 'local_search',
     level: 'blocker',
     label: 'สิทธิ์ manager ของ Google Business Profile',
@@ -240,6 +255,7 @@ export const REQUIREMENTS: readonly Requirement[] = [
   },
   {
     key: 'booking.services',
+    appliesTo: ['service_booking'],
     engine: 'booking',
     level: 'blocker',
     label: 'บริการที่เปิดจอง (ระยะเวลาและราคา)',
@@ -249,6 +265,7 @@ export const REQUIREMENTS: readonly Requirement[] = [
   },
   {
     key: 'booking.providers',
+    appliesTo: ['service_booking'],
     engine: 'booking',
     level: 'blocker',
     label: 'ผู้ให้บริการ',
@@ -258,6 +275,7 @@ export const REQUIREMENTS: readonly Requirement[] = [
   },
   {
     key: 'booking.availability',
+    appliesTo: ['service_booking'],
     engine: 'booking',
     level: 'blocker',
     label: 'วันและเวลาที่ว่าง',
@@ -267,6 +285,7 @@ export const REQUIREMENTS: readonly Requirement[] = [
   },
   {
     key: 'booking.service_area',
+    appliesTo: ['service_booking'],
     engine: 'booking',
     level: 'important',
     label: 'พื้นที่ให้บริการนอกสถานที่',
@@ -313,3 +332,20 @@ export function findRequirement(key: string): Requirement | undefined {
 export const MANUAL_REQUIREMENT_KEYS: readonly string[] = REQUIREMENTS.filter(
   (requirement) => requirement.source === 'manual',
 ).map((requirement) => requirement.key);
+
+/**
+ * The requirements that apply to a brand on this playbook, in registry order (ADR 0049): those of
+ * an engine in the playbook's engine order whose `appliesTo` names the model (absent: every
+ * model). The legacy playbook (a brand without a business model) has model `service_booking` and
+ * every engine.
+ */
+export function requirementsFor(
+  playbook: Pick<ResolvedPlaybook, 'model' | 'engineOrder'>,
+  registry: readonly Requirement[] = REQUIREMENTS,
+): Requirement[] {
+  return registry.filter(
+    (requirement) =>
+      playbook.engineOrder.includes(requirement.engine) &&
+      (requirement.appliesTo === undefined || requirement.appliesTo.includes(playbook.model)),
+  );
+}

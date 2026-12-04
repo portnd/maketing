@@ -25,6 +25,7 @@ const app = await buildApp({
     listBrands: unused,
     createBrand: unused,
     getBrand: unused,
+    setBusinessModel: unused,
     listDocuments: unused,
     addDocument: unused,
     eraseDocument: unused,

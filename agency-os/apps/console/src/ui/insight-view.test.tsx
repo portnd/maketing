@@ -81,7 +81,8 @@ describe('insight labels', () => {
     expect(evidenceMethodLabel('chat_web')).toBe('อ่านหน้าสาธารณะทีละหน้า');
     expect(findingKindLabel('pain_point')).toBe('ปัญหา');
     expect(personaStatusLabel('stale')).toBe('ข้อมูลเก่า ต้องยืนยันใหม่');
-    expect(leadGoalLabel('b2b_quote')).toBe('ขอใบเสนอราคา');
+    expect(leadGoalLabel('b2b_quote')).toBe('ขอใบเสนอราคา (องค์กร)');
+    expect(leadGoalLabel('quote_request')).toBe('ขอใบเสนอราคา');
     expect(audienceLabel('b2b')).toBe('องค์กร (B2B)');
     expect(audienceLabel('b2c')).toBe('บุคคล (B2C)');
     expect(audienceLabel('x')).toBe('x');

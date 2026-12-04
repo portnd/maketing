@@ -45,6 +45,7 @@ export function passingDossierInputs(): DossierInputs {
   const summary = geo();
   const findingIds = Array.from({ length: 4 }, (_, n) => id('f', n));
   return {
+    healthGuard: true,
     programId: id('2', 0),
     brandId: id('3', 0),
     stage: 'collecting',

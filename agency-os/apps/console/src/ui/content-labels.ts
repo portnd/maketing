@@ -65,6 +65,8 @@ const ACTION: Readonly<Record<ContentAction, string>> = {
 const FINDING_KIND: Readonly<Record<GuardrailFinding['kind'], string>> = {
   prohibited_claim: 'คำกล่าวอ้างต้องห้าม',
   avoid_term: 'คำที่แบรนด์เลี่ยง',
+  pack_claim: 'คำกล่าวอ้างที่กฎของธุรกิจนี้ห้าม',
+  unframed_estimate: 'ตัวเลขประหยัด/คืนทุนที่ไม่ได้บอกว่าเป็นค่าประมาณ',
 };
 
 const FIELD: Readonly<Record<GuardrailFinding['field'], string>> = {
@@ -74,11 +76,15 @@ const FIELD: Readonly<Record<GuardrailFinding['field'], string>> = {
   media_notes: 'บันทึกสื่อ',
 };
 
-/** The lead action an item is made to drive (ADR 0040). */
+/** The lead action an item is made to drive (ADR 0040; the closed conversion set, ADR 0049). */
 const GOAL: Readonly<Record<NonNullable<ContentItem['goal']>, string>> = {
   line_add: 'เพิ่มเพื่อน LINE',
   booking_request: 'ขอจอง',
+  quote_request: 'ขอใบเสนอราคา',
   b2b_quote: 'ขอใบเสนอราคา (B2B)',
+  phone_call: 'โทรติดต่อ',
+  form_lead: 'กรอกฟอร์มให้ติดต่อกลับ',
+  purchase: 'สั่งซื้อ',
   awareness: 'สร้างการรับรู้',
 };
 

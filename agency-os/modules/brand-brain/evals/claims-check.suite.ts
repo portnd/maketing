@@ -4,6 +4,7 @@
  */
 import type { EvalCase, Grade, Threshold } from '@agency-os/evals';
 import { readFileSync } from 'node:fs';
+import { BUSINESS_MODELS, CLAIM_PACKS } from '@agency-os/onboarding/contract';
 import { z } from 'zod';
 import { CLAIM_CATEGORIES, type ClaimsCheckResult } from '../src/application/claims-checker.js';
 import { isThai } from './language.js';
@@ -11,9 +12,16 @@ import { isThai } from './language.js';
 export const SUITE = 'brand_brain.claims_check';
 export const DATASET_PATH = new URL('./claims-check.jsonl', import.meta.url);
 
+/** How the brand sells (ADR 0049); omitted: the legacy wellness playbook. */
+export const brandSchema = z.strictObject({
+  businessModel: z.enum(BUSINESS_MODELS).nullable(),
+  claimPacks: z.array(z.enum(CLAIM_PACKS)),
+});
+
 export const inputSchema = z.strictObject({
   copy: z.string().min(1).max(10_000),
   brandProhibitedClaims: z.array(z.string().min(1)).max(100).optional(),
+  brand: brandSchema.optional(),
 });
 export type ClaimsInput = z.output<typeof inputSchema>;
 

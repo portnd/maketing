@@ -1236,7 +1236,7 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM insight.finding_evidence'],
     ['DELETE FROM insight.persona_findings'],
     ['DELETE FROM insight.personas'],
-    // Keyword Planner exports are decided, never deleted; their rows never change (0046).
+    // Keyword Planner exports are decided, never deleted; their rows never change (0048).
     ['DELETE FROM insight.planner_exports'],
     ['DELETE FROM insight.planner_export_rows'],
     ["UPDATE insight.planner_export_rows SET shown = 'x'"],

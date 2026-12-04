@@ -2,8 +2,9 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { portalBrandPath } from '../../../../../server/portal/access';
 import { load, requireApi } from '../../../../../server/request';
+import { BusinessModelBadge } from '../../../../../ui/business-model-view';
 
-/** One brand: its name and its sections (Brand Brain, content, growth, audiences, data, SEO, readiness, B2B pipeline). */
+/** One brand: its name, how it sells, and its sections (Brand Brain, content, growth, audiences, data, SEO, readiness, B2B pipeline, settings). */
 export default async function BrandLayout({
   children,
   params,
@@ -32,6 +33,7 @@ export default async function BrandLayout({
     { href: `${base}/booking`, label: 'การจอง' },
     { href: `${base}/reports`, label: 'รายงาน' },
     { href: `${base}/pipeline`, label: 'ไปป์ไลน์ B2B' },
+    { href: `${base}/settings`, label: 'ตั้งค่าแบรนด์' },
   ];
   return (
     <>
@@ -42,7 +44,10 @@ export default async function BrandLayout({
         <span className="text-slate-400"> / </span>
       </p>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 print:hidden">
-        <h1 className="text-2xl font-semibold">{brand.name}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-semibold">{brand.name}</h1>
+          <BusinessModelBadge brand={brand} />
+        </div>
         <Link
           href={portalBrandPath(tenantId, brandId)}
           className="text-sm text-slate-600 underline hover:text-slate-900"

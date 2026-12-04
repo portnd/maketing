@@ -6,6 +6,7 @@ import { validProfile } from '../../test/fixtures.js';
 import type { BrandDocumentId, BrandId, ChunkId } from '../domain/document.js';
 import {
   ANSWER_INSTRUCTIONS,
+  answerInstructions,
   brandAnswerSchema,
   createBrandAnswerer,
   MAX_ANSWER_ATTEMPTS,
@@ -76,6 +77,18 @@ describe('createBrandAnswerer', () => {
       maxTokens: 2_000,
     });
     expect(runtime.schemas[0]).toBe(brandAnswerSchema);
+  });
+
+  it("answers under the brand's playbook when its business model is given", async () => {
+    await answerer.answer({
+      tenantId: TENANT,
+      brandId: BRAND,
+      question: 'ติดโซลาร์แล้วคืนทุนกี่ปี',
+      brand: { businessModel: 'quote_project' as const, claimPacks: ['financial_return' as const] },
+    });
+    expect(runtime.calls[0]?.prompt.instructions).toBe(
+      answerInstructions({ businessModel: 'quote_project', claimPacks: ['financial_return'] }),
+    );
   });
 
   it('returns the answer with de-duplicated, valid citations in the order used', async () => {

@@ -19,6 +19,7 @@ const CONTEXT = {
   brandId: '01938f3e-0000-7000-8000-0000000000bb' as BrandId,
   createdBy: { type: 'agent' as const, id: 'claude-chat:u1' },
   now: NOW,
+  healthGuard: true,
 };
 const E1 = '01938f3e-0000-7000-8000-0000000000e1';
 const E2 = '01938f3e-0000-7000-8000-0000000000e2';
@@ -83,6 +84,14 @@ describe('prepareFinding', () => {
       ok: false,
       error: { code: 'CONFLICT', details: { reason: 'health_condition_segmentation' } },
     });
+  });
+
+  it('leaves health terms alone for a brand without the health_wellness pack (ADR 0049)', () => {
+    const result = prepareFinding(input({ kind: 'pain_point', statement: 'กลุ่มผู้ป่วยโรคนอนไม่หลับ' }), {
+      ...CONTEXT,
+      healthGuard: false,
+    });
+    expect(result).toMatchObject({ ok: true, value: { statement: 'กลุ่มผู้ป่วยโรคนอนไม่หลับ' } });
   });
 });
 

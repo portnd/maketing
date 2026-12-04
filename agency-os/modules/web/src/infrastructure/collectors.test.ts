@@ -42,10 +42,17 @@ describe('createBrandFacts', () => {
     const facts = (
       result: Awaited<ReturnType<Parameters<typeof createBrandFacts>[0]['getBrand']>>,
     ) => createBrandFacts({ getBrand: () => Promise.resolve(result) });
-    expect(await facts({ ok: true, value: {} }).brandExists(REF)).toBe(true);
-    expect(await facts({ ok: false, error: new AppError('NOT_FOUND', 'x') }).brandExists(REF)).toBe(
-      false,
-    );
+    const solar = {
+      businessModel: 'quote_project' as const,
+      claimPacks: ['financial_return' as const],
+    };
+    expect(await facts({ ok: true, value: solar }).brandExists(REF)).toBe(true);
+    expect(
+      await facts({ ok: true, value: { ...solar, name: 'x' } as typeof solar }).brandModel(REF),
+    ).toEqual(solar);
+    const missing = facts({ ok: false, error: new AppError('NOT_FOUND', 'x') });
+    expect(await missing.brandExists(REF)).toBe(false);
+    expect(await missing.brandModel(REF)).toBeNull();
     await expect(
       facts({ ok: false, error: new AppError('INTERNAL', 'x') }).brandExists(REF),
     ).rejects.toThrow('x');

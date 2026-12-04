@@ -37,7 +37,11 @@ const SETTINGS = {
   default: 'https://brand.example/',
   line_add: '',
   booking_request: ' https://brand.example/book ',
+  quote_request: '',
   b2b_quote: '',
+  phone_call: '',
+  form_lead: 'https://brand.example/form',
+  purchase: '',
   halfLifeWeeks: '6',
   staleAfterWeeks: '8',
 };
@@ -108,7 +112,11 @@ describe('growth handlers', () => {
         default: 'https://brand.example/',
         line_add: null,
         booking_request: 'https://brand.example/book',
+        quote_request: null,
         b2b_quote: null,
+        phone_call: null,
+        form_lead: 'https://brand.example/form',
+        purchase: null,
       },
       halfLifeWeeks: 6,
       staleAfterWeeks: 8,
@@ -130,6 +138,7 @@ describe('growth inputs', () => {
     [{ halfLifeWeeks: 'six' }, 'halfLifeWeeks'],
     [{ staleAfterWeeks: '1' }, 'staleAfterWeeks'],
     [{ b2b_quote: 'ftp://x.co' }, 'landingPages.b2b_quote'],
+    [{ purchase: 'http://shop.example/' }, 'landingPages.purchase'],
   ])('refuses settings %o', (overrides, fieldName) => {
     const result = parseGrowthSettingsForm(form({ ...SETTINGS, ...overrides }));
     expect(result.success).toBe(false);

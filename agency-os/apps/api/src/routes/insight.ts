@@ -236,7 +236,8 @@ const personaBody = z.strictObject({
 /**
  * Insight (ADR 0035): research evidence from the approved sources (D13), findings with computed
  * strength, and personas a person confirms. The server makes no model calls: the chat researches
- * and proposes over MCP; personas never segment by health condition.
+ * and proposes over MCP; with the health_wellness claim pack, personas and findings never segment
+ * by health condition (ADR 0049).
  */
 export const insightRoutes: FastifyPluginCallbackZod<{ insight: InsightPort }> = (
   app,
@@ -361,9 +362,9 @@ export const insightRoutes: FastifyPluginCallbackZod<{ insight: InsightPort }> =
       schema: {
         summary: 'Propose a finding backed by evidence',
         description:
-          'One statement (≤ 300 characters) on 1–20 of the brand’s evidence rows. A statement ' +
-          'that segments by a health condition is refused with 409 ' +
-          '`health_condition_segmentation` (use stress or rest framing).',
+          'One statement (≤ 300 characters) on 1–20 of the brand’s evidence rows. With the ' +
+          'health_wellness claim pack, a statement that segments by a health condition is ' +
+          'refused with 409 `health_condition_segmentation` (use stress or rest framing).',
         tags: ['insight'],
         params: brandParams,
         body: z.strictObject({
@@ -449,8 +450,9 @@ export const insightRoutes: FastifyPluginCallbackZod<{ insight: InsightPort }> =
       schema: {
         summary: 'Propose a persona built from findings',
         description:
-          'B2C personas convert by line_add or booking_request, B2B by b2b_quote (D14). Name, ' +
-          'description and CTA never segment by health condition (409). With `submit`, an ' +
+          "A persona converts by a conversion the brand's playbook allows for its audience " +
+          '(D14, ADR 0049; 400 on `leadGoal` otherwise). With the health_wellness claim pack, ' +
+          'name, description and CTA never segment by health condition (409). With `submit`, an ' +
           '`insight.persona` approval opens at once; it needs evidence from the last 8 weeks ' +
           '(409 `needs_fresh_evidence`) and nothing is saved when refused.',
         tags: ['insight'],
@@ -715,7 +717,8 @@ export const insightRoutes: FastifyPluginCallbackZod<{ insight: InsightPort }> =
       schema: {
         summary: "Aggregates of the brand's own data, to cite as first-party evidence",
         description:
-          'Search Console top queries, intents and repeated tokens (queries with personal data ' +
+          'Search Console top queries, intents (local: near-me words and the approved ' +
+          "profile's service areas) and repeated tokens (queries with personal data " +
           'dropped; health conditions flagged), GA4 by channel, device and landing page, Meta ' +
           'per campaign, bookings per service and area (groups under 3 merged) with the repeat ' +
           'rate, and the B2B ICP. Up to yesterday, Bangkok time.',

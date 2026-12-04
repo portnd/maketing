@@ -360,9 +360,13 @@ describe('feedback loop over MCP', () => {
       '[ต้องยืนยัน',
       'submit_gap_document',
       'approves it in the Ops Console',
+      '     - health_wellness: no cure or treatment',
+      '     - financial_return: savings, payback and returns only as estimates',
+      'consult a doctor first',
     ]) {
       expect(draftText).toContain(expected);
     }
+    expect(draftText).not.toContain('For wellness');
     const earlier = await client.getPrompt({
       name: 'draft_missing_document',
       arguments: { ...brand, topicId: GAP_TOPIC, week: '2026-11-25' },

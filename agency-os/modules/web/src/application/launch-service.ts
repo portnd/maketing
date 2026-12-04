@@ -24,6 +24,7 @@ import {
   noProject,
   scopeOf,
   withBrand,
+  withPlaybook,
   withProject,
   type WebDependencies,
 } from './context.js';
@@ -185,8 +186,8 @@ export function createLaunchService(deps: WebDependencies): LaunchService {
     getProject: (ref) => withBrand(deps, ref, () => view(ref)),
 
     saveIntake: (ref, input, actor) =>
-      withBrand(deps, ref, async () => {
-        const fields = validateBrief(input);
+      withPlaybook(deps, ref, async (playbook) => {
+        const fields = validateBrief(input, playbook);
         if (!fields.ok) return fields;
         const baseline = await captureBaseline(deps, ref);
         const saved = await deps.uow.run(scopeOf(ref.tenantId), async (tx) => {

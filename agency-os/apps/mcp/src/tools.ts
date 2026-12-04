@@ -4,6 +4,19 @@ import {
   MAX_SOURCE_URI_LENGTH,
   MAX_TITLE_LENGTH,
 } from '@agency-os/brand-brain/contract';
+import {
+  BUSINESS_MODELS,
+  CLAIM_PACKS,
+  prohibitedClaimSeeds,
+  resolvePlaybook,
+  type Audience,
+  type BrandModelFacts,
+  type BusinessModel,
+  type ClaimPack,
+  type Conversion,
+  type Engine,
+  type LeadConversion,
+} from '@agency-os/onboarding/contract';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AgencyApi } from './api.js';
@@ -80,6 +93,45 @@ const CREATES_REQUEST = {
 export const MAX_LISTED_BOOKINGS = 200;
 
 /**
+ * The playbook a brand runs on (ADR 0049), as the chat reads it: what each audience converts by,
+ * the content goals, wording, channels, engine order and the claims its packs never allow.
+ */
+export interface PlaybookView {
+  readonly model: BusinessModel;
+  readonly legacy: boolean;
+  readonly claimPacks: ClaimPack[];
+  readonly conversionsByAudience: Record<Audience, LeadConversion[]>;
+  readonly defaultConversion: Record<Audience, LeadConversion | null>;
+  readonly contentGoals: Conversion[];
+  readonly ctaWording: Partial<Record<LeadConversion, string>>;
+  readonly channelMix: Record<Audience, string>;
+  readonly engineOrder: Engine[];
+  readonly prohibitedClaimSeeds: string[];
+}
+
+export function playbookView(facts: BrandModelFacts): PlaybookView {
+  const playbook = resolvePlaybook(facts);
+  return {
+    model: playbook.model,
+    legacy: playbook.legacy,
+    claimPacks: [...playbook.claimPacks],
+    conversionsByAudience: {
+      b2c: [...playbook.conversionsByAudience.b2c],
+      b2b: [...playbook.conversionsByAudience.b2b],
+    },
+    defaultConversion: {
+      b2c: playbook.defaultConversion.b2c ?? null,
+      b2b: playbook.defaultConversion.b2b ?? null,
+    },
+    contentGoals: [...playbook.contentGoals],
+    ctaWording: { ...playbook.ctaWording },
+    channelMix: { ...playbook.channelMix },
+    engineOrder: [...playbook.engineOrder],
+    prohibitedClaimSeeds: prohibitedClaimSeeds(playbook),
+  };
+}
+
+/**
  * The instant a calendar day starts in Bangkok, where client #1's bookings live (UTC+7, no
  * daylight saving), as an ISO timestamp with its offset: `2026-12-07T00:00:00+07:00`.
  */
@@ -136,9 +188,19 @@ export function registerTools(server: McpServer, api: AgencyApi, token: string):
     'list_brands',
     {
       title: 'List brands',
-      description: 'The brands in a workspace, oldest first.',
+      description:
+        'The brands in a workspace, oldest first, with how each sells: its business model (null until set: the original wellness booking playbook applies) and claim packs. get_brand_profile returns the playbook that follows from them.',
       inputSchema: { tenantId },
-      outputSchema: { brands: z.array(z.object({ id: z.string(), name: z.string() })) },
+      outputSchema: {
+        brands: z.array(
+          z.object({
+            id: z.string(),
+            name: z.string(),
+            businessModel: z.enum(BUSINESS_MODELS).nullable(),
+            claimPacks: z.array(z.enum(CLAIM_PACKS)),
+          }),
+        ),
+      },
       annotations: READ_ONLY,
     },
     ({ tenantId: tenant }) =>
@@ -146,6 +208,8 @@ export function registerTools(server: McpServer, api: AgencyApi, token: string):
         brands: (await api.brands(token, tenant)).map((brand) => ({
           id: brand.id,
           name: brand.name,
+          businessModel: brand.businessModel,
+          claimPacks: brand.claimPacks,
         })),
       })),
   );
@@ -510,7 +574,7 @@ export function registerTools(server: McpServer, api: AgencyApi, token: string):
     {
       title: 'Get a brand profile',
       description:
-        "A brand's structured profile: identity, voice, offers with prices, audiences, service areas and guardrails (claims the brand must never make). Without a version, the approved profile, which is the one to follow when writing for the brand. Prices are in minor units (satang, cents): divide by 100 for THB and USD.",
+        "A brand's structured profile: identity, voice, offers with prices, audiences, service areas and guardrails (claims the brand must never make). Without a version, the approved profile, which is the one to follow when writing for the brand. Prices are in minor units (satang, cents): divide by 100 for THB and USD. It also returns how the brand sells (businessModel, claimPacks) and the playbook that follows (ADR 0049): the conversions each audience may convert by and its default, the content goals, CTA wording, channel mix, the recommended engine order and the claims its packs never allow. Follow the playbook, not another brand's habits.",
       inputSchema: {
         tenantId,
         brandId,
@@ -525,13 +589,26 @@ export function registerTools(server: McpServer, api: AgencyApi, token: string):
         version: z.number(),
         status: z.string(),
         profile: z.record(z.string(), z.unknown()),
+        businessModel: z.enum(BUSINESS_MODELS).nullable(),
+        claimPacks: z.array(z.enum(CLAIM_PACKS)),
+        playbook: z.record(z.string(), z.unknown()),
       },
       annotations: READ_ONLY,
     },
     ({ tenantId: tenant, brandId: brand, version }) =>
       run(async () => {
-        const found = await api.brandProfile(token, tenant, brand, version);
-        return { version: found.version, status: found.status, profile: found.profile };
+        const [found, facts] = await Promise.all([
+          api.brandProfile(token, tenant, brand, version),
+          api.brand(token, tenant, brand),
+        ]);
+        return {
+          version: found.version,
+          status: found.status,
+          profile: found.profile,
+          businessModel: facts.businessModel,
+          claimPacks: facts.claimPacks,
+          playbook: playbookView(facts),
+        };
       }),
   );
 

@@ -17,6 +17,8 @@ import {
 import { ENGINES, LEVELS, REQUIREMENTS, findRequirement, type Requirement } from './registry.js';
 
 const NO_FACTS: AutoFacts = {
+  businessModel: null,
+  claimPacks: [],
   documents: {},
   approvedProfileVersion: null,
   connections: [],
@@ -380,6 +382,67 @@ describe('assessReadiness', () => {
     expect(result.engines.map((e) => e.engine)).toEqual([...ENGINES]);
     expect(result.engines.every((e) => !e.ready)).toBe(true);
     expect(result.score).toBe(0);
+    expect(result.businessModel).toBeNull();
+    expect(result.claimPacks).toEqual(['health_wellness']);
+    expect(result.engineOrder).toEqual([...ENGINES]);
+  });
+
+  it('follows the business-model playbook: its requirements and its engine order', () => {
+    const result = assessReadiness(REQUIREMENTS, [], {
+      ...NO_FACTS,
+      businessModel: 'quote_project',
+      claimPacks: ['financial_return'],
+    });
+    expect(result.businessModel).toBe('quote_project');
+    expect(result.claimPacks).toEqual(['financial_return']);
+    expect(result.engineOrder).toEqual([
+      'brand_brain',
+      'compliance',
+      'research',
+      'content',
+      'conversation',
+      'pipeline',
+      'local_search',
+      'web',
+      'reporting',
+      'media',
+    ]);
+    expect(result.engines.map((e) => e.engine)).toEqual(result.engineOrder);
+    const keys = result.requirements.map((r) => r.key);
+    expect(keys).toContain('pipeline.lead_handler');
+    expect(keys).toContain('local_search.google_business_profile_manager');
+    expect(keys.some((key) => key.startsWith('booking.'))).toBe(false);
+  });
+
+  it('leaves out engines with nothing that applies, and their requirements', () => {
+    const result = assessReadiness(REQUIREMENTS, [], { ...NO_FACTS, businessModel: 'ecommerce' });
+    expect(result.engineOrder).toEqual([
+      'brand_brain',
+      'compliance',
+      'research',
+      'web',
+      'content',
+      'reporting',
+      'media',
+      'conversation',
+    ]);
+    const keys = result.requirements.map((r) => r.key);
+    expect(keys.some((key) => /^(booking|pipeline|local_search)\./.test(key))).toBe(false);
+    const b2b = assessReadiness(
+      REQUIREMENTS.filter((r) => r.engine !== 'web'),
+      [],
+      { ...NO_FACTS, businessModel: 'b2b_sales' },
+    );
+    expect(b2b.engineOrder).toEqual([
+      'brand_brain',
+      'compliance',
+      'research',
+      'pipeline',
+      'content',
+      'reporting',
+      'media',
+    ]);
+    expect(b2b.requirements.some((r) => r.engine === 'conversation')).toBe(false);
   });
 
   it('combines recorded statuses with derived facts', () => {
@@ -391,6 +454,8 @@ describe('assessReadiness', () => {
         recorded('brand_brain.services_pricing', { status: 'verified', note: 'stale' }),
       ],
       {
+        businessModel: null,
+        claimPacks: [],
         documents: { service_doc: 2 },
         approvedProfileVersion: 1,
         connections: [
@@ -429,6 +494,8 @@ describe('assessReadiness', () => {
       }),
     );
     const result = assessReadiness(REQUIREMENTS, everything, {
+      businessModel: null,
+      claimPacks: [],
       documents: { service_doc: 1, website: 1, faq: 1, policy: 1, testimonial: 1 },
       approvedProfileVersion: 3,
       connections: [

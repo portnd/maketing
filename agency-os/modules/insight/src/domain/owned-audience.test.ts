@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  intentTerms,
   MIN_GROUP_SIZE,
   mergeSmallGroups,
   queryHasTerm,
@@ -31,7 +32,7 @@ describe('summariseQueries', () => {
   ];
 
   it('drops queries with personal data, ranks the rest and flags health conditions', () => {
-    const summary = summariseQueries(rows, (text) => text.includes('0812345678'));
+    const summary = summariseQueries(rows, (text) => text.includes('0812345678'), []);
     expect(summary.totalQueries).toBe(6);
     expect(summary.droppedForPersonalData).toBe(1);
     expect(summary.topQueries.map((row) => row.query)).toEqual([
@@ -47,7 +48,7 @@ describe('summariseQueries', () => {
   });
 
   it('groups queries into intents and repeated tokens', () => {
-    const summary = summariseQueries(rows, noPersonalData);
+    const summary = summariseQueries(rows, noPersonalData, ['กรุงเทพ']);
     expect(summary.intents).toEqual([
       { theme: 'price', queries: 1, impressions: 300, clicks: 30 },
       { theme: 'local', queries: 1, impressions: 200, clicks: 10 },
@@ -59,13 +60,43 @@ describe('summariseQueries', () => {
     ]);
   });
 
+  it("finds local intent by near-me words and the brand's own service areas, not Bangkok", () => {
+    const solar = [
+      { query: 'ติดโซลาร์เซลล์ ลำปาง', impressions: 90, clicks: 9 },
+      { query: 'solar cell กรุงเทพ', impressions: 80, clicks: 4 },
+      { query: 'ช่างติดโซลาร์ใกล้ฉัน', impressions: 70, clicks: 7 },
+      { query: 'solar installer nearby', impressions: 60, clicks: 2 },
+    ];
+    expect(summariseQueries(solar, noPersonalData, ['ลำปาง']).intents).toEqual([
+      { theme: 'local', queries: 3, impressions: 220, clicks: 18 },
+    ]);
+    expect(summariseQueries(solar, noPersonalData, []).intents).toEqual([
+      { theme: 'local', queries: 2, impressions: 130, clicks: 9 },
+    ]);
+  });
+
+  it('adds service areas to the local terms only', () => {
+    expect(intentTerms('local', ['ลำปาง'])).toEqual([
+      'ใกล้ฉัน',
+      'ใกล้',
+      'แถว',
+      'ที่ไหน',
+      'near me',
+      'nearby',
+      'where',
+      'ลำปาง',
+    ]);
+    expect(intentTerms('price', ['ลำปาง'])).not.toContain('ลำปาง');
+    expect(intentTerms('local', [])).not.toContain('กรุงเทพ');
+  });
+
   it('keeps at most the top queries', () => {
     const many = Array.from({ length: TOP_QUERIES + 5 }, (_, i) => ({
       query: `q${String(i)}`,
       impressions: i,
       clicks: 0,
     }));
-    expect(summariseQueries(many, noPersonalData).topQueries).toHaveLength(TOP_QUERIES);
+    expect(summariseQueries(many, noPersonalData, []).topQueries).toHaveLength(TOP_QUERIES);
   });
 });
 

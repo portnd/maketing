@@ -94,8 +94,8 @@ Forces:
 ### 2. Evidence: `keyword_planner` allows `manual`, through an approved export only
 
 - `SOURCE_METHODS.keyword_planner` becomes `['api', 'manual']`, and so does the database CHECK.
-  - Migration 0046 replaces the CHECK `NOT VALID`.
-  - Migration 0047 validates it. It only widens what is allowed, and Squawk wants the two steps
+  - Migration 0048 replaces the CHECK `NOT VALID`.
+  - Migration 0049 validates it. It only widens what is allowed, and Squawk wants the two steps
     apart.
 - `prepareEvidence` refuses `keyword_planner` + `manual` with 409 `planner_export_required`
   unless the call comes from an export's approval. `record_evidence` and the generic evidence

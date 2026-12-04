@@ -28,8 +28,20 @@ export const CONTENT_CHANNELS = [
 
 export const CONTENT_AUDIENCES = ['b2c', 'b2b'] as const;
 
-/** The lead action an item drives (ADR 0040; D14 for client #1). */
-export const CONTENT_GOALS = ['line_add', 'booking_request', 'b2b_quote', 'awareness'] as const;
+/**
+ * The lead action an item drives (ADR 0040): the closed conversion set (ADR 0049). The API
+ * refuses a goal outside the brand's playbook.
+ */
+export const CONTENT_GOALS = [
+  'line_add',
+  'booking_request',
+  'quote_request',
+  'b2b_quote',
+  'phone_call',
+  'form_lead',
+  'purchase',
+  'awareness',
+] as const;
 export const HOOK_TYPES = [
   'question',
   'number',

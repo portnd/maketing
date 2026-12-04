@@ -315,7 +315,11 @@ const landingPagesView = z.object({
   default: z.string().nullable(),
   line_add: z.string().nullable(),
   booking_request: z.string().nullable(),
+  quote_request: z.string().nullable(),
   b2b_quote: z.string().nullable(),
+  phone_call: z.string().nullable(),
+  form_lead: z.string().nullable(),
+  purchase: z.string().nullable(),
 });
 const settingsView = z.object({
   landingPages: landingPagesView,
@@ -725,7 +729,8 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
         summary: "Change the brand's landing pages and freshness settings",
         description:
           'Landing pages (https) per lead goal, with a default, are where tracking links point: ' +
-          'utm_ parameters in them are dropped. halfLifeWeeks (1–52) weights results by recency; ' +
+          "an item's goal page, else the default (always for awareness); utm_ parameters in " +
+          'them are dropped. halfLifeWeeks (1–52) weights results by recency; ' +
           'staleAfterWeeks (2–52) is how long a lesson may go without fresh evidence. Fields ' +
           'left out stay; null clears a landing page.',
         tags: ['growth'],
@@ -736,7 +741,11 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
               default: httpsUrl.nullable().optional(),
               line_add: httpsUrl.nullable().optional(),
               booking_request: httpsUrl.nullable().optional(),
+              quote_request: httpsUrl.nullable().optional(),
               b2b_quote: httpsUrl.nullable().optional(),
+              phone_call: httpsUrl.nullable().optional(),
+              form_lead: httpsUrl.nullable().optional(),
+              purchase: httpsUrl.nullable().optional(),
             })
             .optional(),
           halfLifeWeeks: z.int().min(1).max(52).optional(),

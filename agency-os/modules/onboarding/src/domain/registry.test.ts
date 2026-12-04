@@ -8,7 +8,9 @@ import {
   OWNERS,
   REQUIREMENT_KEY_FORMAT,
   REQUIREMENTS,
+  requirementsFor,
 } from './registry.js';
+import { BUSINESS_MODELS, PLAYBOOKS, resolvePlaybook } from './playbooks.js';
 
 describe('data requirement registry', () => {
   it('names every requirement uniquely, in the stored key format, under its own engine', () => {
@@ -60,6 +62,9 @@ describe('data requirement registry', () => {
 
   it('leaves access, budgets, tracking, booking data and compliance to people', () => {
     expect(MANUAL_REQUIREMENT_KEYS).toEqual([
+      'content.publishing_access',
+      'pipeline.lead_handler',
+      'web.domain_access',
       'media.business_manager_partner',
       'media.ad_payment_method',
       'media.approved_budget',
@@ -98,5 +103,45 @@ describe('data requirement registry', () => {
   ])('key format accepts %s: %s', (key, valid) => {
     // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- anchored pattern without nested quantifiers: linear time
     expect(REQUIREMENT_KEY_FORMAT.test(key)).toBe(valid);
+  });
+
+  it('only names known business models in appliesTo, each once', () => {
+    for (const requirement of REQUIREMENTS) {
+      if (requirement.appliesTo === undefined) continue;
+      expect(requirement.appliesTo.length).toBeGreaterThan(0);
+      expect(new Set(requirement.appliesTo).size).toBe(requirement.appliesTo.length);
+      for (const model of requirement.appliesTo) expect(BUSINESS_MODELS).toContain(model);
+    }
+  });
+
+  it('keeps every requirement for a brand without a business model (the legacy playbook)', () => {
+    const legacy = resolvePlaybook({ businessModel: null, claimPacks: [] });
+    expect(requirementsFor(legacy)).toEqual(REQUIREMENTS);
+  });
+
+  it('asks booking data only of booking businesses and the lead handler only where leads are worked', () => {
+    const keysFor = (model: (typeof BUSINESS_MODELS)[number]) =>
+      requirementsFor(PLAYBOOKS[model]).map((r) => r.key);
+    expect(keysFor('service_booking')).toContain('booking.services');
+    expect(keysFor('quote_project')).not.toContain('booking.services');
+    expect(keysFor('quote_project')).toContain('pipeline.lead_handler');
+    expect(keysFor('local_retail')).not.toContain('pipeline.lead_handler');
+    expect(keysFor('ecommerce')).not.toContain('local_search.google_business_profile_manager');
+    expect(keysFor('b2b_sales')).not.toContain('conversation.line_oa_messaging_api');
+  });
+
+  it('keeps registry order and filters a given registry by engine order and model', () => {
+    const custom = REQUIREMENTS.filter((r) => r.engine === 'booking' || r.engine === 'web');
+    expect(
+      requirementsFor({ model: 'service_booking', engineOrder: ['web', 'booking'] }, custom),
+    ).toEqual(custom);
+    expect(
+      requirementsFor({ model: 'quote_project', engineOrder: ['web', 'booking'] }, custom).map(
+        (r) => r.key,
+      ),
+    ).toEqual(['web.domain_access']);
+    expect(requirementsFor({ model: 'service_booking', engineOrder: ['booking'] }, custom)).toEqual(
+      custom.filter((r) => r.engine === 'booking'),
+    );
   });
 });

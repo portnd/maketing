@@ -75,20 +75,52 @@ const METRICS: RecordedMetrics = {
 };
 
 describe('createContentBrandSource', () => {
-  it('reads guardrails from the approved profile and says when there is none', async () => {
+  it("reads guardrails from the approved profile with the brand's resolved claim packs", async () => {
     const approved = { version: 3, profile: PROFILE } as BrandProfileVersion;
     const getApprovedProfile = vi
       .fn()
       .mockResolvedValueOnce(ok(approved))
-      .mockResolvedValueOnce(err(new AppError('NOT_FOUND', 'none')));
-    const source = createContentBrandSource({ getBrand: vi.fn(), getApprovedProfile });
-    expect(await source.approvedGuardrails({ tenantId: TENANT, brandId: BRAND })).toEqual({
+      .mockResolvedValueOnce(ok(approved))
+      .mockResolvedValueOnce(err(new AppError('NOT_FOUND', 'none')))
+      .mockResolvedValueOnce(ok(approved));
+    const getBrand = vi
+      .fn()
+      .mockResolvedValueOnce(ok({ id: BRAND, businessModel: null, claimPacks: [] }))
+      .mockResolvedValueOnce(
+        ok({ id: BRAND, businessModel: 'quote_project', claimPacks: ['financial_return'] }),
+      )
+      .mockResolvedValueOnce(ok({ id: BRAND, businessModel: null, claimPacks: [] }))
+      .mockResolvedValueOnce(err(new AppError('NOT_FOUND', 'gone')));
+    const source = createContentBrandSource({ getBrand, getApprovedProfile });
+    const ref = { tenantId: TENANT, brandId: BRAND };
+    expect(await source.approvedGuardrails(ref)).toEqual({
       profileVersion: 3,
       prohibitedClaims: ['รักษาโรค'],
       avoidTerms: ['รักษา'],
       requiredDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
+      claimPacks: ['health_wellness'],
     });
-    expect(await source.approvedGuardrails({ tenantId: TENANT, brandId: BRAND })).toBeNull();
+    expect(await source.approvedGuardrails(ref)).toMatchObject({
+      claimPacks: ['financial_return'],
+    });
+    expect(await source.approvedGuardrails(ref)).toBeNull();
+    expect(await source.approvedGuardrails(ref)).toBeNull();
+  });
+
+  it('reads the business model of the brand, null when there is no brand', async () => {
+    const getBrand = vi
+      .fn()
+      .mockResolvedValueOnce(
+        ok({ id: BRAND, businessModel: 'quote_project', claimPacks: ['financial_return'] }),
+      )
+      .mockResolvedValueOnce(err(new AppError('NOT_FOUND', 'no')));
+    const source = createContentBrandSource({ getBrand, getApprovedProfile: vi.fn() });
+    const ref = { tenantId: TENANT, brandId: BRAND };
+    expect(await source.businessModel(ref)).toEqual({
+      businessModel: 'quote_project',
+      claimPacks: ['financial_return'],
+    });
+    expect(await source.businessModel(ref)).toBeNull();
   });
 
   it('knows whether the brand exists, and lets any other failure through', async () => {
@@ -182,7 +214,11 @@ describe('the creator brief and the tracking link (ADR 0040)', () => {
     default: 'https://brand.example/',
     line_add: null,
     booking_request: 'https://brand.example/book',
+    quote_request: null,
     b2b_quote: null,
+    phone_call: null,
+    form_lead: null,
+    purchase: null,
   };
 
   it('shows the brief, the campaign and the link to the goal’s landing page', () => {

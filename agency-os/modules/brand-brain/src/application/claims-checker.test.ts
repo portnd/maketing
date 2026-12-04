@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import {
   CLAIMS_CHECK_INSTRUCTIONS,
+  claimsCheckInstructions,
   claimsCheckOutputSchema,
   createClaimsChecker,
   MAX_BRAND_PROHIBITED_CLAIMS,
@@ -78,6 +79,18 @@ describe('createClaimsChecker', () => {
       content: '- ช่วยลดน้ำหนัก\n- ศาสตร์ศักดิ์สิทธิ์',
     });
     expect(prompt?.instructions).not.toContain('ลดน้ำหนัก');
+  });
+
+  it("reviews against the brand's playbook when its business model is given", async () => {
+    await checker.check({
+      tenantId: TENANT,
+      copy: 'คืนทุนแน่นอน',
+      brand: { businessModel: 'quote_project' as const, claimPacks: ['financial_return' as const] },
+    });
+    expect(runtime.calls[0]?.prompt.instructions).toBe(
+      claimsCheckInstructions({ businessModel: 'quote_project', claimPacks: ['financial_return'] }),
+    );
+    expect(runtime.calls[0]?.prompt.instructions).not.toBe(CLAIMS_CHECK_INSTRUCTIONS);
   });
 
   it('uses the configured tier', async () => {

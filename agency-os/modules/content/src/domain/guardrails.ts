@@ -8,9 +8,28 @@
  * match anywhere (รักษา inside การรักษา); Latin terms match whole words plus a plural or past
  * suffix (cure, cures, cured; never secure). A false alarm costs a reviewer a glance; a miss can
  * cost the client a fine or an ad account.
+ *
+ * The brand's claim packs (ADR 0049) add fixed phrases on top of the profile: with
+ * `financial_return`, guaranteed payback, zero-bill and guaranteed-return phrases, and any
+ * savings, payback or return statement in copy that never frames it as an estimate; with
+ * `regulated_finance`, guaranteed and risk-free return phrases. Health has no fixed list here
+ * (the profile's prohibited claims and the claims checker cover it).
  */
 
-export const FINDING_KINDS = ['prohibited_claim', 'avoid_term'] as const;
+import { CLAIM_PACK_SEEDS, type ClaimPack } from '@agency-os/onboarding/contract';
+
+/**
+ * - `prohibited_claim` / `avoid_term`: a term from the approved profile
+ * - `pack_claim`: a phrase the brand's claim pack never allows (ADR 0049)
+ * - `unframed_estimate`: a savings, payback or return statement in copy that never says it is an
+ *   estimate (`financial_return`)
+ */
+export const FINDING_KINDS = [
+  'prohibited_claim',
+  'avoid_term',
+  'pack_claim',
+  'unframed_estimate',
+] as const;
 export type FindingKind = (typeof FINDING_KINDS)[number];
 
 export const CHECKED_FIELDS = ['title', 'body', 'hashtags', 'media_notes'] as const;
@@ -38,7 +57,54 @@ export interface GuardrailRules {
   readonly prohibitedClaims: readonly string[];
   readonly avoidTerms: readonly string[];
   readonly requiredDisclaimers: readonly string[];
+  /** The brand's resolved claim packs (ADR 0049); absent or empty adds nothing. */
+  readonly claimPacks?: readonly ClaimPack[];
 }
+
+/** Phrases a claim pack never allows, matched in every field (ADR 0049). */
+export const PACK_CLAIM_PHRASES: Readonly<Record<ClaimPack, readonly string[]>> = {
+  health_wellness: [],
+  financial_return: [
+    ...CLAIM_PACK_SEEDS.financial_return,
+    'รับประกันคืนทุน',
+    'คืนทุนชัวร์',
+    'ไม่ต้องจ่ายค่าไฟ',
+    'ค่าไฟฟรี',
+    'การันตีรับซื้อไฟ',
+    'free electricity',
+    'no electricity bill',
+  ],
+  regulated_finance: [...CLAIM_PACK_SEEDS.regulated_finance, 'ไม่มีขาดทุน', 'no risk'],
+};
+
+/** Savings, payback and return statements that must be framed as estimates (`financial_return`). */
+export const ESTIMATE_TOPICS: readonly string[] = [
+  'ประหยัด',
+  'คืนทุน',
+  'ผลตอบแทน',
+  'ลดค่าไฟ',
+  'savings',
+  'payback',
+  'roi',
+  'return on investment',
+  'break even',
+];
+
+/** Words that frame a figure as an estimate; one anywhere in the title or body frames the copy. */
+export const ESTIMATE_MARKERS: readonly string[] = [
+  'ประมาณ',
+  'คาดการณ์',
+  'คาดว่า',
+  'ประเมิน',
+  'ขึ้นอยู่กับ',
+  'estimate',
+  'approximately',
+  'approx',
+  'around',
+  'projected',
+  'may vary',
+  'depends on',
+];
 
 export interface GuardrailCheck {
   readonly profileVersion: number;
@@ -209,7 +275,15 @@ function termsOf(rules: GuardrailRules): Term[] {
   };
   add('prohibited_claim', rules.prohibitedClaims);
   add('avoid_term', rules.avoidTerms);
+  for (const pack of rules.claimPacks ?? []) add('pack_claim', PACK_CLAIM_PHRASES[pack]);
   return terms;
+}
+
+/** True when the text frames what it says as an estimate somewhere. */
+function framedAsEstimate(text: NormalizedText): boolean {
+  return ESTIMATE_MARKERS.some(
+    (marker) => findOccurrences(text, normalizeForMatching(marker).text).length > 0,
+  );
 }
 
 interface Located {
@@ -245,6 +319,9 @@ export function checkGuardrails(
     .map((disclaimer) => normalizeForMatching(disclaimer).text)
     .filter((normalized) => normalized.length > 0);
   const findings: GuardrailFinding[] = [];
+  const checkEstimates =
+    (rules.claimPacks ?? []).includes('financial_return') &&
+    !framedAsEstimate(normalizeForMatching(`${content.title}\n${content.body}`));
   for (const location of locations(content)) {
     const haystack = normalizeForMatching(location.text);
     // A required disclaimer may itself contain an avoided word ("ไม่ใช่การรักษาทางการแพทย์"
@@ -264,6 +341,27 @@ export function checkGuardrails(
           index: location.index,
           ...span,
         });
+      }
+    }
+    if (checkEstimates && (location.field === 'title' || location.field === 'body')) {
+      // A topic inside a pack phrase ("การันตีผลตอบแทน") is already reported as that phrase.
+      const packSpans = findings.filter(
+        (finding) => finding.kind === 'pack_claim' && finding.field === location.field,
+      );
+      for (const topic of ESTIMATE_TOPICS) {
+        for (const span of findOccurrences(haystack, normalizeForMatching(topic).text)) {
+          if (insideDisclaimer(span)) continue;
+          if (packSpans.some((outer) => outer.start <= span.start && span.end <= outer.end)) {
+            continue;
+          }
+          findings.push({
+            kind: 'unframed_estimate',
+            term: topic,
+            field: location.field,
+            index: null,
+            ...span,
+          });
+        }
       }
     }
   }
