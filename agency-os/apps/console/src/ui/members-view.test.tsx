@@ -88,6 +88,12 @@ describe('MembersPanel', () => {
     expect(screen.getByText('เชิญสมาชิก')).toBeTruthy();
   });
 
+  it('shows when a member joined as a Bangkok date and time, not a raw timestamp', () => {
+    render(<MembersPanel members={members} viewerUserId={ME} assignable={[]} />);
+    expect(screen.queryByText('2026-12-04T03:00:00.000Z')).toBeNull();
+    expect(screen.getAllByText(/2569/).length).toBeGreaterThan(0);
+  });
+
   it('shows invitation status in Thai', () => {
     render(<MembersPanel members={members} viewerUserId={ME} assignable={[]} />);
     expect(screen.getByText('รอตอบรับ')).toBeTruthy();

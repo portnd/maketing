@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { assignableRoles, microsToUsd } from '../../server/actions/provisioning-handlers';
 import { currentMe, load, requireApi } from '../../server/request';
 import { Badge, buttonClass, Card, EmptyState, PageHeader } from '../../ui/components';
-import { formatDate } from '../../ui/format';
+import { formatDateTime } from '../../ui/format';
 import {
   BudgetForm,
   ConfirmButton,
@@ -68,7 +68,7 @@ export default async function AdminPage(): Promise<ReactNode> {
                       {STATUS[tenant.status] ?? tenant.status}
                     </Badge>
                     <span className="text-xs text-slate-500">
-                      สร้างเมื่อ {formatDate(tenant.createdAt)}
+                      สร้างเมื่อ {formatDateTime(tenant.createdAt)}
                     </span>
                     <span className="text-xs text-slate-600">
                       งบ/เดือน:{' '}

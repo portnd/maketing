@@ -260,12 +260,13 @@ docker compose exec -T postgres psql -U agency_owner -d agency_os -v sub="$SUB" 
 The last query prints `platform_operator = t`. Sign out and in again; the console shows
 "ผู้ดูแลแพลตฟอร์ม" in the menu.
 
-**TO VERIFY on the first deploy (owner: founder):** with `KC_HOSTNAME_ADMIN` set to the loopback
-admin URL, the admin API must accept the service account's token when called on the internal URL.
-Check from inside the API container (the secret never leaves it); both lines must end in `200`:
+**Verified on the first deploy (2026-12-05):** with `KC_HOSTNAME_ADMIN` set to the loopback admin
+URL, the admin API accepts the service account's token on the internal URL, and the account cannot
+list clients (403). To check again from inside the API container (the secret never leaves it; the
+distroless image has no `node` on its PATH), both lines must end in `200`:
 
 ```sh
-docker compose exec -T api node --input-type=module -e '
+docker compose exec -T api /nodejs/bin/node --input-type=module -e '
 const base = process.env.KEYCLOAK_ADMIN_URL;
 const token = await fetch(`${base}/realms/agency-os/protocol/openid-connect/token`, {
   method: "POST",

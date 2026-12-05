@@ -147,10 +147,8 @@ expires_at, accepted_at, accepted_by, revoked_at, created_by, timestamps)`. The 
   shown once, single use, revocable, short-lived, sent privately; the joined account still needs
   its own new password and an authenticator app at first sign-in.
 - `emailVerified` stays false on stage 0: possession of the link is not proof of the address.
-- **TO VERIFY (owner: founder, first stage 0 deploy):** with `KC_HOSTNAME_ADMIN` set to the
-  loopback admin URL, Keycloak's admin API accepts the service account's token on the internal URL
-  (`infra/internal/README.md` has the check). If not, accepting an invite fails closed with
-  `DEPENDENCY_UNAVAILABLE` and nothing is half-created.
+- **Verified 2026-12-05 on stage 0:** with `KC_HOSTNAME_ADMIN` set to the loopback admin URL,
+  Keycloak's admin API accepts the service account's token on the internal URL (token 200, users 200) and refuses client administration (403); `infra/internal/README.md` has the check.
 - Keycloak 26's user profile may ask an invitee for a last name at first sign-in when the display
   name is one word (the adapter splits "first rest" into given and family names).
 
