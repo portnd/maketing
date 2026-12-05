@@ -153,7 +153,14 @@ export interface LocalSearchStore {
     trigger: RequestTrigger,
     triggerRef: string,
   ): Promise<ReviewRequest | undefined>;
-  insertRequest(request: NewRecord<ReviewRequest>): Promise<Result<ReviewRequest, AppError>>;
+  /**
+   * `createdAt` comes from the service's clock: the frequency cap compares it with the same clock,
+   * so it must never be the database's own time.
+   */
+  insertRequest(
+    request: NewRecord<ReviewRequest>,
+    createdAt: Date,
+  ): Promise<Result<ReviewRequest, AppError>>;
   findRequest(
     brandId: BrandId,
     id: ReviewRequestId,

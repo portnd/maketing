@@ -908,7 +908,7 @@ function store(trx: ScopedTransaction, scope: LocalSearchScope): LocalSearchStor
       return row === undefined ? undefined : toRequest(row);
     },
 
-    insertRequest: (request) =>
+    insertRequest: (request, createdAt) =>
       guarded(trx, async () =>
         toRequest(
           await trx
@@ -928,6 +928,8 @@ function store(trx: ScopedTransaction, scope: LocalSearchScope): LocalSearchStor
               skip_reason: request.skipReason,
               created_by_type: request.createdBy.type,
               created_by_id: request.createdBy.id,
+              created_at: createdAt,
+              updated_at: createdAt,
             })
             .returning(REQUEST_COLUMNS)
             .executeTakeFirstOrThrow(),
