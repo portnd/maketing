@@ -184,6 +184,7 @@ export function createRequestsService(deps: LocalSearchDependencies): RequestsSe
             skipped: false,
             createdBy: actorOf(command),
           }),
+          now,
         );
         if (!inserted.ok) return inserted;
         await audit(
@@ -228,6 +229,7 @@ export function createRequestsService(deps: LocalSearchDependencies): RequestsSe
             skipped,
             createdBy: SYSTEM,
           }),
+          now,
         );
         // The contact lock and the trigger lookup make a duplicate impossible here.
         /* v8 ignore next */
