@@ -92,6 +92,8 @@ module.exports = {
           '^modules/onboarding/src/contract\\.ts$',
           // Local Search's dependency-free contract: closed lists, limits, reply rules (ADR 0050).
           '^modules/local-search/src/contract\\.ts$',
+          // Solar Intake's dependency-free contract: closed lists, limits, the estimator (ADR 0051).
+          '^modules/solar-intake/src/contract\\.ts$',
           '^platform/testing/src/',
         ],
       },
