@@ -45,7 +45,7 @@ describe('runMigrateCommand', () => {
     expect(code).toBe(0);
     expect(lines.at(-1)).toMatchObject({
       message: 'migrations complete',
-      applied: 52,
+      applied: 53,
       alreadyApplied: 0,
     });
     const tables = await withClient(database.url, async (client) => {

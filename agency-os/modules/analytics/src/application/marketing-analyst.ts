@@ -53,7 +53,9 @@ analytics_read.ga4_daily — Google Analytics 4 website traffic
   total_users counts distinct users within one row: never sum it across rows or days; prefer sessions.
 
 analytics_read.marketing_daily — one row per brand and date, both sources side by side
-  brand_id uuid, date date, search_clicks, search_impressions, sessions, engaged_sessions, key_events, revenue_minor, currency`;
+  brand_id uuid, date date, search_clicks, search_impressions, sessions, engaged_sessions, key_events, revenue_minor, currency
+  search_clicks and search_impressions are the site's totals, including the rare searches Google keeps anonymous: use them for site-wide totals.
+  Summing search_console_daily is lower, because those searches have no query row.`;
 
 export const ANALYST_QUERY_INSTRUCTIONS = `You write one PostgreSQL query that answers a marketing question about one brand.
 ${ANALYST_SCHEMA_DOC}

@@ -109,6 +109,7 @@ describe('search ranking store (PostgreSQL)', () => {
       workflowId: 'ranking-test',
       startedAt: new Date('2026-12-01T00:00:00Z'),
       finishedAt: new Date('2026-12-01T00:00:01Z'),
+      totals: [],
       facts,
     });
 

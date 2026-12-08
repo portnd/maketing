@@ -96,6 +96,7 @@ describe('loadMigrations', () => {
       'insight_planner_exports',
       'insight_evidence_method_validate',
       'core_invitations_service_clock',
+      'analytics_search_console_site_totals',
     ]);
   });
 });

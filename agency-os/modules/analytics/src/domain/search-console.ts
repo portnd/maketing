@@ -16,13 +16,44 @@ export interface SearchConsoleFact {
   readonly position: number;
 }
 
-/** The dimensions every request groups by, in this order (the order of `keys` in a row). */
-export const SEARCH_CONSOLE_DIMENSIONS = ['date', 'page', 'query', 'country', 'device'] as const;
+/** One row of `analytics.search_console_site_daily`: the property's own total for a day. */
+export interface SearchConsoleSiteTotal {
+  readonly date: LocalDate;
+  readonly clicks: number;
+  readonly impressions: number;
+  readonly position: number;
+}
+
+export type SearchConsoleDimension = 'date' | 'page' | 'query' | 'country' | 'device';
+
+/** The dimensions every detail request groups by, in this order (the order of `keys` in a row). */
+export const SEARCH_CONSOLE_DIMENSIONS = [
+  'date',
+  'page',
+  'query',
+  'country',
+  'device',
+] as const satisfies readonly SearchConsoleDimension[];
+
+/**
+ * The site-totals request groups by date alone. Google leaves anonymised queries out of any row
+ * grouped by query, so only this grouping matches the totals Search Console shows.
+ */
+export const SEARCH_CONSOLE_TOTAL_DIMENSIONS = [
+  'date',
+] as const satisfies readonly SearchConsoleDimension[];
 
 /** The largest page the API returns. */
 export const SEARCH_CONSOLE_ROW_LIMIT = 25_000;
 
 const count = z.number().nonnegative().refine(Number.isInteger, 'must be a whole number');
+
+const totalRowSchema = z.object({
+  keys: z.tuple([z.string()]),
+  clicks: count,
+  impressions: count,
+  position: z.number().min(1),
+});
 
 const rowSchema = z.object({
   keys: z.tuple([
@@ -87,4 +118,47 @@ export function parseSearchConsoleRows(rows: readonly unknown[]): {
     });
   });
   return { facts, rejected };
+}
+
+/**
+ * Maps the site-totals rows (grouped by {@link SEARCH_CONSOLE_TOTAL_DIMENSIONS}) to one total per
+ * day. Like {@link parseSearchConsoleRows}, a row outside the contract is reported, not dropped;
+ * so is a second row for the same day.
+ */
+export function parseSearchConsoleTotals(rows: readonly unknown[]): {
+  readonly totals: readonly SearchConsoleSiteTotal[];
+  readonly rejected: readonly RejectedRow[];
+} {
+  const totals: SearchConsoleSiteTotal[] = [];
+  const rejected: RejectedRow[] = [];
+  const seen = new Set<LocalDate>();
+  rows.forEach((raw, index) => {
+    const parsed = totalRowSchema.safeParse(raw);
+    const date = parsed.success ? parseLocalDate(parsed.data.keys[0]) : undefined;
+    if (!parsed.success || date === undefined) {
+      rejected.push({
+        index,
+        reason: parsed.success
+          ? 'date is not YYYY-MM-DD'
+          : (parsed.error.issues[0]?.message ?? 'invalid row'),
+      });
+      return;
+    }
+    if (parsed.data.clicks > parsed.data.impressions) {
+      rejected.push({ index, reason: 'clicks exceed impressions' });
+      return;
+    }
+    if (seen.has(date)) {
+      rejected.push({ index, reason: 'more than one total for the day' });
+      return;
+    }
+    seen.add(date);
+    totals.push({
+      date,
+      clicks: parsed.data.clicks,
+      impressions: parsed.data.impressions,
+      position: parsed.data.position,
+    });
+  });
+  return { totals, rejected };
 }

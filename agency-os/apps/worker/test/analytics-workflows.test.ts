@@ -96,6 +96,10 @@ class FakeSearchConsole implements SearchConsoleSource {
   async query(request: SearchConsoleQuery) {
     this.requests.push(request);
     if (this.delayMs > 0) await sleep(this.delayMs);
+    if (request.dimensions.length === 1) {
+      // The site totals: one per day, anonymised queries included.
+      return ok([{ keys: [request.window.start], clicks: 3, impressions: 50, position: 4 }]);
+    }
     return ok([
       {
         keys: [request.window.start, 'https://example.com/', 'sound healing', 'tha', 'MOBILE'],
@@ -176,8 +180,10 @@ describe('analyticsConnectionSync workflow', () => {
         workflowId: analyticsSyncWorkflowId(ref.connectionId),
         args: [ref],
       });
-      expect(await handle.result()).toEqual({ windows: 3, rows: 3 });
-      expect(source.requests.map((request) => request.window)).toEqual([
+      // Each window writes one query row and one site total.
+      expect(await handle.result()).toEqual({ windows: 3, rows: 6 });
+      const detail = source.requests.filter((request) => request.dimensions.length > 1);
+      expect(detail.map((request) => request.window)).toEqual([
         { start: '2026-11-20', end: '2026-11-26' },
         { start: '2026-11-27', end: '2026-12-03' },
         { start: '2026-12-04', end: '2026-12-07' },
@@ -185,12 +191,13 @@ describe('analyticsConnectionSync workflow', () => {
       const state = await withClient(adminUrl, (pg) =>
         pg.query(
           `SELECT c.synced_through::text AS synced, (SELECT count(*)::int FROM analytics.sync_runs r WHERE r.connection_id = c.id) AS runs,
-                  (SELECT count(*)::int FROM analytics.search_console_daily f WHERE f.connection_id = c.id) AS facts
+                  (SELECT count(*)::int FROM analytics.search_console_daily f WHERE f.connection_id = c.id) AS facts,
+                  (SELECT count(*)::int FROM analytics.search_console_site_daily t WHERE t.connection_id = c.id) AS totals
              FROM analytics.connections c WHERE c.id = $1`,
           [ref.connectionId],
         ),
       );
-      expect(state.rows[0]).toEqual({ synced: '2026-12-07', runs: 3, facts: 3 });
+      expect(state.rows[0]).toEqual({ synced: '2026-12-07', runs: 3, facts: 3, totals: 3 });
 
       // Replaying the recorded history must take the same path (determinism).
       const history = await handle.fetchHistory();

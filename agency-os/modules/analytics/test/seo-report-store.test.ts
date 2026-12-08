@@ -116,6 +116,7 @@ describe('SEO report store (PostgreSQL)', () => {
       workflowId: 'seo-test',
       startedAt: new Date('2026-12-01T00:00:00Z'),
       finishedAt: new Date('2026-12-01T00:00:01Z'),
+      totals: [],
       facts,
     });
 
@@ -250,6 +251,7 @@ describe('marketing daily store (PostgreSQL)', () => {
     });
     await analytics.commitSearchConsoleWindow(ref, {
       ...window('2026-11-01', '2026-11-07'),
+      totals: [],
       facts: [
         fact('2026-11-03', 'b', 50, 12, { clicks: 5 }),
         fact('2026-11-02', 'a', 40, 3, { clicks: 4 }),
@@ -259,6 +261,7 @@ describe('marketing daily store (PostgreSQL)', () => {
     });
     await analytics.commitSearchConsoleWindow(otherRef, {
       ...window('2026-11-01', '2026-11-07'),
+      totals: [],
       facts: [fact('2026-11-02', 'theirs', 999, 3, { clicks: 99 })],
     });
     const store = createMarketingDailyStore({ db: app });
@@ -283,5 +286,43 @@ describe('marketing daily store (PostgreSQL)', () => {
         { from: d('2026-11-01'), to: d('2026-11-07') },
       ),
     ).toEqual([]);
+  });
+
+  it('counts the site totals (anonymised queries included), else the query rows as a floor', async () => {
+    const analytics = createAnalyticsStore({ app, scheduler, ids });
+    const brand = await newBrand();
+    const ref = await newConnection(brand);
+    await analytics.commitSearchConsoleWindow(ref, {
+      window: { start: d('2026-11-01'), end: d('2026-11-07') },
+      workflowId: 'marketing-daily-totals-test',
+      startedAt: new Date('2026-12-01T00:00:00Z'),
+      finishedAt: new Date('2026-12-01T00:00:01Z'),
+      facts: [
+        // Nov 2: rows sum to 1 click / 10 impressions; the site total is larger.
+        fact('2026-11-02', 'a', 10, 4, { clicks: 1 }),
+        // Nov 3: no total synced for the day (a window from before migration 0053).
+        fact('2026-11-03', 'b', 20, 4, { clicks: 2 }),
+      ],
+      totals: [
+        { date: d('2026-11-02'), clicks: 3, impressions: 443, position: 12.3 },
+        // Nov 4: only anonymised queries, so no query row at all.
+        { date: d('2026-11-04'), clicks: 1, impressions: 30, position: 20 },
+      ],
+    });
+    const days = await createMarketingDailyStore({ db: app }).marketingDaily(brand, {
+      from: d('2026-11-01'),
+      to: d('2026-11-07'),
+    });
+    expect(
+      days.map(({ date, searchClicks, searchImpressions }) => ({
+        date,
+        searchClicks,
+        searchImpressions,
+      })),
+    ).toEqual([
+      { date: '2026-11-02', searchClicks: 3, searchImpressions: 443 },
+      { date: '2026-11-03', searchClicks: 2, searchImpressions: 20 },
+      { date: '2026-11-04', searchClicks: 1, searchImpressions: 30 },
+    ]);
   });
 });

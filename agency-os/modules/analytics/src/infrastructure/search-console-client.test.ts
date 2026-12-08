@@ -3,7 +3,12 @@ import { Secret } from '@agency-os/config';
 import { AppError, err, ok } from '@agency-os/kernel';
 import { describe, expect, it } from 'vitest';
 import type { LocalDate } from '../domain/local-date.js';
-import { parseSearchConsoleRows } from '../domain/search-console.js';
+import {
+  parseSearchConsoleRows,
+  SEARCH_CONSOLE_DIMENSIONS,
+  SEARCH_CONSOLE_TOTAL_DIMENSIONS,
+  type SearchConsoleDimension,
+} from '../domain/search-console.js';
 import type { TokenProvider } from './google-service-account.js';
 import { createSearchConsoleClient, SEARCH_CONSOLE_BASE_URL } from './search-console-client.js';
 
@@ -28,9 +33,13 @@ function client(reply: () => Response | Promise<Response>) {
   return { instance, requests };
 }
 
-const query = (property = 'sc-domain:example.com') => ({
+const query = (
+  property = 'sc-domain:example.com',
+  dimensions: readonly SearchConsoleDimension[] = SEARCH_CONSOLE_DIMENSIONS,
+) => ({
   property,
   window: WINDOW,
+  dimensions,
   startRow: 25_000,
   rowLimit: 25_000,
 });
@@ -57,6 +66,15 @@ describe('Search Console client (contract)', () => {
       dataState: 'final',
       rowLimit: 25_000,
       startRow: 25_000,
+    });
+  });
+
+  it('groups by the dimensions the request names (date alone for the site totals)', async () => {
+    const { instance, requests } = client(() => Response.json({}));
+    await instance.query(query('sc-domain:example.com', SEARCH_CONSOLE_TOTAL_DIMENSIONS));
+    const body = requests[0]?.init?.body;
+    expect(JSON.parse(typeof body === 'string' ? body : '{}')).toMatchObject({
+      dimensions: ['date'],
     });
   });
 

@@ -1,7 +1,6 @@
 import { AppError, err, ok, type Result } from '@agency-os/kernel';
 import { z } from 'zod';
 import type { SearchConsoleQuery, SearchConsoleSource } from '../application/ports.js';
-import { SEARCH_CONSOLE_DIMENSIONS } from '../domain/search-console.js';
 import type { TokenProvider } from './google-service-account.js';
 
 export const SEARCH_CONSOLE_BASE_URL = 'https://www.googleapis.com/webmasters/v3';
@@ -44,8 +43,8 @@ async function mapFailure(response: Response): Promise<AppError> {
 }
 
 /**
- * Search Console's `searchAnalytics.query` (finalised data, web search, grouped by date, page,
- * query, country and device). The API allows 1,200 requests a minute per property; a window takes
+ * Search Console's `searchAnalytics.query` (finalised data, web search, grouped by the request's
+ * dimensions). The API allows 1,200 requests a minute per property; a window takes
  * one request per 25,000 rows, made one after another.
  */
 export function createSearchConsoleClient(options: {
@@ -74,7 +73,7 @@ export function createSearchConsoleClient(options: {
             body: JSON.stringify({
               startDate: request.window.start,
               endDate: request.window.end,
-              dimensions: SEARCH_CONSOLE_DIMENSIONS,
+              dimensions: request.dimensions,
               type: 'web',
               dataState: 'final',
               rowLimit: request.rowLimit,
