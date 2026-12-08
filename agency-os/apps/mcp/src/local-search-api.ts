@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 /**
- * The Local Search part of the Agency OS API (ADR 0050), as the MCP server reads it: recording
- * Google Business Profile listings and ratings, importing the brand's own reviews, listing them,
+ * The Local Search part of the Agency OS API (ADR 0050), as the MCP server reads it: recording,
+ * listing and updating Google Business Profile listings, recording ratings, importing the brand's own reviews, listing them,
  * drafting and submitting owner replies, listing review requests and recording GEO fact checks.
  * Approving, rejecting, marking posted or sent, resolving escalations and syncing GBP are not
  * here: a person does them in the Ops Console. Who did what, approval ids of other people and
@@ -25,6 +25,13 @@ export const locationSchema = z
     managerAccess: z.boolean(),
   })
   .strip();
+
+const hoursSchema = z.object({ day: z.string(), opens: z.string(), closes: z.string() }).strip();
+
+/** A listing as the overview returns it: with its opening hours, so an update can keep them. */
+export const storedLocationSchema = locationSchema.extend({ hours: z.array(hoursSchema) }).strip();
+
+const overviewLocationsSchema = z.object({ locations: z.array(storedLocationSchema) }).strip();
 
 export const ratingSchema = z
   .object({
@@ -103,6 +110,8 @@ export const factCheckSchema = z
   .strip();
 
 export type GbpLocation = z.output<typeof locationSchema>;
+export type StoredGbpLocation = z.output<typeof storedLocationSchema>;
+export type OpeningHours = z.output<typeof hoursSchema>;
 export type RatingSnapshot = z.output<typeof ratingSchema>;
 export type LocalReview = z.output<typeof reviewSchema>;
 export type ReviewPage = z.output<typeof reviewPageSchema>;
@@ -123,6 +132,11 @@ export interface GbpLocationInput {
   readonly managerAccess?: boolean | undefined;
 }
 
+/** Every field of a listing: the API replaces them all on update. */
+export interface GbpLocationReplacement extends GbpLocationInput {
+  readonly hours: readonly OpeningHours[];
+}
+
 export interface GeoFactCheckInput {
   readonly observationId?: string | undefined;
   readonly assistant: string;
@@ -139,7 +153,7 @@ export interface GeoFactCheckInput {
 export type LocalSearchSend = <S extends z.ZodType>(
   token: string,
   request: {
-    readonly method: 'GET' | 'POST';
+    readonly method: 'GET' | 'POST' | 'PUT';
     readonly path: string;
     readonly query?: Record<string, string>;
     readonly body?: unknown;
@@ -153,6 +167,16 @@ export interface LocalSearchApi {
     tenantId: string,
     brandId: string,
     location: GbpLocationInput,
+  ): Promise<GbpLocation>;
+  /** The brand's listings, oldest first, with their opening hours. */
+  listGbpLocations(token: string, tenantId: string, brandId: string): Promise<StoredGbpLocation[]>;
+  /** Replaces every field of a listing (the API's PUT): send the whole listing. */
+  updateGbpLocation(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    locationId: string,
+    location: GbpLocationReplacement,
   ): Promise<GbpLocation>;
   recordRatingSnapshot(
     token: string,
@@ -243,6 +267,31 @@ export function createLocalSearchApi(send: LocalSearchSend): LocalSearchApi {
             name: location.name,
             address: location.address,
             categories: location.categories,
+            verified: location.verified,
+            managerAccess: location.managerAccess,
+          }),
+        },
+        locationSchema,
+      ),
+
+    listGbpLocations: async (token, tenantId, brandId) =>
+      (await send(token, { method: 'GET', path: base(tenantId, brandId) }, overviewLocationsSchema))
+        .locations,
+
+    updateGbpLocation: (token, tenantId, brandId, locationId, location) =>
+      send(
+        token,
+        {
+          method: 'PUT',
+          path: `${base(tenantId, brandId)}/locations/${id(locationId)}`,
+          body: defined({
+            placeId: location.placeId,
+            mapsUrl: location.mapsUrl,
+            reviewUrl: location.reviewUrl,
+            name: location.name,
+            address: location.address,
+            categories: location.categories,
+            hours: location.hours,
             verified: location.verified,
             managerAccess: location.managerAccess,
           }),

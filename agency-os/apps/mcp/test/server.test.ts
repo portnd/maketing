@@ -157,6 +157,7 @@ describe('MCP server over HTTP', () => {
       'list_deals',
       'list_evidence',
       'list_findings',
+      'list_gbp_locations',
       'list_keyword_universe',
       'list_knowledge_gaps',
       'list_opportunities',
@@ -199,6 +200,7 @@ describe('MCP server over HTTP', () => {
       'submit_gap_document',
       'submit_research_for_approval',
       'update_content_draft',
+      'update_gbp_location',
     ]);
     // Approving and marking published stay in the Ops Console, with a person (ADR 0037).
     const names = tools.map((tool) => tool.name);
@@ -255,6 +257,7 @@ describe('MCP server over HTTP', () => {
       'submit_research_for_approval',
       'record_planner_export',
       'record_gbp_location',
+      'update_gbp_location',
       'record_rating_snapshot',
       'import_reviews',
       'record_geo_fact_check',

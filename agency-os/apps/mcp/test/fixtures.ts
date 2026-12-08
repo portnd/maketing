@@ -736,6 +736,17 @@ export const LOCAL_LOCATION = {
   verified: true,
   managerAccess: true,
 };
+/** The same listing before Google verified it, as the overview returns it (with hours). */
+export const LOCAL_STORED_LOCATION = {
+  id: LOCATION,
+  placeId: 'ChIJ0000000000000000',
+  name: 'บ้านเสียงบำบัด สาขาตัวอย่าง',
+  address: 'ถนนตัวอย่าง',
+  categories: ['สปา'],
+  hours: [{ day: 'mon', opens: '09:00', closes: '18:00' }],
+  verified: false,
+  managerAccess: true,
+};
 export const LOCAL_RATING = {
   id: '01938f3e-0000-7000-8000-00000000c004',
   locationId: LOCATION,
@@ -1280,6 +1291,8 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         allowedActions: ['approve', 'reject'],
       }),
     recordGbpLocation: (...args) => record('recordGbpLocation', args, LOCAL_LOCATION),
+    listGbpLocations: (...args) => record('listGbpLocations', args, [LOCAL_STORED_LOCATION]),
+    updateGbpLocation: (...args) => record('updateGbpLocation', args, LOCAL_LOCATION),
     recordRatingSnapshot: (...args) => record('recordRatingSnapshot', args, LOCAL_RATING),
     importReviews: (...args) =>
       record('importReviews', args, {
