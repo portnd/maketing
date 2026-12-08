@@ -11,9 +11,9 @@
 # Base images are pinned by digest (Renovate bumps them). Runtimes are distroless:
 # no shell, no package manager, running as the unprivileged UID 65532.
 
-ARG BUILD_IMAGE=node:24-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4
+ARG BUILD_IMAGE=node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
 # Debian 13: the Debian 12 variant still carried an unpatched libssl3 (Trivy, 2026-12-01).
-ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121
+ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs24-debian13:nonroot@sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6
 
 FROM ${BUILD_IMAGE} AS build
 # Fail a piped RUN if any command in the pipe fails, not just the last one.

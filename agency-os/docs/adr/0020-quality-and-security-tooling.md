@@ -155,3 +155,9 @@ also 3.5.9.
 - First use: the two advisories above, expiring 2026-12-18. Remove them when a distroless digest
   with libssl 3.5.10 and a Node 24 release bundling OpenSSL ≥ 3.5.10 are available (bump
   `RUNTIME_IMAGE` and `BUILD_IMAGE` in the Dockerfile).
+- Removed on 2026-12-09. The `nodejs24-debian13:nonroot` digest `sha256:205ca5a5…` ships
+  `libssl3t64 3.5.10-1~deb13u1`, and Trivy reports 0 HIGH/CRITICAL findings for the base image
+  and for all four Agency OS images with no exceptions. Node 24.23.0 still bundles OpenSSL 3.5.9,
+  which Trivy does not report. The same QUIC code path is unreachable there for the reason
+  above. Renovate picks up the Node release that bundles OpenSSL ≥ 3.5.10 through the same
+  digest group.
