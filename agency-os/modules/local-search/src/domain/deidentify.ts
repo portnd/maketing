@@ -12,8 +12,8 @@ import { redactPersonalData } from '@agency-os/brand-brain/contract';
  * Names nobody marked (a nickname alone, a staff member's first name) cannot be found by rule;
  * the text stays untrusted data wherever it is shown or quoted to a model.
  *
- * Every scanner is a left-to-right pass over the text without backtracking regular expressions,
- * so a hostile 4,000-character review costs linear time per name part.
+ * Every scanner is a left-to-right pass over the text without backtracking regular expressions:
+ * linear time per name part, plus one more pass per identifier that was glued to another.
  */
 
 export const NAME_PLACEHOLDER = '[redacted-name]';
@@ -162,22 +162,24 @@ function replaceHandles(text: string): Replaced {
   return { text: out, count };
 }
 
-/** Most passes of the structured redactor: each pass that changes anything removes an item. */
-const MAX_STRUCTURED_PASSES = 4;
-
 /**
- * Brand Brain's redactor, repeated until it finds nothing more: an identifier glued to another
- * ("0812345678ไลน์ somchai") is only recognised once its neighbour became a placeholder.
+ * Brand Brain's redactor and the handle scanner, repeated together until neither finds more. An
+ * identifier glued to another ("0812345678ไลน์ somchai", "@ployไลน์ somchai") is only recognised
+ * once its neighbour became a placeholder, and a chain of them can be any length. Every pass that
+ * continues removed at least one item of three or more characters, so the passes are bounded by
+ * the text's length; the guard only makes that bound explicit.
  */
-function redactStructured(text: string): Replaced {
+function redactIdentifiers(text: string): Replaced {
   let current = text;
   let count = 0;
-  for (let pass = 0; pass < MAX_STRUCTURED_PASSES; pass += 1) {
-    const result = redactPersonalData(current);
-    const found = Object.values(result.counts).reduce((sum, n) => sum + n, 0);
-    if (found === 0) break;
-    current = result.text;
-    count += found;
+  const maxPasses = text.length + 1;
+  for (let pass = 0; pass < maxPasses; pass += 1) {
+    const structured = redactPersonalData(current);
+    const structuredFound = Object.values(structured.counts).reduce((sum, n) => sum + n, 0);
+    const handles = replaceHandles(structured.text);
+    if (structuredFound + handles.count === 0) break;
+    current = handles.text;
+    count += structuredFound + handles.count;
   }
   return { text: current, count };
 }
@@ -189,10 +191,9 @@ function redactStructured(text: string): Replaced {
 export function deidentifyReviewText(text: string, reviewerName = ''): DeidentifiedText {
   let current = text;
   let redactedItems = 0;
-  // Handles first: a name inside one ("@pim.official") must not leave the rest of it behind.
+  // Handles before names: a name inside one ("@pim.official") must not leave the rest behind.
   const steps = [
-    redactStructured,
-    replaceHandles,
+    redactIdentifiers,
     ...nameParts(reviewerName).map((part) => (value: string) => replacePart(value, part)),
     replaceTitledNames,
   ];
