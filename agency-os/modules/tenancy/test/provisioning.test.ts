@@ -112,8 +112,8 @@ describe('provisioning on PostgreSQL as agency_provisioner', () => {
 
     // Only the token's SHA-256 is stored.
     const stored = await withClient(adminUrl, (client) =>
-      client.query<{ token_sha256: Buffer; expires_at: Date }>(
-        'SELECT token_sha256, expires_at FROM core.invitations WHERE id = $1',
+      client.query<{ token_sha256: Buffer; expires_at: Date; created_at: Date }>(
+        'SELECT token_sha256, expires_at, created_at FROM core.invitations WHERE id = $1',
         [issued.invitation.id],
       ),
     );
@@ -121,6 +121,8 @@ describe('provisioning on PostgreSQL as agency_provisioner', () => {
       createHash('sha256').update(issued.token).digest('hex'),
     );
     expect(stored.rows[0]?.expires_at.getTime()).toBe(clock.now().getTime() + INVITATION_TTL_MS);
+    // Both stamps come from the service clock, never the database's now().
+    expect(stored.rows[0]?.created_at.getTime()).toBe(clock.now().getTime());
 
     expect(expectOk(await service.previewInvitation(issued.token))).toMatchObject({
       tenantName: 'JE Solar',

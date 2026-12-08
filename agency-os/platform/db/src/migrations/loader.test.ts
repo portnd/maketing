@@ -95,6 +95,7 @@ describe('loadMigrations', () => {
       'core_provisioning',
       'insight_planner_exports',
       'insight_evidence_method_validate',
+      'core_invitations_service_clock',
     ]);
   });
 });
