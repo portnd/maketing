@@ -105,6 +105,12 @@ async function seedAnalytics(
     [tenantId, searchConsoleId, syncRunId],
   );
   await client.query(
+    `INSERT INTO analytics.search_console_site_daily (tenant_id, connection_id, date, clicks,
+       impressions, position, sync_run_id)
+     VALUES ($1, $2, '2026-11-01', 5, 100, 3.5, $3)`,
+    [tenantId, searchConsoleId, syncRunId],
+  );
+  await client.query(
     `INSERT INTO analytics.ga4_daily (tenant_id, connection_id, date, channel_group, source, medium,
        campaign, landing_page, device, sessions, total_users, new_users, engaged_sessions, key_events,
        revenue_minor, currency, sync_run_id)
@@ -405,6 +411,7 @@ describe('structural guarantees (every table)', () => {
       'analytics.ga4_daily',
       'analytics.meta_ads_daily',
       'analytics.search_console_daily',
+      'analytics.search_console_site_daily',
       'analytics.sync_runs',
       'booking.areas',
       'booking.bookings',
@@ -712,6 +719,7 @@ describe('structural guarantees (every table)', () => {
       'SELECT analytics.ga4_daily',
       'SELECT analytics.meta_ads_daily',
       'SELECT analytics.search_console_daily',
+      'SELECT analytics.search_console_site_daily',
       'SELECT analytics_read.ga4_daily',
       'SELECT analytics_read.marketing_daily',
       'SELECT analytics_read.meta_ads_daily',
@@ -806,6 +814,7 @@ describe('structural guarantees (every table)', () => {
       'DELETE analytics.ga4_daily',
       'DELETE analytics.meta_ads_daily',
       'DELETE analytics.search_console_daily',
+      'DELETE analytics.search_console_site_daily',
       'DELETE vault.credentials',
       'EXECUTE analytics.dimensions_digest(text[])',
       'INSERT analytics.anomalies',
@@ -813,6 +822,7 @@ describe('structural guarantees (every table)', () => {
       'INSERT analytics.ga4_daily',
       'INSERT analytics.meta_ads_daily',
       'INSERT analytics.search_console_daily',
+      'INSERT analytics.search_console_site_daily',
       'INSERT analytics.sync_runs',
       'INSERT vault.credentials',
       'SELECT analytics.anomalies',
@@ -820,6 +830,7 @@ describe('structural guarantees (every table)', () => {
       'SELECT analytics.ga4_daily',
       'SELECT analytics.meta_ads_daily',
       'SELECT analytics.search_console_daily',
+      'SELECT analytics.search_console_site_daily',
       'SELECT analytics.sync_runs',
       'SELECT analytics_read.ga4_daily',
       'SELECT analytics_read.marketing_daily',
@@ -831,6 +842,7 @@ describe('structural guarantees (every table)', () => {
       'UPDATE analytics.ga4_daily',
       'UPDATE analytics.meta_ads_daily',
       'UPDATE analytics.search_console_daily',
+      'UPDATE analytics.search_console_site_daily',
       'UPDATE vault.credentials',
       'USAGE SCHEMA analytics',
       'USAGE SCHEMA analytics_read',
@@ -1129,6 +1141,7 @@ describe('behavioural guarantees', () => {
     'analytics.ga4_daily',
     'analytics.meta_ads_daily',
     'analytics.search_console_daily',
+    'analytics.search_console_site_daily',
     'analytics.sync_runs',
     'booking.areas',
     'booking.bookings',
@@ -1782,6 +1795,15 @@ const WAREHOUSE_TABLES: readonly {
             'planted', 'tha', 'DESKTOP', 1, 1, 1, ${t.syncRunId})`,
   },
   {
+    table: 'analytics.search_console_site_daily',
+    update: true,
+    delete: true,
+    insertFor: (t) =>
+      sql`INSERT INTO analytics.search_console_site_daily (tenant_id, connection_id, date, clicks,
+            impressions, position, sync_run_id)
+          VALUES (${t.tenantId}, ${t.searchConsoleId}, '2026-11-02', 1, 1, 1, ${t.syncRunId})`,
+  },
+  {
     table: 'analytics.ga4_daily',
     update: true,
     delete: true,
@@ -1826,6 +1848,7 @@ const AGENT_FACT_TABLES = [
   'analytics.ga4_daily',
   'analytics.meta_ads_daily',
   'analytics.search_console_daily',
+  'analytics.search_console_site_daily',
 ] as const;
 
 describe('analytics warehouse and credential vault (ADR 0028)', () => {

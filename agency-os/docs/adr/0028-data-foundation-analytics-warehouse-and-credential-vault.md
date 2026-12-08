@@ -45,6 +45,21 @@ The first sources are Google Search Console, GA4 and Meta Ads insights (Sprint 7
   - Values are stored as the provider reports them.
   - Money is an integer in minor units plus a currency.
   - Ratios such as CTR are computed in views, never stored.
+- **Search Console site totals** (amendment, 2026-12-08, migration 0053). Google leaves
+  anonymised queries (rare searches it withholds for privacy) out of every row grouped by query,
+  so summing `search_console_daily` undercounts a site. On 2026-12-08 je.co.th showed 443
+  impressions and 3 clicks in Search Console for 10 Nov – 7 Dec, while its query rows summed to
+  85 impressions and 0 clicks.
+  - Each window therefore also asks for the property's totals grouped by date alone. These go to
+    `analytics.search_console_site_daily`, one row per connection and day, replaced with the
+    window like the query rows.
+  - Site-level numbers read the totals: `analytics_read.marketing_daily`, so the research
+    baseline and marketing daily, and the weekly summary's and anomaly detection's daily totals.
+    A day without a synced total falls back to its query rows' sum, a floor.
+  - Query-level reports keep reading `search_console_daily`: rankings, page two, owned audience
+    and growth signals.
+  - The migration restarts every Search Console backfill (`synced_through` back to NULL), so the
+    following hourly runs fill the totals for the whole 16-month history.
 - **Lineage.** Every fact row records the sync run that last wrote it.
 - **Tenancy.** Every table has `tenant_id`, FORCE RLS and the usual `agency_app` policies.
 - **Erasure.** Facts are aggregates without personal data (Search Console queries are search

@@ -136,6 +136,24 @@ async function searchFact(brand: Brand, connectionId: string, date: string, clic
   );
 }
 
+/** A Search Console site total for the day (anonymised queries included). */
+async function searchTotal(
+  brand: Brand,
+  connectionId: string,
+  date: string,
+  clicks: number,
+  impressions: number,
+) {
+  await admin((client) =>
+    client.query(
+      `INSERT INTO analytics.search_console_site_daily
+         (tenant_id, connection_id, date, clicks, impressions, position, sync_run_id)
+       VALUES ($1, $2, $3, $4, $5, 12.3, $6)`,
+      [brand.tenantId, connectionId, date, clicks, impressions, randomUUID()],
+    ),
+  );
+}
+
 async function ga4Fact(
   brand: Brand,
   connectionId: string,
@@ -292,6 +310,58 @@ describe('reporting stores (PostgreSQL)', () => {
           .map((point) => point.value)
           .sort((a, b) => a - b),
       ).toEqual([15, 999]);
+    });
+
+    it('counts search from the site totals, else the query rows on a day without one', async () => {
+      const brand = await newBrand();
+      const sc = await newConnection(brand, 'search_console');
+      const paused = await newConnection(brand, 'search_console', { status: 'paused' });
+      // Nov 2: the query rows (7 clicks, 70 impressions) leave out anonymised queries.
+      await searchFact(brand, sc, '2026-11-02', 3);
+      await searchFact(brand, sc, '2026-11-02', 4);
+      await searchTotal(brand, sc, '2026-11-02', 9, 443);
+      // Nov 3: not synced with totals yet.
+      await searchFact(brand, sc, '2026-11-03', 2);
+      // Nov 4: anonymised queries only.
+      await searchTotal(brand, sc, '2026-11-04', 1, 30);
+      await searchTotal(brand, paused, '2026-11-02', 100, 1_000);
+
+      const series = async (metric: string, activeOnly: boolean) =>
+        (
+          await anomalies.dailyTotals(brand.tenantId, {
+            brandId: brand.brandId,
+            activeOnly,
+            range: { from: d('2026-11-01'), to: d('2026-11-30') },
+          })
+        )
+          .filter((point) => point.metric === metric)
+          .map((point) => [point.date, point.value])
+          .sort(([a], [b]) => String(a).localeCompare(String(b)));
+      expect(await series('search_impressions', true)).toEqual([
+        ['2026-11-02', 443],
+        ['2026-11-03', 20],
+        ['2026-11-04', 30],
+      ]);
+      expect(await series('search_clicks', true)).toEqual([
+        ['2026-11-02', 9],
+        ['2026-11-03', 2],
+        ['2026-11-04', 1],
+      ]);
+      // The paused connection counts when asked for every connection.
+      expect((await series('search_impressions', false))[0]).toEqual(['2026-11-02', 1_443]);
+    });
+
+    it("never reads another tenant's site totals, even by its brand id", async () => {
+      const mine = await newBrand();
+      const theirs = await newBrand();
+      const connection = await newConnection(theirs, 'search_console');
+      await searchTotal(theirs, connection, '2026-11-02', 3, 443);
+      const points = await anomalies.dailyTotals(mine.tenantId, {
+        brandId: theirs.brandId,
+        activeOnly: false,
+        range: { from: d('2026-11-01'), to: d('2026-11-30') },
+      });
+      expect(points).toEqual([]);
     });
 
     it('leaves out paused connections when asked for active ones only', async () => {

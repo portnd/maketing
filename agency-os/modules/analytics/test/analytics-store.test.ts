@@ -180,6 +180,7 @@ describe('analytics store (PostgreSQL)', () => {
     const ref = await newConnection();
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-01', '2026-11-07'),
+      totals: [],
       facts: [
         fact('2026-11-01', 'https://example.com/a'),
         fact('2026-11-02', 'https://example.com/b'),
@@ -203,6 +204,7 @@ describe('analytics store (PostgreSQL)', () => {
     const ref = await newConnection();
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-01', '2026-11-07'),
+      totals: [],
       facts: [
         fact('2026-11-01', 'https://example.com/keep'),
         fact('2026-11-06', 'https://example.com/gone'),
@@ -211,6 +213,7 @@ describe('analytics store (PostgreSQL)', () => {
     });
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-04', '2026-11-07'),
+      totals: [],
       facts: [fact('2026-11-07', 'https://example.com/rev', 5)],
     });
     expect(await facts(ref)).toEqual([
@@ -219,14 +222,66 @@ describe('analytics store (PostgreSQL)', () => {
     ]);
   });
 
-  it('never moves progress backwards when an older window is re-pulled', async () => {
+  it('stores the site totals with the window and replaces them when it is re-pulled', async () => {
+    const ref = await newConnection();
+    const total = (date: string, impressions: number) => ({
+      date: d(date),
+      clicks: 1,
+      impressions,
+      position: 12.3,
+    });
+    await store.commitSearchConsoleWindow(ref, {
+      ...outcome('2026-11-01', '2026-11-07'),
+      facts: [fact('2026-11-01', 'https://example.com/a')],
+      totals: [total('2026-11-01', 443), total('2026-11-06', 50), total('2026-11-07', 60)],
+    });
+    await store.commitSearchConsoleWindow(ref, {
+      ...outcome('2026-11-04', '2026-11-07'),
+      facts: [],
+      totals: [total('2026-11-07', 61)],
+    });
+    const totals = await withAccessScope(app, { tenantId: ref.tenantId }, (trx) =>
+      trx
+        .selectFrom('analytics.search_console_site_daily')
+        .select([sql<string>`date::text`.as('date'), 'impressions'])
+        .where('connection_id', '=', ref.connectionId)
+        .orderBy('date')
+        .execute(),
+    );
+    expect(totals).toEqual([
+      { date: '2026-11-01', impressions: '443' },
+      { date: '2026-11-07', impressions: '61' },
+    ]);
+    const runs = await withClient(adminUrl, (client) =>
+      client.query(
+        'SELECT rows_written::int AS rows FROM analytics.sync_runs WHERE connection_id = $1 ORDER BY window_start',
+        [ref.connectionId],
+      ),
+    );
+    // Query rows and totals both count as written.
+    expect(runs.rows).toEqual([{ rows: 4 }, { rows: 1 }]);
+  });
+
+  it('marks a connection as having data when only its totals have rows', async () => {
     const ref = await newConnection();
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-01', '2026-11-07'),
       facts: [],
+      totals: [{ date: d('2026-11-02'), clicks: 0, impressions: 5, position: 30 }],
+    });
+    expect(await store.loadConnection(ref)).toMatchObject({ hasData: true });
+  });
+
+  it('never moves progress backwards when an older window is re-pulled', async () => {
+    const ref = await newConnection();
+    await store.commitSearchConsoleWindow(ref, {
+      ...outcome('2026-11-01', '2026-11-07'),
+      totals: [],
+      facts: [],
     });
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-04', '2026-11-05'),
+      totals: [],
       facts: [],
     });
     expect(await store.loadConnection(ref)).toMatchObject({ syncedThrough: '2026-11-07' });
@@ -236,12 +291,14 @@ describe('analytics store (PostgreSQL)', () => {
     const ref = await newConnection();
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-01', '2026-11-07'),
+      totals: [],
       facts: [],
     });
     expect(await store.loadConnection(ref)).toMatchObject({ hasData: false });
 
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-08', '2026-11-14'),
+      totals: [],
       facts: [fact('2026-11-09', 'https://example.com/a')],
     });
     const seenAt = async () =>
@@ -260,10 +317,12 @@ describe('analytics store (PostgreSQL)', () => {
     // Later windows, empty or not, never move the first-data time.
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-15', '2026-11-21'),
+      totals: [],
       facts: [],
     });
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-22', '2026-11-28'),
+      totals: [],
       facts: [fact('2026-11-23', 'https://example.com/b')],
     });
     expect(await seenAt()).toBe(first);
@@ -274,6 +333,7 @@ describe('analytics store (PostgreSQL)', () => {
     const ref = await newConnection();
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-01', '2026-11-07'),
+      totals: [],
       facts: [],
     });
     expect(await store.restartBackfill(ref)).toBe(true);
@@ -286,6 +346,7 @@ describe('analytics store (PostgreSQL)', () => {
     const ref = await newConnection();
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-01', '2026-11-07'),
+      totals: [],
       facts: [fact('2026-11-02', 'https://example.com/a')],
     });
     expect(await store.restartBackfill(ref)).toBe(false);
@@ -294,6 +355,7 @@ describe('analytics store (PostgreSQL)', () => {
     const empty = await newConnection();
     await store.commitSearchConsoleWindow(empty, {
       ...outcome('2026-11-01', '2026-11-07'),
+      totals: [],
       facts: [],
     });
     expect(
@@ -309,6 +371,7 @@ describe('analytics store (PostgreSQL)', () => {
     );
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-01', '2026-11-07'),
+      totals: [],
       facts: many,
     });
     const count = await withClient(adminUrl, (client) =>
@@ -361,6 +424,7 @@ describe('analytics store (PostgreSQL)', () => {
     });
     await store.commitSearchConsoleWindow(ref, {
       ...outcome('2026-11-01', '2026-11-07'),
+      totals: [],
       facts: [],
     });
     const row = await withClient(adminUrl, (client) =>
@@ -582,6 +646,7 @@ describe('analytics store (PostgreSQL)', () => {
     const fresh = await newConnection();
     await store.commitSearchConsoleWindow(fresh, {
       ...outcome('2026-11-01', '2026-11-07'),
+      totals: [],
       facts: [],
     });
     const listed = await store.listDueConnections({
@@ -622,10 +687,12 @@ describe('analytics store (PostgreSQL)', () => {
       theirs = await newConnection();
       await store.commitSearchConsoleWindow(mine, {
         ...outcome('2026-11-01', '2026-11-07'),
+        totals: [{ date: d('2026-11-01'), clicks: 4, impressions: 44, position: 9 }],
         facts: [fact('2026-11-01', 'https://mine.example/', 3)],
       });
       await store.commitSearchConsoleWindow(theirs, {
         ...outcome('2026-11-01', '2026-11-07'),
+        totals: [{ date: d('2026-11-01'), clicks: 90, impressions: 900, position: 2 }],
         facts: [fact('2026-11-01', 'https://theirs.example/', 9)],
       });
     });
@@ -657,6 +724,24 @@ describe('analytics store (PostgreSQL)', () => {
           property: 'sc-domain:example.com',
         },
       ]);
+    });
+
+    it("reads its own tenant's site totals through marketing_daily", async () => {
+      const rows = await asReader(mine.tenantId, (trx) =>
+        trx
+          .selectFrom('analytics_read.marketing_daily')
+          .select(['search_clicks', 'search_impressions'])
+          .where(sql<boolean>`date = '2026-11-01'`)
+          .execute(),
+      );
+      expect(rows).toEqual([{ search_clicks: '4', search_impressions: '44' }]);
+    });
+
+    it("never reads another tenant's site totals directly", async () => {
+      const rows = await asReader(mine.tenantId, (trx) =>
+        trx.selectFrom('analytics.search_console_site_daily').select('impressions').execute(),
+      );
+      expect(rows).toEqual([{ impressions: '44' }]);
     });
 
     it('sees nothing without a tenant scope', async () => {
@@ -764,7 +849,8 @@ describe('analytics store (PostgreSQL)', () => {
           rows: [
             {
               date: '2026-11-01',
-              clicks: 3,
+              // The site total (4), not the query rows' 3: anonymised queries count too.
+              clicks: 4,
               sessions: 4,
               key_events: 1,
               revenue: 350_000,

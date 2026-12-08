@@ -57,12 +57,32 @@ async function dailyTotals(
   const filter = connectionFilter(tenantId, query);
   const join = sql`JOIN analytics.connections c ON c.tenant_id = f.tenant_id AND c.id = f.connection_id`;
   // One connection serves the transaction, so the three run one after another anyway.
+  // Search Console: the site totals (anonymised queries included, migration 0053); a day whose
+  // totals are not synced yet falls back to the sum of its query rows.
   const search = await sql<TotalsRow>`
-      SELECT c.brand_id, f.date::text AS date, NULL::text AS currency,
-             sum(f.clicks)::text AS a, sum(f.impressions)::text AS b, NULL::text AS c
-        FROM analytics.search_console_daily f ${join}
-       WHERE ${filter} AND ${between(query.range)}
-       GROUP BY c.brand_id, f.date`.execute(trx);
+      WITH totals AS (
+        SELECT f.connection_id, f.date, f.clicks::numeric AS clicks,
+               f.impressions::numeric AS impressions
+          FROM analytics.search_console_site_daily f ${join}
+         WHERE ${filter} AND ${between(query.range)}
+      ), query_rows AS (
+        SELECT f.connection_id, f.date, sum(f.clicks) AS clicks, sum(f.impressions) AS impressions
+          FROM analytics.search_console_daily f ${join}
+         WHERE ${filter} AND ${between(query.range)}
+         GROUP BY f.connection_id, f.date
+      )
+      SELECT c.brand_id, s.date::text AS date, NULL::text AS currency,
+             sum(s.clicks)::text AS a, sum(s.impressions)::text AS b, NULL::text AS c
+        FROM (
+          SELECT COALESCE(t.connection_id, q.connection_id) AS connection_id,
+                 COALESCE(t.date, q.date) AS date,
+                 COALESCE(t.clicks, q.clicks) AS clicks,
+                 COALESCE(t.impressions, q.impressions) AS impressions
+            FROM totals t
+            FULL JOIN query_rows q ON q.connection_id = t.connection_id AND q.date = t.date
+        ) s
+        JOIN analytics.connections c ON c.tenant_id = ${tenantId} AND c.id = s.connection_id
+       GROUP BY c.brand_id, s.date`.execute(trx);
   const site = await sql<TotalsRow>`
       SELECT c.brand_id, f.date::text AS date, f.currency,
              sum(f.sessions)::text AS a, sum(f.key_events)::text AS b,

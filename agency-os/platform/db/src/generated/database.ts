@@ -194,6 +194,17 @@ export interface AnalyticsSearchConsoleDaily {
   updated_at: Generated<Timestamp>;
 }
 
+export interface AnalyticsSearchConsoleSiteDaily {
+  clicks: Int8;
+  connection_id: string;
+  date: Timestamp;
+  impressions: Int8;
+  position: number;
+  sync_run_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface AnalyticsSyncRuns {
   connection_id: string;
   error: string | null;
@@ -1657,6 +1668,7 @@ export interface DB {
   'analytics.ga4_daily': AnalyticsGa4Daily;
   'analytics.meta_ads_daily': AnalyticsMetaAdsDaily;
   'analytics.search_console_daily': AnalyticsSearchConsoleDaily;
+  'analytics.search_console_site_daily': AnalyticsSearchConsoleSiteDaily;
   'analytics.sync_runs': AnalyticsSyncRuns;
   'booking.areas': BookingAreas;
   'booking.bookings': BookingBookings;

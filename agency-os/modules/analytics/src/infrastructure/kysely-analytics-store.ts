@@ -129,7 +129,8 @@ export function createAnalyticsStore(deps: {
     },
 
     async commitSearchConsoleWindow(ref, outcome) {
-      await commitWindow(ref, outcome, outcome.facts.length, async (trx, runId) => {
+      const rows = outcome.facts.length + outcome.totals.length;
+      await commitWindow(ref, outcome, rows, async (trx, runId) => {
         await trx
           .deleteFrom('analytics.search_console_daily')
           .where('tenant_id', '=', ref.tenantId)
@@ -151,6 +152,29 @@ export function createAnalyticsStore(deps: {
                 clicks: fact.clicks,
                 impressions: fact.impressions,
                 position: fact.position,
+                sync_run_id: runId,
+              })),
+            )
+            .execute();
+        }
+        await trx
+          .deleteFrom('analytics.search_console_site_daily')
+          .where('tenant_id', '=', ref.tenantId)
+          .where('connection_id', '=', ref.connectionId)
+          .where(inWindow(outcome.window))
+          .execute();
+        if (outcome.totals.length > 0) {
+          // A window has at most chunkDays totals: one statement.
+          await trx
+            .insertInto('analytics.search_console_site_daily')
+            .values(
+              outcome.totals.map((total) => ({
+                tenant_id: ref.tenantId,
+                connection_id: ref.connectionId,
+                date: total.date,
+                clicks: total.clicks,
+                impressions: total.impressions,
+                position: total.position,
                 sync_run_id: runId,
               })),
             )

@@ -10,8 +10,12 @@ import { GA4_PAGE_SIZE, parseGa4Report, type Ga4Fact } from '../domain/ga4.js';
 import { META_ADS_POLICY, parseMetaAdsPage, type MetaAdsFact } from '../domain/meta-ads.js';
 import {
   parseSearchConsoleRows,
+  parseSearchConsoleTotals,
+  SEARCH_CONSOLE_DIMENSIONS,
   SEARCH_CONSOLE_ROW_LIMIT,
+  SEARCH_CONSOLE_TOTAL_DIMENSIONS,
   type SearchConsoleFact,
+  type SearchConsoleSiteTotal,
 } from '../domain/search-console.js';
 import {
   GA4_POLICY,
@@ -127,6 +131,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       const rows = await source.query({
         property: connection.externalAccount,
         window,
+        dimensions: SEARCH_CONSOLE_DIMENSIONS,
         startRow: page * searchConsolePageSize,
         rowLimit: searchConsolePageSize,
       });
@@ -145,6 +150,36 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       if (rows.value.length < searchConsolePageSize) return ok(facts);
     }
     return err(tooManyPages(maxPages));
+  }
+
+  /**
+   * The property's own total per day (anonymised queries included): one request, since a window
+   * has at most `chunkDays` rows.
+   */
+  async function searchConsoleTotals(
+    source: SearchConsoleSource,
+    connection: Connection,
+    window: DateWindow,
+  ): Promise<Result<readonly SearchConsoleSiteTotal[], AppError>> {
+    const rows = await source.query({
+      property: connection.externalAccount,
+      window,
+      dimensions: SEARCH_CONSOLE_TOTAL_DIMENSIONS,
+      startRow: 0,
+      rowLimit: searchConsolePageSize,
+    });
+    if (!rows.ok) return rows;
+    const parsed = parseSearchConsoleTotals(rows.value);
+    const [first] = parsed.rejected;
+    if (first !== undefined) {
+      return err(
+        contractBreak(
+          'Search Console',
+          `${String(parsed.rejected.length)} total row(s); first: ${first.reason}`,
+        ),
+      );
+    }
+    return ok(parsed.totals);
   }
 
   async function ga4Facts(
@@ -249,17 +284,25 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
         if (deps.searchConsole === undefined) return err(notConfigured());
         const facts = await searchConsoleFacts(deps.searchConsole, connection, window);
         if (!facts.ok) return facts;
+        const totals = await searchConsoleTotals(deps.searchConsole, connection, window);
+        if (!totals.ok) return totals;
         await deps.store.commitSearchConsoleWindow(
           { tenantId: connection.tenantId, connectionId: connection.id },
-          { ...outcome, finishedAt: deps.clock.now(), facts: facts.value },
+          {
+            ...outcome,
+            finishedAt: deps.clock.now(),
+            facts: facts.value,
+            totals: totals.value,
+          },
         );
-        return ok(facts.value.length);
+        return ok(facts.value.length + totals.value.length);
       },
       async hasRows(connection, window) {
         if (deps.searchConsole === undefined) return err(notConfigured());
         const rows = await deps.searchConsole.query({
           property: connection.externalAccount,
           window,
+          dimensions: SEARCH_CONSOLE_TOTAL_DIMENSIONS,
           startRow: 0,
           rowLimit: 1,
         });

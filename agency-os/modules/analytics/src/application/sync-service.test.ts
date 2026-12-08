@@ -6,7 +6,7 @@ import type { LocalDate } from '../domain/local-date.js';
 import type { Ga4Fact } from '../domain/ga4.js';
 import type { MetaAdsFact } from '../domain/meta-ads.js';
 import { Secret } from '@agency-os/config';
-import type { SearchConsoleFact } from '../domain/search-console.js';
+import type { SearchConsoleFact, SearchConsoleSiteTotal } from '../domain/search-console.js';
 import type {
   AnalyticsStore,
   Ga4ReportRequest,
@@ -50,7 +50,10 @@ const gscRow = (date: string, page: string) => ({
 
 class MemoryStore implements AnalyticsStore {
   current: Connection | undefined = connection();
-  commits: (WindowOutcome & { facts: readonly SearchConsoleFact[] })[] = [];
+  commits: (WindowOutcome & {
+    facts: readonly SearchConsoleFact[];
+    totals: readonly SearchConsoleSiteTotal[];
+  })[] = [];
   failures: (WindowOutcome & { error: string; needsAttention: boolean })[] = [];
   dueQueries: { syncedBefore: Date; limit: number }[] = [];
 
@@ -59,7 +62,10 @@ class MemoryStore implements AnalyticsStore {
   }
   commitSearchConsoleWindow(
     _ref: ConnectionRef,
-    outcome: WindowOutcome & { facts: readonly SearchConsoleFact[] },
+    outcome: WindowOutcome & {
+      facts: readonly SearchConsoleFact[];
+      totals: readonly SearchConsoleSiteTotal[];
+    },
   ) {
     this.commits.push(outcome);
     return Promise.resolve();
@@ -99,17 +105,37 @@ class MemoryStore implements AnalyticsStore {
   }
 }
 
+/**
+ * Answers requests in order from `pages`. With `totals`, the site-totals requests (grouped by
+ * date alone) are answered from it instead.
+ */
 class ScriptedSource implements SearchConsoleSource {
   readonly requests: SearchConsoleQuery[] = [];
   readonly #pages: Result<readonly unknown[], AppError>[];
-  constructor(pages: Result<readonly unknown[], AppError>[]) {
+  readonly #totals: Result<readonly unknown[], AppError>[] | undefined;
+  constructor(
+    pages: Result<readonly unknown[], AppError>[],
+    totals?: Result<readonly unknown[], AppError>[],
+  ) {
     this.#pages = pages;
+    this.#totals = totals;
   }
   query(request: SearchConsoleQuery) {
     this.requests.push(request);
-    return Promise.resolve(this.#pages.shift() ?? ok([]));
+    const queue =
+      this.#totals !== undefined && request.dimensions.length === 1 ? this.#totals : this.#pages;
+    return Promise.resolve(queue.shift() ?? ok([]));
   }
 }
+
+const DETAIL = ['date', 'page', 'query', 'country', 'device'];
+const isDetail = (request: SearchConsoleQuery) => request.dimensions.length > 1;
+const totalRow = (date: string, clicks: number, impressions: number) => ({
+  keys: [date],
+  clicks,
+  impressions,
+  position: 12.5,
+});
 
 describe('sync service', () => {
   let clock: ManualClock;
@@ -203,6 +229,8 @@ describe('sync service', () => {
         {
           property: 'sc-domain:example.com',
           window: { start: '2026-11-01', end: '2026-11-14' },
+          // The site totals: a day of anonymised queries only still counts as data.
+          dimensions: ['date'],
           startRow: 0,
           rowLimit: 1,
         },
@@ -270,7 +298,20 @@ describe('sync service', () => {
       const source = new ScriptedSource([ok([gscRow('2026-11-02', 'https://example.com/')])]);
       await service(source).syncWindow(REF, WINDOW, 'w');
       expect(source.requests).toEqual([
-        { property: 'sc-domain:example.com', window: WINDOW, startRow: 0, rowLimit: 25_000 },
+        {
+          property: 'sc-domain:example.com',
+          window: WINDOW,
+          dimensions: DETAIL,
+          startRow: 0,
+          rowLimit: 25_000,
+        },
+        {
+          property: 'sc-domain:example.com',
+          window: WINDOW,
+          dimensions: ['date'],
+          startRow: 0,
+          rowLimit: 25_000,
+        },
       ]);
     });
 
@@ -289,7 +330,7 @@ describe('sync service', () => {
         'analytics-sync-x',
       );
       expect(result).toEqual({ ok: true, value: { rowsWritten: 4, skipped: false } });
-      expect(source.requests.map((request) => request.startRow)).toEqual([0, 3]);
+      expect(source.requests.filter(isDetail).map((request) => request.startRow)).toEqual([0, 3]);
       expect(source.requests[0]).toMatchObject({
         property: 'sc-domain:example.com',
         window: WINDOW,
@@ -362,6 +403,52 @@ describe('sync service', () => {
       const result = await service(undefined).syncWindow(REF, WINDOW, 'w');
       expect(result).toMatchObject({ ok: false, error: { code: 'CONFIG_INVALID' } });
       expect(store.failures[0]).toMatchObject({ needsAttention: false });
+    });
+
+    it('commits the site totals with the query rows and counts both as written', async () => {
+      const source = new ScriptedSource(
+        [ok([gscRow('2026-11-02', 'https://example.com/')])],
+        [ok([totalRow('2026-11-02', 3, 60), totalRow('2026-11-03', 0, 25)])],
+      );
+      const result = await service(source).syncWindow(REF, WINDOW, 'w');
+      expect(result).toEqual({ ok: true, value: { rowsWritten: 3, skipped: false } });
+      expect(store.commits[0]?.totals).toEqual([
+        { date: '2026-11-02', clicks: 3, impressions: 60, position: 12.5 },
+        { date: '2026-11-03', clicks: 0, impressions: 25, position: 12.5 },
+      ]);
+      expect(store.commits[0]?.facts).toHaveLength(1);
+    });
+
+    it('commits a window whose only data is anonymised (totals without query rows)', async () => {
+      const source = new ScriptedSource([ok([])], [ok([totalRow('2026-11-04', 1, 9)])]);
+      const result = await service(source).syncWindow(REF, WINDOW, 'w');
+      expect(result).toEqual({ ok: true, value: { rowsWritten: 1, skipped: false } });
+      expect(store.commits[0]?.facts).toEqual([]);
+      expect(store.commits[0]?.totals).toHaveLength(1);
+    });
+
+    it('fails the window on a totals row outside the contract, committing nothing', async () => {
+      const broken = { keys: ['2026-11-03'], clicks: 9, impressions: 2, position: 1 };
+      const source = new ScriptedSource(
+        [ok([gscRow('2026-11-02', 'https://example.com/')])],
+        [ok([totalRow('2026-11-02', 3, 60), broken])],
+      );
+      const result = await service(source).syncWindow(REF, WINDOW, 'w');
+      expect(result).toMatchObject({
+        ok: false,
+        error: { message: expect.stringContaining('total row(s)') as string },
+      });
+      expect(store.commits).toEqual([]);
+    });
+
+    it('fails the window when the totals request fails, committing nothing', async () => {
+      const source = new ScriptedSource(
+        [ok([gscRow('2026-11-02', 'https://example.com/')])],
+        [err(new AppError('RATE_LIMITED', 'later'))],
+      );
+      const result = await service(source).syncWindow(REF, WINDOW, 'w');
+      expect(result).toMatchObject({ ok: false, error: { code: 'RATE_LIMITED' } });
+      expect(store.commits).toEqual([]);
     });
 
     it('refuses to page forever', async () => {

@@ -3,13 +3,19 @@ import type { AppError, Result, TenantId } from '@agency-os/kernel';
 import type { Connection, ConnectionRef } from '../domain/connection.js';
 import type { Ga4Fact } from '../domain/ga4.js';
 import type { MetaAdsFact } from '../domain/meta-ads.js';
-import type { SearchConsoleFact } from '../domain/search-console.js';
+import type {
+  SearchConsoleDimension,
+  SearchConsoleFact,
+  SearchConsoleSiteTotal,
+} from '../domain/search-console.js';
 import type { DateWindow } from '../domain/sync-plan.js';
 
 export interface SearchConsoleQuery {
   /** `https://example.com/` or `sc-domain:example.com`. */
   readonly property: string;
   readonly window: DateWindow;
+  /** What the rows are grouped by, in the order of each row's `keys`. */
+  readonly dimensions: readonly SearchConsoleDimension[];
   readonly startRow: number;
   readonly rowLimit: number;
 }
@@ -77,13 +83,16 @@ export interface WindowOutcome {
 export interface AnalyticsStore {
   loadConnection(ref: ConnectionRef): Promise<Connection | undefined>;
   /**
-   * In one transaction: upsert the window's facts, record a succeeded run, move `synced_through`
+   * In one transaction: replace the window's facts and site totals, record a succeeded run, move `synced_through`
    * forward to the window's end (never backwards: re-pulled windows are older), clear the last
    * error and, the first time the window has rows, mark the connection as having data.
    */
   commitSearchConsoleWindow(
     ref: ConnectionRef,
-    outcome: WindowOutcome & { readonly facts: readonly SearchConsoleFact[] },
+    outcome: WindowOutcome & {
+      readonly facts: readonly SearchConsoleFact[];
+      readonly totals: readonly SearchConsoleSiteTotal[];
+    },
   ): Promise<void>;
   /** The same, for a GA4 window. */
   commitGa4Window(
