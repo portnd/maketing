@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, createAgencyApi, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
 import { replyToReviewsPrompt } from '../src/local-search-prompts.js';
-import { describeFindings } from '../src/local-search-tools.js';
+import { describeFindings, mergeListing } from '../src/local-search-tools.js';
 import { buildMcpServer } from '../src/server.js';
 import {
   AUDIENCE,
@@ -19,6 +19,7 @@ import {
   LOCAL_REPLY,
   LOCAL_REQUEST,
   LOCAL_REVIEW,
+  LOCAL_STORED_LOCATION,
   LOCATION,
   REPLY,
   REVIEW,
@@ -32,11 +33,13 @@ const GOOD_REPLY = 'ขออภัยค่ะ รบกวนทักไล�
 const LOCAL_TOOLS = [
   'draft_review_reply',
   'import_reviews',
+  'list_gbp_locations',
   'list_review_requests',
   'list_reviews',
   'record_gbp_location',
   'record_geo_fact_check',
   'record_rating_snapshot',
+  'update_gbp_location',
 ];
 
 describe('local search over MCP', () => {
@@ -84,7 +87,7 @@ describe('local search over MCP', () => {
         ),
       ),
     ).toEqual([]);
-    const readOnly = ['list_reviews', 'list_review_requests'];
+    const readOnly = ['list_gbp_locations', 'list_reviews', 'list_review_requests'];
     for (const tool of local) {
       expect(tool.annotations).toMatchObject({
         readOnlyHint: readOnly.includes(tool.name),
@@ -144,6 +147,100 @@ describe('local search over MCP', () => {
       [token, TENANT, BRAND, LOCATION, { capturedOn: '2026-12-03', rating: 4.7, reviewCount: 32 }],
       [token, TENANT, BRAND, LOCATION, 'rating,date\n2,2026-12-01\n'],
     ]);
+  });
+
+  it('lists the listings with their hours', async () => {
+    const api = fakeApi();
+    const { client, token } = await connect(api);
+    const listed = await client.callTool({ name: 'list_gbp_locations', arguments: brand });
+    expect(listed.structuredContent).toEqual({ locations: [LOCAL_STORED_LOCATION] });
+    expect(api.calls).toEqual([{ method: 'listGbpLocations', args: [token, TENANT, BRAND] }]);
+  });
+
+  it('updates only the fields given and keeps the rest, opening hours included', async () => {
+    const api = fakeApi();
+    const { client, token } = await connect(api);
+    const updated = await client.callTool({
+      name: 'update_gbp_location',
+      arguments: {
+        ...brand,
+        locationId: LOCATION,
+        verified: true,
+        reviewUrl: 'https://g.page/r/example-listing/review',
+      },
+    });
+    expect(updated.structuredContent).toEqual(LOCAL_LOCATION);
+    expect(api.calls).toEqual([
+      { method: 'listGbpLocations', args: [token, TENANT, BRAND] },
+      {
+        method: 'updateGbpLocation',
+        args: [
+          token,
+          TENANT,
+          BRAND,
+          LOCATION,
+          {
+            placeId: 'ChIJ0000000000000000',
+            mapsUrl: undefined,
+            reviewUrl: 'https://g.page/r/example-listing/review',
+            name: 'บ้านเสียงบำบัด สาขาตัวอย่าง',
+            address: 'ถนนตัวอย่าง',
+            categories: ['สปา'],
+            hours: [{ day: 'mon', opens: '09:00', closes: '18:00' }],
+            verified: true,
+            managerAccess: true,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('refuses an update with nothing to change, or for a listing the brand does not have', async () => {
+    const api = fakeApi();
+    const { client } = await connect(api);
+    const empty = await client.callTool({
+      name: 'update_gbp_location',
+      arguments: { ...brand, locationId: LOCATION },
+    });
+    expect(empty.isError).toBe(true);
+    expect(text(empty)).toContain('name at least one field to change');
+    expect(api.calls).toEqual([]);
+    const missing = await client.callTool({
+      name: 'update_gbp_location',
+      arguments: { ...brand, locationId: REVIEW, verified: true },
+    });
+    expect(missing.isError).toBe(true);
+    expect(text(missing)).toContain('NOT_FOUND');
+    expect(api.calls.map((call) => call.method)).toEqual(['listGbpLocations']);
+  });
+
+  it('explains an update to a place id another listing of the brand already has', async () => {
+    const api = fakeApi();
+    api.updateGbpLocation = () =>
+      Promise.reject(new ApiError(409, 'CONFLICT', [], 'location_exists'));
+    const { client } = await connect(api);
+    const taken = await client.callTool({
+      name: 'update_gbp_location',
+      arguments: { ...brand, locationId: LOCATION, placeId: 'ChIJ1111111111111111' },
+    });
+    expect(text(taken)).toContain('already has a listing');
+  });
+
+  it('merges changes over the recorded listing without touching its hours', () => {
+    expect(mergeListing(LOCAL_STORED_LOCATION, {})).toEqual({
+      ...LOCAL_STORED_LOCATION,
+      id: undefined,
+      mapsUrl: undefined,
+      reviewUrl: undefined,
+    });
+    expect(
+      mergeListing(LOCAL_STORED_LOCATION, { name: 'ใหม่', categories: [], managerAccess: false }),
+    ).toMatchObject({
+      name: 'ใหม่',
+      categories: [],
+      managerAccess: false,
+      hours: LOCAL_STORED_LOCATION.hours,
+    });
   });
 
   it('lists reviews and review requests with their filters and cursors', async () => {
@@ -423,6 +520,48 @@ describe('local search API client', () => {
         body: { csv: 'rating,date' },
       },
     ]);
+  });
+
+  it('reads the listings from the overview and replaces one with a PUT of every field', async () => {
+    const stored = {
+      ...LOCAL_STORED_LOCATION,
+      createdAt: '2026-12-03T00:00:00.000Z',
+      updatedAt: '2026-12-03T00:00:00.000Z',
+    };
+    const listing = client({
+      gbp: { state: 'not_configured' },
+      locations: [stored],
+      reviews: { total: 0, negative: 0, openEscalations: 0 },
+      pendingReplies: 0,
+      pendingRequests: 0,
+    });
+    expect(await listing.api.listGbpLocations('t', TENANT, BRAND)).toEqual([LOCAL_STORED_LOCATION]);
+    expect(listing.requests).toEqual([{ url: local, method: 'GET' }]);
+    const update = client(stored);
+    await update.api.updateGbpLocation('t', TENANT, BRAND, LOCATION, {
+      ...LOCAL_STORED_LOCATION,
+      reviewUrl: undefined,
+    });
+    expect(update.requests).toEqual([
+      {
+        url: `${local}/locations/${LOCATION}`,
+        method: 'PUT',
+        body: {
+          placeId: 'ChIJ0000000000000000',
+          name: 'บ้านเสียงบำบัด สาขาตัวอย่าง',
+          address: 'ถนนตัวอย่าง',
+          categories: ['สปา'],
+          hours: [{ day: 'mon', opens: '09:00', closes: '18:00' }],
+          verified: false,
+          managerAccess: true,
+        },
+      },
+    ]);
+    await expect(
+      (async () =>
+        update.api.updateGbpLocation('t', TENANT, BRAND, '../x', LOCAL_STORED_LOCATION))(),
+    ).rejects.toThrow();
+    expect(update.requests).toHaveLength(1);
   });
 
   it('reads reviews, one review and review requests with only the filters given', async () => {

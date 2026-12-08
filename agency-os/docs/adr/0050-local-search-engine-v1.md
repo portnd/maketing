@@ -163,7 +163,9 @@ that is no longer manual.
 | `local_search.write`   | agency_owner, strategist, creative, ops, client_admin | Who runs reputation and local presence; ops is the Commerce & Community Lead (§9.4).              |
 | `local_search.approve` | agency_owner, creative, client_admin, client_approver | A public reply or outbound ask in the client's name: the same sign-off as `content.approve`.      |
 
-- **MCP:** `record_gbp_location`, `record_rating_snapshot`, `import_reviews`, `list_reviews`,
+- **MCP:** `record_gbp_location`, `list_gbp_locations`, `update_gbp_location` (changes only the
+  fields given and keeps the rest, opening hours included, by reading the listing before the
+  API's full-replace PUT), `record_rating_snapshot`, `import_reviews`, `list_reviews`,
   `draft_review_reply` (checks the reply rules locally, drafts and submits for approval),
   `list_review_requests`, `record_geo_fact_check`, and the prompt `reply_to_reviews`. No tool
   approves, rejects, marks posted or sent, resolves an escalation or syncs GBP. Review text and AI

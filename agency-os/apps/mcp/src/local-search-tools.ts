@@ -21,12 +21,17 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { ApiError, type AgencyApi } from './api.js';
-import type { LocalReview, ReviewReply } from './local-search-api.js';
+import type {
+  GbpLocationReplacement,
+  LocalReview,
+  ReviewReply,
+  StoredGbpLocation,
+} from './local-search-api.js';
 import { failure, refusal, result, run } from './tool-results.js';
 
 /**
- * Local Search tools (ADR 0050, manual/CSV mode until GBP API access, C5). The chat records the
- * brand's Google Business Profile listings and ratings, imports the brand's own reviews, reads
+ * Local Search tools (ADR 0050, manual/CSV mode until GBP API access, C5). The chat records, lists
+ * and updates the brand's Google Business Profile listings, records ratings, imports the brand's own reviews, reads
  * them, drafts owner replies and sends them for approval, reads review requests and records GEO
  * fact checks. A person approves every reply and request in the Ops Console ("Local / รีวิว" tab)
  * and posts or sends it by hand: no tool approves, rejects, marks posted or sent, resolves an
@@ -47,9 +52,16 @@ const ADDS = {
   openWorldHint: false,
 } as const;
 
+const UPDATES = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
+
 const tenantId = z.uuid().describe('Workspace id, from list_workspaces');
 const brandId = z.uuid().describe('Brand id, from list_brands');
-const locationId = z.uuid().describe('Listing id, from record_gbp_location');
+const locationId = z.uuid().describe('Listing id, from list_gbp_locations or record_gbp_location');
 const https = z.string().max(2_048);
 const isoDate = z.iso.date();
 
@@ -107,6 +119,54 @@ const replyOutput = {
   approvalId: z.string().optional(),
 };
 
+const locationOutput = {
+  id: z.string(),
+  placeId: z.string().optional(),
+  mapsUrl: z.string().optional(),
+  reviewUrl: z.string().optional(),
+  name: z.string(),
+  address: z.string().optional(),
+  categories: z.array(z.string()),
+  verified: z.boolean(),
+  managerAccess: z.boolean(),
+};
+
+const PLACE_ID_TAKEN =
+  'the brand already has a listing with this place id; the Ops Console ("Local / รีวิว" tab) shows it';
+
+/** The fields of a listing the chat may change; anything left out keeps its recorded value. */
+export interface ListingChanges {
+  readonly placeId?: string | undefined;
+  readonly mapsUrl?: string | undefined;
+  readonly reviewUrl?: string | undefined;
+  readonly name?: string | undefined;
+  readonly address?: string | undefined;
+  readonly categories?: readonly string[] | undefined;
+  readonly verified?: boolean | undefined;
+  readonly managerAccess?: boolean | undefined;
+}
+
+/**
+ * The whole listing the API's PUT needs: the recorded listing with the given changes on top.
+ * Opening hours have no chat field, so they always stay as recorded.
+ */
+export function mergeListing(
+  current: StoredGbpLocation,
+  changes: ListingChanges,
+): GbpLocationReplacement {
+  return {
+    placeId: changes.placeId ?? current.placeId,
+    mapsUrl: changes.mapsUrl ?? current.mapsUrl,
+    reviewUrl: changes.reviewUrl ?? current.reviewUrl,
+    name: changes.name ?? current.name,
+    address: changes.address ?? current.address,
+    categories: changes.categories ?? current.categories,
+    hours: current.hours,
+    verified: changes.verified ?? current.verified,
+    managerAccess: changes.managerAccess ?? current.managerAccess,
+  };
+}
+
 /** A conflict the tool can explain better than the shared message. */
 function conflictText(error: unknown, reasons: Readonly<Record<string, string>>): string | null {
   if (!(error instanceof ApiError) || error.reason === undefined) return null;
@@ -136,24 +196,77 @@ export function registerLocalSearchTools(server: McpServer, api: AgencyApi, toke
         verified: z.boolean().optional(),
         managerAccess: z.boolean().optional(),
       },
-      outputSchema: {
-        id: z.string(),
-        placeId: z.string().optional(),
-        mapsUrl: z.string().optional(),
-        reviewUrl: z.string().optional(),
-        name: z.string(),
-        address: z.string().optional(),
-        categories: z.array(z.string()),
-        verified: z.boolean(),
-        managerAccess: z.boolean(),
-      },
+      outputSchema: locationOutput,
       annotations: ADDS,
     },
     ({ tenantId: tenant, brandId: brand, ...location }) =>
       run(
         async () => ({ ...(await api.recordGbpLocation(token, tenant, brand, location)) }),
-        'the brand already has a listing with this place id; the Ops Console ("Local / รีวิว" tab) shows it',
+        PLACE_ID_TAKEN,
       ),
+  );
+
+  server.registerTool(
+    'list_gbp_locations',
+    {
+      title: "List the brand's Google Business Profile listings",
+      description:
+        "The brand's recorded Google Business Profile listings, oldest first, with their ids, links, categories, opening hours and whether they are verified and managed by the agency. Read it before recording a listing (to avoid a duplicate) or updating one.",
+      inputSchema: { tenantId, brandId },
+      outputSchema: {
+        locations: z.array(
+          z.object({
+            ...locationOutput,
+            hours: z.array(z.object({ day: z.string(), opens: z.string(), closes: z.string() })),
+          }),
+        ),
+      },
+      annotations: READ_ONLY,
+    },
+    ({ tenantId: tenant, brandId: brand }) =>
+      run(async () => ({ locations: await api.listGbpLocations(token, tenant, brand) })),
+  );
+
+  server.registerTool(
+    'update_gbp_location',
+    {
+      title: 'Update a Google Business Profile listing',
+      description:
+        'Changes a recorded listing when the profile manager shows something new: Google verified it, the agency became a manager, the "ask for reviews" link (g.page/r/…/review), the place id, Maps link, name, address or categories. Only the fields you give change; the rest, opening hours included, stay as recorded. verified and managerAccess are what the profile manager shows, so ask, never assume. Audited.',
+      inputSchema: {
+        tenantId,
+        brandId,
+        locationId,
+        placeId: z.string().max(200).optional().describe('Google place id, e.g. ChIJ…'),
+        mapsUrl: https.optional().describe('The listing on Google Maps (https)'),
+        reviewUrl: https.optional().describe('The listing’s “ask for reviews” link (https)'),
+        name: z.string().min(1).max(MAX_LOCATION_NAME_CHARS).optional(),
+        address: z.string().max(MAX_ADDRESS_CHARS).optional(),
+        categories: z
+          .array(z.string().min(1).max(MAX_CATEGORY_CHARS))
+          .max(MAX_CATEGORIES)
+          .optional()
+          .describe('Google categories, the primary one first: replaces the recorded list'),
+        verified: z.boolean().optional(),
+        managerAccess: z.boolean().optional(),
+      },
+      outputSchema: locationOutput,
+      annotations: UPDATES,
+    },
+    async ({ tenantId: tenant, brandId: brand, locationId: id, ...changes }) => {
+      if (Object.values(changes).every((value) => value === undefined)) {
+        return refusal('name at least one field to change');
+      }
+      return run(async () => {
+        // Read-then-replace: the API's PUT replaces every field, and the chat never sees hours.
+        const current = (await api.listGbpLocations(token, tenant, brand)).find(
+          (location) => location.id === id,
+        );
+        if (current === undefined) throw new ApiError(404, 'NOT_FOUND');
+        const merged = mergeListing(current, changes);
+        return { ...(await api.updateGbpLocation(token, tenant, brand, id, merged)) };
+      }, PLACE_ID_TAKEN);
+    },
   );
 
   server.registerTool(
