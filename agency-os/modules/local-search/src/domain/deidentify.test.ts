@@ -192,6 +192,22 @@ describe('deidentifyReviewText', () => {
     );
   });
 
+  it('removes a LINE ID glued to a handle in one call (fast-check counterexample)', () => {
+    const result = deidentifyReviewText('@ployไลน์aaa');
+    expect(result).toEqual({
+      text: `${HANDLE_PLACEHOLDER}ไลน์[redacted-line-id]`,
+      redactedItems: 2,
+    });
+  });
+
+  it('removes every link of a long chain of handles and glued LINE IDs', () => {
+    const links = Array.from({ length: 12 }, (_, i) => `@h${String(i)}xไลน์id${String(i)}x`);
+    const result = deidentifyReviewText(links.join(''));
+    expect(result.redactedItems).toBe(24);
+    expect(result.text).not.toMatch(/h\dx|id\dx|@/u);
+    expect(deidentifyReviewText(result.text)).toEqual({ text: result.text, redactedItems: 0 });
+  });
+
   it('changes nothing the second time (without a reviewer name)', () => {
     const token = fc.oneof(
       thaiWord,
