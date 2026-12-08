@@ -349,6 +349,9 @@ function invitations(trx: ScopedTransaction): InvitationStore {
           token_sha256: Buffer.from(tokenSha256, 'hex'),
           expires_at: invitation.expiresAt,
           created_by: invitation.createdBy,
+          // The service clock, like expires_at: invitations_expiry_window compares the two.
+          created_at: invitation.createdAt,
+          updated_at: invitation.createdAt,
         })
         .execute();
     },

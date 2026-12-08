@@ -771,7 +771,7 @@ describe('structural guarantees (every table)', () => {
       'EXECUTE core.current_user_id()',
       'INSERT core.audit_chain_heads',
       'INSERT core.audit_events',
-      'INSERT core.invitations(created_by, email, expires_at, id, role, tenant_id, token_sha256)',
+      'INSERT core.invitations(created_at, created_by, email, expires_at, id, role, tenant_id, token_sha256, updated_at)',
       'INSERT core.memberships(id, role, tenant_id, user_id)',
       'INSERT core.tenant_budgets(currency, monthly_cap_micros, tenant_id, warning_ratio)',
       'INSERT core.tenants(id, name, slug)',
