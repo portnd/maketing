@@ -13,7 +13,7 @@
 
 ARG BUILD_IMAGE=node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
 # Debian 13: the Debian 12 variant still carried an unpatched libssl3 (Trivy, 2026-12-01).
-ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs24-debian13:nonroot@sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6
+ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe
 
 FROM ${BUILD_IMAGE} AS build
 # Fail a piped RUN if any command in the pipe fails, not just the last one.
