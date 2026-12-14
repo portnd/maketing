@@ -92,6 +92,8 @@ module.exports = {
           '^modules/onboarding/src/contract\\.ts$',
           // Local Search's dependency-free contract: closed lists, limits, reply rules (ADR 0050).
           '^modules/local-search/src/contract\\.ts$',
+          // Progress reporting's dependency-free contract: the metric catalogue and limits (ADR 0052).
+          '^modules/reporting/src/contract\\.ts$',
           '^platform/testing/src/',
         ],
       },

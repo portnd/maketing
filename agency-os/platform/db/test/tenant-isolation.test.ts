@@ -30,6 +30,7 @@ const APPLICATION_SCHEMAS = [
   'media',
   'onboarding',
   'pipeline',
+  'reporting',
   'vault',
   'web',
 ];
@@ -216,6 +217,30 @@ async function seedLocalSearch(
   await client.query(
     `INSERT INTO local_search.geo_fact_checks (id, tenant_id, brand_id, assistant, observed_on, question, answer_excerpt, topic, profile_fact, verdict, status, created_by_type, created_by_id)
      VALUES ($1, $2, $3, 'chatgpt', '2026-12-01', 'Q', 'A', 'price', 'P', 'accurate', 'no_action', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId],
+  );
+}
+
+/** One row in every reporting table for a tenant's brand (migration 0054). */
+async function seedReporting(
+  client: AdminClient,
+  tenantId: string,
+  brandId: string,
+): Promise<void> {
+  const baselineId = uuidV7Generator.next();
+  await client.query(
+    `INSERT INTO reporting.baselines (id, tenant_id, brand_id, marketing_start, window_days, window_start, window_end, captured_by_type, captured_by_id)
+     VALUES ($1, $2, $3, '2026-11-01', 28, '2026-10-04', '2026-10-31', 'system', 'seed')`,
+    [baselineId, tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO reporting.baseline_metrics (tenant_id, brand_id, baseline_id, metric, status, value, covered_days)
+     VALUES ($1, $2, $3, 'inquiries', 'measured', 28, 28)`,
+    [tenantId, brandId, baselineId],
+  );
+  await client.query(
+    `INSERT INTO reporting.metric_observations (id, tenant_id, brand_id, metric, period_start, period_end, value, source, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, 'line_friends', '2026-10-31', '2026-10-31', 120, 'client', 'system', 'seed')`,
     [uuidV7Generator.next(), tenantId, brandId],
   );
 }
@@ -478,6 +503,9 @@ describe('structural guarantees (every table)', () => {
       'pipeline.outreach_drafts',
       'pipeline.proposal_lines',
       'pipeline.proposals',
+      'reporting.baseline_metrics',
+      'reporting.baselines',
+      'reporting.metric_observations',
       'vault.credentials',
       'web.competitor_gaps',
       'web.competitors',
@@ -1106,6 +1134,7 @@ describe('behavioural guarantees', () => {
         );
         await seedWeb(client, tenant.tenantId, brandId, { evidenceId, personaId, itemId });
         await seedLocalSearch(client, tenant.tenantId, brandId, itemId);
+        await seedReporting(client, tenant.tenantId, brandId);
         await client.query(
           `INSERT INTO media.guardrails (tenant_id, brand_id, max_change_bp, proposal_validity_days, allowed_campaign_ids)
            VALUES ($1, $2, 3000, 7, '{120000000001}')`,
@@ -1201,6 +1230,9 @@ describe('behavioural guarantees', () => {
     'pipeline.outreach_drafts',
     'pipeline.proposal_lines',
     'pipeline.proposals',
+    'reporting.baseline_metrics',
+    'reporting.baselines',
+    'reporting.metric_observations',
     'vault.credentials',
     'web.competitor_gaps',
     'web.competitors',

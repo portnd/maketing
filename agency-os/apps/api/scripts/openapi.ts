@@ -173,6 +173,13 @@ const app = await buildApp({
     performance: unused,
     requestPerformanceRun: unused,
   },
+  reporting: {
+    getBaselines: unused,
+    captureBaseline: unused,
+    recordObservation: unused,
+    listObservations: unused,
+    progressReport: unused,
+  },
   localSearch: {
     overview: unused,
     recordLocation: unused,

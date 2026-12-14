@@ -97,6 +97,10 @@ describe('loadMigrations', () => {
       'insight_evidence_method_validate',
       'core_invitations_service_clock',
       'analytics_search_console_site_totals',
+      'reporting_foundation',
+      'local_search_reviews_reviewed_on_index',
+      'booking_bookings_created_index',
+      'pipeline_deals_created_index',
     ]);
   });
 });

@@ -43,6 +43,7 @@ import type {
   PipelinePort,
   ResearchPort,
   ReadinessProbe,
+  ReportingPort,
   TenantReader,
 } from '../ports.js';
 import { analyticsRoutes } from '../routes/analytics.js';
@@ -64,6 +65,7 @@ import { healthRoutes } from '../routes/health.js';
 import { insightRoutes } from '../routes/insight.js';
 import { launchRoutes } from '../routes/launch.js';
 import { localSearchRoutes } from '../routes/local-search.js';
+import { reportingRoutes } from '../routes/reporting.js';
 import { researchRoutes } from '../routes/research.js';
 import { mediaRoutes } from '../routes/media.js';
 import { meRoutes } from '../routes/me.js';
@@ -103,6 +105,8 @@ export interface ApiDependencies {
   readonly launch: LaunchPort;
   readonly research: ResearchPort;
   readonly localSearch: LocalSearchPort;
+  /** Baselines and weekly/monthly progress (ADR 0052). */
+  readonly reporting: ReportingPort;
   /** Tenant, member and budget provisioning (ADR 0048). */
   readonly provisioning: ProvisioningPort;
   readonly readiness: ReadinessProbe;
@@ -353,6 +357,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(launchRoutes, { launch: deps.launch });
   await app.register(researchRoutes, { research: deps.research });
   await app.register(localSearchRoutes, { localSearch: deps.localSearch });
+  await app.register(reportingRoutes, { reporting: deps.reporting });
 
   return app;
 }

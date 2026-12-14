@@ -58,3 +58,5 @@ export {
 } from './domain/proposal.js';
 export { type Decision } from './domain/review.js';
 export { createKyselyPipelineUnitOfWork } from './infrastructure/kysely-pipeline.js';
+export type { PipelineActivity, PipelineReportingFacts } from './application/reporting-facts.js';
+export { createPipelineReportingFacts } from './infrastructure/kysely-reporting-facts.js';

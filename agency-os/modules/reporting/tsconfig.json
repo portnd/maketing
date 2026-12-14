@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["evals", "scripts", "src", "test", "vitest.config.ts", "vitest.mutation.config.ts"]
+}

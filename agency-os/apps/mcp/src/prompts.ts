@@ -10,6 +10,7 @@ import { registerLaunchPrompts } from './launch-prompts.js';
 import { registerResearchPrompts } from './research-prompts.js';
 import { registerLocalSearchPrompts } from './local-search-prompts.js';
 import { registerMediaPrompts } from './media-prompts.js';
+import { registerReportingPrompts } from './reporting-prompts.js';
 import { registerPipelinePrompts } from './pipeline-prompts.js';
 
 /**
@@ -355,6 +356,7 @@ export function registerPrompts(server: McpServer): void {
   registerPipelinePrompts(server);
   registerFeedbackPrompts(server);
   registerMediaPrompts(server);
+  registerReportingPrompts(server);
   registerInsightPrompts(server);
   registerLaunchPrompts(server);
   registerResearchPrompts(server);

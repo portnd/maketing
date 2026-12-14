@@ -103,3 +103,5 @@ export {
   createKyselyBookingUnitOfWork,
   createReminderScanner,
 } from './infrastructure/kysely-booking.js';
+export type { BookingActivity, BookingReportingFacts } from './application/reporting-facts.js';
+export { createBookingReportingFacts } from './infrastructure/kysely-reporting-facts.js';

@@ -302,6 +302,9 @@ importers:
       '@agency-os/pipeline':
         specifier: workspace:*
         version: link:../../modules/pipeline
+      '@agency-os/reporting':
+        specifier: workspace:*
+        version: link:../../modules/reporting
       '@agency-os/tenancy':
         specifier: workspace:*
         version: link:../../modules/tenancy
@@ -518,6 +521,9 @@ importers:
       '@agency-os/pipeline':
         specifier: workspace:*
         version: link:../../modules/pipeline
+      '@agency-os/reporting':
+        specifier: workspace:*
+        version: link:../../modules/reporting
       '@agency-os/web':
         specifier: workspace:*
         version: link:../../modules/web
@@ -1123,6 +1129,37 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      testcontainers:
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)(supports-color@10.2.2)
+
+  modules/reporting:
+    dependencies:
+      '@agency-os/audit':
+        specifier: workspace:*
+        version: link:../../platform/audit
+      '@agency-os/db':
+        specifier: workspace:*
+        version: link:../../platform/db
+      '@agency-os/kernel':
+        specifier: workspace:*
+        version: link:../../platform/kernel
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+    devDependencies:
+      '@agency-os/testing':
+        specifier: workspace:*
+        version: link:../../platform/testing
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
       pg:
         specifier: 8.23.1
         version: 8.23.1

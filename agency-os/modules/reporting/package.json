@@ -1,0 +1,42 @@
+{
+  "name": "@agency-os/reporting",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Progress reporting (ADR 0052): a brand's frozen pre-marketing baseline, the counts people record where no connector reaches (followers, LINE friends, inquiries), and deterministic weekly and monthly progress reports against the previous period and the baseline, across every engine.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./contract": {
+      "@agency-os/source": "./src/contract.ts",
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/contract.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run"
+  },
+  "dependencies": {
+    "@agency-os/audit": "workspace:*",
+    "@agency-os/db": "workspace:*",
+    "@agency-os/kernel": "workspace:*",
+    "kysely": "0.29.9"
+  },
+  "devDependencies": {
+    "@agency-os/testing": "workspace:*",
+    "@types/pg": "8.23.1",
+    "fast-check": "4.11.0",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.2"
+  }
+}
