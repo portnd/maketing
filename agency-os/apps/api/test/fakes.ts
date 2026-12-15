@@ -58,6 +58,7 @@ import { fakeProvisioning } from './provisioning-fakes.js';
 import type { BudgetStatusDto } from '../src/provisioning-port.js';
 import { fakeBooking } from './booking-fakes.js';
 import { fakeLocalSearch } from './local-search-fakes.js';
+import { fakeReporting } from './reporting-fakes.js';
 import { fakeMedia } from './media-fakes.js';
 import { fakeFeedback } from './feedback-fakes.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
@@ -1306,6 +1307,7 @@ export interface TestApi {
   launchPort: ReturnType<typeof fakeLaunch>;
   researchPort: ReturnType<typeof fakeResearch>;
   localSearchPort: ReturnType<typeof fakeLocalSearch>;
+  reportingPort: ReturnType<typeof fakeReporting>;
   approvalsPort: ReturnType<typeof fakeApprovals>;
   brandBrainPort: ReturnType<typeof fakeBrandBrain>;
   provisioningPort: ReturnType<typeof fakeProvisioning>;
@@ -1352,6 +1354,7 @@ export async function createTestApi(
   const launchPort = fakeLaunch();
   const researchPort = fakeResearch();
   const localSearchPort = fakeLocalSearch();
+  const reportingPort = fakeReporting();
   const provisioningPort = fakeProvisioning();
   const app = await buildApp({
     logger,
@@ -1397,6 +1400,7 @@ export async function createTestApi(
     launch: launchPort,
     research: researchPort,
     localSearch: localSearchPort,
+    reporting: reportingPort,
     readiness: { isReady: () => Promise.resolve(world.ready) },
     rateLimit: overrides.rateLimit ?? {
       max: 1_000,
@@ -1426,6 +1430,7 @@ export async function createTestApi(
     launchPort,
     researchPort,
     localSearchPort,
+    reportingPort,
     approvalsPort,
     brandBrainPort,
     provisioningPort,

@@ -25,6 +25,7 @@
     "@agency-os/observability": "workspace:*",
     "@agency-os/onboarding": "workspace:*",
     "@agency-os/pipeline": "workspace:*",
+    "@agency-os/reporting": "workspace:*",
     "@agency-os/web": "workspace:*",
     "@fastify/rate-limit": "11.3.0",
     "@modelcontextprotocol/sdk": "1.32.2",

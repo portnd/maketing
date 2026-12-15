@@ -8,6 +8,7 @@ import { createLaunchApi, type LaunchApi } from './launch-api.js';
 import { createResearchApi, type ResearchApi } from './research-api.js';
 import { createLocalSearchApi, type LocalSearchApi } from './local-search-api.js';
 import { createMediaApi, type MediaApi } from './media-api.js';
+import { createReportingApi, type ReportingApi } from './reporting-api.js';
 import { createPipelineApi, type PipelineApi } from './pipeline-api.js';
 
 /**
@@ -501,8 +502,8 @@ export class ApiError extends Error {
  * The API as the MCP tools use it; the B2B pipeline part lives in pipeline-api.ts, the Feedback
  * Loop part in feedback-api.ts, the Growth Content Loop part in growth-api.ts, the Media
  * Engine part in media-api.ts, the insight part in insight-api.ts, the website launch part in
- * launch-api.ts, the brand research part in research-api.ts and Local Search in
- * local-search-api.ts.
+ * launch-api.ts, the brand research part in research-api.ts, Local Search in
+ * local-search-api.ts and progress reporting in reporting-api.ts.
  */
 export interface AgencyApi
   extends
@@ -513,7 +514,8 @@ export interface AgencyApi
     InsightApi,
     LaunchApi,
     ResearchApi,
-    LocalSearchApi {
+    LocalSearchApi,
+    ReportingApi {
   workspaces(token: string): Promise<Workspaces>;
   brands(token: string, tenantId: string): Promise<Brands>;
   /** One brand with its business model and claim packs (ADR 0049). */
@@ -782,6 +784,7 @@ export function createAgencyApi(deps: {
     ...createLaunchApi(call),
     ...createResearchApi(call),
     ...createLocalSearchApi(call),
+    ...createReportingApi(call),
 
     async workspaces(token) {
       return (await get(token, '/v1/me', {}, meSchema)).memberships;

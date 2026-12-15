@@ -43,6 +43,7 @@
     "@agency-os/media": "workspace:*",
     "@agency-os/observability": "workspace:*",
     "@agency-os/onboarding": "workspace:*",
+    "@agency-os/reporting": "workspace:*",
     "@agency-os/pipeline": "workspace:*",
     "@agency-os/tenancy": "workspace:*",
     "@agency-os/vault": "workspace:*",

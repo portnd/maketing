@@ -1327,6 +1327,53 @@ export interface PipelineProposals {
   vat_rate_bp: Int8;
 }
 
+export interface ReportingBaselineMetrics {
+  baseline_id: string;
+  brand_id: string;
+  covered_days: Int8 | null;
+  currency: string | null;
+  metric: string;
+  observed_on: Timestamp | null;
+  status: string;
+  tenant_id: string;
+  value: Int8 | null;
+}
+
+export interface ReportingBaselines {
+  brand_id: string;
+  captured_at: Generated<Timestamp>;
+  captured_by_id: string;
+  captured_by_type: string;
+  id: string;
+  marketing_start: Timestamp;
+  note: string | null;
+  status: Generated<string>;
+  superseded_at: Timestamp | null;
+  superseded_reason: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  window_days: Int8;
+  window_end: Timestamp;
+  window_start: Timestamp;
+}
+
+export interface ReportingMetricObservations {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  id: string;
+  metric: string;
+  note: string | null;
+  period_end: Timestamp;
+  period_start: Timestamp;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  source: string;
+  source_url: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  value: Int8;
+}
+
 export interface VaultCredentials {
   auth_tag: Buffer;
   ciphertext: Buffer;
@@ -1735,6 +1782,9 @@ export interface DB {
   'pipeline.outreach_drafts': PipelineOutreachDrafts;
   'pipeline.proposal_lines': PipelineProposalLines;
   'pipeline.proposals': PipelineProposals;
+  'reporting.baseline_metrics': ReportingBaselineMetrics;
+  'reporting.baselines': ReportingBaselines;
+  'reporting.metric_observations': ReportingMetricObservations;
   'vault.credentials': VaultCredentials;
   'web.competitor_gaps': WebCompetitorGaps;
   'web.competitors': WebCompetitors;

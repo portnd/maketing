@@ -6,6 +6,18 @@ import type {
 } from '@agency-os/brand-brain';
 import type { MarketingMetric } from '@agency-os/analytics';
 import type {
+  FigureStatus,
+  ManualMetric,
+  MetricArea,
+  MetricDirection,
+  MetricKey,
+  MetricKind,
+  MetricUnit,
+  ObservationSource,
+  PeriodKind,
+  Verdict as ProgressVerdict,
+} from '@agency-os/reporting/contract';
+import type {
   CheckedField,
   ContentAction,
   ContentAudience,
@@ -2872,4 +2884,142 @@ export interface LocalSearchPort {
   readonly geo: Scoped<[], LocalGeoViewDto>;
   readonly recordFactCheck: Scoped<[check: GeoFactCheckBody], GeoFactCheckDto>;
   readonly resolveFactCheck: Scoped<[factCheckId: string, note: string], GeoFactCheckDto>;
+}
+
+// ---- Progress reporting (ADR 0052) ----------------------------------------------------------
+
+export interface ReportFigureDto {
+  readonly status: FigureStatus;
+  readonly value?: number;
+  readonly coveredDays?: number;
+  readonly perDay?: number;
+  readonly observedOn?: string;
+}
+
+export interface ReportComparisonDto {
+  readonly difference: number;
+  readonly changePct?: number;
+}
+
+export interface ProgressRowDto {
+  readonly metric: MetricKey;
+  readonly label: string;
+  readonly area: MetricArea;
+  readonly kind: MetricKind;
+  readonly unit: MetricUnit;
+  readonly direction: MetricDirection;
+  readonly currency: string | null;
+  readonly current: ReportFigureDto;
+  readonly previous: ReportFigureDto;
+  readonly baseline: ReportFigureDto | null;
+  readonly vsPrevious?: ReportComparisonDto;
+  readonly vsBaseline?: ReportComparisonDto;
+  readonly baselinePace?: number;
+  readonly comparedWith: 'baseline' | 'previous' | null;
+  readonly verdict: ProgressVerdict;
+}
+
+export interface ReportPeriodDto {
+  readonly kind: PeriodKind;
+  readonly start: string;
+  readonly end: string;
+  readonly days: number;
+}
+
+export interface BaselineSummaryDto {
+  readonly id: string;
+  readonly marketingStart: string;
+  readonly windowDays: number;
+  readonly window: { readonly start: string; readonly end: string };
+  readonly status: 'current' | 'superseded';
+  readonly capturedAt: string;
+  readonly capturedBy: { readonly type: 'user' | 'agent' | 'system'; readonly id: string };
+  readonly note?: string;
+  readonly supersededAt?: string;
+  readonly supersededReason?: string;
+}
+
+export interface BaselineMetricDto {
+  readonly metric: string;
+  readonly currency: string | null;
+  readonly status: FigureStatus;
+  readonly value?: number;
+  readonly coveredDays?: number;
+  readonly observedOn?: string;
+}
+
+export interface BaselineDto extends BaselineSummaryDto {
+  readonly metrics: BaselineMetricDto[];
+}
+
+export interface BaselineBoardDto {
+  readonly current: BaselineDto | null;
+  readonly history: BaselineSummaryDto[];
+}
+
+export interface ProgressReportDto {
+  readonly period: ReportPeriodDto;
+  readonly previousPeriod: ReportPeriodDto;
+  readonly through: string;
+  readonly inProgress: boolean;
+  readonly baseline: BaselineSummaryDto | null;
+  readonly weeksSinceStart?: number;
+  readonly rows: ProgressRowDto[];
+  readonly untracked: MetricKey[];
+  readonly improved: MetricKey[];
+  readonly declined: MetricKey[];
+}
+
+export interface MetricObservationDto {
+  readonly id: string;
+  readonly metric: ManualMetric;
+  readonly from: string;
+  readonly to: string;
+  readonly value: number;
+  readonly source: ObservationSource;
+  readonly sourceUrl?: string;
+  readonly note?: string;
+  readonly recordedBy: { readonly type: 'user' | 'agent' | 'system'; readonly id: string };
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface CaptureBaselineBody {
+  readonly marketingStart: string;
+  readonly windowDays?: number | undefined;
+  readonly note?: string | undefined;
+  readonly replaceReason?: string | undefined;
+}
+
+export interface MetricObservationBody {
+  readonly metric: ManualMetric;
+  readonly from: string;
+  readonly to?: string | undefined;
+  readonly value: number;
+  readonly source: ObservationSource;
+  readonly sourceUrl?: string | undefined;
+  readonly note?: string | undefined;
+}
+
+export interface ReportingPort {
+  readonly getBaselines: Scoped<[], BaselineBoardDto>;
+  readonly captureBaseline: Scoped<[body: CaptureBaselineBody], BaselineDto>;
+  readonly recordObservation: Scoped<
+    [body: MetricObservationBody],
+    { readonly observation: MetricObservationDto; readonly corrected: boolean }
+  >;
+  readonly listObservations: Scoped<
+    [
+      query: {
+        readonly metric?: ManualMetric | undefined;
+        readonly limit?: number | undefined;
+        readonly before?: string | undefined;
+      },
+    ],
+    MetricObservationDto[]
+  >;
+  readonly progressReport: Scoped<
+    [query: { readonly period: PeriodKind; readonly start?: string | undefined }],
+    ProgressReportDto
+  >;
 }

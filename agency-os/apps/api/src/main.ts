@@ -38,6 +38,7 @@ import {
   createContentInsightsReader,
   createContentService,
   createKyselyContentUnitOfWork,
+  createContentReportingFacts,
 } from '@agency-os/content';
 import {
   createFeedbackService,
@@ -76,10 +77,12 @@ import {
   createMediaService,
   MEDIA_PROPOSAL_KIND,
 } from '@agency-os/media';
+import { createReportingService, createReportingStore } from '@agency-os/reporting';
 import { createOnboardingService, createRequirementStatusStore } from '@agency-os/onboarding';
 import {
   APPROVAL_KINDS as LOCAL_SEARCH_APPROVAL_KINDS,
   createKyselyLocalSearchUnitOfWork,
+  createLocalSearchReportingFacts,
   createLocalSearchService,
   createUnconfiguredGbpConnector,
 } from '@agency-os/local-search';
@@ -92,11 +95,13 @@ import {
   createKyselyBookingUnitOfWork,
   createUnconfiguredCustomerCipher,
   DEFAULT_SLOT_STEP_MINUTES,
+  createBookingReportingFacts,
 } from '@agency-os/booking';
 import {
   createKyselyPipelineUnitOfWork,
   createPipelineService,
   PIPELINE_APPROVAL_KINDS,
+  createPipelineReportingFacts,
 } from '@agency-os/pipeline';
 import { createApprovalsAdapter } from './adapters/approvals.js';
 import { createBookingAdapter } from './adapters/booking.js';
@@ -151,6 +156,15 @@ import {
   createLocalSearchFacts,
   createLocalSearchResearch,
 } from './adapters/local-search.js';
+import {
+  createReportingAdapter,
+  createReportingAnalytics,
+  createReportingBooking,
+  createReportingBrands,
+  createReportingContent,
+  createReportingLocalSearch,
+  createReportingPipeline,
+} from './adapters/reporting.js';
 import { createPostgresAdapters } from './adapters/postgres.js';
 import { createProvisioningAdapter, createUnconfiguredProvisioning } from './adapters/tenancy.js';
 import {
@@ -529,6 +543,23 @@ const app = await buildApp({
   launch: createLaunchAdapter(createLaunchService(webDependencies)),
   research: createResearchAdapter(researchPrograms, research),
   localSearch: createLocalSearchAdapter(localSearch),
+  reporting: createReportingAdapter(
+    createReportingService({
+      store: createReportingStore({ db, ids: uuidV7Generator, clock: systemClock }),
+      sources: {
+        brands: createReportingBrands(brandBrain),
+        analytics: createReportingAnalytics({
+          connections,
+          totals: createWeeklyReportStore({ db }),
+        }),
+        localSearch: createReportingLocalSearch(createLocalSearchReportingFacts(db)),
+        pipeline: createReportingPipeline(createPipelineReportingFacts(db)),
+        booking: createReportingBooking(createBookingReportingFacts(db)),
+        content: createReportingContent(createContentReportingFacts(db)),
+      },
+      clock: systemClock,
+    }),
+  ),
   media: createMediaAdapter(
     createMediaService({
       uow: createKyselyMediaUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),

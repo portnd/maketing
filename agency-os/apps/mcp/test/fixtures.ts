@@ -789,6 +789,60 @@ export const LOCAL_FACT_CHECK = {
   status: 'open',
 };
 
+export const BASELINE = {
+  id: '01938f3e-0000-7000-8000-00000000d001',
+  marketingStart: '2026-11-01',
+  windowDays: 28,
+  window: { start: '2026-10-04', end: '2026-10-31' },
+  status: 'current',
+  capturedAt: '2026-12-01T03:00:00.000Z',
+  metrics: [
+    { metric: 'inquiries', currency: null, status: 'measured', value: 28, coveredDays: 28 },
+    { metric: 'search_clicks', currency: null, status: 'not_tracked' },
+  ],
+};
+export const OBSERVATION = {
+  id: '01938f3e-0000-7000-8000-00000000d002',
+  metric: 'line_friends',
+  from: '2026-11-29',
+  to: '2026-11-29',
+  value: 150,
+  source: 'public_page',
+  sourceUrl: 'https://page.line.me/progress',
+  createdAt: '2026-12-01T03:00:00.000Z',
+  updatedAt: '2026-12-01T03:00:00.000Z',
+};
+const { metrics: _baselineMetrics, ...BASELINE_SUMMARY } = BASELINE;
+export const PROGRESS_REPORT = {
+  period: { kind: 'week', start: '2026-11-23', end: '2026-11-29', days: 7 },
+  previousPeriod: { kind: 'week', start: '2026-11-16', end: '2026-11-22', days: 7 },
+  through: '2026-11-29',
+  inProgress: false,
+  baseline: BASELINE_SUMMARY,
+  weeksSinceStart: 4,
+  rows: [
+    {
+      metric: 'inquiries',
+      label: 'คนทักมาสอบถาม',
+      area: 'sales',
+      kind: 'flow',
+      unit: 'count',
+      direction: 'up',
+      currency: null,
+      current: { status: 'measured', value: 21, coveredDays: 7, perDay: 3 },
+      previous: { status: 'not_tracked' },
+      baseline: { status: 'measured', value: 28, coveredDays: 28, perDay: 1 },
+      vsBaseline: { difference: 2, changePct: 200 },
+      baselinePace: 7,
+      comparedWith: 'baseline',
+      verdict: 'improved',
+    },
+  ],
+  untracked: ['search_clicks'],
+  improved: ['inquiries'],
+  declined: [],
+};
+
 export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[] }[] } {
   const calls: { method: string; args: unknown[] }[] = [];
   const record = <T>(method: string, args: unknown[], value: T) => {
@@ -1277,6 +1331,13 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     winningExamples: (...args) => record('winningExamples', args, WINNING_EXAMPLES),
     nextTests: (...args) => record('nextTests', args, NEXT_TESTS),
     mediaPerformance: (...args) => record('mediaPerformance', args, MEDIA_PERFORMANCE),
+    baselines: (...args) =>
+      record('baselines', args, { current: BASELINE, history: [BASELINE_SUMMARY] }),
+    captureBaseline: (...args) => record('captureBaseline', args, BASELINE),
+    recordObservation: (...args) =>
+      record('recordObservation', args, { observation: OBSERVATION, corrected: false }),
+    observations: (...args) => record('observations', args, [OBSERVATION]),
+    progressReport: (...args) => record('progressReport', args, PROGRESS_REPORT),
     mediaGuardrails: (...args) => record('mediaGuardrails', args, MEDIA_GUARDRAILS),
     previewBudgetProposal: (...args) => record('previewBudgetProposal', args, MEDIA_PREVIEW),
     draftBudgetProposal: (...args) => record('draftBudgetProposal', args, MEDIA_PROPOSAL_RECORD),

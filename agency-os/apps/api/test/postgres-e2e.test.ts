@@ -61,6 +61,7 @@ import {
   generateBookingKey,
   parseDataKeys,
   parseLookupKey,
+  createBookingReportingFacts,
 } from '@agency-os/booking';
 import { createAnalyticsAdapter } from '../src/adapters/analytics.js';
 import { createBookingAdapter } from '../src/adapters/booking.js';
@@ -77,6 +78,7 @@ import {
   createKyselyPipelineUnitOfWork,
   createPipelineService,
   PIPELINE_APPROVAL_KINDS,
+  createPipelineReportingFacts,
 } from '@agency-os/pipeline';
 import {
   createBrandDirectory,
@@ -89,6 +91,7 @@ import {
   createContentInsightsReader,
   createContentService,
   createKyselyContentUnitOfWork,
+  createContentReportingFacts,
 } from '@agency-os/content';
 import {
   createBrandFacts,
@@ -154,6 +157,7 @@ import {
   createLocalSearchService,
   createUnconfiguredGbpConnector,
   type LocalSearchService,
+  createLocalSearchReportingFacts,
 } from '@agency-os/local-search';
 import {
   createLocalSearchAdapter,
@@ -163,6 +167,16 @@ import {
   createLocalSearchFacts,
   createLocalSearchResearch,
 } from '../src/adapters/local-search.js';
+import {
+  createReportingAdapter,
+  createReportingAnalytics,
+  createReportingBooking,
+  createReportingBrands,
+  createReportingContent,
+  createReportingLocalSearch,
+  createReportingPipeline,
+} from '../src/adapters/reporting.js';
+import { createReportingService, createReportingStore } from '@agency-os/reporting';
 import { createPostgresAdapters } from '../src/adapters/postgres.js';
 import { createUnconfiguredProvisioning } from '../src/adapters/tenancy.js';
 import { PERMISSIONS } from '../src/auth/permissions.js';
@@ -491,6 +505,23 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       content: createContentAdapter(contentService, createLandingPageSource(growth)),
       launch: createLaunchAdapter(createLaunchService(webDependencies)),
       localSearch: createLocalSearchAdapter(localSearch),
+      reporting: createReportingAdapter(
+        createReportingService({
+          store: createReportingStore({ db, ids: uuidV7Generator, clock: { now: () => NOW } }),
+          sources: {
+            brands: createReportingBrands(brandBrain),
+            analytics: createReportingAnalytics({
+              connections,
+              totals: createWeeklyReportStore({ db }),
+            }),
+            localSearch: createReportingLocalSearch(createLocalSearchReportingFacts(db)),
+            pipeline: createReportingPipeline(createPipelineReportingFacts(db)),
+            booking: createReportingBooking(createBookingReportingFacts(db)),
+            content: createReportingContent(createContentReportingFacts(db)),
+          },
+          clock: { now: () => NOW },
+        }),
+      ),
       research: createResearchAdapter(
         createResearchProgramService(webDependencies),
         createResearchService(webDependencies),
@@ -2720,6 +2751,174 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           )
         ).statusCode,
       ).toBe(403);
+    });
+  });
+
+  describe('Progress reporting', () => {
+    const call = async (
+      subject: string,
+      method: 'GET' | 'POST',
+      url: string,
+      payload?: Record<string, unknown>,
+    ) =>
+      app.inject({
+        method,
+        url,
+        headers: { authorization: `Bearer ${await issuer.sign({ sub: subject })}` },
+        ...(payload !== undefined && { payload }),
+      });
+
+    it('freezes a baseline before marketing and reports the last week against it, with RLS and audit', async () => {
+      const owner = await seed('agency_owner');
+      const brands = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', brands, { name: 'Progress Brand' })).json<{
+        id: string;
+      }>().id;
+      const base = `${brands}/${brandId}/progress`;
+      const record = (payload: Record<string, unknown>) =>
+        call(owner.subject, 'POST', `${base}/observations`, payload);
+
+      // Before marketing (1 Nov): 28 inquiries over the 28 days, 120 LINE friends on 31 Oct.
+      expect(
+        (
+          await record({
+            metric: 'inquiries',
+            from: '2026-10-04',
+            to: '2026-10-31',
+            value: 28,
+            source: 'client',
+          })
+        ).statusCode,
+      ).toBe(200);
+      expect(
+        (
+          await record({
+            metric: 'line_friends',
+            from: '2026-10-31',
+            value: 120,
+            source: 'public_page',
+            sourceUrl: 'https://page.line.me/progress',
+          })
+        ).statusCode,
+      ).toBe(200);
+      // Overlapping a recorded range is refused.
+      expect(
+        (
+          await record({
+            metric: 'inquiries',
+            from: '2026-10-30',
+            to: '2026-11-05',
+            value: 3,
+            source: 'client',
+          })
+        ).statusCode,
+      ).toBe(409);
+
+      const captured = await call(owner.subject, 'POST', `${base}/baselines`, {
+        marketingStart: '2026-11-01',
+      });
+      expect(captured.statusCode).toBe(201);
+      expect(captured.json()).toMatchObject({
+        marketingStart: '2026-11-01',
+        windowDays: 28,
+        window: { start: '2026-10-04', end: '2026-10-31' },
+        status: 'current',
+      });
+      const frozen = captured.json<{
+        metrics: { metric: string; status: string; value?: number }[];
+      }>().metrics;
+      expect(frozen.find((row) => row.metric === 'inquiries')).toMatchObject({
+        status: 'measured',
+        value: 28,
+        coveredDays: 28,
+      });
+      expect(frozen.find((row) => row.metric === 'line_friends')).toMatchObject({
+        status: 'measured',
+        value: 120,
+        observedOn: '2026-10-31',
+      });
+      expect(frozen.find((row) => row.metric === 'search_clicks')).toMatchObject({
+        status: 'not_tracked',
+      });
+      // One current baseline: replacing it needs a reason.
+      expect(
+        (await call(owner.subject, 'POST', `${base}/baselines`, { marketingStart: '2026-11-01' }))
+          .statusCode,
+      ).toBe(409);
+
+      // The last complete week (23–29 Nov): 21 inquiries, 150 friends.
+      await record({
+        metric: 'inquiries',
+        from: '2026-11-23',
+        to: '2026-11-29',
+        value: 21,
+        source: 'client',
+      });
+      await record({
+        metric: 'line_friends',
+        from: '2026-11-29',
+        value: 150,
+        source: 'platform_insights',
+      });
+      const report = await call(owner.subject, 'GET', `${base}/report?period=week`);
+      expect(report.statusCode).toBe(200);
+      const body = report.json<{
+        period: unknown;
+        inProgress: boolean;
+        rows: {
+          metric: string;
+          verdict: string;
+          comparedWith: string | null;
+          vsBaseline?: unknown;
+        }[];
+        untracked: string[];
+        improved: string[];
+      }>();
+      expect(body.period).toEqual({
+        kind: 'week',
+        start: '2026-11-23',
+        end: '2026-11-29',
+        days: 7,
+      });
+      expect(body.inProgress).toBe(false);
+      expect(body.rows.find((row) => row.metric === 'inquiries')).toMatchObject({
+        verdict: 'improved',
+        comparedWith: 'baseline',
+        vsBaseline: { difference: 2, changePct: 200 },
+      });
+      expect(body.rows.find((row) => row.metric === 'line_friends')).toMatchObject({
+        verdict: 'improved',
+        vsBaseline: { difference: 30, changePct: 25 },
+      });
+      expect(body.improved).toEqual(expect.arrayContaining(['inquiries', 'line_friends']));
+      expect(body.untracked).toContain('search_clicks');
+
+      // Another tenant sees nothing, even with both ids.
+      const outsider = await seed('agency_owner');
+      expect((await call(outsider.subject, 'GET', `${base}/baselines`)).statusCode).toBe(404);
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${outsider.tenantId}/brands/${brandId}/progress/report?period=month`,
+          )
+        ).statusCode,
+      ).toBe(404);
+
+      const audited = await withClient(adminUrl, (client) =>
+        client.query(
+          "SELECT action FROM core.audit_events WHERE tenant_id = $1 AND action LIKE 'reporting.%' ORDER BY seq",
+          [owner.tenantId],
+        ),
+      );
+      expect(audited.rows.map((row: { action: string }) => row.action)).toEqual([
+        'reporting.observation_recorded',
+        'reporting.observation_recorded',
+        'reporting.baseline_captured',
+        'reporting.observation_recorded',
+        'reporting.observation_recorded',
+      ]);
     });
   });
 

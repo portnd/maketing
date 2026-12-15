@@ -63,3 +63,9 @@ export {
   createLocalSearchBrandFacts,
   type BrandBrainReader,
 } from './infrastructure/brand-facts.js';
+export type {
+  DayRange,
+  LocalSearchReportingFacts,
+  ReportingBrandRef,
+} from './application/reporting-facts.js';
+export { createLocalSearchReportingFacts } from './infrastructure/kysely-reporting-facts.js';

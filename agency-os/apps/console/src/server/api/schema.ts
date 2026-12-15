@@ -19229,6 +19229,601 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/progress/baselines': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A brand's current baseline with its frozen figures, and the baselines it replaced
+     * @description `current` is null until a baseline is captured. `history` lists every baseline, newest first (at most 20), the current one included. A figure is `not_tracked` when the brand had no data for it before marketing started; money is in the minor unit of `currency`.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              current: {
+                /** Format: date-time */
+                capturedAt: string;
+                capturedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** Format: uuid */
+                id: string;
+                /** Format: date */
+                marketingStart: string;
+                metrics: {
+                  coveredDays?: number;
+                  currency: string | null;
+                  metric: string;
+                  /** Format: date */
+                  observedOn?: string;
+                  /** @enum {string} */
+                  status: 'measured' | 'partial' | 'not_tracked';
+                  value?: number;
+                }[];
+                note?: string;
+                /** @enum {string} */
+                status: 'current' | 'superseded';
+                /** Format: date-time */
+                supersededAt?: string;
+                supersededReason?: string;
+                window: {
+                  /** Format: date */
+                  end: string;
+                  /** Format: date */
+                  start: string;
+                };
+                windowDays: number;
+              } | null;
+              history: {
+                /** Format: date-time */
+                capturedAt: string;
+                capturedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** Format: uuid */
+                id: string;
+                /** Format: date */
+                marketingStart: string;
+                note?: string;
+                /** @enum {string} */
+                status: 'current' | 'superseded';
+                /** Format: date-time */
+                supersededAt?: string;
+                supersededReason?: string;
+                window: {
+                  /** Format: date */
+                  end: string;
+                  /** Format: date */
+                  start: string;
+                };
+                windowDays: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Capture the baseline: freeze every metric over the days before marketing started
+     * @description Reads every engine over the `windowDays` days (28, 56 or 90; default 28) before `marketingStart` (no later than today in Bangkok, at most a year back), and levels (followers, rating) as of `marketingStart`, then freezes them. A brand has one current baseline: capturing again needs a `replaceReason` (409 without one) and keeps the old one as history. Audited as `reporting.baseline_captured`.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: date */
+            marketingStart: string;
+            note?: string;
+            replaceReason?: string;
+            /** @enum {number} */
+            windowDays?: 28 | 56 | 90;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              capturedAt: string;
+              capturedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              id: string;
+              /** Format: date */
+              marketingStart: string;
+              metrics: {
+                coveredDays?: number;
+                currency: string | null;
+                metric: string;
+                /** Format: date */
+                observedOn?: string;
+                /** @enum {string} */
+                status: 'measured' | 'partial' | 'not_tracked';
+                value?: number;
+              }[];
+              note?: string;
+              /** @enum {string} */
+              status: 'current' | 'superseded';
+              /** Format: date-time */
+              supersededAt?: string;
+              supersededReason?: string;
+              window: {
+                /** Format: date */
+                end: string;
+                /** Format: date */
+                start: string;
+              };
+              windowDays: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/progress/observations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Counts recorded by hand (followers, LINE friends, inquiries), newest first
+     * @description Keyset paging: pass the last `id` as `before` for the next page. `limit` 1–200, default 50.
+     */
+    get: {
+      parameters: {
+        query?: {
+          before?: string;
+          limit?: number;
+          metric?:
+            | 'inquiries'
+            | 'line_friends'
+            | 'facebook_followers'
+            | 'instagram_followers'
+            | 'tiktok_followers'
+            | 'youtube_subscribers';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date */
+                from: string;
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                metric:
+                  | 'inquiries'
+                  | 'line_friends'
+                  | 'facebook_followers'
+                  | 'instagram_followers'
+                  | 'tiktok_followers'
+                  | 'youtube_subscribers';
+                note?: string;
+                recordedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** @enum {string} */
+                source: 'public_page' | 'platform_insights' | 'client' | 'team';
+                sourceUrl?: string;
+                /** Format: date */
+                to: string;
+                /** Format: date-time */
+                updatedAt: string;
+                value: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Record a count no connector reaches: followers or LINE friends on a day, inquiries over a range
+     * @description Followers and friends are read on one day (`from`, leave out `to`); inquiries cover `from`–`to` (at most 92 days, none after today). `public_page` counts need the page in `sourceUrl`. The same metric and days again corrects the value (`corrected: true`); a range overlapping another count of the metric is 409. Audited with the counts only.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: date */
+            from: string;
+            /** @enum {string} */
+            metric:
+              | 'inquiries'
+              | 'line_friends'
+              | 'facebook_followers'
+              | 'instagram_followers'
+              | 'tiktok_followers'
+              | 'youtube_subscribers';
+            note?: string;
+            /** @enum {string} */
+            source: 'public_page' | 'platform_insights' | 'client' | 'team';
+            /** Format: uri */
+            sourceUrl?: string;
+            /** Format: date */
+            to?: string;
+            value: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              corrected: boolean;
+              observation: {
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date */
+                from: string;
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                metric:
+                  | 'inquiries'
+                  | 'line_friends'
+                  | 'facebook_followers'
+                  | 'instagram_followers'
+                  | 'tiktok_followers'
+                  | 'youtube_subscribers';
+                note?: string;
+                recordedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** @enum {string} */
+                source: 'public_page' | 'platform_insights' | 'client' | 'team';
+                sourceUrl?: string;
+                /** Format: date */
+                to: string;
+                /** Format: date-time */
+                updatedAt: string;
+                value: number;
+              };
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/progress/report': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Progress report: a week or month against the period before and the baseline
+     * @description Weeks run Monday to Sunday, months by the calendar, in Bangkok days. Without `start`, the last period that has ended; a period still running is counted through today (`inProgress`). Flows are compared per covered day, so a week, a month and a 28-day baseline compare fairly; `baselinePace` is the baseline rate over this period. `verdict` is judged against the baseline when it is tracked, else the previous period: changes under 5 % (0.1★ for ratings) are steady, tiny volumes are `low_volume`, ad spend is `neutral`. `untracked` lists metrics the brand does not measure yet.
+     */
+    get: {
+      parameters: {
+        query: {
+          period: 'week' | 'month';
+          start?: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              baseline: {
+                /** Format: date-time */
+                capturedAt: string;
+                capturedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** Format: uuid */
+                id: string;
+                /** Format: date */
+                marketingStart: string;
+                note?: string;
+                /** @enum {string} */
+                status: 'current' | 'superseded';
+                /** Format: date-time */
+                supersededAt?: string;
+                supersededReason?: string;
+                window: {
+                  /** Format: date */
+                  end: string;
+                  /** Format: date */
+                  start: string;
+                };
+                windowDays: number;
+              } | null;
+              declined: (
+                | 'search_clicks'
+                | 'search_impressions'
+                | 'sessions'
+                | 'key_events'
+                | 'revenue'
+                | 'meta_spend'
+                | 'meta_leads'
+                | 'meta_purchases'
+                | 'gbp_rating'
+                | 'gbp_reviews'
+                | 'new_reviews'
+                | 'new_deals'
+                | 'deals_won'
+                | 'won_value'
+                | 'bookings_requested'
+                | 'bookings_completed'
+                | 'content_published'
+                | 'inquiries'
+                | 'line_friends'
+                | 'facebook_followers'
+                | 'instagram_followers'
+                | 'tiktok_followers'
+                | 'youtube_subscribers'
+              )[];
+              improved: (
+                | 'search_clicks'
+                | 'search_impressions'
+                | 'sessions'
+                | 'key_events'
+                | 'revenue'
+                | 'meta_spend'
+                | 'meta_leads'
+                | 'meta_purchases'
+                | 'gbp_rating'
+                | 'gbp_reviews'
+                | 'new_reviews'
+                | 'new_deals'
+                | 'deals_won'
+                | 'won_value'
+                | 'bookings_requested'
+                | 'bookings_completed'
+                | 'content_published'
+                | 'inquiries'
+                | 'line_friends'
+                | 'facebook_followers'
+                | 'instagram_followers'
+                | 'tiktok_followers'
+                | 'youtube_subscribers'
+              )[];
+              inProgress: boolean;
+              period: {
+                days: number;
+                /** Format: date */
+                end: string;
+                /** @enum {string} */
+                kind: 'week' | 'month';
+                /** Format: date */
+                start: string;
+              };
+              previousPeriod: {
+                days: number;
+                /** Format: date */
+                end: string;
+                /** @enum {string} */
+                kind: 'week' | 'month';
+                /** Format: date */
+                start: string;
+              };
+              rows: {
+                /** @enum {string} */
+                area:
+                  | 'search'
+                  | 'website'
+                  | 'ads'
+                  | 'local'
+                  | 'sales'
+                  | 'booking'
+                  | 'content'
+                  | 'audience';
+                baseline: {
+                  coveredDays?: number;
+                  /** Format: date */
+                  observedOn?: string;
+                  perDay?: number;
+                  /** @enum {string} */
+                  status: 'measured' | 'partial' | 'not_tracked';
+                  value?: number;
+                } | null;
+                baselinePace?: number;
+                comparedWith: ('baseline' | 'previous') | null;
+                currency: string | null;
+                current: {
+                  coveredDays?: number;
+                  /** Format: date */
+                  observedOn?: string;
+                  perDay?: number;
+                  /** @enum {string} */
+                  status: 'measured' | 'partial' | 'not_tracked';
+                  value?: number;
+                };
+                /** @enum {string} */
+                direction: 'up' | 'down' | 'neutral';
+                /** @enum {string} */
+                kind: 'flow' | 'level';
+                label: string;
+                /** @enum {string} */
+                metric:
+                  | 'search_clicks'
+                  | 'search_impressions'
+                  | 'sessions'
+                  | 'key_events'
+                  | 'revenue'
+                  | 'meta_spend'
+                  | 'meta_leads'
+                  | 'meta_purchases'
+                  | 'gbp_rating'
+                  | 'gbp_reviews'
+                  | 'new_reviews'
+                  | 'new_deals'
+                  | 'deals_won'
+                  | 'won_value'
+                  | 'bookings_requested'
+                  | 'bookings_completed'
+                  | 'content_published'
+                  | 'inquiries'
+                  | 'line_friends'
+                  | 'facebook_followers'
+                  | 'instagram_followers'
+                  | 'tiktok_followers'
+                  | 'youtube_subscribers';
+                previous: {
+                  coveredDays?: number;
+                  /** Format: date */
+                  observedOn?: string;
+                  perDay?: number;
+                  /** @enum {string} */
+                  status: 'measured' | 'partial' | 'not_tracked';
+                  value?: number;
+                };
+                /** @enum {string} */
+                unit: 'count' | 'money' | 'rating';
+                /** @enum {string} */
+                verdict:
+                  'improved' | 'declined' | 'steady' | 'low_volume' | 'neutral' | 'no_comparison';
+                vsBaseline?: {
+                  changePct?: number;
+                  difference: number;
+                };
+                vsPrevious?: {
+                  changePct?: number;
+                  difference: number;
+                };
+              }[];
+              /** Format: date */
+              through: string;
+              untracked: (
+                | 'search_clicks'
+                | 'search_impressions'
+                | 'sessions'
+                | 'key_events'
+                | 'revenue'
+                | 'meta_spend'
+                | 'meta_leads'
+                | 'meta_purchases'
+                | 'gbp_rating'
+                | 'gbp_reviews'
+                | 'new_reviews'
+                | 'new_deals'
+                | 'deals_won'
+                | 'won_value'
+                | 'bookings_requested'
+                | 'bookings_completed'
+                | 'content_published'
+                | 'inquiries'
+                | 'line_friends'
+                | 'facebook_followers'
+                | 'instagram_followers'
+                | 'tiktok_followers'
+                | 'youtube_subscribers'
+              )[];
+              weeksSinceStart?: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/reports/marketing-daily': {
     parameters: {
       query?: never;

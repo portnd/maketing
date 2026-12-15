@@ -129,3 +129,5 @@ export {
 export { createKyselyContentUnitOfWork } from './infrastructure/kysely-content.js';
 export { createContentInsightsReader } from './infrastructure/kysely-content-insights.js';
 export { createPublishedTenantDirectory } from './infrastructure/kysely-item-embeddings.js';
+export type { ContentActivity, ContentReportingFacts } from './application/reporting-facts.js';
+export { createContentReportingFacts } from './infrastructure/kysely-reporting-facts.js';
