@@ -9,6 +9,7 @@ import {
   url,
 } from '@agency-os/config';
 import { bookingDataKeysSchema, bookingLookupKeySchema } from '@agency-os/booking';
+import { mediaLinkKeySchema } from '@agency-os/content';
 import { vaultPublicKeysSchema } from '@agency-os/vault';
 import { z } from 'zod';
 
@@ -86,6 +87,11 @@ export const apiConfigSchema = z
       .regex(/^\/[^\0]*$/, 'must be an absolute path')
       .max(4096)
       .optional(),
+    /**
+     * Signs the hour-long links Instagram fetches images from (ADR 0053 §4); the worker has the
+     * same key. Without it no link opens.
+     */
+    MEDIA_LINK_KEY: mediaLinkKeySchema.optional(),
     /** Bytes one workspace may keep there; the disk is shared. */
     MEDIA_QUOTA_BYTES: positiveInteger.prefault('5368709120'),
 

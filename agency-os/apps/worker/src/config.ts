@@ -1,4 +1,5 @@
 import { parseServiceAccountKey } from '@agency-os/analytics';
+import { mediaLinkKeySchema } from '@agency-os/content';
 import {
   booleanFlag,
   logLevel,
@@ -77,6 +78,22 @@ export const workerConfigSchema = z
     ANALYTICS_SCHEDULE_ENABLED: booleanFlag.prefault('true'),
     /** The 5-minute booking reminder schedule (ADR 0032 §7); off where none should run. */
     BOOKING_REMINDER_SCHEDULE_ENABLED: booleanFlag.prefault('true'),
+
+    /**
+     * Posting to Facebook and Instagram (ADR 0053 §4). The same media folder as the API's, mounted
+     * read-only, plus VAULT_PRIVATE_KEYS: without both, approved posts wait.
+     */
+    MEDIA_ROOT: z
+      .string()
+      .regex(/^\/[^\0]*$/, 'must be an absolute path')
+      .max(4096)
+      .optional(),
+    /** The API's key for signed image links; Instagram photos wait without it and PUBLIC_API_URL. */
+    MEDIA_LINK_KEY: mediaLinkKeySchema.optional(),
+    /** Where Meta's servers reach the API, e.g. https://api.agency.how.co.th. */
+    PUBLIC_API_URL: url(['https:']).optional(),
+    /** The 5-minute posting schedule; off where nothing may be posted. */
+    CONTENT_POSTING_SCHEDULE_ENABLED: booleanFlag.prefault('true'),
 
     OUTBOX_BATCH_SIZE: positiveInteger.prefault('50'),
     OUTBOX_IDLE_INTERVAL_MS: positiveInteger.prefault('1000'),

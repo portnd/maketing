@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import type { FormState } from '../server/actions/form-state';
 import * as content from '../server/actions/content-handlers';
 import { setContentMedia } from '../server/actions/content-media-handlers';
+import * as publishing from '../server/actions/content-publishing-handlers';
 import * as feedback from '../server/actions/feedback-handlers';
 import * as growth from '../server/actions/growth-handlers';
 import * as insight from '../server/actions/insight-handlers';
@@ -349,6 +350,46 @@ export async function setContentMediaAction(
   assetIds: readonly string[],
 ): Promise<FormState> {
   return finish(await setContentMedia(await requireApi('/'), tenantId, brandId, itemId, assetIds));
+}
+
+export async function connectChannelsAction(
+  tenantId: string,
+  brandId: string,
+  token: string,
+  pageId?: string,
+): Promise<publishing.ConnectState> {
+  const { revalidate, ...result } = await publishing.connectChannels(
+    await requireApi('/'),
+    tenantId,
+    brandId,
+    token,
+    pageId,
+  );
+  if (revalidate !== undefined) revalidatePath(revalidate);
+  return result;
+}
+
+export async function setAutoPostAction(
+  tenantId: string,
+  brandId: string,
+  channel: string,
+  on: boolean,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await publishing.setAutoPost(await requireApi('/'), tenantId, brandId, channel, on),
+  );
+}
+
+export async function markNotPostedAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await publishing.markNotPosted(await requireApi('/'), tenantId, brandId, itemId));
 }
 
 export async function reviewContentAction(

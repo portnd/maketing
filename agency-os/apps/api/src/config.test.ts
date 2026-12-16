@@ -55,6 +55,13 @@ describe('apiConfigSchema', () => {
     expect(result.ok && result.value.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?.port).toBe('4318');
   });
 
+  it('takes a media link key of 32 bytes only', () => {
+    const load = (MEDIA_LINK_KEY: string) =>
+      loadConfig(apiConfigSchema, { ...minimal, MEDIA_LINK_KEY });
+    expect(load(Buffer.alloc(32, 1).toString('base64')).ok).toBe(true);
+    expect(load('short').ok).toBe(false);
+  });
+
   it('takes an absolute media folder only', () => {
     const load = (MEDIA_ROOT: string) => loadConfig(apiConfigSchema, { ...minimal, MEDIA_ROOT });
     const good = load('/var/lib/agency-os/media');

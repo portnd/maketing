@@ -49,6 +49,23 @@ describe('workerConfigSchema', () => {
     expect(result.ok && result.value.GOOGLE_SERVICE_ACCOUNT_KEY).toBeUndefined();
   });
 
+  it('posts by default, and checks the folder, the link key and the public address', () => {
+    const result = loadConfig(workerConfigSchema, minimal);
+    expect(result.ok && result.value.CONTENT_POSTING_SCHEDULE_ENABLED).toBe(true);
+    expect(result.ok && result.value.MEDIA_ROOT).toBeUndefined();
+    const posting = {
+      MEDIA_ROOT: '/var/lib/agency-os/media',
+      MEDIA_LINK_KEY: Buffer.alloc(32, 1).toString('base64'),
+      PUBLIC_API_URL: 'https://api.example.com',
+    };
+    expect(loadConfig(workerConfigSchema, { ...minimal, ...posting }).ok).toBe(true);
+    expect(issuePaths({ ...minimal, MEDIA_ROOT: 'media' })).toEqual(['MEDIA_ROOT']);
+    expect(issuePaths({ ...minimal, MEDIA_LINK_KEY: 'short' })).toEqual(['MEDIA_LINK_KEY']);
+    expect(issuePaths({ ...minimal, PUBLIC_API_URL: 'http://api.example.com' })).toEqual([
+      'PUBLIC_API_URL',
+    ]);
+  });
+
   it('runs PageSpeed keyless without a Google API key and keeps a configured one secret', () => {
     const keyless = loadConfig(workerConfigSchema, minimal);
     expect(keyless.ok && keyless.value.GOOGLE_API_KEY).toBeUndefined();

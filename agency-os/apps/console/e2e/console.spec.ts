@@ -307,6 +307,17 @@ test('a post keeps its pictures and video, and the client sees them before appro
   await form.getByRole('button', { name: 'บันทึก' }).click();
   await expect(page).toHaveURL(/\/content\/[0-9a-f-]{36}$/);
 
+  // The post says what the system will do with it, and the brand's Page is not connected yet.
+  await expect(page.getByText('โพสต์อัตโนมัติได้เฉพาะรูปแบบแคปชั่น')).toBeVisible();
+  const post = new URL(page.url()).pathname;
+  await page.goto(`${post.slice(0, post.lastIndexOf('/'))}/channels`);
+  await expect(page.getByText('ยังไม่ได้เชื่อมเพจ')).toBeVisible();
+  // Refused before anything is sent to Facebook.
+  await page.getByLabel('โทเค็นของเพจ').fill('cut-short');
+  await page.getByRole('button', { name: 'เชื่อมเพจ' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'โทเค็นไม่ครบ' })).toBeVisible();
+  await page.goto(post);
+
   // A real JPEG, shown back from the library: the browser decodes it, so the bytes are intact.
   const picker = page.getByLabel('เพิ่มรูปหรือวิดีโอ');
   const upload = page.getByRole('button', { name: 'อัปโหลด' });

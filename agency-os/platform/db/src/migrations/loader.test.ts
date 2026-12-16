@@ -102,6 +102,7 @@ describe('loadMigrations', () => {
       'booking_bookings_created_index',
       'pipeline_deals_created_index',
       'content_media',
+      'content_publishing',
     ]);
   });
 });

@@ -62,19 +62,30 @@ Constraints:
 ### 4. Posting is a separate, narrow step
 
 - **`content.channel_accounts`**: a brand's Facebook Page or Instagram account, with its token in
-  the vault. Auto-posting is **off** until a person turns it on for that account.
-- **`content.publications`**: one row per item and posting attempt group: status, external ids,
-  attempts and the last error code.
+  the vault. Auto-posting is **off** until a person turns it on for that account, and only posts
+  planned after that moment go out (`auto_post_since`), so nothing old is posted by surprise.
+- A person connects an account by pasting a Meta token once. The API asks Meta which Pages it
+  reaches and keeps only the chosen **Page's own token**, sealed; the pasted token is not stored.
+  Connecting another Page turns auto-posting off again. Only the worker can open the token.
+- **`content.publications`**: one row per item and planned time: status, external ids, attempts and
+  the last error code. At most one row of an item is open. Trying again after a failure needs a new
+  time from a person.
 - A schedule looks every 5 minutes for items that are `scheduled`, due, approved by a person, and
   on a channel account with auto-posting on. Nothing else is ever posted.
+- Only `caption` items go out: the body of a script or a carousel is instructions for whoever makes
+  it, not a post. Text alone (Facebook), up to 10 images, or one video as a Reel. The console shows
+  the exact text before approval, without Markdown marks and with the hashtags.
 - **Never post twice.** Meta's publish calls are not idempotent. The step is recorded before the
   call. If the outcome is unknown (a timeout after sending), the publication becomes
   `needs_check` and a person looks; it is never retried automatically. Failures that certainly
   happened before publishing are retried with backoff.
-- A post more than 6 hours late is not sent: it becomes `needs_check`.
+- A post more than 6 hours late is not sent: it becomes `failed` with the reason.
+- A refused token or a missing permission stops the whole account (`needs_attention`) until it is
+  connected again, instead of failing its posts one by one.
 - Instagram images need a public URL. The API serves them at an unguessable, signed address that
   works for one file and expires in 1 hour.
-- Media marked `ai_generated` is sent with Meta's `is_ai_generated` flag.
+- Media marked `ai_generated` is sent with Meta's `is_ai_generated` flag. Meta documents no such
+  label for a Page's photo post, so an AI picture for Facebook is left to a person.
 - TikTok, LINE, LinkedIn and Google Business Profile stay manual until their access exists. TikTok
   needs an audited app to post publicly; drafts to the user's inbox are the first step there.
 

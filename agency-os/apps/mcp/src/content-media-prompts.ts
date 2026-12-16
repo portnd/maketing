@@ -34,6 +34,8 @@ Steps:
 5. Export, then call import_content_media with each download link right away, with an honest origin and an alt text, and set_content_item_media with the files in order.
 6. Show the user what is attached and ask whether to submit the post for review (submit_content_for_review). A person approves the words and these exact files together in the Ops Console.
 
+The system can post an approved and scheduled item by itself when it has the format caption, the channel facebook or instagram, and a Page the brand connected with auto-posting on. Its body is then posted word for word with the hashtags, so it must hold the post's own words only, no shot list or slide notes. An AI picture for Facebook is posted by hand, so that a person can label it.
+
 If the Canva tools are not connected, say so and stop after step 3: give the shot list or the slide texts, and never claim a file was made.
 
 ${SIZES}

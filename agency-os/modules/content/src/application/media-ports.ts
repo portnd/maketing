@@ -31,6 +31,8 @@ export interface MediaStore {
     ref: AssetRef,
     range?: { readonly start: number; readonly end: number },
   ): Promise<AsyncIterable<Uint8Array> | undefined>;
+  /** The file as a disk-backed Blob, for uploads that must state their length. */
+  blob(ref: AssetRef): Promise<Blob | undefined>;
   remove(ref: AssetRef): Promise<void>;
 }
 

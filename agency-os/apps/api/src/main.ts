@@ -40,6 +40,9 @@ import {
   createFileMediaStore,
   createMediaFetcher,
   createMediaLibraryService,
+  createMediaLinks,
+  createMetaChannelDirectory,
+  createPublishingService,
   createKyselyContentUnitOfWork,
   createContentReportingFacts,
 } from '@agency-os/content';
@@ -111,6 +114,7 @@ import { createBookingAdapter } from './adapters/booking.js';
 import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
 import { createContentMediaAdapter } from './adapters/content-media.js';
+import { createContentPublishingAdapter } from './adapters/content-publishing.js';
 import { createContentAdapter, createContentBrandSource } from './adapters/content.js';
 import {
   createFeedbackAdapter,
@@ -406,18 +410,40 @@ const content = createContentService({
 });
 
 // The media library (ADR 0053): bytes on a private disk, rows in the content schema.
+const contentUow = createKyselyContentUnitOfWork({
+  db,
+  ids: uuidV7Generator,
+  clock: systemClock,
+  vaultKey,
+});
+const mediaStore =
+  config.MEDIA_ROOT === undefined ? undefined : createFileMediaStore(config.MEDIA_ROOT);
 const mediaLibrary =
-  config.MEDIA_ROOT === undefined
+  mediaStore === undefined
     ? undefined
     : createMediaLibraryService({
-        uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+        uow: contentUow,
         brands: createContentBrandSource(brandBrain),
-        store: createFileMediaStore(config.MEDIA_ROOT),
+        store: mediaStore,
         fetcher: createMediaFetcher(),
         ids: uuidV7Generator,
         clock: systemClock,
         quotaBytes: config.MEDIA_QUOTA_BYTES,
       });
+
+// Posting to the brands' channels (ADR 0053 §4). The API connects accounts and shows what
+// happened; only the worker can open a token and post.
+const channelPublishing = createPublishingService({
+  uow: contentUow,
+  brands: createContentBrandSource(brandBrain),
+  directory: createMetaChannelDirectory(),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
+const mediaLinks =
+  config.MEDIA_LINK_KEY === undefined
+    ? undefined
+    : createMediaLinks({ key: config.MEDIA_LINK_KEY, clock: systemClock });
 
 // Brand research (ADR 0047) and website launches (ADR 0044): analytics, insight and content only
 // through their public services. Keyword Planner and YouTube fail closed until their credentials
@@ -540,6 +566,10 @@ const app = await buildApp({
   pipeline: createPipelineAdapter(pipeline),
   content: createContentAdapter(content, createLandingPageSource(growth)),
   contentMedia: createContentMediaAdapter(mediaLibrary),
+  contentPublishing: createContentPublishingAdapter(channelPublishing, {
+    links: mediaLinks,
+    store: mediaStore,
+  }),
   feedback: createFeedbackAdapter(
     createFeedbackService({
       uow: createKyselyFeedbackUnitOfWork({

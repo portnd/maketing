@@ -18,6 +18,19 @@ grep -o '\${[A-Z_]*' "$here/compose.yaml" | tr -d '${' | sort -u | sed 's/$/=ci-
 
 docker compose --project-directory "$work" -f "$work/compose.yaml" config --format json > "$work/config.json"
 
+# Posting (ADR 0053 §4): without its key in .env the variable must be absent, not empty, or the API
+# and the worker refuse to start.
+python3 - "$work/config.json" <<'PY'
+import json, sys
+services = json.load(open(sys.argv[1]))["services"]
+for name in ("api", "worker"):
+    if services[name]["environment"].get("MEDIA_LINK_KEY") == "":
+        sys.exit(f"{name}: MEDIA_LINK_KEY is empty instead of absent")
+mounts = [v for v in services["worker"]["volumes"] if v["target"] == "/var/lib/agency-os/media"]
+if not mounts or not mounts[0].get("read_only"):
+    sys.exit("worker: the media volume must be mounted read-only")
+PY
+
 hosts=$(sed -n '/^healthy()/,/^}/p' "$here/ci-deploy.sh" | grep -o 'http://[a-z0-9-]*' | sed 's#http://##' | sort -u)
 [ -n "$hosts" ] || { echo "no health-check hosts found in ci-deploy.sh" >&2; exit 1; }
 

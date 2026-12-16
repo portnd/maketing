@@ -13,9 +13,11 @@ import {
 } from '@agency-os/db';
 import { ok, type Clock, type IdGenerator, type TenantId, type UserId } from '@agency-os/kernel';
 import { enqueueOutboxEvent } from '@agency-os/outbox';
+import type { VaultPublicKey } from '@agency-os/vault';
 import { sql, type Selectable } from 'kysely';
 import { itemEmbeddingStore } from './kysely-item-embeddings.js';
 import { mediaAssetStore } from './kysely-media.js';
+import { channelCredentials, publishingStore } from './kysely-publishing.js';
 import { narrow } from './narrow.js';
 import type {
   ContentItemStore,
@@ -504,6 +506,8 @@ export function createKyselyContentUnitOfWork(deps: {
   readonly db: Database;
   readonly ids: IdGenerator;
   readonly clock: Clock;
+  /** Seals channel tokens; needed only where channels are connected (the API). */
+  readonly vaultKey?: VaultPublicKey | undefined;
 }): ContentUnitOfWork {
   return {
     run: (scope, work) =>
@@ -515,6 +519,8 @@ export function createKyselyContentUnitOfWork(deps: {
           rounds: roundStore(trx, scope.tenantId),
           embeddings: itemEmbeddingStore(trx, scope.tenantId),
           media: mediaAssetStore(trx, scope.tenantId),
+          publishing: publishingStore(trx, scope.tenantId),
+          credentials: channelCredentials(trx, scope.tenantId, deps),
           effects: {
             audit: (event) =>
               appendAuditEvent(trx, { ...event, tenantId: scope.tenantId }, deps.ids),

@@ -22,6 +22,9 @@ import type {
   ContentAction,
   MediaMimeType,
   MediaOrigin,
+  PostingChannel,
+  PostProblem,
+  PublicationStatus,
   MediaSource,
   ContentAudience,
   ContentChannel,
@@ -1389,6 +1392,80 @@ export interface ContentMediaPort {
     itemId: string,
     assetIds: readonly string[],
   ): Promise<Result<MediaAssetDto[], AppError>>;
+}
+
+export interface ChannelAccountDto {
+  readonly channel: PostingChannel;
+  readonly externalId: string;
+  readonly displayName: string;
+  readonly status: 'active' | 'needs_attention';
+  readonly lastError?: string;
+  readonly autoPost: boolean;
+  readonly autoPostSince?: string;
+}
+
+export interface PublicationDto {
+  readonly status: PublicationStatus;
+  readonly plannedAt: string;
+  readonly sentAt?: string;
+  readonly retryAt?: string;
+  readonly liveUrl?: string;
+  readonly error?: string;
+}
+
+export interface ChannelsDto {
+  readonly accounts: ChannelAccountDto[];
+  readonly problems: {
+    readonly itemId: string;
+    readonly title: string;
+    readonly channel: PostingChannel;
+    readonly status: 'failed' | 'needs_check';
+    readonly error: string;
+    readonly plannedAt: string;
+  }[];
+}
+
+export type ConnectChannelsDto =
+  | { readonly outcome: 'connected'; readonly accounts: ChannelAccountDto[] }
+  | {
+      readonly outcome: 'choose_page';
+      readonly pages: { readonly id: string; readonly name: string }[];
+    };
+
+export interface ItemPublishingDto {
+  readonly text: string;
+  readonly problem?: PostProblem;
+  readonly account?: ChannelAccountDto;
+  readonly willPost: boolean;
+  readonly publication?: PublicationDto;
+}
+
+/** Posting to a brand's channels as the HTTP layer sees it (ADR 0053 §4). */
+export interface ContentPublishingPort {
+  listChannels(scope: TenantAccessScope, brandId: string): Promise<Result<ChannelsDto, AppError>>;
+  connect(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: { readonly token: string; readonly pageId?: string | undefined },
+  ): Promise<Result<ConnectChannelsDto, AppError>>;
+  setAutoPost(
+    scope: TenantAccessScope,
+    brandId: string,
+    channel: PostingChannel,
+    on: boolean,
+  ): Promise<Result<ChannelAccountDto, AppError>>;
+  itemPublishing(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<ItemPublishingDto, AppError>>;
+  markNotPosted(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<PublicationDto, AppError>>;
+  /** The image behind a signed link, for a platform that has no sign-in here. */
+  openLink(token: string): Promise<AsyncIterable<Uint8Array> | undefined>;
 }
 
 /** The Content Engine as the HTTP layer sees it (ADR 0037): ids validated, ISO dates out. */

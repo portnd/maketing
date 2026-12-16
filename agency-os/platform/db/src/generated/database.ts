@@ -423,6 +423,23 @@ export interface BrandBrainProfiles {
   version: Int8;
 }
 
+export interface ContentChannelAccounts {
+  auto_post_since: Timestamp | null;
+  brand_id: string;
+  channel: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  credential_id: string;
+  display_name: string;
+  external_id: string;
+  id: string;
+  last_error: string | null;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ContentItemEmbeddings {
   brand_id: string;
   created_at: Generated<Timestamp>;
@@ -549,6 +566,25 @@ export interface ContentMediaAssets {
   source: string;
   tenant_id: string;
   width: Int8;
+}
+
+export interface ContentPublications {
+  account_id: string;
+  attempts: Generated<Int8>;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  error: string | null;
+  external_id: string | null;
+  id: string;
+  item_id: string;
+  live_url: string | null;
+  planned_at: Timestamp;
+  prepared: Json | null;
+  retry_at: Timestamp | null;
+  sent_at: Timestamp | null;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface CoreApprovalRequests {
@@ -1767,12 +1803,14 @@ export interface DB {
   'brand_brain.documents': BrandBrainDocuments;
   'brand_brain.profile_extractions': BrandBrainProfileExtractions;
   'brand_brain.profiles': BrandBrainProfiles;
+  'content.channel_accounts': ContentChannelAccounts;
   'content.item_embeddings': ContentItemEmbeddings;
   'content.item_media': ContentItemMedia;
   'content.item_metrics': ContentItemMetrics;
   'content.item_reviews': ContentItemReviews;
   'content.items': ContentItems;
   'content.media_assets': ContentMediaAssets;
+  'content.publications': ContentPublications;
   'core.approval_requests': CoreApprovalRequests;
   'core.audit_chain_heads': CoreAuditChainHeads;
   'core.audit_events': CoreAuditEvents;

@@ -815,6 +815,9 @@ importers:
       '@agency-os/audit':
         specifier: workspace:*
         version: link:../../platform/audit
+      '@agency-os/config':
+        specifier: workspace:*
+        version: link:../../platform/config
       '@agency-os/db':
         specifier: workspace:*
         version: link:../../platform/db
@@ -827,9 +830,15 @@ importers:
       '@agency-os/outbox':
         specifier: workspace:*
         version: link:../../platform/outbox
+      '@agency-os/vault':
+        specifier: workspace:*
+        version: link:../../platform/vault
       kysely:
         specifier: 0.29.9
         version: 0.29.9
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@agency-os/testing':
         specifier: workspace:*

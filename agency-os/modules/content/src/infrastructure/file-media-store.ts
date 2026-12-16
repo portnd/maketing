@@ -1,6 +1,6 @@
 import { AppError, err, ok } from '@agency-os/kernel';
 import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, openAsBlob } from 'node:fs';
 import { mkdir, open, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { AssetRef, MediaStore } from '../application/media-ports.js';
@@ -19,6 +19,17 @@ export function createFileMediaStore(root: string): MediaStore {
     const parts = [ref.tenantId, ref.brandId, ref.assetId];
     if (!parts.every((part) => UUID.test(part))) throw new Error('Invalid media key');
     return join(root, ...parts);
+  }
+
+  async function existing(ref: AssetRef): Promise<string | undefined> {
+    const path = pathOf(ref);
+    try {
+      await stat(path);
+      return path;
+    } catch (error) {
+      if (isMissing(error)) return undefined;
+      throw error;
+    }
   }
 
   return {
@@ -76,14 +87,13 @@ export function createFileMediaStore(root: string): MediaStore {
     },
 
     async open(ref, range) {
-      const path = pathOf(ref);
-      try {
-        await stat(path);
-      } catch (error) {
-        if (isMissing(error)) return undefined;
-        throw error;
-      }
-      return createReadStream(path, range);
+      const path = await existing(ref);
+      return path === undefined ? undefined : createReadStream(path, range);
+    },
+
+    async blob(ref) {
+      const path = await existing(ref);
+      return path === undefined ? undefined : openAsBlob(path);
     },
 
     remove: (ref) => rm(pathOf(ref), { force: true }),

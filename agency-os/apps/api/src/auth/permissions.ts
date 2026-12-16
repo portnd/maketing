@@ -34,6 +34,7 @@ export const PERMISSIONS = [
   'content.read',
   'content.write',
   'content.approve',
+  'content.publish.manage',
   'feedback.read',
   'feedback.write',
   'feedback.approve',
@@ -113,6 +114,10 @@ export type Permission = (typeof PERMISSIONS)[number];
  * - content.approve: the sign-off before anything goes out, by the same people who approve the
  *   Brand Profile (brand.profile.approve): the Creative Director side (agency_owner, creative)
  *   and the client side (client_admin, client_approver).
+ *
+ * - content.publish.manage: connects a brand's Facebook Page and Instagram account and turns
+ *   auto-posting on or off (ADR 0053): whoever answers for what appears in the brand's name
+ *   without another look. agency_owner for the agency, client_admin for the client.
  *
  * Feedback Loop (ADR 0038). Questions are stored de-identified; an approved gap document becomes
  * knowledge Brand Brain answers customers from:
@@ -259,6 +264,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'content.publish.manage',
     'feedback.read',
     'feedback.write',
     'feedback.approve',
@@ -426,6 +432,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'content.read',
     'content.write',
     'content.approve',
+    'content.publish.manage',
     'feedback.read',
     'feedback.write',
     'feedback.approve',

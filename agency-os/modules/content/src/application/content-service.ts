@@ -5,7 +5,6 @@ import {
   ok,
   type Clock,
   type IdGenerator,
-  type JsonObject,
   type Result,
   type UserId,
 } from '@agency-os/kernel';
@@ -26,6 +25,8 @@ import {
   type ContentItemId,
 } from '../domain/content-item.js';
 import { checkItemMedia } from '../domain/media.js';
+import { settleOnMove } from '../domain/publishing.js';
+import { checkSummary, ids, persistMove, target } from './item-moves.js';
 import { checkGuardrails, type GuardrailCheck } from '../domain/guardrails.js';
 import {
   summaryWindow,
@@ -39,7 +40,6 @@ import type {
   PersonaCheck,
   PersonaUse,
   TrendSignalCheck,
-  ContentTransaction,
   ContentUnitOfWork,
   ItemListQuery,
   ItemRef,
@@ -106,7 +106,7 @@ export interface ContentService {
   ): Promise<Result<ContentItem, AppError>>;
   schedule(command: Acting & { readonly plannedAt: Date }): Promise<Result<ContentItem, AppError>>;
   unschedule(command: Acting): Promise<Result<ContentItem, AppError>>;
-  /** Marks an item published by hand, with its live URL (no automatic posting in v1). */
+  /** Marks an item published by hand, with its live URL. */
   publish(
     command: Acting & { readonly liveUrl: string; readonly publishedAt?: Date | undefined },
   ): Promise<Result<ContentItem, AppError>>;
@@ -124,11 +124,6 @@ export interface ContentService {
 }
 
 const notFound = (what: string) => new AppError('NOT_FOUND', `${what} not found`);
-const target = (item: ContentItem) => ({ type: 'content_item', id: item.id });
-
-/** Audit and outbox metadata name the item, never its words (they may quote customers). */
-const ids = (item: ContentItem): JsonObject => ({ itemId: item.id, brandId: item.brandId });
-
 const CHANGED_FIELDS = [
   'format',
   'channel',
@@ -155,87 +150,11 @@ function changedFields(before: ContentItem, after: ContentItem): string[] {
   );
 }
 
-const AUDIT_ACTION: Readonly<Record<ContentCommand['action'], string>> = {
-  start_draft: 'content.draft_started',
-  submit: 'content.submitted',
-  approve: 'content.approved',
-  request_changes: 'content.changes_requested',
-  schedule: 'content.scheduled',
-  unschedule: 'content.unscheduled',
-  publish: 'content.published',
-  archive: 'content.archived',
-  revise: 'content.revised',
-};
-
-/** Only these transitions leave the module as events (ids only, ADR 0037). */
-const OUTBOX_EVENTS: ReadonlySet<ContentCommand['action']> = new Set([
-  'submit',
-  'approve',
-  'publish',
-]);
-
-function checkSummary(check: GuardrailCheck): JsonObject {
-  return {
-    profileVersion: check.profileVersion,
-    findings: check.findings.length,
-    missingDisclaimers: check.missingDisclaimers.length,
-    truncated: check.truncated,
-  };
-}
-
 export function createContentService(deps: ContentServiceDependencies): ContentService {
   const scopeOf = (ref: BrandRef, userId?: UserId) => ({
     tenantId: ref.tenantId,
     ...(userId !== undefined && { userId }),
   });
-
-  /** Writes the moved item with its audit record (and outbox event) in the caller's transaction. */
-  async function persistMove(
-    tx: ContentTransaction,
-    before: ContentItem,
-    moved: ContentItem,
-    command: ContentCommand,
-    actor: Actor,
-    now: Date,
-  ): Promise<ContentItem> {
-    const stored = await tx.items.update(moved);
-    const metadata: JsonObject = {
-      ...ids(moved),
-      from: before.status,
-      to: moved.status,
-      ...(moved.review !== null &&
-        (command.action === 'submit' ||
-          command.action === 'approve' ||
-          command.action === 'request_changes') && { approvalId: moved.review.approvalId }),
-      ...(command.action === 'submit' && checkSummary(command.check)),
-      ...(command.action === 'schedule' && { plannedAt: command.plannedAt.toISOString() }),
-    };
-    expectOk(
-      await tx.effects.audit({
-        occurredAt: now,
-        actor,
-        action: AUDIT_ACTION[command.action],
-        target: target(moved),
-        metadata,
-      }),
-    );
-    if (OUTBOX_EVENTS.has(command.action)) {
-      expectOk(
-        await tx.effects.publish({
-          aggregateType: 'content_item',
-          aggregateId: moved.id,
-          eventType: AUDIT_ACTION[command.action],
-          payload: {
-            ...ids(moved),
-            ...(command.action !== 'publish' &&
-              moved.review !== null && { approvalId: moved.review.approvalId }),
-          },
-          occurredAt: now,
-        }),
-      );
-    }
-    return stored;
-  }
 
   /** A transition with no side effect outside the item (no approval). */
   function move(command: Acting, build: (now: Date) => ContentCommand) {
@@ -246,6 +165,15 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
       const action = build(now);
       const moved = transition(item, action, now);
       if (!moved.ok) return moved;
+      const open = await tx.publishing.openForUpdate(item.id);
+      if (open !== undefined) {
+        const settled = settleOnMove(open, {
+          action: action.action,
+          liveUrl: moved.value.liveUrl,
+        });
+        if (!settled.ok) return settled;
+        await tx.publishing.update(settled.value);
+      }
       return ok(await persistMove(tx, item, moved.value, action, command.actor, now));
     });
   }

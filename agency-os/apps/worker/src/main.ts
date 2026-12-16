@@ -22,9 +22,15 @@ import {
   SCOPES,
 } from '@agency-os/analytics';
 import {
+  createChannelTokenReader,
   createContentInsightsReader,
+  createFileMediaStore,
   createItemEmbeddingService,
   createKyselyContentUnitOfWork,
+  createMediaLinks,
+  createMetaPublisher,
+  createPostingRunner,
+  createPostingTenantDirectory,
   createPublishedTenantDirectory,
   MAX_PENDING_BATCH,
 } from '@agency-os/content';
@@ -77,12 +83,14 @@ import {
 import { Client, Connection } from '@temporalio/client';
 import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 import { existsSync, readFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createAnalyticsActivities } from './activities/analytics-activities.js';
 import { createApprovalActivities } from './activities/approval-activities.js';
 import { createBookingActivities } from './activities/booking-activities.js';
 import { createBrandBrainActivities } from './activities/brand-brain-activities.js';
 import { createContentEmbeddingActivities } from './activities/content-embedding-activities.js';
+import { createContentPostingActivities } from './activities/content-posting-activities.js';
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
 import { createGrowthActivities } from './activities/growth-activities.js';
 import { createInsightActivities } from './activities/insight-activities.js';
@@ -98,6 +106,7 @@ import { loadGoogleServiceAccountKey } from './google-key.js';
 import { createTemporalEventPublisher } from './publishing/temporal-publisher.js';
 import { ensureAnalyticsSchedule } from './scheduling/analytics-schedule.js';
 import { ensureBookingReminderSchedule } from './scheduling/booking-reminder-schedule.js';
+import { ensureContentPostingSchedule } from './scheduling/content-posting-schedule.js';
 import { ensureGrowthSchedules } from './scheduling/growth-schedule.js';
 import { ensureInsightSchedule } from './scheduling/insight-schedule.js';
 import { ensureReportingSchedule } from './scheduling/reporting-schedule.js';
@@ -211,6 +220,46 @@ const itemEmbeddings = createItemEmbeddingService({
   redact: (text) => redactPersonalData(text).text,
   clock: systemClock,
 });
+
+// Posting approved items to Facebook and Instagram (ADR 0053 §4). Only this process opens the
+// Pages' tokens. Without the media folder or the vault key nothing is posted and nothing fails.
+if (config.MEDIA_ROOT === undefined || config.VAULT_PRIVATE_KEYS === undefined) {
+  logger.warn('MEDIA_ROOT or VAULT_PRIVATE_KEYS is not set: approved posts will not go out');
+}
+const { PUBLIC_API_URL: publicApiUrl } = config;
+const mediaLinks =
+  config.MEDIA_LINK_KEY === undefined
+    ? undefined
+    : createMediaLinks({ key: config.MEDIA_LINK_KEY, clock: systemClock });
+if (mediaLinks === undefined || publicApiUrl === undefined) {
+  logger.warn('MEDIA_LINK_KEY or PUBLIC_API_URL is not set: Instagram photos will wait');
+}
+const postingFiles =
+  config.MEDIA_ROOT === undefined ? undefined : createFileMediaStore(config.MEDIA_ROOT);
+const postingRunner =
+  postingFiles === undefined || config.VAULT_PRIVATE_KEYS === undefined
+    ? undefined
+    : createPostingRunner({
+        uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+        tokens: createChannelTokenReader({
+          db,
+          keys: config.VAULT_PRIVATE_KEYS,
+          ids: uuidV7Generator,
+          clock: systemClock,
+        }),
+        publisher: createMetaPublisher({
+          blob: (ref) => postingFiles.blob(ref),
+          publicLink: (ref) =>
+            mediaLinks === undefined || publicApiUrl === undefined
+              ? undefined
+              : new URL(`/v1/public/media/${mediaLinks.create(ref)}`, publicApiUrl).href,
+        }),
+        ids: uuidV7Generator,
+        clock: systemClock,
+        sleep: (ms) => sleep(ms),
+        // Two minutes of waiting for a video; the next run goes on from there.
+        poll: { everyMs: 10_000, times: 12 },
+      });
 
 if (config.ANTHROPIC_API_KEY === undefined) {
   logger.info(
@@ -364,6 +413,10 @@ const worker = await Worker.create({
       tenants: createPublishedTenantDirectory(relayDb),
       batchSize: MAX_PENDING_BATCH,
     }),
+    ...createContentPostingActivities({
+      runner: postingRunner,
+      tenants: createPostingTenantDirectory(relayDb),
+    }),
     ...createInsightActivities({ insight }),
     ...createWebActivities({ measurer: performanceMeasurer }),
     ...createLocalSearchActivities({ localSearch, bookings: bookingsForReviews }),
@@ -402,6 +455,10 @@ if (config.ANALYTICS_SCHEDULE_ENABLED) {
   logger.info({ schedules: growthSchedules }, 'growth schedules ready');
   const insightSchedule = await ensureInsightSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
   logger.info({ schedule: insightSchedule }, 'persona re-check schedule ready');
+}
+if (config.CONTENT_POSTING_SCHEDULE_ENABLED) {
+  const schedule = await ensureContentPostingSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
+  logger.info({ schedule }, 'content posting schedule ready');
 }
 if (config.BOOKING_REMINDER_SCHEDULE_ENABLED) {
   const schedule = await ensureBookingReminderSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);

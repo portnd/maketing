@@ -6,6 +6,10 @@ import { createLaunchClient, type LaunchClient } from './launch-client';
 import { createResearchClient, type ResearchClient } from './research-client';
 import { createLocalSearchClient, type LocalSearchClient } from './local-search-client';
 import { createContentMediaClient, type ContentMediaClient } from './content-media-client';
+import {
+  createContentPublishingClient,
+  type ContentPublishingClient,
+} from './content-publishing-client';
 import { createMediaClient, type MediaClient } from './media-client';
 import { createPipelineClient, type PipelineClient } from './pipeline-client';
 import {
@@ -332,6 +336,7 @@ export interface ApiClient {
   /** Media Engine L1: guardrails, kill switch, performance and budget proposals (ADR 0042). */
   readonly media: MediaClient;
   readonly contentMedia: ContentMediaClient;
+  readonly contentPublishing: ContentPublishingClient;
   /** Local Search (ADR 0050): listings, own reviews, replies, requests, area pages, GEO. */
   readonly localSearch: LocalSearchClient;
   /** Content items of a brand, newest first; without a status, everything but archived. */
@@ -576,6 +581,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       accessToken: options.accessToken,
       fetch: options.fetch,
     }),
+    contentPublishing: createContentPublishingClient(client),
     localSearch: createLocalSearchClient(client),
 
     async me(): Promise<Me> {

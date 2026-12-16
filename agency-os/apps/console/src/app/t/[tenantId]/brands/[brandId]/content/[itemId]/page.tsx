@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
   checkContentAction,
+  markNotPostedAction,
   moveContentAction,
   publishContentAction,
   recordContentMetricsAction,
@@ -28,6 +29,7 @@ import {
   GuardrailFindings,
 } from '../../../../../../../ui/content-view';
 import { ContentMediaGallery, mediaFolder } from '../../../../../../../ui/content-media';
+import { ItemPublishingCard } from '../../../../../../../ui/content-publishing';
 import { formatDateTime } from '../../../../../../../ui/format';
 import { ActionButton } from '../../../../../../../ui/forms/action-button';
 import {
@@ -68,10 +70,11 @@ export default async function ContentItemPage({
   const content = `/t/${tenantId}/brands/${brandId}/content`;
   const here = `${content}/${itemId}`;
   const api = await requireApi(here);
-  const [item, files] = await load(here, () =>
+  const [item, files, publishing] = await load(here, () =>
     Promise.all([
       api.getContent(tenantId, brandId, itemId),
       api.contentMedia.itemMedia(tenantId, brandId, itemId),
+      api.contentPublishing.item(tenantId, brandId, itemId),
     ]),
   );
   const can = (action: string) => (item.allowedActions as readonly string[]).includes(action);
@@ -80,6 +83,10 @@ export default async function ContentItemPage({
     ? await load(here, () => api.contentMedia.library(tenantId, brandId))
     : [];
   const folder = mediaFolder(tenantId, brandId);
+  // Nothing to say about a post that a person published, or about a channel the system never uses.
+  const postsByItself =
+    (item.channel === 'facebook' || item.channel === 'instagram') &&
+    (publishing.publication !== undefined || !['published', 'archived'].includes(item.status));
 
   return (
     <div className="space-y-6">
@@ -131,6 +138,15 @@ export default async function ContentItemPage({
           <ContentMediaGallery files={files} folder={folder} />
         )}
       </Card>
+
+      {postsByItself ? (
+        <Card title="โพสต์อัตโนมัติ">
+          <ItemPublishingCard
+            publishing={publishing}
+            notPostedAction={markNotPostedAction.bind(null, tenantId, brandId, itemId)}
+          />
+        </Card>
+      ) : null}
 
       <Card title="บรีฟและลิงก์ติดตาม">
         <ContentBrief item={item} />
