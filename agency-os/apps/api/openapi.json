@@ -18356,6 +18356,7 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "hasSound": { "type": "boolean" },
                           "source": { "type": "string", "enum": ["upload", "canva"] },
                           "origin": {
                             "type": "string",
@@ -18497,6 +18498,7 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "hasSound": { "type": "boolean" },
                     "source": { "type": "string", "enum": ["upload", "canva"] },
                     "origin": { "type": "string", "enum": ["real", "design", "ai_generated"] },
                     "altText": { "type": "string" },
@@ -18616,6 +18618,7 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "hasSound": { "type": "boolean" },
                     "source": { "type": "string", "enum": ["upload", "canva"] },
                     "origin": { "type": "string", "enum": ["real", "design", "ai_generated"] },
                     "altText": { "type": "string" },
@@ -18754,6 +18757,7 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "hasSound": { "type": "boolean" },
                     "source": { "type": "string", "enum": ["upload", "canva"] },
                     "origin": { "type": "string", "enum": ["real", "design", "ai_generated"] },
                     "altText": { "type": "string" },
@@ -18931,6 +18935,7 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "hasSound": { "type": "boolean" },
                           "source": { "type": "string", "enum": ["upload", "canva"] },
                           "origin": {
                             "type": "string",
@@ -19085,6 +19090,7 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "hasSound": { "type": "boolean" },
                           "source": { "type": "string", "enum": ["upload", "canva"] },
                           "origin": {
                             "type": "string",
@@ -19125,6 +19131,292 @@
                     }
                   },
                   "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/media-review": {
+      "get": {
+        "summary": "Where the quality review of an item's files stands",
+        "tags": ["content"],
+        "description": "`not_needed` for real photos alone, `missing`, `outdated` (the files changed since), `needs_work` or `passed`. `latest` is the newest review.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["not_needed", "missing", "outdated", "needs_work", "passed"]
+                    },
+                    "hasSound": { "type": "boolean" },
+                    "latest": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "assetIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "reviewer": { "type": "string", "enum": ["agent", "person"] },
+                        "scores": {
+                          "type": "object",
+                          "properties": {
+                            "idea": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "composition": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "typography": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "colour": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "finish": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "brand_fit": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "pacing": { "type": "integer", "minimum": 1, "maximum": 5 }
+                          },
+                          "additionalProperties": false
+                        },
+                        "sound": { "type": "string", "enum": ["none", "good", "bad", "not_heard"] },
+                        "passed": { "type": "boolean" },
+                        "fixes": { "type": "array", "items": { "type": "string" } },
+                        "note": { "type": "string" },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "assetIds",
+                        "reviewer",
+                        "sound",
+                        "passed",
+                        "fixes",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["status", "hasSound"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Record a quality review of an item's files",
+        "tags": ["content"],
+        "description": "Covers the exact files the item holds now. The server works out the verdict: every score at least 4, nothing left to fix, and a person called the sound good when there is any. Until it passes, the item cannot go to review (409). 409 once it has.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "reviewer": { "type": "string", "enum": ["agent"] },
+                      "scores": {
+                        "type": "object",
+                        "properties": {
+                          "idea": { "type": "integer", "minimum": 1, "maximum": 5 },
+                          "composition": { "type": "integer", "minimum": 1, "maximum": 5 },
+                          "typography": { "type": "integer", "minimum": 1, "maximum": 5 },
+                          "colour": { "type": "integer", "minimum": 1, "maximum": 5 },
+                          "finish": { "type": "integer", "minimum": 1, "maximum": 5 },
+                          "brand_fit": { "type": "integer", "minimum": 1, "maximum": 5 },
+                          "pacing": { "type": "integer", "minimum": 1, "maximum": 5 }
+                        },
+                        "required": [
+                          "idea",
+                          "composition",
+                          "typography",
+                          "colour",
+                          "finish",
+                          "brand_fit"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "sound": { "type": "string", "enum": ["none", "good", "bad", "not_heard"] },
+                      "fixes": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                      },
+                      "note": {
+                        "anyOf": [{ "type": "string", "maxLength": 2000 }, { "type": "null" }]
+                      }
+                    },
+                    "required": ["reviewer", "scores", "sound", "fixes"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "reviewer": { "type": "string", "enum": ["person"] },
+                      "sound": { "type": "string", "enum": ["none", "good", "bad", "not_heard"] },
+                      "fixes": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                      },
+                      "note": {
+                        "anyOf": [{ "type": "string", "maxLength": 2000 }, { "type": "null" }]
+                      }
+                    },
+                    "required": ["reviewer", "sound", "fixes"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["not_needed", "missing", "outdated", "needs_work", "passed"]
+                    },
+                    "hasSound": { "type": "boolean" },
+                    "latest": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "assetIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "reviewer": { "type": "string", "enum": ["agent", "person"] },
+                        "scores": {
+                          "type": "object",
+                          "properties": {
+                            "idea": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "composition": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "typography": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "colour": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "finish": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "brand_fit": { "type": "integer", "minimum": 1, "maximum": 5 },
+                            "pacing": { "type": "integer", "minimum": 1, "maximum": 5 }
+                          },
+                          "additionalProperties": false
+                        },
+                        "sound": { "type": "string", "enum": ["none", "good", "bad", "not_heard"] },
+                        "passed": { "type": "boolean" },
+                        "fixes": { "type": "array", "items": { "type": "string" } },
+                        "note": { "type": "string" },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "assetIds",
+                        "reviewer",
+                        "sound",
+                        "passed",
+                        "fixes",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["status", "hasSound"],
                   "additionalProperties": false
                 }
               }
@@ -19209,6 +19501,7 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "hasSound": { "type": "boolean" },
                     "source": { "type": "string", "enum": ["upload", "canva"] },
                     "origin": { "type": "string", "enum": ["real", "design", "ai_generated"] },
                     "altText": { "type": "string" },

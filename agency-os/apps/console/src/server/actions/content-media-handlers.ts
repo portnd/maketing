@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import type { ApiClient } from '../api/client';
-import { ApiProblem } from '../api/problem';
-import { mediaProblemMessage } from '../content/media-messages';
+import { attemptMedia } from './attempt-media';
 import { contentPath } from './content-handlers';
-import { attempt } from './form-state';
+import { field, invalidForm } from './form-state';
 import type { Outcome } from './handlers';
 import { id } from './inputs';
 
@@ -20,17 +19,63 @@ export async function setContentMedia(
   }
   const [tenantId, brandId, itemId, assetIds] = input.data;
   const revalidate = `${contentPath(tenantId, brandId)}/${itemId}`;
-  let refusal: string | undefined;
-  const state = await attempt(async () => {
-    try {
-      await api.contentMedia.setItemMedia(tenantId, brandId, itemId, assetIds);
-    } catch (error) {
-      if (error instanceof ApiProblem) refusal = mediaProblemMessage(error);
-      throw error;
-    }
+  const state = await attemptMedia(async () => {
+    await api.contentMedia.setItemMedia(tenantId, brandId, itemId, assetIds);
   }, 'บันทึกสื่อของโพสต์แล้ว');
-  return {
-    state: refusal === undefined ? state : { status: 'error', message: refusal },
-    revalidate,
-  };
+  return { state, revalidate };
+}
+
+const reviewForm = z
+  .object({
+    verdict: z.enum(['pass', 'fix'], { error: 'กรุณาเลือกว่าผ่านหรือให้แก้' }),
+    heard: z.boolean(),
+    hasSound: z.boolean(),
+    fix: z.string().trim().max(300, 'ยาวได้ไม่เกิน 300 ตัวอักษร'),
+  })
+  .refine((value) => value.verdict === 'pass' || value.fix !== '', {
+    path: ['fix'],
+    error: 'กรุณาบอกว่าต้องแก้ไขอะไร',
+  })
+  .refine((value) => value.verdict === 'fix' || value.fix === '', {
+    path: ['fix'],
+    error: 'ถ้ายังมีเรื่องต้องแก้ ให้กด "ให้แก้ก่อน"',
+  })
+  .refine((value) => value.verdict === 'fix' || !value.hasSound || value.heard, {
+    path: ['heard'],
+    error: 'คลิปนี้มีเสียง กรุณาฟังจนจบก่อนให้ผ่าน',
+  });
+
+/** Records the team's own look at a post's files (ADR 0054). */
+export async function reviewContentMedia(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  rawItemId: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const target = z.tuple([id, id, id]).safeParse([rawTenantId, rawBrandId, rawItemId]);
+  if (!target.success) {
+    return { state: { status: 'error', message: 'ไม่พบโพสต์นี้ กรุณารีเฟรชหน้าแล้วลองใหม่' } };
+  }
+  const [tenantId, brandId, itemId] = target.data;
+  const heard = field(form, 'heard') === 'yes';
+  const hasSound = field(form, 'hasSound') === 'yes';
+  const input = reviewForm.safeParse({
+    verdict: field(form, 'verdict'),
+    fix: field(form, 'fix'),
+    heard,
+    hasSound,
+  });
+  if (!input.success) return { state: invalidForm(input.error) };
+  const passed = input.data.verdict === 'pass';
+  const state = await attemptMedia(
+    async () => {
+      await api.contentMedia.recordReview(tenantId, brandId, itemId, {
+        sound: hasSound ? (heard ? 'good' : 'not_heard') : 'none',
+        fixes: passed ? [] : [input.data.fix],
+      });
+    },
+    passed ? 'สื่อผ่านแล้ว ส่งโพสต์ให้อนุมัติได้' : 'บันทึกสิ่งที่ต้องแก้แล้ว',
+  );
+  return { state, revalidate: `${contentPath(tenantId, brandId)}/${itemId}` };
 }

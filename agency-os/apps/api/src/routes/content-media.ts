@@ -2,9 +2,16 @@ import {
   MAX_ALT_TEXT_CHARS,
   MAX_ITEM_MEDIA,
   MAX_MEDIA_LIST_LIMIT,
+  MAX_REVIEW_FIX_CHARS,
+  MAX_REVIEW_FIXES,
+  MAX_REVIEW_NOTE_CHARS,
   MAX_RIGHTS_NOTE_CHARS,
+  MAX_SCORE,
   MAX_URL_LENGTH,
   MEDIA_ORIGINS,
+  MEDIA_REVIEW_STATUSES,
+  MEDIA_REVIEWERS,
+  MEDIA_SOUNDS,
   MEDIA_SOURCES,
 } from '@agency-os/content';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
@@ -28,6 +35,7 @@ const assetView = z.object({
   width: z.number().int(),
   height: z.number().int(),
   durationMs: z.number().int().optional(),
+  hasSound: z.boolean().optional(),
   source: z.enum(MEDIA_SOURCES),
   origin: z.enum(MEDIA_ORIGINS),
   altText: z.string().optional(),
@@ -40,6 +48,43 @@ const assetList = z.object({ items: z.array(assetView) });
 const origin = z.enum(MEDIA_ORIGINS);
 const altText = z.string().max(MAX_ALT_TEXT_CHARS).nullable().optional();
 const rightsNote = z.string().max(MAX_RIGHTS_NOTE_CHARS).nullable().optional();
+
+const score = z.number().int().min(1).max(MAX_SCORE);
+const scores = z.strictObject({
+  idea: score,
+  composition: score,
+  typography: score,
+  colour: score,
+  finish: score,
+  brand_fit: score,
+  pacing: score.optional(),
+});
+const remarks = {
+  sound: z.enum(MEDIA_SOUNDS),
+  fixes: z.array(z.string().min(1).max(MAX_REVIEW_FIX_CHARS)).max(MAX_REVIEW_FIXES),
+  note: z.string().max(MAX_REVIEW_NOTE_CHARS).nullable().optional(),
+};
+const reviewBody = z.discriminatedUnion('reviewer', [
+  z.strictObject({ reviewer: z.literal('agent'), scores, ...remarks }),
+  z.strictObject({ reviewer: z.literal('person'), ...remarks }),
+]);
+const reviewState = z.object({
+  status: z.enum(MEDIA_REVIEW_STATUSES),
+  hasSound: z.boolean(),
+  latest: z
+    .object({
+      id: z.uuid(),
+      assetIds: z.array(z.uuid()),
+      reviewer: z.enum(MEDIA_REVIEWERS),
+      scores: scores.partial().optional(),
+      sound: z.enum(MEDIA_SOUNDS),
+      passed: z.boolean(),
+      fixes: z.array(z.string()),
+      note: z.string().optional(),
+      createdAt: z.iso.datetime(),
+    })
+    .optional(),
+});
 
 const ORIGIN_NOTE =
   '`origin` says what the file shows: `real` (photographed or filmed), `design` (layout or ' +
@@ -305,6 +350,61 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
         ),
       ),
     }),
+  );
+
+  app.get(
+    `${base}/items/:itemId/media-review`,
+    {
+      config: { access: access.tenant('content.read') },
+      schema: {
+        summary: "Where the quality review of an item's files stands",
+        description:
+          '`not_needed` for real photos alone, `missing`, `outdated` (the files changed since), ' +
+          '`needs_work` or `passed`. `latest` is the newest review.',
+        tags: ['content'],
+        params: itemParams,
+        response: { 200: reviewState },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await media.itemReview(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.itemId,
+        ),
+      ),
+  );
+
+  app.post(
+    `${base}/items/:itemId/media-review`,
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: "Record a quality review of an item's files",
+        description:
+          'Covers the exact files the item holds now. The server works out the verdict: every ' +
+          'score at least 4, nothing left to fix, and a person called the sound good when there ' +
+          'is any. Until it passes, the item cannot go to review (409). 409 once it has.',
+        tags: ['content'],
+        params: itemParams,
+        body: reviewBody,
+        response: { 201: reviewState },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .code(201)
+        .send(
+          unwrap(
+            await media.recordReview(
+              requireTenantScope(request.principal),
+              request.params.brandId,
+              request.params.itemId,
+              request.body,
+            ),
+          ),
+        ),
   );
 
   done();

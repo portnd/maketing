@@ -460,6 +460,7 @@ describe('structural guarantees (every table)', () => {
       'content.item_reviews',
       'content.items',
       'content.media_assets',
+      'content.media_reviews',
       'content.publications',
       'core.approval_requests',
       'core.audit_chain_heads',
@@ -1059,6 +1060,11 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, $3, 1, $4)`,
           [tenant.tenantId, brandId, itemId, mediaId],
         );
+        await client.query(
+          `INSERT INTO content.media_reviews (id, tenant_id, brand_id, item_id, asset_ids, reviewer, sound, passed, fixes, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, $4, ARRAY[$5]::uuid[], 'person', 'none', true, '{}', 'system', 'seed')`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId, itemId, mediaId],
+        );
         const channelAccountId = uuidV7Generator.next();
         await client.query(
           `INSERT INTO content.channel_accounts (id, tenant_id, brand_id, channel, external_id, display_name, credential_id, auto_post_since, created_by_type, created_by_id)
@@ -1228,6 +1234,7 @@ describe('behavioural guarantees', () => {
     'content.item_reviews',
     'content.items',
     'content.media_assets',
+    'content.media_reviews',
     'content.publications',
     'core.approval_requests',
     'core.cost_entries',

@@ -4896,6 +4896,7 @@ export type paths = {
                   type: 'user' | 'agent' | 'system';
                 };
                 durationMs?: number;
+                hasSound?: boolean;
                 height: number;
                 /** Format: uuid */
                 id: string;
@@ -4958,6 +4959,7 @@ export type paths = {
                   type: 'user' | 'agent' | 'system';
                 };
                 durationMs?: number;
+                hasSound?: boolean;
                 height: number;
                 /** Format: uuid */
                 id: string;
@@ -4978,6 +4980,159 @@ export type paths = {
       };
     };
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/media-review': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Where the quality review of an item's files stands
+     * @description `not_needed` for real photos alone, `missing`, `outdated` (the files changed since), `needs_work` or `passed`. `latest` is the newest review.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              hasSound: boolean;
+              latest?: {
+                assetIds: string[];
+                /** Format: date-time */
+                createdAt: string;
+                fixes: string[];
+                /** Format: uuid */
+                id: string;
+                note?: string;
+                passed: boolean;
+                /** @enum {string} */
+                reviewer: 'agent' | 'person';
+                scores?: {
+                  brand_fit?: number;
+                  colour?: number;
+                  composition?: number;
+                  finish?: number;
+                  idea?: number;
+                  pacing?: number;
+                  typography?: number;
+                };
+                /** @enum {string} */
+                sound: 'none' | 'good' | 'bad' | 'not_heard';
+              };
+              /** @enum {string} */
+              status: 'not_needed' | 'missing' | 'outdated' | 'needs_work' | 'passed';
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Record a quality review of an item's files
+     * @description Covers the exact files the item holds now. The server works out the verdict: every score at least 4, nothing left to fix, and a person called the sound good when there is any. Until it passes, the item cannot go to review (409). 409 once it has.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json':
+            | {
+                fixes: string[];
+                note?: string | null;
+                /** @enum {string} */
+                reviewer: 'agent';
+                scores: {
+                  brand_fit: number;
+                  colour: number;
+                  composition: number;
+                  finish: number;
+                  idea: number;
+                  pacing?: number;
+                  typography: number;
+                };
+                /** @enum {string} */
+                sound: 'none' | 'good' | 'bad' | 'not_heard';
+              }
+            | {
+                fixes: string[];
+                note?: string | null;
+                /** @enum {string} */
+                reviewer: 'person';
+                /** @enum {string} */
+                sound: 'none' | 'good' | 'bad' | 'not_heard';
+              };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              hasSound: boolean;
+              latest?: {
+                assetIds: string[];
+                /** Format: date-time */
+                createdAt: string;
+                fixes: string[];
+                /** Format: uuid */
+                id: string;
+                note?: string;
+                passed: boolean;
+                /** @enum {string} */
+                reviewer: 'agent' | 'person';
+                scores?: {
+                  brand_fit?: number;
+                  colour?: number;
+                  composition?: number;
+                  finish?: number;
+                  idea?: number;
+                  pacing?: number;
+                  typography?: number;
+                };
+                /** @enum {string} */
+                sound: 'none' | 'good' | 'bad' | 'not_heard';
+              };
+              /** @enum {string} */
+              status: 'not_needed' | 'missing' | 'outdated' | 'needs_work' | 'passed';
+            };
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -6321,6 +6476,7 @@ export type paths = {
                   type: 'user' | 'agent' | 'system';
                 };
                 durationMs?: number;
+                hasSound?: boolean;
                 height: number;
                 /** Format: uuid */
                 id: string;
@@ -6389,6 +6545,7 @@ export type paths = {
                 type: 'user' | 'agent' | 'system';
               };
               durationMs?: number;
+              hasSound?: boolean;
               height: number;
               /** Format: uuid */
               id: string;
@@ -6457,6 +6614,7 @@ export type paths = {
                 type: 'user' | 'agent' | 'system';
               };
               durationMs?: number;
+              hasSound?: boolean;
               height: number;
               /** Format: uuid */
               id: string;
@@ -6584,6 +6742,7 @@ export type paths = {
                 type: 'user' | 'agent' | 'system';
               };
               durationMs?: number;
+              hasSound?: boolean;
               height: number;
               /** Format: uuid */
               id: string;
@@ -6663,6 +6822,7 @@ export type paths = {
                 type: 'user' | 'agent' | 'system';
               };
               durationMs?: number;
+              hasSound?: boolean;
               height: number;
               /** Format: uuid */
               id: string;

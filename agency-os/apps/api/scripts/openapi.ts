@@ -152,6 +152,8 @@ const app = await buildApp({
     openAsset: unused,
     itemMedia: unused,
     setItemMedia: unused,
+    itemReview: unused,
+    recordReview: unused,
   },
   contentPublishing: {
     listChannels: unused,

@@ -550,6 +550,10 @@ export interface ContentMediaAssets {
   created_by_id: string;
   created_by_type: string;
   duration_ms: Int8 | null;
+  /**
+   * Read from the file. Null: an image, or a video stored before 0060 (treated as having sound).
+   */
+  has_sound: boolean | null;
   height: Int8;
   id: string;
   kind: string;
@@ -566,6 +570,23 @@ export interface ContentMediaAssets {
   source: string;
   tenant_id: string;
   width: Int8;
+}
+
+export interface ContentMediaReviews {
+  asset_ids: string[];
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  fixes: string[];
+  id: string;
+  item_id: string;
+  note: string | null;
+  passed: boolean;
+  reviewer: string;
+  scores: Json | null;
+  sound: string;
+  tenant_id: string;
 }
 
 export interface ContentPublications {
@@ -1810,6 +1831,7 @@ export interface DB {
   'content.item_reviews': ContentItemReviews;
   'content.items': ContentItems;
   'content.media_assets': ContentMediaAssets;
+  'content.media_reviews': ContentMediaReviews;
   'content.publications': ContentPublications;
   'core.approval_requests': CoreApprovalRequests;
   'core.audit_chain_heads': CoreAuditChainHeads;

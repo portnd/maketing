@@ -25,6 +25,7 @@ import {
   type ContentItemId,
 } from '../domain/content-item.js';
 import { checkItemMedia } from '../domain/media.js';
+import { checkMediaReviewed } from '../domain/media-review.js';
 import { settleOnMove } from '../domain/publishing.js';
 import { checkSummary, ids, persistMove, target } from './item-moves.js';
 import { checkGuardrails, type GuardrailCheck } from '../domain/guardrails.js';
@@ -417,8 +418,15 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
         if (!allowed.ok) return allowed;
         if (rules === null) return err(noApprovedProfile());
         // The format may have changed since the files were chosen; the approval covers both.
-        const media = checkItemMedia(item, await tx.media.ofItem(item.brandId, item.id));
+        const files = await tx.media.ofItem(item.brandId, item.id);
+        const media = checkItemMedia(item, files);
         if (!media.ok) return media;
+        // The approver sees only files that passed a look for taste and finish (ADR 0054).
+        const reviewed = checkMediaReviewed(
+          files,
+          await tx.mediaReviews.latest(item.brandId, item.id),
+        );
+        if (!reviewed.ok) return reviewed;
         const now = deps.clock.now();
         const check = checkGuardrails(item, rules, now);
         const approvalId = deps.ids.next<'ApprovalId'>();

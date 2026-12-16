@@ -9,6 +9,14 @@ const C = '/v1/tenants/{tenantId}/brands/{brandId}/content' as const;
 type ItemMedia =
   paths[`${typeof C}/items/{itemId}/media`]['get']['responses'][200]['content']['application/json'];
 export type ContentMediaFile = ItemMedia['items'][number];
+type Review =
+  paths[`${typeof C}/items/{itemId}/media-review`]['get']['responses'][200]['content']['application/json'];
+export type MediaReviewState = Review;
+/** A person's own look: no scores, a decision. */
+export interface PersonReview {
+  readonly sound: 'none' | 'good' | 'bad' | 'not_heard';
+  readonly fixes: readonly string[];
+}
 export type MediaOrigin = ContentMediaFile['origin'];
 
 /** The library files the page offers to reuse. */
@@ -38,6 +46,13 @@ export interface ContentMediaClient {
     itemId: string,
     assetIds: readonly string[],
   ) => Promise<readonly ContentMediaFile[]>;
+  readonly review: (tenantId: string, brandId: string, itemId: string) => Promise<MediaReviewState>;
+  readonly recordReview: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    review: PersonReview,
+  ) => Promise<MediaReviewState>;
   /** Streams a file to the library; the API reads its type and size from the bytes. */
   readonly upload: (
     tenantId: string,
@@ -102,6 +117,15 @@ export function createContentMediaClient(
       const params = item(tenantId, brandId, itemId);
       const body = { assetIds: [...assetIds] };
       return unwrap(await client.PUT(`${C}/items/{itemId}/media`, { params, body })).items;
+    },
+    async review(tenantId, brandId, itemId) {
+      const params = item(tenantId, brandId, itemId);
+      return unwrap(await client.GET(`${C}/items/{itemId}/media-review`, { params }));
+    },
+    async recordReview(tenantId, brandId, itemId, { sound, fixes }) {
+      const params = item(tenantId, brandId, itemId);
+      const body = { reviewer: 'person' as const, sound, fixes: [...fixes] };
+      return unwrap(await client.POST(`${C}/items/{itemId}/media-review`, { params, body }));
     },
     async upload(tenantId, brandId, origin, body) {
       const response = await bytes(tenantId, brandId, `files?origin=${origin}`, {

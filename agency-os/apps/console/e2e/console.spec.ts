@@ -362,6 +362,15 @@ test('a post keeps its pictures and video, and the client sees them before appro
   await files.getByRole('button', { name: 'เลื่อนขึ้นก่อน' }).click();
   await expect(files.getByRole('listitem').first().locator('video')).toHaveCount(1);
 
+  // A clip goes nowhere before someone has looked at it properly.
+  await page.getByRole('button', { name: 'ส่งตรวจ', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'ยังไม่ผ่านการตรวจคุณภาพ' })).toBeVisible();
+  const look = page.getByRole('form', { name: 'ตรวจคุณภาพสื่อ' });
+  await look.getByRole('button', { name: 'ให้แก้ก่อน' }).click();
+  await expect(look.getByText('กรุณาบอกว่าต้องแก้ไขอะไร')).toBeVisible();
+  await look.getByRole('button', { name: 'คุณภาพผ่าน' }).click();
+  await expect(page.getByText('ผ่านแล้ว', { exact: true })).toBeVisible();
+
   const [, tenantId = '', brandId = '', itemId = ''] =
     /\/t\/([^/]+)\/brands\/([^/]+)\/content\/([^/]+)$/.exec(page.url()) ?? [];
   await page.getByRole('button', { name: 'ออกจากระบบ' }).click();

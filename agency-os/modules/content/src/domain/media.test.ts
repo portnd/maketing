@@ -17,6 +17,7 @@ const IMAGE: MediaFacts = {
   width: 1080,
   height: 1350,
   durationMs: null,
+  hasSound: null,
 };
 const VIDEO: MediaFacts = {
   kind: 'video',
@@ -24,6 +25,7 @@ const VIDEO: MediaFacts = {
   width: 1080,
   height: 1920,
   durationMs: 15_000,
+  hasSound: true,
 };
 const context = () => ({
   id: ids.next<'MediaAssetId'>(),

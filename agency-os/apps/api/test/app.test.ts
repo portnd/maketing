@@ -142,6 +142,7 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/draft',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/guardrail-check',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/media',
+      '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/media-review',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/metrics',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publishing',

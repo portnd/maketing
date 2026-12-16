@@ -3,11 +3,15 @@ import { BRAND, IMAGE_ID, ITEM, TENANT } from '../../../test/content-media-fixtu
 import type { ApiClient } from '../api/client';
 import type { ContentMediaClient } from '../api/content-media-client';
 import { ApiProblem } from '../api/problem';
-import { setContentMedia } from './content-media-handlers';
+import { reviewContentMedia, setContentMedia } from './content-media-handlers';
 
 function setup() {
   const setItemMedia = vi.fn<ContentMediaClient['setItemMedia']>().mockResolvedValue([]);
-  return { setItemMedia, api: { contentMedia: { setItemMedia } } as unknown as ApiClient };
+  const recordReview = vi
+    .fn<ContentMediaClient['recordReview']>()
+    .mockResolvedValue({ status: 'passed', hasSound: true });
+  const contentMedia = { setItemMedia, recordReview };
+  return { ...contentMedia, api: { contentMedia } as unknown as ApiClient };
 }
 
 describe('setContentMedia', () => {
@@ -41,5 +45,60 @@ describe('setContentMedia', () => {
     setItemMedia.mockRejectedValueOnce(new Error('secret'));
     const broken = await setContentMedia(api, TENANT, BRAND, ITEM, []);
     expect(JSON.stringify(broken.state)).not.toContain('secret');
+  });
+});
+
+describe('reviewContentMedia', () => {
+  const form = (fields: Record<string, string>) => {
+    const data = new FormData();
+    for (const [name, value] of Object.entries(fields)) data.set(name, value);
+    return data;
+  };
+
+  it.each([
+    [{ verdict: 'pass' }, { sound: 'none', fixes: [] }],
+    [
+      { verdict: 'pass', hasSound: 'yes', heard: 'yes' },
+      { sound: 'good', fixes: [] },
+    ],
+    [
+      { verdict: 'fix', hasSound: 'yes', fix: ' เพลงสะดุด ' },
+      { sound: 'not_heard', fixes: ['เพลงสะดุด'] },
+    ],
+  ])('records %o', async (fields, expected) => {
+    const { api, recordReview } = setup();
+    const done = await reviewContentMedia(api, TENANT, BRAND, ITEM, form(fields));
+    expect(done).toMatchObject({
+      state: { status: 'success' },
+      revalidate: `/t/${TENANT}/brands/${BRAND}/content/${ITEM}`,
+    });
+    expect(recordReview).toHaveBeenCalledWith(TENANT, BRAND, ITEM, expected);
+  });
+
+  it.each([
+    [{ verdict: 'maybe' }, 'verdict'],
+    [{ verdict: 'fix' }, 'fix'],
+    [{ verdict: 'pass', fix: 'ยังมีคำผิด' }, 'fix'],
+    [{ verdict: 'fix', fix: 'x'.repeat(301) }, 'fix'],
+    [{ verdict: 'pass', hasSound: 'yes' }, 'heard'],
+  ])('refuses %o before the API', async (fields, at) => {
+    const { api, recordReview } = setup();
+    const { state } = await reviewContentMedia(api, TENANT, BRAND, ITEM, form(fields));
+    expect(state).toMatchObject({
+      status: 'error',
+      fieldErrors: { [at]: expect.any(String) as string },
+    });
+    expect(recordReview).not.toHaveBeenCalled();
+  });
+
+  it('refuses a bad reference and explains a refusal of the API', async () => {
+    const { api, recordReview } = setup();
+    const pass = form({ verdict: 'pass' });
+    expect((await reviewContentMedia(api, TENANT, 'x', ITEM, pass)).state.status).toBe('error');
+    expect(recordReview).not.toHaveBeenCalled();
+    recordReview.mockRejectedValueOnce(new ApiProblem(409, 'CONFLICT', 'r', 'no_media'));
+    expect((await reviewContentMedia(api, TENANT, BRAND, ITEM, pass)).state).toMatchObject({
+      message: expect.stringContaining('ยังไม่มีรูป') as string,
+    });
   });
 });

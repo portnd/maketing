@@ -6,12 +6,32 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError, createAgencyApi, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
 import { IMPORT_TIMEOUT_MS } from '../src/content-media-api.js';
-import { MEDIA_RULES, produceMediaPrompt } from '../src/content-media-prompts.js';
+import {
+  MEDIA_RULES,
+  produceMediaPrompt,
+  reviewMediaPrompt,
+} from '../src/content-media-prompts.js';
+import {
+  ART_DIRECTION,
+  FILM_DIRECTION,
+  MUSIC_DIRECTION,
+  REVIEW_SCALE,
+} from '../src/media-taste.js';
 import { buildMcpServer } from '../src/server.js';
-import { AUDIENCE, BRAND, fakeApi, ISSUER, MEDIA_FILE, TENANT, testIssuer } from './fixtures.js';
+import {
+  AUDIENCE,
+  BRAND,
+  fakeApi,
+  ISSUER,
+  MEDIA_FILE,
+  MEDIA_REVIEW,
+  TENANT,
+  testIssuer,
+} from './fixtures.js';
 
 const brand = { tenantId: TENANT, brandId: BRAND };
 const ITEM = '01a1d72a-79bf-7cd3-9c4b-3b9c5d1ea0f2';
+const SCORES = { idea: 4, composition: 4, typography: 4, colour: 4, finish: 3, brand_fit: 4 };
 const LINK = 'https://export-download.canva.com/1.jpg?X-Amz-Signature=x';
 
 describe('media library API client', () => {
@@ -57,6 +77,18 @@ describe('media library API client', () => {
     expect(one.requests).toEqual([
       ['POST', `${base}/media/imports`, { url: LINK, origin: 'design' }],
       ['PATCH', `${base}/media/${MEDIA_FILE.id}`, { altText: null }],
+    ]);
+  });
+
+  it('reads and records a review, always as the agent', async () => {
+    const { api, requests } = client({ ...MEDIA_REVIEW, extra: 'dropped' });
+    expect(await api.mediaReview('t', TENANT, BRAND, ITEM)).toEqual(MEDIA_REVIEW);
+    const fields = { scores: SCORES, sound: 'not_heard', fixes: ['ตัดท้าย'] } as const;
+    await api.recordMediaReview('t', TENANT, BRAND, ITEM, { ...fields, note: undefined });
+    const path = `${base}/items/${ITEM}/media-review`;
+    expect(requests).toEqual([
+      ['GET', path, undefined],
+      ['POST', path, { reviewer: 'agent', ...fields }],
     ]);
   });
 
@@ -125,6 +157,30 @@ describe('media library over MCP', () => {
     await client.close();
   });
 
+  it('records a review with its scores and never a verdict of its own', async () => {
+    const api = fakeApi();
+    const { client } = await connect(api);
+    const call = async (name: string, args: Record<string, unknown>) =>
+      client.callTool({ name, arguments: { ...brand, itemId: ITEM, ...args } });
+    const review = { scores: SCORES, sound: 'not_heard', fixes: ['เปลี่ยนเพลง'], note: 'จังหวะแกว่ง' };
+    expect((await call('get_media_review', {})).structuredContent).toEqual(MEDIA_REVIEW);
+    expect((await call('record_media_review', review)).structuredContent).toEqual(MEDIA_REVIEW);
+    expect(api.calls.map((entry) => [entry.method, ...entry.args.slice(3)])).toEqual([
+      ['mediaReview', ITEM],
+      ['recordMediaReview', ITEM, review],
+    ]);
+    for (const bad of [
+      { ...review, scores: { ...SCORES, idea: 6 } },
+      { ...review, scores: { idea: 4 } },
+      { ...review, sound: 'lovely' },
+      { ...review, fixes: undefined },
+    ]) {
+      expect((await call('record_media_review', bad)).isError).toBe(true);
+    }
+    expect(api.calls).toHaveLength(2);
+    await client.close();
+  });
+
   it.each([
     ['import_content_media', { url: 'https://example.com/1.jpg', origin: 'design' }],
     ['import_content_media', { url: LINK, origin: 'stock' }],
@@ -147,11 +203,22 @@ describe('media library over MCP', () => {
       ...fakeApi(),
       setItemMedia: refuse,
       importContentMedia: refuse,
+      submitContent: refuse,
+      recordMediaReview: refuse,
     });
     const said = async (name: string, args: Record<string, unknown>) =>
       JSON.stringify((await client.callTool({ name, arguments: { ...brand, ...args } })).content);
     const attach = { itemId: ITEM, assetIds: [MEDIA_FILE.id] };
     expect(await said('set_content_item_media', attach)).toContain('in review, approved');
+    const review = { itemId: ITEM, scores: SCORES, sound: 'none', fixes: [] };
+    expect(await said('record_media_review', review)).toContain('keeps the review it has');
+    expect(await said('submit_content_for_review', { itemId: ITEM })).toContain('read it again');
+    reason = 'media_not_reviewed';
+    expect(await said('submit_content_for_review', { itemId: ITEM })).toContain('review_media');
+    reason = 'media_needs_work';
+    expect(await said('submit_content_for_review', { itemId: ITEM })).toContain('get_media_review');
+    reason = 'no_media';
+    expect(await said('record_media_review', review)).toContain('no files yet');
     reason = 'instagram_needs_jpeg';
     expect(await said('set_content_item_media', attach)).toContain('export the design again');
     const fetched = { url: LINK, origin: 'design' };
@@ -177,6 +244,34 @@ describe('media library over MCP', () => {
       expect(text).toContain(tool);
     }
     expect(produceMediaPrompt(TENANT, BRAND)).toContain('a post the user picks');
+    // The maker works to the same taste the reviewer judges by, and never judges itself.
+    for (const standard of [ART_DIRECTION, FILM_DIRECTION, MUSIC_DIRECTION])
+      expect(text).toContain(standard);
+    expect(text).toContain('Never review your own work');
+    await client.close();
+  });
+
+  it('offers a reviewer who did not make the work and does not pretend to hear', async () => {
+    const { client } = await connect(fakeApi());
+    const prompt = await client.getPrompt({
+      name: 'review_media',
+      arguments: { ...brand, itemId: ITEM },
+    });
+    const content = prompt.messages[0]?.content;
+    const text = content?.type === 'text' ? content.text : '';
+    expect(text).toBe(reviewMediaPrompt(TENANT, BRAND, ITEM));
+    for (const part of [
+      ART_DIRECTION,
+      FILM_DIRECTION,
+      MUSIC_DIRECTION,
+      REVIEW_SCALE,
+      MEDIA_RULES,
+    ]) {
+      expect(text).toContain(part);
+    }
+    expect(text).toContain('You did not make them');
+    expect(text).toContain('you cannot hear');
+    expect(text).toContain('record_media_review');
     await client.close();
   });
 });

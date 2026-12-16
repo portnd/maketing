@@ -27,6 +27,7 @@ describe('probeMedia', () => {
       width: 1080,
       height: 1350,
       durationMs: null,
+      hasSound: null,
     });
     expect(await probe(jpeg(1080, 1920))).toEqual({
       kind: 'image',
@@ -34,6 +35,7 @@ describe('probeMedia', () => {
       width: 1080,
       height: 1920,
       durationMs: null,
+      hasSound: null,
     });
     // Progressive JPEGs use another frame marker.
     expect(await probe(jpeg(640, 480, 'x', 0xc2))).toMatchObject({ width: 640, height: 480 });
@@ -46,11 +48,21 @@ describe('probeMedia', () => {
       width: 1080,
       height: 1920,
       durationMs: 15_000,
+      hasSound: false,
     });
     expect(await probe(mp4({ brand: 'qt  ', version: 1, durationMs: 4_200 }))).toMatchObject({
       mimeType: 'video/quicktime',
       durationMs: 4_200,
     });
+  });
+
+  it('hears whether a video carries a sound track', async () => {
+    expect(await probe(mp4({ sound: true }))).toMatchObject({ hasSound: true, width: 1080 });
+    const track = (...media: Buffer[]) =>
+      movie(mvhd(1_000), box('trak', tkhd(9, 9), box('mdia', ...media)));
+    // A track without a readable handler is not a sound track.
+    expect(await probe(track())).toMatchObject({ hasSound: false });
+    expect(await probe(track(box('hdlr', u32(0))))).toMatchObject({ hasSound: false });
   });
 
   it('swaps the sides of a video a phone stored on its side', async () => {

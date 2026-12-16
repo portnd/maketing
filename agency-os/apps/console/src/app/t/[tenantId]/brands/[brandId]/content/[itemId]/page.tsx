@@ -8,6 +8,7 @@ import {
   publishContentAction,
   recordContentMetricsAction,
   reviewContentAction,
+  reviewContentMediaAction,
   scheduleContentAction,
   setContentMediaAction,
   updateContentAction,
@@ -40,7 +41,9 @@ import {
   ContentScheduleForm,
 } from '../../../../../../../ui/forms/content-forms';
 import { ContentMediaForm } from '../../../../../../../ui/forms/content-media-form';
+import { MediaReviewForm } from '../../../../../../../ui/forms/media-review-form';
 import { actorLabel } from '../../../../../../../ui/labels';
+import { MediaReviewSummary } from '../../../../../../../ui/media-review';
 
 export const metadata: Metadata = { title: 'คอนเทนต์' };
 
@@ -70,10 +73,11 @@ export default async function ContentItemPage({
   const content = `/t/${tenantId}/brands/${brandId}/content`;
   const here = `${content}/${itemId}`;
   const api = await requireApi(here);
-  const [item, files, publishing] = await load(here, () =>
+  const [item, files, mediaReview, publishing] = await load(here, () =>
     Promise.all([
       api.getContent(tenantId, brandId, itemId),
       api.contentMedia.itemMedia(tenantId, brandId, itemId),
+      api.contentMedia.review(tenantId, brandId, itemId),
       api.contentPublishing.item(tenantId, brandId, itemId),
     ]),
   );
@@ -138,6 +142,20 @@ export default async function ContentItemPage({
           <ContentMediaGallery files={files} folder={folder} />
         )}
       </Card>
+
+      {mediaReview.status === 'not_needed' ? null : (
+        <Card title="ตรวจคุณภาพสื่อ">
+          <div className="space-y-5">
+            <MediaReviewSummary review={mediaReview} />
+            {editable ? (
+              <MediaReviewForm
+                hasSound={mediaReview.hasSound}
+                action={reviewContentMediaAction.bind(null, tenantId, brandId, itemId)}
+              />
+            ) : null}
+          </div>
+        </Card>
+      )}
 
       {postsByItself ? (
         <Card title="โพสต์อัตโนมัติ">

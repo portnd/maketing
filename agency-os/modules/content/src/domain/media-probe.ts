@@ -19,6 +19,8 @@ export interface MediaFacts {
   readonly height: number;
   /** Null for an image. */
   readonly durationMs: number | null;
+  /** Whether a video carries a sound track. Null for an image, or when nothing recorded it. */
+  readonly hasSound: boolean | null;
 }
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -35,7 +37,7 @@ async function probePng(source: ByteSource): Promise<MediaFacts | undefined> {
   const width = header.readUInt32BE(16);
   const height = header.readUInt32BE(20);
   return positive(width, height)
-    ? { kind: 'image', mimeType: 'image/png', width, height, durationMs: null }
+    ? { kind: 'image', mimeType: 'image/png', width, height, durationMs: null, hasSound: null }
     : undefined;
 }
 
@@ -59,7 +61,7 @@ async function probeJpeg(source: ByteSource): Promise<MediaFacts | undefined> {
       const height = head.readUInt16BE(5);
       const width = head.readUInt16BE(7);
       return positive(width, height)
-        ? { kind: 'image', mimeType: 'image/jpeg', width, height, durationMs: null }
+        ? { kind: 'image', mimeType: 'image/jpeg', width, height, durationMs: null, hasSound: null }
         : undefined;
     }
     // Start of scan or end of image before any frame header: not a picture we can describe.
@@ -148,6 +150,20 @@ async function trackSize(
   return a === 0 && b !== 0 ? { width: height, height: width } : { width, height };
 }
 
+/** Whether a track's handler (`mdia`/`hdlr`) says it holds sound. */
+async function isSoundTrack(
+  source: ByteSource,
+  track: readonly Box[],
+  budget: { steps: number },
+): Promise<boolean> {
+  const mdia = track.find((box) => box.type === 'mdia');
+  if (mdia === undefined) return false;
+  const inside = await boxesIn(source, mdia.start, mdia.end, budget);
+  const hdlr = inside?.find((box) => box.type === 'hdlr');
+  if (hdlr === undefined) return false;
+  return (await source.read(hdlr.start, 12)).toString('latin1', 8, 12) === 'soun';
+}
+
 async function probeVideo(source: ByteSource, brand: string): Promise<MediaFacts | undefined> {
   const budget = { steps: 0 };
   const top = await boxesIn(source, 0, source.size, budget);
@@ -158,20 +174,22 @@ async function probeVideo(source: ByteSource, brand: string): Promise<MediaFacts
   if (inside === undefined || mvhd === undefined) return undefined;
   const durationMs = await movieDuration(source, mvhd);
   if (durationMs === undefined || !positive(durationMs)) return undefined;
+  let size: { readonly width: number; readonly height: number } | undefined;
+  let hasSound = false;
   for (const trak of inside.filter((box) => box.type === 'trak')) {
-    const boxes = await boxesIn(source, trak.start, trak.end, budget);
-    const tkhd = boxes?.find((box) => box.type === 'tkhd');
-    if (tkhd === undefined) continue;
-    const size = await trackSize(source, tkhd);
-    if (size === undefined) continue;
-    return {
-      kind: 'video',
-      mimeType: brand === 'qt  ' ? 'video/quicktime' : 'video/mp4',
-      ...size,
-      durationMs,
-    };
+    const boxes = (await boxesIn(source, trak.start, trak.end, budget)) ?? [];
+    hasSound ||= await isSoundTrack(source, boxes, budget);
+    const tkhd = boxes.find((box) => box.type === 'tkhd');
+    if (size === undefined && tkhd !== undefined) size = await trackSize(source, tkhd);
   }
-  return undefined;
+  if (size === undefined) return undefined;
+  return {
+    kind: 'video',
+    mimeType: brand === 'qt  ' ? 'video/quicktime' : 'video/mp4',
+    ...size,
+    durationMs,
+    hasSound,
+  };
 }
 
 /** What the file is, or undefined when it is not a JPEG, PNG, MP4 or MOV we can describe. */

@@ -1,9 +1,16 @@
-import { AppError, err } from '@agency-os/kernel';
+import type { MediaReviewService } from '@agency-os/content';
+import { AppError, err, ok } from '@agency-os/kernel';
 import { Readable } from 'node:stream';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContentMediaAdapter } from '../src/adapters/content-media.js';
 import { ROLES, roleGrants, type Permission } from '../src/auth/permissions.js';
-import { ASSET_1, ASSET_2, ASSET_BYTES, mediaAssetDto } from './content-media-fakes.js';
+import {
+  ASSET_1,
+  ASSET_2,
+  ASSET_BYTES,
+  mediaAssetDto,
+  reviewState,
+} from './content-media-fakes.js';
 import {
   ALICE,
   BRAND_ID,
@@ -70,6 +77,20 @@ const ROUTES: readonly RouteCase[] = [
     url: `${BASE}/items/${ITEM_1}/media`,
     permission: 'content.write',
     payload: { assetIds: [ASSET_2, ASSET_1] },
+  },
+  {
+    name: 'review state',
+    method: 'GET',
+    url: `${BASE}/items/${ITEM_1}/media-review`,
+    permission: 'content.read',
+  },
+  {
+    name: 'record a review',
+    method: 'POST',
+    url: `${BASE}/items/${ITEM_1}/media-review`,
+    permission: 'content.write',
+    payload: { reviewer: 'person', sound: 'good', fixes: [] },
+    status: 201,
   },
 ];
 
@@ -202,8 +223,32 @@ describe('content media routes', () => {
     expect((await send({ method: 'PUT', url, payload: many })).statusCode).toBe(400);
   });
 
+  it('takes a scored or a plain review, never a verdict from the caller', async () => {
+    const url = `${BASE}/items/${ITEM_1}/media-review`;
+    const scores = { idea: 4, composition: 4, typography: 4, colour: 4, finish: 4, brand_fit: 4 };
+    const agent = { reviewer: 'agent', scores, sound: 'not_heard', fixes: ['เพลงไม่ลงจังหวะ'] };
+    const kept = await send({ method: 'POST', url, payload: agent });
+    expect(kept.json()).toEqual(reviewState);
+    expect(calls()[0]?.args).toEqual([SCOPE, BRAND_ID, ITEM_1, agent]);
+    for (const payload of [
+      { ...agent, passed: true },
+      { ...agent, scores: undefined },
+      { ...agent, scores: { ...scores, idea: 6 } },
+      { reviewer: 'person', scores, sound: 'good', fixes: [] },
+      { reviewer: 'person', sound: 'fine', fixes: [] },
+      { reviewer: 'person', sound: 'good', fixes: Array<string>(11).fill('x') },
+    ]) {
+      expect((await send({ method: 'POST', url, payload })).statusCode).toBe(400);
+    }
+  });
+
   it('fails closed without a media folder', async () => {
-    const off = createContentMediaAdapter(undefined);
+    const state = vi.fn<MediaReviewService['state']>();
+    state.mockResolvedValue(ok({ status: 'not_needed', hasSound: false }));
+    const off = createContentMediaAdapter(undefined, { state, record: vi.fn() });
+    expect(await off.itemReview(SCOPE, BRAND_ID, ITEM_1)).toMatchObject({
+      value: { status: 'not_needed' },
+    });
     const results = await Promise.all([
       off.addAsset(SCOPE, BRAND_ID, { origin: 'real', body: Readable.from([]) }),
       off.importAsset(SCOPE, BRAND_ID, { origin: 'real', url: LINK }),

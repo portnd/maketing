@@ -41,6 +41,23 @@ export {
   type GuardrailFinding,
   type GuardrailRules,
 } from './domain/guardrails.js';
+/** The quality review of a post's files (ADR 0054). */
+export {
+  MAX_REVIEW_FIX_CHARS,
+  MAX_REVIEW_FIXES,
+  MAX_REVIEW_NOTE_CHARS,
+  MAX_SCORE,
+  MEDIA_CRITERIA,
+  MEDIA_REVIEW_STATUSES,
+  MEDIA_REVIEWERS,
+  MEDIA_SOUNDS,
+  PASSING_SCORE,
+  STILL_CRITERIA,
+  type MediaCriterion,
+  type MediaReviewer,
+  type MediaReviewStatus,
+  type MediaSound,
+} from './domain/media-review.js';
 /** Media library limits (ADR 0053). */
 export {
   IMPORT_HOSTS,

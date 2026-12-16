@@ -25,6 +25,7 @@ const image = (over: Partial<MediaAsset> = {}): MediaAsset => ({
   width: 1080,
   height: 1350,
   durationMs: null,
+  hasSound: null,
   byteSize: 500_000,
   sha256: 'a'.repeat(64),
   source: 'upload',

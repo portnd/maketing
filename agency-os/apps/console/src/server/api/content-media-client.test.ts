@@ -39,6 +39,20 @@ describe('content media client', () => {
     ]);
   });
 
+  it('reads the review of the files and records a person’s own', async () => {
+    const state = { status: 'missing', hasSound: true };
+    const { api, calls } = fakeApi(() => Response.json(state));
+    expect(await api.review(TENANT, BRAND, ITEM)).toEqual(state);
+    await api.recordReview(TENANT, BRAND, ITEM, { sound: 'good', fixes: [] });
+    expect(calls.map(([where, body]) => [where, body])).toEqual([
+      [`GET ${C}/items/${ITEM}/media-review`, ''],
+      [
+        `POST ${C}/items/${ITEM}/media-review`,
+        JSON.stringify({ reviewer: 'person', sound: 'good', fixes: [] }),
+      ],
+    ]);
+  });
+
   it('streams a file up and down with the user token', async () => {
     const up = fakeApi(() => Response.json(imageFile(), { status: 201 }));
     expect(await up.api.upload(TENANT, BRAND, 'real', bodyOf('bytes'))).toEqual(imageFile());

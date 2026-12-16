@@ -24,6 +24,7 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { ApiError, type AgencyApi, type ContentItem, type GuardrailCheck } from './api.js';
+import { because } from './content-media-tools.js';
 import { failure, refusal, run } from './tool-results.js';
 
 /**
@@ -464,7 +465,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
     {
       title: 'Submit content for review',
       description:
-        'Sends a draft (or an item sent back with changes requested) to review. The server checks it against the guardrails again and opens an approval request; findings do not block, but the reviewer sees them highlighted. A person with approval rights approves or asks for changes in the Ops Console: tell the user that, and never call it approved.',
+        'Sends a draft (or an item sent back with changes requested) to review. The server checks it against the guardrails again and opens an approval request; findings do not block, but the reviewer sees them highlighted. A design, an AI picture or any video must have passed its quality review first (review_media prompt). A person with approval rights approves or asks for changes in the Ops Console: tell the user that, and never call it approved.',
       inputSchema: { tenantId, brandId, itemId },
       outputSchema: {
         id: z.string(),
@@ -485,7 +486,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
             guardrails: describeCheck(item, item.guardrailCheck),
           }),
         };
-      }),
+      }, because()),
   );
 
   server.registerTool(
