@@ -20,6 +20,9 @@ import { testWorkflowBundle } from './workflow-bundle.js';
 
 const NAMESPACE = 'agency-os';
 const TASK_QUEUE = 'content-posting-tests';
+// No worker listens here: the schedule is a real one, and tests run in random order, so a run that
+// comes due in the middle of the workflow test must not reach its worker.
+const SCHEDULE_QUEUE = 'content-posting-schedule-tests';
 
 let container: StartedTestContainer;
 let native: NativeConnection;
@@ -114,13 +117,13 @@ describe('contentPostingDue workflow', () => {
 
 describe('ensureContentPostingSchedule', () => {
   it('creates the schedule once and leaves it alone afterwards', async () => {
-    expect(await ensureContentPostingSchedule(client.schedule, TASK_QUEUE)).toBe('created');
-    expect(await ensureContentPostingSchedule(client.schedule, TASK_QUEUE)).toBe('exists');
+    expect(await ensureContentPostingSchedule(client.schedule, SCHEDULE_QUEUE)).toBe('created');
+    expect(await ensureContentPostingSchedule(client.schedule, SCHEDULE_QUEUE)).toBe('exists');
     const description = await client.schedule.getHandle(CONTENT_POSTING_SCHEDULE_ID).describe();
     expect(description.action).toMatchObject({
       type: 'startWorkflow',
       workflowType: 'contentPostingDue',
-      taskQueue: TASK_QUEUE,
+      taskQueue: SCHEDULE_QUEUE,
     });
     expect(description.policies.overlap).toBe('SKIP');
   });
