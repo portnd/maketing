@@ -1,0 +1,16 @@
+name: Docker Hub mirror
+description: >-
+  Pull Docker Hub images through Google's read-through mirror, with Docker Hub itself as the
+  fallback. Docker Hub at times refuses GitHub's runners ("unauthorized", "toomanyrequests").
+runs:
+  using: composite
+  steps:
+    - name: Pull Docker Hub images through the mirror
+      shell: bash
+      run: |
+        config=/etc/docker/daemon.json
+        current='{}'
+        if sudo test -s "$config"; then current=$(sudo cat "$config"); fi
+        jq '."registry-mirrors" = ["https://mirror.gcr.io"]' <<< "$current" | sudo tee "$config" > /dev/null
+        sudo systemctl restart docker
+        docker info --format '{{.RegistryConfig.Mirrors}}'

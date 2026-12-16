@@ -38,6 +38,7 @@ jobs:
           # Full history so the base branch's API contract is available without re-authenticating.
           fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/docker-hub-mirror
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: agency-os/.nvmrc
@@ -51,16 +52,6 @@ jobs:
       - run: pnpm depcruise
       - run: pnpm lint:migrations
       - run: pnpm typecheck
-      # Docker Hub sometimes refuses the runner ("unauthorized", "toomanyrequests"). Google's
-      # read-through mirror serves the same images; a pulled image is not asked for again. Keep the
-      # list in step with the images the tests start.
-      - name: Pull the test images, from the mirror when Docker Hub refuses
-        run: |
-          for image in pgvector/pgvector:0.8.1-pg17 temporalio/temporal:1.5.1 valkey/valkey:8.1-alpine; do
-            docker pull --quiet "$image" && continue
-            docker pull --quiet "mirror.gcr.io/$image"
-            docker tag "mirror.gcr.io/$image" "$image"
-          done
       # Integration tests start PostgreSQL 17 + pgvector with Testcontainers (Docker is on the runner).
       - run: pnpm test:coverage
       - name: Generated database types are up to date
@@ -77,11 +68,8 @@ jobs:
           # Intentional breaking changes are listed, one oasdiff message per line, in
           # apps/api/openapi-breaking-allowlist.txt; each entry is reviewed in its pull request.
           if git show "origin/$BASE_REF:agency-os/apps/api/openapi.json" > "$RUNNER_TEMP/base-openapi.json" 2>/dev/null; then
-            # Pinned by digest, so it is the same image from either registry.
-            oasdiff=tufin/oasdiff@sha256:12c79a50de1d58514c2961d2a41cf5b47cede5fc9b30697f5010518ef1195cc9
-            docker pull --quiet "$oasdiff" || oasdiff="mirror.gcr.io/$oasdiff"
             docker run --rm -v "$RUNNER_TEMP:/base:ro" -v "$PWD/apps/api:/head:ro" \
-              "$oasdiff" \
+              tufin/oasdiff@sha256:12c79a50de1d58514c2961d2a41cf5b47cede5fc9b30697f5010518ef1195cc9 \
               breaking /base/base-openapi.json /head/openapi.json --fail-on ERR \
               --err-ignore /head/openapi-breaking-allowlist.txt
           else
@@ -97,6 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/docker-hub-mirror
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: agency-os/.nvmrc
@@ -133,6 +122,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/docker-hub-mirror
       - name: Stage 0 compose renders and the deploy health check can reach its hosts
         run: infra/internal/verify-compose.sh
       - name: Dockerfile lint (hadolint)
@@ -199,6 +189,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/docker-hub-mirror
       - name: Secret scan (gitleaks)
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
