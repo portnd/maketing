@@ -8,6 +8,7 @@ import { createLaunchApi, type LaunchApi } from './launch-api.js';
 import { createResearchApi, type ResearchApi } from './research-api.js';
 import { createLocalSearchApi, type LocalSearchApi } from './local-search-api.js';
 import { createMediaApi, type MediaApi } from './media-api.js';
+import { createContentMediaApi, type ContentMediaApi } from './content-media-api.js';
 import { createReportingApi, type ReportingApi } from './reporting-api.js';
 import { createPipelineApi, type PipelineApi } from './pipeline-api.js';
 
@@ -503,7 +504,8 @@ export class ApiError extends Error {
  * Loop part in feedback-api.ts, the Growth Content Loop part in growth-api.ts, the Media
  * Engine part in media-api.ts, the insight part in insight-api.ts, the website launch part in
  * launch-api.ts, the brand research part in research-api.ts, Local Search in
- * local-search-api.ts and progress reporting in reporting-api.ts.
+ * local-search-api.ts, progress reporting in reporting-api.ts and the media library in
+ * content-media-api.ts.
  */
 export interface AgencyApi
   extends
@@ -515,7 +517,8 @@ export interface AgencyApi
     LaunchApi,
     ResearchApi,
     LocalSearchApi,
-    ReportingApi {
+    ReportingApi,
+    ContentMediaApi {
   workspaces(token: string): Promise<Workspaces>;
   brands(token: string, tenantId: string): Promise<Brands>;
   /** One brand with its business model and claim packs (ADR 0049). */
@@ -699,6 +702,8 @@ interface ApiRequest {
   readonly path: string;
   readonly query?: Record<string, string>;
   readonly body?: unknown;
+  /** For the few calls that take longer than TIMEOUT_MS. */
+  readonly timeoutMs?: number;
 }
 
 /** Brands per request; a workspace with more brands than this is not expected in phase 1. */
@@ -733,7 +738,7 @@ export function createAgencyApi(deps: {
       method: request.method,
       headers,
       ...(request.body !== undefined && { body: JSON.stringify(request.body) }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(request.timeoutMs ?? TIMEOUT_MS),
     });
     const body: unknown = await response.json().catch(() => undefined);
     if (!response.ok) {
@@ -785,6 +790,7 @@ export function createAgencyApi(deps: {
     ...createResearchApi(call),
     ...createLocalSearchApi(call),
     ...createReportingApi(call),
+    ...createContentMediaApi(call),
 
     async workspaces(token) {
       return (await get(token, '/v1/me', {}, meSchema)).memberships;

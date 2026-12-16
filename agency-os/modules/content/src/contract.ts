@@ -44,6 +44,7 @@ export {
 /** Media library limits (ADR 0053). */
 export {
   IMPORT_HOSTS,
+  importUrl,
   MAX_ALT_TEXT_CHARS,
   MAX_ITEM_MEDIA,
   MAX_MEDIA_BYTES,

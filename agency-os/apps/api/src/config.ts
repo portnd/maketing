@@ -77,6 +77,18 @@ export const apiConfigSchema = z
       .prefault('agency-os-provisioner'),
     KEYCLOAK_PROVISIONER_CLIENT_SECRET: secretString.optional(),
 
+    /**
+     * The media library's private folder (ADR 0053 §2), a volume the worker also mounts. Without
+     * it the media routes fail closed.
+     */
+    MEDIA_ROOT: z
+      .string()
+      .regex(/^\/[^\0]*$/, 'must be an absolute path')
+      .max(4096)
+      .optional(),
+    /** Bytes one workspace may keep there; the disk is shared. */
+    MEDIA_QUOTA_BYTES: positiveInteger.prefault('5368709120'),
+
     RATE_LIMIT_PER_MINUTE: positiveInteger.prefault('300'),
     /** Shared rate-limit store. Required (with TLS) in production. */
     VALKEY_URL: secretUrl(['redis:', 'rediss:']).optional(),

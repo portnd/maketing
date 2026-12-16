@@ -10,6 +10,7 @@ import { registerLaunchPrompts } from './launch-prompts.js';
 import { registerResearchPrompts } from './research-prompts.js';
 import { registerLocalSearchPrompts } from './local-search-prompts.js';
 import { registerMediaPrompts } from './media-prompts.js';
+import { registerContentMediaPrompts } from './content-media-prompts.js';
 import { registerReportingPrompts } from './reporting-prompts.js';
 import { registerPipelinePrompts } from './pipeline-prompts.js';
 
@@ -197,7 +198,7 @@ Steps:
 3. Draft the post. Shape by format: carousel, one short block per slide (at most 10 slides) and the caption after; reel_script, a hook in the first 2 seconds, then shots with on-screen text and voice-over, and the caption; caption, 1–3 short paragraphs and one clear call to action for the goal; story, at most 3 frames; linkedin_post, for business buyers, professional and concrete; gbp_post, at most 1,500 characters with one call to action; blog_post, headings, plain answers and no keyword stuffing.
 4. Suggest at most 10 relevant hashtags and the footage to use in mediaNotes (real footage of the brand's work over stock).
 5. Save it with create_content_draft with its goal, hook, hookType, trendSignalIds and, for an A/B pair, variantGroup and variantLabel. If it reports guardrail findings (the exact text found) or missing disclaimers, rewrite those parts and save again with update_content_draft until there are none, or explain any finding you believe is a false alarm. Put the returned trackingLink in the call to action.
-6. Show the user the final text, the trends, lessons, recommendation and examples it used (their itemIds), and ask whether to submit it for review.
+6. Show the user the final text, the trends, lessons, recommendation and examples it used (their itemIds), and ask whether to make its images or video first (the produce_media prompt) or submit it for review as it is. Files are fixed once it is in review.
 
 ${PERSONA_GUIDANCE}
 
@@ -357,6 +358,7 @@ export function registerPrompts(server: McpServer): void {
   registerFeedbackPrompts(server);
   registerMediaPrompts(server);
   registerReportingPrompts(server);
+  registerContentMediaPrompts(server);
   registerInsightPrompts(server);
   registerLaunchPrompts(server);
   registerResearchPrompts(server);

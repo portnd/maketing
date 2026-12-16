@@ -313,6 +313,41 @@ describe('media library (PostgreSQL)', () => {
     expect(await order()).toEqual([two]);
   });
 
+  it('describes a file, and keeps what goes out once a review covers it', async () => {
+    const ref = await brand();
+    const asset = value(await add(ref, jpeg(9, 9, 'described')));
+    const target = { ...ref, assetId: asset.id, actor: CHAT };
+    const described = value(
+      await library.describeAsset({ ...target, change: { origin: 'design', altText: null } }),
+    );
+    expect(described).toMatchObject({
+      origin: 'design',
+      altText: null,
+      rightsNote: 'เจ้าของบ้านอนุญาต',
+    });
+    expect(value(await library.getAsset(target))).toEqual(described);
+    expect(value(await library.describeAsset({ ...target, change: {} }))).toEqual(described);
+
+    for (const change of [{ altText: 'x'.repeat(1_001) }, { rightsNote: 'x'.repeat(501) }]) {
+      expect(problem(await library.describeAsset({ ...target, change }))).toEqual([
+        'VALIDATION_FAILED',
+        undefined,
+      ]);
+    }
+    const unknown = { ...target, assetId: ids.next<'MediaAssetId'>(), change: {} };
+    expect(problem(await library.describeAsset(unknown))).toEqual(['NOT_FOUND', undefined]);
+
+    const item = { ...ref, itemId: (await draft(ref)).id, actor: CHAT };
+    value(await library.setItemMedia({ ...item, assetIds: [asset.id] }));
+    value(await content.submit(item));
+    expect(problem(await library.describeAsset({ ...target, change: { altText: 'ใหม่' } }))).toEqual(
+      ['CONFLICT', 'media_in_use'],
+    );
+    expect(
+      value(await library.describeAsset({ ...target, change: { rightsNote: null } })).rightsNote,
+    ).toBeNull();
+  });
+
   it('refuses a review when the format changed and the files no longer fit', async () => {
     const ref = await brand();
     const image = value(await add(ref, jpeg(9, 9))).id;

@@ -39,20 +39,24 @@ export function result(structured: Record<string, unknown>): CallToolResult {
 
 /**
  * Runs one tool's work: its structured result, or a short refusal. A tool that knows what a 409
- * means for it passes `conflict`, its own explanation; every other refusal gets the shared one.
+ * means for it passes `conflict`, its own explanation (or a function of the API's machine reason);
+ * every other refusal gets the shared one.
  */
 export async function run<T extends Record<string, unknown>>(
   work: () => Promise<T>,
-  conflict?: string,
+  conflict?: string | ((reason: string | undefined) => string | undefined),
 ): Promise<CallToolResult> {
   try {
     return result(await work());
   } catch (error) {
-    if (conflict !== undefined && error instanceof ApiError && error.status === 409) {
-      return {
-        isError: true,
-        content: [{ type: 'text', text: `Agency OS: ${conflict} (CONFLICT).` }],
-      };
+    if (error instanceof ApiError && error.status === 409) {
+      const why = typeof conflict === 'function' ? conflict(error.reason) : conflict;
+      if (why !== undefined) {
+        return {
+          isError: true,
+          content: [{ type: 'text', text: `Agency OS: ${why} (CONFLICT).` }],
+        };
+      }
     }
     return failure(error);
   }

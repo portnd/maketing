@@ -46,6 +46,10 @@ export interface MediaAssetStore {
   usedBytes(): Promise<number>;
   insert(asset: MediaAsset): Promise<void>;
   find(brandId: BrandId, id: MediaAssetId): Promise<MediaAsset | undefined>;
+  /** Writes the description only: origin, alt text and rights note. */
+  describe(asset: MediaAsset): Promise<void>;
+  /** Whether an item past its review (in review, approved, scheduled, published) uses the file. */
+  isFrozen(brandId: BrandId, id: MediaAssetId): Promise<boolean>;
   findBySha256(brandId: BrandId, sha256: string): Promise<MediaAsset | undefined>;
   /** The assets that exist, in the order asked. */
   findMany(brandId: BrandId, ids: readonly MediaAssetId[]): Promise<MediaAsset[]>;

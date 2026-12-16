@@ -4674,6 +4674,135 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/media': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A content item's files, in order */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                altText?: string;
+                /** Format: uuid */
+                brandId: string;
+                byteSize: number;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                durationMs?: number;
+                height: number;
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: 'image' | 'video';
+                /** @enum {string} */
+                mimeType: 'image/jpeg' | 'image/png' | 'video/mp4' | 'video/quicktime';
+                /** @enum {string} */
+                origin: 'real' | 'design' | 'ai_generated';
+                rightsNote?: string;
+                /** @enum {string} */
+                source: 'upload' | 'canva';
+                width: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    /**
+     * Replace a content item's files, in this order
+     * @description Only while the item is an idea, a draft or has changes requested (409 otherwise): an approval covers the exact files that go out. 409 when the files do not fit the format (a reel takes one video, a carousel images) or the channel (Instagram takes JPEG).
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            assetIds: string[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                altText?: string;
+                /** Format: uuid */
+                brandId: string;
+                byteSize: number;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                durationMs?: number;
+                height: number;
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: 'image' | 'video';
+                /** @enum {string} */
+                mimeType: 'image/jpeg' | 'image/png' | 'video/mp4' | 'video/quicktime';
+                /** @enum {string} */
+                origin: 'real' | 'design' | 'ai_generated';
+                rightsNote?: string;
+                /** @enum {string} */
+                source: 'upload' | 'canva';
+                width: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/metrics': {
     parameters: {
       query?: never;
@@ -5817,6 +5946,415 @@ export type paths = {
               updatedAt: string;
               variantGroup?: string;
               variantLabel?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/media': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A brand's media files, newest first */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+          limit?: number;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                altText?: string;
+                /** Format: uuid */
+                brandId: string;
+                byteSize: number;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                durationMs?: number;
+                height: number;
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: 'image' | 'video';
+                /** @enum {string} */
+                mimeType: 'image/jpeg' | 'image/png' | 'video/mp4' | 'video/quicktime';
+                /** @enum {string} */
+                origin: 'real' | 'design' | 'ai_generated';
+                rightsNote?: string;
+                /** @enum {string} */
+                source: 'upload' | 'canva';
+                width: number;
+              }[];
+              nextCursor?: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/media/{assetId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One media file, described */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          assetId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              altText?: string;
+              /** Format: uuid */
+              brandId: string;
+              byteSize: number;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              durationMs?: number;
+              height: number;
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'image' | 'video';
+              /** @enum {string} */
+              mimeType: 'image/jpeg' | 'image/png' | 'video/mp4' | 'video/quicktime';
+              /** @enum {string} */
+              origin: 'real' | 'design' | 'ai_generated';
+              rightsNote?: string;
+              /** @enum {string} */
+              source: 'upload' | 'canva';
+              width: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Change a file's alt text, rights note or origin
+     * @description Fields left out stay; null clears. 409 for the alt text and the origin once an item in review or later uses the file. `origin` says what the file shows: `real` (photographed or filmed), `design` (layout or graphics) or `ai_generated` (labelled as such when posted; never an invented customer, D16).
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          assetId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            altText?: string | null;
+            /** @enum {string} */
+            origin?: 'real' | 'design' | 'ai_generated';
+            rightsNote?: string | null;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              altText?: string;
+              /** Format: uuid */
+              brandId: string;
+              byteSize: number;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              durationMs?: number;
+              height: number;
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'image' | 'video';
+              /** @enum {string} */
+              mimeType: 'image/jpeg' | 'image/png' | 'video/mp4' | 'video/quicktime';
+              /** @enum {string} */
+              origin: 'real' | 'design' | 'ai_generated';
+              rightsNote?: string;
+              /** @enum {string} */
+              source: 'upload' | 'canva';
+              width: number;
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/media/{assetId}/content': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The bytes of a media file
+     * @description Supports one `Range`, which video players need.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          assetId: string;
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': unknown;
+          };
+        };
+        /** @description Default Response */
+        206: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': unknown;
+          };
+        };
+        /** @description Default Response */
+        416: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': unknown;
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/media/files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Upload a file to the media library
+     * @description The body is the file itself (`application/octet-stream`): JPEG or PNG up to 8 MB, MP4 or MOV up to 200 MB. Type, size and length are read from the bytes. Sending the same bytes again returns the stored file. 409 when the workspace is full. `origin` says what the file shows: `real` (photographed or filmed), `design` (layout or graphics) or `ai_generated` (labelled as such when posted; never an invented customer, D16).
+     */
+    post: {
+      parameters: {
+        query: {
+          origin: 'real' | 'design' | 'ai_generated';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              altText?: string;
+              /** Format: uuid */
+              brandId: string;
+              byteSize: number;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              durationMs?: number;
+              height: number;
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'image' | 'video';
+              /** @enum {string} */
+              mimeType: 'image/jpeg' | 'image/png' | 'video/mp4' | 'video/quicktime';
+              /** @enum {string} */
+              origin: 'real' | 'design' | 'ai_generated';
+              rightsNote?: string;
+              /** @enum {string} */
+              source: 'upload' | 'canva';
+              width: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/media/imports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Copy a Canva export into the media library
+     * @description Fetches the export link and stores the bytes, because the link expires after a day. Only Canva's own export host is accepted. `origin` says what the file shows: `real` (photographed or filmed), `design` (layout or graphics) or `ai_generated` (labelled as such when posted; never an invented customer, D16).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            altText?: string | null;
+            /** @enum {string} */
+            origin: 'real' | 'design' | 'ai_generated';
+            rightsNote?: string | null;
+            /** Format: uri */
+            url: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              altText?: string;
+              /** Format: uuid */
+              brandId: string;
+              byteSize: number;
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              durationMs?: number;
+              height: number;
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              kind: 'image' | 'video';
+              /** @enum {string} */
+              mimeType: 'image/jpeg' | 'image/png' | 'video/mp4' | 'video/quicktime';
+              /** @enum {string} */
+              origin: 'real' | 'design' | 'ai_generated';
+              rightsNote?: string;
+              /** @enum {string} */
+              source: 'upload' | 'canva';
+              width: number;
             };
           };
         };

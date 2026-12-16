@@ -113,6 +113,32 @@ export function mediaAssetStore(trx: ScopedTransaction, tenantId: TenantId): Med
       return row === undefined ? undefined : toAsset(row);
     },
 
+    async describe(asset) {
+      await trx
+        .updateTable('content.media_assets')
+        .set({ origin: asset.origin, alt_text: asset.altText, rights_note: asset.rightsNote })
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', asset.brandId)
+        .where('id', '=', asset.id)
+        .execute();
+    },
+
+    async isFrozen(brandId, id) {
+      const row = await trx
+        .selectFrom('content.item_media as m')
+        .innerJoin('content.items as i', (join) =>
+          join.onRef('i.tenant_id', '=', 'm.tenant_id').onRef('i.id', '=', 'm.item_id'),
+        )
+        .select('i.id')
+        .where('m.tenant_id', '=', tenantId)
+        .where('m.brand_id', '=', brandId)
+        .where('m.asset_id', '=', id)
+        .where('i.status', 'in', ['in_review', 'approved', 'scheduled', 'published'])
+        .limit(1)
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
     async findBySha256(brandId, sha256) {
       const row = await scoped(brandId).where('sha256', '=', sha256).executeTakeFirst();
       return row === undefined ? undefined : toAsset(row);

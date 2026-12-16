@@ -156,6 +156,7 @@ export {
   type MediaAsset,
   type MediaAssetId,
   type MediaDescription,
+  type MediaDescriptionChange,
   type MediaOrigin,
   type MediaSource,
 } from './domain/media.js';

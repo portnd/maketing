@@ -37,6 +37,9 @@ import {
   CONTENT_REVIEW_KIND,
   createContentInsightsReader,
   createContentService,
+  createFileMediaStore,
+  createMediaFetcher,
+  createMediaLibraryService,
   createKyselyContentUnitOfWork,
   createContentReportingFacts,
 } from '@agency-os/content';
@@ -107,6 +110,7 @@ import { createApprovalsAdapter } from './adapters/approvals.js';
 import { createBookingAdapter } from './adapters/booking.js';
 import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
+import { createContentMediaAdapter } from './adapters/content-media.js';
 import { createContentAdapter, createContentBrandSource } from './adapters/content.js';
 import {
   createFeedbackAdapter,
@@ -401,6 +405,20 @@ const content = createContentService({
   clock: systemClock,
 });
 
+// The media library (ADR 0053): bytes on a private disk, rows in the content schema.
+const mediaLibrary =
+  config.MEDIA_ROOT === undefined
+    ? undefined
+    : createMediaLibraryService({
+        uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+        brands: createContentBrandSource(brandBrain),
+        store: createFileMediaStore(config.MEDIA_ROOT),
+        fetcher: createMediaFetcher(),
+        ids: uuidV7Generator,
+        clock: systemClock,
+        quotaBytes: config.MEDIA_QUOTA_BYTES,
+      });
+
 // Brand research (ADR 0047) and website launches (ADR 0044): analytics, insight and content only
 // through their public services. Keyword Planner and YouTube fail closed until their credentials
 // exist; PageSpeed is measured by the worker, never here.
@@ -521,6 +539,7 @@ const app = await buildApp({
   ),
   pipeline: createPipelineAdapter(pipeline),
   content: createContentAdapter(content, createLandingPageSource(growth)),
+  contentMedia: createContentMediaAdapter(mediaLibrary),
   feedback: createFeedbackAdapter(
     createFeedbackService({
       uow: createKyselyFeedbackUnitOfWork({

@@ -11,11 +11,13 @@ import type { Actor, ContentItemId } from '../domain/content-item.js';
 import {
   checkItemMedia,
   createMediaAsset,
+  describeMediaAsset,
   importUrl,
   MAX_MEDIA_BYTES,
   type MediaAsset,
   type MediaAssetId,
   type MediaDescription,
+  type MediaDescriptionChange,
   type MediaSource,
 } from '../domain/media.js';
 import { probeMedia } from '../domain/media-probe.js';
@@ -48,6 +50,13 @@ export interface MediaLibraryService {
   /** Fetches a Canva export and stores it; only allow-listed hosts are ever contacted. */
   importAsset(command: Adding & { readonly url: string }): Promise<Result<MediaAsset, AppError>>;
   getAsset(ref: AssetRef): Promise<Result<MediaAsset, AppError>>;
+  /**
+   * Changes the alt text, the rights note or what the file is. `CONFLICT` `media_in_use` for the
+   * alt text and origin once an item in review or later uses the file: both go out with the post.
+   */
+  describeAsset(
+    command: AssetRef & { readonly actor: Actor; readonly change: MediaDescriptionChange },
+  ): Promise<Result<MediaAsset, AppError>>;
   openAsset(
     ref: AssetRef,
     range?: { readonly start: number; readonly end: number },
@@ -181,6 +190,40 @@ export function createMediaLibraryService(deps: {
     },
 
     getAsset,
+
+    describeAsset: (command) =>
+      deps.uow.run(
+        { tenantId: command.tenantId },
+        async (tx): Promise<Result<MediaAsset, AppError>> => {
+          const asset = await tx.media.find(command.brandId, command.assetId);
+          if (asset === undefined) return err(notFound('Media file'));
+          const described = describeMediaAsset(asset, command.change);
+          if (!described.ok) return described;
+          const changed = (['origin', 'altText', 'rightsNote'] as const).filter(
+            (field) => asset[field] !== described.value[field],
+          );
+          if (changed.length === 0) return ok(asset);
+          const goesOut = changed.some((field) => field !== 'rightsNote');
+          if (goesOut && (await tx.media.isFrozen(command.brandId, asset.id))) {
+            return err(
+              new AppError('CONFLICT', 'An item in review or later uses this file', {
+                details: { reason: 'media_in_use' },
+              }),
+            );
+          }
+          await tx.media.describe(described.value);
+          expectOk(
+            await tx.effects.audit({
+              occurredAt: deps.clock.now(),
+              actor: command.actor,
+              action: 'content.media_described',
+              target: { type: 'media_asset', id: asset.id },
+              metadata: { brandId: asset.brandId, fields: changed },
+            }),
+          );
+          return ok(described.value);
+        },
+      ),
 
     async openAsset(ref, range) {
       const asset = await getAsset(ref);

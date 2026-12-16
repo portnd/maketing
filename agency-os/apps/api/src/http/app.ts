@@ -31,6 +31,7 @@ import type {
   AuditVerifier,
   BookingPort,
   BrandBrainPort,
+  ContentMediaPort,
   ContentPort,
   FeedbackPort,
   GrowthPort,
@@ -59,6 +60,7 @@ import {
   type BrandBrainRouteLimits,
 } from '../routes/brand-brain.js';
 import { contentRoutes } from '../routes/content.js';
+import { contentMediaRoutes } from '../routes/content-media.js';
 import { feedbackRoutes } from '../routes/feedback.js';
 import { growthRoutes } from '../routes/growth.js';
 import { healthRoutes } from '../routes/health.js';
@@ -98,6 +100,7 @@ export interface ApiDependencies {
   readonly booking: BookingPort;
   readonly pipeline: PipelinePort;
   readonly content: ContentPort;
+  readonly contentMedia: ContentMediaPort;
   readonly media: MediaPort;
   readonly feedback: FeedbackPort;
   readonly growth: GrowthPort;
@@ -149,7 +152,8 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
     connectionTimeout: 10_000,
     // Longer than the load balancer's idle timeout so it never reuses a closed socket.
     keepAliveTimeout: 65_000,
-    requestTimeout: 30_000,
+    // Long enough for a phone to send a 200 MB video (ADR 0053); headers keep Node's own limit.
+    requestTimeout: 600_000,
     return503OnClosing: true,
     routerOptions: { maxParamLength: 200 },
   }).withTypeProvider<ZodTypeProvider>();
@@ -350,6 +354,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   });
   await app.register(pipelineRoutes, { pipeline: deps.pipeline });
   await app.register(contentRoutes, { content: deps.content });
+  await app.register(contentMediaRoutes, { media: deps.contentMedia });
   await app.register(mediaRoutes, { media: deps.media });
   await app.register(feedbackRoutes, { feedback: deps.feedback });
   await app.register(growthRoutes, { growth: deps.growth });

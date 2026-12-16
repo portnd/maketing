@@ -57,6 +57,11 @@ export interface MediaDescription {
   readonly rightsNote?: string | null | undefined;
 }
 
+/** A change of description; undefined leaves a field as it is, null clears a text. */
+export type MediaDescriptionChange = {
+  readonly [Field in keyof MediaDescription]?: MediaDescription[Field] | undefined;
+};
+
 const invalid = (field: string, message: string): AppError =>
   new AppError('VALIDATION_FAILED', `Invalid media: ${message}`, { details: { field } });
 
@@ -100,6 +105,31 @@ export function createMediaAsset(
     byteSize: file.byteSize,
     sha256: file.sha256,
     origin: description.origin,
+    altText: altText.value,
+    rightsNote: rightsNote.value,
+  });
+}
+
+/** Changes how a file is described; its bytes never change. Fields left out stay. */
+export function describeMediaAsset(
+  asset: MediaAsset,
+  change: MediaDescriptionChange,
+): Result<MediaAsset, AppError> {
+  const altText = optionalText(
+    change.altText === undefined ? asset.altText : change.altText,
+    MAX_ALT_TEXT_CHARS,
+    'altText',
+  );
+  if (!altText.ok) return altText;
+  const rightsNote = optionalText(
+    change.rightsNote === undefined ? asset.rightsNote : change.rightsNote,
+    MAX_RIGHTS_NOTE_CHARS,
+    'rightsNote',
+  );
+  if (!rightsNote.ok) return rightsNote;
+  return ok({
+    ...asset,
+    origin: change.origin ?? asset.origin,
     altText: altText.value,
     rightsNote: rightsNote.value,
   });

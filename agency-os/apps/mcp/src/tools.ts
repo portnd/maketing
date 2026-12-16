@@ -20,6 +20,7 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AgencyApi } from './api.js';
+import { registerContentMediaTools } from './content-media-tools.js';
 import { registerContentTools } from './content-tools.js';
 import { registerFeedbackTools } from './feedback-tools.js';
 import { registerGrowthTools, registerLearningTools } from './growth-tools.js';
@@ -971,6 +972,7 @@ export function registerTools(server: McpServer, api: AgencyApi, token: string):
 
   registerPipelineTools(server, api, token);
   registerContentTools(server, api, token);
+  registerContentMediaTools(server, api, token);
   registerFeedbackTools(server, api, token);
   registerGrowthTools(server, api, token);
   registerLearningTools(server, api, token);

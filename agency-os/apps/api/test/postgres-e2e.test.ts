@@ -35,6 +35,9 @@ import { createLogger } from '@agency-os/observability';
 import { withClient } from '@agency-os/testing';
 import { createPublicKey, randomBytes } from 'node:crypto';
 import { generateVaultKey } from '@agency-os/vault';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
   createEmbedder,
@@ -90,7 +93,10 @@ import {
   CONTENT_REVIEW_KIND,
   createContentInsightsReader,
   createContentService,
+  createFileMediaStore,
   createKyselyContentUnitOfWork,
+  createMediaFetcher,
+  createMediaLibraryService,
   createContentReportingFacts,
 } from '@agency-os/content';
 import {
@@ -101,6 +107,7 @@ import {
   createOwnedData,
   LESSON_APPROVAL_KIND,
 } from '@agency-os/growth';
+import { createContentMediaAdapter } from '../src/adapters/content-media.js';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
 import {
   createContentIdeas,
@@ -273,6 +280,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
   let brandBrain: BrandBrainService;
   /** The worker's side of Local Search (event-triggered review requests), driven directly here. */
   let localSearch: LocalSearchService;
+  const mediaRoot = mkdtempSync(join(tmpdir(), 'api-media-'));
 
   beforeAll(async () => {
     db = createDatabase({
@@ -503,6 +511,17 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         }),
       ),
       content: createContentAdapter(contentService, createLandingPageSource(growth)),
+      contentMedia: createContentMediaAdapter(
+        createMediaLibraryService({
+          uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+          brands: createContentBrandSource(brandBrain),
+          store: createFileMediaStore(mediaRoot),
+          fetcher: createMediaFetcher(),
+          ids: uuidV7Generator,
+          clock: fixedClock,
+          quotaBytes: 1_000_000,
+        }),
+      ),
       launch: createLaunchAdapter(createLaunchService(webDependencies)),
       localSearch: createLocalSearchAdapter(localSearch),
       reporting: createReportingAdapter(
@@ -574,6 +593,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
   afterAll(async () => {
     await app.close();
     await db.destroy();
+    rmSync(mediaRoot, { recursive: true, force: true });
   });
 
   const get = async (url: string, subject: string) =>
@@ -1604,6 +1624,64 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       for (const words of ['จอดรถ', '081-234-5678', '0812345678', 'ถูกต้อง']) {
         expect(text).not.toContain(words);
       }
+    });
+
+    it('keeps a file with its post: upload, attach, serve in parts, and hide it from others', async () => {
+      const owner = await seed('agency_owner');
+      const brands = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', brands, { name: 'Media Brand' })).json<{
+        id: string;
+      }>().id;
+      const content = `${brands}/${brandId}/content`;
+      // A PNG header is all the library reads.
+      const header = Buffer.alloc(24);
+      Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(header);
+      header.writeUInt32BE(1080, 16);
+      header.writeUInt32BE(1350, 20);
+      const uploaded = await app.inject({
+        method: 'POST',
+        url: `${content}/media/files?origin=design`,
+        headers: {
+          authorization: `Bearer ${await issuer.sign({ sub: owner.subject })}`,
+          'content-type': 'application/octet-stream',
+        },
+        payload: header,
+      });
+      expect(uploaded.statusCode).toBe(201);
+      const asset = uploaded.json<{ id: string }>();
+      expect(asset).toMatchObject({ mimeType: 'image/png', width: 1080, height: 1350 });
+
+      const item = (
+        await call(owner.subject, 'POST', `${content}/items`, {
+          format: 'caption',
+          channel: 'facebook',
+          audience: 'b2c',
+          language: 'th',
+          title: 'โพสต์พร้อมภาพ',
+        })
+      ).json<{ id: string }>();
+      const files = `${content}/items/${item.id}/media`;
+      const attached = await call(owner.subject, 'PUT', files, { assetIds: [asset.id] });
+      expect(attached.statusCode).toBe(200);
+      expect((await call(owner.subject, 'GET', files)).json()).toEqual({ items: [asset] });
+
+      const bytes = `${content}/media/${asset.id}/content`;
+      const part = await app.inject({
+        method: 'GET',
+        url: bytes,
+        headers: {
+          authorization: `Bearer ${await issuer.sign({ sub: owner.subject })}`,
+          range: 'bytes=0-7',
+        },
+      });
+      expect(part.statusCode).toBe(206);
+      expect(part.rawPayload).toEqual(header.subarray(0, 8));
+
+      // Another workspace cannot reach it, even with its own path and this id.
+      const stranger = await seed('agency_owner');
+      expect((await call(stranger.subject, 'GET', bytes)).statusCode).toBe(404);
+      const crossed = bytes.replace(owner.tenantId, stranger.tenantId);
+      expect((await call(stranger.subject, 'GET', crossed)).statusCode).toBe(404);
     });
 
     it('runs content from draft to published with a review, guardrails, results and RLS', async () => {
