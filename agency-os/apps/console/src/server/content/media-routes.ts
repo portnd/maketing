@@ -23,7 +23,7 @@ export async function serveMedia(
   ids: { readonly tenantId: string; readonly brandId: string; readonly assetId: string },
   range: string | null,
 ): Promise<Response> {
-  if (api === undefined) return new Response(null, { status: 401, headers: NO_STORE });
+  if (!api) return new Response(null, { status: 401, headers: NO_STORE });
   if (![ids.tenantId, ids.brandId, ids.assetId].every((id) => uuid.safeParse(id).success)) {
     return new Response(null, { status: 404, headers: NO_STORE });
   }
@@ -62,7 +62,7 @@ export async function receiveMedia(
   appOrigin: string,
 ): Promise<Response> {
   if (request.headers.get('origin') !== appOrigin) return refuse(403, 'คำขอไม่ได้มาจากหน้านี้');
-  if (api === undefined) return refuse(401, 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+  if (!api) return refuse(401, 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
   const origin = origins.safeParse(new URL(request.url).searchParams.get('origin'));
   const known = [ids.tenantId, ids.brandId].every((id) => uuid.safeParse(id).success);
   if (!known || !origin.success || request.body === null) {
