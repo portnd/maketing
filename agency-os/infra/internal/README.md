@@ -227,9 +227,9 @@ The worker posts approved items of brands that turned auto-posting on (every 5 m
 `content-posting-every-5-minutes` in Temporal; pause it there to stop all posting at once). It
 mounts the media volume read-only and opens the Pages' tokens with `VAULT_PRIVATE_KEYS`.
 
-`MEDIA_LINK_KEY` in `.env` signs the links Instagram fetches photos from. CI deploys never touch
-`.env`: run `./generate-env.sh` on the server once, then recreate `api` and `worker`. Until then
-photos to Instagram wait, and everything else goes out.
+`MEDIA_LINK_KEY` in `.env` signs the links Instagram fetches photos from. `ci-deploy.sh` runs
+`generate-env.sh`, which creates the key on the first deploy that needs it and never changes one
+that exists. Without the key photos to Instagram wait, and everything else goes out.
 
 ## MCP server (AI clients)
 

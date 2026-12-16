@@ -8,6 +8,7 @@ import {
   simpleContentAction,
   type ContentForm,
 } from './content-inputs';
+import { attemptMedia } from './attempt-media';
 import { attempt, invalidForm } from './form-state';
 import type { Outcome } from './handlers';
 import { id } from './inputs';
@@ -158,7 +159,7 @@ export async function moveContentItem(
   const action = simpleContentAction.safeParse(rawAction);
   if (checked === undefined || !action.success) return BAD_REFERENCE;
   const [tenantId = '', brandId = '', itemId = ''] = checked;
-  const state = await attempt(async () => {
+  const state = await attemptMedia(async () => {
     await api.moveContent(tenantId, brandId, itemId, action.data);
   }, MOVED[action.data]);
   return { state, revalidate: `${contentPath(tenantId, brandId)}/${itemId}` };

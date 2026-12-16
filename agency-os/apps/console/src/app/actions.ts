@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormState } from '../server/actions/form-state';
 import * as content from '../server/actions/content-handlers';
-import { setContentMedia } from '../server/actions/content-media-handlers';
+import { reviewContentMedia, setContentMedia } from '../server/actions/content-media-handlers';
 import * as publishing from '../server/actions/content-publishing-handlers';
 import * as feedback from '../server/actions/feedback-handlers';
 import * as growth from '../server/actions/growth-handlers';
@@ -350,6 +350,16 @@ export async function setContentMediaAction(
   assetIds: readonly string[],
 ): Promise<FormState> {
   return finish(await setContentMedia(await requireApi('/'), tenantId, brandId, itemId, assetIds));
+}
+
+export async function reviewContentMediaAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await reviewContentMedia(await requireApi('/'), tenantId, brandId, itemId, form));
 }
 
 export async function connectChannelsAction(

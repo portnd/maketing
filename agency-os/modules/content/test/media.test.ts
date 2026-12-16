@@ -13,9 +13,14 @@ import {
   createMediaLibraryService,
   type MediaLibraryService,
 } from '../src/application/media-service.js';
+import {
+  createMediaReviewService,
+  type MediaReviewService,
+} from '../src/application/media-review-service.js';
 import type { BrandRef, BrandSource } from '../src/application/ports.js';
 import type { ContentFieldsInput } from '../src/domain/content-item.js';
 import type { MediaAssetId } from '../src/domain/media.js';
+import type { MediaReviewInput } from '../src/domain/media-review.js';
 import { createFileMediaStore } from '../src/infrastructure/file-media-store.js';
 import { createKyselyContentUnitOfWork } from '../src/infrastructure/kysely-content.js';
 import { chunks, collect, jpeg, mp4, png } from './media-files.js';
@@ -25,6 +30,20 @@ const ids = uuidV7Generator;
 const CHAT = { type: 'agent' as const, id: 'claude-chat:user-1' };
 const LINK = 'https://export-download.canva.com/1.jpg';
 const QUOTA = 2_000;
+const LOOKS_GOOD: MediaReviewInput = {
+  reviewer: 'agent',
+  scores: {
+    idea: 4,
+    composition: 5,
+    typography: 4,
+    colour: 5,
+    finish: 4,
+    brand_fit: 4,
+    pacing: 4,
+  },
+  sound: 'none',
+  fixes: [],
+};
 
 function value<T>(result: Result<T, AppError>): T {
   if (!result.ok) throw result.error;
@@ -42,6 +61,7 @@ describe('media library (PostgreSQL)', () => {
   let store: MediaStore;
   let library: MediaLibraryService;
   let content: ContentService;
+  let reviews: MediaReviewService;
   const known = new Set<string>();
   const fetcher = { fetch: vi.fn<MediaFetcher['fetch']>() };
   const clock = new ManualClock('2026-12-17T03:00:00.000Z');
@@ -75,6 +95,7 @@ describe('media library (PostgreSQL)', () => {
     const deps = { uow, brands, ids, clock };
     library = createMediaLibraryService({ ...deps, store, fetcher, quotaBytes: QUOTA });
     content = createContentService(deps);
+    reviews = createMediaReviewService(deps);
   });
   afterAll(async () => {
     await db.destroy();
@@ -142,6 +163,7 @@ describe('media library (PostgreSQL)', () => {
       width: 1080,
       height: 1920,
       durationMs: 15_000,
+      hasSound: false,
       byteSize: bytes.length,
       source: 'upload',
       origin: 'real',
@@ -339,6 +361,7 @@ describe('media library (PostgreSQL)', () => {
 
     const item = { ...ref, itemId: (await draft(ref)).id, actor: CHAT };
     value(await library.setItemMedia({ ...item, assetIds: [asset.id] }));
+    value(await reviews.record({ ...item, review: LOOKS_GOOD }));
     value(await content.submit(item));
     expect(problem(await library.describeAsset({ ...target, change: { altText: 'ใหม่' } }))).toEqual(
       ['CONFLICT', 'media_in_use'],
@@ -356,6 +379,74 @@ describe('media library (PostgreSQL)', () => {
     value(await library.setItemMedia({ ...target, assetIds: [image] }));
     value(await content.updateItem({ ...target, input: { format: 'reel_script' } }));
     expect(problem(await content.submit(target))).toEqual(['CONFLICT', 'one_video']);
+  });
+
+  it('lets a clip go to the approver only after the exact files passed a look', async () => {
+    const ref = await brand();
+    const clip = value(await add(ref, mp4({ sound: true, filler: 'first' }))).id;
+    const other = value(await add(ref, mp4({ sound: true, filler: 'other' }))).id;
+    const item = { ...ref, itemId: (await draft(ref, { format: 'reel_script' })).id, actor: CHAT };
+    const status = async () => value(await reviews.state(item));
+    expect(await status()).toEqual({ status: 'not_needed', hasSound: false });
+    expect(problem(await reviews.record({ ...item, review: LOOKS_GOOD }))).toEqual([
+      'CONFLICT',
+      'no_media',
+    ]);
+
+    value(await library.setItemMedia({ ...item, assetIds: [clip] }));
+    expect(await status()).toEqual({ status: 'missing', hasSound: true });
+    expect(problem(await content.submit(item))).toEqual(['CONFLICT', 'media_not_reviewed']);
+
+    // The eye is happy, but nobody has listened to the music.
+    const unheard = value(
+      await reviews.record({ ...item, review: { ...LOOKS_GOOD, sound: 'not_heard' } }),
+    );
+    expect(unheard).toMatchObject({ status: 'needs_work', latest: { passed: false } });
+    expect(problem(await content.submit(item))).toEqual(['CONFLICT', 'media_needs_work']);
+
+    const person: MediaReviewInput = {
+      reviewer: 'person',
+      sound: 'good',
+      fixes: [],
+      note: ' ฟังจนจบแล้ว ',
+    };
+    const passed = value(await reviews.record({ ...item, review: person }));
+    expect(passed).toMatchObject({
+      status: 'passed',
+      latest: { reviewer: 'person', scores: null, note: 'ฟังจนจบแล้ว', assetIds: [clip] },
+    });
+    expect(await status()).toEqual(passed);
+
+    // Another clip is another piece of work.
+    value(await library.setItemMedia({ ...item, assetIds: [other] }));
+    expect((await status()).status).toBe('outdated');
+    expect(problem(await content.submit(item))).toEqual(['CONFLICT', 'media_not_reviewed']);
+    value(await library.setItemMedia({ ...item, assetIds: [clip] }));
+    value(await content.submit(item));
+    expect(problem(await reviews.record({ ...item, review: person }))).toEqual([
+      'CONFLICT',
+      undefined,
+    ]);
+
+    const audited = await query<{ metadata: Record<string, unknown> }>(
+      `SELECT metadata FROM core.audit_events
+       WHERE tenant_id = $1 AND action = 'content.media_reviewed' ORDER BY seq`,
+      [ref.tenantId],
+    );
+    expect(audited.map((row) => row.metadata['passed'])).toEqual([false, true]);
+    // The note may name people: it stays out of the audit log.
+    expect(JSON.stringify(audited)).not.toContain('ฟังจนจบ');
+  });
+
+  it('keeps reviews inside their brand', async () => {
+    const ref = await brand();
+    const sibling = await brand(ref.tenantId);
+    const item = { ...sibling, itemId: (await draft(ref)).id, actor: CHAT };
+    expect(problem(await reviews.state(item))).toEqual(['NOT_FOUND', undefined]);
+    expect(problem(await reviews.record({ ...item, review: LOOKS_GOOD }))).toEqual([
+      'NOT_FOUND',
+      undefined,
+    ]);
   });
 
   it('never mixes brands or workspaces', async () => {

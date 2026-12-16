@@ -16,6 +16,7 @@ import { enqueueOutboxEvent } from '@agency-os/outbox';
 import type { VaultPublicKey } from '@agency-os/vault';
 import { sql, type Selectable } from 'kysely';
 import { itemEmbeddingStore } from './kysely-item-embeddings.js';
+import { mediaReviewStore } from './kysely-media-reviews.js';
 import { mediaAssetStore } from './kysely-media.js';
 import { channelCredentials, publishingStore } from './kysely-publishing.js';
 import { narrow } from './narrow.js';
@@ -519,6 +520,7 @@ export function createKyselyContentUnitOfWork(deps: {
           rounds: roundStore(trx, scope.tenantId),
           embeddings: itemEmbeddingStore(trx, scope.tenantId),
           media: mediaAssetStore(trx, scope.tenantId),
+          mediaReviews: mediaReviewStore(trx, scope.tenantId),
           publishing: publishingStore(trx, scope.tenantId),
           credentials: channelCredentials(trx, scope.tenantId, deps),
           effects: {

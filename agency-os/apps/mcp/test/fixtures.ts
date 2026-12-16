@@ -826,6 +826,21 @@ export const MEDIA_FILE = {
   createdAt: '2026-12-17T03:00:00.000Z',
 };
 
+export const MEDIA_REVIEW = {
+  status: 'needs_work',
+  hasSound: true,
+  latest: {
+    id: '01a1d72a-79bf-7cd3-9c4b-3b9c5d1ea0f3',
+    assetIds: [MEDIA_FILE.id],
+    reviewer: 'agent',
+    scores: { idea: 4, finish: 3 },
+    sound: 'not_heard',
+    passed: false,
+    fixes: ['ใช้เพลงจากคลังแทนเพลงที่ AI แต่ง'],
+    createdAt: '2026-12-17T03:00:00.000Z',
+  },
+};
+
 export const PROGRESS_REPORT = {
   period: { kind: 'week', start: '2026-11-23', end: '2026-11-29', days: 7 },
   previousPeriod: { kind: 'week', start: '2026-11-16', end: '2026-11-22', days: 7 },
@@ -1348,6 +1363,8 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     importContentMedia: (...args) => record('importContentMedia', args, MEDIA_FILE),
     describeContentMedia: (...args) => record('describeContentMedia', args, MEDIA_FILE),
     setItemMedia: (...args) => record('setItemMedia', args, [MEDIA_FILE]),
+    mediaReview: (...args) => record('mediaReview', args, MEDIA_REVIEW),
+    recordMediaReview: (...args) => record('recordMediaReview', args, MEDIA_REVIEW),
     baselines: (...args) =>
       record('baselines', args, { current: BASELINE, history: [BASELINE_SUMMARY] }),
     captureBaseline: (...args) => record('captureBaseline', args, BASELINE),

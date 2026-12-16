@@ -22,6 +22,11 @@ import type {
   ContentAction,
   MediaMimeType,
   MediaOrigin,
+  MediaReviewer,
+  MediaReviewInput,
+  MediaReviewStatus,
+  MediaScores,
+  MediaSound,
   PostingChannel,
   PostProblem,
   PublicationStatus,
@@ -1331,6 +1336,8 @@ export interface MediaAssetDto {
   readonly width: number;
   readonly height: number;
   readonly durationMs?: number;
+  /** Video only: whether the file carries a sound track. */
+  readonly hasSound?: boolean;
   readonly source: MediaSource;
   readonly origin: MediaOrigin;
   readonly altText?: string;
@@ -1346,6 +1353,22 @@ interface MediaDescriptionDto {
 }
 
 /** The media library as the HTTP layer sees it (ADR 0053). */
+export interface MediaReviewStateDto {
+  readonly status: MediaReviewStatus;
+  readonly hasSound: boolean;
+  readonly latest?: {
+    readonly id: string;
+    readonly assetIds: string[];
+    readonly reviewer: MediaReviewer;
+    readonly scores?: MediaScores;
+    readonly sound: MediaSound;
+    readonly passed: boolean;
+    readonly fixes: string[];
+    readonly note?: string;
+    readonly createdAt: string;
+  };
+}
+
 export interface ContentMediaPort {
   listAssets(
     scope: TenantAccessScope,
@@ -1392,6 +1415,17 @@ export interface ContentMediaPort {
     itemId: string,
     assetIds: readonly string[],
   ): Promise<Result<MediaAssetDto[], AppError>>;
+  itemReview(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<MediaReviewStateDto, AppError>>;
+  recordReview(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+    review: MediaReviewInput,
+  ): Promise<Result<MediaReviewStateDto, AppError>>;
 }
 
 export interface ChannelAccountDto {

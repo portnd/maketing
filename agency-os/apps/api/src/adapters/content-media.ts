@@ -4,9 +4,16 @@ import type {
   MediaAsset,
   MediaAssetId,
   MediaLibraryService,
+  MediaReviewService,
+  MediaReviewState,
 } from '@agency-os/content';
 import { AppError, err, map, ok } from '@agency-os/kernel';
-import type { ContentMediaPort, MediaAssetDto, TenantAccessScope } from '../ports.js';
+import type {
+  ContentMediaPort,
+  MediaAssetDto,
+  MediaReviewStateDto,
+  TenantAccessScope,
+} from '../ports.js';
 
 export function toMediaAssetDto(asset: MediaAsset): MediaAssetDto {
   return {
@@ -18,6 +25,7 @@ export function toMediaAssetDto(asset: MediaAsset): MediaAssetDto {
     width: asset.width,
     height: asset.height,
     ...(asset.durationMs !== null && { durationMs: asset.durationMs }),
+    ...(asset.hasSound !== null && { hasSound: asset.hasSound }),
     source: asset.source,
     origin: asset.origin,
     ...(asset.altText !== null && { altText: asset.altText }),
@@ -27,12 +35,31 @@ export function toMediaAssetDto(asset: MediaAsset): MediaAssetDto {
   };
 }
 
+function toReviewStateDto({ latest, ...state }: MediaReviewState): MediaReviewStateDto {
+  if (latest === undefined) return state;
+  return {
+    ...state,
+    latest: {
+      id: latest.id,
+      assetIds: [...latest.assetIds],
+      reviewer: latest.reviewer,
+      ...(latest.scores !== null && { scores: latest.scores }),
+      sound: latest.sound,
+      passed: latest.passed,
+      fixes: [...latest.fixes],
+      ...(latest.note !== null && { note: latest.note }),
+      createdAt: latest.createdAt.toISOString(),
+    },
+  };
+}
+
 /**
  * The media library in the composition root (ADR 0053). Without a media folder configured
  * there are no files, and every call that needs one fails closed with CONFIG_INVALID.
  */
 export function createContentMediaAdapter(
   service: MediaLibraryService | undefined,
+  reviews: MediaReviewService,
 ): ContentMediaPort {
   const brand = (scope: TenantAccessScope, brandId: string) => ({
     tenantId: scope.tenantId,
@@ -43,8 +70,21 @@ export function createContentMediaAdapter(
   const unavailable = () =>
     Promise.resolve(err(new AppError('CONFIG_INVALID', 'The media library has no storage')));
 
+  // Reviews are rows, not bytes: they answer with or without a media folder.
+  const reviewing: Pick<ContentMediaPort, 'itemReview' | 'recordReview'> = {
+    async itemReview(scope, brandId, itemId) {
+      const ref = { ...brand(scope, brandId), itemId: itemId as ContentItemId };
+      return map(await reviews.state(ref), toReviewStateDto);
+    },
+    async recordReview(scope, brandId, itemId, review) {
+      const ref = { ...brand(scope, brandId), itemId: itemId as ContentItemId };
+      return map(await reviews.record({ ...ref, actor: actor(scope), review }), toReviewStateDto);
+    },
+  };
+
   if (service === undefined) {
     return {
+      ...reviewing,
       // Without storage there can be no files: the pages that only read stay whole.
       listAssets: () => Promise.resolve(ok({ items: [] })),
       addAsset: unavailable,
@@ -57,6 +97,8 @@ export function createContentMediaAdapter(
     };
   }
   return {
+    ...reviewing,
+
     async listAssets(scope, brandId, query) {
       const page = await service.listAssets({
         ...brand(scope, brandId),

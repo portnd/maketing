@@ -1,4 +1,4 @@
-import type { MediaOrigin } from '@agency-os/content/contract';
+import type { MediaCriterion, MediaOrigin, MediaSound } from '@agency-os/content/contract';
 import { z } from 'zod';
 
 /**
@@ -19,6 +19,7 @@ const contentMediaSchema = z
     width: int,
     height: int,
     durationMs: int.optional(),
+    hasSound: z.boolean().optional(),
     source: z.string(),
     origin: z.string(),
     altText: z.string().optional(),
@@ -28,6 +29,35 @@ const contentMediaSchema = z
 export type ContentMedia = z.output<typeof contentMediaSchema>;
 
 const listSchema = z.object({ items: z.array(contentMediaSchema) }).strip();
+
+const mediaReviewSchema = z
+  .object({
+    status: z.string(),
+    hasSound: z.boolean(),
+    latest: z
+      .object({
+        id: uuid,
+        assetIds: z.array(uuid),
+        reviewer: z.string(),
+        scores: z.record(z.string(), int).optional(),
+        sound: z.string(),
+        passed: z.boolean(),
+        fixes: z.array(z.string()),
+        note: z.string().optional(),
+        createdAt: z.string(),
+      })
+      .strip()
+      .optional(),
+  })
+  .strip();
+export type MediaReviewState = z.output<typeof mediaReviewSchema>;
+
+export interface MediaReviewFields {
+  readonly scores: Readonly<Partial<Record<MediaCriterion, number | undefined>>>;
+  readonly sound: MediaSound;
+  readonly fixes: readonly string[];
+  readonly note?: string | undefined;
+}
 
 export interface MediaDescriptionFields {
   readonly origin?: MediaOrigin | undefined;
@@ -63,6 +93,20 @@ export interface ContentMediaApi {
     itemId: string,
     assetIds: readonly string[],
   ): Promise<ContentMedia[]>;
+  mediaReview(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+  ): Promise<MediaReviewState>;
+  /** Always as the agent: a person's own decision is taken in the Ops Console. */
+  recordMediaReview(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    fields: MediaReviewFields,
+  ): Promise<MediaReviewState>;
 }
 
 type ContentMediaSend = <S extends z.ZodType>(
@@ -132,5 +176,26 @@ export function createContentMediaApi(send: ContentMediaSend): ContentMediaApi {
           listSchema,
         )
       ).items,
+
+    mediaReview: (token, tenantId, brandId, itemId) =>
+      send(
+        token,
+        {
+          method: 'GET',
+          path: `${base(tenantId, brandId)}/items/${id(itemId)}/media-review`,
+        },
+        mediaReviewSchema,
+      ),
+
+    recordMediaReview: (token, tenantId, brandId, itemId, fields) =>
+      send(
+        token,
+        {
+          method: 'POST',
+          path: `${base(tenantId, brandId)}/items/${id(itemId)}/media-review`,
+          body: { reviewer: 'agent', ...defined(fields) },
+        },
+        mediaReviewSchema,
+      ),
   };
 }

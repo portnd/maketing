@@ -160,6 +160,26 @@ export {
   type MediaOrigin,
   type MediaSource,
 } from './domain/media.js';
+export {
+  createMediaReviewService,
+  type MediaReviewService,
+  type MediaReviewState,
+} from './application/media-review-service.js';
+export {
+  MAX_REVIEW_FIX_CHARS,
+  MAX_REVIEW_FIXES,
+  MAX_REVIEW_NOTE_CHARS,
+  MAX_SCORE,
+  MEDIA_REVIEW_STATUSES,
+  MEDIA_REVIEWERS,
+  MEDIA_SOUNDS,
+  type MediaReview,
+  type MediaReviewer,
+  type MediaReviewInput,
+  type MediaReviewStatus,
+  type MediaScores,
+  type MediaSound,
+} from './domain/media-review.js';
 export type { MediaFacts, MediaMimeType } from './domain/media-probe.js';
 export { createFileMediaStore } from './infrastructure/file-media-store.js';
 export { createMediaFetcher } from './infrastructure/media-fetcher.js';

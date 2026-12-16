@@ -103,6 +103,7 @@ describe('loadMigrations', () => {
       'pipeline_deals_created_index',
       'content_media',
       'content_publishing',
+      'content_media_reviews',
     ]);
   });
 });

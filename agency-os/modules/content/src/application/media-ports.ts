@@ -1,6 +1,7 @@
 import type { AppError, Result, TenantId } from '@agency-os/kernel';
 import type { BrandId, ContentItemId } from '../domain/content-item.js';
 import type { MediaAsset, MediaAssetId } from '../domain/media.js';
+import type { MediaReview } from '../domain/media-review.js';
 import type { ByteSource } from '../domain/media-probe.js';
 
 export interface AssetRef {
@@ -65,4 +66,10 @@ export interface MediaAssetStore {
   ofItem(brandId: BrandId, itemId: ContentItemId): Promise<MediaAsset[]>;
   /** Replaces the item's files. */
   setItem(brandId: BrandId, itemId: ContentItemId, ids: readonly MediaAssetId[]): Promise<void>;
+}
+
+/** Reviews of the tenant's items (RLS); rows are only ever added. */
+export interface MediaReviewStore {
+  insert(review: MediaReview): Promise<void>;
+  latest(brandId: BrandId, itemId: ContentItemId): Promise<MediaReview | undefined>;
 }

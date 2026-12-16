@@ -79,6 +79,7 @@ export function mp4(
     rotated?: boolean;
     version?: 0 | 1;
     filler?: string;
+    sound?: boolean;
   } = {},
 ): Buffer {
   const { brand = 'isom', width = 1080, height = 1920, durationMs = 15_000 } = options;
@@ -89,8 +90,16 @@ export function mp4(
     box(
       'moov',
       mvhd(durationMs, version),
-      // The sound track comes first and has no size.
-      box('trak', tkhd(0, 0)),
+      // A sound track comes first and has no size.
+      ...(options.sound === true
+        ? [
+            box(
+              'trak',
+              tkhd(0, 0),
+              box('mdia', box('hdlr', u32(0), u32(0), Buffer.from('soun', 'latin1'))),
+            ),
+          ]
+        : []),
       box('trak', tkhd(width, height, options.rotated, version)),
     ),
   ]);

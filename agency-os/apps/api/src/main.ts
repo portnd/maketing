@@ -41,6 +41,7 @@ import {
   createMediaFetcher,
   createMediaLibraryService,
   createMediaLinks,
+  createMediaReviewService,
   createMetaChannelDirectory,
   createPublishingService,
   createKyselyContentUnitOfWork,
@@ -565,7 +566,10 @@ const app = await buildApp({
   ),
   pipeline: createPipelineAdapter(pipeline),
   content: createContentAdapter(content, createLandingPageSource(growth)),
-  contentMedia: createContentMediaAdapter(mediaLibrary),
+  contentMedia: createContentMediaAdapter(
+    mediaLibrary,
+    createMediaReviewService({ uow: contentUow, ids: uuidV7Generator, clock: systemClock }),
+  ),
   contentPublishing: createContentPublishingAdapter(channelPublishing, {
     links: mediaLinks,
     store: mediaStore,

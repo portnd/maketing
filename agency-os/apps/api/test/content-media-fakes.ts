@@ -1,5 +1,5 @@
 import { ok, type AppError } from '@agency-os/kernel';
-import type { ContentMediaPort, MediaAssetDto } from '../src/ports.js';
+import type { ContentMediaPort, MediaAssetDto, MediaReviewStateDto } from '../src/ports.js';
 
 export const ASSET_1 = '00000000-0000-7000-8000-0000000000e1';
 export const ASSET_2 = '00000000-0000-7000-8000-0000000000e2';
@@ -21,6 +21,20 @@ export const mediaAssetDto = (overrides: Partial<MediaAssetDto> = {}): MediaAsse
   createdAt: '2026-12-17T03:00:00.000Z',
   ...overrides,
 });
+
+export const reviewState: MediaReviewStateDto = {
+  status: 'needs_work',
+  hasSound: true,
+  latest: {
+    id: '00000000-0000-7000-8000-0000000000f1',
+    assetIds: [ASSET_1],
+    reviewer: 'person',
+    sound: 'bad',
+    passed: false,
+    fixes: ['เปลี่ยนเพลง'],
+    createdAt: '2026-12-17T03:00:00.000Z',
+  },
+};
 
 async function* bytesOf(bytes: Buffer): AsyncGenerator<Uint8Array> {
   yield await Promise.resolve(bytes);
@@ -58,6 +72,8 @@ export function fakeContentMedia() {
     },
     itemMedia: (...args) => answer('itemMedia', args, [mediaAssetDto()]),
     setItemMedia: (...args) => answer('setItemMedia', args, [mediaAssetDto()]),
+    itemReview: (...args) => answer('itemReview', args, reviewState),
+    recordReview: (...args) => answer('recordReview', args, reviewState),
   };
   return Object.assign(port, methods);
 }

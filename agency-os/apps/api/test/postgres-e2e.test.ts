@@ -98,6 +98,7 @@ import {
   createKyselyContentUnitOfWork,
   createMediaFetcher,
   createMediaLibraryService,
+  createMediaReviewService,
   createMediaLinks,
   createPublishingService,
   createContentReportingFacts,
@@ -529,6 +530,11 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           ids: uuidV7Generator,
           clock: fixedClock,
           quotaBytes: 1_000_000,
+        }),
+        createMediaReviewService({
+          uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+          ids: uuidV7Generator,
+          clock: fixedClock,
         }),
       ),
       contentPublishing: createContentPublishingAdapter(
@@ -1700,6 +1706,48 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       const attached = await call(owner.subject, 'PUT', files, { assetIds: [asset.id] });
       expect(attached.statusCode).toBe(200);
       expect((await call(owner.subject, 'GET', files)).json()).toEqual({ items: [asset] });
+
+      const mediaProfile = {
+        identity: { name: 'Sonora', positioning: 'Sound baths at home in Bangkok.' },
+        voice: {
+          traits: ['อบอุ่น'],
+          formality: 'friendly',
+          preferredTerms: [],
+          avoidTerms: ['รักษา'],
+          languages: ['th'],
+        },
+        offers: [],
+        audiences: [],
+        serviceAreas: ['กรุงเทพมหานคร'],
+        guardrails: {
+          prohibitedClaims: ['รักษาโรค'],
+          requiredDisclaimers: ['ไม่ใช่การรักษาทางการแพทย์'],
+        },
+      };
+      await call(owner.subject, 'POST', `${brands}/${brandId}/profiles`, { profile: mediaProfile });
+      await call(owner.subject, 'POST', `${brands}/${brandId}/profiles/1/approval`);
+
+      // A design waits for a look at its taste and finish; the approver never sees it before.
+      const review = `${files}-review`;
+      const submit = () => call(owner.subject, 'POST', `${content}/items/${item.id}/submit`);
+      expect((await submit()).json()).toMatchObject({ details: { reason: 'media_not_reviewed' } });
+      const scores = {
+        idea: 4,
+        composition: 4,
+        typography: 3,
+        colour: 5,
+        finish: 4,
+        brand_fit: 4,
+      };
+      const looked = await call(owner.subject, 'POST', review, {
+        reviewer: 'agent',
+        scores,
+        sound: 'none',
+        fixes: ['ตัวหนังสือเล็กเกินไปบนมือถือ'],
+      });
+      expect([looked.statusCode, looked.json()]).toMatchObject([201, { status: 'needs_work' }]);
+      expect((await submit()).json()).toMatchObject({ details: { reason: 'media_needs_work' } });
+      expect((await call(owner.subject, 'GET', review)).json()).toEqual(looked.json());
 
       const bytes = `${content}/media/${asset.id}/content`;
       const part = await app.inject({

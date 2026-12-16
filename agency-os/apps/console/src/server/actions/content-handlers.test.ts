@@ -210,6 +210,23 @@ describe('item handlers', () => {
     expect(api.moveContent).toHaveBeenCalledWith(T, B, I, action);
   });
 
+  it('says what the files still need when the post cannot go to review', async () => {
+    const refusedFor = async (reason: string) => {
+      const refusal = new ApiProblem(409, 'CONFLICT', undefined, reason);
+      const api = stubApi({ moveContent: vi.fn(() => Promise.reject(refusal)) });
+      return (await moveContentItem(api, T, B, I, 'submit')).state;
+    };
+    for (const [reason, words] of [
+      ['media_not_reviewed', 'ยังไม่ผ่านการตรวจคุณภาพ'],
+      ['media_needs_work', 'ขอให้แก้ก่อน'],
+    ] as const) {
+      expect(await refusedFor(reason)).toMatchObject({
+        status: 'error',
+        message: expect.stringContaining(words) as string,
+      });
+    }
+  });
+
   it('approves or sends back with the comment', async () => {
     const api = stubApi();
     expect(
