@@ -204,15 +204,15 @@ describe('content media routes', () => {
   it('fails closed without a media folder', async () => {
     const off = createContentMediaAdapter(undefined);
     const results = await Promise.all([
-      off.listAssets(SCOPE, BRAND_ID, { limit: 1 }),
       off.addAsset(SCOPE, BRAND_ID, { origin: 'real', body: (async function* () {})() }),
       off.importAsset(SCOPE, BRAND_ID, { origin: 'real', url: LINK }),
       off.getAsset(SCOPE, BRAND_ID, ASSET_1),
       off.describeAsset(SCOPE, BRAND_ID, ASSET_1, {}),
       off.openAsset(SCOPE, BRAND_ID, ASSET_1),
-      off.itemMedia(SCOPE, BRAND_ID, ITEM_1),
       off.setItemMedia(SCOPE, BRAND_ID, ITEM_1, []),
     ]);
     for (const result of results) expect(!result.ok && result.error.code).toBe('CONFIG_INVALID');
+    expect(await off.listAssets(SCOPE, BRAND_ID, { limit: 1 })).toMatchObject({ ok: true });
+    expect(await off.itemMedia(SCOPE, BRAND_ID, ITEM_1)).toMatchObject({ ok: true, value: [] });
   });
 });

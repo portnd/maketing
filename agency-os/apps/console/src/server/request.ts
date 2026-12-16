@@ -48,6 +48,14 @@ export async function requireApi(returnTo: string): Promise<ApiClient> {
   return createApiClient({ baseUrl: runtime().config.API_URL, accessToken: session.accessToken });
 }
 
+/** The same client for a route that answers 401 itself instead of sending the browser to sign in. */
+export async function optionalApi(): Promise<ApiClient | undefined> {
+  const session = await currentSession();
+  return session === undefined
+    ? undefined
+    : createApiClient({ baseUrl: runtime().config.API_URL, accessToken: session.accessToken });
+}
+
 /**
  * Runs a page's API read. 404 shows the not-found page and 401 (a token the API no longer
  * accepts) signs in again; anything else reaches the route's error boundary.

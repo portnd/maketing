@@ -5,7 +5,7 @@ import type {
   MediaAssetId,
   MediaLibraryService,
 } from '@agency-os/content';
-import { AppError, err, map } from '@agency-os/kernel';
+import { AppError, err, map, ok } from '@agency-os/kernel';
 import type { ContentMediaPort, MediaAssetDto, TenantAccessScope } from '../ports.js';
 
 export function toMediaAssetDto(asset: MediaAsset): MediaAssetDto {
@@ -28,8 +28,8 @@ export function toMediaAssetDto(asset: MediaAsset): MediaAssetDto {
 }
 
 /**
- * The media library in the composition root (ADR 0053). Without a media folder configured every
- * call fails closed with CONFIG_INVALID.
+ * The media library in the composition root (ADR 0053). Without a media folder configured
+ * there are no files, and every call that needs one fails closed with CONFIG_INVALID.
  */
 export function createContentMediaAdapter(
   service: MediaLibraryService | undefined,
@@ -45,13 +45,14 @@ export function createContentMediaAdapter(
 
   if (service === undefined) {
     return {
-      listAssets: unavailable,
+      // Without storage there can be no files: the pages that only read stay whole.
+      listAssets: () => Promise.resolve(ok({ items: [] })),
       addAsset: unavailable,
       importAsset: unavailable,
       getAsset: unavailable,
       describeAsset: unavailable,
       openAsset: unavailable,
-      itemMedia: unavailable,
+      itemMedia: () => Promise.resolve(ok([])),
       setItemMedia: unavailable,
     };
   }

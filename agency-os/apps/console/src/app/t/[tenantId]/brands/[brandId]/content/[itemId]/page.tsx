@@ -8,6 +8,7 @@ import {
   recordContentMetricsAction,
   reviewContentAction,
   scheduleContentAction,
+  setContentMediaAction,
   updateContentAction,
 } from '../../../../../../actions';
 import { load, requireApi } from '../../../../../../../server/request';
@@ -26,6 +27,7 @@ import {
   ContentPreview,
   GuardrailFindings,
 } from '../../../../../../../ui/content-view';
+import { ContentMediaGallery, mediaFolder } from '../../../../../../../ui/content-media';
 import { formatDateTime } from '../../../../../../../ui/format';
 import { ActionButton } from '../../../../../../../ui/forms/action-button';
 import {
@@ -35,6 +37,7 @@ import {
   ContentReviewForm,
   ContentScheduleForm,
 } from '../../../../../../../ui/forms/content-forms';
+import { ContentMediaForm } from '../../../../../../../ui/forms/content-media-form';
 import { actorLabel } from '../../../../../../../ui/labels';
 
 export const metadata: Metadata = { title: 'คอนเทนต์' };
@@ -65,9 +68,18 @@ export default async function ContentItemPage({
   const content = `/t/${tenantId}/brands/${brandId}/content`;
   const here = `${content}/${itemId}`;
   const api = await requireApi(here);
-  const item = await load(here, () => api.getContent(tenantId, brandId, itemId));
+  const [item, files] = await load(here, () =>
+    Promise.all([
+      api.getContent(tenantId, brandId, itemId),
+      api.contentMedia.itemMedia(tenantId, brandId, itemId),
+    ]),
+  );
   const can = (action: string) => (item.allowedActions as readonly string[]).includes(action);
   const editable = ['idea', 'draft', 'changes_requested'].includes(item.status);
+  const library = editable
+    ? await load(here, () => api.contentMedia.library(tenantId, brandId))
+    : [];
+  const folder = mediaFolder(tenantId, brandId);
 
   return (
     <div className="space-y-6">
@@ -107,6 +119,19 @@ export default async function ContentItemPage({
         </Card>
       </div>
 
+      <Card title="รูปและวิดีโอ">
+        {editable ? (
+          <ContentMediaForm
+            files={files}
+            library={library}
+            folder={folder}
+            action={setContentMediaAction.bind(null, tenantId, brandId, itemId)}
+          />
+        ) : (
+          <ContentMediaGallery files={files} folder={folder} />
+        )}
+      </Card>
+
       <Card title="บรีฟและลิงก์ติดตาม">
         <ContentBrief item={item} />
       </Card>
@@ -114,7 +139,7 @@ export default async function ContentItemPage({
       {can('approve') ? (
         <Card title="ตรวจและอนุมัติ">
           <p className="mb-3 text-sm text-slate-600">
-            อ่านเนื้อหาและจุดที่ระบบไฮไลต์ให้ครบก่อนตัดสินใจ ระบบตรวจได้เฉพาะคำที่โปรไฟล์แบรนด์ระบุ
+            อ่านเนื้อหา ดูรูปและวิดีโอ และดูจุดที่ระบบไฮไลต์ให้ครบก่อนตัดสินใจ ระบบตรวจได้เฉพาะคำที่โปรไฟล์แบรนด์ระบุ
             ผู้อนุมัติยังต้องดูว่าไม่มีคำกล่าวอ้างทางการแพทย์หรือการรับประกันผลในรูปแบบอื่น
             {item.review === undefined
               ? ''

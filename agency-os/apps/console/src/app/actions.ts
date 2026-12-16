@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormState } from '../server/actions/form-state';
 import * as content from '../server/actions/content-handlers';
+import { setContentMedia } from '../server/actions/content-media-handlers';
 import * as feedback from '../server/actions/feedback-handlers';
 import * as growth from '../server/actions/growth-handlers';
 import * as insight from '../server/actions/insight-handlers';
@@ -339,6 +340,15 @@ export async function moveContentAction(
   return finish(
     await content.moveContentItem(await requireApi('/'), tenantId, brandId, itemId, action),
   );
+}
+
+export async function setContentMediaAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  assetIds: readonly string[],
+): Promise<FormState> {
+  return finish(await setContentMedia(await requireApi('/'), tenantId, brandId, itemId, assetIds));
 }
 
 export async function reviewContentAction(

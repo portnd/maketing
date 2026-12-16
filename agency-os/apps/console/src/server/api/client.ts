@@ -5,6 +5,7 @@ import { createInsightClient, type InsightClient } from './insight-client';
 import { createLaunchClient, type LaunchClient } from './launch-client';
 import { createResearchClient, type ResearchClient } from './research-client';
 import { createLocalSearchClient, type LocalSearchClient } from './local-search-client';
+import { createContentMediaClient, type ContentMediaClient } from './content-media-client';
 import { createMediaClient, type MediaClient } from './media-client';
 import { createPipelineClient, type PipelineClient } from './pipeline-client';
 import {
@@ -330,6 +331,7 @@ export interface ApiClient {
   readonly members: MembersClient;
   /** Media Engine L1: guardrails, kill switch, performance and budget proposals (ADR 0042). */
   readonly media: MediaClient;
+  readonly contentMedia: ContentMediaClient;
   /** Local Search (ADR 0050): listings, own reviews, replies, requests, area pages, GEO. */
   readonly localSearch: LocalSearchClient;
   /** Content items of a brand, newest first; without a status, everything but archived. */
@@ -543,8 +545,9 @@ export interface ApiClient {
  * {@link ApiProblem}s.
  */
 export function createApiClient(options: ApiClientOptions): ApiClient {
+  const baseUrl = options.baseUrl.href.replace(/\/$/, '');
   const client = createClient<paths>({
-    baseUrl: options.baseUrl.href.replace(/\/$/, ''),
+    baseUrl,
     headers: { Authorization: `Bearer ${options.accessToken}` },
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     // Every page shows live data; never serve another user's cached response.
@@ -568,6 +571,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     platform: createPlatformClient(client),
     members: createMembersClient(client),
     media: createMediaClient(client),
+    contentMedia: createContentMediaClient(client, {
+      baseUrl,
+      accessToken: options.accessToken,
+      fetch: options.fetch,
+    }),
     localSearch: createLocalSearchClient(client),
 
     async me(): Promise<Me> {
