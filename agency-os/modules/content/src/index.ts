@@ -163,3 +163,42 @@ export {
 export type { MediaFacts, MediaMimeType } from './domain/media-probe.js';
 export { createFileMediaStore } from './infrastructure/file-media-store.js';
 export { createMediaFetcher } from './infrastructure/media-fetcher.js';
+export {
+  createPublishingService,
+  type ItemPublishing,
+  type PublishingService,
+} from './application/publishing-service.js';
+export {
+  createPostingRunner,
+  type PostingOutcome,
+  type PostingRunner,
+} from './application/posting-runner.js';
+export type {
+  ChannelDirectory,
+  ChannelPublisher,
+  ChannelTokenReader,
+  PostingTenantDirectory,
+  PostTarget,
+  PublicationProblem,
+  ReachablePage,
+  StoredChannelAccount,
+} from './application/publishing-ports.js';
+export {
+  POST_PROBLEMS,
+  POSTING_CHANNELS,
+  POSTING_ERRORS,
+  PUBLICATION_STATUSES,
+  type ChannelAccount,
+  type PostingChannel,
+  type PostProblem,
+  type Publication,
+} from './domain/publishing.js';
+export {
+  createChannelTokenReader,
+  createPostingTenantDirectory,
+} from './infrastructure/kysely-publishing.js';
+export { createMediaLinks } from './infrastructure/media-link.js';
+export {
+  createMetaChannelDirectory,
+  createMetaPublisher,
+} from './infrastructure/meta-publisher.js';
