@@ -362,9 +362,8 @@ test('a post keeps its pictures and video, and the client sees them before appro
   await files.getByRole('button', { name: 'เลื่อนขึ้นก่อน' }).click();
   await expect(files.getByRole('listitem').first().locator('video')).toHaveCount(1);
 
-  // A clip goes nowhere before someone has looked at it properly.
-  await page.getByRole('button', { name: 'ส่งตรวจ', exact: true }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'ยังไม่ผ่านการตรวจคุณภาพ' })).toBeVisible();
+  // A person's own look at the files: sent back only with a reason, then passed.
+  await expect(page.getByText('ยังไม่ได้ตรวจ', { exact: true })).toBeVisible();
   const look = page.getByRole('form', { name: 'ตรวจคุณภาพสื่อ' });
   await look.getByRole('button', { name: 'ให้แก้ก่อน' }).click();
   await expect(look.getByText('กรุณาบอกว่าต้องแก้ไขอะไร')).toBeVisible();

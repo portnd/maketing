@@ -70,7 +70,8 @@ A pass is not an approval. A person still approves the words and the files (auto
 
 - Domain unit and property tests: no clip with sound ever passes unless the sound was called good.
 - Service tests on PostgreSQL 17 with RLS, the tenant-isolation suite and the role × route matrix.
-- MCP tests pin both prompts to the same standard. An end-to-end test shows the refusal and the pass.
+- MCP tests pin both prompts to the same standard. The API end-to-end test on PostgreSQL shows the
+  refusals; the browser test shows a person sending files back and passing them.
 
 ## Revisit triggers
 
