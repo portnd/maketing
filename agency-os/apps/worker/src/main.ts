@@ -234,8 +234,10 @@ const mediaLinks =
 if (mediaLinks === undefined || publicApiUrl === undefined) {
   logger.warn('MEDIA_LINK_KEY or PUBLIC_API_URL is not set: Instagram photos will wait');
 }
+const postingFiles =
+  config.MEDIA_ROOT === undefined ? undefined : createFileMediaStore(config.MEDIA_ROOT);
 const postingRunner =
-  config.MEDIA_ROOT === undefined || config.VAULT_PRIVATE_KEYS === undefined
+  postingFiles === undefined || config.VAULT_PRIVATE_KEYS === undefined
     ? undefined
     : createPostingRunner({
         uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
@@ -246,7 +248,7 @@ const postingRunner =
           clock: systemClock,
         }),
         publisher: createMetaPublisher({
-          blob: createFileMediaStore(config.MEDIA_ROOT).blob,
+          blob: (ref) => postingFiles.blob(ref),
           publicLink: (ref) =>
             mediaLinks === undefined || publicApiUrl === undefined
               ? undefined

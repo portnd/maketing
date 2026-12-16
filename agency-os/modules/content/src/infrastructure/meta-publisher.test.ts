@@ -19,23 +19,26 @@ type Reply = { readonly status?: number; readonly body?: unknown } | Error;
 /** A Graph API that answers from a list, in order, and remembers what it was asked. */
 function meta(...replies: Reply[]) {
   const calls: Call[] = [];
-  const fake = (input: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
+  const fake: typeof fetch = (input, init = {}) => {
     const { body } = init;
+    const address = input instanceof Request ? input.url : input.toString();
     const entries = body instanceof URLSearchParams || body instanceof FormData ? [...body] : [];
     calls.push({
       method: init.method ?? 'GET',
-      url: String(input),
+      url: address,
       headers: init.headers as Record<string, string>,
-      fields: Object.fromEntries(entries.map(([key, value]) => [key, String(value)])),
+      fields: Object.fromEntries(
+        entries.map(([key, value]) => [key, typeof value === 'string' ? value : 'file']),
+      ),
       body,
     });
     const reply = replies.shift();
-    if (reply === undefined) throw new Error(`Unexpected call to ${String(input)}`);
+    if (reply === undefined) throw new Error(`Unexpected call to ${address}`);
     if (reply instanceof Error) return Promise.reject(reply);
     const text = typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body ?? {});
     return Promise.resolve(new Response(text, { status: reply.status ?? 200 }));
   };
-  return { calls, fetch: fake as typeof fetch };
+  return { calls, fetch: fake };
 }
 const refused = (code: number, status = 400): Reply => ({ status, body: { error: { code } } });
 

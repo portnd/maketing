@@ -108,7 +108,7 @@ export function createPostingRunner(deps: {
         account?.status !== 'active' ||
         account.autoPostSince === null ||
         account.autoPostSince > plannedAt ||
-        (open?.retryAt != null && open.retryAt > now)
+        (open?.retryAt ?? now) > now
       ) {
         return 'skipped';
       }

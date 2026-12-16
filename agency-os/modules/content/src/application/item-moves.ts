@@ -3,7 +3,10 @@ import type { Actor, ContentCommand, ContentItem } from '../domain/content-item.
 import type { GuardrailCheck } from '../domain/guardrails.js';
 import type { ContentTransaction } from './ports.js';
 
-export const target = (item: ContentItem) => ({ type: 'content_item', id: item.id });
+export const target = (item: ContentItem): { readonly type: string; readonly id: string } => ({
+  type: 'content_item',
+  id: item.id,
+});
 
 /** Audit and outbox metadata name the item, never its words (they may quote customers). */
 export const ids = (item: ContentItem): JsonObject => ({ itemId: item.id, brandId: item.brandId });

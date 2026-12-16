@@ -1,5 +1,5 @@
 import { Secret } from '@agency-os/config';
-import { type Clock, type TenantId } from '@agency-os/kernel';
+import type { Clock, TenantId } from '@agency-os/kernel';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import type { AssetRef } from '../application/media-ports.js';

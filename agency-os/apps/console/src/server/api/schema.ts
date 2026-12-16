@@ -3241,6 +3241,187 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/channels': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A brand's connected channels and the posts that wait for a person */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              accounts: {
+                autoPost: boolean;
+                /** Format: date-time */
+                autoPostSince?: string;
+                /** @enum {string} */
+                channel: 'facebook' | 'instagram';
+                displayName: string;
+                externalId: string;
+                lastError?: string;
+                /** @enum {string} */
+                status: 'active' | 'needs_attention';
+              }[];
+              problems: {
+                /** @enum {string} */
+                channel: 'facebook' | 'instagram';
+                error: string;
+                /** Format: uuid */
+                itemId: string;
+                /** Format: date-time */
+                plannedAt: string;
+                /** @enum {string} */
+                status: 'failed' | 'needs_check';
+                title: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Connect a Facebook Page and its Instagram account
+     * @description Asks Meta which Pages the token reaches. When there are several and `pageId` is not given, answers `choose_page` with their names. Only the chosen Page's own token is kept, sealed in the vault; the token sent here is not stored. Auto-posting starts off.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            pageId?: string;
+            token: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json':
+              | {
+                  accounts: {
+                    autoPost: boolean;
+                    /** Format: date-time */
+                    autoPostSince?: string;
+                    /** @enum {string} */
+                    channel: 'facebook' | 'instagram';
+                    displayName: string;
+                    externalId: string;
+                    lastError?: string;
+                    /** @enum {string} */
+                    status: 'active' | 'needs_attention';
+                  }[];
+                  /** @enum {string} */
+                  outcome: 'connected';
+                }
+              | {
+                  /** @enum {string} */
+                  outcome: 'choose_page';
+                  pages: {
+                    id: string;
+                    name: string;
+                  }[];
+                };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/channels/{channel}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Turn auto-posting on or off for a channel
+     * @description On: items a person approved and scheduled are posted at their time, if that time is after the switch. Off: posts nobody has seen yet are called back.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          channel: 'facebook' | 'instagram';
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            autoPost: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              autoPost: boolean;
+              /** Format: date-time */
+              autoPostSince?: string;
+              /** @enum {string} */
+              channel: 'facebook' | 'instagram';
+              displayName: string;
+              externalId: string;
+              lastError?: string;
+              /** @enum {string} */
+              status: 'active' | 'needs_attention';
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/content/items': {
     parameters: {
       query?: never;
@@ -5043,6 +5224,146 @@ export type paths = {
               updatedAt: string;
               variantGroup?: string;
               variantLabel?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publishing': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * What would go out for an item, and what happened to it
+     * @description `text` is the exact post. `problem` says why it cannot be posted automatically.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              account?: {
+                autoPost: boolean;
+                /** Format: date-time */
+                autoPostSince?: string;
+                /** @enum {string} */
+                channel: 'facebook' | 'instagram';
+                displayName: string;
+                externalId: string;
+                lastError?: string;
+                /** @enum {string} */
+                status: 'active' | 'needs_attention';
+              };
+              /** @enum {string} */
+              problem?:
+                | 'channel_not_supported'
+                | 'format_not_supported'
+                | 'not_approved'
+                | 'empty_post'
+                | 'text_too_long'
+                | 'needs_media'
+                | 'image_too_large'
+                | 'image_shape'
+                | 'video_length'
+                | 'video_shape'
+                | 'images_or_one_video'
+                | 'ai_label_by_hand';
+              publication?: {
+                error?: string;
+                liveUrl?: string;
+                /** Format: date-time */
+                plannedAt: string;
+                /** Format: date-time */
+                retryAt?: string;
+                /** Format: date-time */
+                sentAt?: string;
+                /** @enum {string} */
+                status:
+                  'preparing' | 'sending' | 'published' | 'failed' | 'needs_check' | 'cancelled';
+              };
+              text: string;
+              willPost: boolean;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publishing/not-posted': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Say that a post with an unknown outcome is not on the channel
+     * @description After looking at the channel. The item can then be given a new time. When the post is there, mark the item published with its link instead.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error?: string;
+              liveUrl?: string;
+              /** Format: date-time */
+              plannedAt: string;
+              /** Format: date-time */
+              retryAt?: string;
+              /** Format: date-time */
+              sentAt?: string;
+              /** @enum {string} */
+              status:
+                'preparing' | 'sending' | 'published' | 'failed' | 'needs_check' | 'cancelled';
             };
           };
         };
