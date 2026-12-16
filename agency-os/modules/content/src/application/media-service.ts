@@ -116,7 +116,6 @@ export function createMediaLibraryService(deps: {
       if (!created.ok) return created;
       const asset = created.value;
       const ref: AssetRef = { ...command, assetId: asset.id };
-      let committed = false;
       try {
         return await deps.uow.run(
           { tenantId: command.tenantId },
@@ -149,12 +148,12 @@ export function createMediaLibraryService(deps: {
             );
             // Last, so a refused row never leaves a file; the catch below covers a failed commit.
             await staged.commit(ref);
-            committed = true;
             return ok(asset);
           },
         );
       } catch (error) {
-        if (committed) await deps.store.remove(ref);
+        // A new id, so this can only be the file above; nothing happens when it never got there.
+        await deps.store.remove(ref);
         throw error;
       }
     } finally {

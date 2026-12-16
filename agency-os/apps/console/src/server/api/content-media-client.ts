@@ -71,13 +71,19 @@ export function createContentMediaClient(
     tenantId: string,
     brandId: string,
     path: string,
-    init: RequestInit & { readonly duplex?: 'half' },
+    {
+      headers,
+      ...init
+    }: Omit<RequestInit, 'headers'> & {
+      readonly headers?: Readonly<Record<string, string>>;
+      readonly duplex?: 'half';
+    },
   ) => {
     const brand = `/v1/tenants/${encodeURIComponent(tenantId)}/brands/${encodeURIComponent(brandId)}`;
     return send(
       new Request(`${raw.baseUrl}${brand}/content/media/${path}`, {
         ...init,
-        headers: { ...init.headers, Authorization: `Bearer ${raw.accessToken}` },
+        headers: { ...headers, Authorization: `Bearer ${raw.accessToken}` },
         cache: 'no-store',
       }),
     );

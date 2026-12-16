@@ -4,7 +4,7 @@ import { Badge, EmptyState } from './components';
 
 /** The files of a post (ADR 0053), shown to the writer, the reviewer and the client. */
 
-export const mediaFolder = (tenantId: string, brandId: string) =>
+export const mediaFolder = (tenantId: string, brandId: string): string =>
   `/content-media/${tenantId}/${brandId}`;
 
 const ORIGIN_LABEL: Readonly<Record<ContentMediaFile['origin'], string>> = {
@@ -12,7 +12,7 @@ const ORIGIN_LABEL: Readonly<Record<ContentMediaFile['origin'], string>> = {
   design: 'งานออกแบบ',
   ai_generated: 'สร้างด้วย AI',
 };
-export const originLabel = (origin: ContentMediaFile['origin']) => ORIGIN_LABEL[origin];
+export const originLabel = (origin: ContentMediaFile['origin']): string => ORIGIN_LABEL[origin];
 
 /** `0:15`, `1:05`; a clip shorter than a second counts as one. */
 export function clipLength(durationMs: number): string {

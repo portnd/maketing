@@ -44,12 +44,12 @@ describe('serveMedia', () => {
   });
 
   it('answers 416 as it is and hides every other failure', async () => {
-    for (const [given, expected] of [
-      [416, 416],
-      [401, 401],
-      [403, 403],
-      [404, 404],
-      [500, 502],
+    for (const [given, expected, shown] of [
+      [416, 416, 'secret'],
+      [401, 401, ''],
+      [403, 403, ''],
+      [404, 404, ''],
+      [500, 502, ''],
     ] as const) {
       const response = await serveMedia(
         serving(new Response('secret', { status: given })).api,
@@ -58,7 +58,7 @@ describe('serveMedia', () => {
       );
       expect(response.status).toBe(expected);
       expect(response.headers.get('cache-control')).toBe('no-store');
-      if (given !== 416) expect(await response.text()).toBe('');
+      expect(await response.text()).toBe(shown);
     }
   });
 

@@ -257,3 +257,112 @@ test('a client approver lands in the portal, reads the brand and downloads its r
   await expect(page).toHaveURL(`${E2E.consoleUrl}/auth/signed-out`);
   expect(violations).toEqual([]);
 });
+
+/** A vertical MP4 of `megabytes`: a real header, then padding. Only its size and header matter. */
+function clip(megabytes: number): Buffer {
+  const u32 = (value: number) => {
+    const bytes = Buffer.alloc(4);
+    bytes.writeUInt32BE(value);
+    return bytes;
+  };
+  const box = (type: string, ...content: Buffer[]) => {
+    const body = Buffer.concat(content);
+    return Buffer.concat([u32(body.length + 8), Buffer.from(type, 'latin1'), body]);
+  };
+  const matrix = Buffer.alloc(36);
+  matrix.writeInt32BE(65_536, 0);
+  return Buffer.concat([
+    box('ftyp', Buffer.from('isom'), u32(0)),
+    box(
+      'moov',
+      box('mvhd', u32(0), u32(0), u32(0), u32(1_000), u32(15_000)),
+      box('trak', box('tkhd', Buffer.alloc(40), matrix, u32(1080 * 65_536), u32(1920 * 65_536))),
+    ),
+    // Different every run: the library keeps the same bytes only once per brand.
+    box('free', Buffer.from(String(Date.now())), Buffer.alloc(megabytes * 1024 * 1024)),
+  ]);
+}
+
+test('a post keeps its pictures and video, and the client sees them before approving', async ({
+  page,
+}) => {
+  const violations: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) violations.push(message.text());
+  });
+
+  await signIn(page);
+  await expect(page).toHaveURL(/\/t\/[0-9a-f-]{36}$/);
+  const brandName = `แบรนด์สื่อ ${String(Date.now())}`;
+  await page.getByLabel('ชื่อแบรนด์').fill(brandName);
+  await page.getByRole('button', { name: 'สร้างแบรนด์' }).click();
+  await page.getByRole('link', { name: brandName }).click();
+  await expect(page.getByRole('heading', { name: brandName, level: 1 })).toBeVisible();
+  await page.goto(`${new URL(page.url()).pathname}/content`);
+  const form = page.getByRole('form', { name: 'สร้างคอนเทนต์' });
+  await form.getByLabel('รูปแบบ').selectOption('story');
+  await form.getByLabel('ช่องทาง').selectOption('facebook');
+  await form.getByLabel('หัวข้อ').fill('หลังคาใหม่ก่อนหน้าฝน');
+  await form.getByLabel('เนื้อหา (Markdown)').fill('ดูงานจริงก่อนตัดสินใจ');
+  await form.getByRole('button', { name: 'บันทึก' }).click();
+  await expect(page).toHaveURL(/\/content\/[0-9a-f-]{36}$/);
+
+  // A real JPEG, shown back from the library: the browser decodes it, so the bytes are intact.
+  const picker = page.getByLabel('เพิ่มรูปหรือวิดีโอ');
+  const upload = page.getByRole('button', { name: 'อัปโหลด' });
+  const photo = await page.screenshot({ type: 'jpeg' });
+  await picker.setInputFiles({ name: 'roof.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await upload.click();
+  await expect(page.getByRole('status')).toContainText('บันทึกสื่อของโพสต์แล้ว');
+  const files = page.getByRole('list', { name: 'สื่อของโพสต์' });
+  const picture = files.getByRole('img');
+  await expect(picture).toHaveCount(1);
+  const decodedWidth = () =>
+    picture.evaluate((image) => (image instanceof HTMLImageElement ? image.naturalWidth : 0));
+  await expect.poll(decodedWidth).toBeGreaterThan(0);
+
+  // Larger than the 10 MB a Next.js proxy would pass on: the upload must not be cut off.
+  const video = clip(12);
+  await page.getByLabel('ไฟล์นี้เป็น').selectOption('ai_generated');
+  await picker.setInputFiles({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: video });
+  await upload.click();
+  await expect(files.getByRole('listitem')).toHaveCount(2);
+  await expect(files).toContainText('1080×1920 · 0:15 นาที');
+  await expect(files).toContainText('สร้างด้วย AI');
+  const source = (await files.locator('video').getAttribute('src')) ?? '';
+  const part = await page.request.get(source, { headers: { range: 'bytes=0-99' } });
+  expect(part.status()).toBe(206);
+  expect(part.headers()['content-range']).toBe(`bytes 0-99/${String(video.length)}`);
+
+  // Not a picture, whatever its name says.
+  const fake = Buffer.from('<script>alert(1)</script>');
+  await picker.setInputFiles({ name: 'fake.jpg', mimeType: 'image/jpeg', buffer: fake });
+  await upload.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'ใช้ไฟล์นี้ไม่ได้' })).toBeVisible();
+  // A form on another site cannot upload with this browser's session.
+  const folder = source.split('/').slice(0, -1).join('/');
+  const foreign = await page.request.post(`${folder}?origin=real`, {
+    headers: { origin: 'https://evil.example' },
+    data: photo,
+  });
+  expect(foreign.status()).toBe(403);
+
+  // Order and removal save at once.
+  await files.getByRole('button', { name: 'เลื่อนขึ้นก่อน' }).click();
+  await expect(files.getByRole('listitem').first().locator('video')).toHaveCount(1);
+
+  const [, tenantId = '', brandId = '', itemId = ''] =
+    /\/t\/([^/]+)\/brands\/([^/]+)\/content\/([^/]+)$/.exec(page.url()) ?? [];
+  await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
+  await expect(page).toHaveURL(`${E2E.consoleUrl}/auth/signed-out`);
+  expect((await page.request.get(source)).status()).toBe(401);
+
+  // The client reads the same files in the portal, with nothing to change there.
+  await signIn(page, '/', E2E.clientUsername);
+  await expect(page).toHaveURL(/\/portal\//);
+  await page.goto(`/portal/t/${tenantId}/brands/${brandId}/approvals/content/${itemId}`);
+  await expect(files.getByRole('listitem')).toHaveCount(2);
+  await expect.poll(decodedWidth).toBeGreaterThan(0);
+  await expect(page.getByLabel('เพิ่มรูปหรือวิดีโอ')).toHaveCount(0);
+  expect(violations).toEqual([]);
+});

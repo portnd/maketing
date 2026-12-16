@@ -1,4 +1,5 @@
 import { AppError, err } from '@agency-os/kernel';
+import { Readable } from 'node:stream';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createContentMediaAdapter } from '../src/adapters/content-media.js';
 import { ROLES, roleGrants, type Permission } from '../src/auth/permissions.js';
@@ -204,7 +205,7 @@ describe('content media routes', () => {
   it('fails closed without a media folder', async () => {
     const off = createContentMediaAdapter(undefined);
     const results = await Promise.all([
-      off.addAsset(SCOPE, BRAND_ID, { origin: 'real', body: (async function* () {})() }),
+      off.addAsset(SCOPE, BRAND_ID, { origin: 'real', body: Readable.from([]) }),
       off.importAsset(SCOPE, BRAND_ID, { origin: 'real', url: LINK }),
       off.getAsset(SCOPE, BRAND_ID, ASSET_1),
       off.describeAsset(SCOPE, BRAND_ID, ASSET_1, {}),

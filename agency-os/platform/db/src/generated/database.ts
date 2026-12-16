@@ -442,7 +442,7 @@ export interface ContentItemMedia {
   brand_id: string;
   created_at: Generated<Timestamp>;
   item_id: string;
-  position: number;
+  position: Int8;
   tenant_id: string;
 }
 

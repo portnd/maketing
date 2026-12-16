@@ -63,7 +63,8 @@ describe('ContentMediaForm', () => {
     const spare = imageFile({ id: 'spare', altText: 'รูปในคลัง' });
     const { action } = show([imageFile(), videoFile()], [imageFile(), spare]);
     await user.click(screen.getByRole('button', { name: 'เลื่อนขึ้นก่อน' }));
-    await user.click(screen.getAllByRole('button', { name: 'เอาออกจากโพสต์' })[0] as HTMLElement);
+    const [removeFirst] = screen.getAllByRole('button', { name: 'เอาออกจากโพสต์' });
+    if (removeFirst) await user.click(removeFirst);
     await user.click(screen.getByText(/เลือกจากคลังสื่อ/));
     await user.click(screen.getByRole('button', { name: 'ใส่ในโพสต์' }));
     expect(action.mock.calls).toEqual([

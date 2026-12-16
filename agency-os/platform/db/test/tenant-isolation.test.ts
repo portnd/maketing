@@ -454,9 +454,11 @@ describe('structural guarantees (every table)', () => {
       'brand_brain.profile_extractions',
       'brand_brain.profiles',
       'content.item_embeddings',
+      'content.item_media',
       'content.item_metrics',
       'content.item_reviews',
       'content.items',
+      'content.media_assets',
       'core.approval_requests',
       'core.audit_chain_heads',
       'core.audit_events',
@@ -1036,6 +1038,17 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, $3, repeat('a', 64), 'failed', 'embedding_failed: CONFIG_INVALID')`,
           [tenant.tenantId, brandId, itemId],
         );
+        const mediaId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO content.media_assets (id, tenant_id, brand_id, kind, mime_type, byte_size, sha256, width, height, source, origin, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, 'image', 'image/jpeg', 10, repeat('a', 64), 1080, 1350, 'upload', 'real', 'system', 'seed')`,
+          [mediaId, tenant.tenantId, brandId],
+        );
+        await client.query(
+          `INSERT INTO content.item_media (tenant_id, brand_id, item_id, position, asset_id)
+           VALUES ($1, $2, $3, 1, $4)`,
+          [tenant.tenantId, brandId, itemId, mediaId],
+        );
         const topicId = uuidV7Generator.next();
         const questionId = uuidV7Generator.next();
         const gapDocumentId = uuidV7Generator.next();
@@ -1188,9 +1201,11 @@ describe('behavioural guarantees', () => {
     'brand_brain.profile_extractions',
     'brand_brain.profiles',
     'content.item_embeddings',
+    'content.item_media',
     'content.item_metrics',
     'content.item_reviews',
     'content.items',
+    'content.media_assets',
     'core.approval_requests',
     'core.cost_entries',
     'core.outbox_events',
@@ -1413,6 +1428,10 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM feedback.gap_documents'],
     ['UPDATE feedback.gap_document_sources SET question_id = question_id'],
     ['DELETE FROM content.item_reviews'],
+    // A file is never deleted or swapped; a post's files are replaced, never updated (0058).
+    ['DELETE FROM content.media_assets'],
+    ["UPDATE content.media_assets SET sha256 = repeat('b', 64)"],
+    ['UPDATE content.item_media SET position = 2'],
     // Signals are dismissed and lessons retired, never deleted; history is append-only (0026).
     ['DELETE FROM growth.trend_signals'],
     ['DELETE FROM growth.trend_observations'],

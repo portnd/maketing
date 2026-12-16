@@ -1,10 +1,11 @@
-import type { AppError, Result } from '@agency-os/kernel';
+import type { AppError, Result, TenantId } from '@agency-os/kernel';
 import type { BrandId, ContentItemId } from '../domain/content-item.js';
 import type { MediaAsset, MediaAssetId } from '../domain/media.js';
 import type { ByteSource } from '../domain/media-probe.js';
-import type { BrandRef } from './ports.js';
 
-export interface AssetRef extends BrandRef {
+export interface AssetRef {
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
   readonly assetId: MediaAssetId;
 }
 

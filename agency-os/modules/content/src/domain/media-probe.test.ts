@@ -111,10 +111,8 @@ describe('probeMedia', () => {
         fc.uint8Array({ maxLength: 300 }),
         async (start, rest) => {
           const facts = await probe(Buffer.concat([start, rest]));
-          if (facts !== undefined) {
-            expect(facts.width).toBeGreaterThan(0);
-            expect(facts.height).toBeGreaterThan(0);
-          }
+          // A number that is not positive would reach the database as a fact.
+          expect(facts === undefined || (facts.width > 0 && facts.height > 0)).toBe(true);
         },
       ),
     );

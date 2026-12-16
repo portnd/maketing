@@ -76,15 +76,17 @@ CREATE POLICY media_assets_tenant_isolation ON content.media_assets
 GRANT SELECT, INSERT ON content.media_assets TO agency_app;
 GRANT UPDATE (alt_text, rights_note, origin) ON content.media_assets TO agency_app;
 
--- Target of item_media's foreign key to the item, brand included.
+-- Target of item_media's foreign key to the item, brand included. The table holds a few hundred
+-- rows, so the index builds in milliseconds inside this transaction.
 ALTER TABLE content.items
+  -- squawk-ignore disallowed-unique-constraint
   ADD CONSTRAINT items_tenant_brand_id_key UNIQUE (tenant_id, brand_id, id);
 
 CREATE TABLE content.item_media (
   tenant_id  uuid        NOT NULL,
   brand_id   uuid        NOT NULL,
   item_id    uuid        NOT NULL,
-  position   smallint    NOT NULL,
+  position   bigint      NOT NULL,
   asset_id   uuid        NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT item_media_pkey PRIMARY KEY (tenant_id, item_id, position),
