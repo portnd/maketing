@@ -2,6 +2,7 @@
  * End to end against a real PostgreSQL (RLS on): real JWT verification, real
  * adapters, real audit chain. Only the identity provider is local.
  */
+import { Secret } from '@agency-os/config';
 import {
   createAnomalyService,
   createAnomalyStore,
@@ -97,7 +98,10 @@ import {
   createKyselyContentUnitOfWork,
   createMediaFetcher,
   createMediaLibraryService,
+  createMediaLinks,
+  createPublishingService,
   createContentReportingFacts,
+  type MediaAssetId,
 } from '@agency-os/content';
 import {
   createBrandFacts,
@@ -108,6 +112,7 @@ import {
   LESSON_APPROVAL_KIND,
 } from '@agency-os/growth';
 import { createContentMediaAdapter } from '../src/adapters/content-media.js';
+import { createContentPublishingAdapter } from '../src/adapters/content-publishing.js';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
 import {
   createContentIdeas,
@@ -281,6 +286,10 @@ describe('API end to end (PostgreSQL + RLS)', () => {
   /** The worker's side of Local Search (event-triggered review requests), driven directly here. */
   let localSearch: LocalSearchService;
   const mediaRoot = mkdtempSync(join(tmpdir(), 'api-media-'));
+  const mediaLinks = createMediaLinks({
+    key: new Secret(Buffer.alloc(32, 7).toString('base64')),
+    clock: { now: () => NOW },
+  });
 
   beforeAll(async () => {
     db = createDatabase({
@@ -521,6 +530,33 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           clock: fixedClock,
           quotaBytes: 1_000_000,
         }),
+      ),
+      contentPublishing: createContentPublishingAdapter(
+        createPublishingService({
+          uow: createKyselyContentUnitOfWork({
+            db,
+            ids: uuidV7Generator,
+            clock: fixedClock,
+            vaultKey: VAULT_KEY,
+          }),
+          brands: createContentBrandSource(brandBrain),
+          directory: {
+            pages: () =>
+              Promise.resolve(
+                ok([
+                  {
+                    id: '100',
+                    name: 'เพจจริง',
+                    token: new Secret('page-token-of-100'),
+                    instagram: null,
+                  },
+                ]),
+              ),
+          },
+          ids: uuidV7Generator,
+          clock: fixedClock,
+        }),
+        { links: mediaLinks, store: createFileMediaStore(mediaRoot) },
       ),
       launch: createLaunchAdapter(createLaunchService(webDependencies)),
       localSearch: createLocalSearchAdapter(localSearch),
@@ -1677,11 +1713,46 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       expect(part.statusCode).toBe(206);
       expect(part.rawPayload).toEqual(header.subarray(0, 8));
 
+      // The owner connects the Page: its token is sealed, and nobody can read it back.
+      const channels = `${content}/channels`;
+      const connected = await call(owner.subject, 'POST', channels, {
+        token: 'user-token-that-is-not-kept',
+      });
+      expect(connected.json()).toMatchObject({
+        outcome: 'connected',
+        accounts: [{ channel: 'facebook', displayName: 'เพจจริง', autoPost: false }],
+      });
+      const on = await call(owner.subject, 'PATCH', `${channels}/facebook`, { autoPost: true });
+      expect(on.json()).toMatchObject({ autoPost: true });
+      const publishing = await call(owner.subject, 'GET', `${content}/items/${item.id}/publishing`);
+      expect(publishing.json()).toMatchObject({ problem: 'empty_post', willPost: false });
+      const vault = await withClient(adminUrl, (client) =>
+        client.query<{ row: string }>(
+          'SELECT c::text AS row FROM vault.credentials c WHERE tenant_id = $1',
+          [owner.tenantId],
+        ),
+      );
+      expect(vault.rows).toHaveLength(1);
+      expect(vault.rows[0]?.row).not.toContain('page-token');
+
+      // A signed link opens this file for Instagram, without a sign-in.
+      const link = mediaLinks.create({
+        tenantId: owner.tenantId,
+        brandId: brandId as BrandId,
+        assetId: asset.id as MediaAssetId,
+      });
+      const opened = await app.inject({ method: 'GET', url: `/v1/public/media/${link}` });
+      expect(opened.statusCode).toBe(200);
+      expect(opened.rawPayload).toEqual(header);
+
       // Another workspace cannot reach it, even with its own path and this id.
       const stranger = await seed('agency_owner');
       expect((await call(stranger.subject, 'GET', bytes)).statusCode).toBe(404);
       const crossed = bytes.replace(owner.tenantId, stranger.tenantId);
       expect((await call(stranger.subject, 'GET', crossed)).statusCode).toBe(404);
+      const theirs = channels.replace(owner.tenantId, stranger.tenantId);
+      expect((await call(stranger.subject, 'GET', channels)).statusCode).toBe(404);
+      expect((await call(stranger.subject, 'GET', theirs)).statusCode).toBe(404);
     });
 
     it('runs content from draft to published with a review, guardrails, results and RLS', async () => {

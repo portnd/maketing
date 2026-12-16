@@ -32,6 +32,7 @@ import type {
   BookingPort,
   BrandBrainPort,
   ContentMediaPort,
+  ContentPublishingPort,
   ContentPort,
   FeedbackPort,
   GrowthPort,
@@ -61,6 +62,7 @@ import {
 } from '../routes/brand-brain.js';
 import { contentRoutes } from '../routes/content.js';
 import { contentMediaRoutes } from '../routes/content-media.js';
+import { contentPublishingRoutes } from '../routes/content-publishing.js';
 import { feedbackRoutes } from '../routes/feedback.js';
 import { growthRoutes } from '../routes/growth.js';
 import { healthRoutes } from '../routes/health.js';
@@ -101,6 +103,7 @@ export interface ApiDependencies {
   readonly pipeline: PipelinePort;
   readonly content: ContentPort;
   readonly contentMedia: ContentMediaPort;
+  readonly contentPublishing: ContentPublishingPort;
   readonly media: MediaPort;
   readonly feedback: FeedbackPort;
   readonly growth: GrowthPort;
@@ -355,6 +358,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(pipelineRoutes, { pipeline: deps.pipeline });
   await app.register(contentRoutes, { content: deps.content });
   await app.register(contentMediaRoutes, { media: deps.contentMedia });
+  await app.register(contentPublishingRoutes, { publishing: deps.contentPublishing });
   await app.register(mediaRoutes, { media: deps.media });
   await app.register(feedbackRoutes, { feedback: deps.feedback });
   await app.register(growthRoutes, { growth: deps.growth });

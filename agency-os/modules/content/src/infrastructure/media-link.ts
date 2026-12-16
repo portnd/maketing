@@ -1,12 +1,20 @@
-import type { Secret } from '@agency-os/config';
+import { Secret } from '@agency-os/config';
 import { type Clock, type TenantId } from '@agency-os/kernel';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
 import type { AssetRef } from '../application/media-ports.js';
 import type { BrandId } from '../domain/content-item.js';
 import type { MediaAssetId } from '../domain/media.js';
 
 /** How long Instagram has to fetch an image (ADR 0053 §4). */
 export const MEDIA_LINK_MS = 3_600_000;
+
+const KEY_BYTES = 32;
+/** MEDIA_LINK_KEY: 32 random bytes in base64, the same for the API and the worker. */
+export const mediaLinkKeySchema = z
+  .string()
+  .refine((value) => Buffer.from(value, 'base64').length === KEY_BYTES, 'must be 32 base64 bytes')
+  .transform((value) => new Secret(value));
 
 const ID_BYTES = 16;
 const BODY_BYTES = 3 * ID_BYTES + 6;

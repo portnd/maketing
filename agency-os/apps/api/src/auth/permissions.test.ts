@@ -28,7 +28,7 @@ describe('roleGrants', () => {
   // analytics.read, analytics.manage,
   // booking.read, booking.write, booking.manage, booking.customer.read,
   // pipeline.read, pipeline.write, pipeline.approve,
-  // content.read, content.write, content.approve,
+  // content.read, content.write, content.approve, content.publish.manage,
   // feedback.read, feedback.write, feedback.approve,
   // growth.read, growth.write,
   // insight.read, insight.write,
@@ -38,6 +38,7 @@ describe('roleGrants', () => {
   // local_search.read, local_search.write, local_search.approve,
   // member.read, member.manage, budget.read
   type Row = [
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -125,6 +126,7 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
     ],
     strategist: [
       T,
@@ -146,6 +148,7 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      F,
       F,
       T,
       T,
@@ -191,6 +194,7 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      F,
       T,
       T,
       T,
@@ -233,6 +237,7 @@ describe('roleGrants', () => {
       F,
       F,
       T,
+      F,
       F,
       F,
       T,
@@ -279,6 +284,7 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      F,
       T,
       F,
       F,
@@ -323,6 +329,7 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      F,
       T,
       T,
       F,
@@ -347,6 +354,7 @@ describe('roleGrants', () => {
       F,
     ],
     client_admin: [
+      T,
       T,
       T,
       T,
@@ -411,6 +419,7 @@ describe('roleGrants', () => {
       T,
       F,
       T,
+      F,
       T,
       F,
       T,
@@ -455,6 +464,7 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      F,
       T,
       F,
       F,
@@ -481,7 +491,7 @@ describe('roleGrants', () => {
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(42);
+    expect(PERMISSIONS).toHaveLength(43);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [
@@ -593,6 +603,8 @@ describe('client portal capabilities', () => {
     ['content.read', clientRoles],
     // Deciding: the client signs off what goes out in its name (ACTION_PLAN §4.4).
     ['content.approve', ['client_admin', 'client_approver']],
+    // Connecting the brand's own pages and switching auto-posting (ADR 0053).
+    ['content.publish.manage', ['client_admin']],
     ['pipeline.approve', ['client_admin', 'client_approver']],
     // Confirming and cancelling bookings: the client's booking desk.
     ['booking.write', ['client_admin']],

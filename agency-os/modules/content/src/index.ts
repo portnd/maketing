@@ -165,6 +165,7 @@ export { createFileMediaStore } from './infrastructure/file-media-store.js';
 export { createMediaFetcher } from './infrastructure/media-fetcher.js';
 export {
   createPublishingService,
+  type ConnectOutcome,
   type ItemPublishing,
   type PublishingService,
 } from './application/publishing-service.js';
@@ -192,12 +193,13 @@ export {
   type PostingChannel,
   type PostProblem,
   type Publication,
+  type PublicationStatus,
 } from './domain/publishing.js';
 export {
   createChannelTokenReader,
   createPostingTenantDirectory,
 } from './infrastructure/kysely-publishing.js';
-export { createMediaLinks } from './infrastructure/media-link.js';
+export { createMediaLinks, mediaLinkKeySchema } from './infrastructure/media-link.js';
 export {
   createMetaChannelDirectory,
   createMetaPublisher,

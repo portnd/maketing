@@ -60,6 +60,7 @@ import { fakeBooking } from './booking-fakes.js';
 import { fakeLocalSearch } from './local-search-fakes.js';
 import { fakeReporting } from './reporting-fakes.js';
 import { fakeContentMedia } from './content-media-fakes.js';
+import { fakeContentPublishing } from './content-publishing-fakes.js';
 import { fakeMedia } from './media-fakes.js';
 import { fakeFeedback } from './feedback-fakes.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
@@ -1302,6 +1303,7 @@ export interface TestApi {
   bookingPort: ReturnType<typeof fakeBooking>;
   contentPort: ReturnType<typeof fakeContent>;
   contentMediaPort: ReturnType<typeof fakeContentMedia>;
+  contentPublishingPort: ReturnType<typeof fakeContentPublishing>;
   mediaPort: ReturnType<typeof fakeMedia>;
   feedbackPort: ReturnType<typeof fakeFeedback>;
   growthPort: ReturnType<typeof fakeGrowth>;
@@ -1350,6 +1352,7 @@ export async function createTestApi(
   const bookingPort = fakeBooking();
   const contentPort = fakeContent();
   const contentMediaPort = fakeContentMedia();
+  const contentPublishingPort = fakeContentPublishing();
   const mediaPort = fakeMedia();
   const feedbackPort = fakeFeedback();
   const growthPort = fakeGrowth();
@@ -1397,6 +1400,7 @@ export async function createTestApi(
     pipeline: pipelinePort,
     content: contentPort,
     contentMedia: contentMediaPort,
+    contentPublishing: contentPublishingPort,
     media: mediaPort,
     feedback: feedbackPort,
     growth: growthPort,
@@ -1428,6 +1432,7 @@ export async function createTestApi(
     bookingPort,
     contentPort,
     contentMediaPort,
+    contentPublishingPort,
     mediaPort,
     feedbackPort,
     growthPort,

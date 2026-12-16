@@ -453,12 +453,14 @@ describe('structural guarantees (every table)', () => {
       'brand_brain.documents',
       'brand_brain.profile_extractions',
       'brand_brain.profiles',
+      'content.channel_accounts',
       'content.item_embeddings',
       'content.item_media',
       'content.item_metrics',
       'content.item_reviews',
       'content.items',
       'content.media_assets',
+      'content.publications',
       'core.approval_requests',
       'core.audit_chain_heads',
       'core.audit_events',
@@ -636,6 +638,12 @@ describe('structural guarantees (every table)', () => {
         policy: 'bookings_reminder_scan',
         roles: ['agency_outbox_relay'],
       },
+      // The posting schedule (migration 0059): tenant ids of accounts that post by themselves.
+      {
+        table: 'content.channel_accounts',
+        policy: 'channel_accounts_scheduler_read',
+        roles: ['agency_outbox_relay'],
+      },
       // The sync scheduler (migration 0014): four columns of active connections, nothing else.
       {
         table: 'analytics.connections',
@@ -779,6 +787,8 @@ describe('structural guarantees (every table)', () => {
       'SELECT analytics.connections(id, last_synced_at, status, tenant_id)',
       // Reminder scan (migration 0019): no customer, price or provider.
       'SELECT booking.bookings(id, starts_at, status, tenant_id)',
+      // Posting schedule (migration 0059): which tenants post by themselves, not where.
+      'SELECT content.channel_accounts(auto_post_since, tenant_id)',
       // Embedding back-fill (migration 0027): which tenants have published items.
       'SELECT content.items(status, tenant_id)',
       // Outbox delivery (migration 0005): reads events, writes only delivery bookkeeping.
@@ -982,7 +992,7 @@ describe('behavioural guarantees', () => {
           [tenant.tenantId, brandId],
         );
         await seedBooking(client, tenant.tenantId, brandId);
-        await seedAnalytics(client, tenant.tenantId, brandId);
+        const { credentialId } = await seedAnalytics(client, tenant.tenantId, brandId);
         const accountId = uuidV7Generator.next();
         const contactId = uuidV7Generator.next();
         const dealId = uuidV7Generator.next();
@@ -1048,6 +1058,17 @@ describe('behavioural guarantees', () => {
           `INSERT INTO content.item_media (tenant_id, brand_id, item_id, position, asset_id)
            VALUES ($1, $2, $3, 1, $4)`,
           [tenant.tenantId, brandId, itemId, mediaId],
+        );
+        const channelAccountId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO content.channel_accounts (id, tenant_id, brand_id, channel, external_id, display_name, credential_id, auto_post_since, created_by_type, created_by_id)
+           VALUES ($1, $2, $3, 'facebook', '100', 'Page', $4, now(), 'system', 'seed')`,
+          [channelAccountId, tenant.tenantId, brandId, credentialId],
+        );
+        await client.query(
+          `INSERT INTO content.publications (id, tenant_id, brand_id, item_id, account_id, planned_at)
+           VALUES ($1, $2, $3, $4, $5, now())`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId, itemId, channelAccountId],
         );
         const topicId = uuidV7Generator.next();
         const questionId = uuidV7Generator.next();
@@ -1200,12 +1221,14 @@ describe('behavioural guarantees', () => {
     'brand_brain.documents',
     'brand_brain.profile_extractions',
     'brand_brain.profiles',
+    'content.channel_accounts',
     'content.item_embeddings',
     'content.item_media',
     'content.item_metrics',
     'content.item_reviews',
     'content.items',
     'content.media_assets',
+    'content.publications',
     'core.approval_requests',
     'core.cost_entries',
     'core.outbox_events',
@@ -1432,6 +1455,11 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM content.media_assets'],
     ["UPDATE content.media_assets SET sha256 = repeat('b', 64)"],
     ['UPDATE content.item_media SET position = 2'],
+    // What was posted stays on record, for the item, account and time it was made for (0059).
+    ['DELETE FROM content.channel_accounts'],
+    ['DELETE FROM content.publications'],
+    ['UPDATE content.publications SET planned_at = now()'],
+    ['UPDATE content.publications SET item_id = item_id'],
     // Signals are dismissed and lessons retired, never deleted; history is append-only (0026).
     ['DELETE FROM growth.trend_signals'],
     ['DELETE FROM growth.trend_observations'],
@@ -2297,6 +2325,12 @@ describe('analytics warehouse and credential vault (ADR 0028)', () => {
       ['SELECT count(*) FROM analytics.sync_runs'],
       ['SELECT count(*) FROM analytics.anomalies'],
       ['SELECT count(*) FROM analytics_read.marketing_daily'],
+      // The posting schedule never sees which Page, its token or what was posted.
+      ['SELECT external_id FROM content.channel_accounts'],
+      ['SELECT credential_id FROM content.channel_accounts'],
+      ['SELECT brand_id FROM content.channel_accounts'],
+      ['UPDATE content.channel_accounts SET auto_post_since = now()'],
+      ['SELECT count(*) FROM content.publications'],
       // The reminder scan never sees who the customer is or what they paid.
       ['SELECT customer_id FROM booking.bookings'],
       ['SELECT price_minor FROM booking.bookings'],

@@ -22,7 +22,6 @@ import { target } from './item-moves.js';
 import type {
   ChannelDirectory,
   PublicationProblem,
-  ReachablePage,
   StoredChannelAccount,
 } from './publishing-ports.js';
 import type { BrandRef, BrandSource, ContentUnitOfWork, ItemRef } from './ports.js';
@@ -40,6 +39,14 @@ export interface ItemPublishing {
   readonly publication: Publication | null;
 }
 
+/** Connected, or the Pages to choose from when the token reaches several and none was named. */
+export type ConnectOutcome =
+  | { readonly kind: 'connected'; readonly accounts: readonly ChannelAccount[] }
+  | {
+      readonly kind: 'choose_page';
+      readonly pages: readonly { readonly id: string; readonly name: string }[];
+    };
+
 type Acting = BrandRef & { readonly actor: Actor };
 
 /** Connecting channels, the auto-posting switch and what happens to a post (ADR 0053 §4). */
@@ -54,13 +61,12 @@ export interface PublishingService {
     >
   >;
   /**
-   * Connects the Page a token reaches, with its Instagram account. `CONFLICT` `choose_page`
-   * lists the Pages when the token reaches several and none was named. Only the Page's own token
-   * is kept, and auto-posting stays off until a person turns it on.
+   * Connects the Page a token reaches, with its Instagram account. Only the Page's own token is
+   * kept, and auto-posting stays off until a person turns it on.
    */
   connect(
     command: Acting & { readonly token: Secret; readonly pageId?: string | undefined },
-  ): Promise<Result<readonly ChannelAccount[], AppError>>;
+  ): Promise<Result<ConnectOutcome, AppError>>;
   setAutoPost(
     command: Acting & { readonly channel: PostingChannel; readonly on: boolean },
   ): Promise<Result<ChannelAccount, AppError>>;
@@ -71,26 +77,8 @@ export interface PublishingService {
   ): Promise<Result<Publication, AppError>>;
 }
 
-const conflict = (reason: string, message: string, details = {}) =>
-  new AppError('CONFLICT', message, { details: { reason, ...details } });
-
-function choosePage(
-  pages: readonly ReachablePage[],
-  pageId: string | undefined,
-): Result<ReachablePage, AppError> {
-  if (pages.length === 0) return err(conflict('no_pages', 'The token reaches no Page'));
-  if (pageId === undefined && pages.length > 1) {
-    return err(
-      conflict('choose_page', 'The token reaches several Pages: name one', {
-        pages: pages.map(({ id, name }) => ({ id, name })),
-      }),
-    );
-  }
-  const page = pageId === undefined ? pages[0] : pages.find(({ id }) => id === pageId);
-  return page === undefined
-    ? err(conflict('page_not_reached', 'The token does not reach that Page'))
-    : ok(page);
-}
+const conflict = (reason: string, message: string) =>
+  new AppError('CONFLICT', message, { details: { reason } });
 
 const publicAccount = ({ credentialId: _credential, ...account }: StoredChannelAccount) => account;
 
@@ -118,9 +106,17 @@ export function createPublishingService(deps: {
       if (!(await deps.brands.brandExists(command))) return err(notFound('Brand'));
       const pages = await deps.directory.pages(command.token);
       if (!pages.ok) return pages;
-      const chosen = choosePage(pages.value, command.pageId);
-      if (!chosen.ok) return chosen;
-      const page = chosen.value;
+      const [only, ...others] = pages.value;
+      if (only === undefined) return err(conflict('no_pages', 'The token reaches no Page'));
+      if (command.pageId === undefined && others.length > 0) {
+        const choices = pages.value.map(({ id, name }) => ({ id, name }));
+        return ok({ kind: 'choose_page', pages: choices } as const);
+      }
+      const page =
+        command.pageId === undefined ? only : pages.value.find(({ id }) => id === command.pageId);
+      if (page === undefined) {
+        return err(conflict('page_not_reached', 'The token does not reach that Page'));
+      }
       const wanted: { channel: PostingChannel; externalId: string; displayName: string }[] = [
         { channel: 'facebook', externalId: page.id, displayName: page.name },
         ...(page.instagram === null
@@ -176,7 +172,7 @@ export function createPublishingService(deps: {
           if (inUse.has(old)) continue;
           expectOk(await tx.credentials.revoke(old, 'replaced by a new connection', command.actor));
         }
-        return ok(after.map(publicAccount));
+        return ok({ kind: 'connected', accounts: after.map(publicAccount) } as const);
       });
     },
 

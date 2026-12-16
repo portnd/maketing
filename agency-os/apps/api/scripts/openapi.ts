@@ -153,6 +153,14 @@ const app = await buildApp({
     itemMedia: unused,
     setItemMedia: unused,
   },
+  contentPublishing: {
+    listChannels: unused,
+    connect: unused,
+    setAutoPost: unused,
+    itemPublishing: unused,
+    markNotPosted: unused,
+    openLink: unused,
+  },
   launch: {
     getProject: unused,
     saveIntake: unused,
