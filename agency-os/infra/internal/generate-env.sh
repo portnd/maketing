@@ -55,4 +55,7 @@ if ! grep -q '^BOOKING_DATA_ACTIVE_KEY_ID=' .env; then
   add BOOKING_DATA_ACTIVE_KEY_ID "$booking_key_id"
 fi
 add BOOKING_LOOKUP_KEY "$(openssl rand -base64 32 | tr -d '\n')"
+# Signed links to approved images for Instagram (ADR 0053 §4), shared by the API and the worker.
+# Links last an hour, so it can be replaced at any time.
+add MEDIA_LINK_KEY "$(openssl rand -base64 32 | tr -d '\n')"
 echo "$(pwd)/.env is complete (mode 600)"

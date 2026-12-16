@@ -221,6 +221,16 @@ each file is, so back up the volume **together with** PostgreSQL. There is no of
 until there is, keep the original of every photo and clip somewhere else. `docker compose down -v`
 deletes the files.
 
+### Posting to Facebook and Instagram
+
+The worker posts approved items of brands that turned auto-posting on (every 5 minutes, schedule
+`content-posting-every-5-minutes` in Temporal; pause it there to stop all posting at once). It
+mounts the media volume read-only and opens the Pages' tokens with `VAULT_PRIVATE_KEYS`.
+
+`MEDIA_LINK_KEY` in `.env` signs the links Instagram fetches photos from. CI deploys never touch
+`.env`: run `./generate-env.sh` on the server once, then recreate `api` and `worker`. Until then
+photos to Instagram wait, and everything else goes out.
+
 ## MCP server (AI clients)
 
 `mcp` serves `https://mcp.agency.how.co.th/mcp` (ADR 0029). It is read-only and calls the API

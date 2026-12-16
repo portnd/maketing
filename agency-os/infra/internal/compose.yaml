@@ -216,6 +216,9 @@ services:
       # Images and video of the content items (ADR 0053): private files, 5 GB per workspace.
       MEDIA_ROOT: /var/lib/agency-os/media
       MEDIA_QUOTA_BYTES: '5368709120'
+      # Signs the hour-long links Instagram fetches photos from (ADR 0053 §4). No value here on
+      # purpose: taken from .env when it is there, left unset (no link opens) until it is.
+      MEDIA_LINK_KEY:
     volumes:
       - media-data:/var/lib/agency-os/media
     depends_on:
@@ -251,8 +254,17 @@ services:
       GOOGLE_SERVICE_ACCOUNT_KEY_FILE: /run/secrets/google-service-account
       # Opens Meta tokens for syncs; only the worker has it (ADR 0028 §4).
       VAULT_PRIVATE_KEYS: ${VAULT_PRIVATE_KEYS:?}
+      # Posting to Facebook and Instagram (ADR 0053 §4): reads the API's media files, and hands
+      # Instagram signed links to the public API. Without MEDIA_LINK_KEY only photos to Instagram
+      # wait.
+      MEDIA_ROOT: /var/lib/agency-os/media
+      MEDIA_LINK_KEY:
+      PUBLIC_API_URL: https://api.agency.how.co.th
+    volumes:
+      - media-data:/var/lib/agency-os/media:ro
     secrets: [google-service-account]
     depends_on:
+      media-init: { condition: service_completed_successfully }
       db-roles: { condition: service_completed_successfully }
       temporal: { condition: service_healthy }
     networks: [internal]
