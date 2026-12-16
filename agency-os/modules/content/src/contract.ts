@@ -41,3 +41,16 @@ export {
   type GuardrailFinding,
   type GuardrailRules,
 } from './domain/guardrails.js';
+/** Media library limits (ADR 0053). */
+export {
+  IMPORT_HOSTS,
+  importUrl,
+  MAX_ALT_TEXT_CHARS,
+  MAX_ITEM_MEDIA,
+  MAX_MEDIA_BYTES,
+  MAX_RIGHTS_NOTE_CHARS,
+  MEDIA_ORIGINS,
+  MEDIA_SOURCES,
+  type MediaOrigin,
+  type MediaSource,
+} from './domain/media.js';

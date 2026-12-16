@@ -35,6 +35,7 @@ describe('apiConfigSchema', () => {
       TRUST_PROXY: false,
       DATABASE_POOL_MAX: 10,
       RATE_LIMIT_PER_MINUTE: 300,
+      MEDIA_QUOTA_BYTES: 5_368_709_120,
       SERVICE_VERSION: '0.0.0',
     });
     expect(config?.DATABASE_URL.reveal().hostname).toBe('localhost');
@@ -52,6 +53,13 @@ describe('apiConfigSchema', () => {
     expect(result.ok && result.value.PORT).toBe(3000);
     expect(result.ok && result.value.TRUST_PROXY).toBe(true);
     expect(result.ok && result.value.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?.port).toBe('4318');
+  });
+
+  it('takes an absolute media folder only', () => {
+    const load = (MEDIA_ROOT: string) => loadConfig(apiConfigSchema, { ...minimal, MEDIA_ROOT });
+    const good = load('/var/lib/agency-os/media');
+    expect(good.ok && good.value.MEDIA_ROOT).toBe('/var/lib/agency-os/media');
+    expect(load('media').ok).toBe(false);
   });
 
   it('configures provisioning only with its database role, Keycloak URL and client secret together', () => {

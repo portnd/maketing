@@ -131,3 +131,35 @@ export { createContentInsightsReader } from './infrastructure/kysely-content-ins
 export { createPublishedTenantDirectory } from './infrastructure/kysely-item-embeddings.js';
 export type { ContentActivity, ContentReportingFacts } from './application/reporting-facts.js';
 export { createContentReportingFacts } from './infrastructure/kysely-reporting-facts.js';
+export {
+  createMediaLibraryService,
+  MAX_MEDIA_LIST_LIMIT,
+  type MediaFile,
+  type MediaLibraryService,
+  type MediaPage,
+} from './application/media-service.js';
+export type {
+  AssetRef,
+  MediaAssetStore,
+  MediaFetcher,
+  MediaStore,
+  StagedFile,
+} from './application/media-ports.js';
+export {
+  IMPORT_HOSTS,
+  MAX_ALT_TEXT_CHARS,
+  MAX_ITEM_MEDIA,
+  MAX_MEDIA_BYTES,
+  MAX_RIGHTS_NOTE_CHARS,
+  MEDIA_ORIGINS,
+  MEDIA_SOURCES,
+  type MediaAsset,
+  type MediaAssetId,
+  type MediaDescription,
+  type MediaDescriptionChange,
+  type MediaOrigin,
+  type MediaSource,
+} from './domain/media.js';
+export type { MediaFacts, MediaMimeType } from './domain/media-probe.js';
+export { createFileMediaStore } from './infrastructure/file-media-store.js';
+export { createMediaFetcher } from './infrastructure/media-fetcher.js';

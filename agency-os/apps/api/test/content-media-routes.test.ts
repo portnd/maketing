@@ -1,0 +1,219 @@
+import { AppError, err } from '@agency-os/kernel';
+import { Readable } from 'node:stream';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createContentMediaAdapter } from '../src/adapters/content-media.js';
+import { ROLES, roleGrants, type Permission } from '../src/auth/permissions.js';
+import { ASSET_1, ASSET_2, ASSET_BYTES, mediaAssetDto } from './content-media-fakes.js';
+import {
+  ALICE,
+  BRAND_ID,
+  createTestApi,
+  ITEM_1,
+  TENANT_A,
+  TENANT_B,
+  type TestApi,
+} from './fakes.js';
+
+const BASE = `/v1/tenants/${TENANT_A}/brands/${BRAND_ID}/content`;
+const ASSET = `${BASE}/media/${ASSET_1}`;
+const SCOPE = { tenantId: TENANT_A, userId: ALICE };
+const LINK = 'https://export-download.canva.com/1.mp4?X-Amz-Signature=x';
+const OCTETS = { 'content-type': 'application/octet-stream' };
+
+interface RouteCase {
+  readonly name: string;
+  readonly method: 'GET' | 'POST' | 'PATCH' | 'PUT';
+  readonly url: string;
+  readonly permission: Permission;
+  readonly payload?: Record<string, unknown> | Buffer;
+  readonly headers?: Record<string, string>;
+  readonly status?: number;
+}
+
+const ROUTES: readonly RouteCase[] = [
+  { name: 'list', method: 'GET', url: `${BASE}/media`, permission: 'content.read' },
+  {
+    name: 'upload',
+    method: 'POST',
+    url: `${BASE}/media/files?origin=real`,
+    permission: 'content.write',
+    payload: ASSET_BYTES,
+    headers: OCTETS,
+    status: 201,
+  },
+  {
+    name: 'import',
+    method: 'POST',
+    url: `${BASE}/media/imports`,
+    permission: 'content.write',
+    payload: { url: LINK, origin: 'design' },
+    status: 201,
+  },
+  { name: 'get', method: 'GET', url: ASSET, permission: 'content.read' },
+  {
+    name: 'describe',
+    method: 'PATCH',
+    url: ASSET,
+    permission: 'content.write',
+    payload: { altText: null },
+  },
+  { name: 'bytes', method: 'GET', url: `${ASSET}/content`, permission: 'content.read' },
+  {
+    name: 'item files',
+    method: 'GET',
+    url: `${BASE}/items/${ITEM_1}/media`,
+    permission: 'content.read',
+  },
+  {
+    name: 'set item files',
+    method: 'PUT',
+    url: `${BASE}/items/${ITEM_1}/media`,
+    permission: 'content.write',
+    payload: { assetIds: [ASSET_2, ASSET_1] },
+  },
+];
+
+describe('content media routes', () => {
+  let api: TestApi;
+  let token: string;
+  beforeAll(async () => {
+    api = await createTestApi();
+    token = await api.tokenFor('idp|alice');
+  });
+  afterAll(async () => {
+    await api.app.close();
+  });
+  beforeEach(() => {
+    api.contentMediaPort.calls.length = 0;
+    api.contentMediaPort.next = undefined;
+    api.world.roles.set(`${ALICE}:${TENANT_A}`, 'agency_owner');
+  });
+
+  const send = (route: Omit<RouteCase, 'name' | 'permission'>, auth = true) =>
+    api.app.inject({
+      method: route.method,
+      url: route.url,
+      headers: { ...route.headers, ...(auth && { authorization: `Bearer ${token}` }) },
+      ...(route.payload !== undefined && { payload: route.payload }),
+    });
+  const calls = () => api.contentMediaPort.calls;
+
+  it.each(ROUTES.flatMap((route) => ROLES.map((role) => [route.name, role, route] as const)))(
+    '%s as %s follows its permission',
+    async (_name, role, route) => {
+      api.world.roles.set(`${ALICE}:${TENANT_A}`, role);
+      const response = await send(route);
+      const allowed = roleGrants(role, route.permission);
+      expect(response.statusCode).toBe(allowed ? (route.status ?? 200) : 403);
+      expect(calls().length > 0).toBe(allowed);
+    },
+  );
+
+  it.each(ROUTES)('$name: strangers reach nothing', async (route) => {
+    expect((await send(route, false)).statusCode).toBe(401);
+    const other = await send({ ...route, url: route.url.replace(TENANT_A, TENANT_B) });
+    expect(other.statusCode).toBe(404);
+    expect(calls()).toHaveLength(0);
+  });
+
+  it('streams an upload to the library and refuses any other body', async () => {
+    const url = `${BASE}/media/files?origin=real`;
+    const sent = await send({ method: 'POST', url, payload: ASSET_BYTES, headers: OCTETS });
+    expect(sent.json()).toEqual(mediaAssetDto());
+    expect(api.contentMediaPort.uploaded).toEqual(ASSET_BYTES);
+    expect(calls()[0]?.args).toEqual([SCOPE, BRAND_ID, { origin: 'real' }]);
+
+    calls().length = 0;
+    expect((await send({ method: 'POST', url, payload: { a: 1 } })).statusCode).toBe(415);
+    for (const query of ['', '?origin=stock']) {
+      const bad = await send({
+        method: 'POST',
+        url: `${BASE}/media/files${query}`,
+        payload: ASSET_BYTES,
+        headers: OCTETS,
+      });
+      expect(bad.statusCode).toBe(400);
+    }
+    expect(calls()).toHaveLength(0);
+
+    await send({ method: 'POST', url });
+    expect(api.contentMediaPort.uploaded).toEqual(Buffer.alloc(0));
+  });
+
+  it('imports with a description and refuses a link that is not https', async () => {
+    const url = `${BASE}/media/imports`;
+    const payload = { url: LINK, origin: 'ai_generated', altText: 'ทุ่งนา', rightsNote: null };
+    expect((await send({ method: 'POST', url, payload })).json()).toMatchObject({
+      source: 'canva',
+    });
+    expect(calls()[0]?.args).toEqual([SCOPE, BRAND_ID, payload]);
+    const bad = { ...payload, url: 'http://export-download.canva.com/1.jpg' };
+    expect((await send({ method: 'POST', url, payload: bad })).statusCode).toBe(400);
+  });
+
+  it('lists page by page', async () => {
+    const first = await send({ method: 'GET', url: `${BASE}/media?limit=1` });
+    const { items, nextCursor } = first.json<{ items: unknown[]; nextCursor: string }>();
+    expect(items).toEqual([mediaAssetDto()]);
+    await send({ method: 'GET', url: `${BASE}/media?cursor=${nextCursor}` });
+    expect(calls().map((call) => call.args[2])).toEqual([
+      { limit: 1, before: undefined },
+      { limit: 50, before: ASSET_1 },
+    ]);
+    expect((await send({ method: 'GET', url: `${BASE}/media?cursor=bad!` })).statusCode).toBe(400);
+  });
+
+  it('serves the bytes, whole or in part, for this reader only', async () => {
+    const whole = await send({ method: 'GET', url: `${ASSET}/content` });
+    expect(whole.rawPayload).toEqual(ASSET_BYTES);
+    expect(whole.headers).toMatchObject({
+      'content-type': 'video/mp4',
+      'content-length': '10',
+      'accept-ranges': 'bytes',
+      'cache-control': 'private, max-age=3600, immutable',
+      'x-content-type-options': 'nosniff',
+    });
+    const ranged = (range: string) =>
+      send({ method: 'GET', url: `${ASSET}/content`, headers: { range } });
+    const part = await ranged('bytes=2-5');
+    expect([part.statusCode, part.payload, part.headers['content-range']]).toEqual([
+      206,
+      '2345',
+      'bytes 2-5/10',
+    ]);
+    expect(part.headers['content-length']).toBe('4');
+    const beyond = await ranged('bytes=10-');
+    expect([beyond.statusCode, beyond.headers['content-range']]).toEqual([416, 'bytes */10']);
+  });
+
+  it('keeps the order given and passes a refusal on with its reason', async () => {
+    const url = `${BASE}/items/${ITEM_1}/media`;
+    const payload = { assetIds: [ASSET_2, ASSET_1] };
+    await send({ method: 'PUT', url, payload });
+    expect(calls()[0]?.args).toEqual([SCOPE, BRAND_ID, ITEM_1, [ASSET_2, ASSET_1]]);
+
+    api.contentMediaPort.next = err(
+      new AppError('CONFLICT', 'no', { details: { reason: 'instagram_needs_jpeg' } }),
+    );
+    const refused = await send({ method: 'PUT', url, payload });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ details: { reason: 'instagram_needs_jpeg' } });
+    const many = { assetIds: Array<string>(11).fill(ASSET_1) };
+    expect((await send({ method: 'PUT', url, payload: many })).statusCode).toBe(400);
+  });
+
+  it('fails closed without a media folder', async () => {
+    const off = createContentMediaAdapter(undefined);
+    const results = await Promise.all([
+      off.addAsset(SCOPE, BRAND_ID, { origin: 'real', body: Readable.from([]) }),
+      off.importAsset(SCOPE, BRAND_ID, { origin: 'real', url: LINK }),
+      off.getAsset(SCOPE, BRAND_ID, ASSET_1),
+      off.describeAsset(SCOPE, BRAND_ID, ASSET_1, {}),
+      off.openAsset(SCOPE, BRAND_ID, ASSET_1),
+      off.setItemMedia(SCOPE, BRAND_ID, ITEM_1, []),
+    ]);
+    for (const result of results) expect(!result.ok && result.error.code).toBe('CONFIG_INVALID');
+    expect(await off.listAssets(SCOPE, BRAND_ID, { limit: 1 })).toMatchObject({ ok: true });
+    expect(await off.itemMedia(SCOPE, BRAND_ID, ITEM_1)).toMatchObject({ ok: true, value: [] });
+  });
+});

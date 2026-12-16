@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import { E2E } from './e2e/env';
@@ -44,6 +45,7 @@ export default defineConfig({
         DATABASE_PROVISIONER_URL: E2E.provisionerDatabaseUrl,
         KEYCLOAK_ADMIN_URL: E2E.keycloakUrl,
         KEYCLOAK_PROVISIONER_CLIENT_SECRET: E2E.provisionerClientSecret,
+        MEDIA_ROOT: path.join(tmpdir(), 'agency-os-e2e-media'),
       },
     },
     {

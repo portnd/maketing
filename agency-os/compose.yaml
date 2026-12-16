@@ -183,6 +183,8 @@ services:
       DATABASE_PROVISIONER_URL: postgres://agency_provisioner_dev:agency_provisioner_dev_local_only@postgres:5432/agency_os
       KEYCLOAK_ADMIN_URL: http://keycloak.localhost:58180
       KEYCLOAK_PROVISIONER_CLIENT_SECRET: provisioner-dev-secret-local-only
+      # The media library (ADR 0053); lost with the container, like the rest of the dev stack.
+      MEDIA_ROOT: /tmp/agency-os-media
     ports:
       - '127.0.0.1:${AGENCY_OS_API_PORT:-58080}:8080'
     depends_on:

@@ -36,7 +36,9 @@ export function proxy(request: NextRequest): NextResponse {
 export const config = {
   matcher: [
     {
-      source: '/((?!_next/static|_next/image|favicon.ico).*)',
+      // content-media: Next.js buffers (and cuts off) a body that passes through a proxy, and
+      // those routes set their own policy.
+      source: '/((?!_next/static|_next/image|favicon.ico|content-media/).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

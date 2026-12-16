@@ -813,6 +813,19 @@ export const OBSERVATION = {
   updatedAt: '2026-12-01T03:00:00.000Z',
 };
 const { metrics: _baselineMetrics, ...BASELINE_SUMMARY } = BASELINE;
+export const MEDIA_FILE = {
+  id: '01a1d72a-79bf-7cd3-9c4b-3b9c5d1ea0f1',
+  kind: 'image',
+  mimeType: 'image/jpeg',
+  byteSize: 204_800,
+  width: 1080,
+  height: 1350,
+  source: 'canva',
+  origin: 'design',
+  altText: 'ราคาหลังคาเริ่มต้นต่อตารางเมตร',
+  createdAt: '2026-12-17T03:00:00.000Z',
+};
+
 export const PROGRESS_REPORT = {
   period: { kind: 'week', start: '2026-11-23', end: '2026-11-29', days: 7 },
   previousPeriod: { kind: 'week', start: '2026-11-16', end: '2026-11-22', days: 7 },
@@ -1331,6 +1344,10 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     winningExamples: (...args) => record('winningExamples', args, WINNING_EXAMPLES),
     nextTests: (...args) => record('nextTests', args, NEXT_TESTS),
     mediaPerformance: (...args) => record('mediaPerformance', args, MEDIA_PERFORMANCE),
+    contentMedia: (...args) => record('contentMedia', args, [MEDIA_FILE]),
+    importContentMedia: (...args) => record('importContentMedia', args, MEDIA_FILE),
+    describeContentMedia: (...args) => record('describeContentMedia', args, MEDIA_FILE),
+    setItemMedia: (...args) => record('setItemMedia', args, [MEDIA_FILE]),
     baselines: (...args) =>
       record('baselines', args, { current: BASELINE, history: [BASELINE_SUMMARY] }),
     captureBaseline: (...args) => record('captureBaseline', args, BASELINE),

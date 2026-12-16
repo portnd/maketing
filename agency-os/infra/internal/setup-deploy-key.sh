@@ -11,7 +11,7 @@
 set -eu
 umask 077
 
-REPO=portnd/maketing
+REPO=portnd/mkt
 HOST=tnd@68.183.176.150
 COMMENT=agency-os-deploy
 

@@ -256,7 +256,12 @@ describe('provisioning end to end (PostgreSQL + RLS, agency_provisioner)', () =>
     });
     expect(suspended.json()).toMatchObject({ status: 'suspended' });
     expect((await call(operator.subject, 'GET', `/v1/tenants/${tenant.id}`)).statusCode).toBe(404);
-    const list = await call(operator.subject, 'GET', '/v1/platform/tenants?limit=100');
+    // Listed by slug in a database the other suites fill too, so start right before this one.
+    const list = await call(
+      operator.subject,
+      'GET',
+      '/v1/platform/tenants?limit=100&after=suspend',
+    );
     expect(list.json<{ items: { id: string; status: string }[] }>().items).toContainEqual(
       expect.objectContaining({ id: tenant.id, status: 'suspended' }),
     );

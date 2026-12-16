@@ -13,6 +13,7 @@ import {
   STATUS_TONE,
 } from '../../../../../../../../../ui/content-labels';
 import { ContentPreview, GuardrailFindings } from '../../../../../../../../../ui/content-view';
+import { ContentMediaGallery, mediaFolder } from '../../../../../../../../../ui/content-media';
 import { formatDateTime } from '../../../../../../../../../ui/format';
 import { PortalReviewForm } from '../../../../../../../../../ui/forms/portal-review-form';
 
@@ -34,7 +35,12 @@ export default async function PortalContentReviewPage({
   const access = portalAccess(await membershipOf(tenantId));
   if (!access.seeContent) notFound();
   const api = await requireApi(here);
-  const item = await load(here, () => api.getContent(tenantId, brandId, itemId));
+  const [item, files] = await load(here, () =>
+    Promise.all([
+      api.getContent(tenantId, brandId, itemId),
+      api.contentMedia.itemMedia(tenantId, brandId, itemId),
+    ]),
+  );
   const open = (item.allowedActions as readonly string[]).includes('approve');
 
   return (
@@ -51,6 +57,9 @@ export default async function PortalContentReviewPage({
       </div>
       <Card title="เนื้อหา">
         <ContentPreview item={item} />
+      </Card>
+      <Card title="รูปและวิดีโอ">
+        <ContentMediaGallery files={files} folder={mediaFolder(tenantId, brandId)} />
       </Card>
       <Card title="คำที่ระบบตรวจพบ">
         <GuardrailFindings item={item} />

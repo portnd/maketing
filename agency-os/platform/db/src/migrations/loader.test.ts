@@ -101,6 +101,7 @@ describe('loadMigrations', () => {
       'local_search_reviews_reviewed_on_index',
       'booking_bookings_created_index',
       'pipeline_deals_created_index',
+      'content_media',
     ]);
   });
 });

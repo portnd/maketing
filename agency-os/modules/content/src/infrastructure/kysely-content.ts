@@ -15,6 +15,7 @@ import { ok, type Clock, type IdGenerator, type TenantId, type UserId } from '@a
 import { enqueueOutboxEvent } from '@agency-os/outbox';
 import { sql, type Selectable } from 'kysely';
 import { itemEmbeddingStore } from './kysely-item-embeddings.js';
+import { mediaAssetStore } from './kysely-media.js';
 import { narrow } from './narrow.js';
 import type {
   ContentItemStore,
@@ -513,6 +514,7 @@ export function createKyselyContentUnitOfWork(deps: {
           reviews: reviewGate(trx, scope, deps.ids, deps.clock),
           rounds: roundStore(trx, scope.tenantId),
           embeddings: itemEmbeddingStore(trx, scope.tenantId),
+          media: mediaAssetStore(trx, scope.tenantId),
           effects: {
             audit: (event) =>
               appendAuditEvent(trx, { ...event, tenantId: scope.tenantId }, deps.ids),

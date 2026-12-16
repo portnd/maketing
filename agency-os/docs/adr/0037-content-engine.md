@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-02
 - **Deciders:** Founder (sole decision-maker), Claude
+- **Extended by:** ADR [0053](0053-media-library-production-and-auto-posting.md) (files on an item;
+  posting approved items, the publishing trigger below)
 - **Related:** ACTION_PLAN §3.3, §4.4, §6 W8–W9, §8.5; ENGINEERING_STANDARDS §2, §4, §5, §5.1, §6;
   ADR [0024](0024-brand-brain-http-api-authorization-and-erasure.md),
   [0029](0029-mcp-connector-read-only-over-the-api.md),

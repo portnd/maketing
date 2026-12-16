@@ -143,6 +143,16 @@ const app = await buildApp({
     recordMetrics: unused,
     metricsSummary: unused,
   },
+  contentMedia: {
+    listAssets: unused,
+    addAsset: unused,
+    importAsset: unused,
+    getAsset: unused,
+    describeAsset: unused,
+    openAsset: unused,
+    itemMedia: unused,
+    setItemMedia: unused,
+  },
   launch: {
     getProject: unused,
     saveIntake: unused,

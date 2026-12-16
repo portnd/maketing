@@ -170,6 +170,16 @@ services:
       internal: { aliases: [agency-os-keycloak] }
       edge: { aliases: [agency-os-keycloak] }
 
+  # One-shot: the named volume is created root-owned; the API runs as uid 65532 (distroless).
+  media-init:
+    image: temporalio/temporal:1.5.1
+    user: '0:0'
+    entrypoint: ['sh', '-c', 'chown 65532:65532 /media && chmod 700 /media']
+    volumes:
+      - media-data:/media
+    network_mode: none
+    restart: 'no'
+
   api:
     <<: *small
     image: agency-os-api:${AGENCY_OS_VERSION}
@@ -203,7 +213,13 @@ services:
       DATABASE_PROVISIONER_URL: postgres://agency_provisioner_login:${PROVISIONER_DB_PASSWORD}@agency-os-postgres:5432/agency_os
       KEYCLOAK_ADMIN_URL: http://agency-os-keycloak:8080
       KEYCLOAK_PROVISIONER_CLIENT_SECRET: ${PROVISIONER_CLIENT_SECRET:?}
+      # Images and video of the content items (ADR 0053): private files, 5 GB per workspace.
+      MEDIA_ROOT: /var/lib/agency-os/media
+      MEDIA_QUOTA_BYTES: '5368709120'
+    volumes:
+      - media-data:/var/lib/agency-os/media
     depends_on:
+      media-init: { condition: service_completed_successfully }
       db-roles: { condition: service_completed_successfully }
       valkey: { condition: service_healthy }
     networks:
@@ -305,3 +321,4 @@ secrets:
 volumes:
   postgres-data:
   temporal-data:
+  media-data:

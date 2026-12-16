@@ -20,6 +20,9 @@ import type {
 import type {
   CheckedField,
   ContentAction,
+  MediaMimeType,
+  MediaOrigin,
+  MediaSource,
   ContentAudience,
   ContentChannel,
   ContentFormat,
@@ -1315,6 +1318,78 @@ export interface ContentFieldsDto {
 
 /** Transitions that take no input beyond the item. */
 export type SimpleContentAction = 'start_draft' | 'submit' | 'unschedule' | 'archive' | 'revise';
+
+export interface MediaAssetDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly kind: 'image' | 'video';
+  readonly mimeType: MediaMimeType;
+  readonly byteSize: number;
+  readonly width: number;
+  readonly height: number;
+  readonly durationMs?: number;
+  readonly source: MediaSource;
+  readonly origin: MediaOrigin;
+  readonly altText?: string;
+  readonly rightsNote?: string;
+  readonly createdBy: { readonly type: 'user' | 'agent' | 'system'; readonly id: string };
+  readonly createdAt: string;
+}
+
+interface MediaDescriptionDto {
+  readonly origin: MediaOrigin;
+  readonly altText?: string | null | undefined;
+  readonly rightsNote?: string | null | undefined;
+}
+
+/** The media library as the HTTP layer sees it (ADR 0053). */
+export interface ContentMediaPort {
+  listAssets(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: { readonly limit: number; readonly before?: string | undefined },
+  ): Promise<Result<{ readonly items: MediaAssetDto[]; readonly nextBefore?: string }, AppError>>;
+  addAsset(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: { readonly origin: MediaOrigin; readonly body: AsyncIterable<Uint8Array> },
+  ): Promise<Result<MediaAssetDto, AppError>>;
+  importAsset(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: MediaDescriptionDto & { readonly url: string },
+  ): Promise<Result<MediaAssetDto, AppError>>;
+  getAsset(
+    scope: TenantAccessScope,
+    brandId: string,
+    assetId: string,
+  ): Promise<Result<MediaAssetDto, AppError>>;
+  describeAsset(
+    scope: TenantAccessScope,
+    brandId: string,
+    assetId: string,
+    change: {
+      readonly [Field in keyof MediaDescriptionDto]?: MediaDescriptionDto[Field] | undefined;
+    },
+  ): Promise<Result<MediaAssetDto, AppError>>;
+  openAsset(
+    scope: TenantAccessScope,
+    brandId: string,
+    assetId: string,
+    range?: { readonly start: number; readonly end: number },
+  ): Promise<Result<AsyncIterable<Uint8Array>, AppError>>;
+  itemMedia(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<MediaAssetDto[], AppError>>;
+  setItemMedia(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+    assetIds: readonly string[],
+  ): Promise<Result<MediaAssetDto[], AppError>>;
+}
 
 /** The Content Engine as the HTTP layer sees it (ADR 0037): ids validated, ISO dates out. */
 export interface ContentPort {

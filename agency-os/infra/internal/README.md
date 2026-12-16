@@ -212,6 +212,15 @@ password manager with the vault key. To rotate a data key, add the new one to `B
 make it active, re-seal the rows, then remove the old one. Never replace a key in place, and never
 change `BOOKING_LOOKUP_KEY` without re-hashing every customer.
 
+## Media library (ADR 0053)
+
+Images and video of the content items live in the `media-data` volume, mounted by the API at
+`/var/lib/agency-os/media` (private files, one folder per workspace and brand; `media-init` gives it
+to the API's user). Each workspace may keep `MEDIA_QUOTA_BYTES` (5 GB). The database rows say what
+each file is, so back up the volume **together with** PostgreSQL. There is no off-server backup yet:
+until there is, keep the original of every photo and clip somewhere else. `docker compose down -v`
+deletes the files.
+
 ## MCP server (AI clients)
 
 `mcp` serves `https://mcp.agency.how.co.th/mcp` (ADR 0029). It is read-only and calls the API

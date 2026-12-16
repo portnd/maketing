@@ -25,6 +25,7 @@ import {
   type ContentItem,
   type ContentItemId,
 } from '../domain/content-item.js';
+import { checkItemMedia } from '../domain/media.js';
 import { checkGuardrails, type GuardrailCheck } from '../domain/guardrails.js';
 import {
   summaryWindow,
@@ -487,6 +488,9 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
         const allowed = checkAction(item.status, 'submit');
         if (!allowed.ok) return allowed;
         if (rules === null) return err(noApprovedProfile());
+        // The format may have changed since the files were chosen; the approval covers both.
+        const media = checkItemMedia(item, await tx.media.ofItem(item.brandId, item.id));
+        if (!media.ok) return media;
         const now = deps.clock.now();
         const check = checkGuardrails(item, rules, now);
         const approvalId = deps.ids.next<'ApprovalId'>();
