@@ -5,7 +5,8 @@
 - **Deciders:** Founder (sole decision-maker), Claude
 - **Related:** ACTION_PLAN §4.4, §8.5, D16; ENGINEERING_STANDARDS §4, §5, §6;
   ADR [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md),
-  [0037](0037-content-engine.md), [0053](0053-media-library-production-and-auto-posting.md)
+  [0037](0037-content-engine.md), [0046](0046-design-studio-art-direction-critique-loop-and-taste.md)
+  (proposed; the same idea for websites), [0053](0053-media-library-production-and-auto-posting.md)
 
 ## Context
 
