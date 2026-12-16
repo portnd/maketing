@@ -1,0 +1,61 @@
+import type { AppError, Result } from '@agency-os/kernel';
+import type { BrandId, ContentItemId } from '../domain/content-item.js';
+import type { MediaAsset, MediaAssetId } from '../domain/media.js';
+import type { ByteSource } from '../domain/media-probe.js';
+import type { BrandRef } from './ports.js';
+
+export interface AssetRef extends BrandRef {
+  readonly assetId: MediaAssetId;
+}
+
+/** A received file that is not part of the library yet. */
+export interface StagedFile extends ByteSource {
+  /** Lower-case hex. */
+  readonly sha256: string;
+  /** Moves the file to its permanent key; after this `discard` does nothing. */
+  commit(ref: AssetRef): Promise<void>;
+  /** Removes the received bytes. Safe to call more than once. */
+  discard(): Promise<void>;
+}
+
+/** Where the bytes of the library live (ADR 0053 §2). Keys are built from ids only. */
+export interface MediaStore {
+  /**
+   * Receives a file of at most `maxBytes`, hashing it on the way. `VALIDATION_FAILED` when it is
+   * larger or empty; nothing is left behind then, nor when `body` fails half way.
+   */
+  stage(body: AsyncIterable<Uint8Array>, maxBytes: number): Promise<Result<StagedFile, AppError>>;
+  /** The bytes in [start, end], or the whole file; undefined when there is no such file. */
+  open(
+    ref: AssetRef,
+    range?: { readonly start: number; readonly end: number },
+  ): Promise<AsyncIterable<Uint8Array> | undefined>;
+  remove(ref: AssetRef): Promise<void>;
+}
+
+/** Fetches an export from an allowed host (ADR 0053 §3); never follows a redirect. */
+export interface MediaFetcher {
+  fetch(url: URL): Promise<Result<AsyncIterable<Uint8Array>, AppError>>;
+}
+
+/** Media rows of the transaction's tenant (RLS); every method stays inside one brand. */
+export interface MediaAssetStore {
+  /** Serialises additions to the tenant's library, so the quota cannot be passed by a race. */
+  lockLibrary(): Promise<void>;
+  /** Bytes the tenant's library holds, all brands together. */
+  usedBytes(): Promise<number>;
+  insert(asset: MediaAsset): Promise<void>;
+  find(brandId: BrandId, id: MediaAssetId): Promise<MediaAsset | undefined>;
+  findBySha256(brandId: BrandId, sha256: string): Promise<MediaAsset | undefined>;
+  /** The assets that exist, in the order asked. */
+  findMany(brandId: BrandId, ids: readonly MediaAssetId[]): Promise<MediaAsset[]>;
+  /** Newest first. */
+  list(
+    brandId: BrandId,
+    query: { readonly limit: number; readonly before?: MediaAssetId | undefined },
+  ): Promise<MediaAsset[]>;
+  /** The item's files, in order. */
+  ofItem(brandId: BrandId, itemId: ContentItemId): Promise<MediaAsset[]>;
+  /** Replaces the item's files. */
+  setItem(brandId: BrandId, itemId: ContentItemId, ids: readonly MediaAssetId[]): Promise<void>;
+}

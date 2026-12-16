@@ -437,6 +437,15 @@ export interface ContentItemEmbeddings {
   updated_at: Generated<Timestamp>;
 }
 
+export interface ContentItemMedia {
+  asset_id: string;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  item_id: string;
+  position: number;
+  tenant_id: string;
+}
+
 export interface ContentItemMetrics {
   bookings: Int8;
   created_at: Generated<Timestamp>;
@@ -514,6 +523,32 @@ export interface ContentItems {
   updated_at: Generated<Timestamp>;
   variant_group: string | null;
   variant_label: string | null;
+}
+
+export interface ContentMediaAssets {
+  alt_text: string | null;
+  brand_id: string;
+  byte_size: Int8;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  duration_ms: Int8 | null;
+  height: Int8;
+  id: string;
+  kind: string;
+  mime_type: string;
+  /**
+   * real: photographed or filmed; design: layout or graphics; ai_generated: labelled when posted (D16).
+   */
+  origin: string;
+  /**
+   * Who allowed the use (may name people); never copied into audit metadata.
+   */
+  rights_note: string | null;
+  sha256: string;
+  source: string;
+  tenant_id: string;
+  width: Int8;
 }
 
 export interface CoreApprovalRequests {
@@ -1733,9 +1768,11 @@ export interface DB {
   'brand_brain.profile_extractions': BrandBrainProfileExtractions;
   'brand_brain.profiles': BrandBrainProfiles;
   'content.item_embeddings': ContentItemEmbeddings;
+  'content.item_media': ContentItemMedia;
   'content.item_metrics': ContentItemMetrics;
   'content.item_reviews': ContentItemReviews;
   'content.items': ContentItems;
+  'content.media_assets': ContentMediaAssets;
   'core.approval_requests': CoreApprovalRequests;
   'core.audit_chain_heads': CoreAuditChainHeads;
   'core.audit_events': CoreAuditEvents;
