@@ -51,6 +51,13 @@ to our MCP server, must work with the same knowledge and reach the same level.
    worker that has only the order, and its piece is laid beside the approved ones. When it is weaker,
    the order or the kit is corrected, never the piece.
 
+8. **A piece is judged among approved pieces, blind.** `engine/lineup.mjs` mixes the new piece with
+   three approved ones, without names. The reviewer lists the faults and ranks all four before it
+   learns which one is new. The piece passes when nothing in it is wrong, its finish is no worse than
+   theirs, it stands in the upper half and
+   repeats no approved piece. Reason: in the first trial a reviewer with an absolute scale refused
+   two pieces the founder had approved as well, so its refusals said nothing about the new work.
+
 ## Alternatives considered
 
 ### Skills and agent files on each computer

@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { lineup, pieces, spread } from '../lineup.mjs';
+
+test('pictures are grouped by the piece they belong to', () => {
+  const found = pieces(['03-a-b-feed-2.jpg', '03-a-b-feed-1.jpg', '03-a-b-story-1.jpg', 'x.png']);
+  assert.deepEqual(found, {
+    '03-a-b': { feed: ['03-a-b-feed-1.jpg', '03-a-b-feed-2.jpg'], story: ['03-a-b-story-1.jpg'] },
+  });
+});
+test('a longer piece shows its first, its last and what lies between', () => {
+  assert.deepEqual(spread([1, 2, 3, 4, 5], 3), [1, 3, 5]);
+  assert.deepEqual(spread([1, 2], 3), [1, 2]);
+  assert.deepEqual(spread([1, 2, 3], 1), [1]);
+});
+test('the new piece stands among three different approved ones, anywhere', () => {
+  const at = new Set();
+  for (let i = 0; i < 200; i++) {
+    const who = Object.entries(lineup(['p', 'q', 'r', 's', 't']));
+    assert.equal(who.length, 4);
+    assert.equal(new Set(who.map(([, name]) => name)).size, 4);
+    at.add(who.find(([, name]) => name === null)[0]);
+  }
+  assert.equal(at.size, 4);
+  assert.deepEqual(Object.values(lineup([])), [null]);
+});
+test('the folder for the reviewer names nobody outside the key', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lineup-')),
+    here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+  const put = (f, text = f) => {
+    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    fs.writeFileSync(path.join(root, f), text);
+  };
+  for (const p of ['01-one', '02-two', '03-three'])
+    for (const k of ['feed-1', 'feed-2', 'story-1']) put(`reference/${p}-${k}.jpg`);
+  for (const k of ['feed-1', 'feed-2', 'story-1']) put(`out/10-new/${k}.jpg`);
+  put('brand.json', '{}');
+  put('guide/REVIEW.md');
+  put('engine/lineup.mjs', fs.readFileSync(path.join(here, 'lineup.mjs')));
+  const run = () =>
+    execFileSync(process.execPath, [path.join(root, 'engine/lineup.mjs'), '10-new']).toString();
+  const dir = path.join(root, run().trim());
+  assert.match(run(), /review\/10-new-2/);
+  const key = JSON.parse(fs.readFileSync(path.join(dir, 'key.json'), 'utf8')),
+    [letter] = Object.entries(key).find(([, name]) => name === 'THE NEW PIECE');
+  assert.equal(
+    fs.readFileSync(path.join(dir, letter, 'feed-2.jpg'), 'utf8'),
+    'out/10-new/feed-2.jpg',
+  );
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'sheet.html'), 'utf8'), /new|one|two|three/);
+  fs.rmSync(root, { recursive: true });
+});

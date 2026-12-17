@@ -40,7 +40,7 @@ The brief decides the topic, the facts and how many files of which kind. What st
 
 **8. Film.** Only when a clip is ordered. Pictures only: put `"stills": true` in the post; it then needs no `music` and no `scenes`. `node engine/film.mjs <id> --clip` makes the clip. Then `engine/bin/clipsheet <clip> <sheet.jpg> 0.5` puts its frames on one sheet: look at it.
 
-**9. Someone else judges.** Start a new agent that has not seen your work or your reasons. Give it only the files, the brief, this folder and `guide/REVIEW.md`. When it rejects, fix what it names and ask a new one. The same fault twice means the cause is upstream: the picture or the idea, so change that instead of polishing. Three rounds fail: go back to gate 3 or report blocked. Never soften the question to get a pass.
+**9. Someone else judges.** `node engine/lineup.mjs <id>` puts your piece among approved ones without names, in `review/<id>-<n>/`. Start a new agent that has not seen your work or your reasons, and tell it only: "Review the pieces in this folder as its REVIEW.md says." Do not say which one is new, what the brief was or how often it was tried. PASS means nothing in it is wrong and it stands in the upper half among approved pieces. When it fails, repair the faults and the cause of its rank, make a new lineup and ask a new agent. The same fault twice means the cause is upstream, in the picture or the idea: change that instead of polishing. Three rounds fail: go back to gate 4 with a new idea. Never soften the question to get a pass.
 
 **10. Hand in.** The JPG files in `out/<id>/` and the clip; PNGs are for your own eyes. Follow the order's last steps.
 
