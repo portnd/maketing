@@ -1,6 +1,7 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
+  "globalDependencies": ["tsconfig.base.json", "vitest.shared.ts"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -13,17 +14,26 @@
       ],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
+    // Has no script. It puts every dependency's files in the hash of the tasks below, so a change in
+    // one package reruns the checks of the packages that use it.
+    "dependencies": {
+      "dependsOn": ["^dependencies"]
+    },
     "typecheck": {
+      "dependsOn": ["^dependencies"],
       "inputs": ["src/**", "test/**", "tsconfig*.json", "package.json", "vitest.config.ts"]
     },
     "test": {
+      "dependsOn": ["^dependencies"],
       "inputs": ["src/**", "test/**", "migrations/**", "vitest.config.ts", "package.json"]
     },
     "test:coverage": {
+      "dependsOn": ["^dependencies"],
       "inputs": ["src/**", "test/**", "migrations/**", "vitest.config.ts", "package.json"],
       "outputs": ["coverage/**"]
     },
     "test:mutation": {
+      "dependsOn": ["^dependencies"],
       "inputs": ["src/**", "stryker.config.json", "vitest.mutation.config.ts"],
       "outputs": ["reports/mutation/**"]
     }
