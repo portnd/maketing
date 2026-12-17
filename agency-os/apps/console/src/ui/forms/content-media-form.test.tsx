@@ -94,7 +94,8 @@ describe('ContentMediaForm', () => {
     await user.click(uploadButton());
     expect((await screen.findByRole('alert')).textContent).toContain('การเชื่อมต่อขาด');
     send.mockResolvedValue(new Response('<html>', { status: 502 }));
-    await user.click(uploadButton());
+    // The message can show a moment before the form is ready for another try.
+    await user.click(await screen.findByRole('button', { name: 'อัปโหลด' }));
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toContain('ส่งไฟล์ไม่สำเร็จ');
     });
