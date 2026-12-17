@@ -88,6 +88,9 @@ so a large set costs no memory. Only approved, scheduled and published items can
 - A decision made before this has no side recorded; it is not guessed.
 - Migrations 0061–0063 only widen checks and add nullable columns, so the running version keeps
   working while they are applied.
+- New values in API responses (`media_set`, `multi`, `client_review`, `pass_to_client`,
+  `awaiting_listener`) are listed in `apps/api/openapi-breaking-allowlist.txt`. Our console and MCP
+  server are the only clients, and both learn them in the same change.
 
 ## How it is enforced
 
