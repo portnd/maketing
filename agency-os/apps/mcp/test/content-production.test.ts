@@ -340,6 +340,14 @@ describe('production queue over MCP', () => {
       order.jobId,
       { attempt: 1, ...working },
     ]);
+    const renewed = await report({ ...working, renewWorkshopLink: true });
+    expect(renewed.structuredContent).toMatchObject({
+      status: 'working',
+      workshop: { downloadUrl: expect.any(String) as string },
+    });
+    expect(
+      api.calls.findLast(({ method }) => method === 'reportProductionJob')?.args.at(-1),
+    ).toEqual({ attempt: 1, ...working });
     for (const bad of [
       { outcome: 'done', note: 'x' },
       { outcome: 'blocked', note: ' ' },

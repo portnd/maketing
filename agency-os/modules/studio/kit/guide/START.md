@@ -6,17 +6,17 @@ The people who ordered this have seen nine pieces made this way and loved them. 
 
 ## What is in this folder
 
-| Path                | What it is                                                                                                     |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `STANDARD.md`       | the brand's own standard. It wins over every rule of style in `guide/`                                         |
-| `brand.json`        | the brand's name, colours, closing sign, confirmed facts and forbidden words                                   |
-| `reference/`        | finished pieces the founder approved. They are the bar                                                         |
-| `worlds/`, `posts/` | how those pieces were made: read two or three before you write your own                                        |
-| `pictures/`         | pictures already retouched and checked, with `library.json`: licence, what they show, what may be said of them |
-| `raw/`              | pictures from the brand that nobody finished yet. Finish one (`guide/CRAFT.md`) before you use it              |
-| `music/`            | licensed songs, with `songs.json`: tempo, start, licence                                                       |
-| `guide/`            | the house rules: `IDEAS.md`, `CRAFT.md`, `LESSONS.md`, `REVIEW.md`                                             |
-| `engine/`           | the tools that draw, check, retouch and film                                                                   |
+| Path                | What it is                                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `STANDARD.md`       | the brand's own standard. It wins over every rule of style in `guide/`                                                                                                                                                                                 |
+| `brand.json`        | the brand's name, colours, closing sign, confirmed facts and forbidden words                                                                                                                                                                           |
+| `reference/`        | finished pieces the founder approved. They are the bar                                                                                                                                                                                                 |
+| `worlds/`, `posts/` | how those pieces were made: read two or three before you write your own                                                                                                                                                                                |
+| `pictures/`         | pictures with `library.json`: licence, what they show, what may be said of them, `hold`. Those with a `finish` are retouched and signed off; finish the others first. `w` and `h` are the units a world draws in, the file itself may hold more pixels |
+| `raw/`              | pictures from the brand that nobody finished yet. Finish one (`guide/CRAFT.md`) before you use it                                                                                                                                                      |
+| `music/`            | licensed songs, with `songs.json`: tempo, start, licence                                                                                                                                                                                               |
+| `guide/`            | the house rules: `IDEAS.md`, `CRAFT.md`, `LESSONS.md`, `REVIEW.md`                                                                                                                                                                                     |
+| `engine/`           | the tools that draw, check, retouch and film                                                                                                                                                                                                           |
 
 A path that is missing has not been made for this brand yet. See "A brand without a workshop" below.
 
