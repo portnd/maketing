@@ -30,6 +30,9 @@ const brandParams = z.object({ tenantId: z.uuid(), brandId: z.uuid() });
 const assetParams = brandParams.extend({ assetId: z.uuid() });
 const itemParams = brandParams.extend({ itemId: z.uuid() });
 
+/** Bytes of files one person may open a minute: pictures on a page, and the ranges a player asks. */
+const FILE_READS_PER_MINUTE = 1_500;
+
 const assetView = z.object({
   id: z.uuid(),
   brandId: z.uuid(),
@@ -358,7 +361,11 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
   app.get(
     `${base}/media/:assetId/content`,
     {
-      config: { access: access.tenant('content.read') },
+      config: {
+        access: access.tenant('content.read'),
+        // One page of finished work shows dozens of files, so they have a budget of their own.
+        rateLimit: { max: FILE_READS_PER_MINUTE, timeWindow: 60_000 },
+      },
       schema: {
         summary: 'The bytes of a media file',
         description: 'Supports one `Range`, which video players need.',

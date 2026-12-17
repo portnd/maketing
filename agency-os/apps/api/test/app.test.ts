@@ -1,4 +1,4 @@
-import { AppError, err } from '@agency-os/kernel';
+import { AppError, err, type UserId } from '@agency-os/kernel';
 import { z } from 'zod';
 import { access } from '../src/http/access.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -298,6 +298,7 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/research/scope',
       '/v1/tenants/{tenantId}/brands/{brandId}/research/submit',
       '/v1/tenants/{tenantId}/brands/{brandId}/search',
+      '/v1/tenants/{tenantId}/brands/{brandId}/tools',
       '/v1/tenants/{tenantId}/budget',
       '/v1/tenants/{tenantId}/invitations',
       '/v1/tenants/{tenantId}/invitations/{invitationId}',
@@ -631,6 +632,28 @@ describe('tenant authorization wiring', () => {
 });
 
 describe('rate limiting', () => {
+  const BOB = '01938f3e-0000-7000-8000-0000000000b0' as UserId;
+
+  it('gives each signed-in person a budget of their own, whatever address they share', async () => {
+    const limited = await createTestApi({ rateLimit: { max: 2, timeWindowMs: 60_000 } });
+    limited.world.users.set('idp|bob', { userId: BOB, status: 'active' });
+    try {
+      const me = async (subject: string) => {
+        const headers = { authorization: `Bearer ${await limited.tokenFor(subject)}` };
+        return (await limited.app.inject({ method: 'GET', url: '/v1/me', headers })).statusCode;
+      };
+      expect([await me('idp|alice'), await me('idp|alice'), await me('idp|alice')]).toEqual([
+        200, 200, 429,
+      ]);
+      expect(await me('idp|bob')).toBe(200);
+      // A visitor without a session is counted by address, apart from both.
+      const open = await limited.app.inject({ method: 'GET', url: '/openapi.json' });
+      expect(open.statusCode).toBe(200);
+    } finally {
+      await limited.app.close();
+    }
+  });
+
   it('returns 429 once the per-client budget is spent, but never limits health probes', async () => {
     const limited = await createTestApi({ rateLimit: { max: 2, timeWindowMs: 60_000 } });
     try {

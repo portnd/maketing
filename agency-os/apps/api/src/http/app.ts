@@ -1,5 +1,5 @@
 import helmet from '@fastify/helmet';
-import rateLimit from '@fastify/rate-limit';
+import rateLimit, { normalizeIP } from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import { AppError, err, ok, parseId, type IdGenerator, type Result } from '@agency-os/kernel';
 import {
@@ -187,6 +187,10 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(rateLimit, {
     max: deps.rateLimit.max,
     timeWindow: deps.rateLimit.timeWindowMs,
+    // A signed-in person has a budget of their own: the console calls from one address for
+    // everybody, so counting addresses would let one busy person lock the others out. The limiter
+    // runs after authentication, so the id is never one a caller merely claims.
+    keyGenerator: (request) => request.principal?.userId ?? normalizeIP(request.ip),
     errorResponseBuilder: () => new AppError('RATE_LIMITED', 'Rate limit exceeded'),
     ...(deps.rateLimit.store && {
       redis: deps.rateLimit.store,

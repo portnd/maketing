@@ -112,6 +112,22 @@ const ROUTES: readonly RouteCase[] = [
   },
 ];
 
+describe('a page full of pictures', () => {
+  it('does not use up what a person may ask of the rest of the API', async () => {
+    const limited = await createTestApi({ rateLimit: { max: 2, timeWindowMs: 60_000 } });
+    try {
+      limited.world.roles.set(`${ALICE}:${TENANT_A}`, 'agency_owner');
+      const headers = { authorization: `Bearer ${await limited.tokenFor('idp|alice')}` };
+      const get = async (url: string) =>
+        (await limited.app.inject({ method: 'GET', url, headers })).statusCode;
+      for (let i = 0; i < 30; i += 1) expect(await get(`${ASSET}/content`)).toBe(200);
+      expect([await get(ASSET), await get(ASSET), await get(ASSET)]).toEqual([200, 200, 429]);
+    } finally {
+      await limited.app.close();
+    }
+  });
+});
+
 describe('content media routes', () => {
   let api: TestApi;
   let token: string;
