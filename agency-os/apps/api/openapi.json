@@ -1565,13 +1565,25 @@
                             },
                             "description": "Regulated claim families its copy can touch; empty = none applies"
                           },
+                          "tools": {
+                            "type": "array",
+                            "items": { "type": "string", "enum": ["booking", "pipeline", "ads"] },
+                            "description": "Extra tools in its menus (ADR 0056)"
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["id", "name", "businessModel", "claimPacks", "createdAt"],
+                        "required": [
+                          "id",
+                          "name",
+                          "businessModel",
+                          "claimPacks",
+                          "tools",
+                          "createdAt"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -1652,13 +1664,18 @@
                       },
                       "description": "Regulated claim families its copy can touch; empty = none applies"
                     },
+                    "tools": {
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["booking", "pipeline", "ads"] },
+                      "description": "Extra tools in its menus (ADR 0056)"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     }
                   },
-                  "required": ["id", "name", "businessModel", "claimPacks", "createdAt"],
+                  "required": ["id", "name", "businessModel", "claimPacks", "tools", "createdAt"],
                   "additionalProperties": false
                 }
               }
@@ -1732,13 +1749,18 @@
                       },
                       "description": "Regulated claim families its copy can touch; empty = none applies"
                     },
+                    "tools": {
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["booking", "pipeline", "ads"] },
+                      "description": "Extra tools in its menus (ADR 0056)"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     }
                   },
-                  "required": ["id", "name", "businessModel", "claimPacks", "createdAt"],
+                  "required": ["id", "name", "businessModel", "claimPacks", "tools", "createdAt"],
                   "additionalProperties": false
                 }
               }
@@ -1846,13 +1868,123 @@
                       },
                       "description": "Regulated claim families its copy can touch; empty = none applies"
                     },
+                    "tools": {
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["booking", "pipeline", "ads"] },
+                      "description": "Extra tools in its menus (ADR 0056)"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     }
                   },
-                  "required": ["id", "name", "businessModel", "claimPacks", "createdAt"],
+                  "required": ["id", "name", "businessModel", "claimPacks", "tools", "createdAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/tools": {
+      "put": {
+        "summary": "Switch the brand's extra tools on and off (ADR 0056)",
+        "tags": ["brand-brain"],
+        "description": "Booking, the B2B pipeline and ads appear in the menus only when on. It grants no permission and deletes nothing. Audited.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tools": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["booking", "pipeline", "ads"] }
+                  }
+                },
+                "required": ["tools"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": { "type": "string" },
+                    "businessModel": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "service_booking",
+                            "quote_project",
+                            "b2b_sales",
+                            "ecommerce",
+                            "local_retail",
+                            "lead_gen"
+                          ]
+                        },
+                        { "type": "null" }
+                      ],
+                      "description": "How the brand sells (ADR 0049); null = the legacy playbook until it is set"
+                    },
+                    "claimPacks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["health_wellness", "financial_return", "regulated_finance"]
+                      },
+                      "description": "Regulated claim families its copy can touch; empty = none applies"
+                    },
+                    "tools": {
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["booking", "pipeline", "ads"] },
+                      "description": "Extra tools in its menus (ADR 0056)"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": ["id", "name", "businessModel", "claimPacks", "tools", "createdAt"],
                   "additionalProperties": false
                 }
               }

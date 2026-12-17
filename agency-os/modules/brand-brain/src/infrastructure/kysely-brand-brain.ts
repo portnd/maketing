@@ -20,6 +20,7 @@ import type {
   DocumentSource,
   SearchHit,
 } from '../application/ports.js';
+import { BRAND_TOOLS, type BrandTool } from '../domain/brand-tools.js';
 import {
   EXTRACTION_STATUSES,
   type ExtractionStatus,
@@ -120,6 +121,7 @@ const BRAND_COLUMNS = [
   'name',
   'business_model',
   'claim_packs',
+  'tools',
   'created_at',
 ] as const;
 
@@ -129,6 +131,7 @@ export interface BrandRow {
   name: string;
   business_model: string | null;
   claim_packs: string[];
+  tools: string[];
   created_at: Date;
 }
 
@@ -142,6 +145,7 @@ export function toBrand(row: BrandRow): BrandRecord {
         ? null
         : narrow<BusinessModel>(BUSINESS_MODELS, row.business_model, 'business model'),
     claimPacks: row.claim_packs.map((pack) => narrow<ClaimPack>(CLAIM_PACKS, pack, 'claim pack')),
+    tools: row.tools.map((tool) => narrow<BrandTool>(BRAND_TOOLS, tool, 'brand tool')),
     createdAt: row.created_at,
   };
 }
@@ -285,6 +289,14 @@ function store(trx: ScopedTransaction): BrandBrainStore {
       await trx
         .updateTable('brand_brain.brands')
         .set({ business_model: setting.businessModel, claim_packs: [...setting.claimPacks] })
+        .where('id', '=', brandId)
+        .execute();
+    },
+
+    async updateTools(brandId, tools) {
+      await trx
+        .updateTable('brand_brain.brands')
+        .set({ tools: [...tools] })
         .where('id', '=', brandId)
         .execute();
     },

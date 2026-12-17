@@ -1,4 +1,5 @@
 import type {
+  BrandTool,
   BrandProfile,
   DocumentInput,
   DocumentKind,
@@ -249,6 +250,8 @@ export interface BrandView {
   /** How the brand sells (ADR 0049); null = the legacy playbook until someone sets it. */
   readonly businessModel: BusinessModel | null;
   readonly claimPacks: ClaimPack[];
+  /** Extra tools in this brand's menus (ADR 0056). */
+  readonly tools: BrandTool[];
   readonly createdAt: string;
 }
 
@@ -325,6 +328,11 @@ export interface BrandBrainPort {
     scope: TenantAccessScope,
     brandId: string,
     setting: { readonly businessModel: string; readonly claimPacks: readonly string[] },
+  ): Promise<Result<BrandView, AppError>>;
+  setTools(
+    scope: TenantAccessScope,
+    brandId: string,
+    tools: readonly string[],
   ): Promise<Result<BrandView, AppError>>;
   listDocuments(
     scope: TenantAccessScope,

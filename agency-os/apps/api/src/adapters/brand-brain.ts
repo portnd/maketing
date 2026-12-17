@@ -32,6 +32,7 @@ export function toBrandView(brand: BrandRecord): BrandView {
     name: brand.name,
     businessModel: brand.businessModel,
     claimPacks: [...brand.claimPacks],
+    tools: [...brand.tools],
     createdAt: brand.createdAt.toISOString(),
   };
 }
@@ -148,6 +149,16 @@ export function createBrandBrainAdapter(service: BrandBrainService): BrandBrainP
         actor: actorOf(scope),
         businessModel: setting.businessModel,
         claimPacks: setting.claimPacks,
+      });
+      return map(result, toBrandView);
+    },
+
+    async setTools(scope, id, tools) {
+      const result = await service.setTools({
+        tenantId: scope.tenantId,
+        brandId: brandId(id),
+        actor: actorOf(scope),
+        tools,
       });
       return map(result, toBrandView);
     },

@@ -17,6 +17,7 @@ import {
   type BrandProfile,
   type BrandProfileVersion,
 } from '../domain/brand-profile.js';
+import { validateBrandTools } from '../domain/brand-tools.js';
 import { validateBusinessModel, type BusinessModelSetting } from '../domain/business-model.js';
 import type { BusinessModel, ClaimPack } from '@agency-os/onboarding/contract';
 import type { ProfileExtraction, ProfileExtractionId } from '../domain/profile-extraction.js';
@@ -95,6 +96,14 @@ export interface SetBusinessModelCommand {
   /** Untrusted: validated against the closed lists (ADR 0049). */
   readonly businessModel: string;
   readonly claimPacks: readonly string[];
+}
+
+export interface SetToolsCommand {
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+  readonly actor: Actor;
+  /** Untrusted: validated against the closed list (ADR 0056). */
+  readonly tools: readonly string[];
 }
 
 export interface AddDocumentCommand {
@@ -225,6 +234,11 @@ export interface BrandBrainService {
    * `NOT_FOUND` for an unknown brand, `VALIDATION_FAILED` for a value off the closed lists.
    */
   setBusinessModel(command: SetBusinessModelCommand): Promise<Result<BrandRecord, AppError>>;
+  /**
+   * Switches the brand's extra tools on and off (ADR 0056), audited as `brand.tools_set` in the
+   * same transaction. It changes menus only; the data of a tool that is off stays.
+   */
+  setTools(command: SetToolsCommand): Promise<Result<BrandRecord, AppError>>;
   listDocuments(query: BrandRef & PageQuery): Promise<Result<Page<DocumentRecord>, AppError>>;
   /**
    * What the brand holds, without any text: documents per kind and status, the approved
@@ -436,6 +450,7 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
           name: name.value,
           businessModel: setting.value?.businessModel ?? null,
           claimPacks: setting.value?.claimPacks ?? [],
+          tools: [],
           createdAt: now,
         };
         if ((await tx.store.insertBrand(brand)) === 'duplicate_name') {
@@ -480,6 +495,26 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
           }),
         );
         return ok({ ...brand, ...setting.value });
+      });
+    },
+
+    async setTools(command) {
+      const tools = validateBrandTools(command.tools);
+      if (!tools.ok) return tools;
+      return deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
+        const brand = await tx.store.findBrand(command.brandId, { forUpdate: true });
+        if (!brand) return err(notFound('Brand'));
+        await tx.store.updateTools(brand.id, tools.value);
+        expectOk(
+          await tx.effects.audit({
+            occurredAt: deps.clock.now(),
+            actor: command.actor,
+            action: 'brand.tools_set',
+            target: { type: 'brand', id: brand.id },
+            metadata: { tools: [...tools.value], previousTools: [...brand.tools] },
+          }),
+        );
+        return ok({ ...brand, tools: tools.value });
       });
     },
 

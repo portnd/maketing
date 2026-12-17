@@ -360,6 +360,10 @@ export interface BrandBrainBrands {
   id: string;
   name: string;
   tenant_id: string;
+  /**
+   * Extra tools shown in the menus of this brand (ADR 0056); empty = the core menus only.
+   */
+  tools: Generated<string[]>;
   updated_at: Generated<Timestamp>;
 }
 

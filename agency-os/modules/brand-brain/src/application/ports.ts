@@ -3,6 +3,7 @@ import type { AppError, Result, TenantId, UserId } from '@agency-os/kernel';
 import type { BusinessModel, ClaimPack } from '@agency-os/onboarding/contract';
 import type { OutboxEventId, OutboxEventInput } from '@agency-os/outbox';
 import type { BrandProfileVersion } from '../domain/brand-profile.js';
+import type { BrandTool } from '../domain/brand-tools.js';
 import type { ProfileExtraction, ProfileExtractionId } from '../domain/profile-extraction.js';
 import type {
   BrandDocumentId,
@@ -25,6 +26,8 @@ export interface BrandRecord {
   readonly businessModel: BusinessModel | null;
   /** Regulated claim families its copy can touch, in catalogue order; empty = none. */
   readonly claimPacks: readonly ClaimPack[];
+  /** Extra tools in this brand's menus (ADR 0056). */
+  readonly tools: readonly BrandTool[];
   readonly createdAt: Date;
 }
 
@@ -105,6 +108,8 @@ export interface BrandBrainStore {
       readonly claimPacks: readonly ClaimPack[];
     },
   ): Promise<void>;
+  /** Stores the brand's extra tools; the brand must exist (locked). */
+  updateTools(brandId: BrandId, tools: readonly BrandTool[]): Promise<void>;
   listBrands(page: IdPage): Promise<BrandRecord[]>;
 
   findDocumentByHash(brandId: BrandId, contentSha256: string): Promise<DocumentRecord | undefined>;

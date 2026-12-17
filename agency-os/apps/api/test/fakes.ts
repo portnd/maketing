@@ -135,6 +135,7 @@ export const brandView = (id = BRAND_1): BrandView => ({
   name: 'Sonora Sound Studio',
   businessModel: null,
   claimPacks: [],
+  tools: [],
   createdAt: '2026-12-01T03:00:00.000Z',
 });
 
@@ -226,6 +227,7 @@ export function fakeBrandBrain(): BrandBrainPort & {
         businessModel: 'quote_project',
         claimPacks: ['financial_return'],
       }),
+    setTools: (...args) => answer('setTools', args, { ...brandView(), tools: ['booking'] }),
     listDocuments: (...args) => answer('listDocuments', args, { items: [documentView()] }),
     addDocument: (...args) =>
       answer('addDocument', args, { document: documentView(), created: true }),
@@ -540,7 +542,7 @@ export function readinessDto(): ReadinessDto {
         key: 'reporting.ga4',
         engine: 'reporting',
         label: 'Google Analytics 4 (เชื่อมและดึงข้อมูลแล้ว)',
-        howToObtain: 'ลูกค้าเพิ่ม service account เป็น Viewer ใน GA4 แล้วเชื่อมในแท็บข้อมูลการตลาด',
+        howToObtain: 'ลูกค้าเพิ่ม service account เป็น Viewer ใน GA4 แล้วเชื่อมในหน้าเชื่อมข้อมูล',
         level: 'blocker',
         source: 'auto',
         status: 'verified',
