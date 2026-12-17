@@ -64,6 +64,16 @@
   }
 }
 
+/*
+ * One column unless a page says otherwise, never wider than its place: without this a long row of
+ * thumbnails or a long word stretches the whole page on a phone.
+ */
+@layer components {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .room {
   position: fixed;
   inset: 0;

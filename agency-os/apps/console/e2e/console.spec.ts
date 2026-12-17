@@ -71,7 +71,7 @@ test('a team member signs in, manages a Brand Brain document and signs out', asy
     'ตั้งค่า',
   ]);
   await expect(menu.getByRole('link', { name: 'หน้าหลัก' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('ไม่มีงานค้างที่ทีมเรา')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'วันนี้ไม่มีงานค้าง' })).toBeVisible();
   await menu.getByRole('link', { name: 'ข้อมูลแบรนด์' }).click();
   await expect(page.getByText('ยังไม่มีโปรไฟล์')).toBeVisible();
   await page.getByRole('link', { name: 'เอกสาร', exact: true }).click();
