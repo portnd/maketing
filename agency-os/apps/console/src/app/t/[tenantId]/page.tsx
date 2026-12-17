@@ -22,7 +22,7 @@ export default async function BrandsPage({
 
   return (
     <>
-      <PageHeader title="แบรนด์" description="แบรนด์ของลูกค้าใน tenant นี้ และข้อมูลที่ AI ใช้ทำงานแทนแบรนด์" />
+      <PageHeader title="แบรนด์" description="เลือกแบรนด์ที่จะทำงานด้วย" />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Card title="แบรนด์ทั้งหมด">
@@ -34,7 +34,7 @@ export default async function BrandsPage({
                   <li key={brand.id}>
                     <Link
                       href={`${here}/brands/${brand.id}`}
-                      className="flex items-center justify-between py-3 hover:text-slate-600"
+                      className="flex items-center justify-between py-3 hover:text-accent"
                     >
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{brand.name}</span>

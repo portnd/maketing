@@ -3,12 +3,15 @@ import type { ContentMediaPort, MediaAssetDto, MediaReviewStateDto } from '../sr
 
 export const ASSET_1 = '00000000-0000-7000-8000-0000000000e1';
 export const ASSET_2 = '00000000-0000-7000-8000-0000000000e2';
+/** The one upload ticket the fake takes. */
+export const TICKET = 'A'.repeat(140);
 export const ASSET_BYTES = Buffer.from('0123456789');
 
 export const mediaAssetDto = (overrides: Partial<MediaAssetDto> = {}): MediaAssetDto => ({
   id: ASSET_1,
   brandId: '00000000-0000-7000-8000-0000000000b1',
   kind: 'video',
+  use: 'clip',
   mimeType: 'video/mp4',
   byteSize: ASSET_BYTES.length,
   width: 1080,
@@ -72,6 +75,24 @@ export function fakeContentMedia() {
     },
     itemMedia: (...args) => answer('itemMedia', args, [mediaAssetDto()]),
     setItemMedia: (...args) => answer('setItemMedia', args, [mediaAssetDto()]),
+    openArchive: (...args) =>
+      answer('openArchive', args, {
+        title: 'เล็บเจล',
+        byteSize: ASSET_BYTES.length,
+        body: bytesOf(ASSET_BYTES),
+      }),
+    createUpload: (...args) =>
+      answer('createUpload', args, {
+        uploadUrl: `https://api.example.com/v1/public/media/uploads/${TICKET}`,
+        expiresAt: '2026-12-17T03:15:00.000Z',
+      }),
+    acceptUpload: async (ticket, body) => {
+      const parts: Uint8Array[] = [];
+      for await (const part of body) parts.push(part);
+      port.uploaded = Buffer.concat(parts);
+      const stored = await answer('acceptUpload', [ticket], mediaAssetDto());
+      return ticket === TICKET ? stored : undefined;
+    },
     itemReview: (...args) => answer('itemReview', args, reviewState),
     recordReview: (...args) => answer('recordReview', args, reviewState),
   };

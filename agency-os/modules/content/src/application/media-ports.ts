@@ -42,6 +42,35 @@ export interface MediaFetcher {
   fetch(url: URL): Promise<Result<AsyncIterable<Uint8Array>, AppError>>;
 }
 
+/** One file of an archive. It is read twice: once for its checksum, once to be sent. */
+export interface ArchiveEntry {
+  /** ASCII, unique in the archive. */
+  readonly name: string;
+  readonly byteSize: number;
+  open(): Promise<AsyncIterable<Uint8Array>>;
+}
+
+/** Packs files into one download without holding them in memory or on disk. */
+export interface MediaArchiver {
+  archive(entries: readonly ArchiveEntry[]): {
+    /** Known before the first byte is sent. */
+    readonly byteSize: number;
+    readonly body: AsyncIterable<Uint8Array>;
+  };
+}
+
+/** What a card shows about an item's files without loading them. */
+export interface ItemMediaSummary {
+  /** The first image, else null: a clip has no still of its own. */
+  readonly coverId: MediaAssetId | null;
+  /** The first clip, for an item with no image. */
+  readonly clipId: MediaAssetId | null;
+  readonly clips: number;
+  readonly feed: number;
+  readonly stories: number;
+  readonly bytes: number;
+}
+
 /** Media rows of the transaction's tenant (RLS); every method stays inside one brand. */
 export interface MediaAssetStore {
   /** Serialises additions to the tenant's library, so the quota cannot be passed by a race. */
@@ -62,6 +91,13 @@ export interface MediaAssetStore {
     brandId: BrandId,
     query: { readonly limit: number; readonly before?: MediaAssetId | undefined },
   ): Promise<MediaAsset[]>;
+  /** Whether an item the client may see uses the file (ADR 0055). */
+  isShownToClient(brandId: BrandId, id: MediaAssetId): Promise<boolean>;
+  /** What each item's files are, in one query; items without files are left out. */
+  summaries(
+    brandId: BrandId,
+    itemIds: readonly ContentItemId[],
+  ): Promise<ReadonlyMap<ContentItemId, ItemMediaSummary>>;
   /** The item's files, in order. */
   ofItem(brandId: BrandId, itemId: ContentItemId): Promise<MediaAsset[]>;
   /** Replaces the item's files. */

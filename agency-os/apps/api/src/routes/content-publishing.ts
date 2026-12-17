@@ -145,7 +145,7 @@ export const contentPublishingRoutes: FastifyPluginCallbackZod<{
   app.get(
     `${base}/items/:itemId/publishing`,
     {
-      config: { access: access.tenant('content.read') },
+      config: { access: access.tenant('content.draft.read') },
       schema: {
         summary: 'What would go out for an item, and what happened to it',
         description:

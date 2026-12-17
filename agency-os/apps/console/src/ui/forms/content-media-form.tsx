@@ -9,7 +9,6 @@ import { FormNotice } from './form-notice';
 
 const ORIGINS: readonly MediaOrigin[] = ['real', 'design', 'ai_generated'];
 const ACCEPTED = 'image/jpeg,image/png,video/mp4,video/quicktime';
-const MAX_FILES = 10;
 const MAX_BYTES = { image: 8 * 1024 * 1024, video: 200 * 1024 * 1024 };
 
 const failed = (message: string): FormState => ({ status: 'error', message });
@@ -34,11 +33,14 @@ export function ContentMediaForm({
   files,
   library,
   folder,
+  maxFiles,
   action,
 }: {
   readonly files: readonly ContentMediaFile[];
   readonly library: readonly ContentMediaFile[];
   readonly folder: string;
+  /** Ten for a post; a whole set holds more (ADR 0055). */
+  readonly maxFiles: number;
   readonly action: (assetIds: readonly string[]) => Promise<FormState>;
 }): ReactNode {
   const [state, setState] = useState<FormState>(IDLE);
@@ -61,8 +63,8 @@ export function ContentMediaForm({
       setState(failed('เลือกไฟล์ก่อน'));
       return;
     }
-    if (ids.length + chosen.length > MAX_FILES) {
-      setState(failed(`โพสต์หนึ่งใส่ได้ไม่เกิน ${String(MAX_FILES)} ไฟล์`));
+    if (ids.length + chosen.length > maxFiles) {
+      setState(failed(`โพสต์หนึ่งใส่ได้ไม่เกิน ${String(maxFiles)} ไฟล์`));
       return;
     }
     const heavy = chosen.find(
@@ -106,7 +108,7 @@ export function ContentMediaForm({
       {files.length === 0 ? (
         <EmptyState>ยังไม่มีรูปหรือวิดีโอ อัปโหลดด้านล่าง หรือให้ Claude ทำให้</EmptyState>
       ) : (
-        <ol className="grid gap-4 sm:grid-cols-2" aria-label="สื่อของโพสต์">
+        <ol className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5" aria-label="สื่อของโพสต์">
           {files.map((file, index) => (
             <li key={file.id} className="space-y-2">
               <MediaFigure file={file} folder={folder} position={index + 1} />
@@ -178,16 +180,19 @@ export function ContentMediaForm({
 
       {unused.length === 0 ? null : (
         <details>
-          <summary className="cursor-pointer text-sm text-sky-700">
+          <summary className="cursor-pointer text-sm text-accent">
             เลือกจากคลังสื่อของแบรนด์ ({unused.length})
           </summary>
-          <ul className="mt-3 grid gap-4 sm:grid-cols-3" aria-label="คลังสื่อ">
+          <ul
+            className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5"
+            aria-label="คลังสื่อ"
+          >
             {unused.map((file) => (
               <li key={file.id} className="space-y-2">
                 <MediaFigure file={file} folder={folder} />
                 <Button
                   variant="ghost"
-                  disabled={pending || ids.length >= MAX_FILES}
+                  disabled={pending || ids.length >= maxFiles}
                   onClick={() => {
                     save([...ids, file.id]);
                   }}

@@ -203,7 +203,7 @@ describe('item embeddings (PostgreSQL + pgvector)', () => {
   async function published(ref: Ref, overrides: ContentFieldsInput = {}) {
     const item = await draftItem(ref, overrides);
     value(await content.submit(at(ref, item)));
-    value(await content.approve({ ...at(ref, item), userId: ref.reviewer }));
+    value(await content.approve({ ...at(ref, item), userId: ref.reviewer, side: 'team' }));
     value(await content.publish({ ...at(ref, item), liveUrl: 'https://example.com/p' }));
     return item;
   }

@@ -29,11 +29,14 @@ export default async function TenantLayout({
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-white print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-6 px-4 py-3">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
           <Link href={here} className="font-semibold">
             Agency OS
           </Link>
-          <nav aria-label="เมนูหลัก" className="flex gap-4 text-sm">
+          <nav
+            aria-label="เมนูหลัก"
+            className="order-last flex w-full gap-5 overflow-x-auto text-sm whitespace-nowrap sm:order-none sm:w-auto [&>a]:py-2"
+          >
             <Link href={here} className="text-slate-700 hover:text-slate-900">
               แบรนด์
             </Link>
@@ -55,12 +58,12 @@ export default async function TenantLayout({
             ) : null}
           </nav>
           <div className="ml-auto flex items-center gap-4 text-sm">
-            <span className="text-slate-600">
+            <span className="hidden text-slate-600 sm:inline">
               {membership.tenantName} · {roleLabel(membership.role)}
             </span>
             {me.memberships.length > 1 ? (
               <Link href="/" className="text-slate-600 hover:text-slate-900">
-                เปลี่ยน tenant
+                เปลี่ยนลูกค้า
               </Link>
             ) : null}
             <form action="/auth/logout" method="post">
@@ -71,7 +74,7 @@ export default async function TenantLayout({
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-[1400px] px-4 py-7">{children}</main>
     </div>
   );
 }

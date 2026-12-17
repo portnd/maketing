@@ -62,9 +62,7 @@ export default async function SeoOpportunitiesPage({
         )}
       </div>
       {report.window === undefined ? (
-        <EmptyState>
-          ยังไม่มีข้อมูล Search Console ของแบรนด์นี้ เชื่อมได้ที่แท็บ &ldquo;ข้อมูลการตลาด&rdquo;
-        </EmptyState>
+        <EmptyState>ยังไม่มีข้อมูล Search Console ของแบรนด์นี้ เชื่อมได้ที่หน้าเชื่อมข้อมูล</EmptyState>
       ) : report.items.length === 0 ? (
         <EmptyState>
           ช่วง {report.window.start} ถึง {report.window.end} ยังไม่มีคำค้นที่อยู่หน้า 2 ที่มีการแสดงผลพอจะทำต่อ

@@ -20,7 +20,11 @@ export interface ApprovalStore {
   findForUpdate(id: ApprovalId): Promise<ApprovalRequest | undefined>;
   update(request: ApprovalRequest): Promise<void>;
   /** Oldest first, keyset-paginated on (created_at, id). */
-  listByStatus(status: ApprovalStatus, page: Page): Promise<ApprovalRequest[]>;
+  listByStatus(
+    status: ApprovalStatus,
+    page: Page,
+    hiddenKinds?: readonly string[],
+  ): Promise<ApprovalRequest[]>;
 }
 
 /** Side effects that must commit atomically with the approval change. */

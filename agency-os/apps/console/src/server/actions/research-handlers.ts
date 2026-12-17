@@ -157,7 +157,7 @@ export async function sendToContent(
   return run(
     [tenantId, brandId],
     () => api.research.sendToContent(tenantId, brandId, opportunityId),
-    'ส่งไปเป็นไอเดียในแท็บคอนเทนต์แล้ว',
+    'ส่งไปเป็นไอเดียในหน้าคอนเทนต์แล้ว',
   );
 }
 

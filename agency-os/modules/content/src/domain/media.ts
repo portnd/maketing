@@ -27,8 +27,13 @@ export const MAX_MEDIA_BYTES: Readonly<Record<MediaFacts['kind'], number>> = {
   video: 200 * MEBIBYTE,
 };
 
-/** Files one item carries at most. */
-export const MAX_ITEM_MEDIA = 10;
+/** Files one post carries at most. */
+export const MAX_POST_MEDIA = 10;
+/** A media set holds clips, feed images and stories together (ADR 0055). */
+export const MAX_SET_MEDIA = 30;
+export const MAX_SET_CLIPS = 3;
+/** Files any item carries at most. */
+export const MAX_ITEM_MEDIA = MAX_SET_MEDIA;
 export const MAX_ALT_TEXT_CHARS = 1_000;
 export const MAX_RIGHTS_NOTE_CHARS = 500;
 export const MAX_MEDIA_PIXELS = 20_000;
@@ -154,7 +159,34 @@ const FORMAT_RULES: Readonly<Record<ContentFormat, MediaRule>> = {
   linkedin_post: (assets) =>
     onlyImages(assets) || assets.length === 1 ? undefined : 'images_or_one_video',
   gbp_post: (assets) => (onlyImages(assets) && assets.length === 1 ? undefined : 'one_image'),
+  media_set: (assets) =>
+    assets.filter((asset) => asset.kind === 'video').length <= MAX_SET_CLIPS
+      ? undefined
+      : 'at_most_three_clips',
 };
+
+/** What a file of a set is for. */
+export const MEDIA_USES = ['clip', 'feed', 'story'] as const;
+export type MediaUse = (typeof MEDIA_USES)[number];
+
+/** Halfway between the tallest feed post (4:5) and a full screen (9:16). */
+const STORY_RATIO = 1.5;
+
+/** A video is a clip; a tall image fills the screen as a story; any other image is for the feed. */
+export function mediaUse(asset: Pick<MediaAsset, 'kind' | 'width' | 'height'>): MediaUse {
+  if (asset.kind === 'video') return 'clip';
+  return asset.height / asset.width >= STORY_RATIO ? 'story' : 'feed';
+}
+
+/** A set without files is an order, not work to approve. */
+export function checkSetHasFiles(
+  item: Pick<ContentItem, 'format'>,
+  assets: readonly MediaAsset[],
+): Result<void, AppError> {
+  return item.format === 'media_set' && assets.length === 0
+    ? err(conflict('set_needs_files', 'A media set needs its files before review'))
+    : ok(undefined);
+}
 
 /**
  * Whether `assets`, in this order, may become the item's files. `CONFLICT` once the item is in
@@ -166,8 +198,9 @@ export function checkItemMedia(
 ): Result<void, AppError> {
   const editable = checkEditable(item.status, 'edit');
   if (!editable.ok) return editable;
-  if (assets.length > MAX_ITEM_MEDIA) {
-    return err(invalid('assetIds', `at most ${String(MAX_ITEM_MEDIA)} files`));
+  const most = item.format === 'media_set' ? MAX_SET_MEDIA : MAX_POST_MEDIA;
+  if (assets.length > most) {
+    return err(invalid('assetIds', `at most ${String(most)} files`));
   }
   if (new Set(assets.map((asset) => asset.id)).size !== assets.length) {
     return err(invalid('assetIds', 'a file is listed twice'));

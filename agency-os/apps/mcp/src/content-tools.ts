@@ -67,7 +67,7 @@ const fieldShape = {
     .min(1)
     .max(LONGEST_BODY)
     .describe(
-      'The post in Markdown, in the brand voice. Caps: caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000 (all slides or shots), blog_post 50,000 characters',
+      'The post in Markdown, in the brand voice. Caps: caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, media_set 2,200 (the caption that goes with the files), carousel and reel_script 5,000 (all slides or shots), blog_post 50,000 characters',
     ),
   hashtags: z
     .array(
@@ -286,7 +286,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
     'list_content',
     {
       title: 'List content',
-      description: `A brand's content items, newest first: ideas, drafts, items in review, approved, scheduled and published (archived ones only when asked for by status). Read one in full with get_content_item.${CONTENT_NOTE}`,
+      description: `A brand's content items, newest first: ideas, drafts, items the team is reviewing (in_review), items the client is reviewing (client_review), approved, scheduled and published (archived ones only when asked for by status). An idea is an order from the team for a piece nobody has made yet: take those first. Read one in full with get_content_item.${CONTENT_NOTE}`,
       inputSchema: {
         tenantId,
         brandId,
@@ -317,7 +317,12 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
         ...briefOutput,
         guardrails: checkOutput.optional(),
         decision: z
-          .object({ outcome: z.string(), at: z.string(), comment: z.string().optional() })
+          .object({
+            outcome: z.string(),
+            side: z.string().optional().describe('team or client: who decided'),
+            at: z.string(),
+            comment: z.string().optional(),
+          })
           .optional(),
       },
       annotations: READ_ONLY,
@@ -338,6 +343,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
           ...(item.decision !== undefined && {
             decision: {
               outcome: item.decision.outcome,
+              ...(item.decision.side !== undefined && { side: item.decision.side }),
               at: item.decision.at,
               ...(item.decision.comment !== undefined && { comment: item.decision.comment }),
             },
@@ -351,7 +357,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
     {
       title: 'Create a content draft',
       description:
-        "Saves a new post as a draft, credited to you, and checks it against the brand's guardrails (the prohibited claims, avoided terms and required disclaimers of the approved Brand Profile). Fix every finding and add every missing disclaimer with update_content_draft before submitting. Write only from the brand's own facts (get_brand_profile, search_brand_documents); the write_post prompt has the rules. Nothing is published: a person approves it in the Ops Console." +
+        "Saves a new post as a draft, credited to you, and checks it against the brand's guardrails (the prohibited claims, avoided terms and required disclaimers of the approved Brand Profile). Fix every finding and add every missing disclaimer with update_content_draft before submitting. A finished piece with its files (clips, feed images, stories) is one media_set on the channel multi, with the caption as its body: it is what the client approves and downloads. Write only from the brand's own facts (get_brand_profile, search_brand_documents); the write_post prompt has the rules. Nothing is published: a person approves it in the Ops Console." +
         TRACKING_NOTE,
       inputSchema: {
         tenantId,
@@ -465,7 +471,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
     {
       title: 'Submit content for review',
       description:
-        'Sends a draft (or an item sent back with changes requested) to review. The server checks it against the guardrails again and opens an approval request; findings do not block, but the reviewer sees them highlighted. A design, an AI picture or any video must have passed its quality review first (review_media prompt). A person with approval rights approves or asks for changes in the Ops Console: tell the user that, and never call it approved.',
+        'Sends a draft (or an item sent back with changes requested) to review. The server checks it against the guardrails again and opens an approval request; findings do not block, but the reviewer sees them highlighted. A design, an AI picture or any video must have been through its quality review first (review_media prompt). The team looks first in the Ops Console, then lets the client see it in the client portal, and the client approves or asks for changes: tell the user that, and never call it approved.',
       inputSchema: { tenantId, brandId, itemId },
       outputSchema: {
         id: z.string(),

@@ -92,6 +92,11 @@ export const apiConfigSchema = z
      * same key. Without it no link opens.
      */
     MEDIA_LINK_KEY: mediaLinkKeySchema.optional(),
+    /**
+     * Where the outside world reaches this API. With MEDIA_LINK_KEY it lets a chat send files to a
+     * signed address (ADR 0055); without it none is handed out.
+     */
+    PUBLIC_API_URL: url(['https:', 'http:']).optional(),
     /** Bytes one workspace may keep there; the disk is shared. */
     MEDIA_QUOTA_BYTES: positiveInteger.prefault('5368709120'),
 

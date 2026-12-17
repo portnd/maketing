@@ -51,7 +51,13 @@ const post = (over: Partial<Parameters<typeof planPost>[0]> = {}) => ({
   channel: 'facebook' as const,
   body: 'ดูงานจริงก่อนตัดสินใจ',
   hashtags: ['หลังคา'],
-  decision: { outcome: 'approved' as const, by: 'u' as UserId, at: AT, comment: null },
+  decision: {
+    outcome: 'approved' as const,
+    side: 'team' as const,
+    by: 'u' as UserId,
+    at: AT,
+    comment: null,
+  },
   ...over,
 });
 const problem = (item: Parameters<typeof planPost>[0], ...assets: MediaAsset[]) => {
@@ -99,6 +105,7 @@ describe('planPost', () => {
     }
     const refused = {
       outcome: 'changes_requested' as const,
+      side: 'team' as const,
       by: 'u' as UserId,
       at: AT,
       comment: 'x',

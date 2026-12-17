@@ -12,6 +12,7 @@ import {
   eraseDocument,
   requestProfileExtraction,
   searchBrand,
+  setBrandTools,
   setBusinessModel,
   setRequirementStatus,
 } from './handlers';
@@ -27,6 +28,7 @@ function stubApi(overrides: Partial<Record<keyof ApiClient, unknown>> = {}): Api
   return {
     createBrand: vi.fn(ok),
     setBusinessModel: vi.fn(ok),
+    setBrandTools: vi.fn(ok),
     addDocument: vi.fn(ok),
     eraseDocument: vi.fn(ok),
     search: vi.fn(() => Promise.resolve([])),
@@ -118,6 +120,43 @@ describe('setBusinessModel', () => {
   });
 });
 
+describe('setBrandTools', () => {
+  const ticked = (...tools: readonly (string | Blob)[]) => {
+    const data = new FormData();
+    for (const tool of tools) {
+      if (typeof tool === 'string') data.append('tools', tool);
+      else data.append('tools', tool);
+    }
+    return data;
+  };
+
+  it('switches on what is ticked and everything else off', async () => {
+    const api = stubApi();
+    const outcome = await setBrandTools(api, T, B, ticked('booking', 'ads'));
+    expect(api.setBrandTools).toHaveBeenCalledWith(T, B, ['booking', 'ads']);
+    expect(outcome).toMatchObject({
+      state: { status: 'success' },
+      revalidate: `/t/${T}/brands/${B}/settings`,
+    });
+    await setBrandTools(api, T, B, ticked());
+    expect(api.setBrandTools).toHaveBeenLastCalledWith(T, B, []);
+  });
+
+  it('refuses an unknown tool, a file and a tampered id, and explains the API', async () => {
+    const api = stubApi();
+    for (const outcome of [
+      await setBrandTools(api, T, B, ticked('crypto')),
+      await setBrandTools(api, T, B, ticked(new Blob(['x']))),
+      await setBrandTools(api, T, 'nope', ticked('booking')),
+    ]) {
+      expect(outcome.state.status).toBe('error');
+    }
+    expect(api.setBrandTools).not.toHaveBeenCalled();
+    const refused = stubApi({ setBrandTools: vi.fn(forbidden) });
+    expect((await setBrandTools(refused, T, B, ticked())).state.status).toBe('error');
+  });
+});
+
 describe('createBrand', () => {
   it('creates the brand with the trimmed name and refreshes the brand list', async () => {
     const api = stubApi();
@@ -186,7 +225,7 @@ describe('addDocument', () => {
       title: 'FAQ',
       text: 'ถาม ตอบ',
     });
-    expect(outcome.revalidate).toBe(`/t/${T}/brands/${B}`);
+    expect(outcome.revalidate).toBe(`/t/${T}/brands/${B}/documents`);
     expect(outcome.state.status).toBe('success');
   });
 

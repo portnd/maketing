@@ -13,52 +13,87 @@ import {
   setContentMediaAction,
   updateContentAction,
 } from '../../../../../../actions';
-import { load, requireApi } from '../../../../../../../server/request';
-import { Badge, buttonClass, Card } from '../../../../../../../ui/components';
+import { MAX_MEDIA_FILES } from '../../../../../../../server/actions/content-media-handlers';
+import { stageOf } from '../../../../../../../server/content/stages';
+import { portalBrandPath } from '../../../../../../../server/portal/access';
+import { load, membershipOf, requireApi } from '../../../../../../../server/request';
+import { buttonClass } from '../../../../../../../ui/components';
+import { StageTag } from '../../../../../../../ui/content-cards';
 import {
   contentActionLabel,
   contentAudienceLabel,
   contentChannelLabel,
   contentFormatLabel,
-  contentLanguageLabel,
   contentStatusLabel,
-  STATUS_TONE,
 } from '../../../../../../../ui/content-labels';
+import { mediaFolder } from '../../../../../../../ui/content-media';
+import { ItemPublishingCard } from '../../../../../../../ui/content-publishing';
 import {
   ContentBrief,
   ContentPreview,
   GuardrailFindings,
 } from '../../../../../../../ui/content-view';
-import { ContentMediaGallery, mediaFolder } from '../../../../../../../ui/content-media';
-import { ItemPublishingCard } from '../../../../../../../ui/content-publishing';
 import { formatDateTime } from '../../../../../../../ui/format';
 import { ActionButton } from '../../../../../../../ui/forms/action-button';
 import {
   ContentEditorForm,
   ContentMetricsForm,
   ContentPublishForm,
-  ContentReviewForm,
   ContentScheduleForm,
 } from '../../../../../../../ui/forms/content-forms';
 import { ContentMediaForm } from '../../../../../../../ui/forms/content-media-form';
 import { MediaReviewForm } from '../../../../../../../ui/forms/media-review-form';
-import { actorLabel } from '../../../../../../../ui/labels';
+import { TeamDecisionForm } from '../../../../../../../ui/forms/team-decision-form';
 import { MediaReviewSummary } from '../../../../../../../ui/media-review';
+import { TakeAway } from '../../../../../../../ui/ready-files';
+import { SetViewer } from '../../../../../../../ui/set-viewer';
 
 export const metadata: Metadata = { title: 'คอนเทนต์' };
 
-/** Simple transitions, as the console posts them, with the API action each one is. */
+/** Moves that take no input, besides submitting, with the API's name for each. */
 const SIMPLE = [
-  ['start_draft', 'draft'],
-  ['submit', 'submit'],
   ['unschedule', 'unschedule'],
   ['revise', 'revise'],
   ['archive', 'archive'],
 ] as const;
 
+/** A part of the page people open when they need it; what matters now is above. */
+function Fold({
+  title,
+  open = false,
+  children,
+}: {
+  readonly title: string;
+  readonly open?: boolean;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <details open={open} className="border-t border-slate-200">
+      <summary className="cursor-pointer py-4 text-base font-semibold">{title}</summary>
+      <div className="pb-6">{children}</div>
+    </details>
+  );
+}
+
+function Block({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <section className="border-t border-slate-200 py-5 first:border-0 first:pt-0">
+      <h3 className="mb-2 text-lg font-semibold">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
 /**
- * One content item (ADR 0037): its words with the guardrail findings marked, the review for
- * approvers, editing while it is being written, then scheduling, publication and results.
+ * One piece of work (ADR 0037, 0055): its files large on the left; on the right the one thing to
+ * do at this step, the caption and what the system checked. Editing, scheduling and results are
+ * folded below, open only when the step needs them.
  */
 export default async function ContentItemPage({
   params,
@@ -72,7 +107,7 @@ export default async function ContentItemPage({
   const { tenantId, brandId, itemId } = await params;
   const content = `/t/${tenantId}/brands/${brandId}/content`;
   const here = `${content}/${itemId}`;
-  const api = await requireApi(here);
+  const [api, { permissions }] = await Promise.all([requireApi(here), membershipOf(tenantId)]);
   const [item, files, mediaReview, publishing] = await load(here, () =>
     Promise.all([
       api.getContent(tenantId, brandId, itemId),
@@ -82,176 +117,259 @@ export default async function ContentItemPage({
     ]),
   );
   const can = (action: string) => (item.allowedActions as readonly string[]).includes(action);
-  const editable = ['idea', 'draft', 'changes_requested'].includes(item.status);
+  const mayWrite = permissions.includes('content.write');
+  const mayApprove = permissions.includes('content.approve');
+  const mayPass = permissions.includes('content.review');
+  const editable = mayWrite && ['idea', 'draft', 'changes_requested'].includes(item.status);
   const library = editable
     ? await load(here, () => api.contentMedia.library(tenantId, brandId))
     : [];
   const folder = mediaFolder(tenantId, brandId);
+  const stage = stageOf(item.status);
+  const ready = stage === 'ready';
   // Nothing to say about a post that a person published, or about a channel the system never uses.
   const postsByItself =
     (item.channel === 'facebook' || item.channel === 'instagram') &&
     (publishing.publication !== undefined || !['published', 'archived'].includes(item.status));
+  const review = mediaReview.status;
+  const decide = (
+    <TeamDecisionForm
+      action={reviewContentAction.bind(null, tenantId, brandId, itemId)}
+      canPass={mayPass && can('pass_to_client')}
+      canApprove={mayApprove && can('approve')}
+      canSendBack={mayApprove && can('request_changes')}
+      needsListening={stage === 'team' && review === 'awaiting_listener'}
+      sendBackLabel={stage === 'client' ? 'ดึงกลับมาแก้' : 'ขอให้แก้'}
+    />
+  );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link href={content} className="text-sm text-slate-500 hover:text-slate-800">
-          ← คอนเทนต์
+      <div>
+        <Link
+          href={ready ? `${content}/files` : content}
+          className="text-sm text-slate-600 underline hover:text-slate-900"
+        >
+          {ready ? '← ไฟล์พร้อมใช้' : '← งานที่ทำอยู่'}
         </Link>
-        <Badge tone={STATUS_TONE[item.status]}>{contentStatusLabel(item.status)}</Badge>
-        <span className="text-sm text-slate-500">
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <h2 className="text-3xl leading-tight font-bold">{item.title}</h2>
+          <StageTag status={item.status} />
+        </div>
+        <p className="mt-1 text-sm text-slate-600">
           {contentFormatLabel(item.format)} · {contentChannelLabel(item.channel)} ·{' '}
-          {contentAudienceLabel(item.audience)} · {contentLanguageLabel(item.language)}
+          {contentAudienceLabel(item.audience)}
           {item.plannedAt === undefined ? '' : ` · วางแผน ${formatDateTime(item.plannedAt)}`}
-        </span>
+        </p>
       </div>
 
-      {item.decision?.outcome === 'changes_requested' && item.decision.comment !== undefined ? (
-        <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          ผู้ตรวจขอให้แก้ไข: {item.decision.comment}
-        </p>
-      ) : null}
+      <div className="grid items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <SetViewer files={files} folder={folder} title={item.title} downloadable={ready} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="ตัวอย่างคอนเทนต์">
-          <ContentPreview item={item} />
-        </Card>
-        <Card title="ตรวจคำต้องห้ามและข้อความกำกับ">
-          <GuardrailFindings item={item} />
-          {editable ? (
-            <div className="mt-4">
+        <div>
+          {item.decision?.outcome === 'changes_requested' && stage !== 'ready' ? (
+            <p role="alert" className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-red-900">
+              <b>{item.decision.side === 'client' ? 'ลูกค้าขอให้แก้' : 'ทีมเราขอให้แก้'}</b>
+              <br />
+              {item.decision.comment}
+            </p>
+          ) : null}
+
+          {item.status === 'idea' ? (
+            <Block title="อยู่ในคิวผลิต">
+              <p className="whitespace-pre-line text-slate-700">
+                {item.mediaNotes ?? 'ยังไม่ได้บอกรายละเอียด'}
+              </p>
+              {mayWrite && can('start_draft') ? (
+                <div className="mt-4">
+                  <ActionButton
+                    action={moveContentAction.bind(null, tenantId, brandId, itemId, 'draft')}
+                    label="เริ่มทำชิ้นนี้"
+                    pendingLabel="กำลังบันทึก…"
+                    explanation={
+                      files.length === 0
+                        ? 'บอก Claude ให้ทำชิ้นนี้ หรือเริ่มทำเองแล้วใส่ไฟล์ด้านล่าง'
+                        : 'ใส่ไฟล์แล้ว กดเริ่มทำเพื่อไปขั้นส่งตรวจ'
+                    }
+                  />
+                </div>
+              ) : null}
+            </Block>
+          ) : null}
+          {can('submit') && mayWrite ? (
+            <Block title={stage === 'fix' ? 'แก้แล้วส่งตรวจใหม่' : 'พร้อมแล้วส่งให้ทีมตรวจ'}>
+              <p className="mb-3 text-slate-600">ส่งแล้วจะแก้ไฟล์ไม่ได้จนกว่าจะตรวจเสร็จ</p>
               <ActionButton
-                action={checkContentAction.bind(null, tenantId, brandId, itemId)}
-                label="ตรวจอีกครั้ง"
-                pendingLabel="กำลังตรวจ…"
+                action={moveContentAction.bind(null, tenantId, brandId, itemId, 'submit')}
+                label="ส่งตรวจ"
+                pendingLabel="กำลังส่ง…"
               />
+            </Block>
+          ) : null}
+          {stage === 'team' ? (
+            <Block title="ตัดสินใจ">
+              {mayPass || mayApprove ? (
+                decide
+              ) : (
+                <p className="text-slate-600">รอผู้มีสิทธิ์ตรวจของทีมเรา</p>
+              )}
+            </Block>
+          ) : null}
+          {stage === 'client' ? (
+            <Block title="รอลูกค้าอนุมัติ">
+              <p className="mb-3 text-slate-600">
+                ลูกค้าเห็นชิ้นนี้แล้ว
+                {item.teamPass === undefined
+                  ? ''
+                  : ` ตั้งแต่ ${formatDateTime(item.teamPass.at)}`}{' '}
+                <Link
+                  href={portalBrandPath(tenantId, brandId, `/approvals/content/${itemId}`)}
+                  className="underline"
+                >
+                  ดูแบบที่ลูกค้าเห็น
+                </Link>
+              </p>
+              {mayApprove ? decide : null}
+            </Block>
+          ) : null}
+          {ready ? (
+            <div className="mb-5 space-y-4">
+              <p className="rounded-xl bg-green-50 px-4 py-3 text-green-900">
+                <b>{item.decision?.side === 'client' ? 'ลูกค้าอนุมัติแล้ว' : 'อนุมัติแล้ว'}</b>
+                {item.decision === undefined ? '' : ` ${formatDateTime(item.decision.at)}`}
+                {item.status === 'approved' ? '' : ` · ${contentStatusLabel(item.status)}`}
+                {item.decision?.comment === undefined ? null : (
+                  <>
+                    <br />
+                    {item.decision.comment}
+                  </>
+                )}
+              </p>
+              <TakeAway item={item} hasFiles={files.length > 0} folder={folder} />
             </div>
           ) : null}
-        </Card>
+
+          {item.status === 'idea' && item.body === '' ? null : (
+            <Block title="แคปชัน">
+              <ContentPreview item={item} captionOnly />
+            </Block>
+          )}
+          <Block title="ผลตรวจ">
+            <div className="space-y-4">
+              <GuardrailFindings item={item} />
+              {editable ? (
+                <ActionButton
+                  action={checkContentAction.bind(null, tenantId, brandId, itemId)}
+                  label="ตรวจคำ"
+                  pendingLabel="กำลังตรวจ…"
+                  variant="secondary"
+                />
+              ) : null}
+              {review === 'not_needed' ? null : <MediaReviewSummary review={mediaReview} />}
+            </div>
+          </Block>
+        </div>
       </div>
 
-      <Card title="รูปและวิดีโอ">
+      <div>
         {editable ? (
-          <ContentMediaForm
-            files={files}
-            library={library}
-            folder={folder}
-            action={setContentMediaAction.bind(null, tenantId, brandId, itemId)}
-          />
-        ) : (
-          <ContentMediaGallery files={files} folder={folder} />
+          <Fold title="ใส่หรือเปลี่ยนรูปและวิดีโอ" open={item.status !== 'idea'}>
+            <ContentMediaForm
+              files={files}
+              library={library}
+              folder={folder}
+              maxFiles={item.format === 'media_set' ? MAX_MEDIA_FILES.set : MAX_MEDIA_FILES.post}
+              action={setContentMediaAction.bind(null, tenantId, brandId, itemId)}
+            />
+          </Fold>
+        ) : null}
+        {editable && review !== 'not_needed' ? (
+          <Fold title="ตรวจคุณภาพสื่อเอง" open={review === 'missing' || review === 'outdated'}>
+            <MediaReviewForm
+              hasSound={mediaReview.hasSound}
+              action={reviewContentMediaAction.bind(null, tenantId, brandId, itemId)}
+            />
+          </Fold>
+        ) : null}
+        {editable ? (
+          <Fold title="แก้ข้อความ">
+            <ContentEditorForm
+              action={updateContentAction.bind(null, tenantId, brandId, itemId)}
+              item={item}
+              submitLabel="บันทึกการแก้ไข"
+            />
+          </Fold>
+        ) : null}
+        {mayWrite && (can('schedule') || can('publish')) ? (
+          <Fold title="วันเผยแพร่">
+            <div className="grid gap-8 lg:grid-cols-2">
+              <section>
+                <h4 className="mb-2 font-medium">ตั้งเวลาเผยแพร่</h4>
+                <ContentScheduleForm
+                  action={scheduleContentAction.bind(null, tenantId, brandId, itemId)}
+                  plannedAt={item.plannedAt}
+                />
+              </section>
+              <section>
+                <h4 className="mb-2 font-medium">เผยแพร่แล้ว</h4>
+                <ContentPublishForm
+                  action={publishContentAction.bind(null, tenantId, brandId, itemId)}
+                />
+              </section>
+            </div>
+          </Fold>
+        ) : null}
+        {postsByItself ? (
+          <Fold title="โพสต์อัตโนมัติ" open>
+            <ItemPublishingCard
+              publishing={publishing}
+              notPostedAction={markNotPostedAction.bind(null, tenantId, brandId, itemId)}
+            />
+          </Fold>
+        ) : null}
+        {item.liveUrl === undefined ? null : (
+          <Fold title="ผลลัพธ์" open>
+            <p className="mb-3 text-sm">
+              เผยแพร่เมื่อ {formatDateTime(item.publishedAt)} ·{' '}
+              <a
+                href={item.liveUrl}
+                rel="noopener noreferrer"
+                target="_blank"
+                className="text-accent underline"
+              >
+                ดูโพสต์
+              </a>
+              {item.metrics === undefined
+                ? ''
+                : ` · บันทึกผลล่าสุด ${formatDateTime(item.metrics.recordedAt)}`}
+            </p>
+            <ContentMetricsForm
+              action={recordContentMetricsAction.bind(null, tenantId, brandId, itemId)}
+              metrics={item.metrics}
+            />
+          </Fold>
         )}
-      </Card>
+        <Fold title="บรีฟและลิงก์ติดตาม">
+          <ContentBrief item={item} />
+        </Fold>
+      </div>
 
-      {mediaReview.status === 'not_needed' ? null : (
-        <Card title="ตรวจคุณภาพสื่อ">
-          <div className="space-y-5">
-            <MediaReviewSummary review={mediaReview} />
-            {editable ? (
-              <MediaReviewForm
-                hasSound={mediaReview.hasSound}
-                action={reviewContentMediaAction.bind(null, tenantId, brandId, itemId)}
-              />
-            ) : null}
-          </div>
-        </Card>
-      )}
-
-      {postsByItself ? (
-        <Card title="โพสต์อัตโนมัติ">
-          <ItemPublishingCard
-            publishing={publishing}
-            notPostedAction={markNotPostedAction.bind(null, tenantId, brandId, itemId)}
-          />
-        </Card>
-      ) : null}
-
-      <Card title="บรีฟและลิงก์ติดตาม">
-        <ContentBrief item={item} />
-      </Card>
-
-      {can('approve') ? (
-        <Card title="ตรวจและอนุมัติ">
-          <p className="mb-3 text-sm text-slate-600">
-            อ่านเนื้อหา ดูรูปและวิดีโอ และดูจุดที่ระบบไฮไลต์ให้ครบก่อนตัดสินใจ ระบบตรวจได้เฉพาะคำที่โปรไฟล์แบรนด์ระบุ
-            ผู้อนุมัติยังต้องดูว่าไม่มีคำกล่าวอ้างทางการแพทย์หรือการรับประกันผลในรูปแบบอื่น
-            {item.review === undefined
-              ? ''
-              : ` · ส่งตรวจโดย${actorLabel(item.review.submittedBy.type)} เมื่อ ${formatDateTime(item.review.submittedAt)}`}
-          </p>
-          <ContentReviewForm action={reviewContentAction.bind(null, tenantId, brandId, itemId)} />
-        </Card>
-      ) : null}
-
-      {item.decision?.outcome === 'approved' ? (
-        <p className="text-sm text-green-800">
-          อนุมัติเมื่อ {formatDateTime(item.decision.at)}
-          {item.decision.comment === undefined ? '' : `: ${item.decision.comment}`}
-        </p>
-      ) : null}
-
-      {can('schedule') || can('publish') ? (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card title="ตั้งเวลาเผยแพร่">
-            <ContentScheduleForm
-              action={scheduleContentAction.bind(null, tenantId, brandId, itemId)}
-              plannedAt={item.plannedAt}
+      {mayWrite ? (
+        <div className="flex flex-wrap gap-3 border-t border-slate-200 pt-5">
+          {SIMPLE.filter(([action]) => can(action)).map(([action, path]) => (
+            <ActionButton
+              key={action}
+              action={moveContentAction.bind(null, tenantId, brandId, itemId, path)}
+              label={contentActionLabel(action)}
+              pendingLabel="กำลังบันทึก…"
+              variant="secondary"
             />
-          </Card>
-          <Card title="เผยแพร่แล้ว">
-            <ContentPublishForm
-              action={publishContentAction.bind(null, tenantId, brandId, itemId)}
-            />
-          </Card>
+          ))}
+          <Link href={`${content}/calendar`} className={buttonClass('ghost')}>
+            ดูในปฏิทิน
+          </Link>
         </div>
       ) : null}
-
-      {item.liveUrl === undefined ? null : (
-        <Card title="ผลลัพธ์">
-          <p className="mb-3 text-sm">
-            เผยแพร่เมื่อ {formatDateTime(item.publishedAt)} ·{' '}
-            <a
-              href={item.liveUrl}
-              rel="noopener noreferrer"
-              target="_blank"
-              className="text-sky-700 underline"
-            >
-              ดูโพสต์
-            </a>
-            {item.metrics === undefined
-              ? ''
-              : ` · บันทึกผลล่าสุด ${formatDateTime(item.metrics.recordedAt)}`}
-          </p>
-          <ContentMetricsForm
-            action={recordContentMetricsAction.bind(null, tenantId, brandId, itemId)}
-            metrics={item.metrics}
-          />
-        </Card>
-      )}
-
-      {editable ? (
-        <Card title="แก้ไข">
-          <ContentEditorForm
-            action={updateContentAction.bind(null, tenantId, brandId, itemId)}
-            item={item}
-            submitLabel="บันทึกการแก้ไข"
-          />
-        </Card>
-      ) : null}
-
-      <div className="flex flex-wrap gap-3">
-        {SIMPLE.filter(([action]) => can(action)).map(([action, path]) => (
-          <ActionButton
-            key={action}
-            action={moveContentAction.bind(null, tenantId, brandId, itemId, path)}
-            label={contentActionLabel(action)}
-            pendingLabel="กำลังบันทึก…"
-          />
-        ))}
-        <Link href={`${content}/calendar`} className={buttonClass('ghost')}>
-          ดูในปฏิทิน
-        </Link>
-      </div>
     </div>
   );
 }

@@ -3,23 +3,27 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { reviewPortalItemAction } from '../../../../../../../../portal-actions';
+import { stageOf } from '../../../../../../../../../server/content/stages';
 import { portalAccess, portalBrandPath } from '../../../../../../../../../server/portal/access';
 import { load, membershipOf, requireApi } from '../../../../../../../../../server/request';
-import { Badge, Card } from '../../../../../../../../../ui/components';
+import { StageTag } from '../../../../../../../../../ui/content-cards';
 import {
   contentChannelLabel,
   contentFormatLabel,
-  contentStatusLabel,
-  STATUS_TONE,
 } from '../../../../../../../../../ui/content-labels';
+import { mediaFolder } from '../../../../../../../../../ui/content-media';
 import { ContentPreview, GuardrailFindings } from '../../../../../../../../../ui/content-view';
-import { ContentMediaGallery, mediaFolder } from '../../../../../../../../../ui/content-media';
 import { formatDateTime } from '../../../../../../../../../ui/format';
 import { PortalReviewForm } from '../../../../../../../../../ui/forms/portal-review-form';
+import { TakeAway } from '../../../../../../../../../ui/ready-files';
+import { SetViewer } from '../../../../../../../../../ui/set-viewer';
 
 export const metadata: Metadata = { title: 'ตรวจคอนเทนต์' };
 
-/** One content item for the client to read in full, with the words the check marked, and decide. */
+/**
+ * One piece for the client (ADR 0055): its files large, the decision beside them, then the caption.
+ * What the word check found is shown only when it found something.
+ */
 export default async function PortalContentReviewPage({
   params,
 }: {
@@ -42,47 +46,75 @@ export default async function PortalContentReviewPage({
     ]),
   );
   const open = (item.allowedActions as readonly string[]).includes('approve');
+  const ready = stageOf(item.status) === 'ready';
+  const folder = mediaFolder(tenantId, brandId);
+  const check = item.guardrailCheck;
+  const flagged =
+    check !== undefined && check.findings.length + check.missingDisclaimers.length > 0;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link href={list} className="text-sm text-slate-500 hover:text-slate-800">
-          ← รออนุมัติ
+      <div>
+        <Link
+          href={ready ? portalBrandPath(tenantId, brandId, '/approved') : list}
+          className="text-sm text-slate-600 underline hover:text-slate-900"
+        >
+          {ready ? '← อนุมัติแล้ว' : '← รออนุมัติ'}
         </Link>
-        <Badge tone={STATUS_TONE[item.status]}>{contentStatusLabel(item.status)}</Badge>
-        <span className="text-sm text-slate-500">
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <h2 className="text-2xl leading-tight font-bold">{item.title}</h2>
+          <StageTag status={item.status} forClient />
+        </div>
+        <p className="mt-1 text-sm text-slate-600">
           {contentFormatLabel(item.format)} · {contentChannelLabel(item.channel)}
           {item.plannedAt === undefined ? '' : ` · วางแผนเผยแพร่ ${formatDateTime(item.plannedAt)}`}
-        </span>
+        </p>
       </div>
-      <Card title="เนื้อหา">
-        <ContentPreview item={item} />
-      </Card>
-      <Card title="รูปและวิดีโอ">
-        <ContentMediaGallery files={files} folder={mediaFolder(tenantId, brandId)} />
-      </Card>
-      <Card title="คำที่ระบบตรวจพบ">
-        <GuardrailFindings item={item} />
-      </Card>
-      <Card title="การตัดสินใจของคุณ">
-        {open && access.approveContent ? (
-          <PortalReviewForm
-            action={reviewPortalItemAction.bind(null, 'content', tenantId, brandId, itemId)}
-            idPrefix={`content-${itemId}`}
-            changesHint="จำเป็นเมื่อขอให้แก้ไข บอกให้ชัดว่าต้องเปลี่ยนตรงไหน ทีมงานจะแก้แล้วส่งให้ตรวจอีกครั้ง"
-          />
-        ) : open ? (
-          <p className="text-sm text-slate-600">รอผู้อนุมัติฝั่งลูกค้าตัดสิน บัญชีของคุณดูได้อย่างเดียว</p>
-        ) : (
-          <p className="text-sm text-slate-600">
-            รายการนี้ไม่ได้รออนุมัติแล้ว
-            {item.decision === undefined
-              ? ''
-              : ` · ${item.decision.outcome === 'approved' ? 'อนุมัติ' : 'ขอให้แก้ไข'}เมื่อ ${formatDateTime(item.decision.at)}`}
-            {item.decision?.comment === undefined ? '' : `: ${item.decision.comment}`}
-          </p>
-        )}
-      </Card>
+
+      <div className="grid items-start gap-x-9 gap-y-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <SetViewer files={files} folder={folder} title={item.title} downloadable={ready} />
+        <div className="space-y-7">
+          {open && access.approveContent ? (
+            <section>
+              <h3 className="mb-2 text-lg font-semibold">ชิ้นนี้โอเคไหม</h3>
+              <PortalReviewForm
+                action={reviewPortalItemAction.bind(null, 'content', tenantId, brandId, itemId)}
+                idPrefix={`content-${itemId}`}
+                approveLabel={files.length > 1 ? 'อนุมัติทั้งชุด' : 'อนุมัติ'}
+                changesHint="ถ้าอยากให้แก้ บอกจุดที่ต้องแก้ เช่น ราคาในภาพที่ 4 ทีมงานจะแก้แล้วส่งให้ดูอีกครั้ง"
+              />
+            </section>
+          ) : open ? (
+            <p className="text-slate-600">รอผู้อนุมัติฝั่งลูกค้าตัดสิน บัญชีของคุณดูได้อย่างเดียว</p>
+          ) : (
+            <div className="space-y-4">
+              <p
+                className={`rounded-xl px-4 py-3 ${ready ? 'bg-green-50 text-green-900' : 'bg-slate-100'}`}
+              >
+                {ready ? <b>อนุมัติแล้ว</b> : 'รายการนี้ไม่ได้รออนุมัติแล้ว'}
+                {item.decision === undefined ? '' : ` ${formatDateTime(item.decision.at)}`}
+                {item.decision?.comment === undefined ? null : (
+                  <>
+                    <br />
+                    {item.decision.comment}
+                  </>
+                )}
+              </p>
+              {ready ? <TakeAway item={item} hasFiles={files.length > 0} folder={folder} /> : null}
+            </div>
+          )}
+          <section className="border-t border-slate-200 pt-5">
+            <h3 className="mb-2 text-lg font-semibold">แคปชัน</h3>
+            <ContentPreview item={item} captionOnly />
+          </section>
+          {flagged ? (
+            <section className="border-t border-slate-200 pt-5">
+              <h3 className="mb-2 text-lg font-semibold">คำที่ระบบอยากให้ดู</h3>
+              <GuardrailFindings item={item} />
+            </section>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

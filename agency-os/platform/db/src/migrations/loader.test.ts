@@ -104,6 +104,10 @@ describe('loadMigrations', () => {
       'content_media',
       'content_publishing',
       'content_media_reviews',
+      'content_media_sets',
+      'content_media_sets_validate',
+      'content_items_team_passed_idx',
+      'brand_tools',
     ]);
   });
 });

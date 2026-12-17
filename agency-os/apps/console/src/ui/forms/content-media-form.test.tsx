@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IMAGE_ID, imageFile, VIDEO_ID, videoFile } from '../../../test/content-media-fixtures';
 import type { FormState } from '../../server/actions/form-state';
-import { clipLength, ContentMediaGallery } from '../content-media';
 import { ContentMediaForm } from './content-media-form';
 
 afterEach(() => {
@@ -29,6 +28,7 @@ function show(
       files={files}
       library={library}
       folder="/content-media/t/b"
+      maxFiles={10}
       action={action}
     />,
   );
@@ -38,24 +38,6 @@ function show(
 const photo = (name = 'roof.jpg') => new File(['x'], name, { type: 'image/jpeg' });
 const picker = () => screen.getByLabelText<HTMLInputElement>('เพิ่มรูปหรือวิดีโอ');
 const uploadButton = () => screen.getByRole('button', { name: 'อัปโหลด' });
-
-describe('ContentMediaGallery', () => {
-  it('shows pictures and clips in order, and says what AI made', () => {
-    render(<ContentMediaGallery files={[imageFile(), videoFile()]} folder="/content-media/t/b" />);
-    expect(screen.getByAltText('ราคาหลังคาเมทัลชีท').getAttribute('src')).toBe(
-      `/content-media/t/b/${IMAGE_ID}`,
-    );
-    expect(screen.getByLabelText('สื่อชิ้นที่ 2').tagName).toBe('VIDEO');
-    expect(screen.getByText('สร้างด้วย AI')).toBeTruthy();
-    expect(screen.getByText(/1:05 นาที/)).toBeTruthy();
-  });
-
-  it('says when there is nothing, and reads lengths plainly', () => {
-    render(<ContentMediaGallery files={[]} folder="/x" />);
-    expect(screen.getByText(/ยังไม่มีรูปหรือวิดีโอ/)).toBeTruthy();
-    expect([200, 15_000, 60_000].map(clipLength)).toEqual(['0:01', '0:15', '1:00']);
-  });
-});
 
 describe('ContentMediaForm', () => {
   it('reorders, removes and reuses files, saving each time', async () => {

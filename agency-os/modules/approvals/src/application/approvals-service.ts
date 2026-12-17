@@ -61,6 +61,8 @@ export interface ListPendingQuery {
   readonly tenantId: TenantId;
   readonly userId: UserId;
   readonly page: Page;
+  /** Kinds this reader may not see, not even that one waits. */
+  readonly hiddenKinds?: readonly string[] | undefined;
 }
 
 export interface ExpireApprovalCommand {
@@ -235,7 +237,7 @@ export function createApprovalsService(deps: ApprovalsServiceDependencies): Appr
 
     listPending: (query) =>
       deps.uow.run({ tenantId: query.tenantId, userId: query.userId }, async (tx) => {
-        const items = await tx.approvals.listByStatus('pending', query.page);
+        const items = await tx.approvals.listByStatus('pending', query.page, query.hiddenKinds);
         const last = items.at(-1);
         return items.length === query.page.limit && last !== undefined
           ? { items, next: { createdAt: last.createdAt, id: last.id } }

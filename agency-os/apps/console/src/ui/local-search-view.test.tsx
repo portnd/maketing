@@ -376,7 +376,7 @@ describe('views', () => {
         }}
       />,
     );
-    expect(screen.getByText('ยังไม่ได้เก็บ baseline (เก็บได้ในแท็บวิจัยแบรนด์)')).toBeTruthy();
+    expect(screen.getByText('ยังไม่ได้เก็บ baseline (เก็บได้ในหน้าวิจัยตลาด)')).toBeTruthy();
   });
 
   it('lists fact checks with the fix at the source', () => {

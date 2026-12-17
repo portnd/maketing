@@ -321,6 +321,36 @@ describe('brand brain (PostgreSQL + pgvector)', () => {
     });
   });
 
+  describe('extra tools (ADR 0056)', () => {
+    it('switches tools on and off, audits it and keeps it inside the workspace', async () => {
+      const tenant = await newTenant();
+      const other = await newTenant();
+      const brandId = await brandFor(tenant);
+      const set = (tools: readonly string[], as = tenant) =>
+        service.setTools({ tenantId: as.tenantId, brandId, actor: user(as), tools });
+      expect(await set(['ads', 'booking'])).toMatchObject({
+        ok: true,
+        value: { id: brandId, tools: ['booking', 'ads'] },
+      });
+      expect(await set(['solar'])).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+      expect(await set([], other)).toMatchObject({ error: { code: 'NOT_FOUND' } });
+      const read = () => service.getBrand({ tenantId: tenant.tenantId, brandId });
+      expect(await read()).toMatchObject({ value: { tools: ['booking', 'ads'] } });
+      expect(await set([])).toMatchObject({ value: { tools: [] } });
+      const audit = await admin((client) =>
+        client.query<{ metadata: unknown }>(
+          `SELECT metadata FROM core.audit_events
+            WHERE tenant_id = $1 AND action = 'brand.tools_set' ORDER BY seq`,
+          [tenant.tenantId],
+        ),
+      );
+      expect(audit.rows.map((row) => row.metadata)).toEqual([
+        { tools: ['booking', 'ads'], previousTools: [] },
+        { tools: [], previousTools: ['booking', 'ads'] },
+      ]);
+    });
+  });
+
   describe('documents', () => {
     it('stores the document and its chunks, audits it and publishes brand_document.added', async () => {
       const tenant = await newTenant();

@@ -1,0 +1,67 @@
+import type { ContentItem, ContentStatus } from '../api/client';
+
+/** Where a piece of work stands, in the words the team uses (ADR 0055): five steps to a file. */
+
+export const STAGES = ['making', 'team', 'client', 'fix', 'ready'] as const;
+export type Stage = (typeof STAGES)[number];
+
+const STAGE_OF: Readonly<Record<ContentStatus, Stage | undefined>> = {
+  idea: 'making',
+  draft: 'making',
+  in_review: 'team',
+  client_review: 'client',
+  changes_requested: 'fix',
+  approved: 'ready',
+  scheduled: 'ready',
+  published: 'ready',
+  archived: undefined,
+};
+
+export const STAGE_LABEL: Readonly<Record<Stage, string>> = {
+  making: 'กำลังผลิต',
+  team: 'รอเราตรวจ',
+  client: 'รอลูกค้าอนุมัติ',
+  fix: 'ต้องแก้',
+  ready: 'พร้อมใช้',
+};
+
+export const stageOf = (status: ContentStatus): Stage | undefined => STAGE_OF[status];
+
+export function inStage<T extends Pick<ContentItem, 'status'>>(
+  items: readonly T[],
+  stage: Stage,
+): T[] {
+  return items.filter((item) => stageOf(item.status) === stage);
+}
+
+export function countStages(
+  items: readonly Pick<ContentItem, 'status'>[],
+): Readonly<Record<Stage, number>> {
+  const counts = { making: 0, team: 0, client: 0, fix: 0, ready: 0 };
+  for (const item of items) {
+    const stage = stageOf(item.status);
+    if (stage !== undefined) counts[stage] += 1;
+  }
+  return counts;
+}
+
+/** The step asked for in the address; anything else shows all the work in hand. */
+export function parseStage(
+  value: string | readonly string[] | undefined,
+): Exclude<Stage, 'ready'> | undefined {
+  return (['making', 'team', 'client', 'fix'] as const).find((stage) => stage === value);
+}
+
+/** What a ready set can be narrowed to. */
+export const FILE_USES = ['clip', 'feed', 'story'] as const;
+export type FileUse = (typeof FILE_USES)[number];
+
+export function parseFileUse(value: string | readonly string[] | undefined): FileUse | undefined {
+  return FILE_USES.find((use) => use === value);
+}
+
+export function hasUse(item: Pick<ContentItem, 'media'>, use: FileUse): boolean {
+  const { media } = item;
+  if (media === undefined) return false;
+  return { clip: media.clips, feed: media.feed, story: media.stories }[use] > 0;
+}

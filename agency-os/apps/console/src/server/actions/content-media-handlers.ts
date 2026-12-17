@@ -6,7 +6,11 @@ import { field, invalidForm } from './form-state';
 import type { Outcome } from './handlers';
 import { id } from './inputs';
 
-const request = z.tuple([id, id, id, z.array(id).max(10)]);
+/** How many files an item holds (modules/content): a post, or a whole set (ADR 0055). */
+export const MAX_MEDIA_FILES = { post: 10, set: 30 } as const;
+
+// The API knows the item's format and applies the smaller limit to a post.
+const request = z.tuple([id, id, id, z.array(id).max(MAX_MEDIA_FILES.set)]);
 
 /** Sets a post's files in order (ADR 0053). The API checks the status, the format and the brand. */
 export async function setContentMedia(
@@ -15,7 +19,7 @@ export async function setContentMedia(
 ): Promise<Outcome> {
   const input = request.safeParse(raw);
   if (!input.success) {
-    return { state: { status: 'error', message: 'ใส่ได้ไม่เกิน 10 ไฟล์ กรุณารีเฟรชหน้าแล้วลองใหม่' } };
+    return { state: { status: 'error', message: 'ใส่ไฟล์ได้ไม่เกิน 30 ไฟล์ กรุณารีเฟรชหน้าแล้วลองใหม่' } };
   }
   const [tenantId, brandId, itemId, assetIds] = input.data;
   const revalidate = `${contentPath(tenantId, brandId)}/${itemId}`;

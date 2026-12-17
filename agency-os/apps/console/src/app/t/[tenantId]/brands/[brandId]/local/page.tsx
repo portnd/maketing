@@ -252,7 +252,7 @@ export default async function LocalSearchPage({
       <Card title="หน้าบริการตามพื้นที่">
         <p className="mb-3 text-xs text-slate-600">
           หนึ่งไอเดียต่อพื้นที่ให้บริการใน Brand Profile ที่มี keyword จากงานวิจัยแบรนด์
-          ส่งเข้าแท็บคอนเทนต์เป็นไอเดียบทความเว็บไซต์ พื้นที่ที่ไม่มีคนค้นหาจะไม่ได้หน้า (กันหน้าซ้ำที่ Google ลดอันดับ)
+          ส่งเข้าหน้าคอนเทนต์เป็นไอเดียบทความเว็บไซต์ พื้นที่ที่ไม่มีคนค้นหาจะไม่ได้หน้า (กันหน้าซ้ำที่ Google ลดอันดับ)
         </p>
         <AreaPageList pages={areaPages} />
         {access.write ? (

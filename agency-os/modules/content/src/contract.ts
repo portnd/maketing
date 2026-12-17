@@ -25,6 +25,7 @@ export {
   type ContentChannel,
   type ContentFormat,
   type ContentGoal,
+  READY_STATUSES,
   type ContentStatus,
   type HookType,
 } from './domain/content-item.js';
@@ -65,7 +66,10 @@ export {
   MAX_ALT_TEXT_CHARS,
   MAX_ITEM_MEDIA,
   MAX_MEDIA_BYTES,
+  MAX_POST_MEDIA,
   MAX_RIGHTS_NOTE_CHARS,
+  MAX_SET_CLIPS,
+  MAX_SET_MEDIA,
   MEDIA_ORIGINS,
   MEDIA_SOURCES,
   type MediaOrigin,

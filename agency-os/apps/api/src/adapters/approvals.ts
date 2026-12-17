@@ -29,6 +29,7 @@ export function createApprovalsAdapter(service: ApprovalsService): ApprovalsPort
       const result = await service.listPending({
         tenantId: scope.tenantId,
         userId: scope.userId,
+        hiddenKinds: page.hiddenKinds,
         page: {
           limit: page.limit,
           ...(page.after && {

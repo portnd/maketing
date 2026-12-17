@@ -179,6 +179,7 @@ describe('content (PostgreSQL)', () => {
     brandId: ref.brandId,
     itemId: item.id,
     actor: WRITER,
+    side: 'team' as const,
   });
 
   it("keeps an item's goal inside the brand's playbook (ADR 0049)", async () => {
@@ -289,7 +290,7 @@ describe('content (PostgreSQL)', () => {
       liveUrl: 'https://www.instagram.com/p/abc/',
       publishedAt: new Date(NOW),
     });
-    expect(value(await service.getItem({ ...ref, itemId: item.id }))).toEqual({
+    expect(value(await service.getItem({ ...ref, side: 'team', itemId: item.id }))).toEqual({
       item: published,
       metrics: null,
     });
@@ -388,6 +389,72 @@ describe('content (PostgreSQL)', () => {
     });
   });
 
+  it('shows the client an item only after the team, and records whose decision it was', async () => {
+    const ref = await brand();
+    const item = await created(ref, { plannedAt: new Date('2026-12-04T05:00:00Z') });
+    const team = { ...at(ref, item), userId: ref.reviewer };
+    const client = { ...team, side: 'client' as const };
+    const seen = async () => ({
+      item: (await service.getItem(client)).ok,
+      listed: value(await service.listItems({ ...ref, side: 'client', limit: 10 })).items.length,
+      planned: value(
+        await service.calendar({ ...ref, side: 'client', period: 'week', date: '2026-12-04' }),
+      ).items.length,
+    });
+    const hidden = { item: false, listed: 0, planned: 0 };
+    const notFound = { ok: false, error: { code: 'NOT_FOUND' } };
+    expect(await seen()).toEqual(hidden);
+    const approvalId = value(await service.submit(team)).review?.approvalId ?? '';
+    expect(await seen()).toEqual(hidden);
+    expect(await service.approve(client)).toMatchObject(notFound);
+    expect(await service.requestChanges({ ...client, comment: 'x' })).toMatchObject(notFound);
+    // Asking for a status of the team's gives nothing, not an error that confirms it exists.
+    const asked = { ...ref, side: 'client' as const, limit: 10, status: 'in_review' as const };
+    expect(value(await service.listItems(asked)).items).toEqual([]);
+
+    const passed = value(await service.passToClient(team));
+    expect(passed).toMatchObject({
+      status: 'client_review',
+      teamPass: { by: ref.reviewer, at: new Date(NOW) },
+    });
+    expect(await seen()).toEqual({ item: true, listed: 1, planned: 1 });
+    // One approval request stays open through both looks.
+    expect(await approvalOf(approvalId)).toMatchObject({ status: 'pending' });
+    expect(await service.passToClient(team)).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT' },
+    });
+
+    const approved = value(await service.approve({ ...client, comment: 'สวยแล้ว' }));
+    expect(approved).toMatchObject({
+      status: 'approved',
+      decision: { side: 'client', by: ref.reviewer, comment: 'สวยแล้ว' },
+      teamPass: { by: ref.reviewer },
+    });
+    expect(value(await service.getItem(client)).item).toEqual(approved);
+    expect(await approvalOf(approvalId)).toMatchObject({ status: 'approved' });
+    const audit = await auditOf(ref.tenantId);
+    expect(audit.map((event) => event.action)).toContain('content.passed_to_client');
+    expect(audit.at(-1)).toMatchObject({
+      action: 'content.approved',
+      metadata: { from: 'client_review', to: 'approved', approvalId, side: 'client' },
+    });
+  });
+
+  it('hides an item again when the client or the team sends it back', async () => {
+    const ref = await brand();
+    const item = await created(ref);
+    const team = { ...at(ref, item), userId: ref.reviewer };
+    const client = { ...team, side: 'client' as const };
+    for (const side of [client, team]) {
+      value(await service.submit(team));
+      value(await service.passToClient(team));
+      const back = value(await service.requestChanges({ ...side, comment: 'เปลี่ยนรูปแรก' }));
+      expect(back.decision?.side).toBe(side.side);
+      expect(await service.getItem(client)).toMatchObject({ ok: false });
+    }
+  });
+
   it('refuses transitions the lifecycle does not allow, and decisions on another kind', async () => {
     const ref = await brand();
     const idea = await created(ref, { body: '' }, 'idea');
@@ -440,7 +507,9 @@ describe('content (PostgreSQL)', () => {
         error: { code: 'CONFLICT', details: { reason: 'no_approved_profile' } },
       });
     }
-    expect(value(await service.getItem({ ...ref, itemId: item.id })).item.status).toBe('draft');
+    expect(
+      value(await service.getItem({ ...ref, side: 'team', itemId: item.id })).item.status,
+    ).toBe('draft');
   });
 
   it('stores a guardrail check on a draft and reads it back exactly', async () => {
@@ -453,7 +522,8 @@ describe('content (PostgreSQL)', () => {
       ['hashtags', 0],
       ['media_notes', null],
     ]);
-    const stored = value(await service.getItem({ ...ref, itemId: item.id })).item.guardrailCheck;
+    const stored = value(await service.getItem({ ...ref, side: 'team', itemId: item.id })).item
+      .guardrailCheck;
     expect(stored).toEqual(check);
     expect((await auditOf(ref.tenantId)).at(-1)).toMatchObject({
       action: 'content.guardrails_checked',
@@ -485,14 +555,18 @@ describe('content (PostgreSQL)', () => {
     const b = await created(ref, { title: 'B' });
     const c = await created(ref, { title: 'C' });
     value(await service.archive(at(ref, a)));
-    const page = value(await service.listItems({ ...ref, limit: 1 }));
+    const page = value(await service.listItems({ ...ref, side: 'team', limit: 1 }));
     expect(page.items.map((item) => item.title)).toEqual(['C']);
     expect(page.nextBefore).toBe(c.id);
-    const rest = value(await service.listItems({ ...ref, limit: 10, before: page.nextBefore }));
-    expect(rest).toEqual({ items: [expect.objectContaining({ id: b.id })] });
-    const archived = value(await service.listItems({ ...ref, limit: 10, status: 'archived' }));
+    const rest = value(
+      await service.listItems({ ...ref, side: 'team', limit: 10, before: page.nextBefore }),
+    );
+    expect(rest).toEqual({ items: [expect.objectContaining({ id: b.id })], media: new Map() });
+    const archived = value(
+      await service.listItems({ ...ref, side: 'team', limit: 10, status: 'archived' }),
+    );
     expect(archived.items.map((item) => item.id)).toEqual([a.id]);
-    expect(await service.listItems({ ...ref, limit: 0 })).toMatchObject({
+    expect(await service.listItems({ ...ref, side: 'team', limit: 0 })).toMatchObject({
       ok: false,
       error: { code: 'VALIDATION_FAILED' },
     });
@@ -513,12 +587,18 @@ describe('content (PostgreSQL)', () => {
     await created(ref, { title: 'Unplanned' });
     const gone = await created(ref, { title: 'Gone', plannedAt: new Date('2026-12-02T05:00:00Z') });
     value(await service.archive(at(ref, gone)));
-    const week = value(await service.calendar({ ...ref, period: 'week', date: '2026-12-02' }));
+    const week = value(
+      await service.calendar({ ...ref, side: 'team', period: 'week', date: '2026-12-02' }),
+    );
     expect(week.window).toMatchObject({ from: '2026-11-30', to: '2026-12-07' });
     expect(week.items.map((item) => item.id)).toEqual([monday.id, sunday.id]);
-    const month = value(await service.calendar({ ...ref, period: 'month', date: '2026-12-15' }));
+    const month = value(
+      await service.calendar({ ...ref, side: 'team', period: 'month', date: '2026-12-15' }),
+    );
     expect(month.items.map((item) => item.title)).toEqual(['Sun', 'Next Mon']);
-    expect(await service.calendar({ ...ref, period: 'week', date: '2026-02-30' })).toMatchObject({
+    expect(
+      await service.calendar({ ...ref, side: 'team', period: 'week', date: '2026-02-30' }),
+    ).toMatchObject({
       ok: false,
       error: { code: 'VALIDATION_FAILED' },
     });
@@ -573,7 +653,9 @@ describe('content (PostgreSQL)', () => {
         metrics: { reach: 800, engagements: 20, linkClicks: 4, bookings: 1 },
       }),
     );
-    expect(value(await service.getItem({ ...ref, itemId: reel.id })).metrics).toMatchObject({
+    expect(
+      value(await service.getItem({ ...ref, side: 'team', itemId: reel.id })).metrics,
+    ).toMatchObject({
       reach: 5_000,
       engagements: 400,
       linkClicks: 30,
@@ -643,14 +725,19 @@ describe('content (PostgreSQL)', () => {
       await service.createItem({ ...unknownBrand, input: draft(), status: 'idea', actor: WRITER }),
     ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
     for (const result of [
-      await service.listItems({ ...unknownBrand, limit: 10 }),
-      await service.calendar({ ...unknownBrand, period: 'week', date: '2026-12-02' }),
+      await service.listItems({ ...unknownBrand, side: 'team', limit: 10 }),
+      await service.calendar({ ...unknownBrand, side: 'team', period: 'week', date: '2026-12-02' }),
       await service.metricsSummary({ ...unknownBrand, from: '2026-12-01', to: '2026-12-02' }),
     ]) {
       expect(result).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
     }
     // Their item id, my tenant: invisible, even with the right brand id.
-    const crossed = { tenantId: mine.tenantId, brandId: theirs.brandId, itemId: item.id };
+    const crossed = {
+      tenantId: mine.tenantId,
+      brandId: theirs.brandId,
+      itemId: item.id,
+      side: 'team' as const,
+    };
     expect(await service.getItem(crossed)).toMatchObject({
       ok: false,
       error: { code: 'NOT_FOUND' },
@@ -660,6 +747,7 @@ describe('content (PostgreSQL)', () => {
       await service.submit({ ...crossed, actor: WRITER }),
       await service.checkGuardrails({ ...crossed, actor: WRITER }),
       await service.archive({ ...crossed, actor: WRITER }),
+      await service.passToClient({ ...crossed, userId: mine.reviewer }),
       await service.approve({ ...crossed, userId: mine.reviewer }),
       await service.recordMetrics({
         ...crossed,
@@ -670,7 +758,7 @@ describe('content (PostgreSQL)', () => {
       expect(result).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
     }
     // Nor under one of my own brands.
-    expect(await service.getItem({ ...mine, itemId: item.id })).toMatchObject({
+    expect(await service.getItem({ ...mine, side: 'team', itemId: item.id })).toMatchObject({
       ok: false,
       error: { code: 'NOT_FOUND' },
     });
@@ -771,7 +859,7 @@ describe('content (PostgreSQL)', () => {
       variantLabel: 'a',
     });
     expect(checked.at(-1)).toEqual([known]);
-    const ats = { tenantId: ref.tenantId, brandId: ref.brandId, itemId: item.id, actor: WRITER };
+    const ats = at(ref, item);
     expect(
       await briefed.updateItem({ ...ats, input: { trendSignalIds: [ids.next()] } }),
     ).toMatchObject({ ok: false, error: { details: { field: 'trendSignalIds' } } });
@@ -915,7 +1003,7 @@ describe('content (PostgreSQL)', () => {
 
     // The persona turns stale: the item keeps it through edits, but cannot switch audience with it.
     uses.set(b2c, { usable: false, reason: 'not_confirmed' });
-    const ats = { tenantId: ref.tenantId, brandId: ref.brandId, itemId: item.id, actor: WRITER };
+    const ats = at(ref, item);
     expect(
       value(await withPersonas.updateItem({ ...ats, input: { personaId: b2c, title: 'ใหม่' } })),
     ).toMatchObject({ personaId: b2c, title: 'ใหม่' });
@@ -1016,7 +1104,10 @@ describe('content (PostgreSQL)', () => {
       submitted_at: null,
       submitted_by_type: null,
       submitted_by_id: null,
+      team_passed_by: null,
+      team_passed_at: null,
       decision: null,
+      decision_side: null,
       decided_by: null,
       decided_at: null,
       decision_comment: null,
@@ -1108,7 +1199,12 @@ describe('content (PostgreSQL)', () => {
       [{ guardrail_check: '[]' }, 'items_guardrail_check_object'],
       [{ submitted_at: NOW }, 'items_submission_complete'],
       [{ status: 'in_review' }, 'items_review_complete'],
+      [{ status: 'client_review' }, 'items_review_complete'],
+      [{ team_passed_at: NOW }, 'items_team_pass_complete'],
+      [{ decision_side: 'team' }, 'items_decision_side_valid'],
       [{ decision: 'approved' }, 'items_decision_complete'],
+      [{ format: 'media_set' }, 'items_format_fits_channel'],
+      [{ format: 'media_set', channel: 'multi', body: 'a'.repeat(2_201) }, 'items_body_length'],
       [{ decision_comment: 'x' }, 'items_comment_needs_decision'],
       [{ status: 'approved' }, 'items_approved_by_a_person'],
       [{ status: 'changes_requested' }, 'items_changes_explained'],
@@ -1143,6 +1239,10 @@ describe('content (PostgreSQL)', () => {
           client.query(`UPDATE content.items SET ${set} WHERE id = $1`, [item.id]),
         );
       await expect(update('planned_at = NULL')).rejects.toThrow('items_scheduled_has_time');
+      // The client cannot have decided on what the team never passed.
+      await expect(update("decision_side = 'client'")).rejects.toThrow(
+        'items_client_decides_after_team',
+      );
       const plain = await created(ref);
       await expect(
         withClient(adminUrl, (client) =>

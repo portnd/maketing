@@ -176,7 +176,7 @@ describe('launch handlers', () => {
       ),
     ).toEqual({
       status: 'error',
-      message: 'งานวิจัยแบรนด์ยังไม่ได้รับอนุมัติ อนุมัติในแท็บวิจัยแบรนด์ก่อน',
+      message: 'งานวิจัยแบรนด์ยังไม่ได้รับอนุมัติ อนุมัติในหน้าวิจัยตลาดก่อน',
     });
     expect(await launchAttempt(refuse(new ApiProblem(403, 'FORBIDDEN', undefined)), 'x')).toEqual({
       status: 'error',

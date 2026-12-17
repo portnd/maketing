@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ContentMediaFile } from '../server/api/content-media-client';
-import { Badge, EmptyState } from './components';
+import { Badge } from './components';
 
 /** The files of a post (ADR 0053), shown to the writer, the reviewer and the client. */
 
@@ -63,25 +63,5 @@ export function MediaFigure({
         {file.durationMs === undefined ? '' : ` · ${clipLength(file.durationMs)} นาที`}
       </figcaption>
     </figure>
-  );
-}
-
-/** Every file in the order it goes out: what the reviewer approves together with the words. */
-export function ContentMediaGallery({
-  files,
-  folder,
-}: {
-  readonly files: readonly ContentMediaFile[];
-  readonly folder: string;
-}): ReactNode {
-  if (files.length === 0) return <EmptyState>ยังไม่มีรูปหรือวิดีโอของโพสต์นี้</EmptyState>;
-  return (
-    <ol className="grid gap-4 sm:grid-cols-2" aria-label="สื่อของโพสต์">
-      {files.map((file, index) => (
-        <li key={file.id}>
-          <MediaFigure file={file} folder={folder} position={index + 1} />
-        </li>
-      ))}
-    </ol>
   );
 }

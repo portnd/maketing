@@ -62,6 +62,10 @@ export {
 } from './domain/calendar.js';
 export {
   allowedActions,
+  CLIENT_VISIBLE_STATUSES,
+  isReady,
+  READY_STATUSES,
+  REVIEW_SIDES,
   BODY_LIMITS,
   CONTENT_ACTIONS,
   CONTENT_AUDIENCES,
@@ -103,6 +107,8 @@ export {
   type DecisionRecord,
   type HookType,
   type ReviewRecord,
+  type ReviewSide,
+  type TeamPass,
 } from './domain/content-item.js';
 export {
   CHECKED_FIELDS,
@@ -134,12 +140,16 @@ export { createContentReportingFacts } from './infrastructure/kysely-reporting-f
 export {
   createMediaLibraryService,
   MAX_MEDIA_LIST_LIMIT,
+  type MediaArchive,
   type MediaFile,
   type MediaLibraryService,
   type MediaPage,
 } from './application/media-service.js';
 export type {
+  ArchiveEntry,
   AssetRef,
+  ItemMediaSummary,
+  MediaArchiver,
   MediaAssetStore,
   MediaFetcher,
   MediaStore,
@@ -150,15 +160,21 @@ export {
   MAX_ALT_TEXT_CHARS,
   MAX_ITEM_MEDIA,
   MAX_MEDIA_BYTES,
+  MAX_POST_MEDIA,
   MAX_RIGHTS_NOTE_CHARS,
+  MAX_SET_CLIPS,
+  MAX_SET_MEDIA,
   MEDIA_ORIGINS,
   MEDIA_SOURCES,
+  MEDIA_USES,
+  mediaUse,
   type MediaAsset,
   type MediaAssetId,
   type MediaDescription,
   type MediaDescriptionChange,
   type MediaOrigin,
   type MediaSource,
+  type MediaUse,
 } from './domain/media.js';
 export {
   createMediaReviewService,
@@ -219,7 +235,13 @@ export {
   createChannelTokenReader,
   createPostingTenantDirectory,
 } from './infrastructure/kysely-publishing.js';
-export { createMediaLinks, mediaLinkKeySchema } from './infrastructure/media-link.js';
+export {
+  createMediaLinks,
+  createUploadTickets,
+  mediaLinkKeySchema,
+  type UploadTicket,
+} from './infrastructure/media-link.js';
+export { createZipArchiver } from './infrastructure/zip-archiver.js';
 export {
   createMetaChannelDirectory,
   createMetaPublisher,

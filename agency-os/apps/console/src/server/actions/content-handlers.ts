@@ -1,10 +1,12 @@
 import type { ApiClient, SimpleContentAction } from '../api/client';
 import {
+  ORDER_FILES,
   parseContentForm,
   parseMetricsForm,
+  parseOrderForm,
   parsePublishForm,
-  parseReviewForm,
   parseScheduleForm,
+  parseTeamReviewForm,
   simpleContentAction,
   type ContentForm,
 } from './content-inputs';
@@ -101,6 +103,39 @@ export async function createContentItem(
   return { state, redirectTo: `${contentPath(tenantId, brandId)}/${itemId}` };
 }
 
+/**
+ * Orders a new piece (ADR 0055): an idea for a whole set, whose brief says which files to make.
+ * Claude takes it from the queue in a chat; nothing is made or spent by pressing the button.
+ */
+export async function orderContentItem(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = ''] = checked;
+  const input = parseOrderForm(form);
+  if (!input.success) return { state: invalidForm(input.error) };
+  const { title, audience, files, detail } = input.data;
+  const wanted = `ไฟล์ที่ต้องการ: ${files.map((file) => ORDER_FILES[file]).join(', ')}`;
+  const state = await attempt(async () => {
+    await api.createContent(tenantId, brandId, {
+      status: 'idea',
+      format: 'media_set',
+      channel: 'multi',
+      audience,
+      language: 'th',
+      title,
+      mediaNotes: detail === '' ? wanted : `${wanted}\n\n${detail}`,
+    });
+  }, 'เข้าคิวผลิตแล้ว');
+  return state.status === 'success'
+    ? { state, redirectTo: `${contentPath(tenantId, brandId)}?stage=making` }
+    : { state };
+}
+
 export async function updateContentItem(
   api: ApiClient,
   rawTenantId: unknown,
@@ -142,7 +177,7 @@ export async function checkContentGuardrails(
 
 const MOVED: Readonly<Record<SimpleContentAction, string>> = {
   draft: 'เริ่มเขียนฉบับร่างแล้ว',
-  submit: 'ส่งตรวจแล้ว ผู้มีสิทธิ์อนุมัติจะเห็นในหน้านี้และในคิวอนุมัติ',
+  submit: 'ส่งตรวจแล้ว ทีมเราตรวจก่อน แล้วค่อยส่งให้ลูกค้า',
   unschedule: 'ยกเลิกการตั้งเวลาแล้ว',
   archive: 'เก็บเข้าคลังแล้ว',
   revise: 'นำกลับมาแก้ไขแล้ว ต้องส่งตรวจใหม่ก่อนเผยแพร่',
@@ -165,6 +200,12 @@ export async function moveContentItem(
   return { state, revalidate: `${contentPath(tenantId, brandId)}/${itemId}` };
 }
 
+const REVIEWED = {
+  pass_to_client: 'ส่งแล้ว ลูกค้าเห็นชิ้นนี้ในหน้าของลูกค้า',
+  approve: 'อนุมัติแล้ว ไฟล์อยู่ในไฟล์พร้อมใช้',
+  request_changes: 'ส่งกลับไปแก้แล้ว',
+} as const;
+
 export async function reviewContentItem(
   api: ApiClient,
   rawTenantId: unknown,
@@ -175,14 +216,16 @@ export async function reviewContentItem(
   const checked = ids(rawTenantId, rawBrandId, rawItemId);
   if (checked === undefined) return BAD_REFERENCE;
   const [tenantId = '', brandId = '', itemId = ''] = checked;
-  const input = parseReviewForm(form);
+  const input = parseTeamReviewForm(form);
   if (!input.success) return { state: invalidForm(input.error) };
-  const state = await attempt(
-    async () => {
-      await api.reviewContent(tenantId, brandId, itemId, input.data.decision, input.data.comment);
-    },
-    input.data.decision === 'approve' ? 'อนุมัติแล้ว' : 'ส่งกลับให้แก้ไขแล้ว',
-  );
+  const { decision, comment, soundHeard } = input.data;
+  const state = await attemptMedia(async () => {
+    if (decision === 'pass_to_client') {
+      await api.passContentToClient(tenantId, brandId, itemId, soundHeard);
+    } else {
+      await api.reviewContent(tenantId, brandId, itemId, decision, comment, soundHeard);
+    }
+  }, REVIEWED[decision]);
   return { state, revalidate: `${contentPath(tenantId, brandId)}/${itemId}` };
 }
 

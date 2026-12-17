@@ -14,7 +14,7 @@ import {
 
 const BASE = `/v1/tenants/${TENANT_A}/brands/${BRAND_ID}/content`;
 const ITEM = `${BASE}/items/${ITEM_1}`;
-const SCOPE = { tenantId: TENANT_A, userId: ALICE };
+const SCOPE = { tenantId: TENANT_A, userId: ALICE, side: 'team' as const };
 
 interface RouteCase {
   readonly name: string;
@@ -61,6 +61,13 @@ const ROUTES: readonly RouteCase[] = [
   },
   { name: 'start draft', method: 'POST', url: `${ITEM}/draft`, permission: 'content.write' },
   { name: 'submit', method: 'POST', url: `${ITEM}/submit`, permission: 'content.write' },
+  {
+    name: 'pass to client',
+    method: 'POST',
+    url: `${ITEM}/pass-to-client`,
+    permission: 'content.review',
+    payload: {},
+  },
   {
     name: 'approve',
     method: 'POST',
@@ -218,6 +225,44 @@ describe('content routes', () => {
     ]);
     const bad = await send({ method: 'GET', url: `${BASE}/items?cursor=garbage` });
     expect(bad.statusCode).toBe(400);
+  });
+
+  it('tells the module which side is asking, from the role alone', async () => {
+    const reads = [`${BASE}/items`, ITEM, `${BASE}/calendar?period=week&date=2026-12-02`];
+    for (const [role, side] of [
+      ['engineer', 'team'],
+      ['client_admin', 'client'],
+      ['client_viewer', 'client'],
+    ] as const) {
+      asRole(role);
+      for (const url of reads) await send({ method: 'GET', url });
+      expect(api.contentPort.calls.splice(0).map((call) => call.args[0])).toEqual(
+        reads.map(() => ({ ...SCOPE, side })),
+      );
+    }
+    asRole('client_approver');
+    const payload = { soundHeard: true };
+    await send({ method: 'POST', url: `${ITEM}/approve`, payload });
+    expect(api.contentPort.calls.at(-1)?.args).toEqual([
+      { ...SCOPE, side: 'client' },
+      BRAND_ID,
+      ITEM_1,
+      { outcome: 'approve', comment: undefined, soundHeard: true },
+    ]);
+    const claimed = await send({
+      method: 'POST',
+      url: `${ITEM}/approve`,
+      payload: { side: 'team' },
+    });
+    expect(claimed.statusCode).toBe(400);
+  });
+
+  it('passes an item on with what the person heard', async () => {
+    await send({ method: 'POST', url: `${ITEM}/pass-to-client`, payload: { soundHeard: true } });
+    expect(api.contentPort.calls[0]).toEqual({
+      method: 'passToClient',
+      args: [SCOPE, BRAND_ID, ITEM_1, true],
+    });
   });
 
   it('creates a draft by default, or an idea, with the validated body', async () => {

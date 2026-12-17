@@ -171,7 +171,7 @@ Steps:
 4. Look at the context: the offers and audiences in the profile and where each audience is reached (playbook.channelMix), Thai holidays and seasons in that week, and any availability, scheduling, stock or seasonal facts in the brand's documents (search_brand_documents).
 5. Propose 5–10 posts across the week: for each, the day and time (Bangkok), format, channel, audience, language, the lead goal, a working title, the hook and its hookType, the angle in one line, which brand facts it uses, which trend signals and lessons it builds on, which recommendation slot it follows (exploit or explore), and why (a result, a trend, a season, a gap). At most one post per channel per day; mark the pairs that are A/B variants.
 6. Ask the user which to make. For each chosen post, call find_winning_examples with its topic, format, channel and goal, draft it with the write_post rules (learning from the examples without copying them) and save it with create_content_draft (goal, hook, hookType, trendSignalIds, variantGroup and variantLabel, plannedAt); report the guardrail findings and fix them with update_content_draft, and put the returned trackingLink in the call to action.
-7. Submit only what the user asks you to submit, with submit_content_for_review, and remind them that a person with approval rights approves it in the Ops Console.
+7. Submit only what the user asks you to submit, with submit_content_for_review, and remind them that the team looks at it first in the Ops Console and the client then approves it in its portal.
 
 ${PERSONA_GUIDANCE}
 
@@ -195,7 +195,7 @@ ${CREATOR_ROLE}
 Steps:
 1. Call get_brand_profile without a version (stop if none is approved) and search_brand_documents for the facts this post needs; call list_playbook, list_trends and get_growth_scorecard to choose the goal, the hook and the trends to build on.
 2. Before drafting, call recommend_next_tests (slots: 1, channel: ${channel}) and find_winning_examples (the topic, format ${format}, channel ${channel} and the goal). Learn from the examples' hook, structure and call to action without copying their words or claims.
-3. Draft the post. Shape by format: carousel, one short block per slide (at most 10 slides) and the caption after; reel_script, a hook in the first 2 seconds, then shots with on-screen text and voice-over, and the caption; caption, 1–3 short paragraphs and one clear call to action for the goal; story, at most 3 frames; linkedin_post, for business buyers, professional and concrete; gbp_post, at most 1,500 characters with one call to action; blog_post, headings, plain answers and no keyword stuffing.
+3. Draft the post. Shape by format: carousel, one short block per slide (at most 10 slides) and the caption after; reel_script, a hook in the first 2 seconds, then shots with on-screen text and voice-over, and the caption; caption, 1–3 short paragraphs and one clear call to action for the goal; story, at most 3 frames; linkedin_post, for business buyers, professional and concrete; gbp_post, at most 1,500 characters with one call to action; media_set, the caption for a piece made as clips, feed images and stories together (channel multi); blog_post, headings, plain answers and no keyword stuffing.
 4. Suggest at most 10 relevant hashtags and the footage to use in mediaNotes (real footage of the brand's work over stock).
 5. Save it with create_content_draft with its goal, hook, hookType, trendSignalIds and, for an A/B pair, variantGroup and variantLabel. If it reports guardrail findings (the exact text found) or missing disclaimers, rewrite those parts and save again with update_content_draft until there are none, or explain any finding you believe is a false alarm. Put the returned trackingLink in the call to action.
 6. Show the user the final text, the trends, lessons, recommendation and examples it used (their itemIds), and ask whether to make its images or video first (the produce_media prompt) or submit it for review as it is. Files are fixed once it is in review.
@@ -313,7 +313,9 @@ export function registerPrompts(server: McpServer): void {
         brandId: z.uuid().describe('Brand id, from list_brands'),
         format: z
           .enum(CONTENT_FORMATS)
-          .describe('carousel, reel_script, caption, story, blog_post, linkedin_post or gbp_post'),
+          .describe(
+            'carousel, reel_script, caption, story, blog_post, linkedin_post, gbp_post or media_set',
+          ),
         channel: z
           .enum(CONTENT_CHANNELS)
           .describe('instagram, facebook, tiktok, linkedin, google_business, website or line'),

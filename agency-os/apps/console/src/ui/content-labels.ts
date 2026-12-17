@@ -20,6 +20,7 @@ const FORMAT: Readonly<Record<ContentFormat, string>> = {
   blog_post: 'บทความบล็อก',
   linkedin_post: 'โพสต์ LinkedIn',
   gbp_post: 'โพสต์ Google Business Profile',
+  media_set: 'ชุดไฟล์ (คลิป ฟีด สตอรี่)',
 };
 
 const CHANNEL: Readonly<Record<ContentChannel, string>> = {
@@ -30,14 +31,16 @@ const CHANNEL: Readonly<Record<ContentChannel, string>> = {
   google_business: 'Google Business Profile',
   website: 'เว็บไซต์',
   line: 'LINE OA',
+  multi: 'หลายช่องทาง',
 };
 
 const STATUS: Readonly<Record<ContentStatus, string>> = {
-  idea: 'ไอเดีย',
-  draft: 'ฉบับร่าง',
-  in_review: 'รอตรวจ',
-  approved: 'อนุมัติแล้ว',
-  changes_requested: 'ขอให้แก้ไข',
+  idea: 'อยู่ในคิวผลิต',
+  draft: 'กำลังผลิต',
+  in_review: 'รอเราตรวจ',
+  client_review: 'รอลูกค้าอนุมัติ',
+  approved: 'พร้อมใช้',
+  changes_requested: 'ต้องแก้',
   scheduled: 'ตั้งเวลาแล้ว',
   published: 'เผยแพร่แล้ว',
   archived: 'เก็บเข้าคลัง',
@@ -53,6 +56,7 @@ const LANGUAGE: Readonly<Record<'th' | 'en', string>> = { th: 'ไทย', en: '
 const ACTION: Readonly<Record<ContentAction, string>> = {
   start_draft: 'เริ่มเขียนฉบับร่าง',
   submit: 'ส่งตรวจ',
+  pass_to_client: 'ส่งให้ลูกค้าอนุมัติ',
   approve: 'อนุมัติ',
   request_changes: 'ขอให้แก้ไข',
   schedule: 'ตั้งเวลา',
@@ -118,6 +122,7 @@ export const STATUS_TONE: Readonly<
   idea: 'neutral',
   draft: 'neutral',
   in_review: 'warning',
+  client_review: 'info',
   approved: 'success',
   changes_requested: 'danger',
   scheduled: 'info',

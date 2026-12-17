@@ -1,4 +1,5 @@
 import {
+  BRAND_TOOLS,
   brandProfileSchema,
   DEFAULT_PAGE_SIZE,
   DEFAULT_SEARCH_LIMIT,
@@ -34,12 +35,17 @@ const brandView = z.object({
   claimPacks: z
     .array(z.enum(CLAIM_PACKS))
     .describe('Regulated claim families its copy can touch; empty = none applies'),
+  tools: z.array(z.enum(BRAND_TOOLS)).describe('Extra tools in its menus (ADR 0056)'),
   createdAt: z.iso.datetime(),
 });
 
 const businessModelBody = z.strictObject({
   businessModel: z.enum(BUSINESS_MODELS),
   claimPacks: z.array(z.enum(CLAIM_PACKS)).max(CLAIM_PACKS.length),
+});
+
+const toolsBody = z.strictObject({
+  tools: z.array(z.enum(BRAND_TOOLS)).max(BRAND_TOOLS.length),
 });
 
 const documentView = z.object({
@@ -239,6 +245,31 @@ export const brandBrainRoutes: FastifyPluginCallbackZod<{
           requireTenantScope(request.principal),
           request.params.brandId,
           request.body,
+        ),
+      ),
+  );
+
+  app.put(
+    '/v1/tenants/:tenantId/brands/:brandId/tools',
+    {
+      config: { access: access.tenant('brand.profile.approve') },
+      schema: {
+        summary: "Switch the brand's extra tools on and off (ADR 0056)",
+        description:
+          'Booking, the B2B pipeline and ads appear in the menus only when on. It grants no ' +
+          'permission and deletes nothing. Audited.',
+        tags: ['brand-brain'],
+        params: brandParams,
+        body: toolsBody,
+        response: { 200: brandView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await brandBrain.setTools(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.body.tools,
         ),
       ),
   );

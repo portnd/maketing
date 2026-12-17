@@ -1,11 +1,18 @@
 import type { ContentMediaAssets, ScopedTransaction } from '@agency-os/db';
 import type { TenantId } from '@agency-os/kernel';
 import { sql, type Selectable } from 'kysely';
-import type { MediaAssetStore } from '../application/media-ports.js';
-import type { ActorType, BrandId } from '../domain/content-item.js';
+import type { ItemMediaSummary, MediaAssetStore } from '../application/media-ports.js';
+import {
+  CLIENT_VISIBLE_STATUSES,
+  type ActorType,
+  type BrandId,
+  type ContentItemId,
+  type ContentStatus,
+} from '../domain/content-item.js';
 import {
   MEDIA_ORIGINS,
   MEDIA_SOURCES,
+  mediaUse,
   type MediaAsset,
   type MediaAssetId,
 } from '../domain/media.js';
@@ -35,6 +42,18 @@ const COLUMNS = [
 const KINDS = ['image', 'video'] as const;
 const MIME_TYPES = ['image/jpeg', 'image/png', 'video/mp4', 'video/quicktime'] as const;
 const ACTOR_TYPES: readonly ActorType[] = ['user', 'agent', 'system'];
+
+/** Someone is looking at the file, or has agreed to it: its description is part of that. */
+const FROZEN_STATUSES: readonly ContentStatus[] = ['in_review', ...CLIENT_VISIBLE_STATUSES];
+
+const EMPTY_SUMMARY: ItemMediaSummary = {
+  coverId: null,
+  clipId: null,
+  clips: 0,
+  feed: 0,
+  stories: 0,
+  bytes: 0,
+};
 
 /** `bigint` arrives as a string; the CHECKs keep every value far inside a safe integer. */
 function toAsset(row: Selectable<ContentMediaAssets>): MediaAsset {
@@ -69,6 +88,27 @@ export function mediaAssetStore(trx: ScopedTransaction, tenantId: TenantId): Med
       .select(COLUMNS)
       .where('tenant_id', '=', tenantId)
       .where('brand_id', '=', brandId);
+
+  /** Whether an item in one of these statuses holds the file. */
+  async function usedIn(
+    brandId: BrandId,
+    id: MediaAssetId,
+    statuses: readonly ContentStatus[],
+  ): Promise<boolean> {
+    const row = await trx
+      .selectFrom('content.item_media as m')
+      .innerJoin('content.items as i', (join) =>
+        join.onRef('i.tenant_id', '=', 'm.tenant_id').onRef('i.id', '=', 'm.item_id'),
+      )
+      .select('i.id')
+      .where('m.tenant_id', '=', tenantId)
+      .where('m.brand_id', '=', brandId)
+      .where('m.asset_id', '=', id)
+      .where('i.status', 'in', [...statuses])
+      .limit(1)
+      .executeTakeFirst();
+    return row !== undefined;
+  }
 
   return {
     async lockLibrary() {
@@ -126,20 +166,44 @@ export function mediaAssetStore(trx: ScopedTransaction, tenantId: TenantId): Med
         .execute();
     },
 
-    async isFrozen(brandId, id) {
-      const row = await trx
+    isFrozen: (brandId, id) => usedIn(brandId, id, FROZEN_STATUSES),
+
+    isShownToClient: (brandId, id) => usedIn(brandId, id, CLIENT_VISIBLE_STATUSES),
+
+    async summaries(brandId, itemIds) {
+      if (itemIds.length === 0) return new Map();
+      const rows = await trx
         .selectFrom('content.item_media as m')
-        .innerJoin('content.items as i', (join) =>
-          join.onRef('i.tenant_id', '=', 'm.tenant_id').onRef('i.id', '=', 'm.item_id'),
+        .innerJoin('content.media_assets as a', (join) =>
+          join.onRef('a.tenant_id', '=', 'm.tenant_id').onRef('a.id', '=', 'm.asset_id'),
         )
-        .select('i.id')
+        .select(['m.item_id', 'a.id', 'a.kind', 'a.width', 'a.height', 'a.byte_size'])
         .where('m.tenant_id', '=', tenantId)
         .where('m.brand_id', '=', brandId)
-        .where('m.asset_id', '=', id)
-        .where('i.status', 'in', ['in_review', 'approved', 'scheduled', 'published'])
-        .limit(1)
-        .executeTakeFirst();
-      return row !== undefined;
+        .where('m.item_id', 'in', [...itemIds])
+        .orderBy('m.item_id')
+        .orderBy('m.position')
+        .execute();
+      const summaries = new Map<ContentItemId, ItemMediaSummary>();
+      for (const row of rows) {
+        const itemId = row.item_id as ContentItemId;
+        const id = row.id as MediaAssetId;
+        const use = mediaUse({
+          kind: narrow(KINDS, row.kind, 'media kind'),
+          width: Number(row.width),
+          height: Number(row.height),
+        });
+        const before = summaries.get(itemId) ?? EMPTY_SUMMARY;
+        summaries.set(itemId, {
+          coverId: before.coverId ?? (use === 'clip' ? null : id),
+          clipId: before.clipId ?? (use === 'clip' ? id : null),
+          clips: before.clips + (use === 'clip' ? 1 : 0),
+          feed: before.feed + (use === 'feed' ? 1 : 0),
+          stories: before.stories + (use === 'story' ? 1 : 0),
+          bytes: before.bytes + Number(row.byte_size),
+        });
+      }
+      return summaries;
     },
 
     async findBySha256(brandId, sha256) {

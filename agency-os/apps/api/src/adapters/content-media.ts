@@ -1,13 +1,16 @@
-import type {
-  BrandId,
-  ContentItemId,
-  MediaAsset,
-  MediaAssetId,
-  MediaLibraryService,
-  MediaReviewService,
-  MediaReviewState,
+import {
+  mediaUse,
+  type BrandId,
+  type ContentItemId,
+  type MediaAsset,
+  type MediaAssetId,
+  type MediaLibraryService,
+  type MediaReviewService,
+  type MediaReviewState,
+  type UploadTicket,
 } from '@agency-os/content';
 import { AppError, err, map, ok } from '@agency-os/kernel';
+import { UPLOAD_PATH } from '../http/upload-path.js';
 import type {
   ContentMediaPort,
   MediaAssetDto,
@@ -20,6 +23,7 @@ export function toMediaAssetDto(asset: MediaAsset): MediaAssetDto {
     id: asset.id,
     brandId: asset.brandId,
     kind: asset.kind,
+    use: mediaUse(asset),
     mimeType: asset.mimeType,
     byteSize: asset.byteSize,
     width: asset.width,
@@ -53,6 +57,16 @@ function toReviewStateDto({ latest, ...state }: MediaReviewState): MediaReviewSt
   };
 }
 
+/** Signed addresses that take one file each; without them a chat cannot send files (ADR 0055). */
+export interface UploadAddresses {
+  readonly tickets: {
+    create(ticket: UploadTicket): { readonly token: string; readonly expiresAt: Date };
+    open(token: string): UploadTicket | undefined;
+  };
+  /** Where the outside world reaches this API. */
+  readonly publicUrl: URL;
+}
+
 /**
  * The media library in the composition root (ADR 0053). Without a media folder configured
  * there are no files, and every call that needs one fails closed with CONFIG_INVALID.
@@ -60,6 +74,7 @@ function toReviewStateDto({ latest, ...state }: MediaReviewState): MediaReviewSt
 export function createContentMediaAdapter(
   service: MediaLibraryService | undefined,
   reviews: MediaReviewService,
+  uploads?: UploadAddresses,
 ): ContentMediaPort {
   const brand = (scope: TenantAccessScope, brandId: string) => ({
     tenantId: scope.tenantId,
@@ -94,6 +109,9 @@ export function createContentMediaAdapter(
       openAsset: unavailable,
       itemMedia: () => Promise.resolve(ok([])),
       setItemMedia: unavailable,
+      openArchive: unavailable,
+      createUpload: unavailable,
+      acceptUpload: () => Promise.resolve(undefined),
     };
   }
   return {
@@ -136,7 +154,11 @@ export function createContentMediaAdapter(
     },
 
     async getAsset(scope, brandId, assetId) {
-      const ref = { ...brand(scope, brandId), assetId: assetId as MediaAssetId };
+      const ref = {
+        ...brand(scope, brandId),
+        assetId: assetId as MediaAssetId,
+        side: scope.side,
+      };
       return map(await service.getAsset(ref), toMediaAssetDto);
     },
 
@@ -149,13 +171,60 @@ export function createContentMediaAdapter(
     },
 
     async openAsset(scope, brandId, assetId, range) {
-      const ref = { ...brand(scope, brandId), assetId: assetId as MediaAssetId };
+      const ref = {
+        ...brand(scope, brandId),
+        assetId: assetId as MediaAssetId,
+        side: scope.side,
+      };
       return map(await service.openAsset(ref, range), ({ body }) => body);
     },
 
     async itemMedia(scope, brandId, itemId) {
-      const ref = { ...brand(scope, brandId), itemId: itemId as ContentItemId };
+      const ref = { ...brand(scope, brandId), itemId: itemId as ContentItemId, side: scope.side };
       return map(await service.itemMedia(ref), dtos);
+    },
+
+    async openArchive(scope, brandId, itemId) {
+      return service.openArchive({
+        ...brand(scope, brandId),
+        itemId: itemId as ContentItemId,
+        side: scope.side,
+      });
+    },
+
+    createUpload(scope, brandId, file) {
+      if (uploads === undefined) {
+        return Promise.resolve(
+          err(new AppError('CONFIG_INVALID', 'Upload addresses are not configured')),
+        );
+      }
+      const { token, expiresAt } = uploads.tickets.create({
+        ...brand(scope, brandId),
+        userId: scope.userId,
+        ...file,
+      });
+      return Promise.resolve(
+        ok({
+          uploadUrl: new URL(`${UPLOAD_PATH}/${token}`, uploads.publicUrl).href,
+          expiresAt: expiresAt.toISOString(),
+        }),
+      );
+    },
+
+    async acceptUpload(token, body) {
+      const ticket = uploads?.tickets.open(token);
+      if (ticket === undefined) return undefined;
+      return map(
+        await service.addAsset({
+          tenantId: ticket.tenantId,
+          brandId: ticket.brandId,
+          actor: { type: 'user', id: ticket.userId },
+          description: { origin: ticket.origin },
+          body,
+          expectedSha256: ticket.sha256,
+        }),
+        toMediaAssetDto,
+      );
     },
 
     async setItemMedia(scope, brandId, itemId, assetIds) {

@@ -1,7 +1,7 @@
 import { Secret } from '@agency-os/config';
 import type { PublishingService } from '@agency-os/content';
 import { AppError, err, ok } from '@agency-os/kernel';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContentPublishingAdapter } from '../src/adapters/content-publishing.js';
 import { ROLES, roleGrants, type Permission } from '../src/auth/permissions.js';
 import { LINK_BYTES, LINK_TOKEN } from './content-publishing-fakes.js';
@@ -46,7 +46,7 @@ const ROUTES: readonly RouteCase[] = [
     name: 'item',
     method: 'GET',
     url: `${BASE}/items/${ITEM_1}/publishing`,
-    permission: 'content.read',
+    permission: 'content.draft.read',
   },
   {
     name: 'not posted',
@@ -59,23 +59,21 @@ const ROUTES: readonly RouteCase[] = [
 describe('content publishing routes', () => {
   let api: TestApi;
   let token: string;
-  beforeAll(async () => {
+  // A server each: connecting a Page is limited per person (ADR 0007), and every test is Alice.
+  beforeEach(async () => {
     api = await createTestApi();
     token = await api.tokenFor('idp|alice');
-  });
-  afterAll(async () => {
-    await api.app.close();
-  });
-  beforeEach(() => {
     api.contentPublishingPort.calls.length = 0;
     api.world.roles.set(`${ALICE}:${TENANT_A}`, 'agency_owner');
   });
+  afterEach(async () => {
+    await api.app.close();
+  });
 
-  const send = (route: Omit<RouteCase, 'name' | 'permission'>, auth = true, ip = '10.0.0.1') =>
+  const send = (route: Omit<RouteCase, 'name' | 'permission'>, auth = true) =>
     api.app.inject({
       method: route.method,
       url: route.url,
-      remoteAddress: ip,
       headers: auth ? { authorization: `Bearer ${token}` } : {},
       ...(route.payload !== undefined && { payload: route.payload }),
     });
@@ -85,7 +83,7 @@ describe('content publishing routes', () => {
     '%s as %s follows its permission',
     async (_name, role, route) => {
       api.world.roles.set(`${ALICE}:${TENANT_A}`, role);
-      const response = await send(route, true, `10.0.1.${String(ROLES.indexOf(role))}`);
+      const response = await send(route);
       const allowed = roleGrants(role, route.permission);
       expect(response.statusCode).toBe(allowed ? 200 : 403);
       expect(calls().length > 0).toBe(allowed);
@@ -93,9 +91,9 @@ describe('content publishing routes', () => {
   );
 
   it.each(ROUTES)('$name: strangers reach nothing', async (route) => {
-    expect((await send(route, false, '10.0.2.1')).statusCode).toBe(401);
+    expect((await send(route, false)).statusCode).toBe(401);
     const other = { ...route, url: route.url.replace(TENANT_A, TENANT_B) };
-    expect((await send(other, true, '10.0.2.1')).statusCode).toBe(404);
+    expect((await send(other)).statusCode).toBe(404);
     expect(calls()).toHaveLength(0);
   });
 
@@ -118,7 +116,7 @@ describe('content publishing routes', () => {
     const connect = { method: 'POST' as const, url: `${BASE}/channels`, payload: { token: TOKEN } };
     const codes: number[] = [];
     for (let time = 0; time < 11; time += 1) {
-      codes.push((await send(connect, true, '10.0.3.1')).statusCode);
+      codes.push((await send(connect)).statusCode);
     }
     expect(codes.slice(0, 10).every((code) => code === 200)).toBe(true);
     expect(codes[10]).toBe(429);

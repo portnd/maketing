@@ -58,6 +58,14 @@ const ROUTES: readonly RouteCase[] = [
     status: 200,
   },
   {
+    name: 'set tools',
+    method: 'PUT',
+    url: `${BASE}/${BRAND_1}/tools`,
+    permission: 'brand.profile.approve',
+    payload: { tools: ['booking'] },
+    status: 200,
+  },
+  {
     name: 'list documents',
     method: 'GET',
     url: `${BASE}/${BRAND_1}/documents`,
@@ -241,6 +249,7 @@ describe('Brand Brain routes', () => {
             name: 'Sonora Sound Studio',
             businessModel: null,
             claimPacks: [],
+            tools: [],
             createdAt: '2026-12-01T03:00:00.000Z',
           },
         ],
@@ -322,6 +331,17 @@ describe('Brand Brain routes', () => {
       });
       expect(response.statusCode).toBe(400);
       expect(api.brandBrainPort.calls).toHaveLength(0);
+    });
+
+    it('switches extra tools and refuses a name off the list', async () => {
+      const set = (payload: Record<string, unknown>) =>
+        send({ method: 'PUT', url: `${BASE}/${BRAND_1}/tools`, payload });
+      expect((await set({ tools: ['booking'] })).json()).toMatchObject({ tools: ['booking'] });
+      expect(api.brandBrainPort.calls.at(-1)?.args.slice(1)).toEqual([BRAND_1, ['booking']]);
+      for (const payload of [{}, { tools: ['solar'] }, { tools: [], extra: 1 }]) {
+        expect((await set(payload)).statusCode).toBe(400);
+      }
+      expect(api.brandBrainPort.calls).toHaveLength(1);
     });
 
     it('answers 404 for an unknown brand and 400 for a malformed id', async () => {

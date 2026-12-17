@@ -67,6 +67,8 @@ export interface ContentMediaClient {
     assetId: string,
     range: string | undefined,
   ) => Promise<Response>;
+  /** Every approved file of an item and its caption, as one ZIP (ADR 0055). */
+  readonly archive: (tenantId: string, brandId: string, itemId: string) => Promise<Response>;
 }
 
 export function createContentMediaClient(
@@ -81,7 +83,7 @@ export function createContentMediaClient(
     path: { tenantId, brandId, itemId },
   });
   const send = raw.fetch ?? fetch;
-  /** The two calls that carry bytes, which the generated JSON client does not describe. */
+  /** The calls that carry bytes, which the generated JSON client does not describe. */
   const bytes = (
     tenantId: string,
     brandId: string,
@@ -96,7 +98,7 @@ export function createContentMediaClient(
   ) => {
     const brand = `/v1/tenants/${encodeURIComponent(tenantId)}/brands/${encodeURIComponent(brandId)}`;
     return send(
-      new Request(`${raw.baseUrl}${brand}/content/media/${path}`, {
+      new Request(`${raw.baseUrl}${brand}/content/${path}`, {
         ...init,
         headers: { ...headers, Authorization: `Bearer ${raw.accessToken}` },
         cache: 'no-store',
@@ -128,7 +130,7 @@ export function createContentMediaClient(
       return unwrap(await client.POST(`${C}/items/{itemId}/media-review`, { params, body }));
     },
     async upload(tenantId, brandId, origin, body) {
-      const response = await bytes(tenantId, brandId, `files?origin=${origin}`, {
+      const response = await bytes(tenantId, brandId, `media/files?origin=${origin}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/octet-stream' },
         body,
@@ -142,8 +144,10 @@ export function createContentMediaClient(
       bytes(
         tenantId,
         brandId,
-        `${encodeURIComponent(assetId)}/content`,
+        `media/${encodeURIComponent(assetId)}/content`,
         range === undefined ? {} : { headers: { Range: range } },
       ),
+    archive: (tenantId, brandId, itemId) =>
+      bytes(tenantId, brandId, `items/${encodeURIComponent(itemId)}/media/archive`, {}),
   };
 }

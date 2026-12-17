@@ -14,11 +14,13 @@ export function PortalReviewForm({
   action,
   idPrefix,
   changesHint,
+  approveLabel = 'อนุมัติ',
 }: {
   readonly action: FormAction<FormState>;
   readonly idPrefix: string;
   /** What happens after "ขอให้แก้ไข", in the client's words. */
   readonly changesHint: string;
+  readonly approveLabel?: string;
 }): ReactNode {
   const { state, pending, formRef, onSubmit } = useActionForm(action);
   const commentId = `${idPrefix}-comment`;
@@ -43,7 +45,7 @@ export function PortalReviewForm({
       </Field>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button type="submit" name="decision" value="approve" disabled={pending}>
-          อนุมัติ
+          {approveLabel}
         </Button>
         <Button
           type="submit"

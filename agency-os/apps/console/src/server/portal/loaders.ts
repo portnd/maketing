@@ -1,4 +1,4 @@
-import type { Anomaly, ApiClient, ContentItem, WeeklySummary } from '../api/client';
+import type { Anomaly, ApiClient, Brand, ContentItem, WeeklySummary } from '../api/client';
 import type { KillSwitch } from '../api/media-client';
 import type { Outreach, Proposal } from '../api/pipeline-client';
 import type { PortalAccess } from './access';
@@ -18,7 +18,7 @@ export interface PendingApprovals {
 
 const none = <T>(): Promise<readonly T[]> => Promise.resolve([]);
 
-/** Content in review and pipeline items pending approval, first page of each, oldest first. */
+/** Content the team passed on (ADR 0055) and pipeline items pending approval, first page of each, oldest first. */
 export async function pendingApprovals(
   api: ApiClient,
   tenantId: string,
@@ -26,7 +26,7 @@ export async function pendingApprovals(
   access: PortalAccess,
 ): Promise<PendingApprovals> {
   const [content, outreach, proposals] = await Promise.all([
-    access.seeContent ? api.listContent(tenantId, brandId, 'in_review') : none<ContentItem>(),
+    access.seeContent ? api.listContent(tenantId, brandId, 'client_review') : none<ContentItem>(),
     access.seePipeline
       ? api.pipeline.listOutreach(tenantId, brandId, { status: 'pending_approval' })
       : none<Outreach>(),
@@ -61,22 +61,25 @@ export interface Dashboard {
   readonly killSwitch?: KillSwitch;
 }
 
-/** Everything the brand's home page shows, as far as the user may see it. */
+/** Everything the brand's home page shows, as far as the user may see it and the brand uses it. */
 export async function loadDashboard(
   api: ApiClient,
   tenantId: string,
   brandId: string,
   access: PortalAccess,
+  tools: Brand['tools'],
   now: Date,
 ): Promise<Dashboard> {
   const [summary, anomalies, bookings, pending, forecast, guardrails] = await Promise.all([
     access.seeReports ? api.weeklySummary(tenantId, brandId, undefined) : undefined,
     access.seeReports ? api.listAnomalies(tenantId, brandId, 'open') : undefined,
-    access.seeBookings
+    access.seeBookings && tools.includes('booking')
       ? api.listBookings(tenantId, brandId, nextDays(now, UPCOMING_DAYS))
       : undefined,
     pendingApprovals(api, tenantId, brandId, access),
-    access.seePipeline ? api.pipeline.forecast(tenantId, brandId) : undefined,
+    access.seePipeline && tools.includes('pipeline')
+      ? api.pipeline.forecast(tenantId, brandId)
+      : undefined,
     access.seeMedia ? api.media.getGuardrails(tenantId, brandId) : undefined,
   ]);
   return {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Booking, ContentItem, MetricSummary } from '../server/api/client';
+import type { Booking, MetricSummary } from '../server/api/client';
 import type { Outreach, Proposal } from '../server/api/pipeline-client';
 import {
   BookingList,
@@ -100,14 +100,6 @@ describe('PipelineSummary', () => {
 });
 
 describe('PendingList', () => {
-  const content = {
-    id: '01938f3e-0000-7000-8000-0000000000c1',
-    title: 'Sound bath ลดเครียด',
-    format: 'caption',
-    channel: 'instagram',
-    createdAt: '2026-11-30T03:00:00Z',
-    review: { submittedAt: '2026-12-01T03:00:00Z' },
-  } as unknown as ContentItem;
   const outreach = {
     id: '01938f3e-0000-7000-8000-0000000000d1',
     channel: 'email',
@@ -127,49 +119,27 @@ describe('PendingList', () => {
       <PendingList
         tenantId={T}
         brandId={B}
-        pending={{ content: [content], outreach: [outreach], proposals: [proposal] }}
-        canDecide
+        pending={{ outreach: [outreach], proposals: [proposal] }}
       />,
     );
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      `${PORTAL}/approvals/content/${content.id}`,
       `${PORTAL}/approvals/outreach/${outreach.id}`,
       `${PORTAL}/approvals/proposals/${proposal.id}`,
     ]);
-    expect(links[0]?.textContent).toContain('คอนเทนต์');
-    expect(links[0]?.textContent).toContain('Sound bath ลดเครียด');
     // An outreach draft without a subject is still named.
-    expect(links[1]?.textContent).toContain('ข้อความถึงผู้ติดต่อ (ไม่มีหัวเรื่อง)');
-    expect(links[1]?.textContent).toContain('อีเมล');
-    expect(links[2]?.textContent).toContain('16,050.00 THB');
+    expect(links[0]?.textContent).toContain('ข้อความถึงผู้ติดต่อ (ไม่มีหัวเรื่อง)');
+    expect(links[0]?.textContent).toContain('อีเมล');
+    expect(links[1]?.textContent).toContain('16,050.00 THB');
     // Text from the API is rendered as text, never as markup.
-    expect(links[2]?.textContent).toContain('=HYPERLINK("x") ข้อเสนอ HR');
-    expect(screen.queryByText(/ดูได้อย่างเดียว/)).toBeNull();
+    expect(links[1]?.textContent).toContain('=HYPERLINK("x") ข้อเสนอ HR');
   });
 
-  it('tells a read-only role it cannot decide', () => {
-    render(
-      <PendingList
-        tenantId={T}
-        brandId={B}
-        pending={{ content: [content], outreach: [], proposals: [] }}
-        canDecide={false}
-      />,
+  it('shows nothing when nothing of the pipeline waits', () => {
+    const { container } = render(
+      <PendingList tenantId={T} brandId={B} pending={{ outreach: [], proposals: [] }} />,
     );
-    expect(screen.getByText(/บัญชีของคุณดูได้อย่างเดียว/)).toBeTruthy();
-  });
-
-  it('says when nothing waits', () => {
-    render(
-      <PendingList
-        tenantId={T}
-        brandId={B}
-        pending={{ content: [], outreach: [], proposals: [] }}
-        canDecide
-      />,
-    );
-    expect(screen.getByText('ไม่มีงานรออนุมัติ')).toBeTruthy();
+    expect(container.childElementCount).toBe(0);
   });
 });
 

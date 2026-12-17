@@ -1,67 +1,132 @@
-import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
-import { addDocumentAction, eraseDocumentAction } from '../../../../../app/actions';
-import { load, requireApi } from '../../../../../server/request';
-import { Badge, Card, EmptyState } from '../../../../../ui/components';
-import { formatDateTime, formatNumber } from '../../../../../ui/format';
-import { AddDocumentForm } from '../../../../../ui/forms/add-document-form';
-import { EraseDocumentForm } from '../../../../../ui/forms/erase-document-form';
-import { documentKindLabel, documentStatusLabel } from '../../../../../ui/labels';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { countStages, inStage, STAGE_LABEL, STAGES } from '../../../../../server/content/stages';
+import { keyNumbers } from '../../../../../server/portal/view';
+import { load, membershipOf, requireApi } from '../../../../../server/request';
+import { buttonClass, EmptyState } from '../../../../../ui/components';
+import { PieceRows } from '../../../../../ui/content-cards';
+import { mediaFolder } from '../../../../../ui/content-media';
+import { formatDate } from '../../../../../ui/format';
+import { KeyNumbers } from '../../../../../ui/portal-view';
 
-export const metadata: Metadata = { title: 'เอกสารของแบรนด์' };
+export const metadata: Metadata = { title: 'หน้าหลัก' };
 
-const STATUS_TONE = { pending: 'info', embedded: 'success', failed: 'danger' } as const;
+/** How many pieces each list on this page shows; the content page has the rest. */
+const SHOWN = 6;
 
-export default async function DocumentsPage({
+/** What waits for whom today (ADR 0056): work first, then last week's numbers. */
+export default async function BrandHomePage({
   params,
 }: {
   readonly params: Promise<{ readonly tenantId: string; readonly brandId: string }>;
 }): Promise<ReactNode> {
   const { tenantId, brandId } = await params;
-  const here = `/t/${tenantId}/brands/${brandId}`;
-  const api = await requireApi(here);
-  const documents = await load(here, () => api.listDocuments(tenantId, brandId));
+  const base = `/t/${tenantId}/brands/${brandId}`;
+  const [api, { permissions }] = await Promise.all([requireApi(base), membershipOf(tenantId)]);
+  const [brand, items, summary] = await load(base, () =>
+    Promise.all([
+      api.getBrand(tenantId, brandId),
+      permissions.includes('content.read') ? api.listContent(tenantId, brandId) : [],
+      permissions.includes('analytics.read')
+        ? api.weeklySummary(tenantId, brandId, undefined)
+        : undefined,
+    ]),
+  );
+  const content = `${base}/content`;
+  const folder = mediaFolder(tenantId, brandId);
+  const itemHref = (id: string) => `${content}/${id}`;
+  const counts = countStages(items);
+  const ours = [...inStage(items, 'fix'), ...inStage(items, 'team')];
+  const theirs = inStage(items, 'client');
 
   return (
-    <div className="grid gap-6 lg:grid-cols-5">
-      <div className="lg:col-span-3">
-        <Card title="เอกสารใน Brand Brain">
-          {documents.length === 0 ? (
-            <EmptyState>ยังไม่มีเอกสาร เพิ่มเอกสารบริการ เว็บไซต์ หรือรีวิวลูกค้าได้ทางขวา</EmptyState>
+    <div className="space-y-9">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="text-3xl leading-tight font-bold">
+            {ours.length === 0 ? 'ไม่มีงานค้างที่ทีมเรา' : `มี ${String(ours.length)} งานรอทีมเรา`}
+          </h2>
+          <p className="mt-1 text-slate-600">งานคอนเทนต์ของ {brand.name} อยู่ขั้นไหนบ้าง</p>
+        </div>
+        {permissions.includes('content.write') ? (
+          <Link href={`${content}/new`} className={buttonClass('primary')}>
+            สั่งผลิตชิ้นใหม่
+          </Link>
+        ) : null}
+      </div>
+
+      <ul
+        aria-label="งานในแต่ละขั้น"
+        className="grid grid-cols-2 gap-1 overflow-hidden rounded-xl sm:grid-cols-5"
+      >
+        {STAGES.map((stage) => {
+          const hot = stage === 'team' && counts.team > 0;
+          return (
+            <li key={stage} className="last:col-span-2 sm:last:col-span-1">
+              <Link
+                href={stage === 'ready' ? `${content}/files` : `${content}?stage=${stage}`}
+                className={`block h-full px-4 py-3 focus-visible:-outline-offset-2 ${
+                  hot
+                    ? 'bg-accent text-white hover:bg-accent-strong'
+                    : 'bg-slate-100 text-slate-900 hover:bg-slate-200'
+                }`}
+              >
+                <span className="block text-3xl font-bold tabular-nums">{counts[stage]}</span>
+                <span className="block text-sm">{STAGE_LABEL[stage]}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
+        <section>
+          <h3 className="mb-2 text-lg font-semibold">ต้องทำต่อ</h3>
+          {ours.length === 0 ? (
+            <p className="text-slate-600">ตรวจครบแล้ว</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {documents.map((document) => (
-                <li key={document.id} className="space-y-1 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{document.title}</span>
-                    <Badge tone={STATUS_TONE[document.status]}>
-                      {documentStatusLabel(document.status)}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    {documentKindLabel(document.kind)} · {formatNumber(document.charCount)} ตัวอักษร ·{' '}
-                    {formatNumber(document.chunkCount)} ส่วน · เพิ่มเมื่อ{' '}
-                    {formatDateTime(document.createdAt)}
-                  </p>
-                  {document.status === 'failed' && document.failureReason !== undefined ? (
-                    <p className="text-xs text-red-700">สาเหตุ: {document.failureReason}</p>
-                  ) : null}
-                  <EraseDocumentForm
-                    documentId={document.id}
-                    documentTitle={document.title}
-                    action={eraseDocumentAction.bind(null, tenantId, brandId, document.id)}
-                  />
-                </li>
-              ))}
-            </ul>
+            <PieceRows
+              items={ours.slice(0, SHOWN)}
+              itemHref={itemHref}
+              folder={folder}
+              label="งานที่รอทีมเรา"
+            />
           )}
-        </Card>
+        </section>
+        <section>
+          <h3 className="mb-2 text-lg font-semibold">รอลูกค้าตอบ</h3>
+          {theirs.length === 0 ? (
+            <p className="text-slate-600">ไม่มีงานค้างที่ลูกค้า</p>
+          ) : (
+            <PieceRows
+              items={theirs.slice(0, SHOWN)}
+              itemHref={itemHref}
+              folder={folder}
+              label="งานที่รอลูกค้า"
+            />
+          )}
+        </section>
       </div>
-      <div className="lg:col-span-2">
-        <Card title="เพิ่มเอกสาร">
-          <AddDocumentForm action={addDocumentAction.bind(null, tenantId, brandId)} />
-        </Card>
-      </div>
+
+      {summary === undefined ? null : (
+        <section>
+          <h3 className="mb-3 text-lg font-semibold">
+            ตัวเลขสัปดาห์ {formatDate(summary.week.start)} – {formatDate(summary.week.end)}
+          </h3>
+          {summary.metrics.length === 0 ? (
+            <EmptyState>
+              แบรนด์นี้ยังไม่ได้เชื่อมแหล่งข้อมูล{' '}
+              <Link href={`${base}/data`} className="font-medium text-accent underline">
+                เชื่อม Google หรือ Meta
+              </Link>{' '}
+              แล้วตัวเลขจะขึ้นตรงนี้
+            </EmptyState>
+          ) : (
+            <KeyNumbers metrics={keyNumbers(summary.metrics)} />
+          )}
+        </section>
+      )}
     </div>
   );
 }

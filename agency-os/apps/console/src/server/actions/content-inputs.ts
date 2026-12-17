@@ -14,6 +14,7 @@ export const CONTENT_FORMATS = [
   'blog_post',
   'linkedin_post',
   'gbp_post',
+  'media_set',
 ] as const;
 
 export const CONTENT_CHANNELS = [
@@ -24,6 +25,7 @@ export const CONTENT_CHANNELS = [
   'google_business',
   'website',
   'line',
+  'multi',
 ] as const;
 
 export const CONTENT_AUDIENCES = ['b2c', 'b2b'] as const;
@@ -67,6 +69,7 @@ export const FORMAT_CHANNELS: Readonly<Record<Format, readonly Channel[]>> = {
   blog_post: ['website'],
   linkedin_post: ['linkedin'],
   gbp_post: ['google_business'],
+  media_set: ['multi'],
 };
 
 /** Body caps in characters (modules/content BODY_LIMITS). */
@@ -78,6 +81,7 @@ export const BODY_LIMITS: Readonly<Record<Format, number>> = {
   blog_post: 50_000,
   linkedin_post: 3_000,
   gbp_post: 1_500,
+  media_set: 2_200,
 };
 
 const MAX_METRIC = 1_000_000_000;
@@ -178,7 +182,7 @@ const trendSignalIds = z
   )
   .pipe(
     z
-      .array(z.string().regex(UUID, 'รหัสเทรนด์ไม่ถูกต้อง (คัดลอกจากแท็บเติบโต)'))
+      .array(z.string().regex(UUID, 'รหัสเทรนด์ไม่ถูกต้อง (คัดลอกจากหน้าอะไรได้ผล)'))
       .max(5, 'อ้างอิงเทรนด์ได้ไม่เกิน 5 รายการ'),
   );
 
@@ -272,6 +276,59 @@ export function parseReviewForm(form: FormData): ReturnType<typeof reviewForm.sa
   return reviewForm.safeParse({
     decision: field(form, 'decision'),
     comment: field(form, 'comment'),
+  });
+}
+
+/** The team's decision (ADR 0055): it can also let the client see the piece. */
+const teamReviewForm = z
+  .object({
+    decision: z.enum(['pass_to_client', 'approve', 'request_changes'], {
+      error: 'กรุณาเลือกว่าจะส่งต่อหรือให้แก้',
+    }),
+    comment: reviewForm.shape.comment,
+    soundHeard: z.boolean(),
+  })
+  .refine((value) => value.decision !== 'request_changes' || value.comment !== undefined, {
+    path: ['comment'],
+    error: 'กรุณาบอกว่าต้องแก้ไขอะไร',
+  });
+
+export function parseTeamReviewForm(form: FormData): ReturnType<typeof teamReviewForm.safeParse> {
+  return teamReviewForm.safeParse({
+    decision: field(form, 'decision'),
+    comment: field(form, 'comment'),
+    soundHeard: form.get('soundHeard') === 'yes',
+  });
+}
+
+/** The sizes a piece can be ordered in, in the words of the brief the maker reads. */
+export const ORDER_FILES = {
+  clip: 'คลิปแนวตั้ง 9:16',
+  feed: 'ภาพฟีด 4:5',
+  story: 'สตอรี่ 9:16',
+} as const;
+export type OrderFile = keyof typeof ORDER_FILES;
+
+const orderForm = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, 'กรุณาบอกว่าอยากทำเรื่องอะไร')
+    .max(200, 'ยาวได้ไม่เกิน 200 ตัวอักษร')
+    .refine((value) => !/[\r\n]/.test(value), 'หัวข้อต้องอยู่ในบรรทัดเดียว'),
+  audience: z.enum(['b2c', 'b2b'], { error: 'กรุณาเลือกกลุ่มลูกค้า' }),
+  files: z
+    .array(z.enum(['clip', 'feed', 'story'], { error: 'ชนิดไฟล์ไม่ถูกต้อง' }))
+    .min(1, 'เลือกไฟล์อย่างน้อยหนึ่งแบบ'),
+  detail: z.string().trim().max(1_500, 'ยาวได้ไม่เกิน 1,500 ตัวอักษร'),
+});
+
+export function parseOrderForm(form: FormData): ReturnType<typeof orderForm.safeParse> {
+  return orderForm.safeParse({
+    title: field(form, 'title'),
+    audience: field(form, 'audience'),
+    files: form.getAll('files').map((value) => (typeof value === 'string' ? value : '')),
+    detail: field(form, 'detail'),
   });
 }
 

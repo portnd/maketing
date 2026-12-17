@@ -118,3 +118,17 @@ once it is reachable again.
   the fail-open behaviour against an unreachable Valkey.
 - **Revisit when:** a feature needs a hard (fail-closed) limit, e.g. per-tenant AI
   spend — that uses the cost ledger's budget guard in PostgreSQL, not Valkey.
+
+## Amendment — 2026-12-17: counted per person, files apart
+
+The API counts a signed-in caller by user id, and anyone else by address. It used to count every
+caller by address, but the console and the client portal call the API from one address for
+everybody, so all staff and clients shared one budget of 300 requests a minute.
+
+- **Why now:** the content pages show finished files (ADR 0055). One page asks for dozens of
+  pictures, and a try-out with real sets used up the shared budget within a minute.
+- Reading a file's bytes has its own budget (1,500 a minute per person), so pictures never stop a
+  person from working.
+- The limiter runs after authentication. The id is verified, so a caller cannot pick a new budget
+  by claiming another one.
+- **Enforced by:** route tests for two people at one address, and for files against other routes.

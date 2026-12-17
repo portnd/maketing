@@ -31,6 +31,7 @@ export {
   type SaveProfileDraftCommand,
   type SearchQuery,
   type SetBusinessModelCommand,
+  type SetToolsCommand,
 } from './application/brand-brain-service.js';
 export {
   validateBusinessModel,
@@ -162,3 +163,4 @@ export {
   HNSW_EF_SEARCH,
   toVectorLiteral,
 } from './infrastructure/kysely-brand-brain.js';
+export { BRAND_TOOLS, validateBrandTools, type BrandTool } from './domain/brand-tools.js';

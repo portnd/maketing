@@ -1,6 +1,7 @@
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { access, requireTenantScope } from '../http/access.js';
+import { CONTENT_REVIEW_KIND } from '@agency-os/content';
+import { access, requireContentScope, requireTenantScope } from '../http/access.js';
 import { decodeCursor, encodeCursor } from '../http/cursor.js';
 import type { ApprovalsPort } from '../ports.js';
 
@@ -31,6 +32,9 @@ export const approvalRoutes: FastifyPluginCallbackZod<{ approvals: ApprovalsPort
       config: { access: access.tenant('approval.read') },
       schema: {
         summary: 'Pending approval requests, oldest first',
+        description:
+          'Client roles do not get `content.review` requests: one opens before the team has let ' +
+          'the client see the item. Their content list shows what waits for them.',
         tags: ['approvals'],
         params: tenantParams,
         querystring: z.object({
@@ -46,8 +50,10 @@ export const approvalRoutes: FastifyPluginCallbackZod<{ approvals: ApprovalsPort
       const after =
         request.query.cursor === undefined ? undefined : decodeCursor(request.query.cursor);
       if (after && !after.ok) throw after.error;
-      const page = await options.approvals.listPending(requireTenantScope(request.principal), {
+      const { side, ...scope } = requireContentScope(request.principal);
+      const page = await options.approvals.listPending(scope, {
         limit: request.query.limit,
+        ...(side === 'client' && { hiddenKinds: [CONTENT_REVIEW_KIND] }),
         ...(after?.ok && { after: after.value }),
       });
       return {

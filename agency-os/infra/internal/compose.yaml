@@ -219,6 +219,8 @@ services:
       # Signs the hour-long links Instagram fetches photos from (ADR 0053 §4). No value here on
       # purpose: taken from .env when it is there, left unset (no link opens) until it is.
       MEDIA_LINK_KEY:
+      # With the key: the addresses a chat sends files to (ADR 0055).
+      PUBLIC_API_URL: https://api.agency.how.co.th
     volumes:
       - media-data:/var/lib/agency-os/media
     depends_on:

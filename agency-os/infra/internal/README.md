@@ -231,6 +231,9 @@ mounts the media volume read-only and opens the Pages' tokens with `VAULT_PRIVAT
 `generate-env.sh`, which creates the key on the first deploy that needs it and never changes one
 that exists. Without the key photos to Instagram wait, and everything else goes out.
 
+The same key encrypts the 15-minute upload addresses a chat gets for files rendered on a computer
+(ADR 0055). They start with the API's `PUBLIC_API_URL`, set in `compose.yaml`.
+
 ## MCP server (AI clients)
 
 `mcp` serves `https://mcp.agency.how.co.th/mcp` (ADR 0029). It is read-only and calls the API

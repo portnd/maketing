@@ -14,7 +14,6 @@ import {
   bangkokDate,
   bangkokTime,
   ContentArchive,
-  ContentBoard,
   ContentBrief,
   ContentCalendarView,
   ContentPreview,
@@ -122,38 +121,25 @@ describe('Bangkok dates', () => {
   });
 });
 
-describe('ContentBoard', () => {
-  it('puts each item in its status column with its findings and plan', () => {
-    render(
-      <ContentBoard
-        items={[
-          CHECKED,
-          item({ id: 'x2', title: 'ไอเดีย', status: 'idea', plannedAt: '2026-12-06T12:00:00Z' }),
-        ]}
-        itemHref={(id) => `/items/${id}`}
-      />,
-    );
-    const review = screen.getByRole('region', { name: 'รอตรวจ' });
-    expect(within(review).getByRole('link').getAttribute('href')).toBe(`/items/${CHECKED.id}`);
-    expect(within(review).getByText('พบคำที่ต้องตรวจ 5')).toBeTruthy();
-    const ideas = screen.getByRole('region', { name: 'ไอเดีย' });
-    expect(within(ideas).getByText('ไอเดีย', { selector: 'span' })).toBeTruthy();
-    expect(
-      within(screen.getByRole('region', { name: 'เผยแพร่แล้ว' })).queryByRole('link'),
-    ).toBeNull();
-  });
-
-  it('says how to start when there is nothing yet', () => {
-    render(<ContentBoard items={[]} itemHref={(id) => id} />);
-    expect(screen.getByText(/ยังไม่มีคอนเทนต์/)).toBeTruthy();
-  });
-
+describe('ContentArchive', () => {
   it('lists archived items, or says there are none', () => {
     render(<ContentArchive items={[item({ status: 'archived' })]} itemHref={(id) => id} />);
     expect(screen.getByRole('list', { name: 'คอนเทนต์ในคลัง' })).toBeTruthy();
     cleanup();
     render(<ContentArchive items={[]} itemHref={(id) => id} />);
     expect(screen.getByText('ยังไม่มีคอนเทนต์ในคลัง')).toBeTruthy();
+  });
+});
+
+describe('what is posted', () => {
+  it('leaves the title and the notes for the maker out of the caption', () => {
+    const { container } = render(<ContentPreview item={CHECKED} captionOnly />);
+    expect(container.textContent).toContain('มาพักกับเสียงชามร้อง');
+    expect(container.textContent).not.toContain('Sound bath วันอาทิตย์');
+    expect(container.textContent).not.toContain('คลิปรักษา');
+    cleanup();
+    render(<ContentBrief item={CHECKED} />);
+    expect(screen.getByText('คลิปรักษา')).toBeTruthy();
   });
 });
 
@@ -280,7 +266,7 @@ describe('ContentSummaryTable', () => {
 
 describe('labels and links', () => {
   it('names every status, action and field in Thai, unknown values as-is', () => {
-    expect(contentStatusLabel('changes_requested')).toBe('ขอให้แก้ไข');
+    expect(contentStatusLabel('changes_requested')).toBe('ต้องแก้');
     expect(contentActionLabel('revise')).toBe('นำกลับมาแก้ไข');
     expect(contentAudienceLabel('b2b')).toBe('องค์กร (B2B)');
     expect(contentLanguageLabel('en')).toBe('อังกฤษ');

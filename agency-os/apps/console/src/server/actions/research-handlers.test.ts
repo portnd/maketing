@@ -152,7 +152,7 @@ describe('research handlers', () => {
     const { api, research } = stubApi();
     expect((await sendToContent(api, T, B, X)).state).toEqual({
       status: 'success',
-      message: 'ส่งไปเป็นไอเดียในแท็บคอนเทนต์แล้ว',
+      message: 'ส่งไปเป็นไอเดียในหน้าคอนเทนต์แล้ว',
     });
     expect(research.sendToContent).toHaveBeenCalledWith(T, B, X);
     expect((await captureGeoBaseline(api, T, B)).revalidate).toBe(PAGE);

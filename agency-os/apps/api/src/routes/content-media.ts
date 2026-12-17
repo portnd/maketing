@@ -13,11 +13,15 @@ import {
   MEDIA_REVIEWERS,
   MEDIA_SOUNDS,
   MEDIA_SOURCES,
+  MEDIA_USES,
 } from '@agency-os/content';
+import { AppError } from '@agency-os/kernel';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { Readable } from 'node:stream';
 import { z } from 'zod';
-import { access, requireTenantScope } from '../http/access.js';
+import { access, requireContentScope, requireTenantScope } from '../http/access.js';
+import { UPLOAD_PATH } from '../http/upload-path.js';
+import { attachment } from '../http/attachment.js';
 import { parseByteRange } from '../http/byte-range.js';
 import { decodeIdCursor, encodeIdCursor } from '../http/cursor.js';
 import type { ContentMediaPort } from '../ports.js';
@@ -26,10 +30,16 @@ const brandParams = z.object({ tenantId: z.uuid(), brandId: z.uuid() });
 const assetParams = brandParams.extend({ assetId: z.uuid() });
 const itemParams = brandParams.extend({ itemId: z.uuid() });
 
+/** Bytes of files one person may open a minute: pictures on a page, and the ranges a player asks. */
+const FILE_READS_PER_MINUTE = 1_500;
+
 const assetView = z.object({
   id: z.uuid(),
   brandId: z.uuid(),
   kind: z.enum(['image', 'video']),
+  use: z
+    .enum(MEDIA_USES)
+    .describe('A video is a clip, a tall image a story, any other for the feed'),
   mimeType: z.enum(['image/jpeg', 'image/png', 'video/mp4', 'video/quicktime']),
   byteSize: z.number().int(),
   width: z.number().int(),
@@ -109,7 +119,7 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
   app.get(
     `${base}/media`,
     {
-      config: { access: access.tenant('content.read') },
+      config: { access: access.tenant('content.draft.read') },
       schema: {
         summary: "A brand's media files, newest first",
         tags: ['content'],
@@ -171,9 +181,100 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
         return reply.code(201).send(asset);
       },
     );
+    upload.put(
+      `${UPLOAD_PATH}/:ticket`,
+      {
+        config: { access: access.public() },
+        schema: {
+          // The signed ticket is the authorization: one file, one brand, a quarter of an hour.
+          hide: true,
+          params: z.object({ ticket: z.string().regex(/^[A-Za-z0-9_-]{100,200}$/) }),
+          response: {
+            201: assetView.pick({
+              id: true,
+              kind: true,
+              use: true,
+              width: true,
+              height: true,
+              durationMs: true,
+              hasSound: true,
+            }),
+          },
+        },
+      },
+      async (request, reply) => {
+        const stored = await media.acceptUpload(
+          request.params.ticket,
+          (request.body as Readable | undefined) ?? Readable.from([]),
+        );
+        if (stored === undefined) throw new AppError('NOT_FOUND', 'No such upload');
+        return reply.code(201).send(unwrap(stored));
+      },
+    );
     registered();
   };
   void app.register(uploads);
+
+  app.post(
+    `${base}/media/uploads`,
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: 'Get an address that takes one file',
+        description:
+          'For a client that cannot send its token with the bytes, such as a chat. The address ' +
+          'takes a `PUT` of exactly the file with this SHA-256 (`application/octet-stream`) for ' +
+          `15 minutes and stores it as an upload by the caller. ${ORIGIN_NOTE}`,
+        tags: ['content'],
+        params: brandParams,
+        body: z.strictObject({ sha256: z.string().regex(/^[0-9a-f]{64}$/), origin }),
+        response: { 201: z.object({ uploadUrl: z.string(), expiresAt: z.iso.datetime() }) },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .code(201)
+        .send(
+          unwrap(
+            await media.createUpload(
+              requireTenantScope(request.principal),
+              request.params.brandId,
+              request.body,
+            ),
+          ),
+        ),
+  );
+
+  app.get(
+    `${base}/items/:itemId/media/archive`,
+    {
+      config: { access: access.tenant('content.read') },
+      schema: {
+        summary: "An approved item's files and caption in one ZIP",
+        description:
+          'Named by use (`clip-1.mp4`, `feed-1.jpg`, `story-1.jpg`, `caption.txt`). 409 ' +
+          '`not_ready` before the item is approved, `no_media` without files.',
+        tags: ['content'],
+        params: itemParams,
+        response: { 200: z.unknown() },
+      },
+    },
+    async (request, reply) => {
+      const archive = unwrap(
+        await media.openArchive(
+          requireContentScope(request.principal),
+          request.params.brandId,
+          request.params.itemId,
+        ),
+      );
+      return reply
+        .type('application/zip')
+        .header('content-length', archive.byteSize)
+        .header('content-disposition', attachment(`${archive.title}.zip`))
+        .header('cache-control', 'private, no-store')
+        .send(Readable.from(archive.body));
+    },
+  );
 
   app.post(
     `${base}/media/imports`,
@@ -215,6 +316,7 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
       config: { access: access.tenant('content.read') },
       schema: {
         summary: 'One media file, described',
+        description: 'Client roles get only files of items they may see (404 otherwise).',
         tags: ['content'],
         params: assetParams,
         response: { 200: assetView },
@@ -223,7 +325,7 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
     async (request) =>
       unwrap(
         await media.getAsset(
-          requireTenantScope(request.principal),
+          requireContentScope(request.principal),
           request.params.brandId,
           request.params.assetId,
         ),
@@ -259,7 +361,11 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
   app.get(
     `${base}/media/:assetId/content`,
     {
-      config: { access: access.tenant('content.read') },
+      config: {
+        access: access.tenant('content.read'),
+        // One page of finished work shows dozens of files, so they have a budget of their own.
+        rateLimit: { max: FILE_READS_PER_MINUTE, timeWindow: 60_000 },
+      },
       schema: {
         summary: 'The bytes of a media file',
         description: 'Supports one `Range`, which video players need.',
@@ -269,7 +375,7 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
       },
     },
     async (request, reply) => {
-      const scope = requireTenantScope(request.principal);
+      const scope = requireContentScope(request.principal);
       const { brandId, assetId } = request.params;
       const asset = unwrap(await media.getAsset(scope, brandId, assetId));
       const range = parseByteRange(request.headers.range, asset.byteSize);
@@ -316,7 +422,7 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
     async (request) => ({
       items: unwrap(
         await media.itemMedia(
-          requireTenantScope(request.principal),
+          requireContentScope(request.principal),
           request.params.brandId,
           request.params.itemId,
         ),
@@ -333,7 +439,8 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
         description:
           'Only while the item is an idea, a draft or has changes requested (409 otherwise): an ' +
           'approval covers the exact files that go out. 409 when the files do not fit the format ' +
-          '(a reel takes one video, a carousel images) or the channel (Instagram takes JPEG).',
+          '(a reel takes one video, a carousel images, a media set up to 30 files with at most ' +
+          '3 clips) or the channel (Instagram takes JPEG).',
         tags: ['content'],
         params: itemParams,
         body: z.strictObject({ assetIds: z.array(z.uuid()).max(MAX_ITEM_MEDIA) }),
@@ -355,12 +462,13 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
   app.get(
     `${base}/items/:itemId/media-review`,
     {
-      config: { access: access.tenant('content.read') },
+      config: { access: access.tenant('content.draft.read') },
       schema: {
         summary: "Where the quality review of an item's files stands",
         description:
           '`not_needed` for real photos alone, `missing`, `outdated` (the files changed since), ' +
-          '`needs_work` or `passed`. `latest` is the newest review.',
+          '`needs_work`, `awaiting_listener` (good to the eye, but nobody has heard the sound: it ' +
+          'may go to the team, who listens) or `passed`. `latest` is the newest review.',
         tags: ['content'],
         params: itemParams,
         response: { 200: reviewState },
@@ -385,7 +493,8 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
         description:
           'Covers the exact files the item holds now. The server works out the verdict: every ' +
           'score at least 4, nothing left to fix, and a person called the sound good when there ' +
-          'is any. Until it passes, the item cannot go to review (409). 409 once it has.',
+          'is any. The item goes to review once it passes, or when only the sound is left for the ' +
+          'team to hear (409 otherwise). 409 once it is in review.',
         tags: ['content'],
         params: itemParams,
         body: reviewBody,

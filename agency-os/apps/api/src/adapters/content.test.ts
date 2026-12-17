@@ -19,7 +19,7 @@ const TENANT = '01938f3e-0000-7000-8000-000000000001' as TenantId;
 const BRAND = '01938f3e-0000-7000-8000-000000000003' as BrandId;
 const ITEM = '01938f3e-0000-7000-8000-0000000000c1' as ContentItemId;
 const MEMBER_ID = '01938f3e-0000-7000-8000-0000000000a1' as UserId;
-const SCOPE = { tenantId: TENANT, userId: MEMBER_ID };
+const SCOPE = { tenantId: TENANT, userId: MEMBER_ID, side: 'team' as const };
 const AT = new Date('2026-12-02T03:00:00.000Z');
 
 const PROFILE = {
@@ -50,6 +50,7 @@ function item(overrides: Partial<ContentItem> = {}): ContentItem {
     publishedAt: null,
     guardrailCheck: null,
     review: null,
+    teamPass: null,
     decision: null,
     goal: null,
     hook: null,
@@ -183,7 +184,8 @@ describe('toContentItemDto', () => {
           submittedAt: AT,
           submittedBy: { type: 'user', id: MEMBER_ID },
         },
-        decision: { outcome: 'approved', by: MEMBER_ID, at: AT, comment: 'ดี' },
+        teamPass: { by: MEMBER_ID, at: AT },
+        decision: { outcome: 'approved', by: MEMBER_ID, side: 'client', at: AT, comment: 'ดี' },
       }),
     );
     expect(dto).toMatchObject({
@@ -198,14 +200,29 @@ describe('toContentItemDto', () => {
         ],
       },
       review: { approvalId: 'a-1', submittedAt: AT.toISOString() },
-      decision: { outcome: 'approved', comment: 'ดี', at: AT.toISOString() },
+      teamPass: { by: MEMBER_ID, at: AT.toISOString() },
+      decision: { outcome: 'approved', side: 'client', comment: 'ดี', at: AT.toISOString() },
       allowedActions: ['archive'],
     });
     expect(dto.guardrailCheck?.findings[0]).not.toHaveProperty('index');
     const silent = toContentItemDto(
-      item({ decision: { outcome: 'approved', by: MEMBER_ID, at: AT, comment: null } }),
+      item({
+        decision: { outcome: 'approved', by: MEMBER_ID, side: null, at: AT, comment: null },
+      }),
     );
     expect(silent.decision).not.toHaveProperty('comment');
+    expect(silent.decision).not.toHaveProperty('side');
+  });
+
+  it('offers the client only its own decision', () => {
+    const waiting = item({ status: 'client_review' });
+    expect(toContentItemDto(waiting, null, 'client').allowedActions).toEqual([
+      'approve',
+      'request_changes',
+    ]);
+    const approved = item({ status: 'approved' });
+    expect(toContentItemDto(approved, null, 'client').allowedActions).toEqual([]);
+    expect(toContentItemDto(approved).allowedActions).toContain('schedule');
   });
 });
 
@@ -292,7 +309,15 @@ describe('createContentAdapter', () => {
     const mocks = {
       createItem: vi.fn().mockResolvedValue(ok(item())),
       getItem: vi.fn().mockResolvedValue(ok({ item: item(), metrics: METRICS })),
-      listItems: vi.fn().mockResolvedValue(ok({ items: [item()], nextBefore: ITEM })),
+      listItems: vi.fn().mockResolvedValue(
+        ok({
+          items: [item()],
+          nextBefore: ITEM,
+          media: new Map([
+            [ITEM, { coverId: null, clipId: 'clip', clips: 1, feed: 0, stories: 0, bytes: 9 }],
+          ]),
+        }),
+      ),
       updateItem: moved,
       checkGuardrails: vi.fn().mockResolvedValue(
         ok({
@@ -306,6 +331,7 @@ describe('createContentAdapter', () => {
       startDraft: moved,
       submit: moved,
       approve: moved,
+      passToClient: moved,
       requestChanges: moved,
       schedule: moved,
       unschedule: moved,
@@ -345,11 +371,22 @@ describe('createContentAdapter', () => {
   it('decides as the user, with an empty comment when changes come without one', async () => {
     const { mocks, fake } = service();
     const adapter = createContentAdapter(fake);
-    await adapter.decide(SCOPE, BRAND, ITEM, { outcome: 'approve', comment: 'ดี' });
+    await adapter.decide(SCOPE, BRAND, ITEM, {
+      outcome: 'approve',
+      comment: 'ดี',
+      soundHeard: true,
+    });
     await adapter.decide(SCOPE, BRAND, ITEM, { outcome: 'request_changes' });
-    const deciding = { tenantId: TENANT, brandId: BRAND, itemId: ITEM, userId: MEMBER_ID };
-    expect(mocks.approve).toHaveBeenCalledWith({ ...deciding, comment: 'ดี' });
+    const passing = { tenantId: TENANT, brandId: BRAND, itemId: ITEM, userId: MEMBER_ID };
+    const deciding = { ...passing, side: 'team' };
+    expect(mocks.approve).toHaveBeenCalledWith({
+      ...deciding,
+      comment: 'ดี',
+      soundHeard: true,
+    });
     expect(mocks.requestChanges).toHaveBeenCalledWith({ ...deciding, comment: '' });
+    await adapter.passToClient(SCOPE, BRAND, ITEM, true);
+    expect(mocks.passToClient).toHaveBeenCalledWith({ ...passing, soundHeard: true });
   });
 
   it('maps the reads, the schedule, the publication and the results', async () => {
@@ -357,8 +394,12 @@ describe('createContentAdapter', () => {
     const adapter = createContentAdapter(fake);
     expect(await adapter.listItems(SCOPE, BRAND, { limit: 5 })).toMatchObject({
       ok: true,
-      value: { items: [{ id: ITEM }], nextBefore: ITEM },
+      value: {
+        items: [{ id: ITEM, media: { clipId: 'clip', clips: 1, feed: 0, stories: 0, bytes: 9 } }],
+        nextBefore: ITEM,
+      },
     });
+    expect(mocks.listItems).toHaveBeenCalledWith(expect.objectContaining({ side: 'team' }));
     expect(await adapter.getItem(SCOPE, BRAND, ITEM)).toMatchObject({
       ok: true,
       value: { id: ITEM, metrics: { reach: 10, recordedAt: AT.toISOString() } },
