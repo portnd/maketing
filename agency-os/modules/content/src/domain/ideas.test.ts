@@ -1,6 +1,11 @@
 import type { TenantId } from '@agency-os/kernel';
 import { describe, expect, it } from 'vitest';
-import { MAX_MEDIA_NOTES_CHARS, MAX_TITLE_CHARS, type BrandId } from './content-item.js';
+import {
+  charLength,
+  MAX_MEDIA_NOTES_CHARS,
+  MAX_TITLE_CHARS,
+  type BrandId,
+} from './content-item.js';
 import type { ContentItemId } from './content-item.js';
 import {
   createIdeaBatch,
@@ -230,7 +235,7 @@ describe('itemFromIdea', () => {
 
   it('always fits the notes, however long the idea is', () => {
     const item = made({ group: 'ก'.repeat(MAX_TITLE_CHARS), brief: 'ข'.repeat(MAX_BRIEF_CHARS) });
-    expect(item.ok && [...(item.value.mediaNotes ?? '')].length).toBeLessThanOrEqual(
+    expect(item.ok && charLength(item.value.mediaNotes ?? '')).toBeLessThanOrEqual(
       MAX_MEDIA_NOTES_CHARS,
     );
   });

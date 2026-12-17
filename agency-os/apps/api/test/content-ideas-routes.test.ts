@@ -1,4 +1,4 @@
-import type { IdeaBatch, IdeaService, ProductionJob } from '@agency-os/content';
+import type { IdeaBatch, ProductionJob } from '@agency-os/content';
 import { AppError, err, ok } from '@agency-os/kernel';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContentIdeasAdapter, createCustomerSource } from '../src/adapters/content-ideas.js';
@@ -191,7 +191,7 @@ describe('createContentIdeasAdapter', () => {
     save: vi.fn(() => Promise.resolve(ok(batch))),
     order: vi.fn(() => Promise.resolve(ok([job]))),
   };
-  const port = createContentIdeasAdapter(service as unknown as IdeaService);
+  const port = createContentIdeasAdapter(service);
   const scope = SCOPE as Parameters<typeof port.board>[0];
   const ref = { tenantId: TENANT_A, brandId: BRAND_ID };
   const acting = { ...ref, actor: { type: 'user', id: ALICE } };
@@ -247,7 +247,8 @@ describe('createCustomerSource', () => {
       { listPersonas },
       { getApprovedProfile: () => Promise.resolve(profile) },
     ] as unknown as Args;
-    return { listPersonas, customers: createCustomerSource(...parts).customers };
+    const found = createCustomerSource(...parts);
+    return { listPersonas, customers: (of: never) => found.customers(of) };
   };
   const ref = { tenantId: TENANT_A, brandId: BRAND_ID } as never;
   const missing = err(new AppError('NOT_FOUND', 'none'));

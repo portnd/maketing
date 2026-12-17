@@ -45,6 +45,8 @@ export default defineConfig({
         DATABASE_PROVISIONER_URL: E2E.provisionerDatabaseUrl,
         KEYCLOAK_ADMIN_URL: E2E.keycloakUrl,
         KEYCLOAK_PROVISIONER_CLIENT_SECRET: E2E.provisionerClientSecret,
+        // One test user does in a minute what a person does in a day; the limit has its own tests.
+        RATE_LIMIT_PER_MINUTE: '2000',
         MEDIA_ROOT: path.join(tmpdir(), 'agency-os-e2e-media'),
       },
     },

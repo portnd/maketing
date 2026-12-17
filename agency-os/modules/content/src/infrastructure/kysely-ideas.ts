@@ -21,7 +21,7 @@ const toIdea = (row: Selectable<ContentIdeas>, tenantId: TenantId): ContentIdea 
   tenantId,
   brandId: row.brand_id as BrandId,
   batchId: row.batch_id as IdeaBatchId,
-  position: row.position,
+  position: Number(row.position),
   group: row.customer_group,
   audience: narrow(CONTENT_AUDIENCES, row.audience, 'audience'),
   personaId: row.persona_id,

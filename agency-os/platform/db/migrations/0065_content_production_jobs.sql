@@ -16,7 +16,7 @@ CREATE TABLE content.production_jobs (
   kind              text        NOT NULL,
   status            text        NOT NULL,
   -- How many times a worker has taken it; a lease that runs out gives it back to the queue.
-  attempts          smallint    NOT NULL DEFAULT 0,
+  attempts          bigint      NOT NULL DEFAULT 0,
   -- What the worker said: where it is, or what it needs from a person.
   note              text,
   -- [{"at": iso time, "note": text}], oldest first: what the console shows while it works.
@@ -125,7 +125,7 @@ CREATE TABLE content.ideas (
   tenant_id      uuid        NOT NULL REFERENCES core.tenants (id) ON DELETE RESTRICT,
   brand_id       uuid        NOT NULL,
   batch_id       uuid        NOT NULL,
-  position       smallint    NOT NULL,
+  position       bigint      NOT NULL,
   customer_group text        NOT NULL,
   audience       text        NOT NULL,
   -- The confirmed insight persona of the group, when the brand has them (ADR 0035).

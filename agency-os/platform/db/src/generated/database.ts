@@ -470,7 +470,7 @@ export interface ContentIdeas {
   item_id: string | null;
   ordered_at: Timestamp | null;
   persona_id: string | null;
-  position: number;
+  position: Int8;
   reason: string;
   sources: string[];
   tenant_id: string;
@@ -636,7 +636,7 @@ export interface ContentMediaReviews {
 }
 
 export interface ContentProductionJobs {
-  attempts: Generated<number>;
+  attempts: Generated<Int8>;
   brand_id: string;
   claimed_at: Timestamp | null;
   claimed_by_id: string | null;

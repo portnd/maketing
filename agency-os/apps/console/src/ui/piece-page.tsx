@@ -72,10 +72,11 @@ export function PiecePage({
   return (
     <div className="grid items-start gap-x-[clamp(20px,4vw,64px)] gap-y-5 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] app:grid-cols-[minmax(0,1.35fr)_minmax(320px,1fr)]">
       <RoomLight light={setLight(files, folder)} />
-      <div className="app:sticky app:top-4">
+      {/* On a phone the one column is as wide as its widest strip unless it may shrink. */}
+      <div className="min-w-0 app:sticky app:top-4">
         <SetViewer files={files} folder={folder} title={title} downloadable={downloadable} />
       </div>
-      <div className="space-y-6 app:pt-[4dvh]">
+      <div className="min-w-0 space-y-6 app:pt-[4dvh]">
         <div>
           <Link
             href={back.href}

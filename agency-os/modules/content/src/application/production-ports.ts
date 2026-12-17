@@ -1,7 +1,7 @@
+import type { TenantId } from '@agency-os/kernel';
 import type { BrandId, ContentItemId } from '../domain/content-item.js';
 import type { ContentIdea, CustomerGroups, IdeaBatch, IdeaId } from '../domain/ideas.js';
 import type { ProductionJob, ProductionJobId } from '../domain/production.js';
-import type { BrandRef } from './ports.js';
 
 /** Production orders of the transaction's tenant (RLS, ADR 0058). */
 export interface ProductionJobStore {
@@ -43,5 +43,8 @@ export interface IdeaStore {
 
 /** Who the brand sells to, as a person confirmed it (insight and Brand Brain, composition root). */
 export interface CustomerSource {
-  customers(ref: BrandRef): Promise<CustomerGroups>;
+  customers(ref: {
+    readonly tenantId: TenantId;
+    readonly brandId: BrandId;
+  }): Promise<CustomerGroups>;
 }

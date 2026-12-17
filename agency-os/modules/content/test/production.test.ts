@@ -173,12 +173,9 @@ describe('production queue (PostgreSQL)', () => {
     const first = await order(await piece(other));
     const second = await order(await piece());
     const taken = await Promise.all([take(), take(), take()]);
-    expect(
-      taken
-        .map((job) => job?.id)
-        .filter(Boolean)
-        .sort(),
-    ).toEqual([first.id, second.id].sort());
+    const given = taken.flatMap((job) => (job === null ? [] : [job.id]));
+    expect(given).toHaveLength(2);
+    expect(new Set(given)).toEqual(new Set([first.id, second.id]));
     expect(first.requestedAt < second.requestedAt).toBe(true);
   });
 

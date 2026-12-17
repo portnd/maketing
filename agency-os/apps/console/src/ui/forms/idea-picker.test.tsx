@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { IdeaGroup } from '../../server/api/content-production-client';
+import type { FormState } from '../../server/actions/form-state';
+import { IdeaPicker } from './idea-picker';
+
+afterEach(cleanup);
+
+const idea = (id: string, over: Partial<IdeaGroup['ideas'][number]> = {}) => ({
+  id,
+  audience: 'b2c' as const,
+  title: `ไอเดีย ${id}`,
+  hook: 'เล็บแบบไหนใส่สูทแล้วสวย',
+  reason: 'โพสต์เล็บเรียบได้คนทักมากกว่า',
+  brief: 'คลิปสั้นจากงานจริงสามชุด',
+  sources: ['https://www.example.com/post'],
+  ...over,
+});
+const GROUPS: readonly IdeaGroup[] = [
+  { name: 'คนทำงาน', ideas: [idea('1'), idea('2'), idea('3', { itemId: 'i3' })] },
+  { name: 'เจ้าสาว', ideas: [idea('4', { sources: [] })] },
+];
+
+function show(state: FormState = { status: 'success', message: 'ส่งแล้ว' }) {
+  const action = vi
+    .fn<(previous: FormState, form: FormData) => Promise<FormState>>()
+    .mockResolvedValue(state);
+  const { rerender } = render(<IdeaPicker groups={GROUPS} action={action} base="/content" />);
+  return { action, rerender, user: userEvent.setup() };
+}
+const send = () => screen.getByRole<HTMLButtonElement>('button', { name: 'ให้ Claude ทำ' });
+
+describe('IdeaPicker', () => {
+  it('sends the ticked ideas of several groups at once, and asks for nothing else', async () => {
+    const { action, user } = show();
+    expect(send().disabled).toBe(true);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    await user.click(screen.getByRole('checkbox', { name: 'ไอเดีย 2' }));
+    await user.click(screen.getByRole('checkbox', { name: 'ไอเดีย 4' }));
+    expect(screen.getByText('เลือกแล้ว 2 ชิ้น')).toBeTruthy();
+    await user.click(send());
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect([...(action.mock.calls[0]?.[1].entries() ?? [])]).toEqual([
+      ['ideaIds', '2'],
+      ['ideaIds', '4'],
+    ]);
+  });
+
+  it('ticks and clears a whole customer group', async () => {
+    const { user } = show();
+    await user.click(screen.getByRole('button', { name: 'เลือกทั้งกลุ่ม' }));
+    expect(screen.getByText('เลือกแล้ว 2 ชิ้น')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'ไม่เลือกกลุ่มนี้' }));
+    expect(send().disabled).toBe(true);
+  });
+
+  it('links to a piece that was ordered instead of offering it again', () => {
+    show();
+    expect(screen.queryByRole('checkbox', { name: 'ไอเดีย 3' })).toBeNull();
+    const link = screen.getByRole('link', { name: 'สั่งแล้ว ดูชิ้นนี้' });
+    expect(link.getAttribute('href')).toBe('/content/i3');
+    expect(screen.getAllByRole('link', { name: 'example.com' })).toHaveLength(3);
+  });
+
+  it('forgets a tick when the idea was ordered meanwhile', async () => {
+    const { action, rerender, user } = show();
+    await user.click(screen.getByRole('checkbox', { name: 'ไอเดีย 4' }));
+    const groups = [{ name: 'เจ้าสาว', ideas: [idea('4', { itemId: 'i4' })] }];
+    rerender(<IdeaPicker groups={groups} action={action} base="/content" />);
+    expect(send().disabled).toBe(true);
+  });
+
+  it('keeps the ticks when the order was refused', async () => {
+    const { user } = show({ status: 'error', message: 'ลองใหม่' });
+    await user.click(screen.getByRole('checkbox', { name: 'ไอเดีย 1' }));
+    await user.click(send());
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('เลือกแล้ว 1 ชิ้น')).toBeTruthy();
+  });
+});

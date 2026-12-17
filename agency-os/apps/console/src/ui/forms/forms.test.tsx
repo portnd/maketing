@@ -364,6 +364,23 @@ describe('AutoRefresh', () => {
     }
   });
 
+  it('asks for nothing while the tab is hidden', () => {
+    vi.useFakeTimers();
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      refresh.mockClear();
+      render(<AutoRefresh everyMs={1000} />);
+      vi.advanceTimersByTime(3000);
+      expect(refresh).not.toHaveBeenCalled();
+      hidden.mockReturnValue('visible');
+      vi.advanceTimersByTime(1000);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      hidden.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('defaults to every five seconds', () => {
     vi.useFakeTimers();
     try {

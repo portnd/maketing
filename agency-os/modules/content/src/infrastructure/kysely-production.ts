@@ -39,7 +39,7 @@ function toJob(row: Selectable<ContentProductionJobs>, tenantId: TenantId): Prod
     itemId: row.item_id as ContentItemId | null,
     kind: narrow(PRODUCTION_KINDS, row.kind, 'production kind'),
     status: narrow(PRODUCTION_STATUSES, row.status, 'production status'),
-    attempts: row.attempts,
+    attempts: Number(row.attempts),
     note: row.note,
     steps: toSteps(row.steps),
     requestedBy: actor(row.requested_by_type, row.requested_by_id),

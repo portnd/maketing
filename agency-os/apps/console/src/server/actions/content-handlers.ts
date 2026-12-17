@@ -1,9 +1,7 @@
 import type { ApiClient, SimpleContentAction } from '../api/client';
 import {
-  ORDER_FILES,
   parseContentForm,
   parseMetricsForm,
-  parseOrderForm,
   parsePublishForm,
   parseScheduleForm,
   parseTeamReviewForm,
@@ -101,39 +99,6 @@ export async function createContentItem(
   );
   if (itemId === undefined) return { state };
   return { state, redirectTo: `${contentPath(tenantId, brandId)}/${itemId}` };
-}
-
-/**
- * Orders a new piece (ADR 0055): an idea for a whole set, whose brief says which files to make.
- * Claude takes it from the queue in a chat; nothing is made or spent by pressing the button.
- */
-export async function orderContentItem(
-  api: ApiClient,
-  rawTenantId: unknown,
-  rawBrandId: unknown,
-  form: FormData,
-): Promise<Outcome> {
-  const checked = ids(rawTenantId, rawBrandId);
-  if (checked === undefined) return BAD_REFERENCE;
-  const [tenantId = '', brandId = ''] = checked;
-  const input = parseOrderForm(form);
-  if (!input.success) return { state: invalidForm(input.error) };
-  const { title, audience, files, detail } = input.data;
-  const wanted = `ไฟล์ที่ต้องการ: ${files.map((file) => ORDER_FILES[file]).join(', ')}`;
-  const state = await attempt(async () => {
-    await api.createContent(tenantId, brandId, {
-      status: 'idea',
-      format: 'media_set',
-      channel: 'multi',
-      audience,
-      language: 'th',
-      title,
-      mediaNotes: detail === '' ? wanted : `${wanted}\n\n${detail}`,
-    });
-  }, 'เข้าคิวผลิตแล้ว');
-  return state.status === 'success'
-    ? { state, redirectTo: `${contentPath(tenantId, brandId)}?stage=making` }
-    : { state };
 }
 
 export async function updateContentItem(

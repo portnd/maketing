@@ -1,5 +1,6 @@
 import { AppError, err, ok, type Id, type Result, type TenantId } from '@agency-os/kernel';
 import {
+  charLength,
   checkEditable,
   type Actor,
   type BrandId,
@@ -25,7 +26,8 @@ export const MAX_PRODUCTION_ATTEMPTS = 3;
 export const MAX_PRODUCTION_NOTE_CHARS = 500;
 /** The console shows the newest steps; older ones are dropped. */
 export const MAX_PRODUCTION_STEPS = 40;
-export const GAVE_UP_NOTE = 'The work stopped half way three times.';
+/** In Thai, like every note on a job: the console shows it as it is. */
+export const GAVE_UP_NOTE = 'เริ่มทำแล้วหยุดกลางทางสามครั้ง ลองสั่งใหม่อีกครั้ง';
 
 /** One thing the worker said it was doing. */
 export interface ProductionStep {
@@ -157,7 +159,7 @@ export function reportJob(
   const held = checkHeld(job, attempt);
   if (!held.ok) return held;
   const note = report.note.trim();
-  if (note === '' || [...note].length > MAX_PRODUCTION_NOTE_CHARS) {
+  if (note === '' || charLength(note) > MAX_PRODUCTION_NOTE_CHARS) {
     return err(
       new AppError(
         'VALIDATION_FAILED',

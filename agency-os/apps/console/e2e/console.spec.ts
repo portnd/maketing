@@ -71,7 +71,7 @@ test('a team member signs in, manages a Brand Brain document and signs out', asy
     'ตั้งค่า',
   ]);
   await expect(menu.getByRole('link', { name: 'หน้าหลัก' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('ไม่มีงานค้างที่ทีมเรา')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'วันนี้ไม่มีงานค้าง' })).toBeVisible();
   await menu.getByRole('link', { name: 'ข้อมูลแบรนด์' }).click();
   await expect(page.getByText('ยังไม่มีโปรไฟล์')).toBeVisible();
   await page.getByRole('link', { name: 'เอกสาร', exact: true }).click();
@@ -322,6 +322,119 @@ async function approvedProfile(brandId: string): Promise<void> {
   }
 }
 
+/** Plays the worker on a brand's order for ideas: Claude does this over MCP, outside the console. */
+async function asWorker(
+  brandId: string,
+  work: (client: pg.Client) => Promise<void>,
+): Promise<void> {
+  const client = new pg.Client({ connectionString: E2E.ownerDatabaseUrl });
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    await work(client);
+    const { rowCount } = await client.query(
+      `SELECT FROM content.production_jobs WHERE brand_id = $1 AND kind = 'ideas' AND attempts = 1`,
+      [brandId],
+    );
+    expect(rowCount).toBe(1);
+    await client.query('COMMIT');
+  } finally {
+    await client.end();
+  }
+}
+
+test('a person asks for ideas, watches the work and picks what to make', async ({ page }) => {
+  const violations: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) violations.push(message.text());
+  });
+  await signIn(page);
+  await expect(page).toHaveURL(/\/t\/[0-9a-f-]{36}$/);
+  const brandName = `แบรนด์ไอเดีย ${String(Date.now())}`;
+  await page.getByLabel('ชื่อแบรนด์').fill(brandName);
+  await page.getByRole('button', { name: 'สร้างแบรนด์' }).click();
+  await page.getByRole('link', { name: brandName }).click();
+  await page.getByRole('link', { name: 'สั่งผลิตชิ้นใหม่' }).click();
+  await expect(page).toHaveURL(/\/content\/new$/);
+  const brandId = /\/brands\/([0-9a-f-]{36})\//.exec(page.url())?.[1] ?? '';
+
+  // Nothing to fill in or choose from a list: only a button.
+  await expect(page.getByText('ยังไม่มีคอนเทนต์ให้เลือก')).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await page.getByRole('button', { name: 'คิดคอนเทนต์ใหม่' }).click();
+  await expect(page.getByRole('heading', { name: 'รอ Claude มารับงาน' })).toBeVisible();
+
+  // The page follows the work by itself, without a reload.
+  await asWorker(brandId, async (client) => {
+    await client.query(
+      `UPDATE content.production_jobs
+          SET status = 'working', attempts = 1, claimed_by_type = 'user', claimed_by_id = 'e2e',
+              claimed_at = now(), lease_expires_at = now() + interval '2 hours',
+              note = 'ดูผลโพสต์เก่า',
+              steps = jsonb_build_array(jsonb_build_object('at', now(), 'note', 'ดูผลโพสต์เก่า'))
+        WHERE brand_id = $1`,
+      [brandId],
+    );
+  });
+  await expect(page.getByRole('heading', { name: 'Claude กำลังคิดคอนเทนต์ใหม่' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByRole('list', { name: 'สิ่งที่ Claude ทำ' })).toContainText('ดูผลโพสต์เก่า');
+  await asWorker(brandId, async (client) => {
+    await client.query(
+      `UPDATE content.production_jobs
+          SET status = 'done', lease_expires_at = NULL, finished_at = now() WHERE brand_id = $1`,
+      [brandId],
+    );
+    await client.query(
+      `WITH batch AS (
+         INSERT INTO content.idea_batches
+           (id, tenant_id, brand_id, job_id, worked, not_worked, gaps,
+            created_by_type, created_by_id, created_at)
+         SELECT gen_random_uuid(), tenant_id, brand_id, id, ARRAY['คลิปก่อนและหลัง'], '{}',
+                ARRAY['ยังไม่ได้เชื่อม Meta'], 'user', 'e2e', now()
+           FROM content.production_jobs WHERE brand_id = $1
+         RETURNING id, tenant_id, brand_id)
+       INSERT INTO content.ideas
+         (id, tenant_id, brand_id, batch_id, position, customer_group, audience,
+          title, hook, reason, brief, sources)
+       SELECT gen_random_uuid(), tenant_id, brand_id, id, n,
+              CASE WHEN n <= 3 THEN 'เจ้าของบ้าน' ELSE 'โรงงาน' END, 'b2c',
+              'ไอเดีย ' || n, 'หลังคารั่วตรงไหนก่อน', 'คนถามเรื่องนี้มากสุด', 'คลิปจากงานจริง',
+              ARRAY['https://example.com/post']
+         FROM batch, generate_series(1, 6) AS n`,
+      [brandId],
+    );
+  });
+  await expect(page.getByRole('group', { name: 'โรงงาน' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('ยังไม่ได้เชื่อม Meta')).toBeVisible();
+
+  // One order for pieces of several customer groups.
+  await page.getByRole('checkbox', { name: 'ไอเดีย 1' }).check();
+  await page.getByRole('checkbox', { name: 'ไอเดีย 5' }).check();
+  await expect(page.getByText('เลือกแล้ว 2 ชิ้น')).toBeVisible();
+  await page.getByRole('button', { name: 'ให้ Claude ทำ' }).click();
+  await expect(page).toHaveURL(/\/content\?stage=making$/);
+  await expect(page.getByText('รอ Claude มารับ 2 งาน')).toBeVisible();
+  await page.goto(page.url().replace(/\?.*$/, '/new'));
+  await expect(page.getByText('เหลือให้เลือก 4 ชิ้น')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // A piece can be taken back, and ordered again.
+  await page.getByRole('link', { name: 'สั่งแล้ว ดูชิ้นนี้' }).first().click();
+  await expect(page.getByRole('heading', { name: 'บรีฟ' })).toBeVisible();
+  await expect(page.locator('p', { hasText: 'กลุ่มลูกค้า: เจ้าของบ้าน' })).toBeVisible();
+  await page.getByRole('button', { name: 'ยกเลิก' }).click();
+  await page.getByRole('button', { name: 'ให้ Claude ทำ' }).click();
+  await expect(page.getByRole('heading', { name: 'รอ Claude มารับงาน' })).toBeVisible();
+  expect(violations).toEqual([]);
+});
+
 /** A vertical MP4 of `megabytes`: a real header, then padding. Only its size and header matter. */
 function clip(megabytes: number): Buffer {
   const u32 = (value: number) => {
@@ -362,8 +475,7 @@ test('a post goes from files to the team, the client and the ready files', async
   await expect(page.getByRole('heading', { name: brandName, level: 1 })).toBeVisible();
   const brand = new URL(page.url()).pathname;
   const write = async (format: string, channel: string, title: string) => {
-    await page.goto(`${brand}/content/new`);
-    await page.getByText('เขียนโพสต์เองทีละช่อง').click();
+    await page.goto(`${brand}/content/write`);
     const form = page.getByRole('form', { name: 'สร้างคอนเทนต์' });
     await form.getByLabel('รูปแบบ').selectOption(format);
     await form.getByLabel('ช่องทาง').selectOption(channel);

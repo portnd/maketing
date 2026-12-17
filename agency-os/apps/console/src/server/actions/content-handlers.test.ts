@@ -6,7 +6,6 @@ import {
   contentPath,
   createContentItem,
   moveContentItem,
-  orderContentItem,
   publishContentItem,
   recordContentMetrics,
   reviewContentItem,
@@ -163,61 +162,6 @@ describe('the creator brief (ADR 0040)', () => {
         trendSignalIds: [],
       }),
     );
-  });
-});
-
-describe('orderContentItem', () => {
-  const order = (files: readonly string[], fields: Record<string, string> = {}) => {
-    const data = form({ title: ' เซ็ตใหม่รับตรุษจีน ', audience: 'b2c', detail: '', ...fields });
-    for (const file of files) data.append('files', file);
-    return data;
-  };
-
-  it('puts a whole set in the queue, with the files to make in its brief', async () => {
-    const api = stubApi();
-    const outcome = await orderContentItem(
-      api,
-      T,
-      B,
-      order(['clip', 'story'], { detail: 'ใช้สีแดงทอง' }),
-    );
-    expect(api.createContent).toHaveBeenCalledWith(T, B, {
-      status: 'idea',
-      format: 'media_set',
-      channel: 'multi',
-      audience: 'b2c',
-      language: 'th',
-      title: 'เซ็ตใหม่รับตรุษจีน',
-      mediaNotes: 'ไฟล์ที่ต้องการ: คลิปแนวตั้ง 9:16, สตอรี่ 9:16\n\nใช้สีแดงทอง',
-    });
-    expect(outcome).toEqual({
-      state: { status: 'success', message: 'เข้าคิวผลิตแล้ว' },
-      redirectTo: `/t/${T}/brands/${B}/content?stage=making`,
-    });
-  });
-
-  it('asks for a subject and at least one kind of file', async () => {
-    const api = stubApi();
-    const empty = await orderContentItem(api, T, B, order([], { title: ' ' }));
-    expect(empty.state).toMatchObject({
-      fieldErrors: { title: 'กรุณาบอกว่าอยากทำเรื่องอะไร', files: 'เลือกไฟล์อย่างน้อยหนึ่งแบบ' },
-    });
-    const odd = order(['clip'], { title: 'สองบรรทัด\nในหัวข้อ' });
-    odd.append('files', new Blob(['x']));
-    expect((await orderContentItem(api, T, B, odd)).state.status).toBe('error');
-    expect((await orderContentItem(api, 'x', B, order(['clip']))).state.status).toBe('error');
-    expect(api.createContent).not.toHaveBeenCalled();
-  });
-
-  it('stays on the form when the API refuses', async () => {
-    const outcome = await orderContentItem(
-      stubApi({ createContent: vi.fn(conflict) }),
-      T,
-      B,
-      order(['feed']),
-    );
-    expect(outcome.state.status).toBe('error');
-    expect(outcome.redirectTo).toBeUndefined();
   });
 });
 

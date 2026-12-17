@@ -16,6 +16,7 @@ import { mediaFolder } from '../../../../../../ui/content-media';
 import { PostingProblems } from '../../../../../../ui/content-publishing';
 import { ContentSteps } from '../../../../../../ui/content-steps';
 import { ContentArchive } from '../../../../../../ui/content-view';
+import { QueueSummary } from '../../../../../../ui/production';
 import { reelPiece } from '../../../../../../ui/piece-page';
 import { Reel } from '../../../../../../ui/reel';
 
@@ -41,10 +42,11 @@ export default async function ContentPage({
   const stage = parseStage(query['stage']);
   const base = `/t/${tenantId}/brands/${brandId}/content`;
   const [api, { permissions }] = await Promise.all([requireApi(base), membershipOf(tenantId)]);
-  const [items, channels] = await load(base, () =>
+  const [items, channels, jobs] = await load(base, () =>
     Promise.all([
       api.listContent(tenantId, brandId, archived ? 'archived' : undefined),
       api.contentPublishing.channels(tenantId, brandId),
+      archived ? [] : api.contentProduction.queue(tenantId, brandId),
     ]),
   );
   const itemHref = (id: string) => `${base}/${id}`;
@@ -81,6 +83,12 @@ export default async function ContentPage({
           ) : null}
         </div>
       </div>
+      <QueueSummary
+        jobs={jobs}
+        titleOf={(id) => items.find((item) => item.id === id)?.title}
+        base={base}
+        now={new Date()}
+      />
       {channels.problems.length === 0 ? null : (
         <Card title="โพสต์ที่ต้องดู">
           <PostingProblems problems={channels.problems} itemHref={itemHref} />
@@ -121,6 +129,11 @@ export default async function ContentPage({
         <Link href={`${base}?status=archived`} className="text-muted underline hover:text-ink">
           ดูงานที่เก็บเข้าคลัง
         </Link>
+        {permissions.includes('content.write') ? (
+          <Link href={`${base}/write`} className="text-muted underline hover:text-ink">
+            เขียนโพสต์เอง
+          </Link>
+        ) : null}
         <Link href={`${base}/channels`} className="text-muted underline hover:text-ink">
           ตั้งค่าโพสต์อัตโนมัติ
         </Link>

@@ -3446,6 +3446,430 @@ export type paths = {
     };
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/ideas': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A brand's newest ideas, per customer group
+     * @description `batch` is the newest round of research, `research` the newest order for one and how it goes. Both are null before the first.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              batch: {
+                /** Format: date-time */
+                createdAt: string;
+                groups: {
+                  ideas: {
+                    /** @enum {string} */
+                    audience: 'b2c' | 'b2b';
+                    brief: string;
+                    /** @enum {string} */
+                    goal?:
+                      | 'line_add'
+                      | 'booking_request'
+                      | 'quote_request'
+                      | 'b2b_quote'
+                      | 'phone_call'
+                      | 'form_lead'
+                      | 'purchase'
+                      | 'awareness';
+                    hook: string;
+                    /** @enum {string} */
+                    hookType?:
+                      | 'question'
+                      | 'number'
+                      | 'story'
+                      | 'myth'
+                      | 'how_to'
+                      | 'trend'
+                      | 'offer'
+                      | 'social_proof'
+                      | 'other';
+                    /** Format: uuid */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description The piece it became, once ordered
+                     */
+                    itemId?: string;
+                    /** Format: uuid */
+                    personaId?: string;
+                    reason: string;
+                    sources: string[];
+                    title: string;
+                  }[];
+                  name: string;
+                }[];
+                /** Format: uuid */
+                id: string;
+                learned: {
+                  /** @description Data that was missing, so nothing is claimed about it */
+                  gaps: string[];
+                  notWorked: string[];
+                  worked: string[];
+                };
+              } | null;
+              research: {
+                /** @description Which try this is; 0 before anyone took it */
+                attempt: number;
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                finishedAt?: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+                note?: string;
+                /** Format: date-time */
+                requestedAt: string;
+                /** @enum {string} */
+                status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+                /** @description What the worker said it was doing, oldest first */
+                steps: {
+                  /** Format: date-time */
+                  at: string;
+                  note: string;
+                }[];
+                /** Format: date-time */
+                takenAt?: string;
+              } | null;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Save the ideas a round of research found
+     * @description For the worker that holds the order; saving closes it. Every customer group the brand knows needs its own ideas: 400 `group_missing` otherwise. 409 `not_yours` when the order was cancelled or given to a later try.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            attempt: number;
+            groups: {
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              ideas: {
+                brief: string;
+                /** @enum {string} */
+                goal?:
+                  | 'line_add'
+                  | 'booking_request'
+                  | 'quote_request'
+                  | 'b2b_quote'
+                  | 'phone_call'
+                  | 'form_lead'
+                  | 'purchase'
+                  | 'awareness';
+                hook: string;
+                /** @enum {string} */
+                hookType?:
+                  | 'question'
+                  | 'number'
+                  | 'story'
+                  | 'myth'
+                  | 'how_to'
+                  | 'trend'
+                  | 'offer'
+                  | 'social_proof'
+                  | 'other';
+                reason: string;
+                sources?: string[];
+                title: string;
+              }[];
+              name: string;
+              /** Format: uuid */
+              personaId?: string;
+            }[];
+            /** Format: uuid */
+            jobId: string;
+            learned: {
+              gaps: string[];
+              notWorked: string[];
+              worked: string[];
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              saved: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/ideas/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Order the pieces of the picked ideas
+     * @description Each idea becomes one media set in the production queue, all or none. An idea that was ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            ideaIds: string[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              jobs: {
+                /** @description Which try this is; 0 before anyone took it */
+                attempt: number;
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                finishedAt?: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+                note?: string;
+                /** Format: date-time */
+                requestedAt: string;
+                /** @enum {string} */
+                status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+                /** @description What the worker said it was doing, oldest first */
+                steps: {
+                  /** Format: date-time */
+                  at: string;
+                  note: string;
+                }[];
+                /** Format: date-time */
+                takenAt?: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/ideas/research': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Ask for new ideas
+     * @description Queues a round of research for the brand. A round that already waits or runs is kept, so sending this twice is safe.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/ideas/research/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Take the order for ideas back
+     * @description 409 `not_queued` when there is no open order.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/content/items': {
     parameters: {
       query?: never;
@@ -5601,6 +6025,208 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * An item's newest production order
+     * @description `job` is null when the item was never ordered.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              job: {
+                /** @description Which try this is; 0 before anyone took it */
+                attempt: number;
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                finishedAt?: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+                note?: string;
+                /** Format: date-time */
+                requestedAt: string;
+                /** @enum {string} */
+                status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+                /** @description What the worker said it was doing, oldest first */
+                steps: {
+                  /** Format: date-time */
+                  at: string;
+                  note: string;
+                }[];
+                /** Format: date-time */
+                takenAt?: string;
+              } | null;
+            };
+          };
+        };
+      };
+    };
+    /**
+     * Order an item to be made or fixed
+     * @description An item that already waits or is being made keeps its order, so sending this twice is safe. 409 once the item is in review or later.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Take an item's production order back
+     * @description Also while someone works on it: they learn it at their next report. 409 `not_queued` when there is no open order.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish': {
     parameters: {
       query?: never;
@@ -7473,6 +8099,160 @@ export type paths = {
     };
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/production': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A brand's production orders that still matter
+     * @description The newest order of each item, and the newest order for ideas, when it waits, is being worked on or is blocked; oldest order first, at most 100.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              jobs: {
+                /** @description Which try this is; 0 before anyone took it */
+                attempt: number;
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                finishedAt?: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+                note?: string;
+                /** Format: date-time */
+                requestedAt: string;
+                /** @enum {string} */
+                status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+                /** @description What the worker said it was doing, oldest first */
+                steps: {
+                  /** Format: date-time */
+                  at: string;
+                  note: string;
+                }[];
+                /** Format: date-time */
+                takenAt?: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/report': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Say how a taken order goes
+     * @description `working` keeps the order for two more hours; `blocked` gives it back to a person with what is missing. There is no "done": submitting the item for review, or saving the ideas, closes the order. 409 `not_yours` when the order was cancelled or given to a later try: stop then.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          jobId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            attempt: number;
+            note: string;
+            /** @enum {string} */
+            outcome: 'working' | 'blocked';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -24442,6 +25222,78 @@ export type paths = {
     };
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/content/production/take': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Take the workspace's oldest waiting production order
+     * @description The order is the caller’s for two hours; every report starts them again. An order whose worker went silent is handed out again, three times at most. `job` is null when nothing waits.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              job: {
+                /** @description Which try this is; 0 before anyone took it */
+                attempt: number;
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                finishedAt?: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+                note?: string;
+                /** Format: date-time */
+                requestedAt: string;
+                /** @enum {string} */
+                status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+                /** @description What the worker said it was doing, oldest first */
+                steps: {
+                  /** Format: date-time */
+                  at: string;
+                  note: string;
+                }[];
+                /** Format: date-time */
+                takenAt?: string;
+              } | null;
+            };
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
