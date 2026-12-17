@@ -8,7 +8,7 @@ import {
   type Result,
   type TenantId,
 } from '@agency-os/kernel';
-import type { Actor } from '../domain/content-item.js';
+import { transition, type Actor } from '../domain/content-item.js';
 import { RECENT_LOOKS, type PieceLook, type ProductionPlan } from '../domain/production-plan.js';
 import {
   orderProduction,
@@ -21,6 +21,7 @@ import {
   type ProductionReport,
 } from '../domain/production.js';
 import type { BrandRef, BrandSource, ContentUnitOfWork, ItemRef } from './ports.js';
+import { persistMove } from './item-moves.js';
 import { auditJob } from './production-audit.js';
 
 /** Jobs one brand's page shows at most. */
@@ -91,6 +92,12 @@ export function createProductionService(deps: {
         const id = deps.ids.next<'ProductionJobId'>();
         const ordered = orderProduction(item, { id, by: command.actor, now });
         if (!ordered.ok) return ordered;
+        // Someone is making it now: a draft, which the worker can hand in for review.
+        if (item.status === 'idea') {
+          const start = { action: 'start_draft' } as const;
+          const started = expectOk(transition(item, start, now));
+          await persistMove(tx, item, started, start, command.actor, now);
+        }
         await tx.production.insert(ordered.value);
         expectOk(await auditJob(tx, ordered.value, 'requested', command.actor, now));
         return ordered;

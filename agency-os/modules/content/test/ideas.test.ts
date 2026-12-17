@@ -190,7 +190,7 @@ describe('content ideas (PostgreSQL)', () => {
     if (itemId === null) throw new Error('no item');
     const { item } = value(await content.getItem({ ...ref, itemId, side: 'team' }));
     expect(item).toMatchObject({
-      status: 'idea',
+      status: 'draft',
       format: 'media_set',
       title: 'เจ้าสาว 1',
       goal: 'line_add',

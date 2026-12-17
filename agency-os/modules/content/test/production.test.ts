@@ -102,7 +102,11 @@ describe('production queue (PostgreSQL)', () => {
     ref = await brand();
   });
 
-  async function piece(of: BrandRef = ref, title = 'เซ็ตใหม่'): Promise<ItemRef> {
+  async function piece(
+    of: BrandRef = ref,
+    title = 'เซ็ตใหม่',
+    status: 'idea' | 'draft' = 'draft',
+  ): Promise<ItemRef> {
     const input = {
       format: 'caption',
       channel: 'facebook',
@@ -111,7 +115,7 @@ describe('production queue (PostgreSQL)', () => {
       title,
       body: 'ทำเล็บเจล',
     } as const;
-    const item = value(await content.createItem({ ...of, input, status: 'draft', actor: TEAM }));
+    const item = value(await content.createItem({ ...of, input, status, actor: TEAM }));
     return { ...of, itemId: item.id };
   }
   const order = async (item: ItemRef) => {
@@ -171,6 +175,23 @@ describe('production queue (PostgreSQL)', () => {
     expect(value(await production.queue(ref)).jobs).toEqual([]);
     expect(await take()).toBeNull();
     expect(await audited(item.itemId)).toEqual(['requested', 'taken', 'done']);
+  });
+
+  it('starts the draft of an idea that is ordered, so the worker can hand it in', async () => {
+    const item = await piece(ref, 'ยังเป็นไอเดีย', 'idea');
+    await order(item);
+    const { item: ordered } = value(await content.getItem({ ...item, side: 'team' }));
+    expect(ordered.status).toBe('draft');
+    value(await write(await held()));
+    expect(value(await content.submit({ ...item, actor: WORKER })).status).toBe('in_review');
+    const { rows } = await withClient(adminUrl, (client) =>
+      client.query<{ action: string }>(
+        `SELECT action FROM core.audit_events
+         WHERE target_id = $1 AND action = 'content.draft_started'`,
+        [item.itemId],
+      ),
+    );
+    expect(rows).toEqual([{ action: 'content.draft_started' }]);
   });
 
   it('orders a fix of a piece that was sent back, as a new job', async () => {

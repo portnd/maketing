@@ -316,7 +316,8 @@ export function itemFromIdea(
       brandId: idea.brandId,
       createdBy: order.by,
       now: order.now,
-      status: 'idea',
+      // Ordered means someone is making it now: a draft, which the worker can hand in for review.
+      status: 'draft',
     },
   );
 }

@@ -39,6 +39,9 @@ own computer, at no added cost.
    A new round can be asked for at any time; it replaces the one on offer.
 7. **Claude stops at the team's review.** Submitting a piece closes its order. Passing it to the
    client, approving and posting stay with people, as before.
+   An ordered piece is a draft from the moment it is ordered (an ordered idea is created as one, an
+   item still an idea is moved to draft in the same transaction), because review is entered only
+   from a draft and the worker has no tool to start one: the first trial was blocked there.
 
 ## Alternatives considered
 

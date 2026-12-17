@@ -88,11 +88,17 @@ export function checkFinish(post, lib, hash = () => null) {
   return out;
 }
 
+// a picture's hold may name the facts it is about (holdWith): it then waits only for a post that says one
+const about = (picture, post) =>
+  !picture.holdWith || picture.holdWith.some((f) => (post.facts || []).includes(f));
 // reasons a finished post must wait for a person
 export const holds = (post, lib) => [
   ...new Set([
     ...(post.hold ? [post.hold] : []),
-    ...post.scenes.map((s) => lib[s.picture]?.hold).filter(Boolean),
+    ...post.scenes
+      .map((s) => lib[s.picture])
+      .filter((p) => p?.hold && about(p, post))
+      .map((p) => p.hold),
   ]),
 ];
 

@@ -208,7 +208,7 @@ describe('itemFromIdea', () => {
       ok: true,
       value: {
         id: 'item',
-        status: 'idea',
+        status: 'draft',
         format: 'media_set',
         channel: 'multi',
         audience: 'b2c',

@@ -178,7 +178,7 @@ export function registerContentMediaTools(server: McpServer, api: AgencyApi, tok
     {
       title: 'Get an upload address for a file',
       description:
-        "For a file on the computer you run commands on (a rendered clip, a still): returns an address that takes exactly that file for 15 minutes and stores it in the brand's library. First get its SHA-256 (shasum -a 256 FILE), call this, then send it: curl -fsS -X PUT -H 'Content-Type: application/octet-stream' --data-binary @FILE 'uploadUrl'. The answer holds the file's id for set_content_item_media; the same file again gives the same id. JPG or PNG up to 8 MB, MP4 or MOV up to 200 MB. The address is a key: use it at once and show it to nobody.",
+        "For a file on the computer you run commands on (a rendered clip, a still): returns an address that takes exactly that file for 15 minutes and stores it in the brand's library. First get its SHA-256 (shasum -a 256 FILE), call this, then send it: curl -fsS -X PUT -H 'Content-Type: application/octet-stream' --data-binary @FILE 'uploadUrl'. That PUT answers with the stored file as JSON: its id is what set_content_item_media takes, and the same file again gives the same id. JPG or PNG up to 8 MB, MP4 or MOV up to 200 MB. The address is a key: use it at once and show it to nobody.",
       inputSchema: {
         tenantId,
         brandId,

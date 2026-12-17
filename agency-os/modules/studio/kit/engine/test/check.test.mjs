@@ -85,6 +85,12 @@ test('holds come from the post and from its pictures', () => {
     'ask the client',
   ]);
 });
+test('a hold about one fact waits only for a post that says it', () => {
+  const priced = { ...lib, cup: { ...lib.cup, holdWith: ['gel'] } };
+  assert.deepEqual(holds(post({}, { picture: 'cup' }), priced), ['ask the client']);
+  assert.deepEqual(holds(post({ facts: ['place'] }, { picture: 'cup' }), priced), []);
+  assert.deepEqual(holds(post({ facts: undefined }, { picture: 'cup' }), priced), []);
+});
 test('a caption must say how to reach the brand', () =>
   has(checkWords(post({ caption: 'สีเจล 750 บาท' }), brand, lib), 'reach the brand: LINE'));
 
