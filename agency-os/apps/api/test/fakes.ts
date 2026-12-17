@@ -88,7 +88,11 @@ export function fakeApprovals(world: { approvals: Map<string, ApprovalView> }): 
   lastPage?: { limit: number; after?: { createdAt: Date; id: string } };
 } {
   const port: ApprovalsPort & {
-    lastPage?: { limit: number; after?: { createdAt: Date; id: string } };
+    lastPage?: {
+      limit: number;
+      after?: { createdAt: Date; id: string };
+      hiddenKinds?: readonly string[];
+    };
   } = {
     listPending(_scope, page) {
       port.lastPage = page;
@@ -824,6 +828,8 @@ export function fakeContent(): ContentPort & {
     updateItem: (...args) => answer('updateItem', args, contentItemDto({ status: 'draft' })),
     checkGuardrails: (...args) => answer('checkGuardrails', args, guardrailCheckDto()),
     act: (...args) => answer('act', args, contentItemDto()),
+    passToClient: (...args) =>
+      answer('passToClient', args, contentItemDto({ status: 'client_review' })),
     decide: (...args) => answer('decide', args, contentItemDto({ status: 'approved' })),
     schedule: (...args) => answer('schedule', args, contentItemDto({ status: 'scheduled' })),
     publish: (...args) => answer('publish', args, contentItemDto({ status: 'published' })),

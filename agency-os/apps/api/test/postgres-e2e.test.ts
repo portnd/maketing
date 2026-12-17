@@ -34,7 +34,7 @@ import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
 import { ok, uuidV7Generator, type TenantId, type UserId } from '@agency-os/kernel';
 import { createLogger } from '@agency-os/observability';
 import { withClient } from '@agency-os/testing';
-import { createPublicKey, randomBytes } from 'node:crypto';
+import { createHash, createPublicKey, randomBytes } from 'node:crypto';
 import { generateVaultKey } from '@agency-os/vault';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -97,6 +97,8 @@ import {
   createFileMediaStore,
   createKyselyContentUnitOfWork,
   createMediaFetcher,
+  createUploadTickets,
+  createZipArchiver,
   createMediaLibraryService,
   createMediaReviewService,
   createMediaLinks,
@@ -287,8 +289,9 @@ describe('API end to end (PostgreSQL + RLS)', () => {
   /** The worker's side of Local Search (event-triggered review requests), driven directly here. */
   let localSearch: LocalSearchService;
   const mediaRoot = mkdtempSync(join(tmpdir(), 'api-media-'));
+  const mediaLinkKey = new Secret(Buffer.alloc(32, 7).toString('base64'));
   const mediaLinks = createMediaLinks({
-    key: new Secret(Buffer.alloc(32, 7).toString('base64')),
+    key: mediaLinkKey,
     clock: { now: () => NOW },
   });
 
@@ -527,6 +530,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           brands: createContentBrandSource(brandBrain),
           store: createFileMediaStore(mediaRoot),
           fetcher: createMediaFetcher(),
+          archiver: createZipArchiver(),
           ids: uuidV7Generator,
           clock: fixedClock,
           quotaBytes: 1_000_000,
@@ -536,6 +540,10 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           ids: uuidV7Generator,
           clock: fixedClock,
         }),
+        {
+          tickets: createUploadTickets({ key: mediaLinkKey, clock: { now: () => NOW } }),
+          publicUrl: new URL('https://api.example.com'),
+        },
       ),
       contentPublishing: createContentPublishingAdapter(
         createPublishingService({
@@ -661,13 +669,17 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           tenantId: seeded.tenantId,
           tenantName: 'Sound Healing Studio',
           role: 'client_admin',
-          // The client's admin holds every permission but insight.write, web.launch.manage and
+          // The client's admin holds every permission but the agency's side of content (drafts,
+          // writing, the team's review: ADR 0055), insight.write, web.launch.manage and
           // research writes: the agency researches, proposes personas and runs the launch; the
           // client confirms personas and reads the research; budget.read is the agency's own AI spend
           // (permissions.ts, ADR 0035, 0044, 0047, 0048).
           permissions: PERMISSIONS.filter(
             (permission) =>
               ![
+                'content.draft.read',
+                'content.write',
+                'content.review',
                 'insight.write',
                 'web.launch.manage',
                 'research.write',
@@ -1803,6 +1815,105 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       expect((await call(stranger.subject, 'GET', theirs)).statusCode).toBe(404);
     });
 
+    it('takes a set from a chat to the client and back as one download', async () => {
+      const owner = await seed('agency_owner');
+      const client = await seedMember(owner.tenantId, 'client_approver');
+      const brands = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', brands, { name: 'Set Brand' })).json<{
+        id: string;
+      }>().id;
+      const content = `${brands}/${brandId}/content`;
+      const profile = {
+        identity: { name: 'Set Brand', positioning: 'ร้านบริการ' },
+        voice: {
+          traits: ['เป็นกันเอง'],
+          formality: 'friendly',
+          preferredTerms: [],
+          avoidTerms: [],
+          languages: ['th'],
+        },
+        offers: [],
+        audiences: [],
+        serviceAreas: ['กรุงเทพมหานคร'],
+        guardrails: { prohibitedClaims: [], requiredDisclaimers: [] },
+      };
+      await call(owner.subject, 'POST', `${brands}/${brandId}/profiles`, { profile });
+      await call(owner.subject, 'POST', `${brands}/${brandId}/profiles/1/approval`);
+
+      const picture = (width: number, height: number) => {
+        const bytes = Buffer.alloc(24);
+        Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(bytes);
+        bytes.writeUInt32BE(width, 16);
+        bytes.writeUInt32BE(height, 20);
+        return bytes;
+      };
+      const pictures = [picture(1080, 1350), picture(1080, 1920)];
+      const assetIds: string[] = [];
+      for (const bytes of pictures) {
+        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        const asked = await call(owner.subject, 'POST', `${content}/media/uploads`, {
+          sha256,
+          origin: 'design',
+        });
+        const address = new URL(asked.json<{ uploadUrl: string }>().uploadUrl);
+        expect(address.origin).toBe('https://api.example.com');
+        const put = (payload: Buffer) =>
+          app.inject({
+            method: 'PUT',
+            url: address.pathname,
+            headers: { 'content-type': 'application/octet-stream' },
+            payload,
+          });
+        // The address takes the file it was made for, and no other.
+        expect((await put(Buffer.concat([bytes, Buffer.from('x')]))).statusCode).toBe(400);
+        const stored = await put(bytes);
+        expect(stored.statusCode).toBe(201);
+        assetIds.push(stored.json<{ id: string }>().id);
+      }
+
+      const item = (
+        await call(owner.subject, 'POST', `${content}/items`, {
+          format: 'media_set',
+          channel: 'multi',
+          audience: 'b2c',
+          language: 'th',
+          title: 'เล็บเจล',
+          body: 'ทำเล็บเจล',
+        })
+      ).json<{ id: string }>();
+      const itemUrl = `${content}/items/${item.id}`;
+      const empty = await call(owner.subject, 'POST', `${itemUrl}/submit`);
+      expect(empty.json()).toMatchObject({ details: { reason: 'set_needs_files' } });
+      await call(owner.subject, 'PUT', `${itemUrl}/media`, { assetIds });
+      const score = { idea: 4, composition: 4, typography: 4, colour: 4, finish: 4, brand_fit: 4 };
+      await call(owner.subject, 'POST', `${itemUrl}/media-review`, {
+        reviewer: 'agent',
+        scores: score,
+        sound: 'none',
+        fixes: [],
+      });
+      await call(owner.subject, 'POST', `${itemUrl}/submit`);
+
+      const file = `${content}/media/${assetIds[0] ?? ''}/content`;
+      const reach = async (url: string) => (await call(client.subject, 'GET', url)).statusCode;
+      const archive = `${itemUrl}/media/archive`;
+      expect([await reach(file), await reach(archive)]).toEqual([404, 404]);
+      expect(await reach(`${content}/media`)).toBe(403);
+      await call(owner.subject, 'POST', `${itemUrl}/pass-to-client`, {});
+      expect([await reach(file), await reach(archive)]).toEqual([200, 409]);
+      const listed = await call(client.subject, 'GET', `${content}/items?status=client_review`);
+      expect(listed.json()).toMatchObject({
+        items: [{ id: item.id, media: { coverId: assetIds[0], clips: 0, feed: 1, stories: 1 } }],
+      });
+      await call(client.subject, 'POST', `${itemUrl}/approve`, {});
+      const zip = await call(client.subject, 'GET', archive);
+      expect(zip.statusCode).toBe(200);
+      expect(zip.rawPayload.length).toBe(Number(zip.headers['content-length']));
+      for (const part of [...pictures, 'feed-1.png', 'story-1.png', 'caption.txt', 'ทำเล็บเจล']) {
+        expect(zip.rawPayload.includes(part)).toBe(true);
+      }
+    });
+
     it('runs content from draft to published with a review, guardrails, results and RLS', async () => {
       const owner = await seed('agency_owner');
       const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
@@ -1863,7 +1974,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       }>();
       expect(inReview).toMatchObject({
         status: 'in_review',
-        allowedActions: ['approve', 'request_changes'],
+        allowedActions: ['pass_to_client', 'approve', 'request_changes'],
         guardrailCheck: {
           findings: [
             { kind: 'avoid_term', field: 'body' },
@@ -1893,8 +2004,21 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           [uuidV7Generator.next(), owner.tenantId, viewer.userId, 'client_viewer'],
         ),
       );
-      expect((await call(viewer.subject, 'GET', itemUrl)).statusCode).toBe(200);
+      // Nothing tells a client that the team is still looking at something.
+      const approver = await seedMember(owner.tenantId, 'client_approver');
+      const seenBy = async (subject: string) => [
+        (await call(subject, 'GET', itemUrl)).statusCode,
+        (await call(subject, 'GET', `${content}/items`)).json<{ items: unknown[] }>().items.length,
+      ];
+      expect(await seenBy(viewer.subject)).toEqual([404, 0]);
+      const clientQueue = await call(
+        approver.subject,
+        'GET',
+        `/v1/tenants/${owner.tenantId}/approvals`,
+      );
+      expect(clientQueue.json()).toEqual({ items: [] });
       expect((await call(viewer.subject, 'POST', `${itemUrl}/approve`, {})).statusCode).toBe(403);
+      expect((await call(approver.subject, 'POST', `${itemUrl}/approve`, {})).statusCode).toBe(404);
 
       const back = await call(owner.subject, 'POST', `${itemUrl}/request-changes`, {
         comment: 'ตัดคำว่ารักษาโรค และใส่ข้อความว่าไม่ใช่การรักษาทางการแพทย์',
@@ -1907,8 +2031,20 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       const check = await call(owner.subject, 'POST', `${itemUrl}/guardrail-check`);
       expect(check.json()).toMatchObject({ findings: [], missingDisclaimers: [] });
       expect((await call(owner.subject, 'POST', `${itemUrl}/submit`)).statusCode).toBe(200);
-      const approved = await call(owner.subject, 'POST', `${itemUrl}/approve`, { comment: 'ผ่าน' });
-      expect(approved.json()).toMatchObject({ status: 'approved', decision: { by: owner.userId } });
+      const passed = await call(owner.subject, 'POST', `${itemUrl}/pass-to-client`, {});
+      expect(passed.json()).toMatchObject({
+        status: 'client_review',
+        teamPass: { by: owner.userId },
+      });
+      expect(await seenBy(viewer.subject)).toEqual([200, 1]);
+      const approved = await call(approver.subject, 'POST', `${itemUrl}/approve`, {
+        comment: 'ผ่าน',
+      });
+      expect(approved.json()).toMatchObject({
+        status: 'approved',
+        decision: { by: approver.userId, side: 'client' },
+        allowedActions: [],
+      });
 
       const scheduled = await call(owner.subject, 'POST', `${itemUrl}/schedule`, {
         plannedAt: '2026-12-04T19:00:00+07:00',

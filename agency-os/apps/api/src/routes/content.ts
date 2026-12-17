@@ -21,12 +21,18 @@ import {
   MAX_METRIC_VALUE,
   MAX_TITLE_CHARS,
   MAX_URL_LENGTH,
+  REVIEW_SIDES,
 } from '@agency-os/content';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { access, requireTenantScope } from '../http/access.js';
+import { access, requireContentScope, requireTenantScope } from '../http/access.js';
 import { decodeIdCursor, encodeIdCursor } from '../http/cursor.js';
-import type { ContentItemDto, ContentPort, SimpleContentAction } from '../ports.js';
+import type {
+  ContentAccessScope,
+  ContentItemDto,
+  ContentPort,
+  SimpleContentAction,
+} from '../ports.js';
 import type { Permission } from '../auth/permissions.js';
 
 /** The longest body any format allows (a blog post); the module checks the per-format cap. */
@@ -75,10 +81,15 @@ const itemView = z.object({
   review: z
     .object({ approvalId: z.uuid(), submittedAt: z.iso.datetime(), submittedBy: actor })
     .optional(),
+  teamPass: z
+    .object({ by: z.uuid(), at: z.iso.datetime() })
+    .optional()
+    .describe('Who of the team let the client see the item'),
   decision: z
     .object({
       outcome: z.enum(['approved', 'changes_requested']),
       by: z.uuid(),
+      side: z.enum(REVIEW_SIDES).optional(),
       at: z.iso.datetime(),
       comment: z.string().optional(),
     })
@@ -99,6 +110,20 @@ const itemView = z.object({
   createdBy: actor,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+});
+
+const listItemView = itemView.extend({
+  media: z
+    .object({
+      coverId: z.uuid().optional(),
+      clipId: z.uuid().optional(),
+      clips: z.number().int(),
+      feed: z.number().int(),
+      stories: z.number().int(),
+      bytes: z.number().int(),
+    })
+    .optional()
+    .describe("The item's files in short: the first image and clip, and how many of each use"),
 });
 
 const metricsBody = z.strictObject({
@@ -148,7 +173,8 @@ const briefFields = {
 
 const FIELDS_DESCRIPTION =
   'Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, ' +
-  'linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). ' +
+  'linkedin_post 3,000, media_set 2,200, carousel and reel_script 5,000, blog_post 50,000 ' +
+  'characters). ' +
   'Hashtags are stored without # and unique ignoring case (at most 30); media links are https. ' +
   'The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 ' +
   'trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case ' +
@@ -158,7 +184,9 @@ const FIELDS_DESCRIPTION =
 /**
  * Content Engine v1 (ADR 0037): content items per brand, their review (autonomy L1: a person
  * approves everything before it goes out), the calendar in Bangkok time and recorded results.
- * Nothing is posted to a platform: a person marks an item published with its live URL.
+ * Nothing is posted to a platform: a person marks an item published with its live URL. The team
+ * looks first and the client only at what the team let through (ADR 0055): a client role gets
+ * NOT_FOUND for anything else.
  */
 export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> = (
   app,
@@ -178,7 +206,9 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
       config: { access: access.tenant('content.read') },
       schema: {
         summary: 'Content items of a brand, newest first',
-        description: 'Without `status`, every item except archived ones.',
+        description:
+          'Without `status`, every item except archived ones. Client roles get only items the ' +
+          'team has let through (client_review, approved, scheduled, published).',
         tags: ['content'],
         params: brandParams,
         querystring: z.object({
@@ -187,7 +217,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
           cursor: z.string().max(256).optional(),
         }),
         response: {
-          200: z.object({ items: z.array(itemView), nextCursor: z.string().optional() }),
+          200: z.object({ items: z.array(listItemView), nextCursor: z.string().optional() }),
         },
       },
     },
@@ -196,7 +226,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
         request.query.cursor === undefined ? undefined : decodeIdCursor(request.query.cursor);
       if (before && !before.ok) throw before.error;
       const page = unwrap(
-        await content.listItems(requireTenantScope(request.principal), request.params.brandId, {
+        await content.listItems(requireContentScope(request.principal), request.params.brandId, {
           status: request.query.status,
           limit: request.query.limit,
           before: before?.ok === true ? before.value : undefined,
@@ -261,7 +291,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
     async (request) =>
       unwrap(
         await content.getItem(
-          requireTenantScope(request.principal),
+          requireContentScope(request.principal),
           request.params.brandId,
           request.params.itemId,
         ),
@@ -364,7 +394,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
       path: 'archive',
       action: 'archive',
       summary: 'Archive an item',
-      description: 'From any status but in_review (decide first) and archived.',
+      description: 'From any status but a review (decide first) and archived.',
     },
     {
       path: 'revise',
@@ -381,7 +411,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
     description: string,
     body: B | undefined,
     handle: (
-      scope: ReturnType<typeof requireTenantScope>,
+      scope: ContentAccessScope,
       brandId: string,
       itemId: string,
       body: z.output<B>,
@@ -402,7 +432,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
       },
       async (request) =>
         handle(
-          requireTenantScope(request.principal),
+          requireContentScope(request.principal),
           request.params.brandId,
           request.params.itemId,
           request.body as z.output<B>,
@@ -422,22 +452,45 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
     );
   }
 
+  const soundHeard = z
+    .boolean()
+    .optional()
+    .describe('The person listened to the clip to the end and calls its sound good');
+  const SOUND_NOTE =
+    '409 `sound_not_heard` when only the sound of a clip is left to judge and `soundHeard` is ' +
+    "not true; when it is, it is kept as the person's own review of the files.";
+
+  transitionRoute(
+    'pass-to-client',
+    'content.review',
+    'Let the client see an item (in_review → client_review)',
+    `The team's look before the client's (ADR 0055). Audited as \`content.passed_to_client\`. ${SOUND_NOTE}`,
+    z.strictObject({ soundHeard }),
+    async (scope, brandId, itemId, body) =>
+      unwrap(await content.passToClient(scope, brandId, itemId, body.soundHeard)),
+  );
+
   transitionRoute(
     'approve',
     'content.approve',
-    'Approve an item in review (in_review → approved)',
-    'Decides its `content.review` approval in the same transaction and emits `content.approved`.',
-    z.strictObject({ comment: z.string().max(MAX_COMMENT_CHARS).optional() }),
+    'Approve an item (client_review → approved; for the team also in_review → approved)',
+    'Decides its `content.review` approval in the same transaction, records whether the team or ' +
+      `the client decided, and emits \`content.approved\`. ${SOUND_NOTE}`,
+    z.strictObject({ comment: z.string().max(MAX_COMMENT_CHARS).optional(), soundHeard }),
     async (scope, brandId, itemId, body) =>
       unwrap(
-        await content.decide(scope, brandId, itemId, { outcome: 'approve', comment: body.comment }),
+        await content.decide(scope, brandId, itemId, {
+          outcome: 'approve',
+          comment: body.comment,
+          soundHeard: body.soundHeard,
+        }),
       ),
   );
 
   transitionRoute(
     'request-changes',
     'content.approve',
-    'Send an item in review back with what to change (in_review → changes_requested)',
+    'Send an item back with what to change (in_review or client_review → changes_requested)',
     'The comment is required; the `content.review` approval is rejected in the same transaction.',
     z.strictObject({ comment: z.string().min(1).max(MAX_COMMENT_CHARS) }),
     async (scope, brandId, itemId, body) =>
@@ -525,7 +578,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
     },
     async (request) =>
       unwrap(
-        await content.calendar(requireTenantScope(request.principal), request.params.brandId, {
+        await content.calendar(requireContentScope(request.principal), request.params.brandId, {
           period: request.query.period,
           date: request.query.date,
         }),

@@ -24,6 +24,7 @@ export const CONTENT_FORMATS = [
   'blog_post',
   'linkedin_post',
   'gbp_post',
+  'media_set',
 ] as const;
 export type ContentFormat = (typeof CONTENT_FORMATS)[number];
 
@@ -35,6 +36,7 @@ export const CONTENT_CHANNELS = [
   'google_business',
   'website',
   'line',
+  'multi',
 ] as const;
 export type ContentChannel = (typeof CONTENT_CHANNELS)[number];
 
@@ -48,6 +50,7 @@ export const CONTENT_STATUSES = [
   'idea',
   'draft',
   'in_review',
+  'client_review',
   'approved',
   'changes_requested',
   'scheduled',
@@ -56,12 +59,37 @@ export const CONTENT_STATUSES = [
 ] as const;
 export type ContentStatus = (typeof CONTENT_STATUSES)[number];
 
+/**
+ * Which side of the review someone stands on (ADR 0055): the agency's team looks first, the
+ * client only at what the team let through.
+ */
+export const REVIEW_SIDES = ['team', 'client'] as const;
+export type ReviewSide = (typeof REVIEW_SIDES)[number];
+
+/** What the client may see. Unfinished, sent back and archived work stays with the team. */
+export const CLIENT_VISIBLE_STATUSES = [
+  'client_review',
+  'approved',
+  'scheduled',
+  'published',
+] as const;
+
+/** Approved for use: the files may be downloaded as a set. */
+export const READY_STATUSES = ['approved', 'scheduled', 'published'] as const;
+
+export const isReady = (status: ContentStatus): boolean =>
+  (READY_STATUSES as readonly ContentStatus[]).includes(status);
+
+export const isVisibleTo = (side: ReviewSide, status: ContentStatus): boolean =>
+  side === 'team' || (CLIENT_VISIBLE_STATUSES as readonly ContentStatus[]).includes(status);
+
 /** Where a person (or the chat, for them) may still change the words. */
 export const EDITABLE_STATUSES = ['idea', 'draft', 'changes_requested'] as const;
 
 /**
  * Which channels each format is made for; the database holds the same pairs as a CHECK. A
- * Google Business Profile post only exists on Google, a blog post on the website.
+ * Google Business Profile post only exists on Google, a blog post on the website. A media set is
+ * one produced piece (clips, feed images, stories and a caption) for every channel the brand uses.
  */
 export const FORMAT_CHANNELS: Readonly<Record<ContentFormat, readonly ContentChannel[]>> = {
   carousel: ['instagram', 'facebook', 'tiktok', 'linkedin'],
@@ -71,6 +99,7 @@ export const FORMAT_CHANNELS: Readonly<Record<ContentFormat, readonly ContentCha
   blog_post: ['website'],
   linkedin_post: ['linkedin'],
   gbp_post: ['google_business'],
+  media_set: ['multi'],
 };
 
 /**
@@ -86,6 +115,8 @@ export const BODY_LIMITS: Readonly<Record<ContentFormat, number>> = {
   blog_post: 50_000,
   linkedin_post: 3_000,
   gbp_post: 1_500,
+  // The caption that goes with the files; Instagram's limit.
+  media_set: 2_200,
 };
 
 export const MAX_TITLE_CHARS = 200;
@@ -186,9 +217,17 @@ export interface ReviewRecord {
   readonly submittedBy: Actor;
 }
 
+/** A person of the team looked at the words and files and let the client see them. */
+export interface TeamPass {
+  readonly by: UserId;
+  readonly at: Date;
+}
+
 export interface DecisionRecord {
   readonly outcome: 'approved' | 'changes_requested';
   readonly by: UserId;
+  /** Null on decisions taken before ADR 0055. */
+  readonly side: ReviewSide | null;
   readonly at: Date;
   readonly comment: string | null;
 }
@@ -204,6 +243,8 @@ export interface ContentItem extends ContentFields {
   readonly guardrailCheck: GuardrailCheck | null;
   /** The current (or last) review request. */
   readonly review: ReviewRecord | null;
+  /** Set while the client looks and after; null when the team decided alone. */
+  readonly teamPass: TeamPass | null;
   /** The reviewer's decision on the current review. */
   readonly decision: DecisionRecord | null;
   readonly createdBy: Actor;
@@ -478,6 +519,7 @@ export function createContentItem(
     publishedAt: null,
     guardrailCheck: null,
     review: null,
+    teamPass: null,
     decision: null,
     createdBy: context.createdBy,
     createdAt: context.now,
@@ -521,8 +563,19 @@ export type ContentCommand =
       readonly approvalId: string;
       readonly by: Actor;
     }
-  | { readonly action: 'approve'; readonly by: UserId; readonly comment?: string | undefined }
-  | { readonly action: 'request_changes'; readonly by: UserId; readonly comment: string }
+  | { readonly action: 'pass_to_client'; readonly by: UserId }
+  | {
+      readonly action: 'approve';
+      readonly by: UserId;
+      readonly side: ReviewSide;
+      readonly comment?: string | undefined;
+    }
+  | {
+      readonly action: 'request_changes';
+      readonly by: UserId;
+      readonly side: ReviewSide;
+      readonly comment: string;
+    }
   | { readonly action: 'schedule'; readonly plannedAt: Date }
   | { readonly action: 'unschedule' }
   | { readonly action: 'publish'; readonly liveUrl: string; readonly publishedAt: Date }
@@ -537,12 +590,14 @@ export const TRANSITIONS: Readonly<
 > = {
   start_draft: { from: ['idea'], to: 'draft' },
   submit: { from: ['draft', 'changes_requested'], to: 'in_review' },
-  approve: { from: ['in_review'], to: 'approved' },
-  request_changes: { from: ['in_review'], to: 'changes_requested' },
+  pass_to_client: { from: ['in_review'], to: 'client_review' },
+  // The team may approve for a client who answered elsewhere; the side is recorded.
+  approve: { from: ['in_review', 'client_review'], to: 'approved' },
+  request_changes: { from: ['in_review', 'client_review'], to: 'changes_requested' },
   schedule: { from: ['approved', 'scheduled'], to: 'scheduled' },
   unschedule: { from: ['scheduled'], to: 'approved' },
   publish: { from: ['approved', 'scheduled'], to: 'published' },
-  // Not from in_review: a person decides first, so no review request is left open.
+  // Not from a review: a person decides first, so no review request is left open.
   archive: {
     from: ['idea', 'draft', 'changes_requested', 'approved', 'scheduled', 'published'],
     to: 'archived',
@@ -552,9 +607,15 @@ export const TRANSITIONS: Readonly<
 
 export const CONTENT_ACTIONS = Object.keys(TRANSITIONS) as ContentAction[];
 
-/** What can happen next to an item in `status`. */
-export function allowedActions(status: ContentStatus): ContentAction[] {
-  return CONTENT_ACTIONS.filter((action) => TRANSITIONS[action].from.includes(status));
+const CLIENT_ACTIONS: readonly ContentAction[] = ['approve', 'request_changes'];
+
+/** What can happen next to an item in `status`; the client only answers what it was sent. */
+export function allowedActions(status: ContentStatus, side: ReviewSide = 'team'): ContentAction[] {
+  return CONTENT_ACTIONS.filter(
+    (action) =>
+      TRANSITIONS[action].from.includes(status) &&
+      (side === 'team' || (status === 'client_review' && CLIENT_ACTIONS.includes(action))),
+  );
 }
 
 /** `CONFLICT` unless `action` leaves from `status`. */
@@ -583,7 +644,8 @@ function comment(value: string | undefined, required: boolean): Result<string | 
 
 /**
  * Moves an item through its lifecycle (the state machine, ADR 0037):
- * idea → draft → in_review → approved | changes_requested → scheduled → published → archived.
+ * idea → draft → in_review → client_review → approved | changes_requested → scheduled →
+ * published → archived (ADR 0055: the team looks first, then the client).
  * - `submit` needs words and a guardrail check (findings do not block: the reviewer sees them)
  * - `request_changes` needs a comment; `approve` may carry one
  * - `schedule` needs a future time; `publish` an https live URL and a time not in the future
@@ -609,10 +671,17 @@ export function transition(
         ...moved,
         guardrailCheck: command.check,
         review: { approvalId: command.approvalId, submittedAt: now, submittedBy: command.by },
+        teamPass: null,
         decision: null,
       });
+    case 'pass_to_client':
+      return ok({ ...moved, teamPass: { by: command.by, at: now } });
     case 'approve':
     case 'request_changes': {
+      // Nothing the team has not passed is the client's to decide.
+      if (command.side === 'client' && item.status !== 'client_review') {
+        return err(conflict(item.status, command.action));
+      }
       const text = comment(command.comment, command.action === 'request_changes');
       if (!text.ok) return text;
       return ok({
@@ -620,6 +689,7 @@ export function transition(
         decision: {
           outcome: command.action === 'approve' ? 'approved' : 'changes_requested',
           by: command.by,
+          side: command.side,
           at: now,
           comment: text.value,
         },
@@ -639,6 +709,6 @@ export function transition(
       return ok({ ...moved, liveUrl, publishedAt: command.publishedAt });
     }
     case 'revise':
-      return ok({ ...moved, review: null, decision: null });
+      return ok({ ...moved, review: null, teamPass: null, decision: null });
   }
 }

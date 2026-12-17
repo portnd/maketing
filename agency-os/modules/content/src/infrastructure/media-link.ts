@@ -1,10 +1,11 @@
 import { Secret } from '@agency-os/config';
-import type { Clock, TenantId } from '@agency-os/kernel';
+import type { Clock, TenantId, UserId } from '@agency-os/kernel';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import type { AssetRef } from '../application/media-ports.js';
+import type { BrandRef } from '../application/ports.js';
 import type { BrandId } from '../domain/content-item.js';
-import type { MediaAssetId } from '../domain/media.js';
+import { MEDIA_ORIGINS, type MediaAssetId, type MediaOrigin } from '../domain/media.js';
 
 /** How long Instagram has to fetch an image (ADR 0053 §4). */
 export const MEDIA_LINK_MS = 3_600_000;
@@ -61,6 +62,70 @@ export function createMediaLinks(deps: { readonly key: Secret; readonly clock: C
         tenantId: id(0) as TenantId,
         brandId: id(1) as BrandId,
         assetId: id(2) as MediaAssetId,
+      };
+    },
+  };
+}
+
+/** How long a chat has to send the file it asked an address for (ADR 0055). */
+export const UPLOAD_TICKET_MS = 15 * 60_000;
+
+const SHA_BYTES = 32;
+const SHA_AT = 3 * ID_BYTES;
+const ORIGIN_AT = SHA_AT + SHA_BYTES;
+const UPLOAD_BODY_BYTES = ORIGIN_AT + 1 + 6;
+const UPLOAD_TOKEN_BYTES = UPLOAD_BODY_BYTES + 32;
+
+export interface UploadTicket extends BrandRef {
+  readonly userId: UserId;
+  /** Lower-case hex: the one file this ticket takes. */
+  readonly sha256: string;
+  readonly origin: MediaOrigin;
+}
+
+/**
+ * Signed addresses that take one file (ADR 0055): a chat asks for one as the signed-in person and
+ * sends the bytes straight to the API, without a credential in the command. The ticket names the
+ * file by its SHA-256, so whoever sees the address can send that same file again and nothing else.
+ */
+export function createUploadTickets(deps: { readonly key: Secret; readonly clock: Clock }): {
+  create(ticket: UploadTicket): { readonly token: string; readonly expiresAt: Date };
+  /** What a token allows, or undefined when it is forged, damaged or expired. */
+  open(token: string): UploadTicket | undefined;
+} {
+  const key = Buffer.from(deps.key.reveal(), 'base64');
+  const sign = (body: Buffer) =>
+    createHmac('sha256', key).update('agency-os:media-upload:v1').update(body).digest();
+
+  return {
+    create(ticket) {
+      const body = Buffer.alloc(UPLOAD_BODY_BYTES);
+      [ticket.tenantId, ticket.brandId, ticket.userId].forEach((id, index) => {
+        fromUuid(id).copy(body, index * ID_BYTES);
+      });
+      Buffer.from(ticket.sha256, 'hex').copy(body, SHA_AT);
+      body.writeUInt8(MEDIA_ORIGINS.indexOf(ticket.origin), ORIGIN_AT);
+      const expiresAt = new Date(deps.clock.now().getTime() + UPLOAD_TICKET_MS);
+      body.writeUIntBE(expiresAt.getTime(), ORIGIN_AT + 1, 6);
+      return { token: Buffer.concat([body, sign(body)]).toString('base64url'), expiresAt };
+    },
+
+    open(token) {
+      const bytes = Buffer.from(token, 'base64url');
+      if (bytes.length !== UPLOAD_TOKEN_BYTES) return undefined;
+      const body = bytes.subarray(0, UPLOAD_BODY_BYTES);
+      if (!timingSafeEqual(sign(body), bytes.subarray(UPLOAD_BODY_BYTES))) return undefined;
+      if (body.readUIntBE(ORIGIN_AT + 1, 6) <= deps.clock.now().getTime()) return undefined;
+      const origin = MEDIA_ORIGINS[body.readUInt8(ORIGIN_AT)];
+      /* v8 ignore next -- only a ticket made above is signed, and it names a known origin */
+      if (origin === undefined) return undefined;
+      const id = (index: number) => toUuid(body.subarray(index * ID_BYTES, (index + 1) * ID_BYTES));
+      return {
+        tenantId: id(0) as TenantId,
+        brandId: id(1) as BrandId,
+        userId: id(2) as UserId,
+        sha256: body.toString('hex', SHA_AT, ORIGIN_AT),
+        origin,
       };
     },
   };

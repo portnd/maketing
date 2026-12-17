@@ -29,8 +29,8 @@ export interface ItemRef extends BrandRef {
 }
 
 export interface ItemListQuery {
-  /** One status; without it every status except archived. */
-  readonly status?: ContentStatus | undefined;
+  /** These statuses; without them every status except archived. */
+  readonly statuses?: readonly ContentStatus[] | undefined;
   readonly limit: number;
   /** Keyset: items created before this one (ids are time-ordered UUIDv7). */
   readonly before?: ContentItemId | undefined;
@@ -51,8 +51,16 @@ export interface ContentItemStore {
   update(item: ContentItem): Promise<ContentItem>;
   /** Newest first. */
   list(brandId: BrandId, query: ItemListQuery): Promise<ContentItem[]>;
-  /** Items (not archived) planned in [start, end), earliest first, at most `limit`. */
-  plannedBetween(brandId: BrandId, window: SummaryWindow, limit: number): Promise<ContentItem[]>;
+  /**
+   * Items planned in [start, end), earliest first, at most `limit`: of these statuses, or every
+   * one but archived.
+   */
+  plannedBetween(
+    brandId: BrandId,
+    window: SummaryWindow,
+    limit: number,
+    statuses?: readonly ContentStatus[],
+  ): Promise<ContentItem[]>;
 }
 
 export interface MetricsStore {

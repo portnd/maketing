@@ -37,6 +37,7 @@ import {
   CONTENT_LANGUAGES,
   CONTENT_REVIEW_KIND,
   HOOK_TYPES,
+  REVIEW_SIDES,
   CONTENT_STATUSES,
   type Actor,
   type ActorType,
@@ -75,7 +76,10 @@ const COLUMNS = [
   'submitted_at',
   'submitted_by_type',
   'submitted_by_id',
+  'team_passed_by',
+  'team_passed_at',
   'decision',
+  'decision_side',
   'decided_by',
   'decided_at',
   'decision_comment',
@@ -170,6 +174,10 @@ export function toContentItem(row: Row): ContentItem {
       ? {
           outcome: narrow(['approved', 'changes_requested'] as const, row.decision, 'decision'),
           by: row.decided_by as UserId,
+          side:
+            row.decision_side === null
+              ? null
+              : narrow(REVIEW_SIDES, row.decision_side, 'decision side'),
           at: row.decided_at,
           comment: row.decision_comment,
         }
@@ -200,6 +208,10 @@ export function toContentItem(row: Row): ContentItem {
     publishedAt: row.published_at,
     guardrailCheck: row.guardrail_check === null ? null : toGuardrailCheck(row.guardrail_check),
     review,
+    teamPass:
+      row.team_passed_by === null || row.team_passed_at === null
+        ? null
+        : { by: row.team_passed_by as UserId, at: row.team_passed_at },
     decision,
     createdBy: actor(row.created_by_type, row.created_by_id),
     createdAt: row.created_at,
@@ -235,7 +247,10 @@ function mutableColumns(item: ContentItem) {
     submitted_at: item.review?.submittedAt ?? null,
     submitted_by_type: item.review?.submittedBy.type ?? null,
     submitted_by_id: item.review?.submittedBy.id ?? null,
+    team_passed_by: item.teamPass?.by ?? null,
+    team_passed_at: item.teamPass?.at ?? null,
     decision: item.decision?.outcome ?? null,
+    decision_side: item.decision?.side ?? null,
     decided_by: item.decision?.by ?? null,
     decided_at: item.decision?.at ?? null,
     decision_comment: item.decision?.comment ?? null,
@@ -289,21 +304,26 @@ function itemStore(trx: ScopedTransaction, tenantId: TenantId): ContentItemStore
     },
 
     async list(brandId, query) {
+      if (query.statuses?.length === 0) return [];
       let select = scoped(brandId);
       select =
-        query.status === undefined
+        query.statuses === undefined
           ? select.where('status', '<>', 'archived')
-          : select.where('status', '=', query.status);
+          : select.where('status', 'in', [...query.statuses]);
       if (query.before !== undefined) select = select.where('id', '<', query.before);
       const rows = await select.orderBy('id', 'desc').limit(query.limit).execute();
       return rows.map(toContentItem);
     },
 
-    async plannedBetween(brandId, window, limit) {
-      const rows = await scoped(brandId)
+    async plannedBetween(brandId, window, limit, statuses) {
+      const planned = scoped(brandId)
         .where('planned_at', '>=', window.start)
-        .where('planned_at', '<', window.end)
-        .where('status', '<>', 'archived')
+        .where('planned_at', '<', window.end);
+      const rows = await (
+        statuses === undefined
+          ? planned.where('status', '<>', 'archived')
+          : planned.where('status', 'in', [...statuses])
+      )
         .orderBy('planned_at')
         .orderBy('id')
         .limit(limit)

@@ -39,6 +39,8 @@ import type {
   ContentStatus,
   FindingKind,
   HookType,
+  MediaUse,
+  ReviewSide,
 } from '@agency-os/content';
 import type {
   DocumentAction,
@@ -164,6 +166,11 @@ export interface TenantAccessScope {
   readonly userId: UserId;
 }
 
+/** Content reads and decisions also say who is looking: the team or the client (ADR 0055). */
+export interface ContentAccessScope extends TenantAccessScope {
+  readonly side: ReviewSide;
+}
+
 export interface TenantView {
   readonly id: TenantId;
   readonly slug: string;
@@ -213,7 +220,12 @@ export interface ApprovalCursor {
 export interface ApprovalsPort {
   listPending(
     scope: TenantAccessScope,
-    page: { readonly limit: number; readonly after?: ApprovalCursor },
+    page: {
+      readonly limit: number;
+      readonly after?: ApprovalCursor;
+      /** Kinds this reader may not see. */
+      readonly hiddenKinds?: readonly string[];
+    },
   ): Promise<{ readonly items: readonly ApprovalView[]; readonly next?: ApprovalCursor }>;
   decide(
     scope: TenantAccessScope,
@@ -1246,12 +1258,17 @@ export interface ContentItemDto {
     readonly submittedAt: string;
     readonly submittedBy: ActorDto;
   };
+  /** Who of the team let the client see the item, and when (ADR 0055). */
+  readonly teamPass?: { readonly by: string; readonly at: string };
   readonly decision?: {
     readonly outcome: 'approved' | 'changes_requested';
     readonly by: string;
+    /** Absent on decisions taken before ADR 0055. */
+    readonly side?: ReviewSide;
     readonly at: string;
     readonly comment?: string;
   };
+  /** What this caller may do next; the client only answers what it was sent. */
   readonly allowedActions: ContentAction[];
   /** The creator brief (ADR 0040). */
   readonly goal?: ContentGoal;
@@ -1269,6 +1286,21 @@ export interface ContentItemDto {
   readonly createdBy: ActorDto;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+/** What a card needs to show an item's files without loading them. */
+export interface ItemMediaSummaryDto {
+  readonly coverId?: string;
+  readonly clipId?: string;
+  readonly clips: number;
+  readonly feed: number;
+  readonly stories: number;
+  readonly bytes: number;
+}
+
+export interface ContentListItemDto extends ContentItemDto {
+  /** Absent for an item without files. */
+  readonly media?: ItemMediaSummaryDto;
 }
 
 export interface ContentMetricsDto {
@@ -1331,6 +1363,8 @@ export interface MediaAssetDto {
   readonly id: string;
   readonly brandId: string;
   readonly kind: 'image' | 'video';
+  /** Read off the kind and the shape: a clip, a feed image or a story. */
+  readonly use: MediaUse;
   readonly mimeType: MediaMimeType;
   readonly byteSize: number;
   readonly width: number;
@@ -1386,7 +1420,7 @@ export interface ContentMediaPort {
     input: MediaDescriptionDto & { readonly url: string },
   ): Promise<Result<MediaAssetDto, AppError>>;
   getAsset(
-    scope: TenantAccessScope,
+    scope: ContentAccessScope,
     brandId: string,
     assetId: string,
   ): Promise<Result<MediaAssetDto, AppError>>;
@@ -1399,13 +1433,13 @@ export interface ContentMediaPort {
     },
   ): Promise<Result<MediaAssetDto, AppError>>;
   openAsset(
-    scope: TenantAccessScope,
+    scope: ContentAccessScope,
     brandId: string,
     assetId: string,
     range?: { readonly start: number; readonly end: number },
   ): Promise<Result<AsyncIterable<Uint8Array>, AppError>>;
   itemMedia(
-    scope: TenantAccessScope,
+    scope: ContentAccessScope,
     brandId: string,
     itemId: string,
   ): Promise<Result<MediaAssetDto[], AppError>>;
@@ -1426,6 +1460,32 @@ export interface ContentMediaPort {
     itemId: string,
     review: MediaReviewInput,
   ): Promise<Result<MediaReviewStateDto, AppError>>;
+  /** Every file of an approved item with its caption, as one ZIP of a known length. */
+  openArchive(
+    scope: ContentAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<
+    Result<
+      {
+        readonly title: string;
+        readonly byteSize: number;
+        readonly body: AsyncIterable<Uint8Array>;
+      },
+      AppError
+    >
+  >;
+  /** An address that takes exactly one file, for a chat that has no session (ADR 0055). */
+  createUpload(
+    scope: TenantAccessScope,
+    brandId: string,
+    file: { readonly sha256: string; readonly origin: MediaOrigin },
+  ): Promise<Result<{ readonly uploadUrl: string; readonly expiresAt: string }, AppError>>;
+  /** Stores the file a ticket was made for; undefined when the ticket is not valid. */
+  acceptUpload(
+    ticket: string,
+    body: AsyncIterable<Uint8Array>,
+  ): Promise<Result<MediaAssetDto, AppError> | undefined>;
 }
 
 export interface ChannelAccountDto {
@@ -1505,21 +1565,23 @@ export interface ContentPublishingPort {
 /** The Content Engine as the HTTP layer sees it (ADR 0037): ids validated, ISO dates out. */
 export interface ContentPort {
   listItems(
-    scope: TenantAccessScope,
+    scope: ContentAccessScope,
     brandId: string,
     query: {
       readonly status?: ContentStatus | undefined;
       readonly limit: number;
       readonly before?: string | undefined;
     },
-  ): Promise<Result<{ readonly items: ContentItemDto[]; readonly nextBefore?: string }, AppError>>;
+  ): Promise<
+    Result<{ readonly items: ContentListItemDto[]; readonly nextBefore?: string }, AppError>
+  >;
   createItem(
     scope: TenantAccessScope,
     brandId: string,
     input: ContentFieldsDto & { readonly status: 'idea' | 'draft' },
   ): Promise<Result<ContentItemDto, AppError>>;
   getItem(
-    scope: TenantAccessScope,
+    scope: ContentAccessScope,
     brandId: string,
     itemId: string,
   ): Promise<Result<ContentItemDetailsDto, AppError>>;
@@ -1541,13 +1603,22 @@ export interface ContentPort {
     action: SimpleContentAction,
   ): Promise<Result<ContentItemDto, AppError>>;
   decide(
-    scope: TenantAccessScope,
+    scope: ContentAccessScope,
     brandId: string,
     itemId: string,
     decision: {
       readonly outcome: 'approve' | 'request_changes';
       readonly comment?: string | undefined;
+      /** The person listened to the clip to the end and calls its sound good. */
+      readonly soundHeard?: boolean | undefined;
     },
+  ): Promise<Result<ContentItemDto, AppError>>;
+  /** The team lets the client see an item (ADR 0055). */
+  passToClient(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+    soundHeard: boolean | undefined,
   ): Promise<Result<ContentItemDto, AppError>>;
   schedule(
     scope: TenantAccessScope,
@@ -1562,7 +1633,7 @@ export interface ContentPort {
     publication: { readonly liveUrl: string; readonly publishedAt?: string | undefined },
   ): Promise<Result<ContentItemDto, AppError>>;
   calendar(
-    scope: TenantAccessScope,
+    scope: ContentAccessScope,
     brandId: string,
     query: { readonly period: 'week' | 'month'; readonly date: string },
   ): Promise<Result<ContentCalendarDto, AppError>>;

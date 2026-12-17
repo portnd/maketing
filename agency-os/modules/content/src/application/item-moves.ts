@@ -14,6 +14,7 @@ export const ids = (item: ContentItem): JsonObject => ({ itemId: item.id, brandI
 const AUDIT_ACTION: Readonly<Record<ContentCommand['action'], string>> = {
   start_draft: 'content.draft_started',
   submit: 'content.submitted',
+  pass_to_client: 'content.passed_to_client',
   approve: 'content.approved',
   request_changes: 'content.changes_requested',
   schedule: 'content.scheduled',
@@ -55,9 +56,13 @@ export async function persistMove(
     to: moved.status,
     ...(moved.review !== null &&
       (command.action === 'submit' ||
+        command.action === 'pass_to_client' ||
         command.action === 'approve' ||
         command.action === 'request_changes') && { approvalId: moved.review.approvalId }),
     ...(command.action === 'submit' && checkSummary(command.check)),
+    ...((command.action === 'approve' || command.action === 'request_changes') && {
+      side: command.side,
+    }),
     ...(command.action === 'schedule' && { plannedAt: command.plannedAt.toISOString() }),
   };
   expectOk(

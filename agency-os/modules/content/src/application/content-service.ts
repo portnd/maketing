@@ -12,6 +12,8 @@ import { calendarWindow, type CalendarPeriod, type CalendarWindow } from '../dom
 import { resolvePlaybook } from '@agency-os/onboarding/contract';
 import {
   checkAction,
+  CLIENT_VISIBLE_STATUSES,
+  isVisibleTo,
   checkEditable,
   checkGoalFits,
   createContentItem,
@@ -23,9 +25,13 @@ import {
   type ContentFieldsInput,
   type ContentItem,
   type ContentItemId,
+  type ContentStatus,
+  type ReviewSide,
 } from '../domain/content-item.js';
-import { checkItemMedia } from '../domain/media.js';
+import { checkItemMedia, checkSetHasFiles } from '../domain/media.js';
 import { checkMediaReviewed } from '../domain/media-review.js';
+import type { ItemMediaSummary } from './media-ports.js';
+import { settleSound } from './media-review-service.js';
 import { settleOnMove } from '../domain/publishing.js';
 import { checkSummary, ids, persistMove, target } from './item-moves.js';
 import { checkGuardrails, type GuardrailCheck } from '../domain/guardrails.js';
@@ -41,6 +47,7 @@ import type {
   PersonaCheck,
   PersonaUse,
   TrendSignalCheck,
+  ContentTransaction,
   ContentUnitOfWork,
   ItemListQuery,
   ItemRef,
@@ -69,6 +76,8 @@ export interface ContentItemDetails {
 
 export interface ItemPage {
   readonly items: readonly ContentItem[];
+  /** What each item's files are; items without files are left out. */
+  readonly media: ReadonlyMap<ContentItemId, ItemMediaSummary>;
   /** Present when another page may follow: pass it back as `before`. */
   readonly nextBefore?: ContentItemId;
 }
@@ -79,7 +88,16 @@ export interface CalendarView {
 }
 
 type Acting = ItemRef & { readonly actor: Actor };
-type Deciding = ItemRef & { readonly userId: UserId };
+type Passing = ItemRef & {
+  readonly userId: UserId;
+  /** The person listened to the end and calls the sound good. */
+  readonly soundHeard?: boolean | undefined;
+};
+type Deciding = Passing & { readonly side: ReviewSide };
+/** Reads say who is looking: the client sees only what the team let through (ADR 0055). */
+interface Viewing {
+  readonly side: ReviewSide;
+}
 
 export interface ContentService {
   createItem(
@@ -89,8 +107,12 @@ export interface ContentService {
       readonly actor: Actor;
     },
   ): Promise<Result<ContentItem, AppError>>;
-  getItem(ref: ItemRef): Promise<Result<ContentItemDetails, AppError>>;
-  listItems(query: BrandRef & ItemListQuery): Promise<Result<ItemPage, AppError>>;
+  getItem(ref: ItemRef & Viewing): Promise<Result<ContentItemDetails, AppError>>;
+  listItems(
+    query: BrandRef &
+      Viewing &
+      Omit<ItemListQuery, 'statuses'> & { readonly status?: ContentStatus | undefined },
+  ): Promise<Result<ItemPage, AppError>>;
   updateItem(
     command: Acting & { readonly input: ContentFieldsInput },
   ): Promise<Result<ContentItem, AppError>>;
@@ -99,6 +121,11 @@ export interface ContentService {
   startDraft(command: Acting): Promise<Result<ContentItem, AppError>>;
   /** Checks the guardrails, opens the review approval and moves the item to in_review. */
   submit(command: Acting): Promise<Result<ContentItem, AppError>>;
+  /**
+   * The team lets the client see the item. `CONFLICT` `sound_not_heard` when a clip has sound
+   * nobody has listened to and the caller does not say they did.
+   */
+  passToClient(command: Passing): Promise<Result<ContentItem, AppError>>;
   approve(
     command: Deciding & { readonly comment?: string | undefined },
   ): Promise<Result<ContentItem, AppError>>;
@@ -114,7 +141,7 @@ export interface ContentService {
   archive(command: Acting): Promise<Result<ContentItem, AppError>>;
   revise(command: Acting): Promise<Result<ContentItem, AppError>>;
   calendar(
-    query: BrandRef & { readonly period: CalendarPeriod; readonly date: string },
+    query: BrandRef & Viewing & { readonly period: CalendarPeriod; readonly date: string },
   ): Promise<Result<CalendarView, AppError>>;
   recordMetrics(
     command: Acting & { readonly metrics: ContentMetrics },
@@ -122,6 +149,15 @@ export interface ContentService {
   metricsSummary(
     query: BrandRef & { readonly from: string; readonly to: string },
   ): Promise<Result<readonly MetricsSummaryRow[], AppError>>;
+}
+
+/** The statuses a list covers for `side`; undefined means every one but archived. */
+function statusesFor(
+  side: ReviewSide,
+  status: ContentStatus | undefined,
+): readonly ContentStatus[] | undefined {
+  if (status !== undefined) return isVisibleTo(side, status) ? [status] : [];
+  return side === 'client' ? CLIENT_VISIBLE_STATUSES : undefined;
 }
 
 const notFound = (what: string) => new AppError('NOT_FOUND', `${what} not found`);
@@ -179,6 +215,23 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
     });
   }
 
+  /** Moves an item that is the team's to judge, once a person has heard any sound in it. */
+  async function heard(
+    tx: ContentTransaction,
+    item: ContentItem,
+    command: Passing,
+    now: Date,
+  ): Promise<Result<void, AppError>> {
+    return item.status === 'in_review'
+      ? settleSound(tx, item, {
+          reviewId: deps.ids.next<'MediaReviewId'>(),
+          userId: command.userId,
+          heard: command.soundHeard === true,
+          now,
+        })
+      : ok(undefined);
+  }
+
   /** Approve or request changes: the item and its approval are decided together. */
   function decide(
     command: Deciding,
@@ -189,10 +242,14 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
       scopeOf(command, command.userId),
       async (tx): Promise<Result<ContentItem, AppError>> => {
         const item = await tx.items.findForUpdate(command.brandId, command.itemId);
-        if (!item) return err(notFound('Content item'));
+        if (!item || !isVisibleTo(command.side, item.status)) return err(notFound('Content item'));
         const now = deps.clock.now();
         const moved = transition(item, action, now);
         if (!moved.ok) return moved;
+        if (action.action === 'approve') {
+          const listened = await heard(tx, item, command, now);
+          if (!listened.ok) return listened;
+        }
         /* v8 ignore next 3 -- in_review always has a review (domain rule and CHECK). */
         if (item.review === null) {
           throw new Error(`Content item ${item.id} is in review without an approval`);
@@ -320,7 +377,7 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
     getItem: (ref) =>
       deps.uow.run(scopeOf(ref), async (tx) => {
         const item = await tx.items.find(ref.brandId, ref.itemId);
-        if (!item) return err(notFound('Content item'));
+        if (!item || !isVisibleTo(ref.side, item.status)) return err(notFound('Content item'));
         const metrics = await tx.metrics.find(ref.brandId, ref.itemId);
         return ok({ item, metrics: metrics ?? null });
       }),
@@ -331,16 +388,28 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
           new AppError('VALIDATION_FAILED', 'Invalid page size', { details: { field: 'limit' } }),
         );
       }
-      const [missing, items] = await Promise.all([
+      const statuses = statusesFor(query.side, query.status);
+      const [missing, page] = await Promise.all([
         brandMissing(query),
-        deps.uow.run(scopeOf(query), (tx) => tx.items.list(query.brandId, query)),
+        deps.uow.run(scopeOf(query), async (tx) => {
+          const items = await tx.items.list(query.brandId, {
+            statuses,
+            limit: query.limit,
+            before: query.before,
+          });
+          const media = await tx.media.summaries(
+            query.brandId,
+            items.map((item) => item.id),
+          );
+          return { items, media };
+        }),
       ]);
       if (missing) return err(notFound('Brand'));
-      const last = items.at(-1);
+      const last = page.items.at(-1);
       return ok(
-        items.length === query.limit && last !== undefined
-          ? { items, nextBefore: last.id }
-          : { items },
+        page.items.length === query.limit && last !== undefined
+          ? { ...page, nextBefore: last.id }
+          : page,
       );
     },
 
@@ -421,6 +490,8 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
         const files = await tx.media.ofItem(item.brandId, item.id);
         const media = checkItemMedia(item, files);
         if (!media.ok) return media;
+        const filled = checkSetHasFiles(item, files);
+        if (!filled.ok) return filled;
         // The approver sees only files that passed a look for taste and finish (ADR 0054).
         const reviewed = checkMediaReviewed(
           files,
@@ -464,11 +535,38 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
       });
     },
 
+    passToClient: (command) =>
+      deps.uow.run(
+        scopeOf(command, command.userId),
+        async (tx): Promise<Result<ContentItem, AppError>> => {
+          const item = await tx.items.findForUpdate(command.brandId, command.itemId);
+          if (!item) return err(notFound('Content item'));
+          const now = deps.clock.now();
+          const action: ContentCommand = { action: 'pass_to_client', by: command.userId };
+          const moved = transition(item, action, now);
+          if (!moved.ok) return moved;
+          const listened = await heard(tx, item, command, now);
+          if (!listened.ok) return listened;
+          const actor: Actor = { type: 'user', id: command.userId };
+          return ok(await persistMove(tx, item, moved.value, action, actor, now));
+        },
+      ),
+
     approve: (command) =>
-      decide(command, { action: 'approve', by: command.userId, comment: command.comment }),
+      decide(command, {
+        action: 'approve',
+        by: command.userId,
+        side: command.side,
+        comment: command.comment,
+      }),
 
     requestChanges: (command) =>
-      decide(command, { action: 'request_changes', by: command.userId, comment: command.comment }),
+      decide(command, {
+        action: 'request_changes',
+        by: command.userId,
+        side: command.side,
+        comment: command.comment,
+      }),
 
     schedule: (command) =>
       move(command, () => ({ action: 'schedule', plannedAt: command.plannedAt })),
@@ -492,7 +590,12 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
       const [missing, items] = await Promise.all([
         brandMissing(query),
         deps.uow.run(scopeOf(query), (tx) =>
-          tx.items.plannedBetween(query.brandId, window.value, MAX_CALENDAR_ITEMS),
+          tx.items.plannedBetween(
+            query.brandId,
+            window.value,
+            MAX_CALENDAR_ITEMS,
+            statusesFor(query.side, undefined),
+          ),
         ),
       ]);
       if (missing) return err(notFound('Brand'));

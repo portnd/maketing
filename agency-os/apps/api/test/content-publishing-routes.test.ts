@@ -46,7 +46,7 @@ const ROUTES: readonly RouteCase[] = [
     name: 'item',
     method: 'GET',
     url: `${BASE}/items/${ITEM_1}/publishing`,
-    permission: 'content.read',
+    permission: 'content.draft.read',
   },
   {
     name: 'not posted',

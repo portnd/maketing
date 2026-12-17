@@ -117,6 +117,7 @@ describe('MCP server over HTTP', () => {
       'create_booking_request',
       'create_content_draft',
       'create_deal',
+      'create_media_upload',
       'describe_content_media',
       'draft_budget_proposal',
       'draft_gap_document',
@@ -228,6 +229,7 @@ describe('MCP server over HTTP', () => {
     ).toEqual([]);
     const writers = [
       'import_content_media',
+      'create_media_upload',
       'describe_content_media',
       'set_content_item_media',
       'record_media_review',
@@ -326,7 +328,7 @@ describe('MCP server over HTTP', () => {
       expect(tools.find((tool) => tool.name === name)?.description).toContain('divide by 100');
     }
     expect(tools.find((tool) => tool.name === 'submit_content_for_review')?.description).toContain(
-      'approves or asks for changes in the Ops Console',
+      'the client approves or asks for changes',
     );
     expect(tools.find((tool) => tool.name === 'get_meta_ads_daily')?.description).toContain(
       'divide by 100',

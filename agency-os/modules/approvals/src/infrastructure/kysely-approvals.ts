@@ -105,7 +105,7 @@ function store(trx: ScopedTransaction): ApprovalStore {
         .execute();
     },
 
-    async listByStatus(status, page: Page) {
+    async listByStatus(status, page: Page, hiddenKinds = []) {
       let query = trx
         .selectFrom('core.approval_requests')
         .selectAll()
@@ -113,6 +113,7 @@ function store(trx: ScopedTransaction): ApprovalStore {
         .orderBy('created_at')
         .orderBy('id')
         .limit(page.limit);
+      if (hiddenKinds.length > 0) query = query.where('kind', 'not in', [...hiddenKinds]);
       if (page.after) {
         const { createdAt, id } = page.after;
         query = query.where((eb) =>

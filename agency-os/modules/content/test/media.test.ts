@@ -1,8 +1,8 @@
 /** The media library against PostgreSQL 17 and a real folder (ADR 0053). */
 import { createDatabase, type Database } from '@agency-os/db';
-import { AppError, err, ok, uuidV7Generator, type Result } from '@agency-os/kernel';
+import { AppError, err, ok, uuidV7Generator, type Result, type UserId } from '@agency-os/kernel';
 import { ManualClock, withClient } from '@agency-os/testing';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,13 +23,15 @@ import type { MediaAssetId } from '../src/domain/media.js';
 import type { MediaReviewInput } from '../src/domain/media-review.js';
 import { createFileMediaStore } from '../src/infrastructure/file-media-store.js';
 import { createKyselyContentUnitOfWork } from '../src/infrastructure/kysely-content.js';
+import { createZipArchiver } from '../src/infrastructure/zip-archiver.js';
 import { chunks, collect, jpeg, mp4, png } from './media-files.js';
 
 const { adminUrl, appUrl } = inject('postgres');
 const ids = uuidV7Generator;
 const CHAT = { type: 'agent' as const, id: 'claude-chat:user-1' };
 const LINK = 'https://export-download.canva.com/1.jpg';
-const QUOTA = 2_000;
+const QUOTA = 4_000;
+const SET: ContentFieldsInput = { format: 'media_set', channel: 'multi' };
 const LOOKS_GOOD: MediaReviewInput = {
   reviewer: 'agent',
   scores: {
@@ -63,6 +65,7 @@ describe('media library (PostgreSQL)', () => {
   let content: ContentService;
   let reviews: MediaReviewService;
   const known = new Set<string>();
+  const archiver = createZipArchiver();
   const fetcher = { fetch: vi.fn<MediaFetcher['fetch']>() };
   const clock = new ManualClock('2026-12-17T03:00:00.000Z');
   const brands: BrandSource = {
@@ -93,7 +96,7 @@ describe('media library (PostgreSQL)', () => {
     const uow = createKyselyContentUnitOfWork({ db, ids, clock });
     store = createFileMediaStore(root);
     const deps = { uow, brands, ids, clock };
-    library = createMediaLibraryService({ ...deps, store, fetcher, quotaBytes: QUOTA });
+    library = createMediaLibraryService({ ...deps, store, fetcher, archiver, quotaBytes: QUOTA });
     content = createContentService(deps);
     reviews = createMediaReviewService(deps);
   });
@@ -116,6 +119,16 @@ describe('media library (PostgreSQL)', () => {
     });
     known.add(brandId);
     return { tenantId, brandId };
+  }
+
+  async function person(): Promise<UserId> {
+    const id = ids.next<'UserId'>();
+    const name = randomBytes(5).toString('hex');
+    await query(
+      'INSERT INTO core.users (id, idp_subject, email, display_name) VALUES ($1, $2, $3, $4)',
+      [id, `idp|${name}`, `${name}@example.com`, 'Reviewer'],
+    );
+    return id;
   }
 
   const add = (ref: BrandRef, bytes: Buffer) =>
@@ -171,12 +184,14 @@ describe('media library (PostgreSQL)', () => {
     });
     expect(value(await add(ref, bytes)).id).toBe(asset.id);
     expect(filesOf(ref)).toEqual([asset.id]);
-    expect(value(await library.getAsset({ ...ref, assetId: asset.id }))).toEqual(asset);
+    expect(value(await library.getAsset({ ...ref, side: 'team', assetId: asset.id }))).toEqual(
+      asset,
+    );
 
-    const opened = value(await library.openAsset({ ...ref, assetId: asset.id }));
+    const opened = value(await library.openAsset({ ...ref, side: 'team', assetId: asset.id }));
     expect(await collect(opened.body)).toEqual(bytes);
     const part = value(
-      await library.openAsset({ ...ref, assetId: asset.id }, { start: 4, end: 7 }),
+      await library.openAsset({ ...ref, side: 'team', assetId: asset.id }, { start: 4, end: 7 }),
     );
     expect((await collect(part.body)).toString()).toBe('ftyp');
 
@@ -234,7 +249,7 @@ describe('media library (PostgreSQL)', () => {
   it('holds the workspace to its quota, also when files arrive together', async () => {
     const first = await brand();
     const second = await brand(first.tenantId);
-    const size = 900;
+    const size = 1_800;
     const file = (name: string) => jpeg(10, 10, name.padEnd(size, '.'));
     const results = await Promise.all([
       add(first, file('a')),
@@ -260,7 +275,7 @@ describe('media library (PostgreSQL)', () => {
       },
     });
     const uow = createKyselyContentUnitOfWork({ db, ids, clock });
-    const deps = { uow, brands, ids, clock, fetcher, quotaBytes: QUOTA };
+    const deps = { uow, brands, ids, clock, fetcher, archiver, quotaBytes: QUOTA };
     const command = { ...ref, actor: CHAT, description: { origin: 'real' as const } };
 
     const diskFull = createMediaLibraryService({
@@ -317,7 +332,8 @@ describe('media library (PostgreSQL)', () => {
     const two = value(await add(ref, jpeg(9, 9, 'two'))).id;
     const item = await draft(ref);
     const target = { ...ref, itemId: item.id, actor: CHAT };
-    const order = async () => value(await library.itemMedia(target)).map((asset) => asset.id);
+    const order = async () =>
+      value(await library.itemMedia({ ...target, side: 'team' })).map((asset) => asset.id);
 
     value(await library.setItemMedia({ ...target, assetIds: [one, two] }));
     expect(await order()).toEqual([one, two]);
@@ -347,7 +363,7 @@ describe('media library (PostgreSQL)', () => {
       altText: null,
       rightsNote: 'เจ้าของบ้านอนุญาต',
     });
-    expect(value(await library.getAsset(target))).toEqual(described);
+    expect(value(await library.getAsset({ ...target, side: 'team' }))).toEqual(described);
     expect(value(await library.describeAsset({ ...target, change: {} }))).toEqual(described);
 
     for (const change of [{ altText: 'x'.repeat(1_001) }, { rightsNote: 'x'.repeat(501) }]) {
@@ -401,7 +417,9 @@ describe('media library (PostgreSQL)', () => {
     const unheard = value(
       await reviews.record({ ...item, review: { ...LOOKS_GOOD, sound: 'not_heard' } }),
     );
-    expect(unheard).toMatchObject({ status: 'needs_work', latest: { passed: false } });
+    expect(unheard).toMatchObject({ status: 'awaiting_listener', latest: { passed: false } });
+    const tooSmall = { ...LOOKS_GOOD, sound: 'not_heard' as const, fixes: ['ตัวหนังสือเล็กไป'] };
+    value(await reviews.record({ ...item, review: tooSmall }));
     expect(problem(await content.submit(item))).toEqual(['CONFLICT', 'media_needs_work']);
 
     const person: MediaReviewInput = {
@@ -433,9 +451,122 @@ describe('media library (PostgreSQL)', () => {
        WHERE tenant_id = $1 AND action = 'content.media_reviewed' ORDER BY seq`,
       [ref.tenantId],
     );
-    expect(audited.map((row) => row.metadata['passed'])).toEqual([false, true]);
+    expect(audited.map((row) => row.metadata['passed'])).toEqual([false, false, true]);
     // The note may name people: it stays out of the audit log.
     expect(JSON.stringify(audited)).not.toContain('ฟังจนจบ');
+  });
+
+  it('lets nobody else see a clip until a person of the team has heard it', async () => {
+    const ref = await brand();
+    const userId = await person();
+    const clip = value(await add(ref, mp4({ sound: true, filler: 'unheard' }))).id;
+    const unheard: MediaReviewInput = { ...LOOKS_GOOD, sound: 'not_heard' };
+    const submitted = async () => {
+      const item = { ...ref, itemId: (await draft(ref, SET)).id, actor: CHAT };
+      value(await library.setItemMedia({ ...item, assetIds: [clip] }));
+      value(await reviews.record({ ...item, review: unheard }));
+      value(await content.submit(item));
+      return { ...item, userId, side: 'team' as const };
+    };
+    const item = await submitted();
+    const refused = ['CONFLICT', 'sound_not_heard'];
+    expect(problem(await content.passToClient(item))).toEqual(refused);
+    expect(problem(await content.approve({ ...item, soundHeard: false }))).toEqual(refused);
+    expect(value(await content.getItem(item)).item.status).toBe('in_review');
+    // Sending it back needs no ear.
+    value(await content.requestChanges({ ...item, comment: 'เพลงเดิมซ้ำ' }));
+
+    const passed = await submitted();
+    value(await content.passToClient({ ...passed, soundHeard: true }));
+    expect(value(await reviews.state(passed))).toMatchObject({
+      status: 'passed',
+      latest: { reviewer: 'person', sound: 'good', createdBy: { type: 'user', id: userId } },
+    });
+    // The client is not asked again.
+    value(await content.approve({ ...passed, side: 'client' }));
+    value(await content.approve({ ...(await submitted()), soundHeard: true }));
+  });
+
+  it('hands out an approved set as one download, and to the client only what it may see', async () => {
+    const ref = await brand();
+    const userId = await person();
+    const bytes = [
+      mp4({ filler: 'set' }),
+      jpeg(1080, 1350, 'feed'),
+      png(1080, 1920, 'story'),
+      jpeg(1080, 1080, 'square'),
+    ];
+    const assetIds: MediaAssetId[] = [];
+    for (const file of bytes) assetIds.push(value(await add(ref, file)).id);
+    const [clipId, coverId] = assetIds;
+    const stray = value(await add(ref, jpeg(9, 9, 'stray'))).id;
+    const set = await draft(ref, { ...SET, hashtags: ['เล็บเจล'] });
+    const item = { ...ref, itemId: set.id, actor: CHAT, userId, side: 'team' as const };
+    const client = { ...item, side: 'client' as const };
+    expect(problem(await content.submit(item))).toEqual(['CONFLICT', 'set_needs_files']);
+    value(await library.setItemMedia({ ...item, assetIds }));
+    expect(value(await content.listItems({ ...item, limit: 5 })).media.get(set.id)).toEqual({
+      coverId,
+      clipId,
+      clips: 1,
+      feed: 2,
+      stories: 1,
+      bytes: bytes.reduce((sum, file) => sum + file.length, 0),
+    });
+    expect(problem(await library.openArchive(item))).toEqual(['CONFLICT', 'not_ready']);
+    for (const result of [
+      await library.openArchive(client),
+      await library.itemMedia(client),
+      await library.getAsset({ ...client, assetId: clipId ?? stray }),
+    ]) {
+      expect(problem(result)).toEqual(['NOT_FOUND', undefined]);
+    }
+
+    value(await reviews.record({ ...item, review: LOOKS_GOOD }));
+    value(await content.submit(item));
+    value(await content.passToClient(item));
+    expect(value(await library.itemMedia(client))).toHaveLength(4);
+    expect((await library.openAsset({ ...client, assetId: clipId ?? stray })).ok).toBe(true);
+    expect((await library.openAsset({ ...client, assetId: stray })).ok).toBe(false);
+    expect(problem(await library.openArchive(client))).toEqual(['CONFLICT', 'not_ready']);
+
+    value(await content.approve(client));
+    const archive = value(await library.openArchive(client));
+    const zip = await collect(archive.body);
+    expect(zip.length).toBe(archive.byteSize);
+    expect(archive.title).toBe(set.title);
+    for (const name of ['clip-1.mp4', 'feed-1.jpg', 'story-1.png', 'feed-2.jpg', 'caption.txt']) {
+      expect(zip.includes(name)).toBe(true);
+    }
+    for (const part of [...bytes, Buffer.from(`${set.body}\n\n#เล็บเจล`)]) {
+      expect(zip.includes(part)).toBe(true);
+    }
+
+    const words = await draft(ref, { format: 'caption', channel: 'facebook' });
+    const plain = { ...item, itemId: words.id };
+    value(await content.submit(plain));
+    value(await content.approve(plain));
+    expect(problem(await library.openArchive(plain))).toEqual(['CONFLICT', 'no_media']);
+    await store.remove({ ...ref, assetId: coverId ?? stray });
+    const broken = value(await library.openArchive(item));
+    await expect(collect(broken.body)).rejects.toThrow('is missing');
+  });
+
+  it('takes only the bytes an upload was made for', async () => {
+    const ref = await brand();
+    const bytes = jpeg(9, 9, 'ticket');
+    const upload = (expectedSha256: string) =>
+      library.addAsset({
+        ...ref,
+        actor: CHAT,
+        description: { origin: 'design' },
+        body: chunks(bytes),
+        expectedSha256,
+      });
+    expect(problem(await upload('0'.repeat(64)))).toEqual(['VALIDATION_FAILED', undefined]);
+    expect(filesOf(ref)).toEqual([]);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    expect(value(await upload(sha256)).sha256).toBe(sha256);
   });
 
   it('keeps reviews inside their brand', async () => {
@@ -462,13 +593,16 @@ describe('media library (PostgreSQL)', () => {
       undefined,
     ]);
     for (const other of [ref, { ...sibling, tenantId: stranger.tenantId }]) {
-      expect(problem(await library.openAsset({ ...other, assetId: asset }))).toEqual([
+      expect(problem(await library.openAsset({ ...other, side: 'team', assetId: asset }))).toEqual([
         'NOT_FOUND',
         undefined,
       ]);
     }
     const missing = { ...target, itemId: ids.next<'ContentItemId'>() };
-    expect(problem(await library.itemMedia(missing))).toEqual(['NOT_FOUND', undefined]);
+    expect(problem(await library.itemMedia({ ...missing, side: 'team' }))).toEqual([
+      'NOT_FOUND',
+      undefined,
+    ]);
     expect(problem(await library.setItemMedia({ ...missing, assetIds: [] }))).toEqual([
       'NOT_FOUND',
       undefined,
@@ -487,6 +621,9 @@ describe('media library (PostgreSQL)', () => {
     const ref = await brand();
     const assetId = value(await add(ref, jpeg(9, 9))).id;
     await store.remove({ ...ref, assetId });
-    expect(problem(await library.openAsset({ ...ref, assetId }))).toEqual(['INTERNAL', undefined]);
+    expect(problem(await library.openAsset({ ...ref, side: 'team', assetId }))).toEqual([
+      'INTERNAL',
+      undefined,
+    ]);
   });
 });

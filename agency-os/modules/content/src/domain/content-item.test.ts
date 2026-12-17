@@ -5,6 +5,7 @@ import {
   allowedActions,
   BODY_LIMITS,
   checkGoalFits,
+  CLIENT_VISIBLE_STATUSES,
   CONTENT_ACTIONS,
   CONTENT_GOALS,
   CONTENT_FORMATS,
@@ -14,6 +15,8 @@ import {
   FORMAT_CHANNELS,
   httpsUrl,
   isEditable,
+  isReady,
+  isVisibleTo,
   MAX_HASHTAGS,
   MAX_MEDIA_LINKS,
   recordGuardrailCheck,
@@ -257,7 +260,7 @@ describe('transition', () => {
       newItem('idea'),
       { action: 'start_draft' },
       submit,
-      { action: 'approve', by: REVIEWER },
+      { action: 'approve', by: REVIEWER, side: 'team' },
       { action: 'schedule', plannedAt: LATER },
       { action: 'publish', liveUrl: 'https://www.instagram.com/p/abc/', publishedAt: NOW },
       { action: 'archive' },
@@ -267,7 +270,8 @@ describe('transition', () => {
       plannedAt: LATER,
       liveUrl: 'https://www.instagram.com/p/abc/',
       publishedAt: NOW,
-      decision: { outcome: 'approved', by: REVIEWER, at: NOW, comment: null },
+      decision: { outcome: 'approved', by: REVIEWER, side: 'team', at: NOW, comment: null },
+      teamPass: null,
       review: { approvalId: submit.approvalId, submittedBy: WRITER, submittedAt: NOW },
       guardrailCheck: CHECK,
     });
@@ -277,6 +281,7 @@ describe('transition', () => {
     const back = walk(newItem(), submit, {
       action: 'request_changes',
       by: REVIEWER,
+      side: 'team',
       comment: '  ตัดคำว่า "รักษา" ออก  ',
     });
     expect(back).toMatchObject({
@@ -287,7 +292,12 @@ describe('transition', () => {
   });
 
   it('revises approved words back to a draft without the approval', () => {
-    const approved = walk(newItem(), submit, { action: 'approve', by: REVIEWER, comment: 'ดี' });
+    const approved = walk(newItem(), submit, {
+      action: 'approve',
+      by: REVIEWER,
+      side: 'team',
+      comment: 'ดี',
+    });
     expect(approved.decision?.comment).toBe('ดี');
     expect(walk(approved, { action: 'revise' })).toMatchObject({
       status: 'draft',
@@ -306,36 +316,36 @@ describe('transition', () => {
     [
       'changes without a comment',
       walk(newItem(), submit),
-      { action: 'request_changes', by: REVIEWER, comment: '   ' },
+      { action: 'request_changes', by: REVIEWER, side: 'team', comment: '   ' },
       'comment',
     ],
     [
       'a comment over 2,000 characters',
       walk(newItem(), submit),
-      { action: 'approve', by: REVIEWER, comment: 'ก'.repeat(2_001) },
+      { action: 'approve', by: REVIEWER, side: 'team', comment: 'ก'.repeat(2_001) },
       'comment',
     ],
     [
       'a schedule in the past',
-      walk(newItem(), submit, { action: 'approve', by: REVIEWER }),
+      walk(newItem(), submit, { action: 'approve', by: REVIEWER, side: 'team' }),
       { action: 'schedule', plannedAt: NOW },
       'plannedAt',
     ],
     [
       'an invalid schedule time',
-      walk(newItem(), submit, { action: 'approve', by: REVIEWER }),
+      walk(newItem(), submit, { action: 'approve', by: REVIEWER, side: 'team' }),
       { action: 'schedule', plannedAt: new Date('x') },
       'plannedAt',
     ],
     [
       'a live URL that is not https',
-      walk(newItem(), submit, { action: 'approve', by: REVIEWER }),
+      walk(newItem(), submit, { action: 'approve', by: REVIEWER, side: 'team' }),
       { action: 'publish', liveUrl: 'http://instagram.com/p/1', publishedAt: NOW },
       'liveUrl',
     ],
     [
       'a publish time in the future',
-      walk(newItem(), submit, { action: 'approve', by: REVIEWER }),
+      walk(newItem(), submit, { action: 'approve', by: REVIEWER, side: 'team' }),
       { action: 'publish', liveUrl: 'https://instagram.com/p/1', publishedAt: LATER },
       'publishedAt',
     ],
@@ -358,18 +368,78 @@ describe('transition', () => {
   });
 
   it('lists what can happen next from each status, and nothing after archived', () => {
-    expect(allowedActions('in_review')).toEqual(['approve', 'request_changes']);
+    expect(allowedActions('in_review')).toEqual(['pass_to_client', 'approve', 'request_changes']);
+    expect(allowedActions('client_review')).toEqual(['approve', 'request_changes']);
     expect(allowedActions('published')).toEqual(['archive']);
     expect(allowedActions('archived')).toEqual([]);
-    expect(CONTENT_ACTIONS).toHaveLength(9);
+    expect(CONTENT_ACTIONS).toHaveLength(10);
+  });
+
+  it('lets the team look first, then the client decide', () => {
+    const pass: ContentCommand = { action: 'pass_to_client', by: REVIEWER };
+    const waiting = walk(newItem(), submit, pass);
+    expect(waiting).toMatchObject({
+      status: 'client_review',
+      teamPass: { by: REVIEWER, at: NOW },
+      decision: null,
+    });
+    expect(failure(transition(waiting, { action: 'archive' }, NOW))).toMatchObject({
+      code: 'CONFLICT',
+    });
+    const client = { by: REVIEWER, side: 'client' } as const;
+    const approved = walk(waiting, { action: 'approve', ...client });
+    expect(approved).toMatchObject({
+      status: 'approved',
+      teamPass: { by: REVIEWER },
+      decision: { outcome: 'approved', side: 'client' },
+    });
+    expect(walk(approved, { action: 'revise' }).teamPass).toBeNull();
+
+    // Sent back by the client, the next round starts with the team again.
+    const back = walk(waiting, { action: 'request_changes', ...client, comment: 'เปลี่ยนรูปแรก' });
+    expect(back.decision).toMatchObject({ outcome: 'changes_requested', side: 'client' });
+    expect(walk(back, submit)).toMatchObject({ status: 'in_review', teamPass: null });
+  });
+
+  it("refuses the client's decision before the team has passed the item", () => {
+    const inReview = walk(newItem(), submit);
+    for (const command of [
+      { action: 'approve', by: REVIEWER, side: 'client' },
+      { action: 'request_changes', by: REVIEWER, side: 'client', comment: 'x' },
+    ] as const) {
+      expect(failure(transition(inReview, command, NOW))).toMatchObject({
+        code: 'CONFLICT',
+        details: { status: 'in_review', action: command.action },
+      });
+    }
+  });
+
+  it('shows and offers the client only what is its own', () => {
+    expect(CONTENT_STATUSES.filter((status) => isVisibleTo('client', status))).toEqual([
+      ...CLIENT_VISIBLE_STATUSES,
+    ]);
+    expect(CONTENT_STATUSES.every((status) => isVisibleTo('team', status))).toBe(true);
+    for (const status of CONTENT_STATUSES) {
+      expect(allowedActions(status, 'client')).toEqual(
+        status === 'client_review' ? ['approve', 'request_changes'] : [],
+      );
+    }
+    expect(CONTENT_STATUSES.filter(isReady)).toEqual(['approved', 'scheduled', 'published']);
   });
 
   // A command generator that only builds valid payloads, so the table alone decides.
   const command = fc.oneof(
     fc.constant<ContentCommand>({ action: 'start_draft' }),
     fc.constant<ContentCommand>(submit),
-    fc.constant<ContentCommand>({ action: 'approve', by: REVIEWER }),
-    fc.constant<ContentCommand>({ action: 'request_changes', by: REVIEWER, comment: 'แก้' }),
+    fc.constant<ContentCommand>({ action: 'approve', by: REVIEWER, side: 'team' }),
+    fc.constant<ContentCommand>({
+      action: 'request_changes',
+      by: REVIEWER,
+      side: 'team',
+      comment: 'แก้',
+    }),
+    fc.constant<ContentCommand>({ action: 'pass_to_client', by: REVIEWER }),
+    fc.constant<ContentCommand>({ action: 'approve', by: REVIEWER, side: 'client' }),
     fc.constant<ContentCommand>({ action: 'schedule', plannedAt: LATER }),
     fc.constant<ContentCommand>({ action: 'unschedule' }),
     fc.constant<ContentCommand>({
@@ -386,7 +456,9 @@ describe('transition', () => {
     if (item.status === 'scheduled') expect(item.plannedAt).not.toBeNull();
     if (item.status === 'published') expect(item.liveUrl).not.toBeNull();
     expect(item.liveUrl === null).toBe(item.publishedAt === null);
-    if (item.status === 'in_review') {
+    if (item.decision?.side === 'client') expect(item.teamPass).not.toBeNull();
+    if (item.status === 'in_review' || item.status === 'client_review') {
+      expect(item.teamPass === null).toBe(item.status === 'in_review');
       expect(item.review).not.toBeNull();
       expect(item.guardrailCheck).not.toBeNull();
       expect(item.decision).toBeNull();
@@ -410,7 +482,9 @@ describe('transition', () => {
           let item = newItem(start);
           for (const next of commands) {
             const moved = transition(item, next, NOW);
-            const legal = TRANSITIONS[next.action].from.includes(item.status);
+            const tooEarly =
+              'side' in next && next.side === 'client' && item.status !== 'client_review';
+            const legal = !tooEarly && TRANSITIONS[next.action].from.includes(item.status);
             expect(moved.ok ? moved.value.status : 'refused').toBe(
               legal ? TRANSITIONS[next.action].to : 'refused',
             );

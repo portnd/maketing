@@ -28,7 +28,8 @@ describe('roleGrants', () => {
   // analytics.read, analytics.manage,
   // booking.read, booking.write, booking.manage, booking.customer.read,
   // pipeline.read, pipeline.write, pipeline.approve,
-  // content.read, content.write, content.approve, content.publish.manage,
+  // content.read, content.draft.read, content.write, content.review, content.approve,
+  // content.publish.manage,
   // feedback.read, feedback.write, feedback.approve,
   // growth.read, growth.write,
   // insight.read, insight.write,
@@ -38,6 +39,8 @@ describe('roleGrants', () => {
   // local_search.read, local_search.write, local_search.approve,
   // member.read, member.manage, budget.read
   type Row = [
+    boolean,
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -127,6 +130,8 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      T,
     ],
     strategist: [
       T,
@@ -148,6 +153,8 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      F,
       F,
       F,
       T,
@@ -194,6 +201,8 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      T,
       F,
       T,
       T,
@@ -237,6 +246,8 @@ describe('roleGrants', () => {
       F,
       F,
       T,
+      T,
+      F,
       F,
       F,
       F,
@@ -282,6 +293,8 @@ describe('roleGrants', () => {
       F,
       F,
       T,
+      T,
+      F,
       F,
       F,
       F,
@@ -327,6 +340,8 @@ describe('roleGrants', () => {
       T,
       F,
       T,
+      T,
+      F,
       F,
       F,
       F,
@@ -372,7 +387,9 @@ describe('roleGrants', () => {
       T,
       T,
       T,
-      T,
+      F,
+      F,
+      F,
       T,
       T,
       T,
@@ -417,6 +434,8 @@ describe('roleGrants', () => {
       F,
       T,
       T,
+      F,
+      F,
       F,
       T,
       F,
@@ -465,6 +484,8 @@ describe('roleGrants', () => {
       F,
       F,
       F,
+      F,
+      F,
       T,
       F,
       F,
@@ -491,7 +512,7 @@ describe('roleGrants', () => {
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(43);
+    expect(PERMISSIONS).toHaveLength(45);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [
@@ -533,6 +554,21 @@ describe('grantedPermissions', () => {
       'research.read',
       'local_search.read',
     ]);
+  });
+});
+
+describe('content review grants (ADR 0055)', () => {
+  const holders = (permission: Permission) => ROLES.filter((role) => roleGrants(role, permission));
+
+  it('shows unfinished work to the agency only', () => {
+    expect(holders('content.draft.read')).toEqual(
+      ROLES.filter((role) => !role.startsWith('client_')),
+    );
+  });
+
+  it('lets the agency make the work and its Creative Director side pass it on', () => {
+    expect(holders('content.write')).toEqual(['agency_owner', 'strategist', 'creative']);
+    expect(holders('content.review')).toEqual(['agency_owner', 'creative']);
   });
 });
 
@@ -599,8 +635,11 @@ describe('client portal capabilities', () => {
     ['booking.read', clientRoles],
     // The pipeline headline and the outreach and proposals waiting for approval.
     ['pipeline.read', clientRoles],
-    // Content waiting for approval.
+    // Content the team has let through (ADR 0055); never the unfinished work, never writing it.
     ['content.read', clientRoles],
+    ['content.draft.read', []],
+    ['content.review', []],
+    ['content.write', []],
     // Deciding: the client signs off what goes out in its name (ACTION_PLAN §4.4).
     ['content.approve', ['client_admin', 'client_approver']],
     // Connecting the brand's own pages and switching auto-posting (ADR 0053).

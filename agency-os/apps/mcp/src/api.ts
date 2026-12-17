@@ -342,6 +342,7 @@ const contentItemSchema = z.object({
     .object({
       outcome: z.string(),
       by: z.string(),
+      side: z.string().optional(),
       at: z.string(),
       comment: z.string().optional(),
     })

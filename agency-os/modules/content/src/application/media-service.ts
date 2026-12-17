@@ -7,7 +7,13 @@ import {
   type IdGenerator,
   type Result,
 } from '@agency-os/kernel';
-import type { Actor, ContentItemId } from '../domain/content-item.js';
+import {
+  isReady,
+  isVisibleTo,
+  type Actor,
+  type ContentItemId,
+  type ReviewSide,
+} from '../domain/content-item.js';
 import {
   checkItemMedia,
   createMediaAsset,
@@ -21,7 +27,8 @@ import {
   type MediaSource,
 } from '../domain/media.js';
 import { probeMedia } from '../domain/media-probe.js';
-import type { AssetRef, MediaFetcher, MediaStore } from './media-ports.js';
+import { archiveEntries } from './media-archive.js';
+import type { AssetRef, MediaArchiver, MediaFetcher, MediaStore } from './media-ports.js';
 import type { BrandRef, BrandSource, ContentUnitOfWork, ItemRef } from './ports.js';
 
 export const MAX_MEDIA_LIST_LIMIT = 100;
@@ -31,6 +38,17 @@ type Adding = BrandRef & { readonly actor: Actor; readonly description: MediaDes
 export interface MediaPage {
   readonly assets: readonly MediaAsset[];
   readonly nextBefore?: MediaAssetId;
+}
+
+/** Reads say who is looking: the client reaches only files of items it may see (ADR 0055). */
+interface Viewing {
+  readonly side: ReviewSide;
+}
+
+export interface MediaArchive {
+  readonly title: string;
+  readonly byteSize: number;
+  readonly body: AsyncIterable<Uint8Array>;
 }
 
 export interface MediaFile {
@@ -45,11 +63,15 @@ export interface MediaLibraryService {
    * harmless. `CONFLICT` `storage_quota_reached` when the workspace has no room left.
    */
   addAsset(
-    command: Adding & { readonly body: AsyncIterable<Uint8Array> },
+    command: Adding & {
+      readonly body: AsyncIterable<Uint8Array>;
+      /** Lower-case hex; any other bytes are refused (an upload ticket names one file). */
+      readonly expectedSha256?: string | undefined;
+    },
   ): Promise<Result<MediaAsset, AppError>>;
   /** Fetches a Canva export and stores it; only allow-listed hosts are ever contacted. */
   importAsset(command: Adding & { readonly url: string }): Promise<Result<MediaAsset, AppError>>;
-  getAsset(ref: AssetRef): Promise<Result<MediaAsset, AppError>>;
+  getAsset(ref: AssetRef & Viewing): Promise<Result<MediaAsset, AppError>>;
   /**
    * Changes the alt text, the rights note or what the file is. `CONFLICT` `media_in_use` for the
    * alt text and origin once an item in review or later uses the file: both go out with the post.
@@ -58,13 +80,18 @@ export interface MediaLibraryService {
     command: AssetRef & { readonly actor: Actor; readonly change: MediaDescriptionChange },
   ): Promise<Result<MediaAsset, AppError>>;
   openAsset(
-    ref: AssetRef,
+    ref: AssetRef & Viewing,
     range?: { readonly start: number; readonly end: number },
   ): Promise<Result<MediaFile, AppError>>;
   listAssets(
     query: BrandRef & { readonly limit: number; readonly before?: MediaAssetId | undefined },
   ): Promise<Result<MediaPage, AppError>>;
-  itemMedia(ref: ItemRef): Promise<Result<readonly MediaAsset[], AppError>>;
+  itemMedia(ref: ItemRef & Viewing): Promise<Result<readonly MediaAsset[], AppError>>;
+  /**
+   * Every file of an approved item with its caption, as one ZIP. `CONFLICT` `not_ready` before
+   * the approval: nobody uses files that may still change.
+   */
+  openArchive(ref: ItemRef & Viewing): Promise<Result<MediaArchive, AppError>>;
   /** Replaces the item's files, in this order, while its words may still change. */
   setItemMedia(
     command: ItemRef & { readonly actor: Actor; readonly assetIds: readonly MediaAssetId[] },
@@ -78,6 +105,7 @@ export function createMediaLibraryService(deps: {
   readonly brands: Pick<BrandSource, 'brandExists'>;
   readonly store: MediaStore;
   readonly fetcher: MediaFetcher;
+  readonly archiver: MediaArchiver;
   readonly ids: IdGenerator;
   readonly clock: Clock;
   /** Bytes one workspace may keep: the disk is shared (ADR 0053 §2). */
@@ -87,11 +115,19 @@ export function createMediaLibraryService(deps: {
     command: Adding,
     source: MediaSource,
     body: AsyncIterable<Uint8Array>,
+    expectedSha256?: string,
   ): Promise<Result<MediaAsset, AppError>> {
     const received = await deps.store.stage(body, MAX_MEDIA_BYTES.video);
     if (!received.ok) return received;
     const staged = received.value;
     try {
+      if (expectedSha256 !== undefined && staged.sha256 !== expectedSha256) {
+        return err(
+          new AppError('VALIDATION_FAILED', 'These are not the bytes the upload was made for', {
+            details: { field: 'file' },
+          }),
+        );
+      }
       const facts = await probeMedia(staged);
       if (facts === undefined) {
         return err(
@@ -161,9 +197,11 @@ export function createMediaLibraryService(deps: {
     }
   }
 
-  const getAsset = async (ref: AssetRef): Promise<Result<MediaAsset, AppError>> => {
-    const asset = await deps.uow.run({ tenantId: ref.tenantId }, (tx) =>
-      tx.media.find(ref.brandId, ref.assetId),
+  const getAsset = async (ref: AssetRef & Viewing): Promise<Result<MediaAsset, AppError>> => {
+    const asset = await deps.uow.run({ tenantId: ref.tenantId }, async (tx) =>
+      ref.side === 'team' || (await tx.media.isShownToClient(ref.brandId, ref.assetId))
+        ? tx.media.find(ref.brandId, ref.assetId)
+        : undefined,
     );
     return asset === undefined ? err(notFound('Media file')) : ok(asset);
   };
@@ -171,7 +209,7 @@ export function createMediaLibraryService(deps: {
   return {
     async addAsset(command) {
       if (!(await deps.brands.brandExists(command))) return err(notFound('Brand'));
-      return add(command, 'upload', command.body);
+      return add(command, 'upload', command.body, command.expectedSha256);
     },
 
     async importAsset(command) {
@@ -255,9 +293,37 @@ export function createMediaLibraryService(deps: {
     itemMedia: (ref) =>
       deps.uow.run({ tenantId: ref.tenantId }, async (tx) => {
         const item = await tx.items.find(ref.brandId, ref.itemId);
-        if (item === undefined) return err(notFound('Content item'));
+        if (item === undefined || !isVisibleTo(ref.side, item.status)) {
+          return err(notFound('Content item'));
+        }
         return ok(await tx.media.ofItem(ref.brandId, ref.itemId));
       }),
+
+    async openArchive(ref) {
+      const found = await deps.uow.run({ tenantId: ref.tenantId }, async (tx) => {
+        const item = await tx.items.find(ref.brandId, ref.itemId);
+        if (item === undefined || !isVisibleTo(ref.side, item.status)) {
+          return err(notFound('Content item'));
+        }
+        const assets = await tx.media.ofItem(ref.brandId, ref.itemId);
+        if (!isReady(item.status) || assets.length === 0) {
+          return err(
+            new AppError('CONFLICT', 'Only an approved item with files can be downloaded', {
+              details: { reason: assets.length === 0 ? 'no_media' : 'not_ready' },
+            }),
+          );
+        }
+        return ok({ item, assets });
+      });
+      if (!found.ok) return found;
+      const { item, assets } = found.value;
+      const entries = archiveEntries(item, assets, async (asset) => {
+        const body = await deps.store.open({ ...ref, assetId: asset.id });
+        if (body === undefined) throw new Error(`The stored file ${asset.id} is missing`);
+        return body;
+      });
+      return ok({ title: item.title, ...deps.archiver.archive(entries) });
+    },
 
     setItemMedia: (command) =>
       deps.uow.run(

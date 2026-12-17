@@ -3,7 +3,8 @@ import { z } from 'zod';
 
 /**
  * The media library in the Agency OS API (ADR 0053), as the MCP server uses it. The chat never
- * carries bytes: it hands over an export link and the API copies the file. Who added a file and
+ * carries bytes: it hands over an export link and the API copies the file, or gets a signed
+ * address to send a local file to (ADR 0055). Who added a file and
  * the rights note (it may name a person) are dropped while parsing.
  */
 
@@ -14,6 +15,7 @@ const contentMediaSchema = z
   .object({
     id: uuid,
     kind: z.string(),
+    use: z.string(),
     mimeType: z.string(),
     byteSize: int,
     width: int,
@@ -29,6 +31,9 @@ const contentMediaSchema = z
 export type ContentMedia = z.output<typeof contentMediaSchema>;
 
 const listSchema = z.object({ items: z.array(contentMediaSchema) }).strip();
+
+const uploadSchema = z.object({ uploadUrl: z.url(), expiresAt: z.string() }).strip();
+export type MediaUpload = z.output<typeof uploadSchema>;
 
 const mediaReviewSchema = z
   .object({
@@ -79,6 +84,13 @@ export interface ContentMediaApi {
     brandId: string,
     fields: MediaDescriptionFields & { readonly url: string; readonly origin: MediaOrigin },
   ): Promise<ContentMedia>;
+  /** A signed address that takes the one file with this SHA-256. */
+  createMediaUpload(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    file: { readonly sha256: string; readonly origin: MediaOrigin },
+  ): Promise<MediaUpload>;
   describeContentMedia(
     token: string,
     tenantId: string,
@@ -151,6 +163,13 @@ export function createContentMediaApi(send: ContentMediaSend): ContentMediaApi {
           timeoutMs: IMPORT_TIMEOUT_MS,
         },
         contentMediaSchema,
+      ),
+
+    createMediaUpload: async (token, tenantId, brandId, file) =>
+      send(
+        token,
+        { method: 'POST', path: `${base(tenantId, brandId)}/media/uploads`, body: file },
+        uploadSchema,
       ),
 
     describeContentMedia: async (token, tenantId, brandId, assetId, fields) =>

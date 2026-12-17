@@ -1,6 +1,6 @@
 import type { TenantId, UserId } from '@agency-os/kernel';
-import type { Permission, Role } from '../auth/permissions.js';
-import type { TenantAccessScope } from '../ports.js';
+import { roleGrants, type Permission, type Role } from '../auth/permissions.js';
+import type { ContentAccessScope, TenantAccessScope } from '../ports.js';
 
 /**
  * Every route must declare how it may be accessed. There is no default: a route
@@ -45,6 +45,19 @@ export function requireTenantScope(principal: Principal | undefined): TenantAcce
     throw new Error('Tenant route reached without tenant authorization');
   }
   return { tenantId: principal.tenant.tenantId, userId: principal.userId };
+}
+
+/**
+ * A tenant scope that also says which side of the content review the caller stands on (ADR 0055).
+ * Only roles that may see unfinished work are the team; every other role is the client.
+ */
+export function requireContentScope(principal: Principal | undefined): ContentAccessScope {
+  const scope = requireTenantScope(principal);
+  const role = principal?.tenant?.role;
+  return {
+    ...scope,
+    side: role !== undefined && roleGrants(role, 'content.draft.read') ? 'team' : 'client',
+  };
 }
 
 /**

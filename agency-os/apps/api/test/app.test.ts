@@ -143,7 +143,9 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/guardrail-check',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/media',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/media-review',
+      '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/media/archive',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/metrics',
+      '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/pass-to-client',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publishing',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publishing/not-posted',
@@ -155,6 +157,7 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/content/media',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/media/files',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/media/imports',
+      '/v1/tenants/{tenantId}/brands/{brandId}/content/media/uploads',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/media/{assetId}',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/media/{assetId}/content',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/metrics/summary',
@@ -393,6 +396,7 @@ describe('GET /v1/me', () => {
             'pipeline.write',
             'pipeline.approve',
             'content.read',
+            'content.draft.read',
             'content.write',
             'feedback.read',
             'feedback.write',
@@ -686,6 +690,12 @@ describe('approvals', () => {
       limit: 1,
       after: { createdAt: new Date('2026-12-01T03:00:00.000Z'), id: APPROVAL_1 },
     });
+  });
+
+  it('never tells a client that content waits for the team', async () => {
+    api.world.roles.set(`${ALICE}:${TENANT_A}`, 'client_viewer');
+    expect((await list()).statusCode).toBe(200);
+    expect(api.approvalsPort.lastPage).toEqual({ limit: 20, hiddenKinds: ['content.review'] });
   });
 
   it('defaults the page size and omits the cursor on the last page', async () => {

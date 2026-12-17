@@ -15,6 +15,7 @@ import {
   type MediaReviewId,
   type MediaReviewInput,
   type MediaScores,
+  type ReviewVerdict,
 } from './media-review.js';
 
 type File = Pick<MediaAsset, 'id' | 'kind' | 'origin' | 'hasSound'>;
@@ -135,22 +136,47 @@ describe('createMediaReview', () => {
 });
 
 describe('mediaReviewStatus', () => {
+  const verdict = (assetIds: string[], passed: boolean, over: Partial<ReviewVerdict> = {}) => ({
+    assetIds: assetIds as MediaAssetId[],
+    passed,
+    scores: scores(),
+    sound: 'none' as const,
+    fixes: [],
+    ...over,
+  });
+
   it('counts a review only for the same files in the same order', () => {
-    const latest = { assetIds: ['slide', 'photo'] as MediaAssetId[], passed: true };
+    const latest = verdict(['slide', 'photo'], true);
     expect(mediaReviewStatus([PHOTO], undefined)).toBe('not_needed');
     expect(mediaReviewStatus([SLIDE, PHOTO], undefined)).toBe('missing');
     expect(mediaReviewStatus([SLIDE, PHOTO], latest)).toBe('passed');
     expect(mediaReviewStatus([PHOTO, SLIDE], latest)).toBe('outdated');
     expect(mediaReviewStatus([SLIDE], latest)).toBe('outdated');
-    expect(mediaReviewStatus([SLIDE, PHOTO], { ...latest, passed: false })).toBe('needs_work');
+    const failed = { ...latest, passed: false };
+    expect(mediaReviewStatus([SLIDE, PHOTO], failed)).toBe('needs_work');
   });
 
   it('opens the gate for passed or plain work only', () => {
-    const latest = { assetIds: ['slide'] as MediaAssetId[], passed: false };
+    const latest = verdict(['slide'], false);
     expect(checkMediaReviewed([PHOTO], undefined).ok).toBe(true);
     expect(checkMediaReviewed([SLIDE], { ...latest, passed: true }).ok).toBe(true);
     expect(field(checkMediaReviewed([SLIDE], latest))).toBe('media_needs_work');
     expect(field(checkMediaReviewed([SLIDE], undefined))).toBe('media_not_reviewed');
     expect(field(checkMediaReviewed([PHOTO, SLIDE], latest))).toBe('media_not_reviewed');
+  });
+
+  it('lets a clip wait for an ear only when the eye has nothing left to say', () => {
+    const file = clip();
+    const unheard = (over: Partial<ReviewVerdict> = {}) =>
+      verdict([file.id], false, { sound: 'not_heard', ...over });
+    expect(mediaReviewStatus([file], unheard())).toBe('awaiting_listener');
+    expect(checkMediaReviewed([file], unheard()).ok).toBe(true);
+    for (const over of [
+      { fixes: ['ตัวหนังสือเล็ก'] },
+      { scores: scores({ idea: 3 }) },
+      { sound: 'bad' as const },
+    ]) {
+      expect(mediaReviewStatus([file], unheard(over))).toBe('needs_work');
+    }
   });
 });

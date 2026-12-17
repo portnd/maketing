@@ -74,6 +74,7 @@ export const MEDIA_REVIEW_STATUSES = [
   'missing',
   'outdated',
   'needs_work',
+  'awaiting_listener',
   'passed',
 ] as const;
 export type MediaReviewStatus = (typeof MEDIA_REVIEW_STATUSES)[number];
@@ -93,6 +94,9 @@ export const needsMediaReview = (assets: readonly Reviewed[]): boolean =>
 /** A video whose track is unknown counts as having sound, so nothing unheard slips through. */
 export const hasSound = (assets: readonly Reviewed[]): boolean =>
   assets.some((asset) => asset.kind === 'video' && asset.hasSound !== false);
+
+const scoresPass = (scores: MediaScores | null): boolean =>
+  Object.values(scores ?? {}).every((score) => (score ?? 0) >= PASSING_SCORE);
 
 function checkScores(
   assets: readonly Reviewed[],
@@ -150,7 +154,7 @@ export function createMediaReview(
     if (!checked.ok) return checked;
     scores = checked.value;
   }
-  const good = Object.values(scores ?? {}).every((score) => (score ?? 0) >= PASSING_SCORE);
+  const good = scoresPass(scores);
   const heard = input.sound === 'none' || input.sound === 'good';
   return ok({
     ...context,
@@ -164,10 +168,16 @@ export function createMediaReview(
   });
 }
 
+export type ReviewVerdict = Pick<MediaReview, 'assetIds' | 'passed' | 'scores' | 'sound' | 'fixes'>;
+
+/** Everything that can be seen is good; only the sound has not been heard. */
+const onlyUnheard = (review: ReviewVerdict): boolean =>
+  review.sound === 'not_heard' && review.fixes.length === 0 && scoresPass(review.scores);
+
 /** Where the files stand, given the newest review of the item. */
 export function mediaReviewStatus(
   assets: readonly Reviewed[],
-  latest: Pick<MediaReview, 'assetIds' | 'passed'> | undefined,
+  latest: ReviewVerdict | undefined,
 ): MediaReviewStatus {
   if (!needsMediaReview(assets)) return 'not_needed';
   if (latest === undefined) return 'missing';
@@ -175,16 +185,22 @@ export function mediaReviewStatus(
     latest.assetIds.length === assets.length &&
     latest.assetIds.every((id, index) => id === assets[index]?.id);
   if (!same) return 'outdated';
-  return latest.passed ? 'passed' : 'needs_work';
+  if (latest.passed) return 'passed';
+  return onlyUnheard(latest) ? 'awaiting_listener' : 'needs_work';
 }
 
-/** Whether the item's files may go to the approver. */
+/**
+ * Whether the item's files may go to the team's review. Files whose sound nobody has heard may:
+ * the person who looks at them there has to listen before anyone else sees them (ADR 0055).
+ */
 export function checkMediaReviewed(
   assets: readonly Reviewed[],
-  latest: Pick<MediaReview, 'assetIds' | 'passed'> | undefined,
+  latest: ReviewVerdict | undefined,
 ): Result<void, AppError> {
   const status = mediaReviewStatus(assets, latest);
-  if (status === 'not_needed' || status === 'passed') return ok(undefined);
+  if (status === 'not_needed' || status === 'passed' || status === 'awaiting_listener') {
+    return ok(undefined);
+  }
   return err(
     new AppError('CONFLICT', 'The files have not passed the quality review', {
       details: { reason: status === 'needs_work' ? 'media_needs_work' : 'media_not_reviewed' },

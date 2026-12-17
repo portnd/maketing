@@ -506,6 +506,10 @@ export interface ContentItems {
    * Free text from the reviewer (may name people); never copied into audit metadata.
    */
   decision_comment: string | null;
+  /**
+   * team or client: whose decision it was. Null on decisions taken before 0061.
+   */
+  decision_side: string | null;
   format: string;
   goal: string | null;
   /**
@@ -531,6 +535,11 @@ export interface ContentItems {
   submitted_at: Timestamp | null;
   submitted_by_id: string | null;
   submitted_by_type: string | null;
+  team_passed_at: Timestamp | null;
+  /**
+   * The person of the team who let the client see the item (ADR 0055); null when the team decided alone.
+   */
+  team_passed_by: string | null;
   tenant_id: string;
   title: string;
   /**

@@ -25,6 +25,7 @@ import {
   ISSUER,
   MEDIA_FILE,
   MEDIA_REVIEW,
+  MEDIA_UPLOAD,
   TENANT,
   testIssuer,
 } from './fixtures.js';
@@ -32,6 +33,7 @@ import {
 const brand = { tenantId: TENANT, brandId: BRAND };
 const ITEM = '01a1d72a-79bf-7cd3-9c4b-3b9c5d1ea0f2';
 const SCORES = { idea: 4, composition: 4, typography: 4, colour: 4, finish: 3, brand_fit: 4 };
+const SHA256 = 'ab'.repeat(32);
 const LINK = 'https://export-download.canva.com/1.jpg?X-Amz-Signature=x';
 
 describe('media library API client', () => {
@@ -78,6 +80,13 @@ describe('media library API client', () => {
       ['POST', `${base}/media/imports`, { url: LINK, origin: 'design' }],
       ['PATCH', `${base}/media/${MEDIA_FILE.id}`, { altText: null }],
     ]);
+  });
+
+  it('asks for an address that takes one file', async () => {
+    const { api, requests } = client({ ...MEDIA_UPLOAD, extra: 'dropped' });
+    const file = { sha256: SHA256, origin: 'real' } as const;
+    expect(await api.createMediaUpload('t', TENANT, BRAND, file)).toEqual(MEDIA_UPLOAD);
+    expect(requests).toEqual([['POST', `${base}/media/uploads`, file]]);
   });
 
   it('reads and records a review, always as the agent', async () => {
@@ -142,6 +151,9 @@ describe('media library over MCP', () => {
     expect(
       await call('import_content_media', { url: LINK, origin: 'design', altText: 'ราคา' }),
     ).toEqual(MEDIA_FILE);
+    expect(await call('create_media_upload', { sha256: SHA256, origin: 'real' })).toEqual(
+      MEDIA_UPLOAD,
+    );
     await call('describe_content_media', { assetId: MEDIA_FILE.id, altText: null });
     expect(
       await call('set_content_item_media', { itemId: ITEM, assetIds: [MEDIA_FILE.id] }),
@@ -150,6 +162,7 @@ describe('media library over MCP', () => {
       ['contentMedia', { itemId: undefined, limit: 50 }],
       ['contentMedia', { itemId: ITEM, limit: 5 }],
       ['importContentMedia', { url: LINK, origin: 'design', altText: 'ราคา' }],
+      ['createMediaUpload', { sha256: SHA256, origin: 'real' }],
       ['describeContentMedia', MEDIA_FILE.id, { altText: null }],
       ['setItemMedia', ITEM, [MEDIA_FILE.id]],
     ]);
@@ -185,7 +198,9 @@ describe('media library over MCP', () => {
     ['import_content_media', { url: 'https://example.com/1.jpg', origin: 'design' }],
     ['import_content_media', { url: LINK, origin: 'stock' }],
     ['import_content_media', { url: LINK }],
-    ['set_content_item_media', { itemId: ITEM, assetIds: Array(11).fill(MEDIA_FILE.id) }],
+    ['set_content_item_media', { itemId: ITEM, assetIds: Array(31).fill(MEDIA_FILE.id) }],
+    ['create_media_upload', { sha256: SHA256.toUpperCase(), origin: 'real' }],
+    ['create_media_upload', { sha256: SHA256 }],
     ['describe_content_media', { assetId: 'x' }],
   ])('refuses bad %s arguments before calling the API', async (name, args) => {
     const api = fakeApi();
@@ -217,6 +232,12 @@ describe('media library over MCP', () => {
     expect(await said('submit_content_for_review', { itemId: ITEM })).toContain('review_media');
     reason = 'media_needs_work';
     expect(await said('submit_content_for_review', { itemId: ITEM })).toContain('get_media_review');
+    reason = 'set_needs_files';
+    expect(await said('submit_content_for_review', { itemId: ITEM })).toContain(
+      'set_content_item_media first',
+    );
+    reason = 'at_most_three_clips';
+    expect(await said('set_content_item_media', attach)).toContain('at most 3 clips');
     reason = 'no_media';
     expect(await said('record_media_review', review)).toContain('no files yet');
     reason = 'instagram_needs_jpeg';
@@ -240,7 +261,13 @@ describe('media library over MCP', () => {
     expect(text).toBe(produceMediaPrompt(TENANT, BRAND, ITEM));
     expect(text).toContain(MEDIA_RULES);
     expect(text).toContain('Never an invented customer');
-    for (const tool of ['import_content_media', 'set_content_item_media', 'list_content_media']) {
+    for (const tool of [
+      'import_content_media',
+      'create_media_upload',
+      'set_content_item_media',
+      'list_content_media',
+      'media_set',
+    ]) {
       expect(text).toContain(tool);
     }
     expect(produceMediaPrompt(TENANT, BRAND)).toContain('a post the user picks');

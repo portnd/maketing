@@ -816,6 +816,7 @@ const { metrics: _baselineMetrics, ...BASELINE_SUMMARY } = BASELINE;
 export const MEDIA_FILE = {
   id: '01a1d72a-79bf-7cd3-9c4b-3b9c5d1ea0f1',
   kind: 'image',
+  use: 'feed',
   mimeType: 'image/jpeg',
   byteSize: 204_800,
   width: 1080,
@@ -824,6 +825,11 @@ export const MEDIA_FILE = {
   origin: 'design',
   altText: 'ราคาหลังคาเริ่มต้นต่อตารางเมตร',
   createdAt: '2026-12-17T03:00:00.000Z',
+};
+
+export const MEDIA_UPLOAD = {
+  uploadUrl: 'https://api.example.test/v1/public/media/uploads/ticket',
+  expiresAt: '2026-12-17T03:15:00.000Z',
 };
 
 export const MEDIA_REVIEW = {
@@ -1361,6 +1367,7 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     mediaPerformance: (...args) => record('mediaPerformance', args, MEDIA_PERFORMANCE),
     contentMedia: (...args) => record('contentMedia', args, [MEDIA_FILE]),
     importContentMedia: (...args) => record('importContentMedia', args, MEDIA_FILE),
+    createMediaUpload: (...args) => record('createMediaUpload', args, MEDIA_UPLOAD),
     describeContentMedia: (...args) => record('describeContentMedia', args, MEDIA_FILE),
     setItemMedia: (...args) => record('setItemMedia', args, [MEDIA_FILE]),
     mediaReview: (...args) => record('mediaReview', args, MEDIA_REVIEW),

@@ -42,6 +42,8 @@ import {
   createMediaLibraryService,
   createMediaLinks,
   createMediaReviewService,
+  createUploadTickets,
+  createZipArchiver,
   createMetaChannelDirectory,
   createPublishingService,
   createKyselyContentUnitOfWork,
@@ -427,6 +429,7 @@ const mediaLibrary =
         brands: createContentBrandSource(brandBrain),
         store: mediaStore,
         fetcher: createMediaFetcher(),
+        archiver: createZipArchiver(),
         ids: uuidV7Generator,
         clock: systemClock,
         quotaBytes: config.MEDIA_QUOTA_BYTES,
@@ -445,6 +448,15 @@ const mediaLinks =
   config.MEDIA_LINK_KEY === undefined
     ? undefined
     : createMediaLinks({ key: config.MEDIA_LINK_KEY, clock: systemClock });
+
+// A chat sends files straight to this API at signed addresses (ADR 0055).
+const uploadAddresses =
+  config.MEDIA_LINK_KEY === undefined || config.PUBLIC_API_URL === undefined
+    ? undefined
+    : {
+        tickets: createUploadTickets({ key: config.MEDIA_LINK_KEY, clock: systemClock }),
+        publicUrl: config.PUBLIC_API_URL,
+      };
 
 // Brand research (ADR 0047) and website launches (ADR 0044): analytics, insight and content only
 // through their public services. Keyword Planner and YouTube fail closed until their credentials
@@ -569,6 +581,7 @@ const app = await buildApp({
   contentMedia: createContentMediaAdapter(
     mediaLibrary,
     createMediaReviewService({ uow: contentUow, ids: uuidV7Generator, clock: systemClock }),
+    uploadAddresses,
   ),
   contentPublishing: createContentPublishingAdapter(channelPublishing, {
     links: mediaLinks,

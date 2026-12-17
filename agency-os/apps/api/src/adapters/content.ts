@@ -8,16 +8,20 @@ import {
   type ContentItemId,
   type ContentService,
   type GuardrailCheck,
+  type ItemMediaSummary,
   type RecordedMetrics,
+  type ReviewSide,
 } from '@agency-os/content';
 import { campaignCode, trackingLink, type LandingPages } from '@agency-os/growth';
 import { map, type AppError, type Result, type TenantId } from '@agency-os/kernel';
 import { resolvePlaybook } from '@agency-os/onboarding';
 import type {
+  ContentAccessScope,
   ContentFieldsDto,
   ContentItemDto,
   ContentPort,
   GuardrailCheckDto,
+  ItemMediaSummaryDto,
   RecordedMetricsDto,
   TenantAccessScope,
 } from '../ports.js';
@@ -91,6 +95,7 @@ export interface LandingPageSource {
 export function toContentItemDto(
   item: ContentItem,
   pages: LandingPages | null = null,
+  side: ReviewSide = 'team',
 ): ContentItemDto {
   const link = pages === null ? null : trackingLink(item, pages);
   return {
@@ -119,15 +124,19 @@ export function toContentItemDto(
         submittedBy: item.review.submittedBy,
       },
     }),
+    ...(item.teamPass !== null && {
+      teamPass: { by: item.teamPass.by, at: item.teamPass.at.toISOString() },
+    }),
     ...(item.decision !== null && {
       decision: {
         outcome: item.decision.outcome,
         by: item.decision.by,
+        ...(item.decision.side !== null && { side: item.decision.side }),
         at: item.decision.at.toISOString(),
         ...(item.decision.comment !== null && { comment: item.decision.comment }),
       },
     }),
-    allowedActions: allowedActions(item.status),
+    allowedActions: allowedActions(item.status, side),
     ...(item.goal !== null && { goal: item.goal }),
     ...(item.hook !== null && { hook: item.hook }),
     ...(item.hookType !== null && { hookType: item.hookType }),
@@ -140,6 +149,15 @@ export function toContentItemDto(
     createdBy: item.createdBy,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
+  };
+}
+
+export function toItemMediaSummaryDto(summary: ItemMediaSummary): ItemMediaSummaryDto {
+  const { coverId, clipId, ...counts } = summary;
+  return {
+    ...counts,
+    ...(coverId !== null && { coverId }),
+    ...(clipId !== null && { clipId }),
   };
 }
 
@@ -188,9 +206,9 @@ export function createContentAdapter(
   /** One settings read per request; without a source no item has a link. */
   const pagesFor = async (scope: TenantAccessScope, brandId: string) =>
     links === undefined ? null : links.landingPages({ tenantId: scope.tenantId, brandId });
-  const dto = async (scope: TenantAccessScope, brandId: string) => {
+  const dto = async (scope: TenantAccessScope & Partial<ContentAccessScope>, brandId: string) => {
     const pages = await pagesFor(scope, brandId);
-    return (item: ContentItem) => toContentItemDto(item, pages);
+    return (item: ContentItem) => toContentItemDto(item, pages, scope.side);
   };
   const brand = (scope: TenantAccessScope, brandId: string) => ({
     tenantId: scope.tenantId,
@@ -206,13 +224,20 @@ export function createContentAdapter(
     async listItems(scope, brandId, query) {
       const page = await service.listItems({
         ...brand(scope, brandId),
+        side: scope.side,
         status: query.status,
         limit: query.limit,
         before: query.before as ContentItemId | undefined,
       });
       const toDto = await dto(scope, brandId);
       return map(page, (value) => ({
-        items: value.items.map(toDto),
+        items: value.items.map((item) => {
+          const media = value.media.get(item.id);
+          return {
+            ...toDto(item),
+            ...(media !== undefined && { media: toItemMediaSummaryDto(media) }),
+          };
+        }),
         ...(value.nextBefore !== undefined && { nextBefore: value.nextBefore }),
       }));
     },
@@ -231,6 +256,7 @@ export function createContentAdapter(
       const found = await service.getItem({
         ...brand(scope, brandId),
         itemId: itemId as ContentItemId,
+        side: scope.side,
       });
       const toDto = await dto(scope, brandId);
       return map(found, ({ item, metrics }) => ({
@@ -274,12 +300,24 @@ export function createContentAdapter(
         ...brand(scope, brandId),
         itemId: itemId as ContentItemId,
         userId: scope.userId,
+        side: scope.side,
+        soundHeard: decision.soundHeard,
       };
       const decided =
         decision.outcome === 'approve'
           ? await service.approve({ ...command, comment: decision.comment })
           : await service.requestChanges({ ...command, comment: decision.comment ?? '' });
       return map(decided, await dto(scope, brandId));
+    },
+
+    async passToClient(scope, brandId, itemId, soundHeard) {
+      const passed = await service.passToClient({
+        ...brand(scope, brandId),
+        itemId: itemId as ContentItemId,
+        userId: scope.userId,
+        soundHeard,
+      });
+      return map(passed, await dto(scope, brandId));
     },
 
     async schedule(scope, brandId, itemId, plannedAt) {
@@ -301,7 +339,7 @@ export function createContentAdapter(
     },
 
     async calendar(scope, brandId, query) {
-      const view = await service.calendar({ ...brand(scope, brandId), ...query });
+      const view = await service.calendar({ ...brand(scope, brandId), side: scope.side, ...query });
       const toDto = await dto(scope, brandId);
       return map(view, ({ window, items }) => ({
         period: window.period,

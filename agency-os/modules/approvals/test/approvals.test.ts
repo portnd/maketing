@@ -329,6 +329,20 @@ describe('approvals (PostgreSQL)', () => {
     }
 
     expect(seen).toEqual(ids.filter((id) => id !== decidedId));
+    const [first] = (
+      await service.listPending({
+        tenantId: tenant.tenantId,
+        userId: tenant.approver,
+        page: { limit: 1 },
+      })
+    ).items;
+    const hidden = await service.listPending({
+      tenantId: tenant.tenantId,
+      userId: tenant.approver,
+      page: { limit: 10 },
+      hiddenKinds: [first?.kind ?? ''],
+    });
+    expect(hidden.items).toEqual([]);
   });
 
   it('refuses to map a row whose status the code does not know', () => {

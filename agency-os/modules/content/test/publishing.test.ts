@@ -189,7 +189,7 @@ describe('posting (PostgreSQL)', () => {
     );
     const target = { ...ref, itemId: item.id };
     value(await content.submit({ ...target, actor: USER }));
-    value(await content.approve({ ...target, userId }));
+    value(await content.approve({ ...target, userId, side: 'team' }));
     const plannedAt = new Date(clock.now().getTime() + inMinutes * MINUTE);
     value(await content.schedule({ ...target, actor: USER, plannedAt }));
     return target;
@@ -204,7 +204,7 @@ describe('posting (PostgreSQL)', () => {
     return target;
   }
   const status = async (ref: ItemRef) => {
-    const { item } = value(await content.getItem(ref));
+    const { item } = value(await content.getItem({ ...ref, side: 'team' }));
     const { publication } = value(await publishing.itemPublishing(ref));
     return [item.status, publication?.status, publication?.error ?? null];
   };
@@ -310,7 +310,7 @@ describe('posting (PostgreSQL)', () => {
       const [to, plan] = platform.send.mock.calls[0] ?? [];
       expect(to?.token.reveal()).toBe('page-token-100');
       expect(plan).toMatchObject({ channel: 'facebook', kind: 'text' });
-      expect(value(await content.getItem(target)).item).toMatchObject({
+      expect(value(await content.getItem({ ...target, side: 'team' })).item).toMatchObject({
         status: 'published',
         liveUrl: LINK,
         publishedAt: clock.now(),

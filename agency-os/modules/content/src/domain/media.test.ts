@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { ContentChannel, ContentFormat, ContentStatus } from './content-item.js';
 import {
   checkItemMedia,
+  checkSetHasFiles,
   createMediaAsset,
   importUrl,
   MAX_MEDIA_BYTES,
+  mediaUse,
   type MediaAsset,
 } from './media.js';
 import type { MediaFacts } from './media-probe.js';
@@ -137,13 +139,49 @@ describe('checkItemMedia', () => {
     expect(check('carousel', 'facebook', [asset(), png])).toBe('ok');
   });
 
-  it.each(['in_review', 'approved', 'scheduled', 'published', 'archived'] as const)(
-    'keeps the files of an item that is %s',
-    (status) => {
-      const result = checkItemMedia({ status, format: 'caption', channel: 'facebook' }, [asset()]);
-      expect(!result.ok && result.error.code).toBe('CONFLICT');
-    },
-  );
+  it.each([
+    'in_review',
+    'client_review',
+    'approved',
+    'scheduled',
+    'published',
+    'archived',
+  ] as const)('keeps the files of an item that is %s', (status) => {
+    const result = checkItemMedia({ status, format: 'caption', channel: 'facebook' }, [asset()]);
+    expect(!result.ok && result.error.code).toBe('CONFLICT');
+  });
+});
+
+describe('media sets', () => {
+  const many = (length: number) => Array.from({ length }, () => asset());
+
+  it('holds every size of one piece: up to 30 files with at most three clips', () => {
+    const clips = [asset(VIDEO), asset(VIDEO), asset(VIDEO)];
+    expect(check('media_set', 'multi', [...clips, ...many(27)])).toBe('ok');
+    expect(check('media_set', 'multi', many(31))).toBe('assetIds');
+    expect(check('media_set', 'multi', [...clips, asset(VIDEO)])).toBe('at_most_three_clips');
+    const png = asset({ ...IMAGE, mimeType: 'image/png' });
+    expect(check('media_set', 'multi', [png])).toBe('ok');
+  });
+
+  it('needs files before a review; other formats may still be words only', () => {
+    expect(reason(checkSetHasFiles({ format: 'media_set' }, []))).toBe('set_needs_files');
+    expect(reason(checkSetHasFiles({ format: 'media_set' }, [asset()]))).toBe('ok');
+    expect(reason(checkSetHasFiles({ format: 'caption' }, []))).toBe('ok');
+  });
+
+  it.each([
+    ['a video', 'video', 1080, 1920, 'clip'],
+    ['a wide video', 'video', 1920, 1080, 'clip'],
+    ['9:16', 'image', 1080, 1920, 'story'],
+    ['2:3', 'image', 1000, 1500, 'story'],
+    ['4:5', 'image', 1080, 1350, 'feed'],
+    ['3:4', 'image', 1080, 1440, 'feed'],
+    ['a square', 'image', 1080, 1080, 'feed'],
+    ['a wide image', 'image', 1200, 630, 'feed'],
+  ] as const)('knows what %s is for', (_name, kind, width, height, use) => {
+    expect(mediaUse({ kind, width, height })).toBe(use);
+  });
 });
 
 describe('importUrl', () => {
