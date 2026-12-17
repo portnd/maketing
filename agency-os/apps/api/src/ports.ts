@@ -24,6 +24,11 @@ import type {
   MediaMimeType,
   MediaOrigin,
   MediaReviewer,
+  IdeaGroupInput,
+  Learned,
+  ProductionKind,
+  ProductionReport,
+  ProductionStatus,
   MediaReviewInput,
   MediaReviewStatus,
   MediaScores,
@@ -1409,6 +1414,100 @@ export interface MediaReviewStateDto {
     readonly note?: string;
     readonly createdAt: string;
   };
+}
+
+export interface ProductionJobDto {
+  readonly id: string;
+  readonly brandId: string;
+  /** Missing on an order for ideas, which is for the whole brand. */
+  readonly itemId?: string;
+  readonly kind: ProductionKind;
+  readonly status: ProductionStatus;
+  /** Which try this is; a worker sends it back with every report. */
+  readonly attempt: number;
+  readonly note?: string;
+  /** What the worker said it was doing, oldest first. */
+  readonly steps: { readonly at: string; readonly note: string }[];
+  readonly requestedAt: string;
+  readonly takenAt?: string;
+  readonly finishedAt?: string;
+}
+
+export interface ContentIdeaDto {
+  readonly id: string;
+  readonly audience: ContentAudience;
+  readonly personaId?: string;
+  readonly title: string;
+  readonly hook: string;
+  readonly hookType?: HookType;
+  readonly goal?: ContentGoal;
+  readonly reason: string;
+  readonly brief: string;
+  readonly sources: string[];
+  /** The piece it became, once ordered. */
+  readonly itemId?: string;
+}
+
+export interface IdeaBoardDto {
+  readonly batch: {
+    readonly id: string;
+    readonly createdAt: string;
+    readonly learned: { readonly [K in keyof Learned]: string[] };
+    readonly groups: { readonly name: string; readonly ideas: ContentIdeaDto[] }[];
+  } | null;
+  readonly research: ProductionJobDto | null;
+}
+
+/** Ideas to pick from, as the HTTP layer sees them (ADR 0058). */
+export interface ContentIdeasPort {
+  board(scope: TenantAccessScope, brandId: string): Promise<Result<IdeaBoardDto, AppError>>;
+  research(scope: TenantAccessScope, brandId: string): Promise<Result<ProductionJobDto, AppError>>;
+  cancelResearch(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<ProductionJobDto, AppError>>;
+  save(
+    scope: TenantAccessScope,
+    brandId: string,
+    found: {
+      readonly jobId: string;
+      readonly attempt: number;
+      readonly learned: Learned;
+      readonly groups: readonly IdeaGroupInput[];
+    },
+  ): Promise<Result<{ readonly saved: number }, AppError>>;
+  order(
+    scope: TenantAccessScope,
+    brandId: string,
+    ideaIds: readonly string[],
+  ): Promise<Result<ProductionJobDto[], AppError>>;
+}
+
+/** The production queue as the HTTP layer sees it (ADR 0058). */
+export interface ContentProductionPort {
+  queue(scope: TenantAccessScope, brandId: string): Promise<Result<ProductionJobDto[], AppError>>;
+  state(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<ProductionJobDto | null, AppError>>;
+  order(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<ProductionJobDto, AppError>>;
+  cancel(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<ProductionJobDto, AppError>>;
+  take(scope: TenantAccessScope): Promise<Result<ProductionJobDto | null, AppError>>;
+  report(
+    scope: TenantAccessScope,
+    brandId: string,
+    jobId: string,
+    report: ProductionReport & { readonly attempt: number },
+  ): Promise<Result<ProductionJobDto, AppError>>;
 }
 
 export interface ContentMediaPort {

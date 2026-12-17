@@ -160,6 +160,21 @@ const app = await buildApp({
     itemReview: unused,
     recordReview: unused,
   },
+  contentProduction: {
+    queue: unused,
+    state: unused,
+    order: unused,
+    cancel: unused,
+    take: unused,
+    report: unused,
+  },
+  contentIdeas: {
+    board: unused,
+    research: unused,
+    cancelResearch: unused,
+    save: unused,
+    order: unused,
+  },
   contentPublishing: {
     listChannels: unused,
     connect: unused,

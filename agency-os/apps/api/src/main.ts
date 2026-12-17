@@ -45,6 +45,8 @@ import {
   createUploadTickets,
   createZipArchiver,
   createMetaChannelDirectory,
+  createIdeaService,
+  createProductionService,
   createPublishingService,
   createKyselyContentUnitOfWork,
   createContentReportingFacts,
@@ -117,6 +119,8 @@ import { createBookingAdapter } from './adapters/booking.js';
 import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
 import { createContentMediaAdapter } from './adapters/content-media.js';
+import { createContentIdeasAdapter, createCustomerSource } from './adapters/content-ideas.js';
+import { createContentProductionAdapter } from './adapters/content-production.js';
 import { createContentPublishingAdapter } from './adapters/content-publishing.js';
 import { createContentAdapter, createContentBrandSource } from './adapters/content.js';
 import {
@@ -582,6 +586,23 @@ const app = await buildApp({
     mediaLibrary,
     createMediaReviewService({ uow: contentUow, ids: uuidV7Generator, clock: systemClock }),
     uploadAddresses,
+  ),
+  contentProduction: createContentProductionAdapter(
+    createProductionService({
+      uow: contentUow,
+      brands: createContentBrandSource(brandBrain),
+      ids: uuidV7Generator,
+      clock: systemClock,
+    }),
+  ),
+  contentIdeas: createContentIdeasAdapter(
+    createIdeaService({
+      uow: contentUow,
+      brands: createContentBrandSource(brandBrain),
+      customers: createCustomerSource(insight, brandBrain),
+      ids: uuidV7Generator,
+      clock: systemClock,
+    }),
   ),
   contentPublishing: createContentPublishingAdapter(channelPublishing, {
     links: mediaLinks,

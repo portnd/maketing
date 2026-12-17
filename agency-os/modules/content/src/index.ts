@@ -177,6 +177,43 @@ export {
   type MediaUse,
 } from './domain/media.js';
 export {
+  createProductionService,
+  MAX_QUEUE_JOBS,
+  type ProductionQueue,
+  type ProductionService,
+} from './application/production-service.js';
+export { createIdeaService, type IdeaBoard, type IdeaService } from './application/idea-service.js';
+export type { CustomerSource } from './application/production-ports.js';
+export {
+  MAX_BATCH_IDEAS,
+  MAX_BRIEF_CHARS,
+  MAX_GROUP_IDEAS,
+  MAX_IDEA_GROUPS,
+  MAX_IDEA_SOURCES,
+  MAX_LEARNED,
+  MAX_LEARNED_CHARS,
+  MAX_REASON_CHARS,
+  MIN_GROUP_IDEAS,
+  type IdeaGroupInput,
+  type Learned,
+  type ContentIdea,
+  type CustomerGroups,
+  type IdeaBatch,
+  type IdeaBatchId,
+  type IdeaId,
+} from './domain/ideas.js';
+export {
+  MAX_PRODUCTION_NOTE_CHARS,
+  PRODUCTION_KINDS,
+  PRODUCTION_STATUSES,
+  type ProductionJob,
+  type ProductionJobId,
+  type ProductionKind,
+  type ProductionReport,
+  type ProductionStatus,
+  type ProductionStep,
+} from './domain/production.js';
+export {
   createMediaReviewService,
   type MediaReviewService,
   type MediaReviewState,

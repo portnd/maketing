@@ -827,6 +827,16 @@ export const MEDIA_FILE = {
   createdAt: '2026-12-17T03:00:00.000Z',
 };
 
+export const PRODUCTION_JOB = {
+  id: '01938f3e-0000-7000-8000-0000000000f7',
+  brandId: BRAND,
+  itemId: '01a1d72a-79bf-7cd3-9c4b-3b9c5d1ea0f2',
+  kind: 'make',
+  status: 'working',
+  attempt: 1,
+  requestedAt: '2026-12-18T03:00:00.000Z',
+};
+
 export const MEDIA_UPLOAD = {
   uploadUrl: 'https://api.example.test/v1/public/media/uploads/ticket',
   expiresAt: '2026-12-17T03:15:00.000Z',
@@ -1368,6 +1378,9 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     contentMedia: (...args) => record('contentMedia', args, [MEDIA_FILE]),
     importContentMedia: (...args) => record('importContentMedia', args, MEDIA_FILE),
     createMediaUpload: (...args) => record('createMediaUpload', args, MEDIA_UPLOAD),
+    takeProductionJob: (...args) => record('takeProductionJob', args, PRODUCTION_JOB),
+    reportProductionJob: (...args) => record('reportProductionJob', args, PRODUCTION_JOB),
+    saveContentIdeas: (...args) => record('saveContentIdeas', args, { saved: 3 }),
     describeContentMedia: (...args) => record('describeContentMedia', args, MEDIA_FILE),
     setItemMedia: (...args) => record('setItemMedia', args, [MEDIA_FILE]),
     mediaReview: (...args) => record('mediaReview', args, MEDIA_REVIEW),

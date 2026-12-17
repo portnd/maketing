@@ -18,6 +18,8 @@ import { sql, type Selectable } from 'kysely';
 import { itemEmbeddingStore } from './kysely-item-embeddings.js';
 import { mediaReviewStore } from './kysely-media-reviews.js';
 import { mediaAssetStore } from './kysely-media.js';
+import { productionJobStore } from './kysely-production.js';
+import { ideaStore } from './kysely-ideas.js';
 import { channelCredentials, publishingStore } from './kysely-publishing.js';
 import { narrow } from './narrow.js';
 import type {
@@ -541,6 +543,8 @@ export function createKyselyContentUnitOfWork(deps: {
           embeddings: itemEmbeddingStore(trx, scope.tenantId),
           media: mediaAssetStore(trx, scope.tenantId),
           mediaReviews: mediaReviewStore(trx, scope.tenantId),
+          production: productionJobStore(trx, scope.tenantId),
+          ideas: ideaStore(trx, scope.tenantId),
           publishing: publishingStore(trx, scope.tenantId),
           credentials: channelCredentials(trx, scope.tenantId, deps),
           effects: {

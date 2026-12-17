@@ -1,0 +1,227 @@
+import type { ProductionJob, ProductionService } from '@agency-os/content';
+import { AppError, err, ok } from '@agency-os/kernel';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createContentProductionAdapter } from '../src/adapters/content-production.js';
+import { ROLES, roleGrants, type Permission } from '../src/auth/permissions.js';
+import { JOB_1, productionJobDto } from './content-production-fakes.js';
+import {
+  ALICE,
+  BRAND_ID,
+  createTestApi,
+  ITEM_1,
+  TENANT_A,
+  TENANT_B,
+  type TestApi,
+} from './fakes.js';
+
+const BRAND = `/v1/tenants/${TENANT_A}/brands/${BRAND_ID}/content`;
+const ITEM = `${BRAND}/items/${ITEM_1}/production`;
+const TAKE = `/v1/tenants/${TENANT_A}/content/production/take`;
+const SCOPE = { tenantId: TENANT_A, userId: ALICE };
+const REPORT = { attempt: 1, outcome: 'blocked', note: 'ไม่มีรูปจริง' };
+
+interface RouteCase {
+  readonly name: string;
+  readonly method: 'GET' | 'POST' | 'PUT';
+  readonly url: string;
+  readonly permission: Permission;
+  readonly payload?: Record<string, unknown>;
+}
+const ROUTES: readonly RouteCase[] = [
+  { name: 'queue', method: 'GET', url: `${BRAND}/production`, permission: 'content.draft.read' },
+  { name: 'state', method: 'GET', url: ITEM, permission: 'content.draft.read' },
+  { name: 'order', method: 'PUT', url: ITEM, permission: 'content.write' },
+  { name: 'cancel', method: 'POST', url: `${ITEM}/cancel`, permission: 'content.write' },
+  {
+    name: 'report',
+    method: 'POST',
+    url: `${BRAND}/production/${JOB_1}/report`,
+    permission: 'content.write',
+    payload: REPORT,
+  },
+  { name: 'take', method: 'POST', url: TAKE, permission: 'content.write' },
+];
+
+describe('content production routes', () => {
+  let api: TestApi;
+  let token: string;
+  beforeAll(async () => {
+    api = await createTestApi();
+    token = await api.tokenFor('idp|alice');
+  });
+  afterAll(async () => {
+    await api.app.close();
+  });
+  beforeEach(() => {
+    api.contentProductionPort.calls.length = 0;
+    api.contentProductionPort.next = undefined;
+    api.contentProductionPort.job = productionJobDto();
+    api.world.roles.set(`${ALICE}:${TENANT_A}`, 'agency_owner');
+  });
+  const send = (route: Pick<RouteCase, 'method' | 'url' | 'payload'>, auth = true) =>
+    api.app.inject({
+      method: route.method,
+      url: route.url,
+      headers: auth ? { authorization: `Bearer ${token}` } : {},
+      ...(route.payload !== undefined && { payload: route.payload }),
+    });
+  const calls = () => api.contentProductionPort.calls;
+
+  it.each(ROUTES.flatMap((route) => ROLES.map((role) => [route.name, role, route] as const)))(
+    '%s as %s follows its permission',
+    async (_name, role, route) => {
+      api.world.roles.set(`${ALICE}:${TENANT_A}`, role);
+      const allowed = roleGrants(role, route.permission);
+      expect((await send(route)).statusCode).toBe(allowed ? 200 : 403);
+      expect(calls().length > 0).toBe(allowed);
+    },
+  );
+
+  it('keeps clients out of the workshop', () => {
+    for (const role of ROLES.filter((name) => name.startsWith('client_'))) {
+      expect(roleGrants(role, 'content.draft.read')).toBe(false);
+      expect(roleGrants(role, 'content.write')).toBe(false);
+    }
+  });
+
+  it.each(ROUTES)('$name: strangers reach nothing', async (route) => {
+    expect((await send(route, false)).statusCode).toBe(401);
+    const other = await send({ ...route, url: route.url.replace(TENANT_A, TENANT_B) });
+    expect(other.statusCode).toBe(404);
+    expect(calls()).toHaveLength(0);
+  });
+
+  it('answers with the order, or null when there is none', async () => {
+    expect((await send({ method: 'GET', url: `${BRAND}/production` })).json()).toEqual({
+      jobs: [productionJobDto()],
+    });
+    expect((await send({ method: 'PUT', url: ITEM })).json()).toEqual(productionJobDto());
+    for (const route of [
+      { method: 'GET', url: ITEM },
+      { method: 'POST', url: TAKE },
+    ] as const) {
+      api.contentProductionPort.job = productionJobDto();
+      expect((await send(route)).json()).toEqual({ job: productionJobDto() });
+      api.contentProductionPort.job = null;
+      expect((await send(route)).json()).toEqual({ job: null });
+    }
+  });
+
+  it('passes a report on and refuses a malformed one', async () => {
+    const url = `${BRAND}/production/${JOB_1}/report`;
+    await send({ method: 'POST', url, payload: REPORT });
+    expect(calls()).toEqual([{ method: 'report', args: [SCOPE, BRAND_ID, JOB_1, REPORT] }]);
+    calls().length = 0;
+    for (const bad of [
+      { outcome: 'done' },
+      { note: '' },
+      { note: 'x'.repeat(501) },
+      { attempt: 0 },
+      { extra: true },
+    ]) {
+      const payload = { ...REPORT, ...bad };
+      expect((await send({ method: 'POST', url, payload })).statusCode).toBe(400);
+    }
+    expect(calls()).toHaveLength(0);
+  });
+
+  it.each(ROUTES)('$name: a refusal keeps its reason', async (route) => {
+    api.contentProductionPort.next = err(
+      new AppError('CONFLICT', 'No', { details: { reason: 'not_yours' } }),
+    );
+    expect((await send(route)).statusCode).toBe(409);
+  });
+});
+
+describe('createContentProductionAdapter', () => {
+  const AT = new Date('2026-12-18T03:00:00.000Z');
+  const job = {
+    id: JOB_1,
+    tenantId: TENANT_A,
+    brandId: BRAND_ID,
+    itemId: ITEM_1,
+    kind: 'make',
+    status: 'queued',
+    attempts: 0,
+    note: null,
+    steps: [],
+    requestedBy: { type: 'user', id: ALICE },
+    requestedAt: AT,
+    claimedBy: null,
+    claimedAt: null,
+    leaseExpiresAt: null,
+    finishedAt: null,
+  } as unknown as ProductionJob;
+  const service = {
+    order: vi.fn(() => Promise.resolve(ok(job))),
+    cancel: vi.fn(() => Promise.resolve(ok({ ...job, status: 'cancelled', finishedAt: AT }))),
+    state: vi.fn(() => Promise.resolve(ok(null))),
+    queue: vi.fn(() => Promise.resolve(ok({ jobs: [job] }))),
+    take: vi.fn(() => Promise.resolve(ok<ProductionJob | null>(job))),
+    report: vi.fn(() =>
+      Promise.resolve(
+        ok({
+          ...job,
+          status: 'working',
+          attempts: 2,
+          note: 'x',
+          steps: [{ at: AT, note: 'x' }],
+          claimedAt: AT,
+        }),
+      ),
+    ),
+  };
+  const port = createContentProductionAdapter(service as unknown as ProductionService);
+  const scope = { tenantId: TENANT_A, userId: ALICE } as Parameters<typeof port.take>[0];
+  const ref = { tenantId: TENANT_A, brandId: BRAND_ID, itemId: ITEM_1 };
+  const actor = { type: 'user', id: ALICE };
+  const base = { id: JOB_1, brandId: BRAND_ID, itemId: ITEM_1, kind: 'make' };
+  const requestedAt = AT.toISOString();
+
+  it('leaves the item out of an order for ideas', async () => {
+    service.take.mockResolvedValueOnce(ok({ ...job, kind: 'ideas', itemId: null }));
+    const taken = await port.take(scope);
+    expect(taken).toMatchObject({ ok: true, value: { kind: 'ideas' } });
+    expect(taken.ok && taken.value).not.toHaveProperty('itemId');
+  });
+
+  it('acts as the signed-in person and leaves out what is not there', async () => {
+    const waiting = { ...base, status: 'queued', attempt: 0, steps: [], requestedAt };
+    expect(await port.order(scope, BRAND_ID, ITEM_1)).toEqual(ok(waiting));
+    expect(service.order).toHaveBeenCalledWith({ ...ref, actor });
+    expect(await port.cancel(scope, BRAND_ID, ITEM_1)).toEqual(
+      ok({ ...waiting, status: 'cancelled', finishedAt: requestedAt }),
+    );
+    expect(service.cancel).toHaveBeenCalledWith({ ...ref, actor });
+    expect(await port.queue(scope, BRAND_ID)).toEqual(ok([waiting]));
+    expect(await port.state(scope, BRAND_ID, ITEM_1)).toEqual(ok(null));
+    expect(service.state).toHaveBeenCalledWith(ref);
+    expect(await port.take(scope)).toEqual(ok(waiting));
+    expect(service.take).toHaveBeenCalledWith({ tenantId: TENANT_A, actor });
+    service.take.mockResolvedValueOnce(ok(null));
+    expect(await port.take(scope)).toEqual(ok(null));
+  });
+
+  it('sends a report with the try it belongs to', async () => {
+    const report = { outcome: 'working', note: 'x' } as const;
+    expect(await port.report(scope, BRAND_ID, JOB_1, { attempt: 2, ...report })).toEqual(
+      ok({
+        ...base,
+        status: 'working',
+        attempt: 2,
+        note: 'x',
+        steps: [{ at: requestedAt, note: 'x' }],
+        requestedAt,
+        takenAt: requestedAt,
+      }),
+    );
+    expect(service.report).toHaveBeenCalledWith({
+      tenantId: TENANT_A,
+      brandId: BRAND_ID,
+      actor,
+      jobId: JOB_1,
+      attempt: 2,
+      report,
+    });
+  });
+});

@@ -101,6 +101,8 @@ import {
   createZipArchiver,
   createMediaLibraryService,
   createMediaReviewService,
+  createIdeaService,
+  createProductionService,
   createMediaLinks,
   createPublishingService,
   createContentReportingFacts,
@@ -115,6 +117,8 @@ import {
   LESSON_APPROVAL_KIND,
 } from '@agency-os/growth';
 import { createContentMediaAdapter } from '../src/adapters/content-media.js';
+import { createContentIdeasAdapter, createCustomerSource } from '../src/adapters/content-ideas.js';
+import { createContentProductionAdapter } from '../src/adapters/content-production.js';
 import { createContentPublishingAdapter } from '../src/adapters/content-publishing.js';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
 import {
@@ -544,6 +548,23 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           tickets: createUploadTickets({ key: mediaLinkKey, clock: { now: () => NOW } }),
           publicUrl: new URL('https://api.example.com'),
         },
+      ),
+      contentProduction: createContentProductionAdapter(
+        createProductionService({
+          uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+          brands: createContentBrandSource(brandBrain),
+          ids: uuidV7Generator,
+          clock: fixedClock,
+        }),
+      ),
+      contentIdeas: createContentIdeasAdapter(
+        createIdeaService({
+          uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+          brands: createContentBrandSource(brandBrain),
+          customers: createCustomerSource(insight, brandBrain),
+          ids: uuidV7Generator,
+          clock: fixedClock,
+        }),
       ),
       contentPublishing: createContentPublishingAdapter(
         createPublishingService({
@@ -1882,6 +1903,31 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         })
       ).json<{ id: string }>();
       const itemUrl = `${content}/items/${item.id}`;
+      // Ordered in the console and taken by a worker (ADR 0058).
+      await call(owner.subject, 'PUT', `${itemUrl}/production`);
+      const take = `/v1/tenants/${owner.tenantId}/content/production/take`;
+      const taken = await call(owner.subject, 'POST', take);
+      expect(taken.json()).toMatchObject({ job: { itemId: item.id, kind: 'make', attempt: 1 } });
+      expect((await call(owner.subject, 'POST', take)).json()).toEqual({ job: null });
+      // Ideas are asked for, found by the worker and picked (ADR 0058).
+      await call(owner.subject, 'PUT', `${content}/ideas/research`);
+      const asked = (await call(owner.subject, 'POST', take)).json<{ job: { id: string } }>();
+      expect(asked).toMatchObject({ job: { kind: 'ideas', attempt: 1 } });
+      const idea = { title: 'เล็บสุภาพ', hook: 'เล็บใส่สูท', reason: 'คนทักมาก', brief: 'คลิปจริง' };
+      const found = await call(owner.subject, 'POST', `${content}/ideas`, {
+        jobId: asked.job.id,
+        attempt: 1,
+        learned: { worked: [], notWorked: [], gaps: ['ยังไม่ได้เชื่อม Meta'] },
+        groups: [{ name: 'คนทำงาน', audience: 'b2c', ideas: [idea, idea, idea] }],
+      });
+      expect(found.statusCode).toBe(201);
+      const board = (await call(owner.subject, 'GET', `${content}/ideas`)).json<{
+        batch: { groups: { ideas: { id: string }[] }[] };
+      }>();
+      const ideaIds = board.batch.groups[0]?.ideas.slice(0, 2).map(({ id }) => id);
+      const ordered = await call(owner.subject, 'POST', `${content}/ideas/order`, { ideaIds });
+      expect(ordered.json<{ jobs: unknown[] }>().jobs).toHaveLength(2);
+      expect((await call(client.subject, 'GET', `${content}/ideas`)).statusCode).toBe(403);
       const empty = await call(owner.subject, 'POST', `${itemUrl}/submit`);
       expect(empty.json()).toMatchObject({ details: { reason: 'set_needs_files' } });
       await call(owner.subject, 'PUT', `${itemUrl}/media`, { assetIds });
@@ -1893,6 +1939,10 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         fixes: [],
       });
       await call(owner.subject, 'POST', `${itemUrl}/submit`);
+      expect((await call(owner.subject, 'GET', `${itemUrl}/production`)).json()).toMatchObject({
+        job: { status: 'done' },
+      });
+      expect((await call(client.subject, 'GET', `${itemUrl}/production`)).statusCode).toBe(403);
 
       const file = `${content}/media/${assetIds[0] ?? ''}/content`;
       const reach = async (url: string) => (await call(client.subject, 'GET', url)).statusCode;

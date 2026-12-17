@@ -75,3 +75,25 @@ export {
   type MediaOrigin,
   type MediaSource,
 } from './domain/media.js';
+/** The production queue and the ideas people pick from (ADR 0058). */
+export {
+  MAX_BATCH_IDEAS,
+  MAX_BRIEF_CHARS,
+  MAX_GROUP_IDEAS,
+  MAX_IDEA_GROUPS,
+  MAX_IDEA_SOURCES,
+  MAX_LEARNED,
+  MAX_LEARNED_CHARS,
+  MAX_REASON_CHARS,
+  MIN_GROUP_IDEAS,
+  type IdeaGroupInput,
+  type Learned,
+} from './domain/ideas.js';
+export {
+  MAX_PRODUCTION_NOTE_CHARS,
+  PRODUCTION_KINDS,
+  PRODUCTION_STATUSES,
+  type ProductionKind,
+  type ProductionReport,
+  type ProductionStatus,
+} from './domain/production.js';

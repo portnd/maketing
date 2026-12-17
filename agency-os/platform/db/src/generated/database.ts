@@ -444,6 +444,39 @@ export interface ContentChannelAccounts {
   updated_at: Generated<Timestamp>;
 }
 
+export interface ContentIdeaBatches {
+  brand_id: string;
+  created_at: Timestamp;
+  created_by_id: string;
+  created_by_type: string;
+  gaps: string[];
+  id: string;
+  job_id: string;
+  not_worked: string[];
+  tenant_id: string;
+  worked: string[];
+}
+
+export interface ContentIdeas {
+  audience: string;
+  batch_id: string;
+  brand_id: string;
+  brief: string;
+  customer_group: string;
+  goal: string | null;
+  hook: string;
+  hook_type: string | null;
+  id: string;
+  item_id: string | null;
+  ordered_at: Timestamp | null;
+  persona_id: string | null;
+  position: number;
+  reason: string;
+  sources: string[];
+  tenant_id: string;
+  title: string;
+}
+
 export interface ContentItemEmbeddings {
   brand_id: string;
   created_at: Generated<Timestamp>;
@@ -600,6 +633,27 @@ export interface ContentMediaReviews {
   scores: Json | null;
   sound: string;
   tenant_id: string;
+}
+
+export interface ContentProductionJobs {
+  attempts: Generated<number>;
+  brand_id: string;
+  claimed_at: Timestamp | null;
+  claimed_by_id: string | null;
+  claimed_by_type: string | null;
+  finished_at: Timestamp | null;
+  id: string;
+  item_id: string | null;
+  kind: string;
+  lease_expires_at: Timestamp | null;
+  note: string | null;
+  requested_at: Timestamp;
+  requested_by_id: string;
+  requested_by_type: string;
+  status: string;
+  steps: Generated<Json>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface ContentPublications {
@@ -1838,6 +1892,8 @@ export interface DB {
   'brand_brain.profile_extractions': BrandBrainProfileExtractions;
   'brand_brain.profiles': BrandBrainProfiles;
   'content.channel_accounts': ContentChannelAccounts;
+  'content.idea_batches': ContentIdeaBatches;
+  'content.ideas': ContentIdeas;
   'content.item_embeddings': ContentItemEmbeddings;
   'content.item_media': ContentItemMedia;
   'content.item_metrics': ContentItemMetrics;
@@ -1845,6 +1901,7 @@ export interface DB {
   'content.items': ContentItems;
   'content.media_assets': ContentMediaAssets;
   'content.media_reviews': ContentMediaReviews;
+  'content.production_jobs': ContentProductionJobs;
   'content.publications': ContentPublications;
   'core.approval_requests': CoreApprovalRequests;
   'core.audit_chain_heads': CoreAuditChainHeads;

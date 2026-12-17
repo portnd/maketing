@@ -14,6 +14,7 @@ import type {
   HookType,
 } from '../domain/content-item.js';
 import type { MediaAssetStore, MediaReviewStore } from './media-ports.js';
+import type { IdeaStore, ProductionJobStore } from './production-ports.js';
 import type { ChannelCredentials, PublishingStore } from './publishing-ports.js';
 import type { BrandModelFacts } from '@agency-os/onboarding/contract';
 import type { GuardrailRules } from '../domain/guardrails.js';
@@ -178,6 +179,8 @@ export interface ContentTransaction {
   readonly embeddings: ItemEmbeddingStore;
   readonly media: MediaAssetStore;
   readonly mediaReviews: MediaReviewStore;
+  readonly production: ProductionJobStore;
+  readonly ideas: IdeaStore;
   readonly publishing: PublishingStore;
   readonly credentials: ChannelCredentials;
   readonly effects: ContentEffects;

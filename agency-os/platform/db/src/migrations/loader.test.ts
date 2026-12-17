@@ -108,6 +108,7 @@ describe('loadMigrations', () => {
       'content_media_sets_validate',
       'content_items_team_passed_idx',
       'brand_tools',
+      'content_production_jobs',
     ]);
   });
 });

@@ -1,0 +1,192 @@
+import {
+  MAX_PRODUCTION_NOTE_CHARS,
+  PRODUCTION_KINDS,
+  PRODUCTION_STATUSES,
+} from '@agency-os/content';
+import type { AppError, Result } from '@agency-os/kernel';
+import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { access, requireTenantScope } from '../http/access.js';
+import type { ContentProductionPort } from '../ports.js';
+
+const tenantParams = z.object({ tenantId: z.uuid() });
+const brandParams = tenantParams.extend({ brandId: z.uuid() });
+const itemParams = brandParams.extend({ itemId: z.uuid() });
+
+/** An order as every route of the queue answers it. */
+export const jobView = z.object({
+  id: z.uuid(),
+  brandId: z.uuid(),
+  itemId: z.uuid().optional().describe('Missing on an order for ideas'),
+  kind: z.enum(PRODUCTION_KINDS),
+  status: z.enum(PRODUCTION_STATUSES),
+  attempt: z.number().int().describe('Which try this is; 0 before anyone took it'),
+  note: z.string().optional(),
+  steps: z
+    .array(z.object({ at: z.iso.datetime(), note: z.string() }))
+    .describe('What the worker said it was doing, oldest first'),
+  requestedAt: z.iso.datetime(),
+  takenAt: z.iso.datetime().optional(),
+  finishedAt: z.iso.datetime().optional(),
+});
+const maybeJob = z.object({ job: jobView.nullable() });
+
+/**
+ * The production queue (ADR 0058): the console orders a piece, a worker outside the system (Claude
+ * on the agency's computer) takes it, and submitting the piece for review closes the order.
+ */
+export const contentProductionRoutes: FastifyPluginCallbackZod<{
+  production: ContentProductionPort;
+}> = (app, options, done) => {
+  const production = options.production;
+  const brand = '/v1/tenants/:tenantId/brands/:brandId/content';
+  const unwrap = <T>(result: Result<T, AppError>): T => {
+    if (!result.ok) throw result.error;
+    return result.value;
+  };
+
+  app.get(
+    `${brand}/production`,
+    {
+      config: { access: access.tenant('content.draft.read') },
+      schema: {
+        summary: "A brand's production orders that still matter",
+        description:
+          'The newest order of each item, and the newest order for ideas, when it waits, is being ' +
+          'worked on or is blocked; oldest order first, at most 100.',
+        tags: ['content'],
+        params: brandParams,
+        response: { 200: z.object({ jobs: z.array(jobView) }) },
+      },
+    },
+    async (request) => ({
+      jobs: unwrap(
+        await production.queue(requireTenantScope(request.principal), request.params.brandId),
+      ),
+    }),
+  );
+
+  app.get(
+    `${brand}/items/:itemId/production`,
+    {
+      config: { access: access.tenant('content.draft.read') },
+      schema: {
+        summary: "An item's newest production order",
+        description: '`job` is null when the item was never ordered.',
+        tags: ['content'],
+        params: itemParams,
+        response: { 200: maybeJob },
+      },
+    },
+    async (request) => ({
+      job: unwrap(
+        await production.state(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.itemId,
+        ),
+      ),
+    }),
+  );
+
+  app.put(
+    `${brand}/items/:itemId/production`,
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: 'Order an item to be made or fixed',
+        description:
+          'An item that already waits or is being made keeps its order, so sending this twice is ' +
+          'safe. 409 once the item is in review or later.',
+        tags: ['content'],
+        params: itemParams,
+        response: { 200: jobView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await production.order(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.itemId,
+        ),
+      ),
+  );
+
+  app.post(
+    `${brand}/items/:itemId/production/cancel`,
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: "Take an item's production order back",
+        description:
+          'Also while someone works on it: they learn it at their next report. 409 `not_queued` ' +
+          'when there is no open order.',
+        tags: ['content'],
+        params: itemParams,
+        response: { 200: jobView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await production.cancel(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.itemId,
+        ),
+      ),
+  );
+
+  app.post(
+    `${brand}/production/:jobId/report`,
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: 'Say how a taken order goes',
+        description:
+          '`working` keeps the order for two more hours; `blocked` gives it back to a person with ' +
+          'what is missing. There is no "done": submitting the item for review, or saving the ' +
+          'ideas, closes the order. 409 `not_yours` when the order was cancelled or given to a later try: stop then.',
+        tags: ['content'],
+        params: brandParams.extend({ jobId: z.uuid() }),
+        body: z.strictObject({
+          attempt: z.number().int().min(1),
+          outcome: z.enum(['working', 'blocked']),
+          note: z.string().min(1).max(MAX_PRODUCTION_NOTE_CHARS),
+        }),
+        response: { 200: jobView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await production.report(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.jobId,
+          request.body,
+        ),
+      ),
+  );
+
+  app.post(
+    '/v1/tenants/:tenantId/content/production/take',
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: "Take the workspace's oldest waiting production order",
+        description:
+          'The order is the caller’s for two hours; every report starts them again. An order ' +
+          'whose worker went silent is handed out again, three times at most. `job` is null when ' +
+          'nothing waits.',
+        tags: ['content'],
+        params: tenantParams,
+        response: { 200: maybeJob },
+      },
+    },
+    async (request) => ({
+      job: unwrap(await production.take(requireTenantScope(request.principal))),
+    }),
+  );
+
+  done();
+};

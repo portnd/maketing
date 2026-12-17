@@ -454,6 +454,8 @@ describe('structural guarantees (every table)', () => {
       'brand_brain.profile_extractions',
       'brand_brain.profiles',
       'content.channel_accounts',
+      'content.idea_batches',
+      'content.ideas',
       'content.item_embeddings',
       'content.item_media',
       'content.item_metrics',
@@ -461,6 +463,7 @@ describe('structural guarantees (every table)', () => {
       'content.items',
       'content.media_assets',
       'content.media_reviews',
+      'content.production_jobs',
       'content.publications',
       'core.approval_requests',
       'core.audit_chain_heads',
@@ -1065,6 +1068,28 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, $3, $4, ARRAY[$5]::uuid[], 'person', 'none', true, '{}', 'system', 'seed')`,
           [uuidV7Generator.next(), tenant.tenantId, brandId, itemId, mediaId],
         );
+        await client.query(
+          `INSERT INTO content.production_jobs (id, tenant_id, brand_id, item_id, kind, status, requested_by_type, requested_by_id, requested_at)
+           VALUES ($1, $2, $3, $4, 'make', 'queued', 'system', 'seed', now())`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId, itemId],
+        );
+        const ideasJobId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO content.production_jobs (id, tenant_id, brand_id, kind, status, requested_by_type, requested_by_id, requested_at)
+           VALUES ($1, $2, $3, 'ideas', 'queued', 'system', 'seed', now())`,
+          [ideasJobId, tenant.tenantId, brandId],
+        );
+        const ideaBatchId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO content.idea_batches (id, tenant_id, brand_id, job_id, worked, not_worked, gaps, created_by_type, created_by_id, created_at)
+           VALUES ($1, $2, $3, $4, '{}', '{}', ARRAY['no data yet'], 'system', 'seed', now())`,
+          [ideaBatchId, tenant.tenantId, brandId, ideasJobId],
+        );
+        await client.query(
+          `INSERT INTO content.ideas (id, tenant_id, brand_id, batch_id, position, customer_group, audience, title, hook, reason, brief, sources)
+           VALUES ($1, $2, $3, $4, 1, 'Everyone', 'b2c', 'Idea', 'Hook', 'Why', 'What', '{}')`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId, ideaBatchId],
+        );
         const channelAccountId = uuidV7Generator.next();
         await client.query(
           `INSERT INTO content.channel_accounts (id, tenant_id, brand_id, channel, external_id, display_name, credential_id, auto_post_since, created_by_type, created_by_id)
@@ -1228,6 +1253,8 @@ describe('behavioural guarantees', () => {
     'brand_brain.profile_extractions',
     'brand_brain.profiles',
     'content.channel_accounts',
+    'content.idea_batches',
+    'content.ideas',
     'content.item_embeddings',
     'content.item_media',
     'content.item_metrics',
@@ -1235,6 +1262,7 @@ describe('behavioural guarantees', () => {
     'content.items',
     'content.media_assets',
     'content.media_reviews',
+    'content.production_jobs',
     'content.publications',
     'core.approval_requests',
     'core.cost_entries',
