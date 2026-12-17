@@ -37,18 +37,25 @@ function show(
 
 const photo = (name = 'roof.jpg') => new File(['x'], name, { type: 'image/jpeg' });
 const picker = () => screen.getByLabelText<HTMLInputElement>('เพิ่มรูปหรือวิดีโอ');
-const uploadButton = () => screen.getByRole('button', { name: 'อัปโหลด' });
+
+/** The first button of this name, once the form is ready for it: a save in flight disables all. */
+const ready = (name: string) =>
+  waitFor(() => {
+    const [button] = screen.getAllByRole<HTMLButtonElement>('button', { name });
+    if (button === undefined || button.disabled) throw new Error(`${name} is not ready`);
+    return button;
+  });
+const uploadButton = () => ready('อัปโหลด');
 
 describe('ContentMediaForm', () => {
   it('reorders, removes and reuses files, saving each time', async () => {
     const user = userEvent.setup();
     const spare = imageFile({ id: 'spare', altText: 'รูปในคลัง' });
     const { action } = show([imageFile(), videoFile()], [imageFile(), spare]);
-    await user.click(screen.getByRole('button', { name: 'เลื่อนขึ้นก่อน' }));
-    const [removeFirst] = screen.getAllByRole('button', { name: 'เอาออกจากโพสต์' });
-    if (removeFirst) await user.click(removeFirst);
+    await user.click(await ready('เลื่อนขึ้นก่อน'));
+    await user.click(await ready('เอาออกจากโพสต์'));
     await user.click(screen.getByText(/เลือกจากคลังสื่อ/));
-    await user.click(screen.getByRole('button', { name: 'ใส่ในโพสต์' }));
+    await user.click(await ready('ใส่ในโพสต์'));
     expect(action.mock.calls).toEqual([
       [[VIDEO_ID, IMAGE_ID]],
       [[VIDEO_ID]],
@@ -62,7 +69,7 @@ describe('ContentMediaForm', () => {
     const { action, send } = show([imageFile()]);
     await user.selectOptions(screen.getByLabelText('ไฟล์นี้เป็น'), 'ai_generated');
     await user.upload(picker(), photo());
-    await user.click(uploadButton());
+    await user.click(await uploadButton());
     await waitFor(() => {
       expect(action).toHaveBeenCalledWith([IMAGE_ID, 'new']);
     });
@@ -82,7 +89,7 @@ describe('ContentMediaForm', () => {
       );
     });
     await user.upload(picker(), [photo('a.jpg'), photo('b.jpg')]);
-    await user.click(uploadButton());
+    await user.click(await uploadButton());
     expect((await screen.findByRole('alert')).textContent).toBe('ใช้ไฟล์นี้ไม่ได้');
     expect(action).toHaveBeenCalledExactlyOnceWith(['first']);
   });
@@ -91,11 +98,10 @@ describe('ContentMediaForm', () => {
     const user = userEvent.setup();
     const { action, send } = show([], [], () => Promise.reject(new TypeError('Failed to fetch')));
     await user.upload(picker(), photo());
-    await user.click(uploadButton());
+    await user.click(await uploadButton());
     expect((await screen.findByRole('alert')).textContent).toContain('การเชื่อมต่อขาด');
     send.mockResolvedValue(new Response('<html>', { status: 502 }));
-    // The message can show a moment before the form is ready for another try.
-    await user.click(await screen.findByRole('button', { name: 'อัปโหลด' }));
+    await user.click(await uploadButton());
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toContain('ส่งไฟล์ไม่สำเร็จ');
     });
@@ -106,16 +112,16 @@ describe('ContentMediaForm', () => {
     const user = userEvent.setup();
     const { send } = show();
     const alert = () => screen.getByRole('alert').textContent;
-    await user.click(uploadButton());
+    await user.click(await uploadButton());
     expect(alert()).toBe('เลือกไฟล์ก่อน');
     const many = Array.from({ length: 9 }, (_, index) => photo(`${String(index)}.jpg`));
     fireEvent.change(picker(), { target: { files: many } });
-    await user.click(uploadButton());
+    await user.click(await uploadButton());
     expect(alert()).toContain('ไม่เกิน 10 ไฟล์');
     const heavy = photo('heavy.jpg');
     Object.defineProperty(heavy, 'size', { value: 9 * 1024 * 1024 });
     fireEvent.change(picker(), { target: { files: [heavy] } });
-    await user.click(uploadButton());
+    await user.click(await uploadButton());
     expect(alert()).toContain('heavy.jpg ใหญ่เกินไป');
     expect(send).not.toHaveBeenCalled();
   });

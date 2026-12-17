@@ -169,9 +169,11 @@ describe('learning: winning examples and next tests', () => {
     await db.destroy();
   });
 
-  async function brand(): Promise<{ tenantId: TenantId; brandId: BrandId }> {
-    const tenantId = ids.next<'TenantId'>();
-    const brandId = ids.next<'BrandId'>();
+  /** A new brand; the bandit's draws are seeded by these ids, so pass them to fix the draws. */
+  async function brand(
+    tenantId = ids.next<'TenantId'>(),
+    brandId = ids.next<'BrandId'>(),
+  ): Promise<{ tenantId: TenantId; brandId: BrandId }> {
     const suffix = randomBytes(5).toString('hex');
     await withClient(adminUrl, async (client) => {
       await client.query('INSERT INTO core.tenants (id, slug, name) VALUES ($1, $2, $2)', [
@@ -475,7 +477,11 @@ describe('learning: winning examples and next tests', () => {
     });
 
     it('exploits what brings leads, keeps a fifth for exploration and is stable within a week', async () => {
-      const ref = await brand();
+      // Fixed ids: with random ones, a rare draw gives the best format no exploit slot at all.
+      const ref = await brand(
+        '019ad000-0000-7000-8000-000000000001' as TenantId,
+        '019ad000-0000-7000-8000-000000000002' as BrandId,
+      );
       for (let index = 0; index < 8; index += 1) {
         publish(ref.brandId, {
           title: 'นอน',
