@@ -61,7 +61,7 @@ export function ChannelConnectForm({
         </Button>
       ) : (
         <fieldset className="space-y-2" disabled={pending}>
-          <legend className="text-sm font-medium text-slate-800">เลือกเพจของแบรนด์นี้</legend>
+          <legend className="text-sm font-medium text-ink">เลือกเพจของแบรนด์นี้</legend>
           {result.pages.map((page) => (
             <Button
               key={page.id}

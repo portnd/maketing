@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { reviewPortalItemAction } from '../../../../../../../../portal-actions';
@@ -16,7 +15,7 @@ import { ContentPreview, GuardrailFindings } from '../../../../../../../../../ui
 import { formatDateTime } from '../../../../../../../../../ui/format';
 import { PortalReviewForm } from '../../../../../../../../../ui/forms/portal-review-form';
 import { TakeAway } from '../../../../../../../../../ui/ready-files';
-import { SetViewer } from '../../../../../../../../../ui/set-viewer';
+import { PiecePage } from '../../../../../../../../../ui/piece-page';
 
 export const metadata: Metadata = { title: 'ตรวจคอนเทนต์' };
 
@@ -53,68 +52,63 @@ export default async function PortalContentReviewPage({
     check !== undefined && check.findings.length + check.missingDisclaimers.length > 0;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link
-          href={ready ? portalBrandPath(tenantId, brandId, '/approved') : list}
-          className="text-sm text-slate-600 underline hover:text-slate-900"
-        >
-          {ready ? '← อนุมัติแล้ว' : '← รออนุมัติ'}
-        </Link>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h2 className="text-2xl leading-tight font-bold">{item.title}</h2>
-          <StageTag status={item.status} forClient />
-        </div>
-        <p className="mt-1 text-sm text-slate-600">
-          {contentFormatLabel(item.format)} · {contentChannelLabel(item.channel)}
-          {item.plannedAt === undefined ? '' : ` · วางแผนเผยแพร่ ${formatDateTime(item.plannedAt)}`}
-        </p>
-      </div>
-
-      <div className="grid items-start gap-x-9 gap-y-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <SetViewer files={files} folder={folder} title={item.title} downloadable={ready} />
-        <div className="space-y-7">
-          {open && access.approveContent ? (
-            <section>
-              <h3 className="mb-2 text-lg font-semibold">ชิ้นนี้โอเคไหม</h3>
-              <PortalReviewForm
-                action={reviewPortalItemAction.bind(null, 'content', tenantId, brandId, itemId)}
-                idPrefix={`content-${itemId}`}
-                approveLabel={files.length > 1 ? 'อนุมัติทั้งชุด' : 'อนุมัติ'}
-                changesHint="ถ้าอยากให้แก้ บอกจุดที่ต้องแก้ เช่น ราคาในภาพที่ 4 ทีมงานจะแก้แล้วส่งให้ดูอีกครั้ง"
-              />
-            </section>
-          ) : open ? (
-            <p className="text-slate-600">รอผู้อนุมัติฝั่งลูกค้าตัดสิน บัญชีของคุณดูได้อย่างเดียว</p>
-          ) : (
-            <div className="space-y-4">
-              <p
-                className={`rounded-xl px-4 py-3 ${ready ? 'bg-green-50 text-green-900' : 'bg-slate-100'}`}
-              >
-                {ready ? <b>อนุมัติแล้ว</b> : 'รายการนี้ไม่ได้รออนุมัติแล้ว'}
-                {item.decision === undefined ? '' : ` ${formatDateTime(item.decision.at)}`}
-                {item.decision?.comment === undefined ? null : (
-                  <>
-                    <br />
-                    {item.decision.comment}
-                  </>
-                )}
-              </p>
-              {ready ? <TakeAway item={item} hasFiles={files.length > 0} folder={folder} /> : null}
-            </div>
-          )}
-          <section className="border-t border-slate-200 pt-5">
-            <h3 className="mb-2 text-lg font-semibold">แคปชัน</h3>
-            <ContentPreview item={item} captionOnly />
+    <PiecePage
+      title={item.title}
+      files={files}
+      folder={folder}
+      downloadable={ready}
+      back={
+        ready
+          ? { href: portalBrandPath(tenantId, brandId, '/approved'), label: 'อนุมัติแล้ว' }
+          : { href: list, label: 'รออนุมัติ' }
+      }
+      tag={<StageTag status={item.status} forClient />}
+      about={[
+        contentFormatLabel(item.format),
+        contentChannelLabel(item.channel),
+        ...(item.plannedAt === undefined ? [] : [`วางแผนเผยแพร่ ${formatDateTime(item.plannedAt)}`]),
+      ].join(' · ')}
+    >
+      <div className="space-y-7">
+        {open && access.approveContent ? (
+          <section>
+            <h3 className="mb-3 text-xl font-semibold max-sm:sr-only">ชิ้นนี้โอเคไหม</h3>
+            <PortalReviewForm
+              action={reviewPortalItemAction.bind(null, 'content', tenantId, brandId, itemId)}
+              idPrefix={`content-${itemId}`}
+              approveLabel={files.length > 1 ? 'อนุมัติทั้งชุด' : 'อนุมัติ'}
+              example="เช่น เปลี่ยนภาพที่ 3 เป็นรูปหน้าร้าน"
+              changesHint="ทีมงานจะแก้แล้วส่งให้ดูอีกครั้ง"
+            />
           </section>
-          {flagged ? (
-            <section className="border-t border-slate-200 pt-5">
-              <h3 className="mb-2 text-lg font-semibold">คำที่ระบบอยากให้ดู</h3>
-              <GuardrailFindings item={item} />
-            </section>
-          ) : null}
-        </div>
+        ) : open ? (
+          <p className="text-muted">รอผู้อนุมัติฝั่งลูกค้าตัดสิน บัญชีของคุณดูได้อย่างเดียว</p>
+        ) : (
+          <div className="space-y-4">
+            <p className={`rounded-xl px-4 py-3 ${ready ? 'bg-ok-soft text-ok' : 'bg-panel'}`}>
+              {ready ? <b>อนุมัติแล้ว</b> : 'รายการนี้ไม่ได้รออนุมัติแล้ว'}
+              {item.decision === undefined ? '' : ` ${formatDateTime(item.decision.at)}`}
+              {item.decision?.comment === undefined ? null : (
+                <>
+                  <br />
+                  {item.decision.comment}
+                </>
+              )}
+            </p>
+            {ready ? <TakeAway item={item} hasFiles={files.length > 0} folder={folder} /> : null}
+          </div>
+        )}
+        <section className="border-t border-line pt-5">
+          <h3 className="mb-3 text-xl font-semibold">แคปชัน</h3>
+          <ContentPreview item={item} captionOnly />
+        </section>
+        {flagged ? (
+          <section className="border-t border-line pt-5">
+            <h3 className="mb-3 text-xl font-semibold">คำที่ระบบอยากให้ดู</h3>
+            <GuardrailFindings item={item} />
+          </section>
+        ) : null}
       </div>
-    </div>
+    </PiecePage>
   );
 }

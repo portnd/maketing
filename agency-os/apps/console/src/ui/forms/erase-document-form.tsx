@@ -26,19 +26,17 @@ export function EraseDocumentForm({
   const reasonError = fieldError(state, 'reason');
   return (
     <details className="group">
-      <summary className="cursor-pointer list-none text-sm text-red-700 hover:underline">
-        ลบ
-      </summary>
+      <summary className="cursor-pointer list-none text-sm text-bad hover:underline">ลบ</summary>
       <form
         ref={formRef}
         onSubmit={onSubmit}
-        className="mt-3 space-y-3 rounded-md border border-red-200 bg-red-50 p-3"
+        className="mt-3 space-y-3 rounded-md border border-bad/40 bg-bad-soft p-3"
         noValidate
       >
-        <p className="text-sm text-red-900">
+        <p className="text-sm text-bad">
           ลบ &quot;{documentTitle}&quot; และข้อมูลที่ใช้ค้นหาทั้งหมดอย่างถาวร กู้คืนไม่ได้
         </p>
-        <label htmlFor={reasonId} className="block text-sm font-medium text-slate-800">
+        <label htmlFor={reasonId} className="block text-sm font-medium text-ink">
           เหตุผลในการลบ
         </label>
         <select
@@ -58,7 +56,7 @@ export function EraseDocumentForm({
           ))}
         </select>
         {reasonError === undefined ? null : (
-          <p id={`${reasonId}-error`} className="text-xs text-red-700">
+          <p id={`${reasonId}-error`} className="text-xs text-bad">
             {reasonError}
           </p>
         )}

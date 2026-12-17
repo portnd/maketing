@@ -1953,7 +1953,12 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       expect([await reach(file), await reach(archive)]).toEqual([200, 409]);
       const listed = await call(client.subject, 'GET', `${content}/items?status=client_review`);
       expect(listed.json()).toMatchObject({
-        items: [{ id: item.id, media: { coverId: assetIds[0], clips: 0, feed: 1, stories: 1 } }],
+        items: [
+          {
+            id: item.id,
+            media: { coverId: assetIds[0], storyId: assetIds[1], clips: 0, feed: 1, stories: 1 },
+          },
+        ],
       });
       await call(client.subject, 'POST', `${itemUrl}/approve`, {});
       const zip = await call(client.subject, 'GET', archive);

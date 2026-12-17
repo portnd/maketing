@@ -42,14 +42,14 @@ export default async function ProviderSchedulePage({
   return (
     <div className="space-y-6">
       <p className="text-sm">
-        <Link href={`${base}/catalogue`} className="text-slate-500 hover:text-slate-800">
+        <Link href={`${base}/catalogue`} className="text-muted hover:text-ink">
           ← บริการและผู้ให้บริการ
         </Link>
       </p>
       <h2 className="text-lg font-semibold">{provider.displayName}</h2>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="เวลาทำงานประจำสัปดาห์">
-          <p className="mb-3 text-sm text-slate-600">
+          <p className="mb-3 text-sm text-muted">
             รวมเวลาเดินทางแล้ว ระบบจะเสนอเวลาว่างเฉพาะที่การเดินทาง session และเวลาเก็บของอยู่ในช่วงนี้ทั้งหมด
           </p>
           <WeeklyHoursForm
@@ -61,14 +61,14 @@ export default async function ProviderSchedulePage({
           {timeOff.length === 0 ? (
             <EmptyState>ไม่มีวันหยุดที่กำลังจะถึง</EmptyState>
           ) : (
-            <ul className="mb-4 divide-y divide-slate-100">
+            <ul className="mb-4 divide-y divide-line">
               {timeOff.map((absence) => (
                 <li key={absence.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
                   <span>
                     {formatDateTime(absence.startsAt)} – {formatDateTime(absence.endsAt)}
                   </span>
                   {absence.note === undefined ? null : (
-                    <span className="text-slate-500">{absence.note}</span>
+                    <span className="text-muted">{absence.note}</span>
                   )}
                   <ActionButton
                     action={removeTimeOffAction.bind(

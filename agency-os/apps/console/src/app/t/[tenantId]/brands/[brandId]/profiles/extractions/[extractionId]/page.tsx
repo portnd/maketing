@@ -39,19 +39,19 @@ export default async function ExtractionPage({
           </Badge>
         </p>
         {extraction.status === 'pending' ? (
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted">
             AI กำลังอ่านเอกสารของแบรนด์ หน้านี้จะอัปเดตเองทุก 5 วินาที ปิดหน้านี้แล้วกลับมาดูภายหลังได้
           </p>
         ) : null}
         {extraction.status === 'failed' ? (
-          <p className="text-sm text-red-700">
+          <p className="text-sm text-bad">
             ร่างไม่สำเร็จ
             {extraction.failureReason === undefined ? '' : ` (${extraction.failureReason})`}{' '}
             ลองเพิ่มเอกสารที่มีรายละเอียดของแบรนด์มากขึ้น แล้วเริ่มใหม่
           </p>
         ) : null}
         {extraction.completedAt === undefined ? null : (
-          <p className="text-sm text-slate-500">เสร็จเมื่อ {formatDateTime(extraction.completedAt)}</p>
+          <p className="text-sm text-muted">เสร็จเมื่อ {formatDateTime(extraction.completedAt)}</p>
         )}
         <div className="flex gap-2 pt-2">
           {extraction.profileVersion === undefined ? null : (

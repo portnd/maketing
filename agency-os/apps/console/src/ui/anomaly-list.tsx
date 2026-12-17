@@ -29,27 +29,25 @@ export function AnomalyList({
   readonly acknowledge?: (anomalyId: string) => FormAction<FormState>;
 }): ReactNode {
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-line">
       {anomalies.map((anomaly) => (
         <li key={anomaly.id} className="space-y-1 py-3" aria-label={metricLabel(anomaly.metric)}>
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={SEVERITY_TONE[anomaly.severity]}>{severityLabel(anomaly.severity)}</Badge>
             <span className="font-medium">{metricLabel(anomaly.metric)}</span>
-            <span className="text-sm text-slate-500">{formatDate(anomaly.date)}</span>
+            <span className="text-sm text-muted">{formatDate(anomaly.date)}</span>
             {anomaly.status === 'acknowledged' ? (
               <Badge tone="neutral">{anomalyStatusLabel(anomaly.status)}</Badge>
             ) : null}
           </div>
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-ink">
             {describeChange(anomaly)}: วันนั้น{' '}
             <strong>{formatAmount(anomaly.value, anomaly.currency)}</strong> ปกติราว{' '}
             {formatAmount(anomaly.expected, anomaly.currency)} (ค่ากลางของวันเดียวกันใน{' '}
             {anomaly.baselineSize} สัปดาห์ก่อน)
           </p>
           {anomaly.status === 'acknowledged' ? (
-            <p className="text-xs text-slate-500">
-              รับทราบเมื่อ {formatDateTime(anomaly.acknowledgedAt)}
-            </p>
+            <p className="text-xs text-muted">รับทราบเมื่อ {formatDateTime(anomaly.acknowledgedAt)}</p>
           ) : acknowledge === undefined ? null : (
             <ActionButton
               action={acknowledge(anomaly.id)}

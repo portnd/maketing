@@ -46,15 +46,15 @@ export function WeeklyGroupList({
   return (
     <div className="space-y-4">
       {week.truncated ? (
-        <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p role="alert" className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
           สัปดาห์นี้มีคำถามมากกว่าที่จัดกลุ่มได้ในครั้งเดียว แสดงเฉพาะ {week.total} คำถามแรก
         </p>
       ) : null}
       <ul className="space-y-4">
         {week.groups.map((group) => (
-          <li key={group.key} className="rounded-md border border-slate-200 p-4">
+          <li key={group.key} className="rounded-md border border-line p-4">
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span className="font-medium text-slate-900">{group.label}</span>
+              <span className="font-medium text-ink">{group.label}</span>
               <Badge tone="info">{`ถูกถาม ${String(group.count)} ครั้ง`}</Badge>
               {group.topicIds.map((id) => (
                 <Badge key={id} tone="neutral">
@@ -62,12 +62,12 @@ export function WeeklyGroupList({
                 </Badge>
               ))}
             </div>
-            <ul className="mb-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
+            <ul className="mb-3 list-disc space-y-1 pl-5 text-sm text-muted">
               {group.examples.map((example) => (
                 <li key={example}>{example}</li>
               ))}
             </ul>
-            <p className="mb-3 text-xs text-slate-500">
+            <p className="mb-3 text-xs text-muted">
               ถามครั้งแรก {formatDateTime(group.firstAskedAt)} · ล่าสุด{' '}
               {formatDateTime(group.lastAskedAt)}
             </p>
@@ -79,7 +79,7 @@ export function WeeklyGroupList({
                 suggestedName={group.label.slice(0, 120)}
               />
             ) : group.unassigned > 0 ? (
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-muted">
                 {`มี ${String(group.unassigned)} คำถามที่ยังไม่อยู่ในเรื่องใด ให้แชตจัดเข้าเรื่องเดิมด้วยคำสั่ง review_knowledge_gaps`}
               </p>
             ) : null}
@@ -108,15 +108,15 @@ export function TopicBoard({
         const column = topics.filter((topic) => topic.status === status);
         return (
           <section key={status} aria-label={topicStatusLabel(status)} className="space-y-2">
-            <h3 className="text-sm font-semibold text-slate-700">
+            <h3 className="text-sm font-semibold text-ink">
               {topicStatusLabel(status)} ({column.length})
             </h3>
             {column.map((topic) => (
-              <article key={topic.id} className="space-y-2 rounded-md border border-slate-200 p-3">
-                <p className="font-medium text-slate-900">{topic.name}</p>
-                <p className="text-xs text-slate-500">{`${String(topic.questionCount)} คำถาม`}</p>
+              <article key={topic.id} className="space-y-2 rounded-md border border-line p-3">
+                <p className="font-medium text-ink">{topic.name}</p>
+                <p className="text-xs text-muted">{`${String(topic.questionCount)} คำถาม`}</p>
                 {topic.notes === undefined ? null : (
-                  <p className="text-sm text-slate-600">{topic.notes}</p>
+                  <p className="text-sm text-muted">{topic.notes}</p>
                 )}
                 {topic.allowedActions.map((move) => (
                   <ActionButton
@@ -147,16 +147,16 @@ export function GapDocumentList({
     return <EmptyState>ยังไม่มีเอกสารที่รอตรวจ</EmptyState>;
   }
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-line">
       {documents.map((document) => (
         <li key={document.id} className="flex flex-wrap items-center gap-3 py-3">
           <Badge tone={DOCUMENT_TONE[document.status]}>
             {gapDocumentStatusLabel(document.status)}
           </Badge>
-          <Link href={documentHref(document.id)} className="font-medium text-sky-700 underline">
+          <Link href={documentHref(document.id)} className="font-medium text-accent underline">
             {document.title}
           </Link>
-          <span className="text-sm text-slate-500">
+          <span className="text-sm text-muted">
             {documentKindLabel(document.kind)} · อ้างอิง {document.sourceQuestionIds.length} คำถาม
           </span>
         </li>
@@ -178,10 +178,10 @@ export function GapDocumentPreview({
           {gapDocumentStatusLabel(document.status)}
         </Badge>
         <Badge tone={TOPIC_TONE[document.topic.status]}>{`เรื่อง: ${document.topic.name}`}</Badge>
-        <span className="text-sm text-slate-500">{documentKindLabel(document.kind)}</span>
+        <span className="text-sm text-muted">{documentKindLabel(document.kind)}</span>
       </div>
-      <h3 className="text-lg font-semibold text-slate-900">{document.title}</h3>
-      <pre className="rounded-md bg-slate-50 p-4 font-sans text-sm whitespace-pre-wrap text-slate-800">
+      <h3 className="text-lg font-semibold text-ink">{document.title}</h3>
+      <pre className="rounded-md bg-panel p-4 font-sans text-sm whitespace-pre-wrap text-ink">
         {document.body}
       </pre>
     </div>
@@ -198,9 +198,9 @@ export function SourceQuestions({
   return (
     <ul className="space-y-2">
       {questions.map((question) => (
-        <li key={question.id} className="rounded-md border border-slate-200 p-3 text-sm">
-          <p className="text-slate-900">{question.text}</p>
-          <p className="mt-1 text-xs text-slate-500">
+        <li key={question.id} className="rounded-md border border-line p-3 text-sm">
+          <p className="text-ink">{question.text}</p>
+          <p className="mt-1 text-xs text-muted">
             {questionChannelLabel(question.channel)} · {formatDateTime(question.occurredAt)}
             {question.context === undefined ? '' : ` · ${question.context}`}
           </p>

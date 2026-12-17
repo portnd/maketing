@@ -51,7 +51,7 @@ export function ReadyFiles({
   readonly folder: string;
 }): ReactNode {
   return (
-    <ul aria-label="ไฟล์พร้อมใช้" className="divide-y divide-slate-200">
+    <ul aria-label="ไฟล์พร้อมใช้" className="divide-y divide-line">
       {items.map((item) => (
         <li
           key={item.id}
@@ -61,7 +61,7 @@ export function ReadyFiles({
             href={itemHref(item.id)}
             aria-hidden="true"
             tabIndex={-1}
-            className="block aspect-4/5 overflow-hidden rounded-lg bg-slate-100"
+            className="block aspect-4/5 overflow-hidden rounded-lg bg-panel"
           >
             <PieceCover item={item} folder={folder} />
           </Link>
@@ -71,12 +71,12 @@ export function ReadyFiles({
                 {item.title}
               </Link>
             </h3>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-muted">
               {filesText(item.media) ?? 'มีแต่ข้อความ'}
               {item.media === undefined ? '' : ` รวม ${megabytes(item.media.bytes)}`}
             </p>
             {item.body === '' ? null : (
-              <p className="line-clamp-2 max-w-prose text-sm text-slate-700">{item.body}</p>
+              <p className="line-clamp-2 max-w-prose text-sm text-ink">{item.body}</p>
             )}
             <TakeAway item={item} hasFiles={filesText(item.media) !== undefined} folder={folder} />
           </div>

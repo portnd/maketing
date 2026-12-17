@@ -498,7 +498,7 @@ describe('media library (PostgreSQL)', () => {
     ];
     const assetIds: MediaAssetId[] = [];
     for (const file of bytes) assetIds.push(value(await add(ref, file)).id);
-    const [clipId, coverId] = assetIds;
+    const [clipId, coverId, storyId] = assetIds;
     const stray = value(await add(ref, jpeg(9, 9, 'stray'))).id;
     const set = await draft(ref, { ...SET, hashtags: ['เล็บเจล'] });
     const item = { ...ref, itemId: set.id, actor: CHAT, userId, side: 'team' as const };
@@ -507,6 +507,7 @@ describe('media library (PostgreSQL)', () => {
     value(await library.setItemMedia({ ...item, assetIds }));
     expect(value(await content.listItems({ ...item, limit: 5 })).media.get(set.id)).toEqual({
       coverId,
+      storyId,
       clipId,
       clips: 1,
       feed: 2,

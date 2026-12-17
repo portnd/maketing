@@ -24,12 +24,9 @@ export function InviteLinkNotice({ state }: { readonly state: InviteState }): Re
   const [copied, setCopied] = useState(false);
   if (state.status !== 'invited') return <FormNotice state={state} />;
   return (
-    <div
-      role="status"
-      className="space-y-2 rounded-md bg-green-50 px-3 py-3 text-sm text-green-900"
-    >
+    <div role="status" className="space-y-2 rounded-md bg-ok-soft px-3 py-3 text-sm text-ok">
       <p>{state.message}</p>
-      <p className="text-xs text-green-800">
+      <p className="text-xs text-ok">
         ลิงก์นี้แสดงครั้งเดียว ใช้ได้ครั้งเดียว หมดอายุ {formatDateTime(state.expiresAt)} · ส่งให้ผู้รับทางช่องทางส่วนตัว
         (เช่น LINE) ห้ามโพสต์ในกลุ่ม
       </p>
@@ -143,7 +140,7 @@ export function CreateTenantForm({
           />
         </Field>
         <div className="flex items-end">
-          <label className="flex items-center gap-2 text-sm text-slate-800">
+          <label className="flex items-center gap-2 text-sm text-ink">
             <input type="checkbox" name="joinAsOwner" defaultChecked />
             ให้ฉันเป็นเจ้าของเอเจนซี่ใน workspace นี้
           </label>
@@ -339,7 +336,7 @@ export function AcceptInvitationForm({
   if (state.status === 'accepted') {
     return (
       <Card title="เข้าร่วมเรียบร้อยแล้ว">
-        <div role="status" className="space-y-3 text-sm text-slate-800">
+        <div role="status" className="space-y-3 text-sm text-ink">
           <p>คุณเป็นสมาชิกของ {state.tenantName} แล้ว</p>
           <p>
             ชื่อผู้ใช้สำหรับเข้าสู่ระบบ: <strong className="font-mono">{state.username}</strong>
@@ -347,7 +344,7 @@ export function AcceptInvitationForm({
           {state.temporaryPassword === undefined ? (
             <p>ใช้บัญชีเดิมของคุณเข้าสู่ระบบได้เลย</p>
           ) : (
-            <div className="space-y-1 rounded-md bg-amber-50 px-3 py-2 text-amber-900">
+            <div className="space-y-1 rounded-md bg-warn-soft px-3 py-2 text-warn">
               <p>
                 รหัสผ่านชั่วคราว (แสดงครั้งเดียว):{' '}
                 <strong className="font-mono">{state.temporaryPassword}</strong>
@@ -357,7 +354,7 @@ export function AcceptInvitationForm({
               </p>
             </div>
           )}
-          <a href="/auth/login" className="inline-block font-medium text-slate-900 underline">
+          <a href="/auth/login" className="inline-block font-medium text-ink underline">
             ไปหน้าเข้าสู่ระบบ
           </a>
         </div>
@@ -365,10 +362,10 @@ export function AcceptInvitationForm({
     );
   }
 
-  if (found.status === 'idle') return <p className="text-sm text-slate-600">กำลังตรวจสอบลิงก์เชิญ…</p>;
+  if (found.status === 'idle') return <p className="text-sm text-muted">กำลังตรวจสอบลิงก์เชิญ…</p>;
   if (found.status === 'error') {
     return (
-      <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+      <p role="alert" className="rounded-md bg-bad-soft px-3 py-2 text-sm text-bad">
         {found.message}
       </p>
     );
@@ -377,7 +374,7 @@ export function AcceptInvitationForm({
   const nameError = fieldError(state, 'displayName');
   return (
     <Card title={`คำเชิญเข้าร่วม ${found.tenantName}`}>
-      <p className="mb-4 text-sm text-slate-700">
+      <p className="mb-4 text-sm text-ink">
         สำหรับ <strong>{found.email}</strong> ในบทบาท {roleLabel(found.role)} · ลิงก์หมดอายุ{' '}
         {formatDateTime(found.expiresAt)}
       </p>

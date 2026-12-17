@@ -44,8 +44,8 @@ export function BrandToolsForm({
               className="mt-0.5 size-5 accent-accent"
             />
             <span>
-              <span className="block font-medium text-slate-900">{name}</span>
-              <span id={`tool-${tool}`} className="block text-slate-600">
+              <span className="block font-medium text-ink">{name}</span>
+              <span id={`tool-${tool}`} className="block text-muted">
                 {about}
               </span>
             </span>

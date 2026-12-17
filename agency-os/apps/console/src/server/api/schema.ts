@@ -3592,7 +3592,7 @@ export type paths = {
                 /** @enum {string} */
                 language: 'th' | 'en';
                 liveUrl?: string;
-                /** @description The item's files in short: the first image and clip, and how many of each use */
+                /** @description The item's files in short: the first image, story and clip, and how many of each use */
                 media?: {
                   bytes: number;
                   /** Format: uuid */
@@ -3602,6 +3602,8 @@ export type paths = {
                   coverId?: string;
                   feed: number;
                   stories: number;
+                  /** Format: uuid */
+                  storyId?: string;
                 };
                 mediaLinks: string[];
                 mediaNotes?: string;

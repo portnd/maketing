@@ -23,13 +23,13 @@ export default async function PipelineLayout({
           <Link
             key={link.href}
             href={link.href}
-            className="rounded-full border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-100"
+            className="rounded-full border border-line px-3 py-1 text-sm text-ink hover:bg-raised"
           >
             {link.label}
           </Link>
         ))}
       </nav>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         ระบบไม่ส่งข้อความหรือข้อเสนอเอง: AI ร่างผ่านแชต ผู้มีสิทธิ์อนุมัติ แล้วคนในทีมส่งเองและกดบันทึกว่าส่งแล้ว
       </p>
       {children}

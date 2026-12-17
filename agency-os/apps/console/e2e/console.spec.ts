@@ -479,7 +479,7 @@ test('a post goes from files to the team, the client and the ready files', async
   await expect(page.getByText(/ยังไม่มีโปรไฟล์ที่อนุมัติ/)).toBeVisible();
   await approvedProfile(brandId);
   await page.getByRole('button', { name: 'ส่งตรวจ', exact: true }).click();
-  await page.getByRole('button', { name: 'ผ่าน ส่งให้ลูกค้าอนุมัติ' }).click();
+  await page.getByRole('button', { name: 'ผ่าน ส่งให้ลูกค้า' }).click();
   await expect(page.getByRole('heading', { name: 'รอลูกค้าอนุมัติ' })).toBeVisible();
   await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
 

@@ -18,9 +18,9 @@ export default async function LoginErrorPage({
   const { reason } = await searchParams;
   const message = (typeof reason === 'string' ? MESSAGES[reason] : undefined) ?? MESSAGES['failed'];
   return (
-    <main className="mx-auto mt-24 max-w-md rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
+    <main className="mx-auto mt-24 w-[calc(100%-2rem)] max-w-md rounded-lg border border-line bg-panel p-8 text-center">
       <h1 className="text-xl font-semibold">เข้าสู่ระบบไม่สำเร็จ</h1>
-      <p className="mt-2 text-sm text-slate-600">{message}</p>
+      <p className="mt-2 text-sm text-muted">{message}</p>
       <a href="/auth/login" className={`${buttonClass()} mt-6`}>
         เข้าสู่ระบบอีกครั้ง
       </a>

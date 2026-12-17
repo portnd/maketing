@@ -44,7 +44,7 @@ export function MembersPanel({
     <div className="space-y-6">
       {actions !== undefined && assignable.length > 0 ? (
         <Card title="เชิญสมาชิก">
-          <p className="mb-3 text-sm text-slate-600">
+          <p className="mb-3 text-sm text-muted">
             ระบบสร้างลิงก์เชิญที่ใช้ได้ครั้งเดียวภายใน 72 ชั่วโมง คัดลอกแล้วส่งให้ผู้รับเอง (ยังไม่มีการส่งอีเมล)
           </p>
           <InviteMemberForm action={actions.invite} roles={assignable} />
@@ -56,7 +56,7 @@ export function MembersPanel({
           <EmptyState>ยังไม่มีสมาชิก</EmptyState>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="text-xs text-slate-500">
+            <thead className="text-xs text-muted">
               <tr>
                 <th className="py-2 font-medium">ชื่อ</th>
                 <th className="py-2 font-medium">อีเมล</th>
@@ -67,7 +67,7 @@ export function MembersPanel({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {members.members.map((member) => {
                 const editable = member.userId !== viewerUserId && manages(member.role);
                 return (
@@ -75,10 +75,10 @@ export function MembersPanel({
                     <td className="py-2 pr-3">
                       {member.displayName}
                       {member.userId === viewerUserId ? (
-                        <span className="ml-2 text-xs text-slate-500">(คุณ)</span>
+                        <span className="ml-2 text-xs text-muted">(คุณ)</span>
                       ) : null}
                     </td>
-                    <td className="py-2 pr-3 break-all text-slate-600">{member.email}</td>
+                    <td className="py-2 pr-3 break-all text-muted">{member.email}</td>
                     <td className="py-2 pr-3">
                       {editable && actions ? (
                         <MemberRoleForm
@@ -91,7 +91,7 @@ export function MembersPanel({
                         roleLabel(member.role)
                       )}
                     </td>
-                    <td className="py-2 pr-3 text-slate-600">{formatDateTime(member.joinedAt)}</td>
+                    <td className="py-2 pr-3 text-muted">{formatDateTime(member.joinedAt)}</td>
                     <td className="py-2">
                       {editable && actions ? (
                         <ConfirmButton
@@ -114,15 +114,15 @@ export function MembersPanel({
         {members.invitations.length === 0 ? (
           <EmptyState>ไม่มีลิงก์เชิญค้างอยู่</EmptyState>
         ) : (
-          <ul className="divide-y divide-slate-100 text-sm">
+          <ul className="divide-y divide-line text-sm">
             {members.invitations.map((invitation) => (
               <li key={invitation.id} className="flex flex-wrap items-center gap-3 py-2">
                 <span className="break-all">{invitation.email}</span>
-                <span className="text-slate-600">{roleLabel(invitation.role)}</span>
+                <span className="text-muted">{roleLabel(invitation.role)}</span>
                 <Badge tone={invitation.status === 'pending' ? 'info' : 'neutral'}>
                   {INVITATION_STATUS[invitation.status] ?? invitation.status}
                 </Badge>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-muted">
                   หมดอายุ {formatDateTime(invitation.expiresAt)}
                 </span>
                 {manages(invitation.role) && actions ? (

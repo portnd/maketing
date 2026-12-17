@@ -52,7 +52,7 @@ export default async function NewBookingPage({
   return (
     <div className="space-y-6">
       <p className="text-sm">
-        <Link href={base} className="text-slate-500 hover:text-slate-800">
+        <Link href={base} className="text-muted hover:text-ink">
           ← กลับไปรายการจอง
         </Link>
       </p>

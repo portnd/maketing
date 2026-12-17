@@ -68,7 +68,7 @@ export default async function ResearchPage({
 
   return (
     <div className="space-y-6">
-      <p className="max-w-3xl text-sm text-slate-600">
+      <p className="max-w-3xl text-sm text-muted">
         งานวิจัยตลาดของแบรนด์ทำครั้งเดียวและใช้ร่วมกันทุก engine (คอนเทนต์ โฆษณา B2B และเว็บ) งานวิจัยทุกชิ้นมีแหล่งที่มา
         อ่านหน้าสาธารณะทีละหน้า ไม่เก็บข้อมูลส่วนบุคคล และไม่แบ่งกลุ่มตามภาวะสุขภาพ ส่งขออนุมัติได้เมื่อ Research Dossier
         ผ่านด่านคุณภาพทุกข้อ

@@ -23,7 +23,7 @@ export default async function ReadinessPage({
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted">
         รายการข้อมูลที่แต่ละส่วนของระบบต้องใช้ ส่วนที่มีป้าย &ldquo;ระบบตรวจเอง&rdquo; อัปเดตจากเอกสาร Brand Brain
         และการเชื่อมข้อมูลโดยอัตโนมัติ ส่วนอื่นให้ทีมบันทึกสถานะ ผู้รับผิดชอบ และหลักฐาน แต่ละส่วนพร้อมเริ่มงานเมื่อรายการ
         &ldquo;จำเป็น&rdquo; ครบ

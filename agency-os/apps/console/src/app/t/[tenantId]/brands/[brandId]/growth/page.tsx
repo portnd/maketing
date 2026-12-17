@@ -65,7 +65,7 @@ export default async function GrowthPage({
 
   return (
     <div className="space-y-6">
-      <p className="max-w-3xl text-sm text-slate-600">
+      <p className="max-w-3xl text-sm text-muted">
         เทรนด์มาจากคำค้นของแบรนด์เอง (ระบบเก็บทุกวัน) และหน้าสาธารณะที่ทีมอ่านทีละหน้าพร้อมอ้างอิงที่มา
         ไม่มีการเก็บข้อมูลส่วนบุคคล บทเรียนทุกข้อต้องมีข้อมูลรองรับและผ่านการอนุมัติโดยคน และไม่เปลี่ยนตัวตนของแบรนด์
         (น้ำเสียง ตำแหน่ง คำต้องห้าม) ซึ่งต้องแก้ผ่านโปรไฟล์แบรนด์เท่านั้น
@@ -99,7 +99,7 @@ export default async function GrowthPage({
 
       <Card title="ตัวอย่างที่ได้ผล">
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted">
             ค้นชิ้นที่แบรนด์เคยเผยแพร่และหัวข้อใกล้กับสิ่งที่จะเขียน เรียงตามลีดที่ได้จริง (ผลใหม่มีน้ำหนักมากกว่า) Claude
             ใช้เครื่องมือเดียวกันก่อนเขียนทุกครั้ง เพื่อเรียนรู้จากสิ่งที่ได้ผล ไม่ใช่ลอก
           </p>
@@ -115,16 +115,16 @@ export default async function GrowthPage({
           <ScorecardNote card={card} />
           <ScorecardWeeks weeks={card.weeks} />
           <div>
-            <h3 className="mb-2 text-sm font-semibold text-slate-700">ชิ้นที่นำลีดมากที่สุด</h3>
+            <h3 className="mb-2 text-sm font-semibold text-ink">ชิ้นที่นำลีดมากที่สุด</h3>
             <TopItems items={card.topItems} itemHref={itemHref} />
           </div>
           <div className="grid gap-6 lg:grid-cols-2">
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-700">ได้ผลตอนนี้</h3>
+              <h3 className="mb-2 text-sm font-semibold text-ink">ได้ผลตอนนี้</h3>
               <WorkingNowList ranked={card.workingNow} />
             </div>
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-700">หยุดได้ผล</h3>
+              <h3 className="mb-2 text-sm font-semibold text-ink">หยุดได้ผล</h3>
               <StoppedWorking
                 fatigued={card.stoppedWorking.fatigued}
                 fadingTrends={card.stoppedWorking.fadingTrends}
@@ -133,7 +133,7 @@ export default async function GrowthPage({
           </div>
           {card.itemsOnFadingTrends.length === 0 ? null : (
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-700">
+              <h3 className="mb-2 text-sm font-semibold text-ink">
                 คอนเทนต์ที่ใช้เทรนด์ที่กำลังลงหรือหมดกระแส
               </h3>
               <FadingTrendItems items={card.itemsOnFadingTrends} itemHref={itemHref} />
@@ -141,11 +141,11 @@ export default async function GrowthPage({
           )}
           <div className="grid gap-6 lg:grid-cols-2">
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-700">การทดสอบ A/B</h3>
+              <h3 className="mb-2 text-sm font-semibold text-ink">การทดสอบ A/B</h3>
               <AbTests tests={card.abTests} />
             </div>
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-slate-700">คุณภาพงาน</h3>
+              <h3 className="mb-2 text-sm font-semibold text-ink">คุณภาพงาน</h3>
               <QualitySummary quality={card.quality} halfLifeWeeks={card.halfLifeWeeks} />
             </div>
           </div>

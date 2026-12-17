@@ -29,24 +29,24 @@ export function ReadinessSummary({ readiness }: { readonly readiness: Readiness 
     <Card>
       <div className="flex flex-wrap items-center gap-6">
         <div>
-          <p className="text-sm text-slate-600">คะแนนความพร้อม</p>
-          <p className="text-4xl font-semibold text-slate-900" aria-label="คะแนนความพร้อม">
+          <p className="text-sm text-muted">คะแนนความพร้อม</p>
+          <p className="text-4xl font-semibold text-ink" aria-label="คะแนนความพร้อม">
             {readiness.score}
-            <span className="text-lg font-normal text-slate-500">/100</span>
+            <span className="text-lg font-normal text-muted">/100</span>
           </p>
         </div>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           พร้อมเริ่มงาน {ready} จาก {readiness.engines.length} ส่วน
         </p>
       </div>
-      <p className="mt-3 text-sm text-slate-600">
+      <p className="mt-3 text-sm text-muted">
         รูปแบบธุรกิจ: {businessModelLabel(readiness.businessModel)} · เรียงตามลำดับที่แนะนำให้เตรียมระบบ
       </p>
       <ol className="mt-3 flex flex-wrap gap-2" aria-label="ความพร้อมแต่ละส่วน">
         {readiness.engines.map((engine, index) => (
           <li
             key={engine.engine}
-            className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-1.5 text-sm"
+            className="flex items-center gap-2 rounded-md border border-line px-3 py-1.5 text-sm"
           >
             <span>
               {index + 1}. {engine.label}
@@ -73,13 +73,13 @@ function RequirementRow({
   return (
     <li className="py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium text-slate-900">{requirement.label}</span>
+        <span className="font-medium text-ink">{requirement.label}</span>
         <Badge tone={LEVEL_TONE[requirement.level]}>{levelLabel(requirement.level)}</Badge>
         <Badge tone={STATUS_TONE[requirement.status]}>
           {requirementStatusLabel(requirement.status)}
         </Badge>
       </div>
-      <p className="mt-1 text-xs text-slate-500">
+      <p className="mt-1 text-xs text-muted">
         {requirement.howToObtain} · ผู้รับผิดชอบ: {ownerLabel(requirement.owner)}
         {requirement.source === 'auto' ? ' · ระบบตรวจเอง' : ''}
         {requirement.updatedAt === undefined
@@ -87,23 +87,21 @@ function RequirementRow({
           : ` · อัปเดต ${formatDateTime(requirement.updatedAt)}`}
       </p>
       {requirement.note === undefined ? null : (
-        <p className="mt-1 text-sm whitespace-pre-line text-slate-700">{requirement.note}</p>
+        <p className="mt-1 text-sm whitespace-pre-line text-ink">{requirement.note}</p>
       )}
       {requirement.evidenceUrl === undefined ? null : (
         <a
           href={requirement.evidenceUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-1 inline-block text-sm text-sky-700 underline"
+          className="mt-1 inline-block text-sm text-accent underline"
         >
           ดูหลักฐาน
         </a>
       )}
       {requirement.source === 'manual' && action !== undefined ? (
         <details className="mt-2">
-          <summary className="cursor-pointer text-sm text-slate-600 hover:text-slate-900">
-            อัปเดตสถานะ
-          </summary>
+          <summary className="cursor-pointer text-sm text-muted hover:text-ink">อัปเดตสถานะ</summary>
           <RequirementStatusForm action={action} requirement={requirement} />
         </details>
       ) : null}
@@ -125,10 +123,10 @@ export function ReadinessChecklist({
         const requirements = readiness.requirements.filter((r) => r.engine === engine.engine);
         return (
           <Card key={engine.engine} title={engine.label}>
-            <p className="-mt-2 mb-2 text-sm text-slate-600">
+            <p className="-mt-2 mb-2 text-sm text-muted">
               {engine.ready ? 'พร้อมเริ่มงาน' : 'ยังเริ่มไม่ได้'} · คะแนน {engine.score}/100
             </p>
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {requirements.map((requirement) => (
                 <RequirementRow
                   key={requirement.key}

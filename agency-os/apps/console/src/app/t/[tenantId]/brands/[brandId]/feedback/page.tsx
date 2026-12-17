@@ -37,7 +37,7 @@ export default async function KnowledgeGapsPage({
 
   return (
     <div className="space-y-6">
-      <p className="max-w-3xl text-sm text-slate-600">
+      <p className="max-w-3xl text-sm text-muted">
         คำถามที่แชตหรือทีมตอบไม่ได้จาก Brand Brain ถูกบันทึกแบบไม่ระบุตัวตนและจัดกลุ่มทุกสัปดาห์
         ตั้งกลุ่มเป็นเรื่องที่เอกสารยังขาด ให้แชตร่างเอกสารจากข้อมูลจริงของแบรนด์ แล้วคนอนุมัติก่อนเข้า Brand Brain ทุกครั้ง
       </p>

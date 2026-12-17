@@ -8,21 +8,26 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 const BUTTON_BASE =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ' +
-  'transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ' +
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 text-base font-semibold ' +
+  'transition-colors ' +
   'disabled:cursor-not-allowed disabled:opacity-60';
 
 const BUTTON_VARIANTS: Readonly<Record<ButtonVariant, string>> = {
-  primary: 'bg-accent text-white hover:bg-accent-strong focus-visible:outline-accent',
-  secondary:
-    'border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 focus-visible:outline-slate-400',
-  danger: 'bg-red-700 text-white hover:bg-red-600 focus-visible:outline-red-700',
-  ghost: 'text-slate-700 hover:bg-slate-100 focus-visible:outline-slate-400',
+  primary: 'bg-accent text-on-accent hover:bg-accent-strong',
+  secondary: 'border border-ink/45 text-ink hover:border-ink hover:bg-raised',
+  danger: 'bg-bad text-paper hover:opacity-90',
+  ghost: 'text-ink hover:bg-raised',
 };
 
 export function buttonClass(variant: ButtonVariant = 'primary'): string {
   return `${BUTTON_BASE} ${BUTTON_VARIANTS[variant]}`;
 }
+
+/** One word in a row of links: the open one is bright, the rest wait. */
+export const rowLink = (current: boolean): string =>
+  `flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap focus-visible:-outline-offset-3 ${
+    current ? 'font-semibold text-ink' : 'text-muted hover:text-ink'
+  }`;
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: ButtonVariant;
@@ -39,9 +44,9 @@ export function Button({ variant = 'primary', className, type, ...rest }: Button
 }
 
 export const INPUT_CLASS =
-  'block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 ' +
-  'placeholder:text-slate-400 focus:border-accent focus:outline-none focus:ring-2 ' +
-  'focus:ring-accent-soft aria-[invalid=true]:border-red-600';
+  'block min-h-11 w-full rounded-xl border border-ink/45 bg-panel px-3 py-2 text-base text-ink ' +
+  'placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 ' +
+  'focus:ring-accent/40 aria-[invalid=true]:border-bad';
 
 export function Card({
   children,
@@ -51,9 +56,9 @@ export function Card({
   readonly title?: string;
 }): ReactNode {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5">
+    <section className="rounded-2xl border border-line bg-panel p-5">
       {title === undefined ? null : (
-        <h2 className="mb-4 text-base font-semibold text-slate-900">{title}</h2>
+        <h2 className="mb-4 text-xl leading-snug font-semibold text-ink">{title}</h2>
       )}
       {children}
     </section>
@@ -72,24 +77,27 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-        {description === undefined ? null : (
-          <p className="mt-1 text-sm text-slate-600">{description}</p>
-        )}
+        <h1 className="text-3xl font-semibold text-ink">{title}</h1>
+        {description === undefined ? null : <p className="mt-1 text-muted">{description}</p>}
       </div>
       {actions}
     </div>
   );
 }
 
+/** The space around a page that has no brand menu beside it. */
+export function PageFrame({ children }: { readonly children: ReactNode }): ReactNode {
+  return <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-8">{children}</div>;
+}
+
 type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
 const TONES: Readonly<Record<Tone, string>> = {
-  neutral: 'bg-slate-100 text-slate-700',
-  success: 'bg-green-100 text-green-800',
-  warning: 'bg-amber-100 text-amber-800',
-  danger: 'bg-red-100 text-red-800',
-  info: 'bg-sky-100 text-sky-800',
+  neutral: 'bg-panel text-ink',
+  success: 'bg-ok-soft text-ok',
+  warning: 'bg-warn-soft text-warn',
+  danger: 'bg-bad-soft text-bad',
+  info: 'bg-accent-soft text-accent',
 };
 
 export function Badge({
@@ -100,7 +108,9 @@ export function Badge({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${TONES[tone]}`}>
+    <span
+      className={`inline-flex rounded-full px-2.5 text-xs leading-6 font-semibold ${TONES[tone]}`}
+    >
       {children}
     </span>
   );
@@ -108,7 +118,7 @@ export function Badge({
 
 export function EmptyState({ children }: { readonly children: ReactNode }): ReactNode {
   return (
-    <p className="rounded-md border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+    <p className="rounded-xl border border-dashed border-ink/35 p-6 text-center text-muted">
       {children}
     </p>
   );
@@ -130,13 +140,13 @@ export function Field({
 }): ReactNode {
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+      <label htmlFor={id} className="block font-semibold text-ink">
         {label}
       </label>
       {children}
-      {hint === undefined ? null : <p className="text-xs text-slate-500">{hint}</p>}
+      {hint === undefined ? null : <p className="text-xs text-muted">{hint}</p>}
       {error === undefined ? null : (
-        <p id={`${id}-error`} className="text-xs text-red-700">
+        <p id={`${id}-error`} className="text-xs text-bad">
           {error}
         </p>
       )}

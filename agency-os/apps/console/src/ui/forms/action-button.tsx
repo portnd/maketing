@@ -23,7 +23,7 @@ export function ActionButton({
   const { state, pending, formRef, onSubmit } = useActionForm(action);
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-2">
-      {explanation === undefined ? null : <p className="text-sm text-slate-600">{explanation}</p>}
+      {explanation === undefined ? null : <p className="text-sm text-muted">{explanation}</p>}
       <Button type="submit" variant={variant} disabled={pending}>
         {pending ? pendingLabel : label}
       </Button>

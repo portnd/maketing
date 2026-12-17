@@ -53,7 +53,7 @@ export function GbpBanner({ gbp }: { readonly gbp: GbpState }): ReactNode {
     return <Badge tone="success">เชื่อม Google Business Profile API แล้ว</Badge>;
   }
   return (
-    <p role="note" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+    <p role="note" className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
       {MANUAL_MODE_NOTE}
     </p>
   );
@@ -70,11 +70,11 @@ export function LocationList({
     return <EmptyState>ยังไม่ได้บันทึกโปรไฟล์ธุรกิจบน Google</EmptyState>;
   }
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-line">
       {locations.map((location) => (
         <li key={location.id} className="space-y-2 py-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-slate-900">{location.name}</span>
+            <span className="font-medium text-ink">{location.name}</span>
             <Badge tone={location.verified ? 'success' : 'warning'}>
               {location.verified ? 'Google ยืนยันแล้ว' : 'ยังไม่ยืนยัน'}
             </Badge>
@@ -82,19 +82,19 @@ export function LocationList({
               {location.managerAccess ? 'เอเจนซี่เป็น manager' : 'ยังไม่ได้สิทธิ์ manager'}
             </Badge>
           </div>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted">
             {location.latestRating === undefined
               ? 'ยังไม่มีคะแนน'
               : `${formatStars(location.latestRating.rating)} จาก ${formatNumber(location.latestRating.reviewCount)} รีวิว · เมื่อ ${formatDate(location.latestRating.capturedOn)}`}
           </p>
           {location.address === undefined ? null : (
-            <p className="text-xs text-slate-500">{location.address}</p>
+            <p className="text-xs text-muted">{location.address}</p>
           )}
           {location.categories.length === 0 ? null : (
-            <p className="text-xs text-slate-500">{`หมวดหมู่: ${location.categories.join(', ')}`}</p>
+            <p className="text-xs text-muted">{`หมวดหมู่: ${location.categories.join(', ')}`}</p>
           )}
           {location.hours.length === 0 ? null : (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted">
               {`เวลาทำการ: ${location.hours.map((entry) => `${DAY_LABELS[entry.day]} ${entry.opens}–${entry.closes}`).join(' · ')}`}
             </p>
           )}
@@ -143,17 +143,17 @@ export function ReviewList({
   );
   return (
     <div className="space-y-3">
-      <p className="text-xs text-slate-500">{UNTRUSTED_NOTE}</p>
-      <ul className="divide-y divide-slate-100">
+      <p className="text-xs text-muted">{UNTRUSTED_NOTE}</p>
+      <ul className="divide-y divide-line">
         {ordered.map((review) => (
           <li
             key={review.id}
             id={`review-${review.id}`}
-            className={`space-y-2 py-3 ${review.escalation === 'open' ? 'rounded-md bg-red-50 px-3' : ''}`}
+            className={`space-y-2 py-3 ${review.escalation === 'open' ? 'rounded-md bg-bad-soft px-3' : ''}`}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-slate-900">{`${String(review.rating)}★`}</span>
-              <span className="text-xs text-slate-500">{formatDate(review.reviewedOn)}</span>
+              <span className="font-medium text-ink">{`${String(review.rating)}★`}</span>
+              <span className="text-xs text-muted">{formatDate(review.reviewedOn)}</span>
               {review.escalation === 'none' ? null : (
                 <Badge tone={review.escalation === 'open' ? 'danger' : 'success'}>
                   {ESCALATION_LABELS[review.escalation]}
@@ -161,14 +161,14 @@ export function ReviewList({
               )}
               {review.ownerReplied ? <Badge tone="info">เจ้าของตอบบน Google แล้ว</Badge> : null}
               {review.redactedItems > 0 ? (
-                <span className="text-xs text-slate-500">{`ตัดข้อมูลส่วนบุคคล ${String(review.redactedItems)} จุด`}</span>
+                <span className="text-xs text-muted">{`ตัดข้อมูลส่วนบุคคล ${String(review.redactedItems)} จุด`}</span>
               ) : null}
             </div>
-            <p className="text-sm whitespace-pre-line text-slate-800">
+            <p className="text-sm whitespace-pre-line text-ink">
               {review.body ?? 'ให้คะแนนโดยไม่เขียนข้อความ'}
             </p>
             {review.resolutionNote === undefined ? null : (
-              <p className="text-xs text-slate-600">{`วิธีดูแล: ${review.resolutionNote}`}</p>
+              <p className="text-xs text-muted">{`วิธีดูแล: ${review.resolutionNote}`}</p>
             )}
             {actions?.(review)}
           </li>
@@ -187,7 +187,7 @@ export function ReplyList({
 }): ReactNode {
   if (replies.length === 0) return <EmptyState>ยังไม่มีร่างคำตอบรีวิว</EmptyState>;
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-line">
       {replies.map((reply) => (
         <li key={reply.id} id={`reply-${reply.id}`} className="space-y-2 py-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -195,11 +195,11 @@ export function ReplyList({
             <a href={`#review-${reply.reviewId}`} className="text-xs underline">
               ดูรีวิว
             </a>
-            <span className="text-xs text-slate-500">{formatDateTime(reply.updatedAt)}</span>
+            <span className="text-xs text-muted">{formatDateTime(reply.updatedAt)}</span>
           </div>
-          <p className="text-sm whitespace-pre-line text-slate-800">{reply.body}</p>
+          <p className="text-sm whitespace-pre-line text-ink">{reply.body}</p>
           {reply.decisionNote === undefined ? null : (
-            <p className="text-xs text-slate-600">{`หมายเหตุผู้อนุมัติ: ${reply.decisionNote}`}</p>
+            <p className="text-xs text-muted">{`หมายเหตุผู้อนุมัติ: ${reply.decisionNote}`}</p>
           )}
           {actions?.(reply)}
         </li>
@@ -217,29 +217,29 @@ export function RequestList({
 }): ReactNode {
   if (requests.length === 0) return <EmptyState>ยังไม่มีคำขอรีวิว</EmptyState>;
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-line">
       {requests.map((request) => (
         <li key={request.id} id={`request-${request.id}`} className="space-y-2 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={STATUS_TONES[request.status]}>
               {REQUEST_STATUS_LABELS[request.status]}
             </Badge>
-            <span className="text-xs text-slate-600">
+            <span className="text-xs text-muted">
               {`${TRIGGER_LABELS[request.trigger]} · ${CONTACT_KIND_LABELS[request.contact.kind]} ${request.contact.ref} · ${CHANNEL_LABELS[request.channel]}`}
             </span>
           </div>
           {request.skipReason === undefined ? null : (
-            <p className="text-xs text-slate-600">{SKIP_REASON_LABELS[request.skipReason]}</p>
+            <p className="text-xs text-muted">{SKIP_REASON_LABELS[request.skipReason]}</p>
           )}
           {request.message === undefined ? (
             request.status === 'draft' ? (
-              <p className="text-xs text-amber-800">ยังไม่มีข้อความ เขียนก่อนส่งขออนุมัติ</p>
+              <p className="text-xs text-warn">ยังไม่มีข้อความ เขียนก่อนส่งขออนุมัติ</p>
             ) : null
           ) : (
-            <p className="text-sm whitespace-pre-line text-slate-800">{request.message}</p>
+            <p className="text-sm whitespace-pre-line text-ink">{request.message}</p>
           )}
           {request.decisionNote === undefined ? null : (
-            <p className="text-xs text-slate-600">{`หมายเหตุผู้อนุมัติ: ${request.decisionNote}`}</p>
+            <p className="text-xs text-muted">{`หมายเหตุผู้อนุมัติ: ${request.decisionNote}`}</p>
           )}
           {actions?.(request)}
         </li>
@@ -251,11 +251,11 @@ export function RequestList({
 export function AreaPageList({ pages }: { readonly pages: readonly AreaPage[] }): ReactNode {
   if (pages.length === 0) return <EmptyState>ยังไม่มีหน้าพื้นที่ที่ส่งเข้าคอนเทนต์</EmptyState>;
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-line">
       {pages.map((page) => (
         <li key={page.id} className="py-2 text-sm">
-          <span className="font-medium text-slate-900">{page.area}</span>
-          <span className="block text-xs text-slate-500">{`keyword: ${page.keywords.join(', ')}`}</span>
+          <span className="font-medium text-ink">{page.area}</span>
+          <span className="block text-xs text-muted">{`keyword: ${page.keywords.join(', ')}`}</span>
         </li>
       ))}
     </ul>
@@ -266,7 +266,7 @@ export function AreaPageList({ pages }: { readonly pages: readonly AreaPage[] })
 export function AreaSkipList({ skipped }: { readonly skipped: AreaPageRun['skipped'] }): ReactNode {
   if (skipped.length === 0) return null;
   return (
-    <ul className="list-inside list-disc text-xs text-slate-600">
+    <ul className="list-inside list-disc text-xs text-muted">
       {skipped.map((row) => (
         <li key={`${row.area}-${row.reason}`}>{`${row.area}: ${AREA_SKIP_LABELS[row.reason]}`}</li>
       ))}
@@ -283,15 +283,15 @@ export function GeoSummary({
   return (
     <dl className="grid gap-3 text-sm sm:grid-cols-3">
       <div>
-        <dt className="text-xs text-slate-500">ถูกพูดถึงในคำตอบ AI ตอนนี้</dt>
+        <dt className="text-xs text-muted">ถูกพูดถึงในคำตอบ AI ตอนนี้</dt>
         <dd className="font-medium">{`${formatShare(research.current.mentionRate)} จาก ${formatNumber(research.current.answers)} คำตอบ`}</dd>
       </div>
       <div>
-        <dt className="text-xs text-slate-500">Share of voice ตอนนี้</dt>
+        <dt className="text-xs text-muted">Share of voice ตอนนี้</dt>
         <dd className="font-medium">{formatShare(research.current.shareOfVoice)}</dd>
       </div>
       <div>
-        <dt className="text-xs text-slate-500">Baseline</dt>
+        <dt className="text-xs text-muted">Baseline</dt>
         <dd className="font-medium">
           {research.baseline === undefined
             ? 'ยังไม่ได้เก็บ baseline (เก็บได้ในหน้าวิจัยตลาด)'
@@ -300,7 +300,7 @@ export function GeoSummary({
       </div>
       {research.comparison === undefined ? null : (
         <div className="sm:col-span-3">
-          <dt className="text-xs text-slate-500">{`เทียบ baseline (${String(research.comparison.daysSinceBaseline)} วัน)`}</dt>
+          <dt className="text-xs text-muted">{`เทียบ baseline (${String(research.comparison.daysSinceBaseline)} วัน)`}</dt>
           <dd className="font-medium">
             {`การถูกพูดถึง ${formatShareDelta(research.comparison.mentionRateDelta)} · share of voice ${formatShareDelta(research.comparison.shareOfVoiceDelta)}`}
           </dd>
@@ -319,7 +319,7 @@ export function FactCheckList({
 }): ReactNode {
   if (checks.length === 0) return <EmptyState>ยังไม่มีการตรวจคำตอบของ AI</EmptyState>;
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-line">
       {checks.map((check) => (
         <li key={check.id} className="space-y-1 py-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
@@ -329,20 +329,20 @@ export function FactCheckList({
             <Badge tone={check.status === 'open' ? 'warning' : 'neutral'}>
               {FACT_STATUS_LABELS[check.status]}
             </Badge>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-muted">
               {`${ASSISTANT_LABELS[check.assistant]} · ${TOPIC_LABELS[check.topic]} · ${formatDate(check.observedOn)}`}
             </span>
           </div>
-          <p className="font-medium text-slate-900">{check.question}</p>
-          <p className="text-slate-700">{`AI ตอบ: ${check.answerExcerpt}`}</p>
-          <p className="text-slate-700">{`Brand Profile: ${check.profileFact}`}</p>
+          <p className="font-medium text-ink">{check.question}</p>
+          <p className="text-ink">{`AI ตอบ: ${check.answerExcerpt}`}</p>
+          <p className="text-ink">{`Brand Profile: ${check.profileFact}`}</p>
           {check.proposedFix === undefined || check.fixTarget === undefined ? null : (
-            <p className="text-slate-700">
+            <p className="text-ink">
               {`แก้ที่ ${FIX_TARGET_LABELS[check.fixTarget]}: ${check.proposedFix}`}
             </p>
           )}
           {check.resolutionNote === undefined ? null : (
-            <p className="text-xs text-slate-600">{`แก้แล้ว: ${check.resolutionNote}`}</p>
+            <p className="text-xs text-muted">{`แก้แล้ว: ${check.resolutionNote}`}</p>
           )}
           {actions?.(check)}
         </li>

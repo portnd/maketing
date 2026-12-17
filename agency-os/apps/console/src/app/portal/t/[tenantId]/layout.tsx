@@ -2,7 +2,6 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { portalAccess, portalBase } from '../../../../server/portal/access';
 import { currentMe, membershipOf } from '../../../../server/request';
-import { buttonClass } from '../../../../ui/components';
 import { roleLabel } from '../../../../ui/labels';
 import { PreviewBanner } from '../../../../ui/portal-view';
 
@@ -27,37 +26,34 @@ export default async function PortalLayout({
       {access.preview ? (
         <PreviewBanner role={roleLabel(membership.role)} consoleHref={`/t/${tenantId}`} />
       ) : null}
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-          <Link href={portalBase(tenantId)} className="font-semibold break-words">
+      <header className="text-sm">
+        <div className="flex flex-wrap items-center gap-x-4 px-[clamp(16px,3vw,44px)] pt-1.5">
+          <Link href={portalBase(tenantId)} className="text-base font-semibold break-words">
             {membership.tenantName}
           </Link>
-          <span className="hidden text-xs text-slate-500 sm:inline">
+          <span className="hidden text-xs text-muted sm:inline">
             พอร์ทัลลูกค้า · {roleLabel(membership.role)}
           </span>
-          <div className="ml-auto flex items-center gap-3 text-sm">
+          <div className="ml-auto flex items-center gap-4">
             {membership.permissions.includes('member.read') ? (
-              <Link
-                href={`${portalBase(tenantId)}/members`}
-                className="text-slate-600 hover:text-slate-900"
-              >
+              <Link href={`${portalBase(tenantId)}/members`} className="text-muted hover:text-ink">
                 ทีม
               </Link>
             ) : null}
             {me.memberships.length > 1 ? (
-              <Link href="/" className="text-slate-600 hover:text-slate-900">
+              <Link href="/" className="text-muted hover:text-ink">
                 เปลี่ยนบัญชี
               </Link>
             ) : null}
             <form action="/auth/logout" method="post">
-              <button type="submit" className={buttonClass('ghost')}>
+              <button type="submit" className="min-h-11 cursor-pointer text-muted hover:text-ink">
                 ออกจากระบบ
               </button>
             </form>
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-[1500px] px-[clamp(16px,3vw,44px)] pb-32">{children}</main>
     </div>
   );
 }

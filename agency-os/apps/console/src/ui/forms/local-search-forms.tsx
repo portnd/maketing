@@ -161,7 +161,7 @@ export function LocationForm({
           {...describedBy(`${prefix}-hours`, error('hours'))}
         />
       </Field>
-      <div className="flex flex-wrap gap-4 text-sm text-slate-700">
+      <div className="flex flex-wrap gap-4 text-sm text-ink">
         <label className="flex items-center gap-2">
           <input type="checkbox" name="verified" defaultChecked={location?.verified ?? false} />
           Google ยืนยันโปรไฟล์แล้ว
@@ -281,7 +281,7 @@ export function ReviewImportForm({
       aria-label="นำเข้ารีวิวจาก CSV"
       noValidate
     >
-      <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-700">{IMPORT_NOTE}</p>
+      <p className="rounded-md bg-panel px-3 py-2 text-xs text-ink">{IMPORT_NOTE}</p>
       <ListingSelect
         id="import-location"
         listings={listings}

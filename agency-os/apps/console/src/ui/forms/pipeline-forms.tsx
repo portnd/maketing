@@ -297,7 +297,7 @@ export function StageForm({
   const stageError = fieldError(state, 'stage');
   const reasonError = fieldError(state, 'lostReason');
   if (next.length === 0) {
-    return <p className="text-sm text-slate-600">ดีลนี้ปิดแล้ว เปลี่ยนขั้นไม่ได้</p>;
+    return <p className="text-sm text-muted">ดีลนี้ปิดแล้ว เปลี่ยนขั้นไม่ได้</p>;
   }
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-3" noValidate>
@@ -376,7 +376,7 @@ export function IcpForm({
     <form ref={formRef} onSubmit={onSubmit} className="space-y-4" noValidate>
       {list('industries', 'อุตสาหกรรมเป้าหมาย')}
       <fieldset>
-        <legend className="mb-1 text-sm font-medium text-slate-800">ขนาดองค์กร</legend>
+        <legend className="mb-1 text-sm font-medium text-ink">ขนาดองค์กร</legend>
         <div className="flex flex-wrap gap-3">
           {SIZE_BANDS.map((band) => (
             <label key={band} className="flex items-center gap-1 text-sm">
@@ -405,7 +405,7 @@ export function IcpForm({
         />
       </Field>
       <fieldset>
-        <legend className="mb-1 text-sm font-medium text-slate-800">
+        <legend className="mb-1 text-sm font-medium text-ink">
           โอกาสปิดการขายต่อขั้น (%) ใช้คำนวณพยากรณ์รายได้
         </legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -425,7 +425,7 @@ export function IcpForm({
           ))}
         </div>
         {probabilityError === undefined ? null : (
-          <p className="mt-1 text-xs text-red-700">{probabilityError}</p>
+          <p className="mt-1 text-xs text-bad">{probabilityError}</p>
         )}
       </fieldset>
       <FormNotice state={state} />
@@ -440,7 +440,7 @@ export function OutcomeForm({ action }: { readonly action: FormAction<FormState>
   const { state, pending, formRef, onSubmit } = useActionForm(action);
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-2">
-      <p className="text-sm text-slate-600">บันทึกคำตอบของลูกค้าต่อข้อเสนอนี้</p>
+      <p className="text-sm text-muted">บันทึกคำตอบของลูกค้าต่อข้อเสนอนี้</p>
       <div className="flex gap-2">
         <Button type="submit" name="outcome" value="accepted" disabled={pending}>
           ลูกค้าตอบรับ

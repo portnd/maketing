@@ -34,6 +34,11 @@ export function inStage<T extends Pick<ContentItem, 'status'>>(
   return items.filter((item) => stageOf(item.status) === stage);
 }
 
+/** Work in hand, what waits for the team first; finished and shelved pieces are left out. */
+export function byUrgency<T extends Pick<ContentItem, 'status'>>(items: readonly T[]): T[] {
+  return (['team', 'fix', 'client', 'making'] as const).flatMap((stage) => inStage(items, stage));
+}
+
 export function countStages(
   items: readonly Pick<ContentItem, 'status'>[],
 ): Readonly<Record<Stage, number>> {

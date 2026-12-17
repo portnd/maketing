@@ -63,6 +63,8 @@ export interface MediaArchiver {
 export interface ItemMediaSummary {
   /** The first image, else null: a clip has no still of its own. */
   readonly coverId: MediaAssetId | null;
+  /** The first story, the one picture with the same tall frame as a clip. */
+  readonly storyId: MediaAssetId | null;
   /** The first clip, for an item with no image. */
   readonly clipId: MediaAssetId | null;
   readonly clips: number;

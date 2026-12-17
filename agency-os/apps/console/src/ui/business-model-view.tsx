@@ -15,14 +15,14 @@ export function BusinessModelSummary({
   return (
     <dl className="space-y-2 text-sm">
       <div>
-        <dt className="text-slate-500">รูปแบบธุรกิจ</dt>
-        <dd className="font-medium text-slate-900">{businessModelLabel(brand.businessModel)}</dd>
+        <dt className="text-muted">รูปแบบธุรกิจ</dt>
+        <dd className="font-medium text-ink">{businessModelLabel(brand.businessModel)}</dd>
       </div>
       <div>
-        <dt className="text-slate-500">หมวดคำกล่าวอ้างที่ต้องระวัง</dt>
+        <dt className="text-muted">หมวดคำกล่าวอ้างที่ต้องระวัง</dt>
         <dd className="mt-1 flex flex-wrap gap-2">
           {brand.claimPacks.length === 0 ? (
-            <span className="text-slate-700">
+            <span className="text-ink">
               {brand.businessModel === null ? 'สุขภาพและเวลเนส (ค่าเดิม)' : 'ไม่มีกฎเฉพาะ'}
             </span>
           ) : (

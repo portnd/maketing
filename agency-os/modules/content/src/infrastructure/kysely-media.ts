@@ -48,6 +48,7 @@ const FROZEN_STATUSES: readonly ContentStatus[] = ['in_review', ...CLIENT_VISIBL
 
 const EMPTY_SUMMARY: ItemMediaSummary = {
   coverId: null,
+  storyId: null,
   clipId: null,
   clips: 0,
   feed: 0,
@@ -196,6 +197,7 @@ export function mediaAssetStore(trx: ScopedTransaction, tenantId: TenantId): Med
         const before = summaries.get(itemId) ?? EMPTY_SUMMARY;
         summaries.set(itemId, {
           coverId: before.coverId ?? (use === 'clip' ? null : id),
+          storyId: before.storyId ?? (use === 'story' ? id : null),
           clipId: before.clipId ?? (use === 'clip' ? id : null),
           clips: before.clips + (use === 'clip' ? 1 : 0),
           feed: before.feed + (use === 'feed' ? 1 : 0),

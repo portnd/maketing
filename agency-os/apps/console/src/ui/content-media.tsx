@@ -31,7 +31,7 @@ export function MediaFigure({
 }): ReactNode {
   const src = `${folder}/${file.id}`;
   const name = file.altText ?? (position === undefined ? 'สื่อ' : `สื่อชิ้นที่ ${String(position)}`);
-  const frame = 'max-h-96 w-full rounded-md bg-slate-100 object-contain';
+  const frame = 'max-h-96 w-full rounded-md bg-panel object-contain';
   return (
     <figure className="space-y-1">
       {file.kind === 'video' ? (
@@ -55,7 +55,7 @@ export function MediaFigure({
           className={frame}
         />
       )}
-      <figcaption className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+      <figcaption className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <Badge tone={file.origin === 'ai_generated' ? 'warning' : 'neutral'}>
           {originLabel(file.origin)}
         </Badge>

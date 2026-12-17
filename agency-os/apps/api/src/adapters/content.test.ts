@@ -314,7 +314,18 @@ describe('createContentAdapter', () => {
           items: [item()],
           nextBefore: ITEM,
           media: new Map([
-            [ITEM, { coverId: null, clipId: 'clip', clips: 1, feed: 0, stories: 0, bytes: 9 }],
+            [
+              ITEM,
+              {
+                coverId: null,
+                storyId: null,
+                clipId: 'clip',
+                clips: 1,
+                feed: 0,
+                stories: 0,
+                bytes: 9,
+              },
+            ],
           ]),
         }),
       ),

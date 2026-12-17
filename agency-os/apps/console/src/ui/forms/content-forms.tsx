@@ -246,8 +246,8 @@ export function ContentEditorForm({
           {...describedBy(id('mediaLinks'), error('mediaLinks'))}
         />
       </Field>
-      <fieldset className="space-y-3 rounded-md border border-slate-200 p-3">
-        <legend className="px-1 text-sm font-medium text-slate-700">
+      <fieldset className="space-y-3 rounded-md border border-line p-3">
+        <legend className="px-1 text-sm font-medium text-ink">
           บรีฟสำหรับการเติบโต (เป้าหมายลีด ฮุก เทรนด์ และการทดสอบ A/B)
         </legend>
         <div className="grid gap-3 sm:grid-cols-2">

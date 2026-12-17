@@ -29,7 +29,7 @@ export default async function DocumentsPage({
           {documents.length === 0 ? (
             <EmptyState>ยังไม่มีเอกสาร เพิ่มเอกสารบริการ เว็บไซต์ หรือรีวิวลูกค้าได้ทางขวา</EmptyState>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {documents.map((document) => (
                 <li key={document.id} className="space-y-1 py-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -38,13 +38,13 @@ export default async function DocumentsPage({
                       {documentStatusLabel(document.status)}
                     </Badge>
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted">
                     {documentKindLabel(document.kind)} · {formatNumber(document.charCount)} ตัวอักษร ·{' '}
                     {formatNumber(document.chunkCount)} ส่วน · เพิ่มเมื่อ{' '}
                     {formatDateTime(document.createdAt)}
                   </p>
                   {document.status === 'failed' && document.failureReason !== undefined ? (
-                    <p className="text-xs text-red-700">สาเหตุ: {document.failureReason}</p>
+                    <p className="text-xs text-bad">สาเหตุ: {document.failureReason}</p>
                   ) : null}
                   <EraseDocumentForm
                     documentId={document.id}

@@ -27,7 +27,7 @@ export function ProgramStatus({
   return (
     <div className="space-y-4" id="gate">
       {program === null ? (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           ยังไม่เริ่มงานวิจัยแบรนด์ งานวิจัยชิ้นแรกหรือขอบเขตงานวิจัยที่บันทึกจะเริ่มให้อัตโนมัติ
         </p>
       ) : null}
@@ -42,7 +42,7 @@ export function ProgramStatus({
         ))}
       </ol>
       {program === null ? null : (
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-ink">
           ขอบเขตงานวิจัยฉบับที่ {formatNumber(program.scopeVersion)}
           {program.submittedDossierVersion === null
             ? ''
@@ -53,13 +53,13 @@ export function ProgramStatus({
         </p>
       )}
       {program?.stage === 'submitted' ? (
-        <div className="space-y-2 rounded-md border border-sky-200 bg-sky-50 p-3">
-          <p className="text-sm font-medium text-sky-900">รออนุมัติ: Research Dossier</p>
-          {waiting === null ? null : <p className="text-sm text-sky-900">{waiting}</p>}
+        <div className="space-y-2 rounded-md border border-accent/40 bg-accent-soft p-3">
+          <p className="text-sm font-medium text-accent">รออนุมัติ: Research Dossier</p>
+          {waiting === null ? null : <p className="text-sm text-accent">{waiting}</p>}
           {decide}
         </div>
       ) : (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           {next.prompt === null
             ? 'งานวิจัยอนุมัติแล้ว ทุก engine (คอนเทนต์ โฆษณา B2B และเว็บ) ใช้ Dossier ฉบับนี้ได้'
             : `งานวิจัยทำใน Claude ด้วยพรอมต์ ${next.prompt}`}

@@ -28,12 +28,12 @@ export function MediaReviewForm({
       {hasSound ? (
         <div>
           <input type="hidden" name="hasSound" value="yes" />
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2 text-sm text-ink">
             <input type="checkbox" name="heard" value="yes" />
             เปิดเสียงฟังจนจบแล้ว เพลงเข้ากับภาพและจังหวะไม่สะดุด
           </label>
           {heardError === undefined ? null : (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-bad">
               {heardError}
             </p>
           )}

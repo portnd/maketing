@@ -24,7 +24,7 @@ export default async function IcpPage({
   return (
     <Card title="ลูกค้าองค์กรในอุดมคติ (ICP)">
       {settings.configured ? null : (
-        <p className="mb-4 text-sm text-slate-600">ยังไม่ได้ตั้งค่า ระบบใช้ค่าเริ่มต้นอยู่</p>
+        <p className="mb-4 text-sm text-muted">ยังไม่ได้ตั้งค่า ระบบใช้ค่าเริ่มต้นอยู่</p>
       )}
       <IcpForm settings={settings} action={saveIcpAction.bind(null, tenantId, brandId)} />
     </Card>

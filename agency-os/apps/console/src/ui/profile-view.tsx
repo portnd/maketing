@@ -21,8 +21,8 @@ const AUDIENCE: Readonly<Record<Profile['offers'][number]['audience'], string>> 
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <div className="grid gap-1 py-2 sm:grid-cols-4">
-      <dt className="text-sm font-medium text-slate-600">{label}</dt>
-      <dd className="text-sm whitespace-pre-wrap text-slate-900 sm:col-span-3">{children}</dd>
+      <dt className="text-sm font-medium text-muted">{label}</dt>
+      <dd className="text-sm whitespace-pre-wrap text-ink sm:col-span-3">{children}</dd>
     </div>
   );
 }
@@ -52,7 +52,7 @@ export function ProfileView({ profile }: { readonly profile: Profile }): ReactNo
   return (
     <div className="space-y-6">
       <Card title="ตัวตนของแบรนด์">
-        <dl className="divide-y divide-slate-100">
+        <dl className="divide-y divide-line">
           <Row label="ชื่อ">{profile.identity.name}</Row>
           <Row label="สโลแกน">{profile.identity.tagline ?? '-'}</Row>
           <Row label="จุดยืน">{profile.identity.positioning}</Row>
@@ -60,7 +60,7 @@ export function ProfileView({ profile }: { readonly profile: Profile }): ReactNo
         </dl>
       </Card>
       <Card title="น้ำเสียงในการสื่อสาร">
-        <dl className="divide-y divide-slate-100">
+        <dl className="divide-y divide-line">
           <Row label="ลักษณะ">
             <List items={profile.voice.traits} />
           </Row>
@@ -78,16 +78,16 @@ export function ProfileView({ profile }: { readonly profile: Profile }): ReactNo
       </Card>
       <Card title="บริการและราคา">
         {profile.offers.length === 0 ? (
-          <p className="text-sm text-slate-500">-</p>
+          <p className="text-sm text-muted">-</p>
         ) : (
           <ul className="space-y-3">
             {profile.offers.map((offer, index) => (
               <li
                 key={`${String(index)}-${offer.name}`}
-                className="rounded-md border border-slate-200 p-3"
+                className="rounded-md border border-line p-3"
               >
                 <p className="font-medium">{offer.name}</p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted">
                   {AUDIENCE[offer.audience]}
                   {offer.price === undefined ? '' : ` · ${formatPrice(offer.price)}`}
                 </p>
@@ -98,7 +98,7 @@ export function ProfileView({ profile }: { readonly profile: Profile }): ReactNo
         )}
       </Card>
       <Card title="กลุ่มเป้าหมายและพื้นที่ให้บริการ">
-        <dl className="divide-y divide-slate-100">
+        <dl className="divide-y divide-line">
           <Row label="กลุ่มเป้าหมาย">
             {profile.audiences.length === 0 ? (
               '-'
@@ -118,7 +118,7 @@ export function ProfileView({ profile }: { readonly profile: Profile }): ReactNo
         </dl>
       </Card>
       <Card title="ข้อห้ามและข้อความที่ต้องมี">
-        <dl className="divide-y divide-slate-100">
+        <dl className="divide-y divide-line">
           <Row label="ห้ามกล่าวอ้าง">
             <List items={profile.guardrails.prohibitedClaims} />
           </Row>

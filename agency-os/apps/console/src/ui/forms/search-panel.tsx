@@ -39,7 +39,7 @@ export function SearchPanel({ action }: { readonly action: FormAction<SearchStat
           {pending ? 'กำลังค้นหา…' : 'ค้นหา'}
         </Button>
         {queryError === undefined ? null : (
-          <p id="search-query-error" className="w-full text-xs text-red-700">
+          <p id="search-query-error" className="w-full text-xs text-bad">
             {queryError}
           </p>
         )}
@@ -53,14 +53,14 @@ export function SearchPanel({ action }: { readonly action: FormAction<SearchStat
             {state.hits.map((hit, index) => (
               <li
                 key={`${hit.documentId}-${String(index)}`}
-                className="rounded-md border border-slate-200 p-4"
+                className="rounded-md border border-line p-4"
               >
-                <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <span className="font-medium text-slate-800">{hit.documentTitle}</span>
+                <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                  <span className="font-medium text-ink">{hit.documentTitle}</span>
                   <span>· {documentKindLabel(hit.documentKind)}</span>
                   <span>· ความใกล้เคียง {formatScore(hit.score)}</span>
                 </div>
-                <p className="whitespace-pre-wrap text-sm text-slate-800">{hit.content}</p>
+                <p className="whitespace-pre-wrap text-sm text-ink">{hit.content}</p>
               </li>
             ))}
           </ol>

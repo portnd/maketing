@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import '@fontsource-variable/anuphan';
 import './globals.css';
@@ -13,10 +13,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+export const viewport: Viewport = { colorScheme: 'dark', themeColor: '#1a1917' };
+
 export default function RootLayout({ children }: { readonly children: ReactNode }): ReactNode {
   return (
     <html lang="th">
-      <body className="min-h-screen bg-white text-slate-900 antialiased">{children}</body>
+      <body className="min-h-screen text-ink antialiased">
+        {/* Lit by the work on the page: see ui/room-light.tsx. */}
+        <div className="room" aria-hidden="true" />
+        {children}
+      </body>
     </html>
   );
 }

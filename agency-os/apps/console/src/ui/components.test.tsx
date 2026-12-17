@@ -9,6 +9,7 @@ import {
   describedBy,
   EmptyState,
   Field,
+  PageFrame,
   PageHeader,
 } from './components';
 
@@ -28,19 +29,20 @@ describe('UI building blocks', () => {
     );
     const button = screen.getByRole('button', { name: 'ลบ' });
     expect(button.getAttribute('type')).toBe('submit');
-    expect(button.className).toContain('bg-red-700');
+    expect(button.className).toContain('bg-bad');
     expect(button.className).toContain('mt-2');
   });
 
   it('has a class for each variant', () => {
     expect(buttonClass('secondary')).toContain('border');
-    expect(buttonClass('ghost')).toContain('hover:bg-slate-100');
+    expect(buttonClass('ghost')).toContain('hover:bg-raised');
   });
 
   it('renders cards, headers, badges and empty states', () => {
     render(
       <>
         <PageHeader title="แบรนด์" description="คำอธิบาย" actions={<span>ปุ่ม</span>} />
+        <PageFrame>ในกรอบ</PageFrame>
         <PageHeader title="เปล่า" />
         <Card title="หัวข้อ">เนื้อหา</Card>
         <Card>ไม่มีหัวข้อ</Card>
@@ -52,8 +54,9 @@ describe('UI building blocks', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'แบรนด์' })).toBeTruthy();
     expect(screen.getByText('คำอธิบาย')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'หัวข้อ' })).toBeTruthy();
-    expect(screen.getByText('พร้อม').className).toContain('bg-green-100');
+    expect(screen.getByText('พร้อม').className).toContain('bg-ok-soft');
     expect(screen.getByText('ยังไม่มี')).toBeTruthy();
+    expect(screen.getByText('ในกรอบ')).toBeTruthy();
   });
 
   it('links a field to its label, hint and error for screen readers', () => {

@@ -140,7 +140,7 @@ export function ContentMediaForm({
       )}
 
       <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_auto]">
-        <label className="text-sm text-slate-700">
+        <label className="text-sm text-ink">
           เพิ่มรูปหรือวิดีโอ
           <input
             ref={picker}
@@ -151,7 +151,7 @@ export function ContentMediaForm({
             className={INPUT_CLASS}
           />
         </label>
-        <label className="text-sm text-slate-700">
+        <label className="text-sm text-ink">
           ไฟล์นี้เป็น
           <select
             value={origin}
@@ -172,7 +172,7 @@ export function ContentMediaForm({
           {pending ? 'กำลังบันทึก…' : 'อัปโหลด'}
         </Button>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         รูป JPG หรือ PNG ไม่เกิน 8 MB วิดีโอ MP4 หรือ MOV ไม่เกิน 200 MB ใช้เฉพาะภาพที่แบรนด์มีสิทธิ์ใช้
         และคนในภาพยินยอมแล้ว
       </p>
