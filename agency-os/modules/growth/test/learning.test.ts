@@ -470,7 +470,7 @@ describe('learning: winning examples and next tests', () => {
         expect(slot.hookType.mode).toBe('explore');
       }
       expect(result.families.hookType.arms.map((arm) => arm.value)).not.toContain('other');
-      expect(result.families.format.arms.every((arm) => arm.probabilityBest === 0.1429)).toBe(true);
+      expect(result.families.format.arms.every((arm) => arm.probabilityBest === 0.125)).toBe(true);
       expect(result.note).toMatch(/^Not enough data yet: 0 of the 10/);
     });
 
