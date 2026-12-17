@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8" />
+<style>
+  * {
+    margin: 0;
+    box-sizing: border-box;
+  }
+  html,
+  body {
+    overflow: hidden;
+    background: #fff;
+  }
+  #r {
+    position: absolute;
+    left: 0;
+    top: 0;
+    overflow: hidden;
+  }
+  #r * {
+    position: absolute;
+  }
+  #r span,
+  #r br {
+    position: static;
+  }
+  #r .t {
+    white-space: nowrap;
+    line-height: 1;
+  }
+  #r .t * {
+    position: static;
+  }
+  body.ink #r * {
+    visibility: hidden;
+  }
+  body.ink #r .on,
+  body.ink #r .on * {
+    visibility: visible !important;
+    color: #000 !important;
+    background: none !important;
+  }
+  body.bare #r .on,
+  body.bare #r .on * {
+    color: transparent !important;
+    -webkit-text-stroke: 0 !important;
+  }
+</style>
+<div id="r"></div>
+<script src="stage.js"></script>

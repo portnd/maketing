@@ -24,6 +24,8 @@ module.exports = {
           '(^|/)test/',
           '\\.test\\.ts$',
           '(^|/)scripts/',
+          // Drawn into a browser page by kit/engine/film.mjs, or an example to read (ADR 0059).
+          '^modules/studio/kit/(engine/stage|guide/example-world)\\.js$',
           // Next.js entry points (apps/console): the framework loads them by file name.
           '^apps/console/src/app/',
           '^apps/console/src/proxy\\.ts$',

@@ -84,7 +84,6 @@ export default async function NewContentPage({
 
       {batch === null ? null : (
         <>
-          <LearnedView learned={batch.learned} />
           {mayWrite ? (
             <IdeaPicker
               key={batch.id}
@@ -93,6 +92,12 @@ export default async function NewContentPage({
               action={orderIdeasAction.bind(null, tenantId, brandId)}
             />
           ) : null}
+          <details className="border-t border-line">
+            <summary className="cursor-pointer py-4 text-lg font-semibold">
+              Claude ดูผลโพสต์เก่าแล้วเจออะไร
+            </summary>
+            <LearnedView learned={batch.learned} />
+          </details>
         </>
       )}
     </div>

@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  letters,
+  readTime,
+  needs,
+  runs,
+  checkPace,
+  checkLength,
+  play,
+  songBeats,
+  RULE,
+} from '../pace.mjs';
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.011, `${a} is not ${b}`);
+const film = (pages, step = 0.1) => {
+  const s = [];
+  let t = 0;
+  for (const [sec, ...words] of pages) {
+    for (let i = 0; i < Math.round(sec / step); i++)
+      s.push({ t: +(t + i * step).toFixed(3), words });
+    t += sec;
+  }
+  return [s, t];
+};
+test('tone marks and vowels above or below are not counted as letters', () => {
+  assert.equal(letters('กั้'), 1);
+  assert.equal(letters('ที่นี่'), 2);
+  assert.equal(letters('ABC 750'), 0);
+});
+test('reading time adds Thai letters and English words, each word once, known words free', () => {
+  near(readTime('NICE NAILS'), 2 * RULE.word);
+  near(readTime('มา 750'), 2 / RULE.thai + RULE.word);
+  near(readTime(['GIFT CARD', 'Gift Card']), 2 * RULE.word);
+  near(readTime('LINE: Orchard Nails', ['Orchard', 'Nails']), RULE.word);
+  assert.equal(readTime(''), 0);
+});
+test('even one short word stands for the least time', () => assert.equal(needs('JOY'), RULE.least));
+test('a line counts once, where it stands longest', () => {
+  const [s, end] = film([
+      [1, 'A'],
+      [1, 'B'],
+      [3, 'A'],
+    ]),
+    r = runs(s, end).find((x) => x.text === 'A');
+  near(r.to - r.from, 3);
+});
+test('a page that leaves too soon fails', () => {
+  const [s, end] = film([
+      [1.2, 'ปล่อยมือกับเท้าให้เราดูแล'],
+      [5, 'OK'],
+    ]),
+    { bad } = checkPace(s, end);
+  assert.equal(bad.length, 1);
+  assert.ok(bad[0].has < bad[0].need);
+});
+test('lines that share one stretch share its time', () => {
+  const a = 'ปล่อยมือกับเท้าให้เรา',
+    b = 'เปิดทุกวันตั้งแต่เช้าเลย',
+    one = film([
+      [3.4, a],
+      [5, 'OK'],
+    ]),
+    two = film([
+      [3.4, a, b],
+      [5, 'OK'],
+    ]);
+  assert.equal(checkPace(...one).bad.length, 0);
+  assert.equal(checkPace(...two).bad.length, 2);
+});
+test('the film length has a floor and a ceiling', () => {
+  assert.match(checkLength(8), /8\.0 s/);
+  assert.match(checkLength(40), /40\.0 s/);
+  assert.equal(checkLength(24), '');
+});
+test('a scene plays, then waits just before its end', () => {
+  const S = [
+    [4, 0, 2],
+    [6, 5, 8, { rate: 0.5 }],
+  ];
+  assert.equal(songBeats(S), 10);
+  near(play(S, 1).b, 1);
+  near(play(S, 3.5).b, 1.99);
+  near(play(S, 4).b, 5);
+  near(play(S, 6).b, 6);
+  near(play(S, 9.99).b, 7.99);
+});
+test('the push-in starts again with a cut and runs on through a joined scene', () => {
+  const S = [
+    [4, 0, 2],
+    [2, 2, 3],
+    [2, 3, 4, { on: true }],
+  ];
+  near(play(S, 2).push, 0.5);
+  near(play(S, 4).push, 0);
+  near(play(S, 6).push, 0.5);
+});

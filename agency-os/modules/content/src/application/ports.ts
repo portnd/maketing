@@ -16,6 +16,7 @@ import type {
 import type { MediaAssetStore, MediaReviewStore } from './media-ports.js';
 import type { IdeaStore, ProductionJobStore } from './production-ports.js';
 import type { ChannelCredentials, PublishingStore } from './publishing-ports.js';
+import type { WorkshopFileStore } from './workshop-ports.js';
 import type { BrandModelFacts } from '@agency-os/onboarding/contract';
 import type { GuardrailRules } from '../domain/guardrails.js';
 import type { ContentMetrics, MetricsSummaryRow, SummaryWindow } from '../domain/metrics.js';
@@ -180,6 +181,7 @@ export interface ContentTransaction {
   readonly media: MediaAssetStore;
   readonly mediaReviews: MediaReviewStore;
   readonly production: ProductionJobStore;
+  readonly workshop: WorkshopFileStore;
   readonly ideas: IdeaStore;
   readonly publishing: PublishingStore;
   readonly credentials: ChannelCredentials;

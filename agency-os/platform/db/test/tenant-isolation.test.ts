@@ -465,6 +465,7 @@ describe('structural guarantees (every table)', () => {
       'content.media_reviews',
       'content.production_jobs',
       'content.publications',
+      'content.workshop_files',
       'core.approval_requests',
       'core.audit_chain_heads',
       'core.audit_events',
@@ -1090,6 +1091,11 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, $3, $4, 1, 'Everyone', 'b2c', 'Idea', 'Hook', 'Why', 'What', '{}')`,
           [uuidV7Generator.next(), tenant.tenantId, brandId, ideaBatchId],
         );
+        await client.query(
+          `INSERT INTO content.workshop_files (id, tenant_id, brand_id, path, byte_size, sha256, saved_by_type, saved_by_id)
+           VALUES ($1, $2, $3, 'STANDARD.md', 10, repeat('a', 64), 'system', 'seed')`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId],
+        );
         const channelAccountId = uuidV7Generator.next();
         await client.query(
           `INSERT INTO content.channel_accounts (id, tenant_id, brand_id, channel, external_id, display_name, credential_id, auto_post_since, created_by_type, created_by_id)
@@ -1264,6 +1270,7 @@ describe('behavioural guarantees', () => {
     'content.media_reviews',
     'content.production_jobs',
     'content.publications',
+    'content.workshop_files',
     'core.approval_requests',
     'core.cost_entries',
     'core.outbox_events',
@@ -1490,6 +1497,8 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM content.media_assets'],
     ["UPDATE content.media_assets SET sha256 = repeat('b', 64)"],
     ['UPDATE content.item_media SET position = 2'],
+    // A changed workshop file is a new row (0066).
+    ["UPDATE content.workshop_files SET sha256 = repeat('b', 64)"],
     // What was posted stays on record, for the item, account and time it was made for (0059).
     ['DELETE FROM content.channel_accounts'],
     ['DELETE FROM content.publications'],

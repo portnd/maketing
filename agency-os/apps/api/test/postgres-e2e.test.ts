@@ -98,6 +98,8 @@ import {
   createKyselyContentUnitOfWork,
   createMediaFetcher,
   createUploadTickets,
+  createWorkshopService,
+  createWorkshopTickets,
   createZipArchiver,
   createMediaLibraryService,
   createMediaReviewService,
@@ -118,6 +120,7 @@ import {
 } from '@agency-os/growth';
 import { createContentMediaAdapter } from '../src/adapters/content-media.js';
 import { createContentIdeasAdapter, createCustomerSource } from '../src/adapters/content-ideas.js';
+import { createContentWorkshopAdapter } from '../src/adapters/content-workshop.js';
 import { createContentProductionAdapter } from '../src/adapters/content-production.js';
 import { createContentPublishingAdapter } from '../src/adapters/content-publishing.js';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
@@ -201,6 +204,7 @@ import { createUnconfiguredProvisioning } from '../src/adapters/tenancy.js';
 import { PERMISSIONS } from '../src/auth/permissions.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiServer } from '../src/http/app.js';
+import { planDto } from './content-production-fakes.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
 
 const { adminUrl, appUrl } = inject('postgres');
@@ -549,6 +553,20 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           publicUrl: new URL('https://api.example.com'),
         },
       ),
+      contentWorkshop: createContentWorkshopAdapter({
+        service: createWorkshopService({
+          uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+          brands: createContentBrandSource(brandBrain),
+          store: createFileMediaStore(mediaRoot),
+          archiver: createZipArchiver(),
+          house: [],
+          ids: uuidV7Generator,
+          clock: fixedClock,
+          quotaBytes: 1_000_000,
+        }),
+        tickets: createWorkshopTickets({ key: mediaLinkKey, clock: { now: () => NOW } }),
+        publicUrl: new URL('https://api.example.com'),
+      }),
       contentProduction: createContentProductionAdapter(
         createProductionService({
           uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
@@ -1928,6 +1946,44 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       const ordered = await call(owner.subject, 'POST', `${content}/ideas/order`, { ideaIds });
       expect(ordered.json<{ jobs: unknown[] }>().jobs).toHaveLength(2);
       expect((await call(client.subject, 'GET', `${content}/ideas`)).statusCode).toBe(403);
+      // The worker gets the workshop, fills it, and says what the piece will be (ADR 0059).
+      const standard = Buffer.from('The standard of the brand');
+      const place = await call(owner.subject, 'POST', `${content}/workshop/uploads`, {
+        path: 'STANDARD.md',
+        sha256: createHash('sha256').update(standard).digest('hex'),
+      });
+      const kept = await app.inject({
+        method: 'PUT',
+        url: new URL(place.json<{ uploadUrl: string }>().uploadUrl).pathname,
+        headers: { 'content-type': 'application/octet-stream' },
+        payload: standard,
+      });
+      expect(kept.json()).toMatchObject({ path: 'STANDARD.md', byteSize: standard.length });
+      const folder = await call(owner.subject, 'POST', `${content}/workshop/downloads`);
+      const download = folder.json<{ downloadUrl: string; files: number }>();
+      expect(download.files).toBe(1);
+      const unpacked = await app.inject({
+        method: 'GET',
+        url: new URL(download.downloadUrl).pathname,
+      });
+      expect(unpacked.statusCode).toBe(200);
+      expect(unpacked.rawPayload.includes(standard)).toBe(true);
+      expect((await call(client.subject, 'GET', `${content}/workshop`)).statusCode).toBe(403);
+
+      const unplanned = await call(owner.subject, 'POST', `${itemUrl}/submit`);
+      expect(unplanned.json()).toMatchObject({ details: { reason: 'plan_missing' } });
+      const { id: jobId } = taken.json<{ job: { id: string } }>().job;
+      const planned = { attempt: 1, plan: planDto() };
+      const written = await call(
+        owner.subject,
+        'PUT',
+        `${content}/production/${jobId}/plan`,
+        planned,
+      );
+      expect(written.json()).toMatchObject({ plan: planDto() });
+      expect((await call(owner.subject, 'GET', `${content}/production/looks`)).json()).toEqual({
+        looks: [planDto().look],
+      });
       const empty = await call(owner.subject, 'POST', `${itemUrl}/submit`);
       expect(empty.json()).toMatchObject({ details: { reason: 'set_needs_files' } });
       await call(owner.subject, 'PUT', `${itemUrl}/media`, { assetIds });

@@ -1,0 +1,83 @@
+# 0059. An order carries the whole craft
+
+- **Status:** Accepted
+- **Date:** 2026-12-18
+- **Deciders:** Founder (sole decision-maker), Claude
+- **Related:** ADR [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md),
+  [0053](0053-media-library-production-and-auto-posting.md),
+  [0054](0054-creative-direction-and-independent-media-review.md),
+  [0058](0058-a-production-queue-claude-works.md)
+
+## Context
+
+Nine pieces for one brand were approved. The first piece ordered through the queue (ADR 0058) was
+refused as terrible. The difference was not the model. The nine came out of a method, drawing
+tools, retouched pictures and a ledger of the founder's verdicts that lay on one computer. The order
+carried six short steps, and the house taste rules in the MCP server were older than that method
+and partly said the opposite.
+
+The founder's requirement: a new Claude, on a computer with no skill, rule or memory, connected only
+to our MCP server, must work with the same knowledge and reach the same level.
+
+## Decision
+
+1. **`take_production_job` answers with everything.** The steps, the house rules, the brand's own
+   art direction, the looks already used, the plan of an earlier try, and an address to download the
+   brand's workshop.
+2. **The workshop is one folder, put together at download.**
+   - The **house studio** (`modules/studio/kit`): `guide/` with the method and what each refused
+     piece taught, and `engine/` with the tools that draw, check, retouch and film. It is code: it
+     is reviewed, tested and released like the rest, and it names no brand.
+   - The **brand's files** (`content.workshop_files`): its standard, confirmed facts, finished and
+     raw pictures, licensed songs, the drawings behind earlier pieces, and the approved pieces as
+     the bar. Workers add to it, so the next one starts richer.
+3. **A brand's files are data.** Plain relative paths, known types, 50 MB a file and 1 GB a brand,
+   within the storage of the workspace. `engine/` and `guide/` are reserved. The only code a brand
+   may hold is a drawing under `worlds/`, which runs in a browser page without a server.
+4. **Signed addresses, not tokens.** The worker runs commands, and a credential must not appear in
+   one. An address opens one brand's workshop, or takes one file (by its SHA-256) for one place,
+   for 15 minutes. Each kind is signed for its own purpose.
+5. **The server holds the gates a hurried worker skips.**
+   - A new piece cannot be submitted by its worker without a **plan**: the one message, the idea,
+     two directions that lost, the look, the material and the source of each fact.
+   - A plan is refused when its ground colour, headline face, way of moving or first picture belongs
+     to one of the brand's nine newest pieces.
+   - What a worker hands in always needs the review of someone who did not make it, also when every
+     picture is a real photograph.
+     People who submit a piece by hand are not asked for a plan.
+6. **The house taste rules were rewritten** from the method that made the nine pieces. They replace
+   the wording of ADR 0054; its review by somebody else stays.
+7. **The proof is a trial, not an opinion.** A change to the steps, rules or kit is tried with a
+   worker that has only the order, and its piece is laid beside the approved ones. When it is weaker,
+   the order or the kit is corrected, never the piece.
+
+## Alternatives considered
+
+### Skills and agent files on each computer
+
+- **Cons:** that is what failed. Nobody sees when a computer lacks them or has an old copy.
+
+### The method as MCP text only
+
+- **Cons:** words describe a level and do not give it. The approved pieces, the finished pictures
+  and the drawing tools carried most of it, and none of those fits into a tool's answer.
+
+### Keep the brand's files in the media library
+
+- **Cons:** the library holds what goes out with posts, with dimensions, alt text and a lock once
+  approved. A standard, a song list or a drawing is none of that.
+
+### Draw on the server
+
+- **Pros:** works from any computer.
+- **Cons:** needs a browser and video tools on the shared server, and the judging eye is Claude's,
+  which would have to send every draft back and forth.
+
+## Consequences
+
+- Stills need Node and Chrome on the worker's computer. Clips and retouching need a Mac with Swift.
+  A worker without them reports the order as blocked.
+- A workshop is downloaded for each order: about 400 MB for the first brand.
+- A brand without pictures of its own work gets a blocked order that says which are missing.
+- The kit may name no brand and no private path; its tests check that the guide only names files
+  that exist.

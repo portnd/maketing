@@ -9,8 +9,10 @@ import {
   type TenantId,
 } from '@agency-os/kernel';
 import type { Actor } from '../domain/content-item.js';
+import { RECENT_LOOKS, type PieceLook, type ProductionPlan } from '../domain/production-plan.js';
 import {
   orderProduction,
+  planJob,
   reportJob,
   settleJob,
   takeJob,
@@ -48,6 +50,17 @@ export interface ProductionService {
     readonly tenantId: TenantId;
     readonly actor: Actor;
   }): Promise<Result<ProductionJob | null, AppError>>;
+  /** How the brand's newest pieces look: a new one shares nothing with them. */
+  looks(ref: BrandRef): Promise<Result<readonly PieceLook[], AppError>>;
+  /** Writes down what the piece is going to be, before it is made. */
+  plan(
+    command: BrandRef & {
+      readonly actor: Actor;
+      readonly jobId: ProductionJobId;
+      readonly attempt: number;
+      readonly plan: ProductionPlan;
+    },
+  ): Promise<Result<ProductionJob, AppError>>;
   report(
     command: BrandRef & {
       readonly actor: Actor;
@@ -136,6 +149,34 @@ export function createProductionService(deps: {
           if (held) return ok(taken);
         }
       }),
+
+    async looks(ref) {
+      const [exists, looks] = await Promise.all([
+        deps.brands.brandExists(ref),
+        deps.uow.run({ tenantId: ref.tenantId }, (tx) =>
+          tx.production.looks(ref.brandId, RECENT_LOOKS),
+        ),
+      ]);
+      return exists ? ok(looks) : err(notFound('Brand'));
+    },
+
+    plan: (command) =>
+      deps.uow.run(
+        { tenantId: command.tenantId },
+        async (tx): Promise<Result<ProductionJob, AppError>> => {
+          const job = await tx.production.findForUpdate(command.brandId, command.jobId);
+          if (job === undefined) return err(notFound('Production job'));
+          const earlier = await tx.production.looks(
+            command.brandId,
+            RECENT_LOOKS,
+            job.itemId ?? undefined,
+          );
+          const now = deps.clock.now();
+          const planned = planJob(job, command.attempt, command.plan, earlier, now);
+          if (planned.ok) await tx.production.update(planned.value);
+          return planned;
+        },
+      ),
 
     report: (command) =>
       deps.uow.run(

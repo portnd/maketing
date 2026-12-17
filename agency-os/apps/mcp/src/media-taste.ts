@@ -1,37 +1,49 @@
 import { PASSING_SCORE } from '@agency-os/content/contract';
 
 /**
- * The house taste (ADR 0054), in rules a maker can follow and a reviewer can check. "Elegant" on
- * its own changes nothing; a margin, a type size and a tempo do.
+ * The house standard for media (ADR 0054, 0058): what the founder liked and refused, as rules a
+ * maker can follow and a reviewer can check. "Elegant" on its own changes nothing; a ground
+ * colour, a type size and a reading time do.
  */
 
-export const ART_DIRECTION = `Art direction. The work should look calm, expensive and deliberate, as if an art director signed it:
-- One idea per piece, said in one sentence before you make it. If a picture needs two ideas, make two pictures.
-- Space is the luxury. Leave at least 40% of the frame quiet, keep margins of at least 7% of the width, and align everything to one edge or one axis.
-- Type: one family, at most three sizes, two weights. On a 1080-wide frame the smallest words are 32 px and the headline is at least twice the body. Thai needs a line height of 1.3 or more and a font with real Thai letters. No outlines, shadows, glows, stretched or gradient letters.
-- Colour: two neutrals and one accent, taken from the brand or from the photo itself. No neon, no rainbow gradient.
-- Light and material: one soft light from one side, true skin, real texture. Refuse plastic skin, floating sparkles, fake bokeh, glossy 3D and anything that says "AI" at first sight.
-- Nothing decorative that does no work: no stickers, starbursts, clip art, emoji, stock smiles, or badges such as "best" and "hot".
-- The product is the hero: sharp, uncropped, never under the words.
-- Motion: one move per shot, slow in and slow out. Words stay up long enough to read twice. The last frame holds for 2 seconds and still works as a still picture.
-- Make two or three really different directions for anything new, keep the best one, and say in one line why it won. Never show the first attempt because it is the first.
-- The brand comes before the house: its art direction note, colours, fonts and real photos win over any rule of style here.`;
+export const ART_DIRECTION = `Art direction. A stranger stops, smiles or wonders, and remembers one thing. Nobody thinks "template":
+- One idea per piece, carried by something from everyday life that already says it. Ask "what thing in life already says this?" No hidden price: a receipt that prints line by line and stops at the price. Open early: a clock, the sun and an orange in one circle that never moves. Do not peel: a sheet whose corner asks to be peeled. The thing brings its own colour, letters and movement. Start from the message, never from a style. Test: cover the logo; if a rival could use it for another message, it is decoration, so start again.
+- A photo with words laid over it is not an idea. Neither is a block of flat colour stacked on a photo, a price in big numerals, or rounded cards on a flat ground. Any of these as the whole piece fails.
+- Every piece is a new world. It shares no ground colour, headline typeface, way of moving or opening picture with the brand's earlier pieces. What stays the same is small: the brand's name in one face, size and corner, the closing sign, the voice, and the product shown large and true.
+- One strong ground colour, sure of itself, with type of the opposite lightness. Pale on pale is weak. Brown, grey and dark photos sink in a feed.
+- The headline is big: it fills the width and reads at phone size in half a second. Its typeface has character. Plain interface faces (Sukhumvit, Sarabun, IBM Plex, Noto, Anuphan) are for small print only. One sentence stands whole, level, in one size. English only in words a Thai viewer knows at once. One small Thai line beside it carries the detail, at least 32 px on a 1080-wide frame, line height 1.3 or more.
+- One loud thing, then a long drop: the next size is a quarter of it or less.
+- The product is sharp, whole and large, and the hand or person leads the eye to the words. Nothing covers a letter, and no word lies on the product, a hand or a face. A limb enters from the edge and never ends inside the frame. Hands stand as their owner sees them.
+- Choose a picture by its product first (clean, sharp, well lit), then by its gesture. A frame taken from a small video is soft: enlarge nothing beyond its own pixels.
+- No outline, glow, sticker, starburst, clip art, emoji, or badge such as "best" and "hot".
+- The brand comes before the house: its own standard, colours, typefaces and real photos win over any rule of style here.`;
 
-/** What separates an advertising film from words that move (ADR 0054). */
-export const FILM_DIRECTION = `Film direction, for every video. It is a short advertising film, not a slide show:
-- Write the treatment first, in five lines: the feeling it leaves, the one idea, the signature shot people remember, the light, and the last frame. If no shot is worth pausing on, think again before making anything.
-- Let pictures carry it. Words appear in at most a third of the shots, 2 to 6 words at a time. A clip that still works as a set of posters is a slide show: refuse it.
-- Open on the strongest picture: movement, texture or a question in the first second, never a logo or a title card.
-- Film like a cinematographer: for each shot name the size (macro, close, medium, wide), the lens feel, one camera move with a reason (slow push in, slide, follow focus), the light and the sound you imagine. Vary the sizes, and never put two similar shots next to each other.
-- Texture sells craft: gloss, steam, fabric, metal, skin, water, hands at work. Get closer than feels normal, and use slow motion once.
-- One colour grade over the whole clip, with natural skin and real blacks. The product must stand out from its background in every frame, the last one above all.
-- For an AI shot, describe one subject, one action, one move and one light, in 2 to 5 seconds. Start from the brand's real photo when there is one, so it shows the brand's own product. Make several, keep the best, and throw away any with hands, objects or reflections that change shape.
+export const FILM_DIRECTION = `Film direction, for every video. It is a short story, not a slide show:
+- Write the treatment first, in five lines: the feeling it leaves, the one idea, the picture people remember, the light, and the last frame. If no frame is worth pausing on, think again before making anything.
+- Five scenes: question, trouble, answer, proof, offer. The small Thai lines alone, read in order, tell the story. The product is on screen within 3 seconds.
+- The film has one verb (print, rise, slide, peel, flip, pile up, walk, replace, unfold) and every cut uses it. No slow zoom, spin, bounce or pop-in card.
+- Reading time is law. A page with words stands 1 second, plus 1 second for every 10 Thai letters, plus 0.4 for every English word or number, and never under 2.5 seconds. Measure it, never judge it from still frames. Too long? Cut a page, never the time. The whole clip lasts 15 to 34 seconds, the last frame at least 3.5.
+- Open on the strongest picture: never a logo, never a title card. Every frame between the resting ones must be clean too.
+- People and hands move at natural speed, and only in real footage. No hand or person moved by AI.
 - Aim for work nobody would call "made by AI" because the craft is good, never by hiding it: realistic AI pictures and clips keep the label that Meta and the rules here ask for, and never stand in for the brand's real work.`;
+
+export const FINISH = `Finish, for every picture and every time:
+- Body: judge against the original photograph. Count heads, arms, hands and fingers; each joins something. Trace the outline from crown to fingertip and stop at every notch, step or spike. Look into the gaps between fingers, under arms and inside hoops: the new ground shows there, not the old one. Hair is whole or absent, never cut off halfway. Never crop through a joint, fingertip, chin or eye.
+- Skin: calm oily shine, red or dark patches, creases and small marks, and keep pores and knuckle lines. Waxy, blurred or grey skin is a failed retouch. Never change skin colour, a face or a body.
+- The product is never altered: a nail, a dish or a roof shown as the brand's work is the work the customer gets.
+- Keep the originals. Compare before and after side by side at full size, and write down what was done.`;
+
+export const COPY = `Words:
+- Thai as a person speaks it: short, plain, one thought at a time, no stacked clauses, no brochure words. Say each line aloud; would a friend say it?
+- Invite. Never order, forbid or close a door: "no need to call" told customers not to call. Read each line as the customer least like you: older, busy, not good at typing.
+- "High quality", "professional", "attention to detail" and "value for money" are never a point of view. Find the sentence this brand can say and a rival would not dare to.
+- A price says what it buys and what it leaves out, and never stands beside work that costs more.
+- One action at the end, the one the brand's playbook names.`;
 
 export const MUSIC_DIRECTION = `Music and sound:
 - Choose the track before the edit: the cuts follow the music, never the other way round.
 - Take a finished track made by musicians, from a library the brand may use commercially (Canva's, or the platform's own). Never keep the music an AI video tool invents with its clip: the beat drifts, and nobody can fix it. Ask the tool for a silent clip, or mute it, and add the track afterwards.
-- One steady beat from start to end: about 70 to 100 BPM for calm and premium, 100 to 120 for bright and quick. Few instruments, no singing over words, nothing that sounds like a ringtone or a corporate video.
+- One steady beat from start to end, with bass, groove and attitude. Nothing tagged corporate, uplifting, inspiring or motivational, no ukulele, glockenspiel or claps. Every clip of a brand has its own song. When a person liked a song, never move the part they heard.
 - Cut and reveal words on the beat, start on the first beat of a bar, and end on the end of a phrase or with a short fade, never in the middle of a bar.
 - The piece must make complete sense with the sound off.
 - You cannot hear. Never say that music fits, sounds good or is in time. Describe what you chose and why, and ask a person to listen to the end.
@@ -46,10 +58,10 @@ export const CONTROL = `How much control each way gives, most first:
 5. A clip made whole by AI: never the same twice and not correctable in detail. Use it for a short silent background shot, not for a whole post.`;
 
 export const REVIEW_SCALE = `Score each from 1 to 5. ${String(PASSING_SCORE)} means a good agency would put its name on it; 5 is rare; 3 means fine but forgettable, and it fails:
-- idea: one clear idea that a stranger gets in 2 seconds.
-- composition: balance, quiet space, alignment, and the product as the hero.
-- typography: hierarchy, readable at phone size, Thai set properly.
-- colour: few colours that belong together and to the brand.
+- idea: an everyday thing carries one message that a stranger gets in 2 seconds. A photo with words on it, however tidy, is at most 2.
+- composition: type and picture made as one, one loud thing, the product whole, large and uncovered.
+- typography: a headline with character that fills the width, read at phone size in half a second, Thai set properly.
+- colour: one sure ground that stops a thumb in a grey feed, and that the brand's other pieces do not have.
 - finish: nothing wrong at all: Thai spelling, vowels and tone marks, prices against the post, hands and fingers, edges, crops, words in the safe zone, sharpness, the right size and format.
-- brand_fit: could only be this brand, and shows nothing the brand does not do.
-- pacing (video only): the first 2 seconds hold you, words can be read, nothing drags, and the end is finished.`;
+- brand_fit: could only be this brand, shows nothing the brand does not do, and stands beside the brand's reference pieces without shame. Put them side by side on one sheet: weaker than they are is at most 3, and so is a piece that looks like one of them.
+- pacing (video only): the first 2 seconds hold you, every line stands for its reading time when measured, nothing drags, and the end is finished.`;

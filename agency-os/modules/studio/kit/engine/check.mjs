@@ -1,0 +1,109 @@
+// Pure rules for a post. No browser, no files: everything comes in as data, problems come out as text.
+export const SAFE = {
+  feed: { l: 40, r: 1040, t: 40, b: 1310 },
+  story: { l: 60, r: 1020, t: 250, b: 1590 },
+};
+const digits = (s) => s.match(/\d[\d,]*/g) || [];
+
+export function checkWords(post, brand, lib, today = new Date()) {
+  const out = [],
+    all = post.scenes.map((s) => [s.word, s.punch, s.label].filter(Boolean).join(' ')),
+    caption = post.caption || '';
+  const text = [...all, caption].join('\n');
+  if (!post.id || !post.job)
+    out.push('post needs an id and a job: what should the reader do next?');
+  if (!caption) out.push('post has no caption');
+  const facts = (post.facts || [])
+    .map((id) => {
+      if (!brand.facts[id]) out.push(`unknown fact "${id}"`);
+      return brand.facts[id];
+    })
+    .filter(Boolean);
+  const allowed = new Set(
+    [...facts, brand.facts.place]
+      .flatMap((f) => f.numbers)
+      .concat(post.allow || [])
+      .flatMap(digits),
+  );
+  for (const n of digits(text))
+    if (!allowed.has(n)) out.push(`number ${n} is not in any listed fact`);
+  for (const f of facts)
+    if (!text.includes(f.mustSay)) out.push(`the fact needs the words "${f.mustSay}"`);
+  // a price must say what it buys in the same scene
+  post.scenes.forEach((s, i) => {
+    for (const f of facts)
+      for (const n of f.numbers.filter((n) => /\d{3}/.test(n)))
+        if (all[i].includes(n) && !all[i].includes(f.mustSay))
+          out.push(`scene ${i + 1}: ${n} appears without "${f.mustSay}"`);
+  });
+  let bare = text;
+  for (const c of brand.approvedClaims || []) bare = bare.split(c.text).join('');
+  for (const w of brand.forbidden)
+    if (bare.toLowerCase().includes(w.toLowerCase())) out.push(`forbidden words: ${w}`);
+  for (const s of post.scenes) {
+    const p = lib[s.picture];
+    if (!p) {
+      out.push(`no picture "${s.picture}" in the library`);
+      continue;
+    }
+    if (p.kind === 'stock') {
+      if (!p.licenceChecked || !p.page) out.push(`${s.picture}: licence not checked`);
+      if (/งานจริง|ผลงาน|real work/i.test([s.word, s.punch, s.label].join(' ')))
+        out.push(`${s.picture}: a stock picture is called the brand's work`);
+    }
+    // a reserve picture has a condition; the post says in words how it meets it
+    if (p.status?.startsWith('reserve') && !post.meets?.[s.picture])
+      out.push(`${s.picture}: ${p.status}`);
+    if (p.use === 'campaign' && !post.campaign)
+      out.push(`${s.picture}: loud picture, campaign posts only`);
+    if (s.word && s.word.length > 14) out.push(`headline "${s.word}" is longer than 14 letters`);
+  }
+  const used = post.scenes.map((s) => s.picture);
+  if (new Set(used).size < used.length) out.push('the same picture is used twice');
+  if (brand.contact && !caption.includes(brand.contact))
+    out.push(`the caption never says how to reach the brand: ${brand.contact}`);
+  if (post.until && new Date(post.until + 'T23:59:59+07:00') < today)
+    out.push(`expired on ${post.until}`);
+  return out;
+}
+
+// no picture goes out before its skin is retouched, its body checked and a pair of eyes has seen it; a changed file needs all three again
+export const SKIN = ['retouched', 'clean', 'none'];
+export function checkFinish(post, lib, hash = () => null) {
+  const out = [];
+  for (const id of new Set(post.scenes.map((s) => s.picture))) {
+    const p = lib[id],
+      f = p?.finish;
+    if (!p) continue;
+    if (!f) {
+      out.push(`${id}: not retouched and checked yet, run engine/finish.mjs`);
+      continue;
+    }
+    if (!SKIN.includes(f.skin)) out.push(`${id}: nobody said what was done to the skin`);
+    if (f.body === 'FAIL' && !f.hidden) out.push(`${id}: a body part is missing`);
+    if (!f.looked) out.push(`${id}: nobody has looked at the retouch sheet`);
+    const now = hash(id);
+    if (now && now !== f.file) out.push(`${id}: the picture changed after it was checked`);
+  }
+  return out;
+}
+
+// reasons a finished post must wait for a person
+export const holds = (post, lib) => [
+  ...new Set([
+    ...(post.hold ? [post.hold] : []),
+    ...post.scenes.map((s) => lib[s.picture]?.hold).filter(Boolean),
+  ]),
+];
+
+// what every brand.json has to say before anything can be drawn
+export const checkBrand = (b) => [
+  ...['name', 'shopLabel'].filter((k) => !b[k]).map((k) => `${k} is missing`),
+  ...(b.end?.word && b.end.lines?.length ? [] : ['end needs a word and its lines']),
+  ...(b.facts && typeof b.facts === 'object'
+    ? b.facts.place
+      ? []
+      : ['facts.place is missing']
+    : ['facts is missing']),
+  ...(Array.isArray(b.forbidden) ? [] : ['forbidden is missing']),
+];

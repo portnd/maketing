@@ -1,5 +1,10 @@
 import {
+  MAX_PLAN_IDEA_CHARS,
+  MAX_PLAN_LINE_CHARS,
+  MAX_PLAN_LINES,
+  MAX_PLAN_MESSAGE_CHARS,
   MAX_PRODUCTION_NOTE_CHARS,
+  MIN_PLAN_REJECTED,
   PRODUCTION_KINDS,
   PRODUCTION_STATUSES,
 } from '@agency-os/content';
@@ -13,6 +18,25 @@ const tenantParams = z.object({ tenantId: z.uuid() });
 const brandParams = tenantParams.extend({ brandId: z.uuid() });
 const itemParams = brandParams.extend({ itemId: z.uuid() });
 
+const planLine = z.string().min(1).max(MAX_PLAN_LINE_CHARS);
+const look = z.strictObject({
+  ground: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .describe('The main ground colour'),
+  typeface: planLine.describe('The headline face'),
+  motion: planLine.describe('The one way it moves'),
+  opening: planLine.describe('What the first picture shows'),
+});
+const plan = z.strictObject({
+  message: z.string().min(1).max(MAX_PLAN_MESSAGE_CHARS),
+  idea: z.string().min(1).max(MAX_PLAN_IDEA_CHARS),
+  rejected: z.array(planLine).min(MIN_PLAN_REJECTED).max(MAX_PLAN_LINES),
+  look,
+  material: z.array(planLine).min(1).max(MAX_PLAN_LINES),
+  facts: z.array(z.strictObject({ says: planLine, source: planLine })).max(MAX_PLAN_LINES),
+});
+
 /** An order as every route of the queue answers it. */
 export const jobView = z.object({
   id: z.uuid(),
@@ -25,6 +49,7 @@ export const jobView = z.object({
   steps: z
     .array(z.object({ at: z.iso.datetime(), note: z.string() }))
     .describe('What the worker said it was doing, oldest first'),
+  plan: plan.optional().describe('What the piece is going to be, once its worker wrote it down'),
   requestedAt: z.iso.datetime(),
   takenAt: z.iso.datetime().optional(),
   finishedAt: z.iso.datetime().optional(),
@@ -133,6 +158,57 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
           requireTenantScope(request.principal),
           request.params.brandId,
           request.params.itemId,
+        ),
+      ),
+  );
+
+  app.get(
+    `${brand}/production/looks`,
+    {
+      config: { access: access.tenant('content.draft.read') },
+      schema: {
+        summary: "How the brand's newest pieces look",
+        description:
+          'The looks of at most nine planned pieces, newest first. A new piece shares no part of ' +
+          'its look with them.',
+        tags: ['content'],
+        params: brandParams,
+        response: { 200: z.object({ looks: z.array(look) }) },
+      },
+    },
+    async (request) => ({
+      looks: [
+        ...unwrap(
+          await production.looks(requireTenantScope(request.principal), request.params.brandId),
+        ),
+      ],
+    }),
+  );
+
+  app.put(
+    `${brand}/production/:jobId/plan`,
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: 'Write down what a taken piece is going to be',
+        description:
+          'Needed before the worker of a new piece can submit it. 400 `plan_incomplete` when a ' +
+          'part is missing; 409 `ground_repeats`, `typeface_repeats`, `motion_repeats` or ' +
+          '`opening_repeats` when one of the newest pieces already looks like that; 409 ' +
+          '`not_yours` when the order was given to somebody else. Sending it again replaces it.',
+        tags: ['content'],
+        params: brandParams.extend({ jobId: z.uuid() }),
+        body: z.strictObject({ attempt: z.number().int().min(1), plan }),
+        response: { 200: jobView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await production.plan(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.jobId,
+          request.body,
         ),
       ),
   );

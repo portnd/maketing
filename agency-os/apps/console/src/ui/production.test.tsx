@@ -53,6 +53,20 @@ describe('WorkStatus', () => {
     expect(done).toEqual(['10:05ดูผลโพสต์เก่า', '10:20สำรวจคู่แข่ง']);
   });
 
+  it('shows the idea Claude chose, once there is one', () => {
+    const look = { ground: '#fbe571', typeface: 'Mono', motion: 'prints', opening: 'a receipt' };
+    const plan = {
+      message: 'สีเจล 750',
+      idea: 'ใบเสร็จที่พิมพ์แล้วหยุดที่ 750',
+      rejected: ['ก', 'ข'],
+      look,
+      material: ['รูปของร้าน'],
+      facts: [],
+    };
+    render(<WorkStatus job={job({ status: 'working', plan, steps })} now={NOW} />);
+    expect(screen.getByText('ใบเสร็จที่พิมพ์แล้วหยุดที่ 750')).toBeTruthy();
+  });
+
   it('says it started before the first report', () => {
     render(<WorkStatus job={job({ status: 'working', takenAt: AT })} now={NOW} />);
     expect(screen.getByText(/รับงานแล้วเมื่อ 10:00/)).toBeTruthy();

@@ -60,7 +60,11 @@ import { fakeBooking } from './booking-fakes.js';
 import { fakeLocalSearch } from './local-search-fakes.js';
 import { fakeReporting } from './reporting-fakes.js';
 import { fakeContentMedia } from './content-media-fakes.js';
-import { fakeContentIdeas, fakeContentProduction } from './content-production-fakes.js';
+import {
+  fakeContentIdeas,
+  fakeContentProduction,
+  fakeContentWorkshop,
+} from './content-production-fakes.js';
 import { fakeContentPublishing } from './content-publishing-fakes.js';
 import { fakeMedia } from './media-fakes.js';
 import { fakeFeedback } from './feedback-fakes.js';
@@ -1314,6 +1318,7 @@ export interface TestApi {
   contentMediaPort: ReturnType<typeof fakeContentMedia>;
   contentProductionPort: ReturnType<typeof fakeContentProduction>;
   contentIdeasPort: ReturnType<typeof fakeContentIdeas>;
+  contentWorkshopPort: ReturnType<typeof fakeContentWorkshop>;
   contentPublishingPort: ReturnType<typeof fakeContentPublishing>;
   mediaPort: ReturnType<typeof fakeMedia>;
   feedbackPort: ReturnType<typeof fakeFeedback>;
@@ -1365,6 +1370,7 @@ export async function createTestApi(
   const contentMediaPort = fakeContentMedia();
   const contentProductionPort = fakeContentProduction();
   const contentIdeasPort = fakeContentIdeas();
+  const contentWorkshopPort = fakeContentWorkshop();
   const contentPublishingPort = fakeContentPublishing();
   const mediaPort = fakeMedia();
   const feedbackPort = fakeFeedback();
@@ -1415,6 +1421,7 @@ export async function createTestApi(
     contentMedia: contentMediaPort,
     contentProduction: contentProductionPort,
     contentIdeas: contentIdeasPort,
+    contentWorkshop: contentWorkshopPort,
     contentPublishing: contentPublishingPort,
     media: mediaPort,
     feedback: feedbackPort,
@@ -1449,6 +1456,7 @@ export async function createTestApi(
     contentMediaPort,
     contentProductionPort,
     contentIdeasPort,
+    contentWorkshopPort,
     contentPublishingPort,
     mediaPort,
     feedbackPort,

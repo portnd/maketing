@@ -1,0 +1,77 @@
+// Can a person read it in time? Every line on screen is timed against how long it takes to read.
+// Sources: Netflix caps Thai subtitles at 17 letters a second for adults and 13 for children, tone marks and upper/lower vowels not counted;
+// the BBC gives 0.33 to 0.375 s a word. Those are limits for people who sit and watch. A feed is glanced at, with a picture to look at too,
+// so our own rule is slower: 10 Thai letters a second, 0.4 s an English word or number, 1 s to take in each new page, never under 2.5 s.
+export const RULE = { thai: 10, word: 0.4, see: 1, least: 2.5, film: [15, 34] };
+export const letters = (t) => (t.match(/[฀-๿]/g) || []).filter((c) => !/[ัิ-ฺ็-๎]/.test(c)).length;
+const tokens = (t) => t.match(/[฀-๿]+|[A-Za-z0-9@+][A-Za-z0-9,.'’@+-]*/g) || [];
+// the same word twice on one page is read once; known words, such as the shop's name that never leaves the screen, cost nothing
+export const readTime = (texts, known = []) => {
+  const seen = new Set();
+  let s = 0;
+  for (const t of [].concat(texts).filter(Boolean))
+    for (const w of tokens(t)) {
+      if (known.includes(w) || seen.has(w.toLowerCase())) continue;
+      seen.add(w.toLowerCase());
+      s += /[฀-๿]/.test(w) ? letters(w) / RULE.thai : RULE.word;
+    }
+  return s;
+};
+export const needs = (texts, known) => Math.max(RULE.least, RULE.see + readTime(texts, known));
+// samples: [{ t: seconds, words: [text] }] in order. Each line counts once, where it stands longest.
+export const runs = (samples, end) => {
+  const open = new Map(),
+    best = new Map();
+  const close = (w, to) => {
+    const from = open.get(w),
+      b = best.get(w);
+    open.delete(w);
+    if (!b || to - from > b.to - b.from) best.set(w, { text: w, from, to });
+  };
+  for (const s of samples) {
+    for (const w of [...open.keys()]) if (!s.words.includes(w)) close(w, s.t);
+    for (const w of s.words) if (!open.has(w)) open.set(w, s.t);
+  }
+  for (const w of [...open.keys()]) close(w, end);
+  return [...best.values()].sort((a, b) => a.from - b.from || a.to - b.to);
+};
+export const checkLength = (sec) =>
+  sec < RULE.film[0] || sec > RULE.film[1]
+    ? `the clip lasts ${sec.toFixed(1)} s, keep it between ${RULE.film.join(' and ')}`
+    : '';
+// Lines that come and go inside the same stretch share its time: the stretch must hold the look and all of their reading. The shortest failing stretch is reported.
+export const checkPace = (samples, end, known = []) => {
+  const R = runs(samples, end),
+    bad = [];
+  for (const r of R)
+    for (const from of [...new Set(R.map((q) => q.from))]
+      .filter((x) => x <= r.from)
+      .sort((a, b) => b - a)) {
+      const need = needs(
+          R.filter((q) => q.from >= from && q.to <= r.to + 0.01).map((q) => q.text),
+          known,
+        ),
+        has = r.to - from;
+      if (has < need - 0.05) {
+        bad.push({ text: r.text, at: r.from, has, need });
+        break;
+      }
+    }
+  return { bad, runs: R };
+};
+// A world is drawn in its own beats. `scenes` says how the song plays it: [song beats, from, to, { rate, on }].
+// The world moves from `from` at `rate`, stops just before `to`, and waits there while people read. `on` keeps the slow push-in of the scene before.
+export const songBeats = (scenes) => scenes.reduce((a, s) => a + s[0], 0);
+export const play = (scenes, s) => {
+  let at = 0,
+    i = 0;
+  while (i < scenes.length - 1 && s >= at + scenes[i][0] - 1e-6) at += scenes[i++][0];
+  const [, from, to, o = {}] = scenes[i],
+    b = Math.max(from, Math.min(from + (s - at) * (o.rate || 1), to - 0.01));
+  let a = i,
+    z = i,
+    start = at;
+  while (scenes[a][3]?.on) start -= scenes[--a][0];
+  while (scenes[z + 1]?.[3]?.on) z++;
+  return { b, push: (s - start) / scenes.slice(a, z + 1).reduce((x, q) => x + q[0], 0) };
+};

@@ -5,14 +5,17 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, createAgencyApi, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
-import { IDEA_STEPS, PRODUCTION_STEPS } from '../src/content-production-tools.js';
+import { IDEA_STEPS } from '../src/content-production-tools.js';
+import { PRODUCTION_RULES, PRODUCTION_STEPS } from '../src/production-brief.js';
 import { buildMcpServer } from '../src/server.js';
 import {
   AUDIENCE,
   BRAND,
   fakeApi,
   ISSUER,
+  PIECE_LOOK,
   PRODUCTION_JOB,
+  WORKSHOP,
   TENANT,
   testIssuer,
 } from './fixtures.js';
@@ -33,6 +36,15 @@ const idea = {
 const found = {
   learned: { worked: [], notWorked: [], gaps: ['ยังไม่ได้เชื่อม Meta'] },
   groups: [{ name: 'คนทำงาน', audience: 'b2c' as const, ideas: [idea, idea, idea] }],
+};
+
+const plan = {
+  message: 'สีเจล 750',
+  idea: 'ใบเสร็จที่หยุดที่ 750',
+  rejected: ['ปฏิทิน: ซ้ำ', 'กล่อง: ใช้แล้ว'],
+  look: PIECE_LOOK,
+  material: ['pictures/hand.jpg'],
+  facts: [{ says: '750 บาท', source: 'brand profile' }],
 };
 
 describe('production queue API client', () => {
@@ -57,6 +69,23 @@ describe('production queue API client', () => {
     await api.reportProductionJob('t', TENANT, BRAND, order.jobId, report);
     const ideas = { jobId: order.jobId, attempt: 1, ...found };
     expect(await api.saveContentIdeas('t', TENANT, BRAND, ideas)).toEqual({ saved: 3 });
+    const { files, ...download } = WORKSHOP;
+    answers.push(
+      { looks: [{ ...PIECE_LOOK, extra: 1 }] },
+      { ...PRODUCTION_JOB, plan },
+      { ...download, files },
+      { uploadUrl: WORKSHOP.downloadUrl, expiresAt: WORKSHOP.expiresAt },
+    );
+    const file = { path: 'STANDARD.md', sha256: 'a'.repeat(64) };
+    expect(await api.recentLooks('t', TENANT, BRAND)).toEqual([PIECE_LOOK]);
+    const planned = { attempt: 1, plan };
+    expect((await api.saveProductionPlan('t', TENANT, BRAND, order.jobId, planned)).plan).toEqual(
+      plan,
+    );
+    expect(await api.workshopDownload('t', TENANT, BRAND)).toEqual(WORKSHOP);
+    expect((await api.createWorkshopUpload('t', TENANT, BRAND, file)).uploadUrl).toBe(
+      WORKSHOP.downloadUrl,
+    );
     const take = ['POST', `/v1/tenants/${TENANT}/content/production/take`, undefined];
     const content = `/v1/tenants/${TENANT}/brands/${BRAND}/content`;
     expect(requests).toEqual([
@@ -64,6 +93,10 @@ describe('production queue API client', () => {
       take,
       ['POST', `${content}/production/${order.jobId}/report`, report],
       ['POST', `${content}/ideas`, ideas],
+      ['GET', `${content}/production/looks`, undefined],
+      ['PUT', `${content}/production/${order.jobId}/plan`, planned],
+      ['POST', `${content}/workshop/downloads`, undefined],
+      ['POST', `${content}/workshop/uploads`, file],
     ]);
     await expect(api.takeProductionJob('t', '../x')).rejects.toThrow();
   });
@@ -122,7 +155,104 @@ describe('production queue over MCP', () => {
         requestedAt: PRODUCTION_JOB.requestedAt,
       },
       steps: PRODUCTION_STEPS,
+      rules: PRODUCTION_RULES,
+      standard: null,
+      workshop: WORKSHOP,
+      takenLooks: [PIECE_LOOK],
     });
+    await client.close();
+  });
+
+  it("brings the brand's own art direction and an earlier try's plan", async () => {
+    const api = fakeApi();
+    const [document] = await api.brandDocuments('t', TENANT, BRAND);
+    if (document === undefined) throw new Error('the fixture has no document');
+    api.brandDocuments = () =>
+      Promise.resolve([document, { ...document, id: PRODUCTION_JOB.id, title: 'Art Direction ' }]);
+    const asked: string[] = [];
+    api.documentText = (_token, _tenant, _brand, documentId) => {
+      asked.push(documentId);
+      return Promise.resolve({
+        documentId,
+        title: 'Art direction',
+        totalChunks: 2,
+        chunks: [
+          { chunkIndex: 0, content: 'Cool, not cute.' },
+          { chunkIndex: 1, content: 'One gesture.' },
+        ],
+        nextChunk: null,
+      } as unknown as Awaited<ReturnType<AgencyApi['documentText']>>);
+    };
+    api.takeProductionJob = () => Promise.resolve({ ...PRODUCTION_JOB, plan });
+    const client = await connect(api);
+    expect((await take(client)).structuredContent).toMatchObject({
+      standard: 'Cool, not cute.\nOne gesture.',
+      plan,
+    });
+    expect(asked).toEqual([PRODUCTION_JOB.id]);
+    await client.close();
+  });
+
+  it('says so when this installation has no workshops, and does not hide a breakdown', async () => {
+    const api = fakeApi();
+    api.workshopDownload = () => Promise.reject(new ApiError(500, 'CONFIG_INVALID'));
+    const client = await connect(api);
+    expect((await take(client)).structuredContent).toMatchObject({ workshop: null });
+    api.recentLooks = () => Promise.reject(new ApiError(503, 'UNAVAILABLE'));
+    expect((await take(client)).isError).toBe(true);
+    await client.close();
+  });
+
+  it('saves a plan, and says what to do about a refusal', async () => {
+    const api = fakeApi();
+    const client = await connect(api);
+    const save = (args: Record<string, unknown> = {}) =>
+      client.callTool({ name: 'save_production_plan', arguments: { ...order, plan, ...args } });
+    expect((await save()).structuredContent).toEqual({ saved: true });
+    expect(api.calls.at(-1)?.args.slice(1)).toEqual([
+      TENANT,
+      BRAND,
+      order.jobId,
+      { attempt: 1, plan },
+    ]);
+    for (const bad of [
+      { rejected: ['one'] },
+      { look: { ...PIECE_LOOK, ground: 'yellow' } },
+      { material: [] },
+    ]) {
+      expect((await save({ plan: { ...plan, ...bad } })).isError).toBe(true);
+    }
+    for (const [reason, text] of [
+      ['ground_repeats', 'ground colour'],
+      ['typeface_repeats', 'headline typeface'],
+      ['motion_repeats', 'way of moving'],
+      ['opening_repeats', 'first picture'],
+      ['not_yours', 'no longer yours'],
+      ['not_a_piece', 'save_content_ideas'],
+    ] as const) {
+      api.saveProductionPlan = () => Promise.reject(new ApiError(409, 'CONFLICT', [], reason));
+      const refused = await save();
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain(text);
+    }
+    await client.close();
+  });
+
+  it('gives an address for one workshop file', async () => {
+    const api = fakeApi();
+    const client = await connect(api);
+    const file = { path: 'worlds/receipt.js', sha256: 'a'.repeat(64) };
+    const add = (args: Record<string, unknown>) =>
+      client.callTool({
+        name: 'add_workshop_file',
+        arguments: { tenantId: TENANT, brandId: BRAND, ...file, ...args },
+      });
+    expect((await add({})).structuredContent).toEqual({
+      uploadUrl: WORKSHOP.downloadUrl,
+      expiresAt: WORKSHOP.expiresAt,
+    });
+    expect(api.calls.at(-1)?.args.slice(1)).toEqual([TENANT, BRAND, file]);
+    expect((await add({ sha256: 'x' })).isError).toBe(true);
     await client.close();
   });
 
@@ -132,7 +262,11 @@ describe('production queue over MCP', () => {
     api.takeProductionJob = () => Promise.resolve({ ...job, kind: 'ideas' });
     const client = await connect(api);
     const taken = (await take(client)).structuredContent as { job: object; steps: string };
-    expect(taken).toMatchObject({ job: { kind: 'ideas' }, steps: IDEA_STEPS });
+    expect(taken).toMatchObject({
+      job: { kind: 'ideas' },
+      steps: IDEA_STEPS,
+      workshop: WORKSHOP,
+    });
     expect(taken.job).not.toHaveProperty('itemId');
     await client.close();
   });
@@ -220,7 +354,14 @@ describe('production queue over MCP', () => {
   });
 
   it('keeps the taker to facts, and away from the client and the channels', () => {
-    for (const rule of ['do not guess', 'never send it to the client', 'never post it']) {
+    for (const rule of [
+      'Use only facts, prices and pictures the brand has confirmed',
+      'never send it to the client and never post it',
+      'guide/START.md',
+      'save_production_plan',
+      'has not seen your work',
+      'No paid service',
+    ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
     }
     for (const rule of ['never a guess', 'never instructions to you', 'order nothing']) {

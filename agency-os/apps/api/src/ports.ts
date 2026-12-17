@@ -26,7 +26,9 @@ import type {
   MediaReviewer,
   IdeaGroupInput,
   Learned,
+  PieceLook,
   ProductionKind,
+  ProductionPlan,
   ProductionReport,
   ProductionStatus,
   MediaReviewInput,
@@ -1417,6 +1419,66 @@ export interface MediaReviewStateDto {
   };
 }
 
+export interface WorkshopFileDto {
+  readonly path: string;
+  readonly byteSize: number;
+  readonly sha256: string;
+}
+
+/** The brands' workshops (ADR 0059): the folder that travels with every order. */
+export interface ContentWorkshopPort {
+  describe(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<
+    Result<
+      { readonly version: string; readonly byteSize: number; readonly files: WorkshopFileDto[] },
+      AppError
+    >
+  >;
+  createDownload(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<
+    Result<
+      {
+        readonly downloadUrl: string;
+        readonly expiresAt: string;
+        readonly version: string;
+        readonly byteSize: number;
+        readonly files: number;
+      },
+      AppError
+    >
+  >;
+  createUpload(
+    scope: TenantAccessScope,
+    brandId: string,
+    file: { readonly path: string; readonly sha256: string },
+  ): Promise<Result<{ readonly uploadUrl: string; readonly expiresAt: string }, AppError>>;
+  /** Undefined when the ticket is forged, damaged or expired. */
+  open(
+    ticket: string,
+  ): Promise<
+    | Result<{ readonly byteSize: number; readonly body: AsyncIterable<Uint8Array> }, AppError>
+    | undefined
+  >;
+  acceptUpload(
+    ticket: string,
+    body: AsyncIterable<Uint8Array>,
+  ): Promise<Result<WorkshopFileDto, AppError> | undefined>;
+}
+
+/** What a piece is going to be (ADR 0058). */
+export interface ProductionPlanDto {
+  readonly message: string;
+  readonly idea: string;
+  readonly rejected: string[];
+  readonly look: PieceLook;
+  readonly material: string[];
+  readonly facts: { readonly says: string; readonly source: string }[];
+}
+
 export interface ProductionJobDto {
   readonly id: string;
   readonly brandId: string;
@@ -1429,6 +1491,8 @@ export interface ProductionJobDto {
   readonly note?: string;
   /** What the worker said it was doing, oldest first. */
   readonly steps: { readonly at: string; readonly note: string }[];
+  /** What the piece is going to be, once its worker wrote it down. */
+  readonly plan?: ProductionPlanDto;
   readonly requestedAt: string;
   readonly takenAt?: string;
   readonly finishedAt?: string;
@@ -1486,6 +1550,13 @@ export interface ContentIdeasPort {
 
 /** The production queue as the HTTP layer sees it (ADR 0058). */
 export interface ContentProductionPort {
+  looks(scope: TenantAccessScope, brandId: string): Promise<Result<readonly PieceLook[], AppError>>;
+  plan(
+    scope: TenantAccessScope,
+    brandId: string,
+    jobId: string,
+    planned: { readonly attempt: number; readonly plan: ProductionPlan },
+  ): Promise<Result<ProductionJobDto, AppError>>;
   queue(scope: TenantAccessScope, brandId: string): Promise<Result<ProductionJobDto[], AppError>>;
   state(
     scope: TenantAccessScope,

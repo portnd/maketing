@@ -179,7 +179,15 @@ export function mediaReviewStatus(
   assets: readonly Reviewed[],
   latest: ReviewVerdict | undefined,
 ): MediaReviewStatus {
-  if (!needsMediaReview(assets)) return 'not_needed';
+  return reviewOf(assets, latest, needsMediaReview(assets));
+}
+
+function reviewOf(
+  assets: readonly Reviewed[],
+  latest: ReviewVerdict | undefined,
+  needed: boolean,
+): MediaReviewStatus {
+  if (!needed) return 'not_needed';
   if (latest === undefined) return 'missing';
   const same =
     latest.assetIds.length === assets.length &&
@@ -196,8 +204,14 @@ export function mediaReviewStatus(
 export function checkMediaReviewed(
   assets: readonly Reviewed[],
   latest: ReviewVerdict | undefined,
+  /** Also files that could go out on the approval alone: what Claude made is always looked at. */
+  always = false,
 ): Result<void, AppError> {
-  const status = mediaReviewStatus(assets, latest);
+  const status = reviewOf(
+    assets,
+    latest,
+    needsMediaReview(assets) || (always && assets.length > 0),
+  );
   if (status === 'not_needed' || status === 'passed' || status === 'awaiting_listener') {
     return ok(undefined);
   }

@@ -75,6 +75,7 @@ export {
   type MediaOrigin,
   type MediaSource,
 } from './domain/media.js';
+export { MAX_WORKSHOP_PATH_CHARS } from './domain/workshop.js';
 /** The production queue and the ideas people pick from (ADR 0058). */
 export {
   MAX_BATCH_IDEAS,
@@ -89,6 +90,17 @@ export {
   type IdeaGroupInput,
   type Learned,
 } from './domain/ideas.js';
+export {
+  LOOK_PARTS,
+  MAX_PLAN_IDEA_CHARS,
+  MAX_PLAN_LINE_CHARS,
+  MAX_PLAN_LINES,
+  MAX_PLAN_MESSAGE_CHARS,
+  MIN_PLAN_REJECTED,
+  RECENT_LOOKS,
+  type PieceLook,
+  type ProductionPlan,
+} from './domain/production-plan.js';
 export {
   MAX_PRODUCTION_NOTE_CHARS,
   PRODUCTION_KINDS,

@@ -7,6 +7,7 @@ import {
   type ContentItem,
   type ContentItemId,
 } from './content-item.js';
+import { createPlan, type PieceLook, type ProductionPlan } from './production-plan.js';
 
 /** An order for ideas, or to make or fix one item, taken by one worker at a time (ADR 0058). */
 
@@ -46,6 +47,8 @@ export interface ProductionJob {
   readonly attempts: number;
   readonly note: string | null;
   readonly steps: readonly ProductionStep[];
+  /** What the piece is going to be; kept when another worker takes over. */
+  readonly plan: ProductionPlan | null;
   readonly requestedBy: Actor;
   readonly requestedAt: Date;
   readonly claimedBy: Actor | null;
@@ -70,6 +73,7 @@ const waiting = (
   attempts: 0,
   note: null,
   steps: [],
+  plan: null,
   requestedBy: order.by,
   requestedAt: order.now,
   claimedBy: null,
@@ -129,6 +133,12 @@ export function takeJob(job: ProductionJob, by: Actor, now: Date): ProductionJob
   };
 }
 
+/** The job, held for another while. */
+export const renewLease = (job: ProductionJob, now: Date): ProductionJob => ({
+  ...job,
+  leaseExpiresAt: new Date(now.getTime() + PRODUCTION_LEASE_MS),
+});
+
 /** What a worker says about the job it holds; handing in the work closes the job by itself. */
 export interface ProductionReport {
   /** `working` keeps the job for another while; `blocked` gives it back to a person. */
@@ -170,13 +180,47 @@ export function reportJob(
   }
   if (report.outcome === 'blocked') return ok(closed(job, 'blocked', note, now));
   return ok({
-    ...job,
+    ...renewLease(job, now),
     note,
     steps: [...job.steps, { at: now, note }].slice(-MAX_PRODUCTION_STEPS),
-    leaseExpiresAt: new Date(now.getTime() + PRODUCTION_LEASE_MS),
   });
 }
 
 /** The item moved: handed in means done, put away means nobody needs it any more. */
 export const settleJob = (job: ProductionJob, as: 'done' | 'cancelled', now: Date): ProductionJob =>
   closed(job, as, null, now);
+
+/** Puts the plan on the job its worker holds, and keeps the job for another while. */
+export function planJob(
+  job: ProductionJob,
+  attempt: number,
+  input: ProductionPlan,
+  earlier: readonly PieceLook[],
+  now: Date,
+): Result<ProductionJob, AppError> {
+  const held = checkHeld(job, attempt);
+  if (!held.ok) return held;
+  if (job.kind === 'ideas') {
+    return err(
+      new AppError('CONFLICT', 'An order for ideas has no plan', {
+        details: { reason: 'not_a_piece' },
+      }),
+    );
+  }
+  const plan = createPlan(input, earlier);
+  return plan.ok ? ok({ ...renewLease(job, now), plan: plan.value }) : plan;
+}
+
+/** The worker of a new piece may hand it in only with a plan; people may always. */
+export function checkPlanned(open: ProductionJob | undefined, by: Actor): Result<void, AppError> {
+  if (!isWorkerOf(open, by) || open?.kind !== 'make' || open.plan !== null) return ok(undefined);
+  return err(
+    new AppError('CONFLICT', 'The piece was made without a plan', {
+      details: { reason: 'plan_missing' },
+    }),
+  );
+}
+
+/** Whether `by` is the one who holds the job now. */
+export const isWorkerOf = (job: ProductionJob | undefined, by: Actor): boolean =>
+  job?.status === 'working' && job.claimedBy?.type === by.type && job.claimedBy.id === by.id;

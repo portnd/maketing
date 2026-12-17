@@ -1,9 +1,30 @@
-import type { IdeaGroupInput, Learned, ProductionReport } from '@agency-os/content/contract';
+import type {
+  IdeaGroupInput,
+  Learned,
+  ProductionPlan,
+  ProductionReport,
+} from '@agency-os/content/contract';
 import { z } from 'zod';
 
 /** The production queue in the Agency OS API (ADR 0058), as the MCP server uses it. */
 
 const uuid = z.uuid();
+
+const lookSchema = z
+  .object({ ground: z.string(), typeface: z.string(), motion: z.string(), opening: z.string() })
+  .strip();
+export type PieceLook = z.output<typeof lookSchema>;
+
+const planSchema = z
+  .object({
+    message: z.string(),
+    idea: z.string(),
+    rejected: z.array(z.string()),
+    look: lookSchema,
+    material: z.array(z.string()),
+    facts: z.array(z.object({ says: z.string(), source: z.string() }).strip()),
+  })
+  .strip();
 
 const productionJobSchema = z
   .object({
@@ -14,6 +35,7 @@ const productionJobSchema = z
     status: z.string(),
     attempt: z.int(),
     note: z.string().optional(),
+    plan: planSchema.optional(),
     requestedAt: z.string(),
   })
   .strip();
@@ -21,6 +43,20 @@ export type ProductionJob = z.output<typeof productionJobSchema>;
 
 const savedSchema = z.object({ saved: z.int() }).strip();
 const maybeJobSchema = z.object({ job: productionJobSchema.nullable() }).strip();
+
+const looksSchema = z.object({ looks: z.array(lookSchema) }).strip();
+const workshopSchema = z
+  .object({
+    downloadUrl: z.url(),
+    expiresAt: z.string(),
+    version: z.string(),
+    byteSize: z.int(),
+    files: z.int(),
+  })
+  .strip();
+export type WorkshopDownload = z.output<typeof workshopSchema>;
+const workshopUploadSchema = z.object({ uploadUrl: z.url(), expiresAt: z.string() }).strip();
+export type WorkshopUpload = z.output<typeof workshopUploadSchema>;
 
 export interface ContentProductionApi {
   /** The workspace's oldest waiting order, now the caller's; null when nothing waits. */
@@ -32,6 +68,23 @@ export interface ContentProductionApi {
     jobId: string,
     report: ProductionReport & { readonly attempt: number },
   ): Promise<ProductionJob>;
+  /** How the brand's newest pieces look, newest first. */
+  recentLooks(token: string, tenantId: string, brandId: string): Promise<readonly PieceLook[]>;
+  saveProductionPlan(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    jobId: string,
+    planned: { readonly attempt: number; readonly plan: ProductionPlan },
+  ): Promise<ProductionJob>;
+  /** An address that gives out the brand's workshop (ADR 0059) for a quarter of an hour. */
+  workshopDownload(token: string, tenantId: string, brandId: string): Promise<WorkshopDownload>;
+  createWorkshopUpload(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    file: { readonly path: string; readonly sha256: string },
+  ): Promise<WorkshopUpload>;
   /** Saves what an order for ideas found, and closes the order. */
   saveContentIdeas(
     token: string,
@@ -48,13 +101,53 @@ export interface ContentProductionApi {
 
 type Send = <S extends z.ZodType>(
   token: string,
-  request: { readonly method: 'POST'; readonly path: string; readonly body?: unknown },
+  request: {
+    readonly method: 'GET' | 'POST' | 'PUT';
+    readonly path: string;
+    readonly body?: unknown;
+  },
   schema: S,
 ) => Promise<z.output<S>>;
 
 export function createContentProductionApi(send: Send): ContentProductionApi {
   const id = (value: string) => encodeURIComponent(uuid.parse(value));
+  const brand = (tenantId: string, brandId: string) =>
+    `/v1/tenants/${id(tenantId)}/brands/${id(brandId)}/content`;
   return {
+    recentLooks: async (token, tenantId, brandId) =>
+      (
+        await send(
+          token,
+          { method: 'GET', path: `${brand(tenantId, brandId)}/production/looks` },
+          looksSchema,
+        )
+      ).looks,
+
+    saveProductionPlan: async (token, tenantId, brandId, jobId, planned) =>
+      send(
+        token,
+        {
+          method: 'PUT',
+          path: `${brand(tenantId, brandId)}/production/${id(jobId)}/plan`,
+          body: planned,
+        },
+        productionJobSchema,
+      ),
+
+    workshopDownload: async (token, tenantId, brandId) =>
+      send(
+        token,
+        { method: 'POST', path: `${brand(tenantId, brandId)}/workshop/downloads` },
+        workshopSchema,
+      ),
+
+    createWorkshopUpload: async (token, tenantId, brandId, file) =>
+      send(
+        token,
+        { method: 'POST', path: `${brand(tenantId, brandId)}/workshop/uploads`, body: file },
+        workshopUploadSchema,
+      ),
+
     takeProductionJob: async (token, tenantId) =>
       (
         await send(

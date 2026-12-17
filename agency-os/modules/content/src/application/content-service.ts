@@ -30,6 +30,7 @@ import {
 } from '../domain/content-item.js';
 import { checkItemMedia, checkSetHasFiles } from '../domain/media.js';
 import { checkMediaReviewed } from '../domain/media-review.js';
+import { checkPlanned, isWorkerOf } from '../domain/production.js';
 import type { ItemMediaSummary } from './media-ports.js';
 import { settleSound } from './media-review-service.js';
 import { settleOnMove } from '../domain/publishing.js';
@@ -486,6 +487,9 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
         const allowed = checkAction(item.status, 'submit');
         if (!allowed.ok) return allowed;
         if (rules === null) return err(noApprovedProfile());
+        const open = await tx.production.openForUpdate(item.id);
+        const planned = checkPlanned(open, command.actor);
+        if (!planned.ok) return planned;
         // The format may have changed since the files were chosen; the approval covers both.
         const files = await tx.media.ofItem(item.brandId, item.id);
         const media = checkItemMedia(item, files);
@@ -496,6 +500,7 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
         const reviewed = checkMediaReviewed(
           files,
           await tx.mediaReviews.latest(item.brandId, item.id),
+          isWorkerOf(open, command.actor),
         );
         if (!reviewed.ok) return reviewed;
         const now = deps.clock.now();

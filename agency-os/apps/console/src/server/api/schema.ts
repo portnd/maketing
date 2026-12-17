@@ -3547,6 +3547,27 @@ export type paths = {
                 /** @enum {string} */
                 kind: 'ideas' | 'make' | 'fix';
                 note?: string;
+                /** @description What the piece is going to be, once its worker wrote it down */
+                plan?: {
+                  facts: {
+                    says: string;
+                    source: string;
+                  }[];
+                  idea: string;
+                  look: {
+                    /** @description The main ground colour */
+                    ground: string;
+                    /** @description The one way it moves */
+                    motion: string;
+                    /** @description What the first picture shows */
+                    opening: string;
+                    /** @description The headline face */
+                    typeface: string;
+                  };
+                  material: string[];
+                  message: string;
+                  rejected: string[];
+                };
                 /** Format: date-time */
                 requestedAt: string;
                 /** @enum {string} */
@@ -3704,6 +3725,27 @@ export type paths = {
                 /** @enum {string} */
                 kind: 'ideas' | 'make' | 'fix';
                 note?: string;
+                /** @description What the piece is going to be, once its worker wrote it down */
+                plan?: {
+                  facts: {
+                    says: string;
+                    source: string;
+                  }[];
+                  idea: string;
+                  look: {
+                    /** @description The main ground colour */
+                    ground: string;
+                    /** @description The one way it moves */
+                    motion: string;
+                    /** @description What the first picture shows */
+                    opening: string;
+                    /** @description The headline face */
+                    typeface: string;
+                  };
+                  material: string[];
+                  message: string;
+                  rejected: string[];
+                };
                 /** Format: date-time */
                 requestedAt: string;
                 /** @enum {string} */
@@ -3775,6 +3817,27 @@ export type paths = {
               /** @enum {string} */
               kind: 'ideas' | 'make' | 'fix';
               note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
               /** Format: date-time */
               requestedAt: string;
               /** @enum {string} */
@@ -3847,6 +3910,27 @@ export type paths = {
               /** @enum {string} */
               kind: 'ideas' | 'make' | 'fix';
               note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
               /** Format: date-time */
               requestedAt: string;
               /** @enum {string} */
@@ -6073,6 +6157,27 @@ export type paths = {
                 /** @enum {string} */
                 kind: 'ideas' | 'make' | 'fix';
                 note?: string;
+                /** @description What the piece is going to be, once its worker wrote it down */
+                plan?: {
+                  facts: {
+                    says: string;
+                    source: string;
+                  }[];
+                  idea: string;
+                  look: {
+                    /** @description The main ground colour */
+                    ground: string;
+                    /** @description The one way it moves */
+                    motion: string;
+                    /** @description What the first picture shows */
+                    opening: string;
+                    /** @description The headline face */
+                    typeface: string;
+                  };
+                  material: string[];
+                  message: string;
+                  rejected: string[];
+                };
                 /** Format: date-time */
                 requestedAt: string;
                 /** @enum {string} */
@@ -6131,6 +6236,27 @@ export type paths = {
               /** @enum {string} */
               kind: 'ideas' | 'make' | 'fix';
               note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
               /** Format: date-time */
               requestedAt: string;
               /** @enum {string} */
@@ -6204,6 +6330,27 @@ export type paths = {
               /** @enum {string} */
               kind: 'ideas' | 'make' | 'fix';
               note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
               /** Format: date-time */
               requestedAt: string;
               /** @enum {string} */
@@ -8152,6 +8299,27 @@ export type paths = {
                 /** @enum {string} */
                 kind: 'ideas' | 'make' | 'fix';
                 note?: string;
+                /** @description What the piece is going to be, once its worker wrote it down */
+                plan?: {
+                  facts: {
+                    says: string;
+                    source: string;
+                  }[];
+                  idea: string;
+                  look: {
+                    /** @description The main ground colour */
+                    ground: string;
+                    /** @description The one way it moves */
+                    motion: string;
+                    /** @description What the first picture shows */
+                    opening: string;
+                    /** @description The headline face */
+                    typeface: string;
+                  };
+                  material: string[];
+                  message: string;
+                  rejected: string[];
+                };
                 /** Format: date-time */
                 requestedAt: string;
                 /** @enum {string} */
@@ -8171,6 +8339,125 @@ export type paths = {
       };
     };
     put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/plan': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Write down what a taken piece is going to be
+     * @description Needed before the worker of a new piece can submit it. 400 `plan_incomplete` when a part is missing; 409 `ground_repeats`, `typeface_repeats`, `motion_repeats` or `opening_repeats` when one of the newest pieces already looks like that; 409 `not_yours` when the order was given to somebody else. Sending it again replaces it.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          jobId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            attempt: number;
+            plan: {
+              facts: {
+                says: string;
+                source: string;
+              }[];
+              idea: string;
+              look: {
+                /** @description The main ground colour */
+                ground: string;
+                /** @description The one way it moves */
+                motion: string;
+                /** @description What the first picture shows */
+                opening: string;
+                /** @description The headline face */
+                typeface: string;
+              };
+              material: string[];
+              message: string;
+              rejected: string[];
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
     post?: never;
     delete?: never;
     options?: never;
@@ -8236,6 +8523,27 @@ export type paths = {
               /** @enum {string} */
               kind: 'ideas' | 'make' | 'fix';
               note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
               /** Format: date-time */
               requestedAt: string;
               /** @enum {string} */
@@ -8248,6 +8556,213 @@ export type paths = {
               }[];
               /** Format: date-time */
               takenAt?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/production/looks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * How the brand's newest pieces look
+     * @description The looks of at most nine planned pieces, newest first. A new piece shares no part of its look with them.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              looks: {
+                /** @description The main ground colour */
+                ground: string;
+                /** @description The one way it moves */
+                motion: string;
+                /** @description What the first picture shows */
+                opening: string;
+                /** @description The headline face */
+                typeface: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * What a brand's workshop holds
+     * @description The brand's own files, without those of the house studio.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              byteSize: number;
+              files: {
+                byteSize: number;
+                path: string;
+                sha256: string;
+              }[];
+              version: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/downloads': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Get an address to download a brand's workshop from
+     * @description A ZIP with the house studio (`guide/`, `engine/`) and the files of the brand. The address opens for 15 minutes. The same `version` is the same folder.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              byteSize: number;
+              downloadUrl: string;
+              /** Format: date-time */
+              expiresAt: string;
+              /** @description The brand's own files; 0 before it has a workshop */
+              files: number;
+              version: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/uploads': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Get an address that puts one file in a brand's workshop
+     * @description The address takes a `PUT` of exactly the file with this SHA-256 (`application/octet-stream`, at most 50 MB) for 15 minutes and puts it at `path`, over the file that was there. 400 `path_invalid`, `path_reserved` (`engine/` and `guide/` belong to the house) or `type_not_allowed`.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @description Where the file lies in the folder, e.g. `pictures/hand.jpg` */
+            path: string;
+            sha256: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              expiresAt: string;
+              uploadUrl: string;
             };
           };
         };
@@ -25276,6 +25791,27 @@ export type paths = {
                 /** @enum {string} */
                 kind: 'ideas' | 'make' | 'fix';
                 note?: string;
+                /** @description What the piece is going to be, once its worker wrote it down */
+                plan?: {
+                  facts: {
+                    says: string;
+                    source: string;
+                  }[];
+                  idea: string;
+                  look: {
+                    /** @description The main ground colour */
+                    ground: string;
+                    /** @description The one way it moves */
+                    motion: string;
+                    /** @description What the first picture shows */
+                    opening: string;
+                    /** @description The headline face */
+                    typeface: string;
+                  };
+                  material: string[];
+                  message: string;
+                  rejected: string[];
+                };
                 /** Format: date-time */
                 requestedAt: string;
                 /** @enum {string} */

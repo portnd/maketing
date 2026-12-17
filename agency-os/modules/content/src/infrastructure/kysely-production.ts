@@ -10,6 +10,7 @@ import {
   type ProductionJobId,
   type ProductionStep,
 } from '../domain/production.js';
+import type { PieceLook, ProductionPlan } from '../domain/production-plan.js';
 import { narrow } from './narrow.js';
 
 const ACTOR_TYPES: readonly ActorType[] = ['user', 'agent', 'system'];
@@ -42,6 +43,8 @@ function toJob(row: Selectable<ContentProductionJobs>, tenantId: TenantId): Prod
     attempts: Number(row.attempts),
     note: row.note,
     steps: toSteps(row.steps),
+    // Written only from a checked plan, like the steps.
+    plan: row.plan as ProductionPlan | null,
     requestedBy: actor(row.requested_by_type, row.requested_by_id),
     requestedAt: row.requested_at,
     claimedBy:
@@ -60,6 +63,7 @@ const progress = (job: ProductionJob) => ({
   attempts: job.attempts,
   note: job.note,
   steps: JSON.stringify(job.steps),
+  plan: job.plan === null ? null : JSON.stringify(job.plan),
   claimed_by_type: job.claimedBy?.type ?? null,
   claimed_by_id: job.claimedBy?.id ?? null,
   claimed_at: job.claimedAt,
@@ -172,6 +176,27 @@ export function productionJobStore(trx: ScopedTransaction, tenantId: TenantId): 
           .skipLocked()
           .executeTakeFirst(),
       );
+    },
+
+    async looks(brandId, limit, except) {
+      const newest = trx
+        .selectFrom('content.production_jobs')
+        .distinctOn('item_id')
+        .select(['id', 'plan'])
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .where('plan', 'is not', null)
+        .where('status', 'in', ['working', 'done'])
+        .$if(except !== undefined, (query) => query.where('item_id', '!=', except ?? null))
+        .orderBy('item_id')
+        .orderBy('id', 'desc');
+      const rows = await trx
+        .selectFrom(newest.as('job'))
+        .select('plan')
+        .orderBy('id', 'desc')
+        .limit(limit)
+        .execute();
+      return rows.map(({ plan }): PieceLook => (plan as unknown as ProductionPlan).look);
     },
 
     async current(brandId, limit) {

@@ -18,6 +18,8 @@
 infra
 docs
 **/*.md
+# The house studio's guide travels to the workers (ADR 0059).
+!modules/studio/kit/**/*.md
 compose.yaml
 Dockerfile
 .dockerignore

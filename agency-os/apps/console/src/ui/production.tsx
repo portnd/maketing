@@ -51,6 +51,12 @@ export function WorkStatus({
           {job.note}
         </p>
       ) : null}
+      {job.plan === undefined ? null : (
+        <p>
+          <span className="font-semibold">ไอเดีย: </span>
+          <span className="break-words">{job.plan.idea}</span>
+        </p>
+      )}
       {job.status === 'working' && job.steps.length === 0 ? (
         <p className="text-muted">
           รับงานแล้ว{job.takenAt === undefined ? '' : `เมื่อ ${formatTime(job.takenAt)}`}{' '}

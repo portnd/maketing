@@ -77,7 +77,7 @@ export interface ItemMediaSummary {
 export interface MediaAssetStore {
   /** Serialises additions to the tenant's library, so the quota cannot be passed by a race. */
   lockLibrary(): Promise<void>;
-  /** Bytes the tenant's library holds, all brands together. */
+  /** Bytes the tenant keeps: its library and its workshops, all brands together. */
   usedBytes(): Promise<number>;
   insert(asset: MediaAsset): Promise<void>;
   find(brandId: BrandId, id: MediaAssetId): Promise<MediaAsset | undefined>;

@@ -647,6 +647,7 @@ export interface ContentProductionJobs {
   kind: string;
   lease_expires_at: Timestamp | null;
   note: string | null;
+  plan: Json | null;
   requested_at: Timestamp;
   requested_by_id: string;
   requested_by_type: string;
@@ -673,6 +674,18 @@ export interface ContentPublications {
   status: Generated<string>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface ContentWorkshopFiles {
+  brand_id: string;
+  byte_size: Int8;
+  id: string;
+  path: string;
+  saved_at: Generated<Timestamp>;
+  saved_by_id: string;
+  saved_by_type: string;
+  sha256: string;
+  tenant_id: string;
 }
 
 export interface CoreApprovalRequests {
@@ -1903,6 +1916,7 @@ export interface DB {
   'content.media_reviews': ContentMediaReviews;
   'content.production_jobs': ContentProductionJobs;
   'content.publications': ContentPublications;
+  'content.workshop_files': ContentWorkshopFiles;
   'core.approval_requests': CoreApprovalRequests;
   'core.audit_chain_heads': CoreAuditChainHeads;
   'core.audit_events': CoreAuditEvents;

@@ -2,11 +2,22 @@ import { ok, type AppError } from '@agency-os/kernel';
 import type {
   ContentIdeasPort,
   ContentProductionPort,
+  ContentWorkshopPort,
   IdeaBoardDto,
   ProductionJobDto,
+  ProductionPlanDto,
 } from '../src/ports.js';
 
 export const JOB_1 = '00000000-0000-7000-8000-0000000000d1';
+
+export const planDto = (): ProductionPlanDto => ({
+  message: 'สีเจล 750',
+  idea: 'ใบเสร็จที่พิมพ์ออกมาแล้วหยุดที่ 750',
+  rejected: ['ปฏิทิน: ซ้ำกับงานเดิม', 'กล่องของขวัญ: ใช้ไปแล้ว'],
+  look: { ground: '#fbe571', typeface: 'Martian Mono', motion: 'prints', opening: 'a receipt' },
+  material: ['pictures/hand.jpg: the shop'],
+  facts: [{ says: '750 บาท', source: 'brand profile' }],
+});
 
 export const productionJobDto = (overrides: Partial<ProductionJobDto> = {}): ProductionJobDto => ({
   id: JOB_1,
@@ -100,6 +111,62 @@ export function fakeContentProduction() {
     cancel: (...args) => answer('cancel', args, productionJobDto({ status: 'cancelled' })),
     take: (...args) => answer('take', args, port.job),
     report: (...args) => answer('report', args, productionJobDto()),
+    looks: (...args) => answer('looks', args, [planDto().look]),
+    plan: (...args) => answer('plan', args, productionJobDto({ plan: planDto() })),
+  };
+  return Object.assign(port, methods);
+}
+
+export const SHA = 'a'.repeat(64);
+
+/** Scripted workshops that record their calls; `next` fails the next call once. */
+export function fakeContentWorkshop() {
+  const port = {
+    calls: [] as { method: keyof ContentWorkshopPort; args: unknown[] }[],
+    next: undefined as { ok: false; error: AppError } | undefined,
+    /** Whether a ticket opens. */
+    valid: true,
+    received: '',
+  };
+  const answer = <T>(method: keyof ContentWorkshopPort, args: unknown[], value: T) => {
+    port.calls.push({ method, args });
+    const failure = port.next;
+    port.next = undefined;
+    return Promise.resolve(failure ?? ok(value));
+  };
+  const file = { path: 'STANDARD.md', byteSize: 3, sha256: SHA };
+  const expiresAt = '2026-12-18T03:15:00.000Z';
+  const methods: ContentWorkshopPort = {
+    describe: (...args) => answer('describe', args, { version: 'v1', byteSize: 9, files: [file] }),
+    createDownload: (...args) =>
+      answer('createDownload', args, {
+        downloadUrl: 'https://api.example.com/v1/public/workshop/ticket',
+        expiresAt,
+        version: 'v1',
+        byteSize: 9,
+        files: 1,
+      }),
+    createUpload: (...args) =>
+      answer('createUpload', args, {
+        uploadUrl: 'https://api.example.com/v1/public/workshop/ticket',
+        expiresAt,
+      }),
+    open: (...args) =>
+      port.valid
+        ? answer('open', args, {
+            byteSize: 3,
+            body: (async function* () {
+              await Promise.resolve();
+              yield Buffer.from('zip');
+            })(),
+          })
+        : Promise.resolve(undefined),
+    async acceptUpload(ticket, body) {
+      if (!port.valid) return undefined;
+      port.received = '';
+      for await (const chunk of body) port.received += Buffer.from(chunk).toString('utf8');
+      return answer('acceptUpload', [ticket], file);
+    },
   };
   return Object.assign(port, methods);
 }

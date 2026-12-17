@@ -16,6 +16,7 @@ import {
   createAudienceDataStore,
   createSearchRankingStore,
 } from '@agency-os/analytics';
+import { studioKit } from '@agency-os/studio';
 import { loadConfig, readProcessEnvironment } from '@agency-os/config';
 import { createDatabase } from '@agency-os/db';
 import { systemClock, uuidV7Generator } from '@agency-os/kernel';
@@ -43,6 +44,8 @@ import {
   createMediaLinks,
   createMediaReviewService,
   createUploadTickets,
+  createWorkshopService,
+  createWorkshopTickets,
   createZipArchiver,
   createMetaChannelDirectory,
   createIdeaService,
@@ -118,6 +121,7 @@ import { createApprovalsAdapter } from './adapters/approvals.js';
 import { createBookingAdapter } from './adapters/booking.js';
 import { createAnalyticsAdapter } from './adapters/analytics.js';
 import { createBrandBrainAdapter } from './adapters/brand-brain.js';
+import { createContentWorkshopAdapter } from './adapters/content-workshop.js';
 import { createContentMediaAdapter } from './adapters/content-media.js';
 import { createContentIdeasAdapter, createCustomerSource } from './adapters/content-ideas.js';
 import { createContentProductionAdapter } from './adapters/content-production.js';
@@ -462,6 +466,27 @@ const uploadAddresses =
         publicUrl: config.PUBLIC_API_URL,
       };
 
+// The folder every worker starts from (ADR 0059): the house studio and the brand's own files.
+const workshop =
+  mediaStore === undefined ||
+  config.MEDIA_LINK_KEY === undefined ||
+  config.PUBLIC_API_URL === undefined
+    ? undefined
+    : {
+        service: createWorkshopService({
+          uow: contentUow,
+          brands: createContentBrandSource(brandBrain),
+          store: mediaStore,
+          archiver: createZipArchiver(),
+          house: studioKit(),
+          ids: uuidV7Generator,
+          clock: systemClock,
+          quotaBytes: config.MEDIA_QUOTA_BYTES,
+        }),
+        tickets: createWorkshopTickets({ key: config.MEDIA_LINK_KEY, clock: systemClock }),
+        publicUrl: config.PUBLIC_API_URL,
+      };
+
 // Brand research (ADR 0047) and website launches (ADR 0044): analytics, insight and content only
 // through their public services. Keyword Planner and YouTube fail closed until their credentials
 // exist; PageSpeed is measured by the worker, never here.
@@ -604,6 +629,7 @@ const app = await buildApp({
       clock: systemClock,
     }),
   ),
+  contentWorkshop: createContentWorkshopAdapter(workshop),
   contentPublishing: createContentPublishingAdapter(channelPublishing, {
     links: mediaLinks,
     store: mediaStore,

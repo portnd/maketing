@@ -75,7 +75,16 @@ export function IdeaPicker({
           </fieldset>
         );
       })}
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line bg-film px-4 py-3 sm:mx-0 sm:rounded-t-2xl sm:px-5">
+      {/* With something ticked the order button follows the thumb: in the dock's place on a phone,
+          above the dock on a wide screen (ADR 0057). */}
+      <div
+        data-decide={count > 0 ? '' : undefined}
+        className={`z-10 flex flex-wrap items-center gap-x-5 gap-y-2 border-line bg-film py-3 ${
+          count > 0
+            ? 'sticky bottom-0 border-t max-sm:-mx-4 max-sm:px-4 sm:bottom-24 sm:rounded-2xl sm:border sm:px-5'
+            : 'border-t'
+        }`}
+      >
         <p aria-live="polite" className="grow">
           {count === 0 ? 'แตะคอนเทนต์ที่อยากให้ทำ เลือกได้หลายชิ้น' : `เลือกแล้ว ${String(count)} ชิ้น`}
         </p>

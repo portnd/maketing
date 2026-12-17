@@ -232,6 +232,10 @@ describe('media library over MCP', () => {
     expect(await said('submit_content_for_review', { itemId: ITEM })).toContain('review_media');
     reason = 'media_needs_work';
     expect(await said('submit_content_for_review', { itemId: ITEM })).toContain('get_media_review');
+    reason = 'plan_missing';
+    expect(await said('submit_content_for_review', { itemId: ITEM })).toContain(
+      'save_production_plan first',
+    );
     reason = 'set_needs_files';
     expect(await said('submit_content_for_review', { itemId: ITEM })).toContain(
       'set_content_item_media first',

@@ -1,6 +1,6 @@
 # 0054. A house taste for media, and a reviewer who did not make the work
 
-- **Status:** Accepted
+- **Status:** Accepted; the wording of the rules is replaced by [0059](0059-an-order-carries-the-whole-craft.md)
 - **Date:** 2026-12-17
 - **Deciders:** Founder (sole decision-maker), Claude
 - **Related:** ACTION_PLAN §4.4, §8.5, D16; ENGINEERING_STANDARDS §4, §5, §6;

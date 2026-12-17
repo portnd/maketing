@@ -408,6 +408,7 @@ test('a person asks for ideas, watches the work and picks what to make', async (
     );
   });
   await expect(page.getByRole('group', { name: 'โรงงาน' })).toBeVisible({ timeout: 20_000 });
+  await page.getByText('Claude ดูผลโพสต์เก่าแล้วเจออะไร').click();
   await expect(page.getByText('ยังไม่ได้เชื่อม Meta')).toBeVisible();
 
   // One order for pieces of several customer groups.
@@ -423,6 +424,10 @@ test('a person asks for ideas, watches the work and picks what to make', async (
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
+  // The order button takes the menu's place, so nothing covers it.
+  await page.getByRole('checkbox', { name: 'ไอเดีย 2' }).check();
+  await page.getByRole('button', { name: 'ให้ Claude ทำ' }).click({ trial: true });
+  await expect(page.locator('.dock')).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 720 });
 
   // A piece can be taken back, and ordered again.

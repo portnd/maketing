@@ -10,6 +10,7 @@ import {
   createProductionService,
   type ProductionService,
 } from '../src/application/production-service.js';
+import type { ProductionPlan } from '../src/domain/production-plan.js';
 import {
   MAX_PRODUCTION_ATTEMPTS,
   PRODUCTION_LEASE_MS,
@@ -28,6 +29,21 @@ function value<T>(result: Result<T, AppError>): T {
 }
 const problem = (result: Result<unknown, AppError>) =>
   result.ok ? 'ok' : [result.error.code, result.error.details?.['reason']];
+
+const GROUNDS = ['#fbe571', '#3c81e4', '#ec695c'] as const;
+const plan = (n = 0): ProductionPlan => ({
+  message: 'สีเจล 750',
+  idea: 'ใบเสร็จที่หยุดที่ 750',
+  rejected: ['ปฏิทิน: ซ้ำ', 'กล่อง: ใช้แล้ว'],
+  look: {
+    ground: GROUNDS[n] ?? '#111111',
+    typeface: `Face ${String(n)}`,
+    motion: `motion ${String(n)}`,
+    opening: `opening ${String(n)}`,
+  },
+  material: ['pictures/hand.jpg'],
+  facts: [],
+});
 
 describe('production queue (PostgreSQL)', () => {
   let db: Database;
@@ -110,6 +126,15 @@ describe('production queue (PostgreSQL)', () => {
     if (job === null) throw new Error('nothing to take');
     return job;
   };
+  const write = (job: ProductionJob, what = plan()) =>
+    production.plan({
+      tenantId: job.tenantId,
+      brandId: job.brandId,
+      actor: WORKER,
+      jobId: job.id,
+      attempt: job.attempts,
+      plan: what,
+    });
   const audited = (itemId: string) =>
     withClient(adminUrl, async (client) => {
       const { rows } = await client.query<{ action: string }>(
@@ -131,6 +156,12 @@ describe('production queue (PostgreSQL)', () => {
     expect(job).toMatchObject({ id: ordered.id, status: 'working', claimedBy: WORKER });
     expect(value(await production.queue(ref)).jobs).toEqual([job]);
 
+    // Nothing is handed in that nobody thought about first.
+    expect(problem(await content.submit({ ...item, actor: WORKER }))).toEqual([
+      'CONFLICT',
+      'plan_missing',
+    ]);
+    expect(value(await write(job)).plan).toEqual(plan());
     value(await content.submit({ ...item, actor: WORKER }));
     expect(value(await production.state(item))).toMatchObject({
       status: 'done',
@@ -145,7 +176,7 @@ describe('production queue (PostgreSQL)', () => {
   it('orders a fix of a piece that was sent back, as a new job', async () => {
     const item = await piece();
     await order(item);
-    await held();
+    value(await write(await held()));
     value(await content.submit({ ...item, actor: WORKER }));
     const userId = ids.next<'UserId'>();
     await withClient(adminUrl, (client) =>
@@ -166,6 +197,38 @@ describe('production queue (PostgreSQL)', () => {
     const jobs = await Promise.all([1, 2, 3].map(() => production.order({ ...item, actor: TEAM })));
     expect(new Set(jobs.map((job) => value(job).id)).size).toBe(1);
     expect(await audited(item.itemId)).toEqual(['requested']);
+  });
+
+  it('keeps a brand’s pieces from looking alike, and other brands out of it', async () => {
+    const jobs: ProductionJob[] = [];
+    for (const n of [0, 1, 2]) {
+      await order(await piece(ref, `ชิ้นที่ ${String(n)}`));
+      jobs.push(await held());
+    }
+    const [first, second, third] = jobs as [ProductionJob, ProductionJob, ProductionJob];
+    value(await write(first));
+    expect(problem(await write(second))).toEqual(['CONFLICT', 'ground_repeats']);
+    value(await write(second, plan(1)));
+    // A piece never stands in its own way.
+    value(await write(first));
+    expect(value(await production.looks(ref))).toHaveLength(2);
+
+    value(
+      await production.cancel({
+        ...ref,
+        itemId: second.itemId as string as ItemRef['itemId'],
+        actor: TEAM,
+      }),
+    );
+    expect(problem(await write(second, plan(1)))).toEqual(['CONFLICT', 'not_yours']);
+    expect(problem(await write({ ...third, id: ids.next<'ProductionJobId'>() }))).toEqual([
+      'NOT_FOUND',
+      undefined,
+    ]);
+    const other = await brand();
+    expect(value(await production.looks(other))).toEqual([]);
+    const unknown = { ...ref, brandId: ids.next<'BrandId'>() };
+    expect(problem(await production.looks(unknown))).toEqual(['NOT_FOUND', undefined]);
   });
 
   it('hands out the oldest order first and never the same one twice', async () => {

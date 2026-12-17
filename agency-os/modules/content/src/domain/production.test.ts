@@ -2,13 +2,16 @@ import type { TenantId } from '@agency-os/kernel';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CONTENT_STATUSES, createContentItem, type ContentItem } from './content-item.js';
+import type { ProductionPlan } from './production-plan.js';
 import {
+  checkPlanned,
   GAVE_UP_NOTE,
   MAX_PRODUCTION_ATTEMPTS,
   MAX_PRODUCTION_NOTE_CHARS,
   MAX_PRODUCTION_STEPS,
   orderIdeas,
   orderProduction,
+  planJob,
   PRODUCTION_LEASE_MS,
   reportJob,
   settleJob,
@@ -63,6 +66,7 @@ describe('orderProduction', () => {
       attempts: 0,
       note: null,
       steps: [],
+      plan: null,
       requestedBy: PERSON,
       requestedAt: NOW,
       claimedBy: null,
@@ -188,6 +192,51 @@ describe('reportJob', () => {
     expect(reportJob(held, 1, { outcome: 'working', note: '' }, LATER)).toMatchObject({
       error: { code: 'VALIDATION_FAILED', details: { field: 'note' } },
     });
+  });
+});
+
+describe('planJob', () => {
+  const plan: ProductionPlan = {
+    message: 'สีเจล 750',
+    idea: 'ใบเสร็จที่หยุดที่ 750',
+    rejected: ['ปฏิทิน: ซ้ำ', 'กล่อง: ใช้แล้ว'],
+    look: { ground: '#fbe571', typeface: 'Mono', motion: 'prints', opening: 'a receipt' },
+    material: ['pictures/hand.jpg'],
+    facts: [],
+  };
+  const held = () => takeJob(queued(), WORKER, NOW);
+
+  it('writes the plan down, keeps the job for another while, and a later try finds it', () => {
+    const planned = planJob(held(), 1, plan, [], LATER);
+    if (!planned.ok) throw planned.error;
+    expect(planned.value).toMatchObject({
+      plan,
+      status: 'working',
+      leaseExpiresAt: new Date(LATER.getTime() + PRODUCTION_LEASE_MS),
+    });
+    expect(takeJob(planned.value, WORKER, LATER).plan).toEqual(plan);
+  });
+
+  it('refuses a lost job, an order for ideas, and the look of an earlier piece', () => {
+    const reason = (result: ReturnType<typeof planJob>) =>
+      result.ok ? 'ok' : result.error.details?.['reason'];
+    expect(reason(planJob(held(), 2, plan, [], LATER))).toBe('not_yours');
+    const ideas = { ...held(), kind: 'ideas' as const, itemId: null };
+    expect(reason(planJob(ideas, 1, plan, [], LATER))).toBe('not_a_piece');
+    expect(reason(planJob(held(), 1, plan, [plan.look], LATER))).toBe('ground_repeats');
+  });
+
+  it('is needed from the worker of a new piece, and from nobody else', () => {
+    const reason = (job: ProductionJob | undefined, by = WORKER) => {
+      const checked = checkPlanned(job, by);
+      return checked.ok ? 'ok' : checked.error.details?.['reason'];
+    };
+    expect(reason(held())).toBe('plan_missing');
+    expect(reason({ ...held(), plan })).toBe('ok');
+    expect(reason({ ...held(), kind: 'fix' })).toBe('ok');
+    expect(reason(held(), PERSON)).toBe('ok');
+    expect(reason(queued())).toBe('ok');
+    expect(reason(undefined)).toBe('ok');
   });
 });
 

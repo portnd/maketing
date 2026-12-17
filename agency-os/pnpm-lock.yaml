@@ -305,6 +305,9 @@ importers:
       '@agency-os/reporting':
         specifier: workspace:*
         version: link:../../modules/reporting
+      '@agency-os/studio':
+        specifier: workspace:*
+        version: link:../../modules/studio
       '@agency-os/tenancy':
         specifier: workspace:*
         version: link:../../modules/tenancy
@@ -1178,6 +1181,8 @@ importers:
       testcontainers:
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.3)(supports-color@10.2.2)
+
+  modules/studio: {}
 
   modules/tenancy:
     dependencies:

@@ -837,6 +837,20 @@ export const PRODUCTION_JOB = {
   requestedAt: '2026-12-18T03:00:00.000Z',
 };
 
+export const PIECE_LOOK = {
+  ground: '#fbe571',
+  typeface: 'Martian Mono',
+  motion: 'prints line by line',
+  opening: 'a receipt',
+};
+export const WORKSHOP = {
+  downloadUrl: 'https://api.example.test/v1/public/workshop/ticket',
+  expiresAt: '2026-12-18T03:15:00.000Z',
+  version: 'v1',
+  byteSize: 9,
+  files: 1,
+};
+
 export const MEDIA_UPLOAD = {
   uploadUrl: 'https://api.example.test/v1/public/media/uploads/ticket',
   expiresAt: '2026-12-17T03:15:00.000Z',
@@ -1380,6 +1394,14 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     createMediaUpload: (...args) => record('createMediaUpload', args, MEDIA_UPLOAD),
     takeProductionJob: (...args) => record('takeProductionJob', args, PRODUCTION_JOB),
     reportProductionJob: (...args) => record('reportProductionJob', args, PRODUCTION_JOB),
+    recentLooks: (...args) => record('recentLooks', args, [PIECE_LOOK]),
+    saveProductionPlan: (...args) => record('saveProductionPlan', args, PRODUCTION_JOB),
+    workshopDownload: (...args) => record('workshopDownload', args, WORKSHOP),
+    createWorkshopUpload: (...args) =>
+      record('createWorkshopUpload', args, {
+        uploadUrl: WORKSHOP.downloadUrl,
+        expiresAt: WORKSHOP.expiresAt,
+      }),
     saveContentIdeas: (...args) => record('saveContentIdeas', args, { saved: 3 }),
     describeContentMedia: (...args) => record('describeContentMedia', args, MEDIA_FILE),
     setItemMedia: (...args) => record('setItemMedia', args, [MEDIA_FILE]),

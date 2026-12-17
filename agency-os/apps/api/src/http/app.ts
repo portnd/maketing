@@ -34,6 +34,7 @@ import type {
   ContentMediaPort,
   ContentIdeasPort,
   ContentProductionPort,
+  ContentWorkshopPort,
   ContentPublishingPort,
   ContentPort,
   FeedbackPort,
@@ -65,6 +66,7 @@ import {
 import { contentRoutes } from '../routes/content.js';
 import { contentMediaRoutes } from '../routes/content-media.js';
 import { contentIdeasRoutes } from '../routes/content-ideas.js';
+import { contentWorkshopRoutes } from '../routes/content-workshop.js';
 import { contentProductionRoutes } from '../routes/content-production.js';
 import { contentPublishingRoutes } from '../routes/content-publishing.js';
 import { feedbackRoutes } from '../routes/feedback.js';
@@ -109,6 +111,7 @@ export interface ApiDependencies {
   readonly contentMedia: ContentMediaPort;
   readonly contentProduction: ContentProductionPort;
   readonly contentIdeas: ContentIdeasPort;
+  readonly contentWorkshop: ContentWorkshopPort;
   readonly contentPublishing: ContentPublishingPort;
   readonly media: MediaPort;
   readonly feedback: FeedbackPort;
@@ -164,7 +167,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
     // Long enough for a phone to send a 200 MB video (ADR 0053); headers keep Node's own limit.
     requestTimeout: 600_000,
     return503OnClosing: true,
-    routerOptions: { maxParamLength: 200 },
+    routerOptions: { maxParamLength: 400 },
   }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
@@ -370,6 +373,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(contentMediaRoutes, { media: deps.contentMedia });
   await app.register(contentProductionRoutes, { production: deps.contentProduction });
   await app.register(contentIdeasRoutes, { ideas: deps.contentIdeas });
+  await app.register(contentWorkshopRoutes, { workshop: deps.contentWorkshop });
   await app.register(contentPublishingRoutes, { publishing: deps.contentPublishing });
   await app.register(mediaRoutes, { media: deps.media });
   await app.register(feedbackRoutes, { feedback: deps.feedback });

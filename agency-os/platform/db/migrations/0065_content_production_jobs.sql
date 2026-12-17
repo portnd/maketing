@@ -21,6 +21,8 @@ CREATE TABLE content.production_jobs (
   note              text,
   -- [{"at": iso time, "note": text}], oldest first: what the console shows while it works.
   steps             jsonb       NOT NULL DEFAULT '[]',
+  -- What the piece is going to be, written before it is made: message, idea, look, material, facts.
+  plan              jsonb,
   requested_by_type text        NOT NULL,
   requested_by_id   text        NOT NULL,
   requested_at      timestamptz NOT NULL,
@@ -39,6 +41,15 @@ CREATE TABLE content.production_jobs (
   CONSTRAINT production_jobs_item_fits_kind CHECK ((kind = 'ideas') = (item_id IS NULL)),
   CONSTRAINT production_jobs_steps_valid
     CHECK (jsonb_typeof(steps) = 'array' AND jsonb_array_length(steps) <= 40),
+  -- Only a piece has a plan; an order for ideas has none.
+  CONSTRAINT production_jobs_plan_valid CHECK (
+    plan IS NULL
+    OR (
+      jsonb_typeof(plan) = 'object'
+      AND jsonb_typeof(plan -> 'look') IS NOT DISTINCT FROM 'object'
+      AND kind <> 'ideas'
+    )
+  ),
   CONSTRAINT production_jobs_status_valid
     CHECK (status IN ('queued', 'working', 'blocked', 'done', 'cancelled')),
   CONSTRAINT production_jobs_attempts_valid CHECK (attempts BETWEEN 0 AND 3),

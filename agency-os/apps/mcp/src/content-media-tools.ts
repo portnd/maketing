@@ -108,6 +108,8 @@ const REASONS: Readonly<Record<string, string>> = {
   storage_quota_reached:
     'this workspace has used all its media storage; tell the user, a person must raise the limit',
   no_media: 'this post has no files yet; attach them with set_content_item_media first',
+  plan_missing:
+    'you took the order for this piece and have not said what it will be: save_production_plan first',
   media_not_reviewed:
     'the files have not been reviewed, or changed since; run the review_media prompt with an agent or chat that did not make them',
   media_needs_work:

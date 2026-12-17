@@ -25,11 +25,18 @@
     },
     "test": {
       "dependsOn": ["^dependencies"],
-      "inputs": ["src/**", "test/**", "migrations/**", "vitest.config.ts", "package.json"]
+      "inputs": ["src/**", "test/**", "kit/**", "migrations/**", "vitest.config.ts", "package.json"]
     },
     "test:coverage": {
       "dependsOn": ["^dependencies"],
-      "inputs": ["src/**", "test/**", "migrations/**", "vitest.config.ts", "package.json"],
+      "inputs": [
+        "src/**",
+        "test/**",
+        "kit/**",
+        "migrations/**",
+        "vitest.config.ts",
+        "package.json"
+      ],
       "outputs": ["coverage/**"]
     },
     "test:mutation": {

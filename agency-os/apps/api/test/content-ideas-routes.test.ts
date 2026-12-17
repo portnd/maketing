@@ -164,6 +164,7 @@ describe('createContentIdeasAdapter', () => {
     steps: [],
     requestedAt: AT,
     claimedAt: null,
+    plan: null,
     finishedAt: null,
   } as unknown as ProductionJob;
   const bare = {

@@ -182,6 +182,25 @@ export {
   type ProductionQueue,
   type ProductionService,
 } from './application/production-service.js';
+export {
+  createWorkshopService,
+  type HouseFile,
+  type Workshop,
+  type WorkshopArchive,
+  type WorkshopService,
+} from './application/workshop-service.js';
+export {
+  checkWorkshopPath,
+  MAX_WORKSHOP_PATH_CHARS,
+  type WorkshopFile,
+} from './domain/workshop.js';
+export {
+  createWorkshopTickets,
+  WORKSHOP_TICKET_MS,
+  type Ticket,
+  type WorkshopTickets,
+  type WorkshopUpload,
+} from './infrastructure/workshop-link.js';
 export { createIdeaService, type IdeaBoard, type IdeaService } from './application/idea-service.js';
 export type { CustomerSource } from './application/production-ports.js';
 export {
@@ -202,6 +221,17 @@ export {
   type IdeaBatchId,
   type IdeaId,
 } from './domain/ideas.js';
+export {
+  LOOK_PARTS,
+  MAX_PLAN_IDEA_CHARS,
+  MAX_PLAN_LINE_CHARS,
+  MAX_PLAN_LINES,
+  MAX_PLAN_MESSAGE_CHARS,
+  MIN_PLAN_REJECTED,
+  RECENT_LOOKS,
+  type PieceLook,
+  type ProductionPlan,
+} from './domain/production-plan.js';
 export {
   MAX_PRODUCTION_NOTE_CHARS,
   PRODUCTION_KINDS,

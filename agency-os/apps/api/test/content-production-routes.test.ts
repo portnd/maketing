@@ -3,7 +3,7 @@ import { AppError, err, ok } from '@agency-os/kernel';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContentProductionAdapter } from '../src/adapters/content-production.js';
 import { ROLES, roleGrants, type Permission } from '../src/auth/permissions.js';
-import { JOB_1, productionJobDto } from './content-production-fakes.js';
+import { JOB_1, planDto, productionJobDto } from './content-production-fakes.js';
 import {
   ALICE,
   BRAND_ID,
@@ -40,6 +40,19 @@ const ROUTES: readonly RouteCase[] = [
     payload: REPORT,
   },
   { name: 'take', method: 'POST', url: TAKE, permission: 'content.write' },
+  {
+    name: 'looks',
+    method: 'GET',
+    url: `${BRAND}/production/looks`,
+    permission: 'content.draft.read',
+  },
+  {
+    name: 'plan',
+    method: 'PUT',
+    url: `${BRAND}/production/${JOB_1}/plan`,
+    permission: 'content.write',
+    payload: { attempt: 1, plan: planDto() },
+  },
 ];
 
 describe('content production routes', () => {
@@ -125,6 +138,32 @@ describe('content production routes', () => {
     expect(calls()).toHaveLength(0);
   });
 
+  it('passes a plan on, gives the looks out, and refuses half a plan', async () => {
+    const url = `${BRAND}/production/${JOB_1}/plan`;
+    const payload = { attempt: 1, plan: planDto() };
+    expect((await send({ method: 'PUT', url, payload })).json()).toMatchObject({
+      plan: planDto(),
+    });
+    expect(calls()).toEqual([{ method: 'plan', args: [SCOPE, BRAND_ID, JOB_1, payload] }]);
+    expect((await send({ method: 'GET', url: `${BRAND}/production/looks` })).json()).toEqual({
+      looks: [planDto().look],
+    });
+    calls().length = 0;
+    const { look } = planDto();
+    for (const bad of [
+      { message: '' },
+      { rejected: ['one'] },
+      { material: [] },
+      { look: { ...look, ground: 'yellow' } },
+      { look: { ...look, mood: 'fun' } },
+      { extra: true },
+    ]) {
+      const half = { attempt: 1, plan: { ...planDto(), ...bad } };
+      expect((await send({ method: 'PUT', url, payload: half })).statusCode).toBe(400);
+    }
+    expect(calls()).toHaveLength(0);
+  });
+
   it.each(ROUTES)('$name: a refusal keeps its reason', async (route) => {
     api.contentProductionPort.next = err(
       new AppError('CONFLICT', 'No', { details: { reason: 'not_yours' } }),
@@ -149,6 +188,7 @@ describe('createContentProductionAdapter', () => {
     requestedAt: AT,
     claimedBy: null,
     claimedAt: null,
+    plan: null,
     leaseExpiresAt: null,
     finishedAt: null,
   } as unknown as ProductionJob;
@@ -158,6 +198,8 @@ describe('createContentProductionAdapter', () => {
     state: vi.fn(() => Promise.resolve(ok(null))),
     queue: vi.fn(() => Promise.resolve(ok({ jobs: [job] }))),
     take: vi.fn(() => Promise.resolve(ok<ProductionJob | null>(job))),
+    looks: vi.fn(() => Promise.resolve(ok([planDto().look]))),
+    plan: vi.fn(() => Promise.resolve(ok({ ...job, plan: planDto() }))),
     report: vi.fn(() =>
       Promise.resolve(
         ok({
@@ -200,6 +242,23 @@ describe('createContentProductionAdapter', () => {
     expect(service.take).toHaveBeenCalledWith({ tenantId: TENANT_A, actor });
     service.take.mockResolvedValueOnce(ok(null));
     expect(await port.take(scope)).toEqual(ok(null));
+  });
+
+  it('writes the plan down for the try it belongs to, and shows it', async () => {
+    expect(await port.plan(scope, BRAND_ID, JOB_1, { attempt: 2, plan: planDto() })).toMatchObject({
+      ok: true,
+      value: { id: JOB_1, plan: planDto() },
+    });
+    expect(service.plan).toHaveBeenCalledWith({
+      tenantId: TENANT_A,
+      brandId: BRAND_ID,
+      actor,
+      jobId: JOB_1,
+      attempt: 2,
+      plan: planDto(),
+    });
+    expect(await port.looks(scope, BRAND_ID)).toEqual(ok([planDto().look]));
+    expect(service.looks).toHaveBeenCalledWith({ tenantId: TENANT_A, brandId: BRAND_ID });
   });
 
   it('sends a report with the try it belongs to', async () => {

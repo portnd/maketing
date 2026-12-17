@@ -1,0 +1,41 @@
+# Lessons: what the founder and clients said, and the rule it became
+
+Most come from a nail salon's set, December 2026. A piece that repeats one of these faults is refused.
+
+| They said                                                                                                                                 | Rule                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| "I do not like any of them" (huge slogan, cut-out hand, flat colour)                                                                      | a poster layout is not an idea, even with no fault in it                         |
+| "You have no taste at all" (heavy sans on corduroy, full clip)                                                                            | heavy sans reads as a discount sign. Think fashion, not flyer                    |
+| "Very badly made. Look at the references, is it alike?" (hand-drawn doodles copying a reel)                                               | copying the trick without its taste. Hold it beside the reference before showing |
+| "Not thumb-stopping yet; most need big text" (bright photo, small type)                                                                   | the headline reads at feed size in half a second                                 |
+| "Will you use one colour only? Use your brain. Be very creative. Customers must not tire of the same style" (nine good posts in one look) | every piece is a new world                                                       |
+| "Terrible. Why not like the nine?" (words and a price laid over a phone photo)                                                            | a photo with words is not a piece. The method was skipped                        |
+| "No picture showing nails?" (models in gloves)                                                                                            | the product, real and large, in every film, within 3 seconds                     |
+| "The hand covers the words"                                                                                                               | nothing covers a letter                                                          |
+| "The hand is upside down"                                                                                                                 | hands stand as their owner sees them                                             |
+| "The opening words are smaller than the rest"                                                                                             | one sentence, one size                                                           |
+| "The location should not be here" (under the headline)                                                                                    | address and contact belong to the closing sign and the caption                   |
+| "The head is cut strangely" (a lock of hair ends halfway)                                                                                 | trace every outline against the photograph                                       |
+| "Retouch the skin, every time you make anything"                                                                                          | no picture enters a layout unfinished                                            |
+| "It is like telling the customer not to call. Some do not find it easy to type" ("no need to call")                                       | invite, never close a door                                                       |
+| "The pages change so fast I cannot read"                                                                                                  | measure reading time, never judge it from stills                                 |
+| "Too short. Put a good story in. Not one song for every clip"                                                                             | five scenes, a song of its own                                                   |
+| "I liked the song as it was in the draft" (its start had been moved)                                                                      | what is liked is frozen, start and volume included                               |
+| "What does YOUR TURN mean?"                                                                                                               | plain English nouns only                                                         |
+| "Focus on the nails or the owner, not the technician"                                                                                     | the hero is the product or the buyer, never the staff                            |
+
+## Found by independent reviewers after the maker and the machine had passed the work
+
+- A label on a nail, a bubble on two nails, missed because the maker looked at a thumbnail.
+- Old background between the fingers of gloves in three finished clips.
+- The brand's name vanished for half a second while a tag changed.
+- Half of the lines stood shorter than they need.
+- A photo so dark that the skin looked ill.
+- A joke line that read as rude.
+- A price with no word on what it leaves out.
+
+So: whoever made or repaired a piece never signs it off alone.
+
+## What was praised
+
+Objects drawn with care that do something. Strong, happy colour. Real work shown large. Type with its own voice. One small joke. Thai that sounds like a person. Pieces so different that the set feels like a magazine, held together by one small signature.

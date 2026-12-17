@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { checkBrand, checkFinish, checkWords, holds } from '../check.mjs';
+const brand = {
+  contact: 'LINE',
+  facts: {
+    gel: { numbers: ['750'], mustSay: 'สีเจล' },
+    place: { numbers: ['3', '2', 'A214'], mustSay: 'King Square' },
+  },
+  forbidden: ['รักษา', 'อันดับหนึ่ง', 'best'],
+  approvedClaims: [{ text: 'อันดับหนึ่งเรื่องเล็บดูสวยสุขภาพดี' }],
+};
+const lib = {
+  a: { kind: 'stock', cut: true, page: 'u', licenceChecked: 'd', use: 'core', status: null },
+  loud: { kind: 'stock', page: 'u', licenceChecked: 'd', use: 'campaign' },
+  raw: { kind: 'stock', use: 'core' },
+  cup: { kind: 'work', cut: true, use: 'core', hold: 'ask the client' },
+  old: { kind: 'stock', page: 'u', licenceChecked: 'd', use: 'core', status: 'reserve: broken' },
+};
+const post = (o = {}, s = {}) => ({
+  id: 'x',
+  clip: false,
+  job: 'book',
+  caption: 'สีเจล 750 บาท ทัก LINE',
+  facts: ['gel'],
+  scenes: [{ picture: 'a', word: '750.', label: 'สีเจลมือ ทุกสี', ...s }],
+  ...o,
+});
+const has = (list, part) =>
+  assert.ok(
+    list.some((x) => x.includes(part)),
+    `${part} not in ${JSON.stringify(list)}`,
+  );
+test('a sound post passes', () => assert.deepEqual(checkWords(post(), brand, lib), []));
+test('a number nobody confirmed fails', () =>
+  has(checkWords(post({ caption: 'สีเจล 750 บาท ลด 20' }), brand, lib), 'number 20'));
+test('1,200 is read as one number', () =>
+  has(checkWords(post({ caption: 'สีเจล 1,200' }), brand, lib), 'number 1,200'));
+test('a price without what it buys fails', () =>
+  has(checkWords(post({}, { label: 'ทุกสี' }), brand, lib), 'appears without'));
+test('unknown fact fails', () =>
+  has(checkWords(post({ facts: ['nope'] }), brand, lib), 'unknown fact'));
+test('forbidden words fail, also in capitals', () => {
+  has(checkWords(post({ caption: 'สีเจล รักษาเล็บ' }), brand, lib), 'รักษา');
+  has(checkWords(post({}, { punch: 'BEST' }), brand, lib), 'best');
+});
+test('the founder-approved line passes, other wording does not', () => {
+  assert.deepEqual(
+    checkWords(post({ caption: 'ทัก LINE สีเจล อันดับหนึ่งเรื่องเล็บดูสวยสุขภาพดี' }), brand, lib),
+    [],
+  );
+  has(checkWords(post({ caption: 'สีเจล ร้านอันดับหนึ่ง' }), brand, lib), 'อันดับหนึ่ง');
+});
+test('picture rules', () => {
+  has(checkWords(post({}, { picture: 'zz' }), brand, lib), 'no picture');
+  has(checkWords(post({}, { picture: 'raw' }), brand, lib), 'licence');
+  has(checkWords(post({}, { picture: 'old' }), brand, lib), 'reserve');
+  has(checkWords(post({}, { picture: 'loud' }), brand, lib), 'campaign');
+  assert.deepEqual(checkWords(post({ campaign: 'summer' }, { picture: 'loud' }), brand, lib), []);
+});
+test("stock is never called the brand's work, real work may be", () => {
+  has(checkWords(post({}, { label: 'สีเจล งานจริงจากร้าน' }), brand, lib), "brand's work");
+  assert.deepEqual(
+    checkWords(post({}, { picture: 'cup', label: 'สีเจล งานจริงจากร้าน' }), brand, lib),
+    [],
+  );
+});
+test('same picture twice, long headline, missing job and caption', () => {
+  const p = post();
+  p.scenes.push({ ...p.scenes[0] });
+  has(checkWords(p, brand, lib), 'used twice');
+  has(checkWords(post({}, { word: 'A HEADLINE TOO LONG' }), brand, lib), 'longer');
+  has(checkWords(post({ job: '' }), brand, lib), 'job');
+  has(checkWords(post({ caption: '', facts: [] }, { word: 'HI' }), brand, lib), 'no caption');
+});
+test('a post expires after its last day in Bangkok', () => {
+  const p = post({ until: '2027-01-01' });
+  assert.deepEqual(checkWords(p, brand, lib, new Date('2027-01-01T16:00:00Z')), []);
+  has(checkWords(p, brand, lib, new Date('2027-01-01T18:00:00Z')), 'expired');
+});
+test('holds come from the post and from its pictures', () => {
+  assert.deepEqual(holds(post(), lib), []);
+  assert.deepEqual(holds(post({ hold: 'logo' }, { picture: 'cup' }), lib), [
+    'logo',
+    'ask the client',
+  ]);
+});
+test('a caption must say how to reach the brand', () =>
+  has(checkWords(post({ caption: 'สีเจล 750 บาท' }), brand, lib), 'reach the brand: LINE'));
+
+const done = { skin: 'retouched', body: 'CLEAR', looked: 'clean edges', file: 'abc' },
+  one = (f) => checkFinish({ scenes: [{ picture: 'p' }] }, { p: { finish: f } }, () => 'abc');
+test('a finished picture passes', () => assert.deepEqual(one(done), []));
+test('a picture without retouch, body check or a look is refused', () => {
+  has(one(undefined), 'not retouched');
+  has(one({ ...done, skin: 'later' }), 'skin');
+  has(one({ ...done, body: 'FAIL' }), 'missing');
+  has(one({ ...done, looked: '' }), 'looked');
+});
+test('a part hidden on purpose needs a written reason', () =>
+  assert.deepEqual(one({ ...done, body: 'FAIL', hidden: 'thumb behind the hand' }), []));
+test('a picture changed after its check is refused', () =>
+  has(one({ ...done, file: 'old' }), 'changed after'));
+
+test('a brand file must hold what every piece needs', () => {
+  assert.deepEqual(
+    checkBrand({
+      name: 'A',
+      shopLabel: 'A • B',
+      end: { word: 'A', lines: ['LINE'] },
+      facts: { place: { numbers: [] } },
+      forbidden: [],
+    }),
+    [],
+  );
+  assert.equal(checkBrand({}).length, 5);
+  has(checkBrand({ facts: {} }), 'facts.place');
+});

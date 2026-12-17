@@ -18,6 +18,14 @@ export function toProductionJobDto(job: ProductionJob): ProductionJobDto {
     attempt: job.attempts,
     ...(job.note !== null && { note: job.note }),
     steps: job.steps.map(({ at, note }) => ({ at: at.toISOString(), note })),
+    ...(job.plan !== null && {
+      plan: {
+        ...job.plan,
+        rejected: [...job.plan.rejected],
+        material: [...job.plan.material],
+        facts: [...job.plan.facts],
+      },
+    }),
     requestedAt: job.requestedAt.toISOString(),
     ...(job.claimedAt !== null && { takenAt: job.claimedAt.toISOString() }),
     ...(job.finishedAt !== null && { finishedAt: job.finishedAt.toISOString() }),
@@ -54,6 +62,18 @@ export function createContentProductionAdapter(service: ProductionService): Cont
       ),
     take: async (scope) =>
       map(await service.take({ tenantId: scope.tenantId, actor: actor(scope) }), orNull),
+    looks: (scope, brandId) => service.looks(brand(scope, brandId)),
+    plan: async (scope, brandId, jobId, { attempt, plan }) =>
+      map(
+        await service.plan({
+          ...brand(scope, brandId),
+          actor: actor(scope),
+          jobId: jobId as ProductionJobId,
+          attempt,
+          plan,
+        }),
+        toProductionJobDto,
+      ),
     report: async (scope, brandId, jobId, { attempt, ...report }) =>
       map(
         await service.report({

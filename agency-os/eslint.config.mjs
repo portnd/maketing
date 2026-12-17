@@ -36,6 +36,8 @@ export default tseslint.config(
       '**/.next/**',
       '**/next-env.d.ts',
       '.semgrep/**',
+      // Scripts for the worker's computer, with their own tests (ADR 0059).
+      'modules/studio/kit/**',
     ],
   },
   js.configs.recommended,

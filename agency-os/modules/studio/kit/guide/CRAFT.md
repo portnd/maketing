@@ -1,0 +1,52 @@
+# Craft: numbers you can check
+
+## The frame
+
+- Feed 1080 x 1350, story and clip 1080 x 1920. Words stay 40 px off the sides, below 250 px and above 1590 px in a story.
+- One loud thing, then a long drop: the next size is a quarter of it or less. At most two text elements besides the brand's name.
+- The eye goes from the person or product to the words without a bump. Nothing almost touches.
+- Type and picture are one scene: same light, same ground. Cover either and the other looks unfinished.
+
+## Type
+
+- The headline fills the width and reads at phone size in half a second. Level, one block, one size per sentence. Nothing covers a letter.
+- The face has character and belongs to the thing: printer letters on a receipt, a fat round face for a sun, a fashion serif for sheer colour. Find it on Google Fonts. For a Thai headline too: Mitr, Kodchasan, Chakra Petch, Chonburi, Charm, Srisakdi and others all speak differently. Plain interface faces (Sarabun, Noto, IBM Plex, Anuphan) are for small print only.
+- English headlines use words a Thai viewer knows at once: "NEW NAILS", never an idiom. The Thai line says the same thing plainly, 50 px or more.
+- Thai needs room above: line height 1.3 or more. Open every vowel and tone mark at full size. Never split a word.
+- At least 85% of a word's ink stands out 3:1 from what is behind it. If it does not, move the picture. No box, outline, glow or dark gradient to rescue it.
+- No word on the product, a hand or a face. Not even one letter on one nail.
+
+## Colour
+
+- One strong ground, sure of itself, type of the opposite lightness. Pale on pale is weak; grey, brown and dark photos sink in a feed.
+- Two grounds look alike when they share a hue, whatever their names.
+
+## Picture
+
+- Choose by the product first: clean, even, sharp, well lit. Then by gesture. A beautiful pose with rough work is refused.
+- Never enlarge beyond its own pixels. A frame from a small video is soft: use it small or not at all.
+- A cut-out only when the idea needs the thing to leave its picture. Whole photographs have no edge that can go wrong. A cut-out has a shadow that matches its light.
+- A limb enters from the edge, never ends inside the frame. Never crop through a joint, fingertip, chin or eye. Hands stand as their owner sees them.
+
+## Body and skin: every picture, every time
+
+1. Count heads, arms, hands, fingers. Trace the outline from crown to fingertip and stop at every notch, step or spike. Look into the gaps between fingers, under arms, inside hoops: the new ground shows there, not the old one. Hair is whole or absent.
+2. `node engine/finish.mjs <picture>` measures and writes a sheet. FAIL: a part is missing. LOOK: open the sheet there. CLEAR is not a pass.
+3. Repair an edge with `matte` (whole outline in one piece), `wipe` for leftovers, `shave` for a fringe. Even the skin with `retouch` (cut-outs) or `even` and `calm` (whole photographs): oily shine, red patches, creases. Pores and knuckle lines stay. Waxy or grey skin is a failed retouch. The first lines of each file in `engine/tools/` say how to call it.
+4. Never change skin colour, a face, a body, or the product: the nail, dish or roof shown is the one the customer gets.
+5. Compare before and after at full size, then sign off: `node engine/finish.mjs <picture> <retouched|clean|none> "<what you saw>"`.
+
+## Film
+
+- A story in five scenes: question, trouble, answer, proof, offer. The Thai lines alone, in order, tell it.
+- One verb for the whole film: print, rise, slide, peel, flip, switch, pile up, unfold. No slow zoom, spin, bounce or pop-in card.
+- Reading time is law: 1 s a page, plus 1 s per 10 Thai letters, plus 0.4 s per English word or number, never under 2.5 s. 15 to 34 s in all, last frame at least 3.5 s. Too long? Cut a page, never the time.
+- First frame is the strongest picture. Every frame between the keys is clean too: a move can hide the product, drop the brand's name or cross a word.
+- Cuts fall on the beat. One song per film, licensed for ads, with bass, groove and attitude. Nothing tagged corporate, uplifting, inspiring or motivational, no ukulele, glockenspiel or claps. Never move the start of a song a person liked. You cannot hear: say so.
+- People and hands move only in real footage.
+
+## Words
+
+- Say it aloud. Would a friend say it? Short, plain, no stacked clauses, no brochure words.
+- Invite. Never order, forbid or close a door. Read it as the customer least like you: older, busy, not good at typing.
+- A price says what it buys and what it leaves out, and never stands beside work that costs more.

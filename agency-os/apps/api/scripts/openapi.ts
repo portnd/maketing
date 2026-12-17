@@ -167,6 +167,15 @@ const app = await buildApp({
     cancel: unused,
     take: unused,
     report: unused,
+    looks: unused,
+    plan: unused,
+  },
+  contentWorkshop: {
+    describe: unused,
+    createDownload: unused,
+    createUpload: unused,
+    open: unused,
+    acceptUpload: unused,
   },
   contentIdeas: {
     board: unused,
