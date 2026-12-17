@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countStages, hasUse, inStage, parseFileUse, parseStage } from './stages';
+import { byUrgency, countStages, hasUse, inStage, parseFileUse, parseStage } from './stages';
 
 const items = [
   { status: 'idea' },
@@ -16,6 +16,16 @@ describe('content stages', () => {
   it('counts every item once and leaves the archive out', () => {
     expect(countStages(items)).toEqual({ making: 2, team: 1, client: 1, fix: 1, ready: 2 });
     expect(inStage(items, 'ready')).toEqual([{ status: 'scheduled' }, { status: 'published' }]);
+  });
+
+  it('puts what waits for the team first, and leaves out what is finished', () => {
+    expect(byUrgency(items).map(({ status }) => status)).toEqual([
+      'in_review',
+      'changes_requested',
+      'client_review',
+      'idea',
+      'draft',
+    ]);
   });
 
   it('reads the step and the file kind from the address, and ignores anything else', () => {

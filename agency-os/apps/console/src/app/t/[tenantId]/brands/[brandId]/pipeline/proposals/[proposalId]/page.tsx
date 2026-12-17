@@ -34,7 +34,7 @@ export default async function ProposalPage({
 
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-semibold text-slate-900">{proposal.title}</h2>
+      <h2 className="text-xl font-semibold text-ink">{proposal.title}</h2>
       <ProposalDetail proposal={proposal} />
       <Card title="ขั้นตอนถัดไป">
         {proposal.status === 'draft' ? (
@@ -60,7 +60,7 @@ export default async function ProposalPage({
             action={recordProposalOutcomeAction.bind(null, tenantId, brandId, proposalId)}
           />
         ) : (
-          <p className="text-sm text-slate-600">ข้อเสนอนี้จบแล้ว</p>
+          <p className="text-sm text-muted">ข้อเสนอนี้จบแล้ว</p>
         )}
       </Card>
       <p className="text-sm">

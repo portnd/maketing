@@ -6,7 +6,7 @@ export function FormNotice({ state }: { readonly state: { readonly status: strin
   if (state.status === 'error') {
     const { message } = state as Extract<FormState, { status: 'error' }>;
     return (
-      <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+      <p role="alert" className="rounded-md bg-bad-soft px-3 py-2 text-sm text-bad">
         {message}
       </p>
     );
@@ -14,7 +14,7 @@ export function FormNotice({ state }: { readonly state: { readonly status: strin
   if (state.status === 'success') {
     const { message } = state as Extract<FormState, { status: 'success' }>;
     return (
-      <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
+      <p role="status" className="rounded-md bg-ok-soft px-3 py-2 text-sm text-ok">
         {message}
       </p>
     );

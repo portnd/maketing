@@ -43,7 +43,7 @@ export default async function AccountPage({
 
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-semibold text-slate-900">{account.name}</h2>
+      <h2 className="text-xl font-semibold text-ink">{account.name}</h2>
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-3">
           <Card title="ข้อมูลองค์กร">
@@ -65,13 +65,13 @@ export default async function AccountPage({
             {deals.length === 0 ? (
               <EmptyState>ยังไม่มีดีลกับองค์กรนี้</EmptyState>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-line">
                 {deals.map((deal) => (
                   <li key={deal.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
                     <Link href={`${base}/deals/${deal.id}`} className="font-medium hover:underline">
                       {deal.title}
                     </Link>
-                    <span className="text-slate-600">
+                    <span className="text-muted">
                       {stageLabel(deal.stage)} · {formatMoney(deal.valueMinor, deal.currency)}
                     </span>
                   </li>

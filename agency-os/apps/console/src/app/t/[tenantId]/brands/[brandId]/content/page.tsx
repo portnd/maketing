@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
+  byUrgency,
   countStages,
   inStage,
   parseStage,
@@ -13,9 +14,15 @@ import { buttonClass, Card, EmptyState } from '../../../../../../ui/components';
 import { PieceGrid } from '../../../../../../ui/content-cards';
 import { mediaFolder } from '../../../../../../ui/content-media';
 import { PostingProblems } from '../../../../../../ui/content-publishing';
+import { ContentSteps } from '../../../../../../ui/content-steps';
 import { ContentArchive } from '../../../../../../ui/content-view';
+import { reelPiece } from '../../../../../../ui/piece-page';
+import { Reel } from '../../../../../../ui/reel';
 
 export const metadata: Metadata = { title: 'คอนเทนต์' };
+
+/** How many posters stand in the row; more than this is a list to look through, not a screening. */
+const ON_SCREEN = 12;
 
 /**
  * The work in hand (ADR 0055): pieces as pictures, by the step they are at. Finished files have
@@ -52,58 +59,70 @@ export default async function ContentPage({
     );
   }
   const counts = countStages(items);
-  const inHand = items.filter((item) => stageOf(item.status) !== 'ready');
-  const shown = stage === undefined ? inHand : inStage(items, stage);
+  const shown = stage === undefined ? byUrgency(items) : inStage(items, stage);
+  const folder = mediaFolder(tenantId, brandId);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 className="text-3xl font-bold">คอนเทนต์</h2>
-        {permissions.includes('content.write') ? (
-          <Link href={`${base}/new`} className={buttonClass('primary')}>
-            สั่งผลิตชิ้นใหม่
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-x-6 gap-y-1 max-sm:flex-col-reverse max-sm:items-stretch">
+        <h2 className="sr-only">คอนเทนต์</h2>
+        <div className="min-w-0">
+          <ContentSteps base={base} counts={counts} current={stage ?? 'all'} />
+        </div>
+        {/* On a phone the button shares the line with the brand's name. */}
+        <div className="flex shrink-0 gap-2.5 max-sm:-mt-12 max-sm:self-end">
+          <Link href={`${base}/calendar`} className={`${buttonClass('ghost')} max-sm:hidden`}>
+            ปฏิทิน
           </Link>
-        ) : null}
+          {permissions.includes('content.write') ? (
+            <Link href={`${base}/new`} className={buttonClass('secondary')}>
+              สั่งผลิตชิ้นใหม่
+            </Link>
+          ) : null}
+        </div>
       </div>
       {channels.problems.length === 0 ? null : (
         <Card title="โพสต์ที่ต้องดู">
           <PostingProblems problems={channels.problems} itemHref={itemHref} />
         </Card>
       )}
-      <nav aria-label="ขั้นของงาน" className="flex flex-wrap gap-2">
-        {([undefined, 'team', 'client', 'fix', 'making'] as const).map((step) => (
-          <Link
-            key={step ?? 'all'}
-            href={step === undefined ? base : `${base}?stage=${step}`}
-            aria-current={step === stage ? 'page' : undefined}
-            className={`flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm ${
-              step === stage
-                ? 'border-slate-900 bg-slate-900 font-semibold text-white'
-                : 'border-slate-300 hover:border-slate-900'
-            }`}
-          >
-            {step === undefined ? 'ทั้งหมด' : STAGE_LABEL[step]}
-            <span className="tabular-nums">
-              {step === undefined ? inHand.length : counts[step]}
-            </span>
-          </Link>
-        ))}
-      </nav>
       {shown.length === 0 ? (
         <EmptyState>
           {stage === undefined ? 'ยังไม่มีงานที่ทำอยู่ เริ่มจากสั่งผลิตชิ้นใหม่' : 'ไม่มีงานในขั้นนี้'}
         </EmptyState>
       ) : (
-        <PieceGrid
-          items={shown}
-          itemHref={itemHref}
-          folder={mediaFolder(tenantId, brandId)}
+        <Reel
+          key={stage ?? 'all'}
           label="งานที่ทำอยู่"
+          pieces={shown.slice(0, ON_SCREEN).map((item) =>
+            reelPiece(item, folder, {
+              href: itemHref(item.id),
+              line: STAGE_LABEL[stageOf(item.status) ?? 'making'],
+              action: stageOf(item.status) === 'team' ? 'ตรวจงานนี้' : 'เปิดดู',
+            }),
+          )}
         />
       )}
-      <p className="text-sm">
-        <Link href={`${base}?status=archived`} className="text-slate-600 underline">
+      {shown.length <= ON_SCREEN ? null : (
+        <section>
+          <h3 className="mb-4 text-xl font-semibold">ชิ้นอื่น</h3>
+          <PieceGrid
+            items={shown.slice(ON_SCREEN)}
+            itemHref={itemHref}
+            folder={folder}
+            label="ชิ้นอื่น"
+          />
+        </section>
+      )}
+      <p className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
+        <Link href={`${base}/calendar`} className="text-muted underline hover:text-ink sm:hidden">
+          ปฏิทิน
+        </Link>
+        <Link href={`${base}?status=archived`} className="text-muted underline hover:text-ink">
           ดูงานที่เก็บเข้าคลัง
+        </Link>
+        <Link href={`${base}/channels`} className="text-muted underline hover:text-ink">
+          ตั้งค่าโพสต์อัตโนมัติ
         </Link>
       </p>
     </div>

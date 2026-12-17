@@ -58,7 +58,7 @@ export default async function OutreachPage({
             explanation="ส่งข้อความเองทางช่องทางที่เลือก แล้วกดปุ่มนี้ ระบบไม่ส่งให้"
           />
         ) : (
-          <p className="text-sm text-slate-600">รายการนี้จบแล้ว ถ้าต้องการแก้ ให้ร่างใหม่ผ่านแชต</p>
+          <p className="text-sm text-muted">รายการนี้จบแล้ว ถ้าต้องการแก้ ให้ร่างใหม่ผ่านแชต</p>
         )}
       </Card>
       <p className="text-sm">

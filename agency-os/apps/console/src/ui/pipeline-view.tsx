@@ -63,24 +63,19 @@ export function DealBoard({
       {BOARD_STAGES.map((stage) => {
         const inStage = deals.filter((deal) => deal.stage === stage);
         return (
-          <section key={stage} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <h3 className="text-sm font-semibold text-slate-900">
-              {stageLabel(stage)} <span className="text-slate-500">({inStage.length})</span>
+          <section key={stage} className="rounded-lg border border-line bg-panel p-3">
+            <h3 className="text-sm font-semibold text-ink">
+              {stageLabel(stage)} <span className="text-muted">({inStage.length})</span>
             </h3>
-            <p className="mb-3 text-xs text-slate-600">{totalsByCurrency(inStage)}</p>
+            <p className="mb-3 text-xs text-muted">{totalsByCurrency(inStage)}</p>
             <ul className="space-y-2">
               {inStage.map((deal) => (
-                <li key={deal.id} className="rounded-md bg-white p-2 text-sm shadow-sm">
-                  <Link
-                    href={dealHref(deal.id)}
-                    className="font-medium text-slate-900 hover:underline"
-                  >
+                <li key={deal.id} className="rounded-md bg-raised p-2 text-sm">
+                  <Link href={dealHref(deal.id)} className="font-medium text-ink hover:underline">
                     {deal.title}
                   </Link>
-                  <p className="text-xs text-slate-600">
-                    {accountNames.get(deal.accountId) ?? '-'}
-                  </p>
-                  <p className="text-xs text-slate-700">
+                  <p className="text-xs text-muted">{accountNames.get(deal.accountId) ?? '-'}</p>
+                  <p className="text-xs text-ink">
                     {formatMoney(deal.valueMinor, deal.currency)}
                     {deal.expectedCloseDate === undefined
                       ? ''
@@ -105,12 +100,12 @@ export function ForecastTable({ forecast }: { readonly forecast: Forecast }): Re
       {forecast.currencies.map((currency) => (
         <div key={currency.currency} className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <caption className="mb-2 text-left text-xs text-slate-600">
+            <caption className="mb-2 text-left text-xs text-muted">
               สกุลเงิน {currency.currency} · ปิดได้ปีนี้{' '}
               {formatMoney(currency.wonToDateMinor, currency.currency)} ({currency.wonCount} ดีล)
             </caption>
             <thead>
-              <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+              <tr className="border-b border-line text-left text-xs text-muted">
                 <th className="py-2 pr-4 font-medium">เดือนที่คาดว่าจะปิด</th>
                 <th className="py-2 pr-4 font-medium">ดีล</th>
                 <th className="py-2 pr-4 font-medium">มูลค่ารวม</th>
@@ -119,7 +114,7 @@ export function ForecastTable({ forecast }: { readonly forecast: Forecast }): Re
             </thead>
             <tbody>
               {currency.months.map((month) => (
-                <tr key={month.month} className="border-b border-slate-100">
+                <tr key={month.month} className="border-b border-line">
                   <td className="py-2 pr-4">{formatMonth(month.month)}</td>
                   <td className="py-2 pr-4">{month.dealCount}</td>
                   <td className="py-2 pr-4">{formatMoney(month.openMinor, currency.currency)}</td>
@@ -127,7 +122,7 @@ export function ForecastTable({ forecast }: { readonly forecast: Forecast }): Re
                 </tr>
               ))}
               {currency.unscheduled.dealCount === 0 ? null : (
-                <tr className="border-b border-slate-100">
+                <tr className="border-b border-line">
                   <td className="py-2 pr-4">ยังไม่กำหนดวัน</td>
                   <td className="py-2 pr-4">{currency.unscheduled.dealCount}</td>
                   <td className="py-2 pr-4">
@@ -171,7 +166,7 @@ export function ReviewQueue({
     return <EmptyState>ไม่มีข้อความหรือข้อเสนอที่รออนุมัติ</EmptyState>;
   }
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-line">
       {outreach.map((draft) => (
         <li key={draft.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
           <Badge tone="warning">{reviewStatusLabel(draft.status)}</Badge>
@@ -179,7 +174,7 @@ export function ReviewQueue({
             ข้อความ{channelLabel(draft.channel)}
             {draft.subject === undefined ? '' : `: ${draft.subject}`}
           </Link>
-          <span className="text-xs text-slate-500">{formatDateTime(draft.updatedAt)}</span>
+          <span className="text-xs text-muted">{formatDateTime(draft.updatedAt)}</span>
         </li>
       ))}
       {proposals.map((proposal) => (
@@ -188,7 +183,7 @@ export function ReviewQueue({
           <Link href={proposalHref(proposal.id)} className="font-medium hover:underline">
             ข้อเสนอ: {proposal.title}
           </Link>
-          <span className="text-xs text-slate-600">
+          <span className="text-xs text-muted">
             {formatMoney(proposal.totalMinor, proposal.currency)}
           </span>
         </li>
@@ -209,7 +204,7 @@ export function AccountTable({
     <div className="overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead>
-          <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+          <tr className="border-b border-line text-left text-xs text-muted">
             <th className="py-2 pr-4 font-medium">องค์กร</th>
             <th className="py-2 pr-4 font-medium">อุตสาหกรรม / ขนาด</th>
             <th className="py-2 pr-4 font-medium">ความเหมาะสม</th>
@@ -219,18 +214,18 @@ export function AccountTable({
         </thead>
         <tbody>
           {accounts.map((account) => (
-            <tr key={account.id} className="border-b border-slate-100">
+            <tr key={account.id} className="border-b border-line">
               <td className="py-2 pr-4">
                 <Link href={accountHref(account.id)} className="font-medium hover:underline">
                   {account.name}
                 </Link>
               </td>
-              <td className="py-2 pr-4 text-slate-600">
+              <td className="py-2 pr-4 text-muted">
                 {joinPresent([account.industry, bandLabel(account.sizeBand)])}
               </td>
               <td className="py-2 pr-4">{account.fitScore ?? '-'}</td>
               <td className="py-2 pr-4">{accountStatusLabel(account.status)}</td>
-              <td className="py-2 text-slate-600">{sourceLabel(account.source)}</td>
+              <td className="py-2 text-muted">{sourceLabel(account.source)}</td>
             </tr>
           ))}
         </tbody>
@@ -243,7 +238,7 @@ export function AccountDetails({ account }: { readonly account: Account }): Reac
   return (
     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
       <div>
-        <dt className="text-xs text-slate-500">เว็บไซต์</dt>
+        <dt className="text-xs text-muted">เว็บไซต์</dt>
         <dd>
           {account.website === undefined ? (
             '-'
@@ -260,24 +255,24 @@ export function AccountDetails({ account }: { readonly account: Account }): Reac
         </dd>
       </div>
       <div>
-        <dt className="text-xs text-slate-500">อุตสาหกรรม · ขนาด · พื้นที่</dt>
+        <dt className="text-xs text-muted">อุตสาหกรรม · ขนาด · พื้นที่</dt>
         <dd>{joinPresent([account.industry, bandLabel(account.sizeBand), account.region])}</dd>
       </div>
       <div>
-        <dt className="text-xs text-slate-500">ความเหมาะสม</dt>
+        <dt className="text-xs text-muted">ความเหมาะสม</dt>
         <dd>
           {account.fitScore === undefined ? '-' : `${String(account.fitScore)}/100`}
           {account.fitReason === undefined ? null : (
-            <span className="block text-xs text-slate-600">{account.fitReason}</span>
+            <span className="block text-xs text-muted">{account.fitReason}</span>
           )}
         </dd>
       </div>
       <div>
-        <dt className="text-xs text-slate-500">แหล่งที่มาของข้อมูล</dt>
+        <dt className="text-xs text-muted">แหล่งที่มาของข้อมูล</dt>
         <dd>
           {sourceLabel(account.source)}
           {account.sourceNote === undefined ? null : (
-            <span className="block text-xs text-slate-600">{account.sourceNote}</span>
+            <span className="block text-xs text-muted">{account.sourceNote}</span>
           )}
         </dd>
       </div>
@@ -295,20 +290,20 @@ export function ContactList({
 }): ReactNode {
   if (contacts.length === 0) return <EmptyState>ยังไม่มีผู้ติดต่อ</EmptyState>;
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-line">
       {contacts.map((contact) => (
         <li key={contact.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
           <div className="text-sm">
-            <p className="font-medium text-slate-900">
+            <p className="font-medium text-ink">
               {contact.fullName}
               {contact.role === undefined ? null : (
-                <span className="font-normal text-slate-600"> · {contact.role}</span>
+                <span className="font-normal text-muted"> · {contact.role}</span>
               )}
             </p>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-muted">
               {joinPresent([contact.email, contact.phone], 'ไม่มีอีเมลหรือเบอร์โทร')}
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted">
               แหล่งที่มา: {sourceLabel(contact.source)}
               {contact.sourceNote === undefined ? '' : ` (${contact.sourceNote})`}
             </p>
@@ -334,15 +329,15 @@ export function DealSummary({
   return (
     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
       <div>
-        <dt className="text-xs text-slate-500">องค์กร</dt>
+        <dt className="text-xs text-muted">องค์กร</dt>
         <dd>{accountName}</dd>
       </div>
       <div>
-        <dt className="text-xs text-slate-500">ขั้น</dt>
+        <dt className="text-xs text-muted">ขั้น</dt>
         <dd>
           {stageLabel(deal.stage)}
           {deal.lostReason === undefined ? null : (
-            <span className="block text-xs text-slate-600">
+            <span className="block text-xs text-muted">
               เหตุผล: {lostReasonLabel(deal.lostReason)}
               {deal.lostNote === undefined ? '' : ` — ${deal.lostNote}`}
             </span>
@@ -350,21 +345,19 @@ export function DealSummary({
         </dd>
       </div>
       <div>
-        <dt className="text-xs text-slate-500">มูลค่า</dt>
+        <dt className="text-xs text-muted">มูลค่า</dt>
         <dd>{formatMoney(deal.valueMinor, deal.currency)}</dd>
       </div>
       <div>
-        <dt className="text-xs text-slate-500">คาดว่าจะปิด</dt>
+        <dt className="text-xs text-muted">คาดว่าจะปิด</dt>
         <dd>{formatDate(deal.expectedCloseDate)}</dd>
       </div>
       <div className="sm:col-span-2">
-        <dt className="text-xs text-slate-500">ข้อเสนอ</dt>
+        <dt className="text-xs text-muted">ข้อเสนอ</dt>
         <dd>
           {deal.offerName ?? '-'}
           {deal.offerText === undefined ? null : (
-            <span className="block text-xs whitespace-pre-wrap text-slate-600">
-              {deal.offerText}
-            </span>
+            <span className="block text-xs whitespace-pre-wrap text-muted">{deal.offerText}</span>
           )}
         </dd>
       </div>
@@ -374,7 +367,7 @@ export function DealSummary({
 
 function ReviewTrail({ item }: { readonly item: Outreach | Proposal }): ReactNode {
   return (
-    <p className="text-xs text-slate-500">
+    <p className="text-xs text-muted">
       สร้าง {formatDateTime(item.createdAt)}
       {item.decidedAt === undefined ? '' : ` · ตัดสิน ${formatDateTime(item.decidedAt)}`}
       {item.decisionNote === undefined ? '' : ` (“${item.decisionNote}”)`}
@@ -394,16 +387,16 @@ export function OutreachDetail({
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Badge tone={reviewTone(draft.status)}>{reviewStatusLabel(draft.status)}</Badge>
-        <span className="text-sm text-slate-700">
+        <span className="text-sm text-ink">
           {channelLabel(draft.channel)} ถึง {contact?.fullName ?? '-'}
           {contact?.role === undefined ? '' : ` (${contact.role})`}
         </span>
         {contact?.optedOut === true ? <Badge tone="danger">ขอเลิกรับการติดต่อแล้ว</Badge> : null}
       </div>
       {draft.subject === undefined ? null : (
-        <p className="mb-2 text-sm font-semibold text-slate-900">เรื่อง: {draft.subject}</p>
+        <p className="mb-2 text-sm font-semibold text-ink">เรื่อง: {draft.subject}</p>
       )}
-      <div className="mb-3 rounded-md bg-slate-50 p-3 text-sm whitespace-pre-wrap text-slate-800">
+      <div className="mb-3 rounded-md bg-panel p-3 text-sm whitespace-pre-wrap text-ink">
         {draft.body}
       </div>
       <ReviewTrail item={draft} />
@@ -417,12 +410,12 @@ export function ProposalDetail({ proposal }: { readonly proposal: Proposal }): R
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Badge tone={reviewTone(proposal.status)}>{reviewStatusLabel(proposal.status)}</Badge>
-        <span className="text-sm text-slate-700">ใช้ได้ถึง {formatDate(proposal.validUntil)}</span>
+        <span className="text-sm text-ink">ใช้ได้ถึง {formatDate(proposal.validUntil)}</span>
       </div>
       <div className="mb-4 overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+            <tr className="border-b border-line text-left text-xs text-muted">
               <th className="py-2 pr-4 font-medium">รายการ</th>
               <th className="py-2 pr-4 text-right font-medium">จำนวน</th>
               <th className="py-2 pr-4 text-right font-medium">ราคาต่อหน่วย</th>
@@ -431,7 +424,7 @@ export function ProposalDetail({ proposal }: { readonly proposal: Proposal }): R
           </thead>
           <tbody>
             {proposal.lines.map((line, index) => (
-              <tr key={index} className="border-b border-slate-100">
+              <tr key={index} className="border-b border-line">
                 <td className="py-2 pr-4">{line.description}</td>
                 <td className="py-2 pr-4 text-right">{line.quantity}</td>
                 <td className="py-2 pr-4 text-right">{money(line.unitPriceMinor)}</td>
@@ -441,19 +434,19 @@ export function ProposalDetail({ proposal }: { readonly proposal: Proposal }): R
           </tbody>
           <tfoot className="text-right">
             <tr>
-              <td colSpan={3} className="py-1 pr-4 text-slate-600">
+              <td colSpan={3} className="py-1 pr-4 text-muted">
                 รวมก่อนส่วนลด
               </td>
               <td className="py-1">{money(proposal.subtotalMinor)}</td>
             </tr>
             <tr>
-              <td colSpan={3} className="py-1 pr-4 text-slate-600">
+              <td colSpan={3} className="py-1 pr-4 text-muted">
                 ส่วนลด
               </td>
               <td className="py-1">-{money(proposal.discountMinor)}</td>
             </tr>
             <tr>
-              <td colSpan={3} className="py-1 pr-4 text-slate-600">
+              <td colSpan={3} className="py-1 pr-4 text-muted">
                 ภาษีมูลค่าเพิ่ม {(proposal.vatRateBp / 100).toFixed(2)}%
               </td>
               <td className="py-1">{money(proposal.vatMinor)}</td>
@@ -467,8 +460,8 @@ export function ProposalDetail({ proposal }: { readonly proposal: Proposal }): R
           </tfoot>
         </table>
       </div>
-      <h3 className="mb-1 text-sm font-semibold text-slate-900">เนื้อหาข้อเสนอ (Markdown)</h3>
-      <pre className="mb-3 max-h-[32rem] overflow-auto rounded-md bg-slate-50 p-3 text-sm whitespace-pre-wrap">
+      <h3 className="mb-1 text-sm font-semibold text-ink">เนื้อหาข้อเสนอ (Markdown)</h3>
+      <pre className="mb-3 max-h-[32rem] overflow-auto rounded-md bg-panel p-3 text-sm whitespace-pre-wrap">
         {proposal.bodyMarkdown}
       </pre>
       <ReviewTrail item={proposal} />

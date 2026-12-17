@@ -46,7 +46,7 @@ export default async function BookingCataloguePage({
   return (
     <div className="space-y-6">
       <p className="text-sm">
-        <Link href={base} className="text-slate-500 hover:text-slate-800">
+        <Link href={base} className="text-muted hover:text-ink">
           ← กลับไปรายการจอง
         </Link>
       </p>
@@ -55,13 +55,13 @@ export default async function BookingCataloguePage({
           {services.length === 0 ? (
             <EmptyState>ยังไม่มีบริการ</EmptyState>
           ) : (
-            <ul className="mb-4 divide-y divide-slate-100">
+            <ul className="mb-4 divide-y divide-line">
               {services.map((service) => (
                 <li key={service.id} className="py-2">
                   <details>
                     <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
                       <span className="font-medium">{service.name}</span>
-                      <span className="text-slate-600">
+                      <span className="text-muted">
                         {service.durationMinutes} นาที ·{' '}
                         {formatMoney(service.priceMinor, service.currency)} ·{' '}
                         {audienceLabel(service.audience)}
@@ -92,19 +92,19 @@ export default async function BookingCataloguePage({
           {providers.length === 0 ? (
             <EmptyState>ยังไม่มีผู้ให้บริการ</EmptyState>
           ) : (
-            <ul className="mb-4 divide-y divide-slate-100">
+            <ul className="mb-4 divide-y divide-line">
               {providers.map((provider) => (
                 <li key={provider.id} className="py-2">
                   <details>
                     <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
                       <span className="font-medium">{provider.displayName}</span>
-                      <span className="text-slate-600">{provider.serviceIds.length} บริการ</span>
+                      <span className="text-muted">{provider.serviceIds.length} บริการ</span>
                       <Inactive active={provider.active} />
                     </summary>
                     <div className="mt-3 space-y-3">
                       <Link
                         href={`${base}/providers/${provider.id}`}
-                        className="text-sm text-slate-700 underline"
+                        className="text-sm text-ink underline"
                       >
                         เวลาทำงานและวันหยุด
                       </Link>
@@ -133,13 +133,13 @@ export default async function BookingCataloguePage({
           {areas.length === 0 ? (
             <EmptyState>ยังไม่มีพื้นที่</EmptyState>
           ) : (
-            <ul className="mb-4 divide-y divide-slate-100">
+            <ul className="mb-4 divide-y divide-line">
               {areas.map((area) => (
                 <li key={area.id} className="py-2">
                   <details>
                     <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
                       <span className="font-medium">{area.name}</span>
-                      <span className="text-slate-600">เดินทาง {area.travelMinutes} นาที</span>
+                      <span className="text-muted">เดินทาง {area.travelMinutes} นาที</span>
                       <Inactive active={area.active} />
                     </summary>
                     <div className="mt-3">

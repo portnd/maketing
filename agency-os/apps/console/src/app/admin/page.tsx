@@ -58,19 +58,19 @@ export default async function AdminPage(): Promise<ReactNode> {
           {tenants.items.length === 0 ? (
             <EmptyState>ยังไม่มี workspace</EmptyState>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {tenants.items.map((tenant) => (
                 <li key={tenant.id} className="space-y-3 py-4">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="font-medium">{tenant.name}</span>
-                    <span className="font-mono text-xs text-slate-500">{tenant.slug}</span>
+                    <span className="font-mono text-xs text-muted">{tenant.slug}</span>
                     <Badge tone={tenant.status === 'active' ? 'success' : 'warning'}>
                       {STATUS[tenant.status] ?? tenant.status}
                     </Badge>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-muted">
                       สร้างเมื่อ {formatDateTime(tenant.createdAt)}
                     </span>
-                    <span className="text-xs text-slate-600">
+                    <span className="text-xs text-muted">
                       งบ/เดือน:{' '}
                       {tenant.budget
                         ? `USD ${microsToUsd(tenant.budget.monthlyCapMicros)}`
@@ -93,10 +93,8 @@ export default async function AdminPage(): Promise<ReactNode> {
                       </span>
                     ) : null}
                   </div>
-                  <details className="rounded-md border border-slate-200 p-3">
-                    <summary className="cursor-pointer text-sm text-slate-700">
-                      ตั้งงบ / เชิญคน
-                    </summary>
+                  <details className="rounded-md border border-line p-3">
+                    <summary className="cursor-pointer text-sm text-ink">ตั้งงบ / เชิญคน</summary>
                     <div className="mt-3 grid gap-4 md:grid-cols-2">
                       <BudgetForm
                         action={setBudgetAction.bind(null, tenant.id)}
@@ -117,7 +115,7 @@ export default async function AdminPage(): Promise<ReactNode> {
             </ul>
           )}
           {tenants.nextAfter === undefined ? null : (
-            <p className="mt-3 text-xs text-slate-500">แสดง 100 รายการแรก (เรียงตาม slug)</p>
+            <p className="mt-3 text-xs text-muted">แสดง 100 รายการแรก (เรียงตาม slug)</p>
           )}
         </Card>
       </div>

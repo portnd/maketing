@@ -20,9 +20,9 @@ const STATUS_TONE = {
 
 function ServiceAccount({ email }: { readonly email: string | undefined }): ReactNode {
   return email === undefined ? (
-    <span className="text-red-700">(service account ของเอเจนซี่)</span>
+    <span className="text-bad">(service account ของเอเจนซี่)</span>
   ) : (
-    <code className="rounded bg-slate-100 px-1 break-all">{email}</code>
+    <code className="rounded bg-panel px-1 break-all">{email}</code>
   );
 }
 
@@ -48,13 +48,13 @@ export default async function DataConnectionsPage({
     <div className="grid gap-6 lg:grid-cols-5">
       <div className="lg:col-span-3">
         <Card title="แหล่งข้อมูลที่เชื่อมไว้">
-          <p className="mb-4 text-sm text-slate-600">
+          <p className="mb-4 text-sm text-muted">
             ระบบดึงข้อมูลจากบัญชีของแบรนด์ทุกชั่วโมงมาเก็บไว้ ให้ทีมและ AI วิเคราะห์ได้โดยไม่ต้องเข้าแพลตฟอร์มเอง
           </p>
           {connections.length === 0 ? (
             <EmptyState>ยังไม่ได้เชื่อมแหล่งข้อมูล เริ่มจาก Search Console ทางขวา</EmptyState>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {connections.map((connection) => (
                 <li key={connection.id} className="space-y-1 py-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -63,10 +63,10 @@ export default async function DataConnectionsPage({
                       {connectionStatusLabel(connection.status)}
                     </Badge>
                   </div>
-                  <p className="text-sm break-all text-slate-700">{connection.externalAccount}</p>
-                  <p className="text-xs text-slate-500">{progress(connection)}</p>
+                  <p className="text-sm break-all text-ink">{connection.externalAccount}</p>
+                  <p className="text-xs text-muted">{progress(connection)}</p>
                   {connection.lastError === undefined ? null : (
-                    <p className="text-xs text-red-700">ปัญหาล่าสุด: {connection.lastError}</p>
+                    <p className="text-xs text-bad">ปัญหาล่าสุด: {connection.lastError}</p>
                   )}
                   {connection.status === 'active' ? (
                     <ActionButton
@@ -102,12 +102,12 @@ export default async function DataConnectionsPage({
       </div>
       <div className="space-y-6 lg:col-span-2">
         {serviceAccount === undefined ? (
-          <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
             ยังไม่ได้ตั้งค่า service account ของเอเจนซี่ ระบบจะเชื่อมได้ แต่ยังดึงข้อมูลไม่ได้จนกว่าจะตั้งค่า
           </p>
         ) : null}
         <Card title="เชื่อม Google Search Console">
-          <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+          <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-ink">
             <li>เปิด Search Console ของแบรนด์ แล้วไปที่ การตั้งค่า → ผู้ใช้และสิทธิ์</li>
             <li>
               เพิ่มผู้ใช้ <ServiceAccount email={serviceAccount} /> สิทธิ์ &quot;จำกัด&quot; ก็พอ
@@ -123,7 +123,7 @@ export default async function DataConnectionsPage({
           />
         </Card>
         <Card title="เชื่อม Google Analytics 4">
-          <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+          <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-ink">
             <li>เปิด GA4 ของแบรนด์ แล้วไปที่ ผู้ดูแลระบบ → การจัดการสิทธิ์เข้าถึงพร็อพเพอร์ตี</li>
             <li>
               เพิ่มผู้ใช้ <ServiceAccount email={serviceAccount} /> บทบาท &quot;ผู้มีสิทธิ์อ่าน&quot; (Viewer)
@@ -139,7 +139,7 @@ export default async function DataConnectionsPage({
           />
         </Card>
         <Card title="เชื่อม Meta Ads (Facebook / Instagram)">
-          <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+          <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-ink">
             <li>
               ใน Business Settings ของแบรนด์ สร้าง System User แล้วมอบสิทธิ์ดูบัญชีโฆษณา (View performance)
             </li>

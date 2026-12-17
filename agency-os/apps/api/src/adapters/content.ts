@@ -153,10 +153,11 @@ export function toContentItemDto(
 }
 
 export function toItemMediaSummaryDto(summary: ItemMediaSummary): ItemMediaSummaryDto {
-  const { coverId, clipId, ...counts } = summary;
+  const { coverId, storyId, clipId, ...counts } = summary;
   return {
     ...counts,
     ...(coverId !== null && { coverId }),
+    ...(storyId !== null && { storyId }),
     ...(clipId !== null && { clipId }),
   };
 }

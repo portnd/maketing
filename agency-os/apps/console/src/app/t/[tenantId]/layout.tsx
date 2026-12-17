@@ -3,7 +3,6 @@ import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { isClientRole, portalBase } from '../../../server/portal/access';
 import { load, requireApi } from '../../../server/request';
-import { buttonClass } from '../../../ui/components';
 import { roleLabel } from '../../../ui/labels';
 
 /**
@@ -28,53 +27,53 @@ export default async function TenantLayout({
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-slate-200 bg-white print:hidden">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
-          <Link href={here} className="font-semibold">
+      <header className="text-sm print:hidden">
+        <div className="flex flex-wrap items-center gap-x-6 px-[clamp(16px,3vw,44px)] pt-1.5">
+          <Link href={here} className="py-2 text-base font-semibold">
             Agency OS
           </Link>
           <nav
             aria-label="เมนูหลัก"
-            className="order-last flex w-full gap-5 overflow-x-auto text-sm whitespace-nowrap sm:order-none sm:w-auto [&>a]:py-2"
+            className="order-last flex w-full gap-5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:order-none sm:w-auto max-sm:in-[body:has(.dock)]:hidden [&>a]:py-2"
           >
-            <Link href={here} className="text-slate-700 hover:text-slate-900">
+            <Link href={here} className="text-muted hover:text-ink">
               แบรนด์
             </Link>
-            <Link href={`${here}/approvals`} className="text-slate-700 hover:text-slate-900">
+            <Link href={`${here}/approvals`} className="text-muted hover:text-ink">
               คิวอนุมัติ
             </Link>
-            <Link href={portalBase(tenantId)} className="text-slate-700 hover:text-slate-900">
+            <Link href={portalBase(tenantId)} className="text-muted hover:text-ink">
               มุมมองลูกค้า
             </Link>
             {membership.permissions.includes('member.read') ? (
-              <Link href={`${here}/members`} className="text-slate-700 hover:text-slate-900">
+              <Link href={`${here}/members`} className="text-muted hover:text-ink">
                 สมาชิก
               </Link>
             ) : null}
             {me.platformOperator ? (
-              <Link href="/admin" className="text-slate-700 hover:text-slate-900">
+              <Link href="/admin" className="text-muted hover:text-ink">
                 ผู้ดูแลแพลตฟอร์ม
               </Link>
             ) : null}
           </nav>
-          <div className="ml-auto flex items-center gap-4 text-sm">
-            <span className="hidden text-slate-600 sm:inline">
+          <div className="ml-auto flex items-center gap-4">
+            <span className="hidden text-muted lg:inline">
               {membership.tenantName} · {roleLabel(membership.role)}
             </span>
             {me.memberships.length > 1 ? (
-              <Link href="/" className="text-slate-600 hover:text-slate-900">
+              <Link href="/" className="text-muted hover:text-ink">
                 เปลี่ยนลูกค้า
               </Link>
             ) : null}
             <form action="/auth/logout" method="post">
-              <button type="submit" className={buttonClass('ghost')}>
+              <button type="submit" className="min-h-11 cursor-pointer text-muted hover:text-ink">
                 ออกจากระบบ
               </button>
             </form>
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-[1400px] px-4 py-7">{children}</main>
+      <main>{children}</main>
     </div>
   );
 }

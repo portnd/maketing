@@ -18,13 +18,13 @@ export default async function NewContentPage({
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="text-3xl font-bold">สั่งผลิตชิ้นใหม่</h2>
-        <p className="mt-1 max-w-prose text-slate-600">
+        <h2 className="text-3xl font-semibold">สั่งผลิตชิ้นใหม่</h2>
+        <p className="mt-1 max-w-prose text-muted">
           งานจะเข้าคิวผลิต แล้วบอก Claude ว่า “ทำงานในคิวของแบรนด์นี้” ได้เลย เสร็จแล้วจะมารอให้เราตรวจ
         </p>
       </div>
       <OrderForm action={orderContentAction.bind(null, tenantId, brandId)} />
-      <details className="border-t border-slate-200 pt-4">
+      <details className="border-t border-line pt-4">
         <summary className="cursor-pointer py-2 font-semibold">เขียนโพสต์เองทีละช่อง</summary>
         <div className="mt-4 max-w-3xl">
           <ContentEditorForm

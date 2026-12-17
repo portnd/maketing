@@ -14,7 +14,7 @@ export default async function SearchPage({
   const { tenantId, brandId } = await params;
   return (
     <Card title="ค้นหาจากเอกสารของแบรนด์">
-      <p className="mb-4 text-sm text-slate-600">
+      <p className="mb-4 text-sm text-muted">
         ค้นด้วยความหมาย ไม่ต้องตรงทุกคำ ผลลัพธ์คือส่วนของเอกสารที่ AI จะใช้อ้างอิงเวลาตอบคำถามเกี่ยวกับแบรนด์
       </p>
       <SearchPanel action={searchAction.bind(null, tenantId, brandId)} />

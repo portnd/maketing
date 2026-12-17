@@ -34,7 +34,7 @@ export function PreviewBanner({
   return (
     <div
       role="note"
-      className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-900"
+      className="border-b border-warn/40 bg-warn-soft px-4 py-2 text-center text-sm text-warn"
     >
       คุณกำลังดูมุมมองลูกค้าในฐานะ{role} สิ่งที่เห็นและกดได้เป็นไปตามสิทธิ์ของคุณเอง ·{' '}
       <Link href={consoleHref} className="font-medium underline">
@@ -58,18 +58,16 @@ export function StatTile({
 }): ReactNode {
   const body = (
     <>
-      <span className="block text-sm text-slate-600">{label}</span>
-      <span className="mt-1 block text-2xl font-semibold text-slate-900 tabular-nums">{value}</span>
-      {hint === undefined ? null : (
-        <span className="mt-1 block text-xs text-slate-500">{hint}</span>
-      )}
+      <span className="block text-sm text-muted">{label}</span>
+      <span className="mt-1 block text-2xl font-semibold text-ink tabular-nums">{value}</span>
+      {hint === undefined ? null : <span className="mt-1 block text-xs text-muted">{hint}</span>}
     </>
   );
-  const box = 'block rounded-lg border border-slate-200 bg-white p-4 shadow-sm';
+  const box = 'block rounded-lg border border-line bg-panel p-4';
   return href === undefined ? (
     <div className={box}>{body}</div>
   ) : (
-    <Link href={href} className={`${box} hover:border-slate-400`}>
+    <Link href={href} className={`${box} hover:border-ink`}>
       {body}
     </Link>
   );
@@ -85,14 +83,14 @@ export function KeyNumbers({ metrics }: { readonly metrics: readonly MetricSumma
       {metrics.map((row) => (
         <li
           key={`${row.metric}\u001f${row.currency ?? ''}`}
-          className="rounded-lg border border-slate-200 bg-white p-4"
+          className="rounded-lg border border-line bg-panel p-4"
           aria-label={metricLabel(row.metric)}
         >
-          <span className="block text-sm text-slate-600">{metricLabel(row.metric)}</span>
-          <span className="mt-1 block text-xl font-semibold text-slate-900 tabular-nums">
+          <span className="block text-sm text-muted">{metricLabel(row.metric)}</span>
+          <span className="mt-1 block text-xl font-semibold text-ink tabular-nums">
             {formatAmount(row.thisWeek, row.currency)}
           </span>
-          <span className="mt-1 block text-xs text-slate-500">
+          <span className="mt-1 block text-xs text-muted">
             เทียบสัปดาห์ก่อน <Change pct={row.changeVsLastWeekPct} />
           </span>
         </li>
@@ -169,16 +167,16 @@ export function PendingList({
   const rows = pendingRows(tenantId, brandId, pending);
   if (rows.length === 0) return null;
   return (
-    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+    <ul className="divide-y divide-line rounded-lg border border-line bg-panel">
       {rows.map((row) => (
         <li key={row.key}>
-          <Link href={row.href} className="block space-y-1 p-4 hover:bg-slate-50">
+          <Link href={row.href} className="block space-y-1 p-4 hover:bg-raised">
             <span className="flex flex-wrap items-center gap-2">
               <Badge tone="warning">{row.kind}</Badge>
-              <span className="font-medium break-words text-slate-900">{row.title}</span>
+              <span className="font-medium break-words text-ink">{row.title}</span>
             </span>
-            <span className="block text-sm text-slate-600">{row.detail}</span>
-            <span className="block text-xs text-slate-500">รอตั้งแต่ {formatDateTime(row.since)}</span>
+            <span className="block text-sm text-muted">{row.detail}</span>
+            <span className="block text-xs text-muted">รอตั้งแต่ {formatDateTime(row.since)}</span>
           </Link>
         </li>
       ))}
@@ -215,7 +213,7 @@ export function BookingList({
 }): ReactNode {
   if (bookings.length === 0) return <EmptyState>{empty}</EmptyState>;
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-line">
       {bookings.map((booking) => (
         <li key={booking.id} className="grid gap-3 py-3 md:grid-cols-[1fr_auto]">
           <div className="space-y-1">
@@ -228,11 +226,11 @@ export function BookingList({
                 {bookingStatusLabel(booking.status)}
               </Badge>
             </p>
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-ink">
               {names.service(booking.serviceId)} · {names.provider(booking.providerId)} ·{' '}
               {names.area(booking.areaId)}
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted">
               {formatMoney(booking.priceMinor, booking.currency)}
             </p>
           </div>
@@ -260,7 +258,7 @@ export function SectionCard({
       {children}
       {href === undefined || linkLabel === undefined ? null : (
         <p className="mt-4 text-sm">
-          <Link href={href} className="font-medium text-slate-700 underline hover:text-slate-900">
+          <Link href={href} className="font-medium text-ink underline hover:text-ink">
             {linkLabel}
           </Link>
         </p>

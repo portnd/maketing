@@ -28,8 +28,8 @@ import {
  * platform.
  */
 
-const TH = 'px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500';
-const TD = 'px-3 py-2 text-sm text-slate-800';
+const TH = 'px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted';
+const TD = 'px-3 py-2 text-sm text-ink';
 const NUM = `${TD} text-right tabular-nums`;
 
 function cpl(metrics: PeriodMetrics, currency: string): string {
@@ -46,7 +46,7 @@ export function KillSwitchStatus({ killSwitch }: { readonly killSwitch: KillSwit
           {killSwitchStateLabel(killSwitch.state)}
         </Badge>
         {killSwitch.reason === undefined ? null : (
-          <span className="text-sm text-slate-600">
+          <span className="text-sm text-muted">
             {`เหตุผล: ${killSwitchReasonLabel(killSwitch.reason)}`}
             {killSwitch.changedAt === undefined
               ? ''
@@ -56,7 +56,7 @@ export function KillSwitchStatus({ killSwitch }: { readonly killSwitch: KillSwit
       </div>
       <p
         role={stopped ? 'alert' : undefined}
-        className={`rounded-md px-3 py-2 text-sm ${stopped ? 'bg-red-50 text-red-900' : 'bg-amber-50 text-amber-900'}`}
+        className={`rounded-md px-3 py-2 text-sm ${stopped ? 'bg-bad-soft text-bad' : 'bg-warn-soft text-warn'}`}
       >
         {ADS_MANAGER_NOTE}
       </p>
@@ -78,16 +78,16 @@ export function PerformanceTable({ view }: { readonly view: MediaPerformance }):
   }
   return (
     <div className="space-y-3">
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         {`${formatDate(view.current.from)} – ${formatDate(view.current.to)} เทียบกับ ${formatDate(view.previous.from)} – ${formatDate(view.previous.to)} · CPL = งบ ÷ ลีด, ROAS = ยอดซื้อ ÷ งบ`}
       </p>
       {view.complete ? null : (
-        <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p role="alert" className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
           ข้อมูลช่วงนี้ยังไม่ครบ ตัวเลขอาจเปลี่ยน และระบบจะไม่รับข้อเสนองบจนกว่าข้อมูลจะครบ
         </p>
       )}
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
+        <table className="min-w-full divide-y divide-line">
           <thead>
             <tr>
               <th scope="col" className={TH}>
@@ -116,12 +116,12 @@ export function PerformanceTable({ view }: { readonly view: MediaPerformance }):
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {view.campaigns.map((campaign) => (
               <tr key={`${campaign.campaignId}-${campaign.currency}`}>
                 <td className={TD}>
                   <div className="font-medium">{campaign.campaignName}</div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-muted">
                     {campaign.campaignId}
                     {campaign.automationAllowed ? ' · อยู่ในรายการที่อนุญาต' : ''}
                   </div>
@@ -138,7 +138,7 @@ export function PerformanceTable({ view }: { readonly view: MediaPerformance }):
               </tr>
             ))}
           </tbody>
-          <tfoot className="border-t-2 border-slate-200">
+          <tfoot className="border-t-2 border-line">
             {view.currencies.map((total) => (
               <tr key={total.currency}>
                 <th scope="row" className={`${TD} text-left font-semibold`}>
@@ -172,17 +172,14 @@ export function ProposalList({
     return <EmptyState>ยังไม่มีข้อเสนอปรับงบ ให้แชตร่างจากตัวเลขในตารางด้านบน</EmptyState>;
   }
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-line">
       {proposals.map((proposal) => (
         <li key={proposal.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
           <div>
-            <Link
-              href={proposalHref(proposal.id)}
-              className="font-medium text-slate-900 hover:underline"
-            >
+            <Link href={proposalHref(proposal.id)} className="font-medium text-ink hover:underline">
               {`ปรับงบ ${String(proposal.changes.length)} แคมเปญ`}
             </Link>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted">
               {`ข้อมูล ${String(proposal.windowDays)} วันถึง ${formatDate(proposal.asOf)} · สร้างเมื่อ ${formatDateTime(proposal.createdAt)}`}
             </p>
           </div>
@@ -197,9 +194,9 @@ export function ProposalList({
 
 function CitedNumbers({ change }: { readonly change: BudgetChange }): ReactNode {
   const cited = change.cited;
-  if (cited === null) return <span className="text-xs text-slate-500">ไม่มีตัวเลขอ้างอิง</span>;
+  if (cited === null) return <span className="text-xs text-muted">ไม่มีตัวเลขอ้างอิง</span>;
   return (
-    <dl className="grid grid-cols-2 gap-x-3 text-xs text-slate-600">
+    <dl className="grid grid-cols-2 gap-x-3 text-xs text-muted">
       <dt>งบที่ใช้</dt>
       <dd className="tabular-nums">
         {`${formatAmount(cited.current.spendMinor, cited.currency)} (${formatBasisPointChange(cited.trend.spendBp)})`}
@@ -230,7 +227,7 @@ export function ProposalChanges({
 }): ReactNode {
   return (
     <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-slate-200">
+      <table className="min-w-full divide-y divide-line">
         <thead>
           <tr>
             <th scope="col" className={TH}>
@@ -250,12 +247,12 @@ export function ProposalChanges({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {changes.map((change) => (
             <tr key={change.campaignId}>
               <td className={TD}>
                 <div className="font-medium">{change.campaignName}</div>
-                <div className="text-xs text-slate-500">{change.campaignId}</div>
+                <div className="text-xs text-muted">{change.campaignId}</div>
               </td>
               <td className={NUM}>
                 {formatAmount(change.currentDailyBudgetMinor, change.currency)}
@@ -291,7 +288,7 @@ export function ProjectionTable({
 }): ReactNode {
   if (projections.length === 0) return null;
   return (
-    <ul className="space-y-1 text-sm text-slate-700">
+    <ul className="space-y-1 text-sm text-ink">
       {projections.map((projection) => (
         <li key={projection.currency}>
           {`${projection.currency}: งบรายวันหลังปรับ ${capCell(projection.projectedDailyMinor, projection.dailyCapMinor, projection.currency)} · ประมาณการทั้งเดือน ${capCell(projection.projectedMonthlyMinor, projection.monthlyCapMinor, projection.currency)} (เหลือ ${String(projection.remainingDays)} วัน)`}

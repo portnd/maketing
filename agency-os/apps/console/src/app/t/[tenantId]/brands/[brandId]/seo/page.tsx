@@ -29,7 +29,7 @@ export default async function SeoOpportunitiesPage({
 
   return (
     <Card title="คำค้นที่อยู่หน้า 2 ของ Google">
-      <p className="mb-4 text-sm text-slate-600">
+      <p className="mb-4 text-sm text-muted">
         คำค้นที่เว็บติดอันดับเฉลี่ย 11–20 จาก Search Console ปรับหน้าเว็บเล็กน้อย (ชื่อหน้า หัวข้อ ลิงก์ภายใน
         หรือคำตอบที่ตรงขึ้น) มักดันขึ้นหน้าแรกได้ ตัวเลข &ldquo;คลิกที่อาจได้เพิ่ม&rdquo; คือคลิกในช่วงนี้ที่น่าจะได้ ถ้าขึ้นอันดับ{' '}
         {report.targetPosition} ใช้จัดลำดับงาน ไม่ใช่คำสัญญา
@@ -42,9 +42,7 @@ export default async function SeoOpportunitiesPage({
               href={`${base}?days=${String(period)}`}
               aria-current={period === days ? 'page' : undefined}
               className={`rounded px-3 py-1 text-sm ${
-                period === days
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                period === days ? 'bg-ink text-paper' : 'bg-panel text-ink hover:bg-raised'
               }`}
             >
               {period} วัน
@@ -69,7 +67,7 @@ export default async function SeoOpportunitiesPage({
         </EmptyState>
       ) : (
         <>
-          <p className="mb-3 text-sm text-slate-700">
+          <p className="mb-3 text-sm text-ink">
             ข้อมูล {report.window.start} ถึง {report.window.end} · {report.items.length} คำค้น ·
             คลิกที่อาจได้เพิ่มรวม <strong>+{totalGain.toLocaleString('th-TH')}</strong>
           </p>

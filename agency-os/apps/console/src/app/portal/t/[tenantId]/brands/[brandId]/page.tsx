@@ -12,23 +12,24 @@ import { keyNumbers } from '../../../../../../server/portal/view';
 import { load, membershipOf, requireApi } from '../../../../../../server/request';
 import { approvalPath } from '../../../../../../server/portal/handlers';
 import { AnomalyList } from '../../../../../../ui/anomaly-list';
-import { buttonClass, EmptyState } from '../../../../../../ui/components';
-import { PieceGrid } from '../../../../../../ui/content-cards';
+import { EmptyState } from '../../../../../../ui/components';
 import { mediaFolder } from '../../../../../../ui/content-media';
 import { formatDate, formatNumber } from '../../../../../../ui/format';
 import { KillSwitchForm } from '../../../../../../ui/forms/media-forms';
 import { KillSwitchStatus } from '../../../../../../ui/media-view';
+import { reelPiece } from '../../../../../../ui/piece-page';
 import {
   KeyNumbers,
   PipelineSummary,
   SectionCard,
   StatTile,
 } from '../../../../../../ui/portal-view';
+import { Reel } from '../../../../../../ui/reel';
 
 export const metadata: Metadata = { title: 'ภาพรวม' };
 
 /** How many waiting pieces the home page shows; the approvals page has them all. */
-const SHOWN = 4;
+const SHOWN = 12;
 
 /**
  * The brand's home in the portal: what waits for the client first, then last week's key numbers
@@ -57,6 +58,12 @@ export default async function PortalHomePage({
     killSwitch !== undefined &&
     (killSwitch.state === 'stopped' || (access.stopAds && tools.includes('ads')));
 
+  const toReel = (item: (typeof dashboard.pending.content)[number]) =>
+    reelPiece(item, mediaFolder(tenantId, brandId), {
+      href: approvalPath(tenantId, brandId, 'content', item.id),
+      action: 'เปิดดู',
+    });
+
   return (
     <div className="space-y-6">
       {killSwitch === undefined || !showKillSwitch ? null : (
@@ -74,26 +81,20 @@ export default async function PortalHomePage({
       )}
 
       {access.seeApprovals ? (
-        <section className="space-y-4">
-          <h2 className="text-2xl font-bold">
+        <section className="reel-titled space-y-1">
+          <h2 className="px-4 text-center text-3xl font-medium">
             {waiting === 0 ? 'ไม่มีงานรออนุมัติ' : `มี ${formatNumber(waiting)} ชิ้นรอคุณดู`}
           </h2>
-          {dashboard.pending.content.length === 0 ? null : (
-            <PieceGrid
-              items={dashboard.pending.content.slice(0, SHOWN)}
-              itemHref={(id) => approvalPath(tenantId, brandId, 'content', id)}
-              folder={mediaFolder(tenantId, brandId)}
-              label="งานที่รอคุณดู"
-              withStage={false}
-            />
-          )}
+          <Reel label="งานที่รอคุณดู" pieces={dashboard.pending.content.slice(0, SHOWN).map(toReel)} />
           {waiting === 0 ? (
-            <p className="text-slate-600">มีงานใหม่เมื่อไหร่จะขึ้นตรงนี้</p>
-          ) : (
-            <Link href={`${here}/approvals`} className={buttonClass('primary')}>
-              ดูงานที่รออนุมัติทั้งหมด
-            </Link>
-          )}
+            <p className="text-center text-muted">มีงานใหม่เมื่อไหร่จะขึ้นตรงนี้</p>
+          ) : waiting > Math.min(SHOWN, dashboard.pending.content.length) ? (
+            <p className="text-center">
+              <Link href={`${here}/approvals`} className="underline">
+                ดูงานที่รออนุมัติทั้งหมด
+              </Link>
+            </p>
+          ) : null}
         </section>
       ) : null}
 
@@ -104,7 +105,7 @@ export default async function PortalHomePage({
           linkLabel="ดูรายงานฉบับเต็ม"
         >
           {dashboard.summary.complete ? null : (
-            <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <p className="mb-3 rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
               ข้อมูลสัปดาห์นี้ยังไม่ครบ ตัวเลขอาจเปลี่ยนเมื่อดึงข้อมูลครบ
             </p>
           )}

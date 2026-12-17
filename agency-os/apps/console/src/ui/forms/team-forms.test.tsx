@@ -41,11 +41,10 @@ describe('TeamDecisionForm', () => {
     const user = userEvent.setup();
     const action = show();
     await user.click(screen.getByRole('checkbox', { name: /ฟังเสียงจนจบแล้ว/ }));
-    await user.click(screen.getByRole('button', { name: 'ผ่าน ส่งให้ลูกค้าอนุมัติ' }));
+    await user.click(screen.getByRole('button', { name: 'ผ่าน ส่งให้ลูกค้า' }));
     expect(await screen.findByRole('status')).toBeTruthy();
     expect(sent(action)).toEqual([
       ['soundHeard', 'yes'],
-      ['comment', ''],
       ['decision', 'pass_to_client'],
     ]);
   });
@@ -58,7 +57,10 @@ describe('TeamDecisionForm', () => {
       fieldErrors: { comment: 'กรุณาบอกว่าต้องแก้ไขอะไร' },
     });
     await user.click(screen.getByRole('button', { name: 'ขอให้แก้' }));
+    expect(action).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'ส่งให้ทีมแก้' }));
     expect(await screen.findByText('กรุณาบอกว่าต้องแก้ไขอะไร')).toBeTruthy();
+    expect(screen.getByLabelText('อยากให้แก้ตรงไหน').getAttribute('aria-invalid')).toBe('true');
     expect(sent(action)).toContainEqual(['decision', 'request_changes']);
   });
 

@@ -69,10 +69,8 @@ export default async function BookingsPage({
       return (
         <div className="space-y-2">
           {booking.customerId === undefined ? (
-            <details className="rounded-md border border-slate-200 p-2">
-              <summary className="cursor-pointer text-sm text-slate-700">
-                เพิ่มข้อมูลลูกค้าแล้วยืนยัน
-              </summary>
+            <details className="rounded-md border border-line p-2">
+              <summary className="cursor-pointer text-sm text-ink">เพิ่มข้อมูลลูกค้าแล้วยืนยัน</summary>
               <div className="mt-2">
                 <ConfirmWithCustomerForm
                   action={confirmWithCustomerAction.bind(null, tenantId, brandId, booking.id)}
@@ -135,9 +133,7 @@ export default async function BookingsPage({
               href={viewLink(shown.firstDay, view)}
               aria-current={view === shown.view ? 'page' : undefined}
               className={`rounded px-3 py-1 text-sm ${
-                view === shown.view
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                view === shown.view ? 'bg-ink text-paper' : 'bg-panel text-ink hover:bg-raised'
               }`}
             >
               {view === 'day' ? 'วัน' : 'สัปดาห์'}
@@ -158,7 +154,7 @@ export default async function BookingsPage({
           {list.length === 0 ? (
             <EmptyState>ไม่มีการจองในวันนี้</EmptyState>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {list.map((booking) => (
                 <li key={booking.id} className="grid gap-3 py-3 md:grid-cols-[1fr_auto]">
                   <div className="space-y-1">
@@ -174,30 +170,30 @@ export default async function BookingsPage({
                         <Badge tone="danger">ยกเลิกช้า</Badge>
                       ) : null}
                     </div>
-                    <p className="text-sm text-slate-600">
+                    <p className="text-sm text-muted">
                       {name(providers, booking.providerId)} · {name(areas, booking.areaId)} ·{' '}
                       {formatMoney(booking.priceMinor, booking.currency)} · จาก{' '}
                       {channelLabel(booking.channel)}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted">
                       ออกเดินทาง {formatTime(booking.blockedFrom)} · ว่างอีกครั้ง{' '}
                       {formatTime(booking.blockedUntil)}
                     </p>
                     {booking.customerId === undefined ? (
-                      <p className="text-xs text-amber-800">ยังไม่มีข้อมูลลูกค้า</p>
+                      <p className="text-xs text-warn">ยังไม่มีข้อมูลลูกค้า</p>
                     ) : (
                       <Link
                         href={`${base}/customers/${booking.customerId}`}
-                        className="text-xs text-slate-700 underline"
+                        className="text-xs text-ink underline"
                       >
                         ดูข้อมูลลูกค้า (บันทึกการเปิดดู)
                       </Link>
                     )}
                     {booking.notes === undefined ? null : (
-                      <p className="text-sm text-slate-700">หมายเหตุ: {booking.notes}</p>
+                      <p className="text-sm text-ink">หมายเหตุ: {booking.notes}</p>
                     )}
                     {booking.cancellation === undefined ? null : (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted">
                         เหตุผล: {cancellationReasonLabel(booking.cancellation.reason)}
                       </p>
                     )}

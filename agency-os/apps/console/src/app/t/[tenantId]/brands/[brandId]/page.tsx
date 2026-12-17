@@ -1,14 +1,22 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { countStages, inStage, STAGE_LABEL, STAGES } from '../../../../../server/content/stages';
+import {
+  byUrgency,
+  countStages,
+  inStage,
+  STAGE_LABEL,
+  STAGES,
+} from '../../../../../server/content/stages';
 import { keyNumbers } from '../../../../../server/portal/view';
 import { load, membershipOf, requireApi } from '../../../../../server/request';
 import { buttonClass, EmptyState } from '../../../../../ui/components';
 import { PieceRows } from '../../../../../ui/content-cards';
 import { mediaFolder } from '../../../../../ui/content-media';
 import { formatDate } from '../../../../../ui/format';
+import { listLight } from '../../../../../ui/piece-page';
 import { KeyNumbers } from '../../../../../ui/portal-view';
+import { RoomLight } from '../../../../../ui/room-light';
 
 export const metadata: Metadata = { title: 'หน้าหลัก' };
 
@@ -41,13 +49,14 @@ export default async function BrandHomePage({
   const theirs = inStage(items, 'client');
 
   return (
-    <div className="space-y-9">
+    <div className="space-y-9 pt-3">
+      <RoomLight light={listLight(byUrgency(items), folder)} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-3xl leading-tight font-bold">
-            {ours.length === 0 ? 'ไม่มีงานค้างที่ทีมเรา' : `มี ${String(ours.length)} งานรอทีมเรา`}
+          <h2 className="text-4xl font-semibold">
+            {ours.length === 0 ? 'วันนี้ไม่มีงานค้าง' : `วันนี้มี ${String(ours.length)} งานรอทีมเรา`}
           </h2>
-          <p className="mt-1 text-slate-600">งานคอนเทนต์ของ {brand.name} อยู่ขั้นไหนบ้าง</p>
+          <p className="text-muted">งานคอนเทนต์ของ {brand.name} อยู่ขั้นไหนบ้าง</p>
         </div>
         {permissions.includes('content.write') ? (
           <Link href={`${content}/new`} className={buttonClass('primary')}>
@@ -56,35 +65,32 @@ export default async function BrandHomePage({
         ) : null}
       </div>
 
-      <ul
-        aria-label="งานในแต่ละขั้น"
-        className="grid grid-cols-2 gap-1 overflow-hidden rounded-xl sm:grid-cols-5"
-      >
+      <ul aria-label="งานในแต่ละขั้น" className="grid grid-cols-2 gap-1 sm:grid-cols-5">
         {STAGES.map((stage) => {
           const hot = stage === 'team' && counts.team > 0;
           return (
-            <li key={stage} className="last:col-span-2 sm:last:col-span-1">
+            <li key={stage} className="group/step last:col-span-2 sm:last:col-span-1">
               <Link
                 href={stage === 'ready' ? `${content}/files` : `${content}?stage=${stage}`}
-                className={`block h-full px-4 py-3 focus-visible:-outline-offset-2 ${
-                  hot
-                    ? 'bg-accent text-white hover:bg-accent-strong'
-                    : 'bg-slate-100 text-slate-900 hover:bg-slate-200'
+                className={`block h-full rounded-xl px-5 py-4 hover:outline-2 hover:-outline-offset-2 hover:outline-ink sm:rounded-none sm:group-first/step:rounded-l-2xl sm:group-last/step:rounded-r-2xl ${
+                  hot ? 'bg-accent text-on-accent' : 'bg-panel text-ink'
                 }`}
               >
-                <span className="block text-3xl font-bold tabular-nums">{counts[stage]}</span>
-                <span className="block text-sm">{STAGE_LABEL[stage]}</span>
+                <span className="block text-[44px] leading-tight font-semibold tabular-nums">
+                  {counts[stage]}
+                </span>
+                <span className="block">{STAGE_LABEL[stage]}</span>
               </Link>
             </li>
           );
         })}
       </ul>
 
-      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
+      <div className="grid gap-x-9 gap-y-[34px] app:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <section>
-          <h3 className="mb-2 text-lg font-semibold">ต้องทำต่อ</h3>
+          <h3 className="mb-2.5 text-xl font-semibold">ต้องทำต่อ</h3>
           {ours.length === 0 ? (
-            <p className="text-slate-600">ตรวจครบแล้ว</p>
+            <p className="text-muted">ตรวจครบแล้ว</p>
           ) : (
             <PieceRows
               items={ours.slice(0, SHOWN)}
@@ -95,9 +101,9 @@ export default async function BrandHomePage({
           )}
         </section>
         <section>
-          <h3 className="mb-2 text-lg font-semibold">รอลูกค้าตอบ</h3>
+          <h3 className="mb-2.5 text-xl font-semibold">รอลูกค้าตอบ</h3>
           {theirs.length === 0 ? (
-            <p className="text-slate-600">ไม่มีงานค้างที่ลูกค้า</p>
+            <p className="text-muted">ไม่มีงานค้างที่ลูกค้า</p>
           ) : (
             <PieceRows
               items={theirs.slice(0, SHOWN)}
@@ -111,7 +117,7 @@ export default async function BrandHomePage({
 
       {summary === undefined ? null : (
         <section>
-          <h3 className="mb-3 text-lg font-semibold">
+          <h3 className="mb-3 text-xl font-semibold">
             ตัวเลขสัปดาห์ {formatDate(summary.week.start)} – {formatDate(summary.week.end)}
           </h3>
           {summary.metrics.length === 0 ? (

@@ -15,11 +15,11 @@ export default function ErrorPage({
   readonly reset: () => void;
 }): ReactNode {
   return (
-    <main className="mx-auto mt-24 max-w-md rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
+    <main className="mx-auto mt-24 w-[calc(100%-2rem)] max-w-md rounded-lg border border-line bg-panel p-8 text-center">
       <h1 className="text-xl font-semibold">เกิดข้อผิดพลาด</h1>
-      <p className="mt-2 text-sm text-slate-600">ระบบไม่สามารถแสดงหน้านี้ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง</p>
+      <p className="mt-2 text-sm text-muted">ระบบไม่สามารถแสดงหน้านี้ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง</p>
       {error.digest === undefined ? null : (
-        <p className="mt-2 text-xs text-slate-400">รหัสอ้างอิง {error.digest}</p>
+        <p className="mt-2 text-xs text-muted">รหัสอ้างอิง {error.digest}</p>
       )}
       <Button className="mt-6" onClick={reset}>
         ลองใหม่

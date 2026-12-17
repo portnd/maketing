@@ -1299,6 +1299,7 @@ export interface ContentItemDto {
 /** What a card needs to show an item's files without loading them. */
 export interface ItemMediaSummaryDto {
   readonly coverId?: string;
+  readonly storyId?: string;
   readonly clipId?: string;
   readonly clips: number;
   readonly feed: number;

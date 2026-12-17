@@ -47,33 +47,13 @@ export function SetViewer({
   if (file === undefined) return null;
   const src = `${folder}/${file.id}`;
   const name = `${USE_LABEL[group.use]}ที่ ${String(index + 1)}`;
-  const shown = 'max-h-[68vh] w-auto max-w-full rounded-md';
+  const shown =
+    'max-h-[62dvh] w-auto max-w-full rounded-[10px] shadow-[0_30px_90px_#000b] sm:max-h-[min(calc(100dvh-310px),860px)]';
 
   return (
     // The strip of thumbnails scrolls inside the viewer; it must not widen a phone's page.
-    <section aria-label="ไฟล์ในชุดนี้" className="min-w-0 space-y-3">
-      {groups.length < 2 ? null : (
-        <div role="group" aria-label="ชนิดไฟล์" className="flex flex-wrap gap-2">
-          {groups.map(({ use, files: members }) => (
-            <button
-              key={use}
-              type="button"
-              aria-pressed={use === group.use}
-              onClick={() => {
-                setChosen({ use, index: 0 });
-              }}
-              className={`min-h-11 rounded-full border px-4 text-sm ${
-                use === group.use
-                  ? 'border-slate-900 bg-slate-900 font-semibold text-white'
-                  : 'border-slate-300 bg-white text-slate-800 hover:border-slate-900'
-              }`}
-            >
-              {USE_LABEL[use]} {members.length}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="grid place-items-center rounded-xl bg-slate-100 p-4">
+    <section aria-label="ไฟล์ในชุดนี้" className="min-w-0 space-y-3.5">
+      <div className="grid place-items-center">
         {file.kind === 'video' ? (
           <video
             key={file.id}
@@ -97,7 +77,10 @@ export function SetViewer({
         )}
       </div>
       {group.files.length < 2 ? null : (
-        <ul aria-label={`${USE_LABEL[group.use]}ทั้งหมด`} className="flex gap-2 overflow-x-auto p-1">
+        <ul
+          aria-label={`${USE_LABEL[group.use]}ทั้งหมด`}
+          className="mx-auto flex w-max max-w-full gap-2 overflow-x-auto p-1 [scrollbar-width:none]"
+        >
           {group.files.map((member, position) => (
             <li key={member.id} className="shrink-0">
               <button
@@ -108,7 +91,9 @@ export function SetViewer({
                   setChosen({ use: group.use, index: position });
                 }}
                 className={`grid h-20 w-16 place-items-center overflow-hidden rounded-md border-2 ${
-                  position === index ? 'border-accent' : 'border-transparent hover:border-slate-400'
+                  position === index
+                    ? 'border-ink'
+                    : 'border-transparent opacity-55 hover:opacity-100'
                 }`}
               >
                 {member.kind === 'video' ? (
@@ -126,7 +111,30 @@ export function SetViewer({
           ))}
         </ul>
       )}
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+      {groups.length < 2 ? null : (
+        <div
+          role="group"
+          aria-label="ชนิดไฟล์"
+          className="relative mx-auto flex w-max max-w-full overflow-x-auto rounded-full border border-line bg-panel p-1"
+        >
+          {groups.map(({ use, files: members }) => (
+            <button
+              key={use}
+              type="button"
+              aria-pressed={use === group.use}
+              onClick={() => {
+                setChosen({ use, index: 0 });
+              }}
+              className={`min-h-11 shrink-0 cursor-pointer rounded-full px-[18px] whitespace-nowrap ${
+                use === group.use ? 'bg-ink font-semibold text-paper' : 'text-muted hover:text-ink'
+              }`}
+            >
+              {USE_LABEL[use]} {members.length}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted">
         {file.origin === 'ai_generated' ? (
           <Badge tone="warning">{originLabel(file.origin)}</Badge>
         ) : null}

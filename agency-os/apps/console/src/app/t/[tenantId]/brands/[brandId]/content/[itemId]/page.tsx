@@ -45,8 +45,8 @@ import { ContentMediaForm } from '../../../../../../../ui/forms/content-media-fo
 import { MediaReviewForm } from '../../../../../../../ui/forms/media-review-form';
 import { TeamDecisionForm } from '../../../../../../../ui/forms/team-decision-form';
 import { MediaReviewSummary } from '../../../../../../../ui/media-review';
+import { PiecePage } from '../../../../../../../ui/piece-page';
 import { TakeAway } from '../../../../../../../ui/ready-files';
-import { SetViewer } from '../../../../../../../ui/set-viewer';
 
 export const metadata: Metadata = { title: 'คอนเทนต์' };
 
@@ -68,8 +68,8 @@ function Fold({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <details open={open} className="border-t border-slate-200">
-      <summary className="cursor-pointer py-4 text-base font-semibold">{title}</summary>
+    <details open={open} className="border-t border-line">
+      <summary className="cursor-pointer py-4 text-lg font-semibold">{title}</summary>
       <div className="pb-6">{children}</div>
     </details>
   );
@@ -77,14 +77,17 @@ function Fold({
 
 function Block({
   title,
+  atThumb = false,
   children,
 }: {
   readonly title: string;
+  /** Its buttons stand at the foot of a phone's window, so the title would head nothing. */
+  readonly atThumb?: boolean;
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <section className="border-t border-slate-200 py-5 first:border-0 first:pt-0">
-      <h3 className="mb-2 text-lg font-semibold">{title}</h3>
+    <section className="border-t border-line py-[18px] first:border-0 first:pt-0">
+      <h3 className={`mb-3 text-xl font-semibold ${atThumb ? 'max-sm:sr-only' : ''}`}>{title}</h3>
       {children}
     </section>
   );
@@ -144,31 +147,28 @@ export default async function ContentItemPage({
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link
-          href={ready ? `${content}/files` : content}
-          className="text-sm text-slate-600 underline hover:text-slate-900"
-        >
-          {ready ? '← ไฟล์พร้อมใช้' : '← งานที่ทำอยู่'}
-        </Link>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h2 className="text-3xl leading-tight font-bold">{item.title}</h2>
-          <StageTag status={item.status} />
-        </div>
-        <p className="mt-1 text-sm text-slate-600">
-          {contentFormatLabel(item.format)} · {contentChannelLabel(item.channel)} ·{' '}
-          {contentAudienceLabel(item.audience)}
-          {item.plannedAt === undefined ? '' : ` · วางแผน ${formatDateTime(item.plannedAt)}`}
-        </p>
-      </div>
-
-      <div className="grid items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <SetViewer files={files} folder={folder} title={item.title} downloadable={ready} />
-
+    <div className="space-y-10">
+      <PiecePage
+        title={item.title}
+        files={files}
+        folder={folder}
+        downloadable={ready}
+        back={
+          ready
+            ? { href: `${content}/files`, label: 'ไฟล์พร้อมใช้' }
+            : { href: content, label: 'งานที่ทำอยู่' }
+        }
+        tag={<StageTag status={item.status} />}
+        about={[
+          contentFormatLabel(item.format),
+          contentChannelLabel(item.channel),
+          contentAudienceLabel(item.audience),
+          ...(item.plannedAt === undefined ? [] : [`วางแผน ${formatDateTime(item.plannedAt)}`]),
+        ].join(' · ')}
+      >
         <div>
           {item.decision?.outcome === 'changes_requested' && stage !== 'ready' ? (
-            <p role="alert" className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-red-900">
+            <p role="alert" className="mb-5 rounded-xl bg-bad-soft px-4 py-3 text-bad">
               <b>{item.decision.side === 'client' ? 'ลูกค้าขอให้แก้' : 'ทีมเราขอให้แก้'}</b>
               <br />
               {item.decision.comment}
@@ -177,7 +177,7 @@ export default async function ContentItemPage({
 
           {item.status === 'idea' ? (
             <Block title="อยู่ในคิวผลิต">
-              <p className="whitespace-pre-line text-slate-700">
+              <p className="whitespace-pre-line text-ink">
                 {item.mediaNotes ?? 'ยังไม่ได้บอกรายละเอียด'}
               </p>
               {mayWrite && can('start_draft') ? (
@@ -198,7 +198,7 @@ export default async function ContentItemPage({
           ) : null}
           {can('submit') && mayWrite ? (
             <Block title={stage === 'fix' ? 'แก้แล้วส่งตรวจใหม่' : 'พร้อมแล้วส่งให้ทีมตรวจ'}>
-              <p className="mb-3 text-slate-600">ส่งแล้วจะแก้ไฟล์ไม่ได้จนกว่าจะตรวจเสร็จ</p>
+              <p className="mb-3 text-muted">ส่งแล้วจะแก้ไฟล์ไม่ได้จนกว่าจะตรวจเสร็จ</p>
               <ActionButton
                 action={moveContentAction.bind(null, tenantId, brandId, itemId, 'submit')}
                 label="ส่งตรวจ"
@@ -207,17 +207,13 @@ export default async function ContentItemPage({
             </Block>
           ) : null}
           {stage === 'team' ? (
-            <Block title="ตัดสินใจ">
-              {mayPass || mayApprove ? (
-                decide
-              ) : (
-                <p className="text-slate-600">รอผู้มีสิทธิ์ตรวจของทีมเรา</p>
-              )}
+            <Block title="ชิ้นนี้ผ่านไหม" atThumb>
+              {mayPass || mayApprove ? decide : <p className="text-muted">รอผู้มีสิทธิ์ตรวจของทีมเรา</p>}
             </Block>
           ) : null}
           {stage === 'client' ? (
             <Block title="รอลูกค้าอนุมัติ">
-              <p className="mb-3 text-slate-600">
+              <p className="mb-3 text-muted">
                 ลูกค้าเห็นชิ้นนี้แล้ว
                 {item.teamPass === undefined
                   ? ''
@@ -234,7 +230,7 @@ export default async function ContentItemPage({
           ) : null}
           {ready ? (
             <div className="mb-5 space-y-4">
-              <p className="rounded-xl bg-green-50 px-4 py-3 text-green-900">
+              <p className="rounded-xl bg-ok-soft px-4 py-3 text-ok">
                 <b>{item.decision?.side === 'client' ? 'ลูกค้าอนุมัติแล้ว' : 'อนุมัติแล้ว'}</b>
                 {item.decision === undefined ? '' : ` ${formatDateTime(item.decision.at)}`}
                 {item.status === 'approved' ? '' : ` · ${contentStatusLabel(item.status)}`}
@@ -269,7 +265,7 @@ export default async function ContentItemPage({
             </div>
           </Block>
         </div>
-      </div>
+      </PiecePage>
 
       <div>
         {editable ? (
@@ -355,7 +351,7 @@ export default async function ContentItemPage({
       </div>
 
       {mayWrite ? (
-        <div className="flex flex-wrap gap-3 border-t border-slate-200 pt-5">
+        <div className="flex flex-wrap gap-3 border-t border-line pt-5">
           {SIMPLE.filter(([action]) => can(action)).map(([action, path]) => (
             <ActionButton
               key={action}

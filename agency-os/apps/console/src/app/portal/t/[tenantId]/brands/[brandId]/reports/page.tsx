@@ -60,7 +60,7 @@ export default async function PortalReportsPage({
             สัปดาห์ถัดไป →
           </Link>
         )}
-        <span className="text-sm text-slate-700">
+        <span className="text-sm text-ink">
           {formatDate(summary.week.start)} – {formatDate(summary.week.end)}
         </span>
       </div>
@@ -68,7 +68,7 @@ export default async function PortalReportsPage({
       <SectionCard title="สรุปรายสัปดาห์">
         <div className="space-y-4">
           {summary.complete ? null : (
-            <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <p className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
               ข้อมูลสัปดาห์นี้ยังไม่ครบ ตัวเลขอาจเปลี่ยนเมื่อดึงข้อมูลครบ
             </p>
           )}
@@ -113,7 +113,7 @@ export default async function PortalReportsPage({
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
         >
           <div className="space-y-1">
-            <label htmlFor="daily-from" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="daily-from" className="block text-sm font-medium text-ink">
               ตั้งแต่วันที่
             </label>
             <input
@@ -127,7 +127,7 @@ export default async function PortalReportsPage({
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="daily-to" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="daily-to" className="block text-sm font-medium text-ink">
               ถึงวันที่
             </label>
             <input
@@ -143,7 +143,7 @@ export default async function PortalReportsPage({
             ดาวน์โหลดตัวเลขรายวัน (CSV)
           </Button>
         </form>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-muted">
           คลิกและการแสดงผลจาก Google Search, เซสชัน, key events และรายได้จาก GA4 วันละหนึ่งแถว เลือกได้สูงสุด
           366 วัน
         </p>

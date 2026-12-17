@@ -29,7 +29,7 @@ export function CopyButton({
       >
         {label}
       </Button>
-      <span role="status" className="text-sm text-slate-600">
+      <span role="status" className="text-sm text-muted">
         {result}
       </span>
     </span>

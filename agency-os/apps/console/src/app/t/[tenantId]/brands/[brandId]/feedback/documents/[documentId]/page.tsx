@@ -33,13 +33,13 @@ export default async function GapDocumentPage({
 
   return (
     <div className="space-y-6">
-      <Link href={feedback} className="text-sm text-slate-500 hover:text-slate-800">
+      <Link href={feedback} className="text-sm text-muted hover:text-ink">
         ← ช่องว่างความรู้
       </Link>
 
       {document.decision?.outcome === 'changes_requested' &&
       document.decision.comment !== undefined ? (
-        <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p role="alert" className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
           ผู้ตรวจขอให้แก้ไข: {document.decision.comment}
         </p>
       ) : null}
@@ -57,7 +57,7 @@ export default async function GapDocumentPage({
 
       {canDecide ? (
         <Card title="ตรวจและอนุมัติ">
-          <p className="mb-3 text-sm text-slate-600">
+          <p className="mb-3 text-sm text-muted">
             ตรวจว่าข้อมูลตรงกับที่แบรนด์ให้มา ไม่มีราคา คำกล่าวอ้าง หรือคำสัญญาที่แบรนด์ไม่ได้ยืนยัน เมื่ออนุมัติ เอกสารจะเข้า
             Brand Brain ทันทีและแชตจะใช้ตอบลูกค้าต่อจากนี้
             {document.review === undefined
@@ -71,7 +71,7 @@ export default async function GapDocumentPage({
       ) : null}
 
       {document.decision?.outcome === 'approved' ? (
-        <p className="text-sm text-green-800">
+        <p className="text-sm text-ok">
           อนุมัติและเพิ่มเข้า Brand Brain เมื่อ {formatDateTime(document.decision.at)}
           {document.decision.comment === undefined ? '' : `: ${document.decision.comment}`}
         </p>

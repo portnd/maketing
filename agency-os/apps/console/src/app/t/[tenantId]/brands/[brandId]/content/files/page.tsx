@@ -1,11 +1,19 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { hasUse, inStage, parseFileUse } from '../../../../../../../server/content/stages';
+import {
+  countStages,
+  hasUse,
+  inStage,
+  parseFileUse,
+} from '../../../../../../../server/content/stages';
 import { load, requireApi } from '../../../../../../../server/request';
 import { EmptyState } from '../../../../../../../ui/components';
 import { mediaFolder } from '../../../../../../../ui/content-media';
+import { ContentSteps } from '../../../../../../../ui/content-steps';
+import { listLight } from '../../../../../../../ui/piece-page';
 import { ReadyFiles } from '../../../../../../../ui/ready-files';
+import { RoomLight } from '../../../../../../../ui/room-light';
 
 export const metadata: Metadata = { title: 'ไฟล์พร้อมใช้' };
 
@@ -29,14 +37,18 @@ export default async function ReadyFilesPage({
   const content = `/t/${tenantId}/brands/${brandId}/content`;
   const here = `${content}/files`;
   const api = await requireApi(here);
-  const ready = inStage(await load(here, () => api.listContent(tenantId, brandId)), 'ready');
+  const items = await load(here, () => api.listContent(tenantId, brandId));
+  const ready = inStage(items, 'ready');
   const shown = use === undefined ? ready : ready.filter((item) => hasUse(item, use));
+  const folder = mediaFolder(tenantId, brandId);
 
   return (
     <div className="space-y-6">
+      <RoomLight light={listLight(shown, folder)} />
+      <ContentSteps base={content} counts={countStages(items)} current="ready" />
       <div>
-        <h2 className="text-3xl font-bold">ไฟล์พร้อมใช้</h2>
-        <p className="mt-1 text-slate-600">อนุมัติแล้วทั้งหมด หยิบไปโพสต์หรือยิงโฆษณาได้เลย</p>
+        <h2 className="text-3xl font-semibold">ไฟล์พร้อมใช้</h2>
+        <p className="text-muted">อนุมัติแล้วทั้งหมด หยิบไปโพสต์หรือยิงโฆษณาได้เลย</p>
       </div>
       <nav aria-label="ชนิดไฟล์" className="flex flex-wrap gap-2">
         {FILTERS.map(([value, label]) => (
@@ -44,10 +56,10 @@ export default async function ReadyFilesPage({
             key={label}
             href={value === undefined ? here : `${here}?use=${value}`}
             aria-current={value === use ? 'page' : undefined}
-            className={`flex min-h-11 items-center rounded-full border px-4 text-sm ${
+            className={`flex min-h-11 items-center rounded-full border px-4 ${
               value === use
-                ? 'border-slate-900 bg-slate-900 font-semibold text-white'
-                : 'border-slate-300 hover:border-slate-900'
+                ? 'border-ink bg-ink font-semibold text-paper'
+                : 'border-ink/45 hover:border-ink'
             }`}
           >
             {label}
@@ -57,11 +69,7 @@ export default async function ReadyFilesPage({
       {shown.length === 0 ? (
         <EmptyState>ยังไม่มีไฟล์ที่อนุมัติแล้ว</EmptyState>
       ) : (
-        <ReadyFiles
-          items={shown}
-          itemHref={(id) => `${content}/${id}`}
-          folder={mediaFolder(tenantId, brandId)}
-        />
+        <ReadyFiles items={shown} itemHref={(id) => `${content}/${id}`} folder={folder} />
       )}
     </div>
   );

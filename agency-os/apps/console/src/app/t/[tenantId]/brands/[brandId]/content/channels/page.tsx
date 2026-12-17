@@ -28,11 +28,11 @@ export default async function ContentChannelsPage({
 
   return (
     <div className="space-y-6">
-      <Link href={content} className="text-sm text-slate-500 hover:text-slate-800">
+      <Link href={content} className="text-sm text-muted hover:text-ink">
         ← คอนเทนต์
       </Link>
       <Card title="โพสต์อัตโนมัติ">
-        <p className="mb-4 max-w-3xl text-sm text-slate-600">
+        <p className="mb-4 max-w-3xl text-sm text-muted">
           เมื่อเปิดแล้ว ระบบจะโพสต์รายการที่คนอนุมัติและตั้งเวลาไว้ให้เอง ปิดได้ทุกเมื่อ
         </p>
         <ChannelAccounts

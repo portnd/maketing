@@ -60,10 +60,10 @@ describe('WeeklyMetricsTable', () => {
 
 describe('Change', () => {
   it.each([
-    [12, 'text-emerald-700'],
-    [-3, 'text-red-700'],
-    [0, 'text-slate-500'],
-    [undefined, 'text-slate-500'],
+    [12, 'text-ok'],
+    [-3, 'text-bad'],
+    [0, 'text-muted'],
+    [undefined, 'text-muted'],
   ])('colours %s', (pct, tone) => {
     const { container } = render(<Change pct={pct} />);
     expect(container.firstElementChild?.className).toBe(tone);
@@ -134,6 +134,6 @@ describe('FreshnessList', () => {
     const items = screen.getAllByRole('listitem');
     expect(items[0]?.textContent).toBe('Google Analytics 4properties/1ข้อมูลถึง 29 พ.ย. 2569');
     expect(items[1]?.textContent).toBe('Meta Adsact_42ต้องแก้สิทธิ์การเข้าถึงยังไม่มีข้อมูล');
-    expect(screen.getByText('ยังไม่มีข้อมูล').className).toContain('amber');
+    expect(screen.getByText('ยังไม่มีข้อมูล').className).toContain('bg-warn-soft');
   });
 });

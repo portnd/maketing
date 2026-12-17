@@ -50,9 +50,9 @@ export function BusinessModelForm({
         </select>
       </Field>
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-slate-700">หมวดคำกล่าวอ้างที่ต้องระวัง</legend>
+        <legend className="text-sm font-medium text-ink">หมวดคำกล่าวอ้างที่ต้องระวัง</legend>
         {CLAIM_PACKS.map((pack) => (
-          <label key={pack} className="flex items-start gap-2 text-sm text-slate-700">
+          <label key={pack} className="flex items-start gap-2 text-sm text-ink">
             <input
               type="checkbox"
               name="claimPacks"
@@ -63,7 +63,7 @@ export function BusinessModelForm({
             <span>{claimPackLabel(pack)}</span>
           </label>
         ))}
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted">
           ไม่เลือกหมวดใดเลยหมายถึงไม่มีกฎเฉพาะ การเอาหมวดสุขภาพออกจะปิดการตรวจการแบ่งกลุ่มตามภาวะสุขภาพ
         </p>
       </fieldset>

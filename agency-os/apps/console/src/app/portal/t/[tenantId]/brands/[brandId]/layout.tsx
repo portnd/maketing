@@ -8,7 +8,7 @@ import {
 } from '../../../../../../server/portal/access';
 import { pendingApprovals, pendingCount } from '../../../../../../server/portal/loaders';
 import { load, membershipOf, requireApi } from '../../../../../../server/request';
-import { PortalTabs } from '../../../../../../ui/brand-nav';
+import { BrandMark, PortalTabs } from '../../../../../../ui/brand-nav';
 
 /** One brand in the portal: its name and the sections the user may open. */
 export default async function PortalBrandLayout({
@@ -32,18 +32,17 @@ export default async function PortalBrandLayout({
 
   return (
     <>
-      <p className="mb-1 text-sm">
-        <Link href={portalBase(tenantId)} className="text-slate-500 hover:text-slate-800">
-          แบรนด์
+      <BrandMark name={brand.name}>
+        <Link href={portalBase(tenantId)} className="hover:text-ink">
+          แบรนด์ทั้งหมด
         </Link>
-      </p>
-      <h1 className="mb-4 text-3xl font-bold break-words">{brand.name}</h1>
+      </BrandMark>
+      {children}
       <PortalTabs
         items={nav}
         home={here}
         waiting={{ href: `${here}/approvals`, count: pendingCount(pending) }}
       />
-      {children}
     </>
   );
 }

@@ -27,12 +27,12 @@ export default async function PortalBrandsPage({
       {brands.length === 0 ? (
         <EmptyState>ยังไม่มีแบรนด์ ทีมงานกำลังตั้งค่าให้</EmptyState>
       ) : (
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+        <ul className="divide-y divide-line rounded-lg border border-line bg-panel">
           {brands.map((brand) => (
             <li key={brand.id}>
               <Link
                 href={portalBrandPath(tenantId, brand.id)}
-                className="block p-4 font-medium hover:bg-slate-50"
+                className="block p-4 font-medium hover:bg-raised"
               >
                 {brand.name}
               </Link>

@@ -40,7 +40,7 @@ export default async function BrandSettingsPage({
     <div className="grid gap-6 lg:grid-cols-2">
       {access.setBusinessModel ? (
         <Card title="เครื่องมือที่แบรนด์นี้ใช้">
-          <p className="mb-4 text-sm text-slate-600">
+          <p className="mb-4 text-sm text-muted">
             เปิดเฉพาะที่ใช้จริง เมนูของทีมและของลูกค้าจะเปลี่ยนตาม ปิดแล้วข้อมูลเดิมยังอยู่ครบ
           </p>
           <BrandToolsForm
@@ -63,7 +63,7 @@ export default async function BrandSettingsPage({
         </Card>
       )}
       <Card title="รูปแบบธุรกิจและคำกล่าวอ้าง">
-        <p className="mb-4 text-sm text-slate-600">
+        <p className="mb-4 text-sm text-muted">
           ระบบใช้รูปแบบธุรกิจเลือก conversion ที่นับเป็น lead ลำดับการเตรียมระบบ และถ้อยคำชวนให้ติดต่อ
           ส่วนหมวดคำกล่าวอ้างกำหนดว่าต้องตรวจคำอ้างแบบไหน เช่น ผลทางการแพทย์ หรือการคืนทุนที่ต้องเป็นค่าประมาณ
         </p>
@@ -78,7 +78,7 @@ export default async function BrandSettingsPage({
         </Card>
       ) : (
         <Card title="แก้ไขรูปแบบธุรกิจ">
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted">
             เฉพาะผู้มีสิทธิ์อนุมัติโปรไฟล์แบรนด์เท่านั้นที่เปลี่ยนรูปแบบธุรกิจและหมวดคำกล่าวอ้างได้
           </p>
         </Card>

@@ -116,6 +116,7 @@ const listItemView = itemView.extend({
   media: z
     .object({
       coverId: z.uuid().optional(),
+      storyId: z.uuid().optional(),
       clipId: z.uuid().optional(),
       clips: z.number().int(),
       feed: z.number().int(),
@@ -123,7 +124,9 @@ const listItemView = itemView.extend({
       bytes: z.number().int(),
     })
     .optional()
-    .describe("The item's files in short: the first image and clip, and how many of each use"),
+    .describe(
+      "The item's files in short: the first image, story and clip, and how many of each use",
+    ),
 });
 
 const metricsBody = z.strictObject({
