@@ -3,7 +3,7 @@
 ## The frame
 
 - Feed 1080 x 1350, story and clip 1080 x 1920. Words stay 40 px off the sides, below 250 px and above 1590 px in a story.
-- One loud thing, then a long drop: the next size is a quarter of it or less. At most two text elements besides the brand's name.
+- One loud thing, then a long drop: the next size is a quarter of it or less. At most two text elements besides the brand's name; the one picture that closes the set may carry price, place and contact as well, as one quiet block, with the brand's name in it once.
 - The eye goes from the person or product to the words without a bump. Nothing almost touches.
 - Type and picture are one scene: same light, same ground. Cover either and the other looks unfinished.
 
@@ -25,8 +25,10 @@
 
 - Choose by the product first: clean, even, sharp, well lit. Then by gesture. A beautiful pose with rough work is refused.
 - Never enlarge beyond its own pixels. A frame from a small video is soft: use it small or not at all.
+- See-through things (clear nails, glass, veils, smoke, wet hair) carry their old background inside them. Never cut them out: they turn into dark or dirty shapes. Leave that photograph whole, inside a shape the idea gives it (a window, a frame, an opening), or use another one.
+- The product is the brightest, sharpest, most detailed thing in the picture. If what you drew around it sparkles more, calm the drawing.
 - A cut-out only when the idea needs the thing to leave its picture. Whole photographs have no edge that can go wrong. A cut-out has a shadow that matches its light.
-- A limb enters from the edge, never ends inside the frame. Never crop through a joint, fingertip, chin or eye. Hands stand as their owner sees them.
+- A limb enters from the edge, never ends inside the frame. Never crop through a joint, fingertip, chin or eye. Hands stand as their owner sees them: never turn or mirror one to fill a layout. Pictures of one set must not be the same crop again: each shows something new.
 
 ## Body and skin: every picture, every time
 

@@ -42,18 +42,18 @@ export function checkVariety(post, posts) {
 // brand.hero: what every film must show, in words; its pictures are the brand's own work, or marked `hero` in the library
 export function checkFilm(post, info, lib, songs, brand = {}) {
   const out = [],
-    song = songs[post.music];
+    song = songs[post.music],
+    shown = info.pictures.some(
+      (p) => lib[p]?.kind === 'work' || lib[p]?.hero === true || lib[p]?.nails === true,
+    );
+  // pictures only: no song, no scenes, no length
+  if (post.stills) return shown ? [] : [`no picture shows ${brand.hero || "the brand's own work"}`];
   if (!song) return [`no song "${post.music}" in music/songs.json`];
   if (!song.licence || !song.licenceChecked) out.push(`${song.title}: licence not checked`);
   const sec = (info.beats * 60) / song.bpm;
   if (checkLength(sec)) out.push(checkLength(sec));
   if (info.keys.length < 5) out.push('a story needs at least four scenes and its last frame');
-  if (
-    !info.pictures.some(
-      (p) => lib[p]?.kind === 'work' || lib[p]?.hero === true || lib[p]?.nails === true,
-    )
-  )
-    out.push(`the clip never shows ${brand.hero || "the brand's own work"}`);
+  if (!shown) out.push(`the clip never shows ${brand.hero || "the brand's own work"}`);
   return out;
 }
 const cross = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

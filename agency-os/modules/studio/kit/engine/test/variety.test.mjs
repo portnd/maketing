@@ -36,6 +36,9 @@ test("a film needs a licensed song, 15 to 34 seconds, five frames and the brand'
   assert.deepEqual(checkFilm({ music: '1' }, ok, lib, songs), []);
   assert.ok(checkFilm({ music: '2' }, ok, lib, songs)[0].includes('licence'));
   assert.ok(checkFilm({ music: '9' }, ok, lib, songs)[0].includes('no song'));
+  // pictures only: no song or scenes asked for, the product still is
+  assert.deepEqual(checkFilm({ stills: true }, { pictures: ok.pictures }, lib, songs), []);
+  assert.ok(checkFilm({ stills: true }, { pictures: [] }, lib, songs)[0].includes('no picture'));
   assert.equal(
     checkFilm({ music: '1' }, { beats: 10, keys: [1], pictures: ['r'] }, lib, songs).length,
     3,

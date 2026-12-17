@@ -178,7 +178,7 @@ describe('production queue over MCP', () => {
         totalChunks: 2,
         chunks: [
           { chunkIndex: 0, content: 'Cool, not cute.' },
-          { chunkIndex: 1, content: 'One gesture.' },
+          { chunkIndex: 1, content: 'not cute. One gesture.' },
         ],
         nextChunk: null,
       } as unknown as Awaited<ReturnType<AgencyApi['documentText']>>);
@@ -186,7 +186,7 @@ describe('production queue over MCP', () => {
     api.takeProductionJob = () => Promise.resolve({ ...PRODUCTION_JOB, plan });
     const client = await connect(api);
     expect((await take(client)).structuredContent).toMatchObject({
-      standard: 'Cool, not cute.\nOne gesture.',
+      standard: 'Cool, not cute. One gesture.',
       plan,
     });
     expect(asked).toEqual([PRODUCTION_JOB.id]);

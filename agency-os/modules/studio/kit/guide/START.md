@@ -26,19 +26,23 @@ A path that is missing has not been made for this brand yet. See "A brand withou
 
 **2. Strategy.** Read the order's brief, then the brand's profile and evidence. Write three tensions: what this buyer fears, wants or puts up with, in words buyers use. Choose one. Write the one thing a stranger should remember, in under seven words. The brief says what to say. How it is shown is yours to find: a brief that says "photo with the price" is a topic, not an idea.
 
-**3. Three directions.** For each, name the thing in life that already says the message (`guide/IDEAS.md`), its ground colour, headline face, one way of moving, and first picture. All must differ from every piece in `posts/` and from the looks listed in the order. Draw one still of each, with real material, roughly. Put the three beside `reference/` on one sheet and look at them. Keep the one that could hang there. If none could, find three more. Never continue with the least bad.
+**3. What can the pictures carry?** Before any idea, open every picture the order could use at full size: `pictures/`, `raw/`, `list_content_media`. Of each, write down what is truly sharp, how many products you can see clearly, how many pixels wide one of them is, and so how large it may stand (never enlarged). Choose the picture by the product, then look for ideas that let this very picture shine. If the picture the brief names is soft, dark or shows the product badly, it is not your hero: use it small, or use better work of the brand and leave out what was only true of the first one, such as its price. An idea that needs a picture you do not have is not an idea yet.
 
-**4. Plan.** Save the direction with `save_production_plan`. The system refuses a look that an earlier piece already has, and refuses a submission without a plan.
+The brief decides the topic, the facts and how many files of which kind. What stands in each of them is yours. A shot the brief describes and the material cannot give is replaced by something as good; it is no reason to stop.
 
-**5. Make.** Write `worlds/<name>.js` and `posts/<id>.json` (next section). Draw while you work: `node engine/film.mjs <id> --look 0,4,8.5`, and open what you drew. Change something, draw again. The approved pieces took ten or more rounds each. A first draft is never the piece.
+**4. Three directions.** For each, name the thing in life that already says the message (`guide/IDEAS.md`), its ground colour, headline face, one way of moving, and first picture. All must differ from every piece in `posts/` and from the looks listed in the order. Draw one still of each, with real material, roughly. Put the three beside `reference/` on one sheet and look at them. Keep the one that could hang there. If none could, find three more. Never continue with the least bad.
 
-**6. Check it yourself.** `node engine/film.mjs <id>` runs every rule and writes the stills. Open every still at full size, and the moments between the keys too. Ask of each: would I pause here? Is anything covered, cut, soft, crooked, misspelt? Fix, then draw again. `CHECKED` means no rule was broken. It never means good.
+**5. Plan.** Save the direction with `save_production_plan`. The system refuses a look that an earlier piece already has, and refuses a submission without a plan.
 
-**7. Film.** `node engine/film.mjs <id> --clip` makes the clip. Then `engine/bin/clipsheet <clip> <sheet.jpg> 0.5` puts its frames on one sheet: look at it.
+**6. Make.** Write `worlds/<name>.js` and `posts/<id>.json` (next section). Draw while you work: `node engine/film.mjs <id> --look 0,4,8.5`, and open what you drew. Change something, draw again. The approved pieces took ten or more rounds each. A first draft is never the piece.
 
-**8. Someone else judges.** Start a new agent that has not seen your work or your reasons. Give it only the files, the brief, this folder and `guide/REVIEW.md`. When it rejects, fix what it names and ask a new one. Three rounds fail: the idea is wrong, so go back to gate 3 or report blocked. Never soften the question to get a pass.
+**7. Check it yourself.** `node engine/film.mjs <id>` runs every rule and writes the stills. Open every still at full size, and the moments between the keys too. Ask of each: would I pause here? Is anything covered, cut, soft, crooked, misspelt? Fix, then draw again. `CHECKED` means no rule was broken. It never means good.
 
-**9. Hand in.** Follow the order's last steps.
+**8. Film.** Only when a clip is ordered. Pictures only: put `"stills": true` in the post; it then needs no `music` and no `scenes`. `node engine/film.mjs <id> --clip` makes the clip. Then `engine/bin/clipsheet <clip> <sheet.jpg> 0.5` puts its frames on one sheet: look at it.
+
+**9. Someone else judges.** Start a new agent that has not seen your work or your reasons. Give it only the files, the brief, this folder and `guide/REVIEW.md`. When it rejects, fix what it names and ask a new one. The same fault twice means the cause is upstream: the picture or the idea, so change that instead of polishing. Three rounds fail: go back to gate 3 or report blocked. Never soften the question to get a pass.
+
+**10. Hand in.** The JPG files in `out/<id>/` and the clip; PNGs are for your own eyes. Follow the order's last steps.
 
 ## How a piece is built
 

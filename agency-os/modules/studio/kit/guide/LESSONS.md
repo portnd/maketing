@@ -34,6 +34,11 @@ Most come from a nail salon's set, December 2026. A piece that repeats one of th
 - A joke line that read as rude.
 - A price with no word on what it leaves out.
 
+- Clear nails cut out of their photo: dark blocks on a green ground, through three rounds of repairs. The photo should have stayed whole.
+- A soft phone frame made the hero, because the brief named it. Six reviewers refused two good ideas for it.
+- Drawn sequins that shone more than the nails.
+- The same hand, the same size, in all three pictures of a set.
+
 So: whoever made or repaired a piece never signs it off alone.
 
 ## What was praised

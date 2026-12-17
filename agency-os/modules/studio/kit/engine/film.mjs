@@ -1,4 +1,5 @@
 // node engine/film.mjs <post id|all> [--clip] [--look 0,4,8.5]   Posts with their own world. Checks key frames, then writes out/<id>/.
+// A post with "stills": true is pictures only: no song, no scenes, no reading time.
 // --pace times every line against how long it takes to read.
 // --look draws those beats into look/<id>/ and checks nothing: for working, never for showing.
 import { createHash } from 'crypto';
@@ -87,7 +88,7 @@ const size = (h) =>
     { width: 1080, height: h, deviceScaleFactor: 1, mobile: false },
     S,
   );
-const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, S)).data;
+const shot = async (as = { format: 'png' }) => (await send('Page.captureScreenshot', as, S)).data;
 const hash = (id) =>
   createHash('sha1')
     .update(fs.readFileSync(path.join(ROOT, 'pictures', id + (lib[id].cut ? '-cut.png' : '.jpg'))))
@@ -95,6 +96,10 @@ const hash = (id) =>
 let failed = 0;
 try {
   for (const post of mine) {
+    if (post.stills && (clip || args.includes('--pace'))) {
+      console.log(post.id + ' is pictures only: it has no film');
+      continue;
+    }
     const id = post.id,
       song = songs[post.music],
       bad = [],
@@ -119,11 +124,20 @@ try {
       const png = await shot();
       fs.writeFileSync(path.join(dir, name), Buffer.from(png, 'base64'));
       made.push(name);
+      // what is handed in: Instagram takes JPEG only
+      if (!look) {
+        const jpg = name.replace('.png', '.jpg');
+        fs.writeFileSync(
+          path.join(dir, jpg),
+          Buffer.from(await shot({ format: 'jpeg', quality: 93 }), 'base64'),
+        );
+        made.push(jpg);
+      }
       return png;
     };
     // what a person would see, eight times a beat: how long does each line stand?
-    const B = songBeats(info.scenes),
-      secs = (B * 60) / song.bpm,
+    const B = songBeats(info.scenes ?? []),
+      secs = post.stills ? 0 : (B * 60) / song.bpm,
       known = brand.shopLabel.split(/[\s•]+/).filter(Boolean),
       frame = (s) => {
         const p = play(info.scenes, s);
@@ -190,7 +204,7 @@ try {
       ...checkFinish(asOld, lib, hash),
       ...checkFilm(post, { ...info, beats: B }, lib, songs, brand),
       ...checkVariety(post, posts),
-      ...(await timeLines()).bad.map(
+      ...(post.stills ? [] : (await timeLines()).bad).map(
         (x) =>
           `"${x.text}" at ${x.at.toFixed(1)} s stands ${x.has.toFixed(1)} s, needs ${x.need.toFixed(1)} s to be read`,
       ),
@@ -234,8 +248,10 @@ try {
           waitingFor: wait,
           look: post.look,
           files: made,
-          seconds: +secs.toFixed(2),
-          song: `${song.title}, ${song.by}`,
+          ...(!post.stills && {
+            seconds: +secs.toFixed(2),
+            song: `${song.title}, ${song.by}`,
+          }),
           words: [...said],
           credits: info.pictures
             .map((p) => lib[p])
