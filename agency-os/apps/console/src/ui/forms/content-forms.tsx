@@ -283,7 +283,7 @@ export function ContentEditorForm({
         <Field
           id={id('trendSignalIds')}
           label="รหัสเทรนด์ที่ใช้"
-          hint="คัดลอกจากแท็บเติบโต คั่นด้วยช่องว่างหรือจุลภาค ไม่เกิน 5 รายการ"
+          hint="คัดลอกจากหน้าอะไรได้ผล คั่นด้วยช่องว่างหรือจุลภาค ไม่เกิน 5 รายการ"
           error={error('trendSignalIds')}
         >
           <input
@@ -331,56 +331,6 @@ export function ContentEditorForm({
       <Button type="submit" disabled={pending}>
         {pending ? 'กำลังบันทึก…' : submitLabel}
       </Button>
-    </form>
-  );
-}
-
-/** Approve, or send back with what to change (the comment is then required). */
-export function ContentReviewForm({
-  action,
-}: {
-  readonly action: FormAction<FormState>;
-}): ReactNode {
-  const { state, pending, formRef, onSubmit } = useActionForm(action);
-  const error = fieldError(state, 'comment');
-  return (
-    <form
-      ref={formRef}
-      onSubmit={onSubmit}
-      className="space-y-2"
-      aria-label="ตรวจคอนเทนต์"
-      noValidate
-    >
-      <Field
-        id="content-review-comment"
-        label="ความเห็นถึงผู้เขียน"
-        hint="จำเป็นเมื่อขอให้แก้ไข บอกให้ชัดว่าต้องเปลี่ยนตรงไหน"
-        error={error}
-      >
-        <textarea
-          id="content-review-comment"
-          name="comment"
-          rows={3}
-          maxLength={2_000}
-          className={INPUT_CLASS}
-          {...describedBy('content-review-comment', error)}
-        />
-      </Field>
-      <div className="flex gap-2">
-        <Button type="submit" name="decision" value="approve" disabled={pending}>
-          อนุมัติ
-        </Button>
-        <Button
-          type="submit"
-          name="decision"
-          value="request_changes"
-          variant="secondary"
-          disabled={pending}
-        >
-          ขอให้แก้ไข
-        </Button>
-      </div>
-      <FormNotice state={state} />
     </form>
   );
 }

@@ -6,7 +6,6 @@ import type { PendingApprovals } from '../server/portal/loaders';
 import { approvalPath } from '../server/portal/handlers';
 import type { PipelineHeadline } from '../server/portal/view';
 import { Badge, Card, EmptyState } from './components';
-import { contentChannelLabel, contentFormatLabel } from './content-labels';
 import {
   formatAmount,
   formatDate,
@@ -134,16 +133,10 @@ interface PendingRow {
   readonly since: string;
 }
 
-function pendingRows(tenantId: string, brandId: string, pending: PendingApprovals): PendingRow[] {
+type PendingPipeline = Pick<PendingApprovals, 'outreach' | 'proposals'>;
+
+function pendingRows(tenantId: string, brandId: string, pending: PendingPipeline): PendingRow[] {
   return [
-    ...pending.content.map((item) => ({
-      key: `content-${item.id}`,
-      href: approvalPath(tenantId, brandId, 'content', item.id),
-      kind: 'คอนเทนต์',
-      title: item.title,
-      detail: `${contentFormatLabel(item.format)} · ${contentChannelLabel(item.channel)}`,
-      since: item.review?.submittedAt ?? item.createdAt,
-    })),
     ...pending.outreach.map((draft) => ({
       key: `outreach-${draft.id}`,
       href: approvalPath(tenantId, brandId, 'outreach', draft.id),
@@ -163,43 +156,33 @@ function pendingRows(tenantId: string, brandId: string, pending: PendingApproval
   ];
 }
 
-/** What waits for the client, each linking to where it is read and decided. */
+/** Outreach and proposals waiting for the client; content is shown as pictures instead. */
 export function PendingList({
   tenantId,
   brandId,
   pending,
-  canDecide,
 }: {
   readonly tenantId: string;
   readonly brandId: string;
-  readonly pending: PendingApprovals;
-  /** False for a read-only role: the list says so instead of inviting a decision. */
-  readonly canDecide: boolean;
+  readonly pending: PendingPipeline;
 }): ReactNode {
   const rows = pendingRows(tenantId, brandId, pending);
-  if (rows.length === 0) return <EmptyState>ไม่มีงานรออนุมัติ</EmptyState>;
+  if (rows.length === 0) return null;
   return (
-    <div className="space-y-3">
-      {canDecide ? null : (
-        <p className="text-sm text-slate-600">บัญชีของคุณดูได้อย่างเดียว ผู้อนุมัติฝั่งลูกค้าเป็นผู้ตัดสินรายการเหล่านี้</p>
-      )}
-      <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
-        {rows.map((row) => (
-          <li key={row.key}>
-            <Link href={row.href} className="block space-y-1 p-4 hover:bg-slate-50">
-              <span className="flex flex-wrap items-center gap-2">
-                <Badge tone="warning">{row.kind}</Badge>
-                <span className="font-medium break-words text-slate-900">{row.title}</span>
-              </span>
-              <span className="block text-sm text-slate-600">{row.detail}</span>
-              <span className="block text-xs text-slate-500">
-                รอตั้งแต่ {formatDateTime(row.since)}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+      {rows.map((row) => (
+        <li key={row.key}>
+          <Link href={row.href} className="block space-y-1 p-4 hover:bg-slate-50">
+            <span className="flex flex-wrap items-center gap-2">
+              <Badge tone="warning">{row.kind}</Badge>
+              <span className="font-medium break-words text-slate-900">{row.title}</span>
+            </span>
+            <span className="block text-sm text-slate-600">{row.detail}</span>
+            <span className="block text-xs text-slate-500">รอตั้งแต่ {formatDateTime(row.since)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

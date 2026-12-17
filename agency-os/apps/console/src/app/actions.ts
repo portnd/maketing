@@ -37,6 +37,15 @@ export async function createBrandAction(
   return finish(await handlers.createBrand(await requireApi('/'), tenantId, form));
 }
 
+export async function setBrandToolsAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await handlers.setBrandTools(await requireApi('/'), tenantId, brandId, form));
+}
+
 export async function setBusinessModelAction(
   tenantId: string,
   brandId: string,
@@ -400,6 +409,15 @@ export async function markNotPostedAction(
   _form: FormData,
 ): Promise<FormState> {
   return finish(await publishing.markNotPosted(await requireApi('/'), tenantId, brandId, itemId));
+}
+
+export async function orderContentAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await content.orderContentItem(await requireApi('/'), tenantId, brandId, form));
 }
 
 export async function reviewContentAction(

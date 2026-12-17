@@ -51,6 +51,29 @@ export async function serveMedia(
   return new Response(answer.body, { status: answer.status, headers });
 }
 
+/** Passes on the ZIP of an approved set (ADR 0055); the API decides who may have it, and when. */
+export async function serveArchive(
+  api: ApiClient | undefined,
+  ids: { readonly tenantId: string; readonly brandId: string; readonly itemId: string },
+): Promise<Response> {
+  if (!api) return new Response(null, { status: 401, headers: NO_STORE });
+  if (![ids.tenantId, ids.brandId, ids.itemId].every((id) => uuid.safeParse(id).success)) {
+    return new Response(null, { status: 404, headers: NO_STORE });
+  }
+  const answer = await api.contentMedia.archive(ids.tenantId, ids.brandId, ids.itemId);
+  if (!answer.ok) {
+    await answer.body?.cancel();
+    const status = [401, 403, 404, 409].includes(answer.status) ? answer.status : 502;
+    return new Response(null, { status, headers: NO_STORE });
+  }
+  const headers = new Headers({ ...NO_STORE, 'Content-Type': 'application/zip' });
+  for (const name of ['content-length', 'content-disposition']) {
+    const value = answer.headers.get(name);
+    if (value !== null) headers.set(name, value);
+  }
+  return new Response(answer.body, { status: 200, headers });
+}
+
 /**
  * Takes one file from our own page and streams it to the library. Server Actions buffer their
  * body, so this is a route; like Next.js does for them, it refuses a POST from another origin.

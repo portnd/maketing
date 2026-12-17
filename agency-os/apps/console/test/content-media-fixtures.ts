@@ -10,6 +10,7 @@ export const imageFile = (overrides: Partial<ContentMediaFile> = {}): ContentMed
   id: IMAGE_ID,
   brandId: BRAND,
   kind: 'image',
+  use: 'feed',
   mimeType: 'image/jpeg',
   byteSize: 1_000,
   width: 1080,
@@ -26,6 +27,7 @@ export const videoFile = (): ContentMediaFile => {
   const { altText: _none, ...rest } = imageFile({
     id: VIDEO_ID,
     kind: 'video',
+    use: 'clip',
     mimeType: 'video/mp4',
     width: 1080,
     height: 1920,

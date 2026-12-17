@@ -1,10 +1,13 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { setBusinessModelAction } from '../../../../../actions';
+import { setBrandToolsAction, setBusinessModelAction } from '../../../../../actions';
 import { brandSettingsAccess } from '../../../../../../server/brand/access';
+import { otherPages } from '../../../../../../server/brand/navigation';
 import { load, membershipOf, requireApi } from '../../../../../../server/request';
 import { BusinessModelSummary } from '../../../../../../ui/business-model-view';
 import { Card } from '../../../../../../ui/components';
+import { BrandToolsForm } from '../../../../../../ui/forms/brand-tools-form';
 import { BusinessModelForm } from '../../../../../../ui/forms/business-model-form';
 
 export const metadata: Metadata = { title: 'ตั้งค่าแบรนด์' };
@@ -27,9 +30,38 @@ export default async function BrandSettingsPage({
     membershipOf(tenantId),
   ]);
   const access = brandSettingsAccess(membership);
+  const others = otherPages(
+    `/t/${tenantId}/brands/${brandId}`,
+    brand.tools,
+    membership.permissions,
+  );
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      {access.setBusinessModel ? (
+        <Card title="เครื่องมือที่แบรนด์นี้ใช้">
+          <p className="mb-4 text-sm text-slate-600">
+            เปิดเฉพาะที่ใช้จริง เมนูของทีมและของลูกค้าจะเปลี่ยนตาม ปิดแล้วข้อมูลเดิมยังอยู่ครบ
+          </p>
+          <BrandToolsForm
+            action={setBrandToolsAction.bind(null, tenantId, brandId)}
+            tools={brand.tools}
+          />
+        </Card>
+      ) : null}
+      {others.length === 0 ? null : (
+        <Card title="หน้าที่ไม่ได้อยู่ในเมนู">
+          <ul className="space-y-1 text-sm">
+            {others.map((page) => (
+              <li key={page.href}>
+                <Link href={page.href} className="inline-flex min-h-9 items-center underline">
+                  {page.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card title="รูปแบบธุรกิจและคำกล่าวอ้าง">
         <p className="mb-4 text-sm text-slate-600">
           ระบบใช้รูปแบบธุรกิจเลือก conversion ที่นับเป็น lead ลำดับการเตรียมระบบ และถ้อยคำชวนให้ติดต่อ

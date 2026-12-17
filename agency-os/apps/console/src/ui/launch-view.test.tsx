@@ -98,7 +98,7 @@ describe('StageTimeline', () => {
     expect(within(stages).queryByText(/ขั้นเดิม/)).toBeNull();
     const research = screen.getByLabelText('งานวิจัยแบรนด์');
     expect(within(research).getByText('กำลังเก็บข้อมูลวิจัย')).toBeTruthy();
-    expect(within(research).getByRole('link', { name: 'เปิดแท็บวิจัยแบรนด์' })).toHaveProperty(
+    expect(within(research).getByRole('link', { name: 'เปิดหน้าวิจัยตลาด' })).toHaveProperty(
       'href',
       expect.stringContaining(RESEARCH) as string,
     );

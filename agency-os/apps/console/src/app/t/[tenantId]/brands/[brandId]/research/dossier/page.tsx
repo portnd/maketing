@@ -24,7 +24,7 @@ export default async function DossierPage({
     <div className="mx-auto max-w-4xl space-y-4">
       <p className="no-print flex flex-wrap gap-4 text-sm">
         <Link href={research} className="underline">
-          กลับไปแท็บวิจัยแบรนด์
+          กลับไปหน้าวิจัยตลาด
         </Link>
         <a href={`${research}/dossier/export?format=md`} className="underline">
           ดาวน์โหลด Markdown

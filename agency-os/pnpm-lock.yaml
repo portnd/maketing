@@ -372,6 +372,9 @@ importers:
       '@agency-os/kernel':
         specifier: workspace:*
         version: link:../../platform/kernel
+      '@fontsource-variable/anuphan':
+        specifier: 5.3.1
+        version: 5.3.1
       iovalkey:
         specifier: 0.4.0
         version: 0.4.0(supports-color@10.2.2)
@@ -2070,6 +2073,9 @@ packages:
 
   '@fastify/swagger@9.9.5':
     resolution: {integrity: sha512-2X/MXoTv3Jhxegju9DwjOTKcDT86q0SDPIuuZDx9DHfRsHzpVfxVIXzP73X+qcEA1j7N+k7Cm95h9esGy/oBgA==}
+
+  '@fontsource-variable/anuphan@5.3.1':
+    resolution: {integrity: sha512-2nEy1kYHu1gkiszuqq9vWjtYHoSv+ZyDQ1bJaDxJRfJNvdmVWXZfDxQfjXHLeKvSA7n9XrKHyBawoHW5b2VVjg==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -6588,6 +6594,8 @@ snapshots:
       yaml: 2.9.1
     transitivePeerDependencies:
       - supports-color
+
+  '@fontsource-variable/anuphan@5.3.1': {}
 
   '@grpc/grpc-js@1.14.7':
     dependencies:

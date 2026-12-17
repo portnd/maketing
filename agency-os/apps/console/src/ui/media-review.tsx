@@ -15,6 +15,7 @@ const STATUS: Readonly<
   missing: { label: 'ยังไม่ได้ตรวจ', tone: 'warning' },
   outdated: { label: 'ไฟล์เปลี่ยน ต้องตรวจใหม่', tone: 'warning' },
   needs_work: { label: 'ต้องแก้ก่อน', tone: 'danger' },
+  awaiting_listener: { label: 'ภาพผ่านแล้ว รอคนฟังเสียง', tone: 'warning' },
   passed: { label: 'ผ่านแล้ว', tone: 'success' },
 };
 

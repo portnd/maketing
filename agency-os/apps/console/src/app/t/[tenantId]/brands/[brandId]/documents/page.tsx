@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
-import { addDocumentAction, eraseDocumentAction } from '../../../../../app/actions';
-import { load, requireApi } from '../../../../../server/request';
-import { Badge, Card, EmptyState } from '../../../../../ui/components';
-import { formatDateTime, formatNumber } from '../../../../../ui/format';
-import { AddDocumentForm } from '../../../../../ui/forms/add-document-form';
-import { EraseDocumentForm } from '../../../../../ui/forms/erase-document-form';
-import { documentKindLabel, documentStatusLabel } from '../../../../../ui/labels';
+import { addDocumentAction, eraseDocumentAction } from '../../../../../../app/actions';
+import { load, requireApi } from '../../../../../../server/request';
+import { Badge, Card, EmptyState } from '../../../../../../ui/components';
+import { formatDateTime, formatNumber } from '../../../../../../ui/format';
+import { AddDocumentForm } from '../../../../../../ui/forms/add-document-form';
+import { EraseDocumentForm } from '../../../../../../ui/forms/erase-document-form';
+import { documentKindLabel, documentStatusLabel } from '../../../../../../ui/labels';
 
 export const metadata: Metadata = { title: 'เอกสารของแบรนด์' };
 
@@ -18,7 +18,7 @@ export default async function DocumentsPage({
   readonly params: Promise<{ readonly tenantId: string; readonly brandId: string }>;
 }): Promise<ReactNode> {
   const { tenantId, brandId } = await params;
-  const here = `/t/${tenantId}/brands/${brandId}`;
+  const here = `/t/${tenantId}/brands/${brandId}/documents`;
   const api = await requireApi(here);
   const documents = await load(here, () => api.listDocuments(tenantId, brandId));
 

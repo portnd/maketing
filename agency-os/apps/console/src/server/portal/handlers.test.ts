@@ -44,7 +44,7 @@ describe('reviewItem', () => {
     const outcome = await reviewItem(client, 'content', T, B, I, form({ decision: 'approve' }));
     expect(api.reviewContent).toHaveBeenCalledWith(T, B, I, 'approve', undefined);
     expect(outcome).toEqual({
-      state: { status: 'success', message: 'อนุมัติแล้ว ทีมงานจะตั้งเวลาเผยแพร่ต่อ' },
+      state: { status: 'success', message: 'อนุมัติแล้ว ไฟล์อยู่ในหน้าอนุมัติแล้ว ทีมงานหยิบไปใช้ต่อได้เลย' },
       revalidate: `${PORTAL}/approvals/content/${I}`,
     });
   });

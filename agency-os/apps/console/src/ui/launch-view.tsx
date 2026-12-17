@@ -146,7 +146,7 @@ export function StageTimeline({
         )}
         {waiting === null ? null : <p className="text-sky-900">{waiting}</p>}
         <Link href={researchHref} className="underline">
-          เปิดแท็บวิจัยแบรนด์
+          เปิดหน้าวิจัยตลาด
         </Link>
       </div>
       <p className="text-sm text-slate-600">

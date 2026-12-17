@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import type {
   ContentCalendar,
   ContentItem,
-  ContentStatus,
   ContentSummaryRow,
   GuardrailFinding,
 } from '../server/api/client';
@@ -21,20 +20,9 @@ import {
 import { formatDateTime, formatNumber } from './format';
 
 /**
- * The Content Engine's views (ADR 0037): the board by status, the guardrail findings marked in
+ * The Content Engine's views (ADR 0037): the guardrail findings marked in
  * the text, the calendar in Bangkok time and results per format and channel.
  */
-
-/** The board's columns, in the order work moves; archived items live on their own page. */
-export const BOARD_COLUMNS: readonly ContentStatus[] = [
-  'idea',
-  'draft',
-  'changes_requested',
-  'in_review',
-  'approved',
-  'scheduled',
-  'published',
-];
 
 interface Span {
   readonly start: number;
@@ -168,37 +156,6 @@ function ItemCard({
   );
 }
 
-/** Items in columns by status, the work that needs a person first in each. */
-export function ContentBoard({
-  items,
-  itemHref,
-}: {
-  readonly items: readonly ContentItem[];
-  readonly itemHref: (id: string) => string;
-}): ReactNode {
-  if (items.length === 0) {
-    return <EmptyState>ยังไม่มีคอนเทนต์ เริ่มจากบันทึกไอเดีย หรือให้ AI ร่างผ่าน Claude</EmptyState>;
-  }
-  return (
-    <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-7" aria-label="บอร์ดคอนเทนต์">
-      {BOARD_COLUMNS.map((status) => {
-        const column = items.filter((item) => item.status === status);
-        return (
-          <section key={status} aria-label={contentStatusLabel(status)} className="space-y-2">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-              {contentStatusLabel(status)}
-              <Badge tone={STATUS_TONE[status]}>{column.length}</Badge>
-            </h3>
-            {column.map((item) => (
-              <ItemCard key={item.id} item={item} href={itemHref(item.id)} />
-            ))}
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
 /** Archived items, newest first; they keep their history and their live URL. */
 export function ContentArchive({
   items,
@@ -284,7 +241,14 @@ export function GuardrailFindings({ item }: { readonly item: ContentItem }): Rea
 }
 
 /** The item's words with every finding marked where it is. */
-export function ContentPreview({ item }: { readonly item: ContentItem }): ReactNode {
+export function ContentPreview({
+  item,
+  captionOnly = false,
+}: {
+  readonly item: ContentItem;
+  /** Only what is posted: the page shows the title itself, and the notes are for the maker. */
+  readonly captionOnly?: boolean;
+}): ReactNode {
   const findings = item.guardrailCheck?.findings ?? [];
   const spansIn = (field: GuardrailFinding['field'], index?: number) =>
     findings.filter(
@@ -292,9 +256,11 @@ export function ContentPreview({ item }: { readonly item: ContentItem }): ReactN
     );
   return (
     <div className="space-y-3">
-      <h3 className="text-lg font-semibold">
-        <HighlightedText text={item.title} spans={spansIn('title')} />
-      </h3>
+      {captionOnly ? null : (
+        <h3 className="text-lg font-semibold">
+          <HighlightedText text={item.title} spans={spansIn('title')} />
+        </h3>
+      )}
       {item.body === '' ? (
         <p className="text-sm text-slate-500">ยังไม่มีเนื้อหา</p>
       ) : (
@@ -311,7 +277,7 @@ export function ContentPreview({ item }: { readonly item: ContentItem }): ReactN
           ))}
         </p>
       ) : null}
-      {item.mediaNotes === undefined ? null : (
+      {captionOnly || item.mediaNotes === undefined ? null : (
         <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-700">
           <span className="font-medium">สื่อที่ใช้: </span>
           <HighlightedText text={item.mediaNotes} spans={spansIn('media_notes')} />
@@ -343,6 +309,7 @@ export function ContentPreview({ item }: { readonly item: ContentItem }): ReactN
  */
 export function ContentBrief({ item }: { readonly item: ContentItem }): ReactNode {
   const rows: readonly (readonly [string, string])[] = [
+    ['โจทย์งาน', item.mediaNotes ?? '—'],
     ['เป้าหมายลีด', item.goal === undefined ? '—' : contentGoalLabel(item.goal)],
     ['ฮุก', item.hook ?? '—'],
     ['ประเภทฮุก', item.hookType === undefined ? '—' : hookTypeLabel(item.hookType)],
@@ -361,7 +328,7 @@ export function ContentBrief({ item }: { readonly item: ContentItem }): ReactNod
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-slate-500">{label}</dt>
-            <dd className="break-all text-slate-800">{value}</dd>
+            <dd className="break-words whitespace-pre-line text-slate-800">{value}</dd>
           </div>
         ))}
       </dl>
@@ -369,7 +336,7 @@ export function ContentBrief({ item }: { readonly item: ContentItem }): ReactNod
         <p className="text-slate-500">
           {item.channel === 'website'
             ? 'คอนเทนต์บนเว็บไซต์ของแบรนด์ไม่ใส่ UTM (จะทับแหล่งที่มาจริงของผู้เข้าชม)'
-            : 'ยังไม่มีลิงก์ติดตาม: ตั้งหน้า landing ของแบรนด์ในแท็บเติบโต'}
+            : 'ยังไม่มีลิงก์ติดตาม: ตั้งหน้า landing ของแบรนด์ในผลลัพธ์ > อะไรได้ผล'}
         </p>
       ) : (
         <div>

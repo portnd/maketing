@@ -27,7 +27,7 @@ describe('setContentMedia', () => {
   it.each([
     [TENANT, BRAND, 'x', []],
     [TENANT, BRAND, ITEM, ['../x']],
-    [TENANT, BRAND, ITEM, Array(11).fill(IMAGE_ID)],
+    [TENANT, BRAND, ITEM, Array(31).fill(IMAGE_ID)],
     [TENANT, BRAND, ITEM, 'x'],
   ])('refuses bad input before the API (%#)', async (...raw) => {
     const { api, setItemMedia } = setup();

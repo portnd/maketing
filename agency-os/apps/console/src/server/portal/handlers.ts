@@ -28,7 +28,7 @@ const ALREADY_DECIDED = 'รายการนี้มีการตัดส�
 const DONE: Readonly<Record<ReviewKind, Readonly<Record<'approve' | 'request_changes', string>>>> =
   {
     content: {
-      approve: 'อนุมัติแล้ว ทีมงานจะตั้งเวลาเผยแพร่ต่อ',
+      approve: 'อนุมัติแล้ว ไฟล์อยู่ในหน้าอนุมัติแล้ว ทีมงานหยิบไปใช้ต่อได้เลย',
       request_changes: 'ส่งความเห็นให้ทีมงานแก้ไขแล้ว',
     },
     outreach: {

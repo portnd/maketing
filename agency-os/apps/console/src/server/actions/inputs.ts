@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { BusinessModel, ClaimPack } from '../api/client';
+import type { Brand, BusinessModel, ClaimPack } from '../api/client';
 import { field } from './form-state';
 
 /** Ids arrive from the browser (bound action arguments), so they are validated like any input. */
@@ -223,6 +223,21 @@ const businessModelForm = z.object({
     .array(z.enum(CLAIM_PACKS, { error: 'หมวดคำกล่าวอ้างไม่ถูกต้อง' }))
     .transform((packs) => CLAIM_PACKS.filter((pack) => packs.includes(pack))),
 });
+
+export const BRAND_TOOLS = [
+  'booking',
+  'pipeline',
+  'ads',
+] as const satisfies readonly Brand['tools'][number][];
+
+const brandToolsForm = z.array(z.enum(BRAND_TOOLS, { error: 'เครื่องมือไม่ถูกต้อง' }));
+
+/** The ticked tools (checkboxes named `tools`); none ticked switches all of them off. */
+export function parseBrandToolsForm(form: FormData): ReturnType<typeof brandToolsForm.safeParse> {
+  return brandToolsForm.safeParse(
+    form.getAll('tools').map((value) => (typeof value === 'string' ? value : '')),
+  );
+}
 
 /** The business model and the ticked claim packs (checkboxes named `claimPacks`). */
 export function parseBusinessModelForm(

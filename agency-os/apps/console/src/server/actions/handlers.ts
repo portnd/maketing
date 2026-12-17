@@ -4,6 +4,7 @@ import { attempt, invalidForm, type FormState } from './form-state';
 import {
   id,
   parseBrandForm,
+  parseBrandToolsForm,
   parseBusinessModelForm,
   parseDecisionForm,
   parseDocumentForm,
@@ -83,6 +84,24 @@ export async function setBusinessModel(
   return { state, revalidate: brandPath(tenantId, brandId) };
 }
 
+/** Switches the brand's extra tools on and off (ADR 0056); it changes menus, never data. */
+export async function setBrandTools(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = ''] = checked;
+  const input = parseBrandToolsForm(form);
+  if (!input.success) return { state: invalidForm(input.error) };
+  const state = await attempt(async () => {
+    await api.setBrandTools(tenantId, brandId, input.data);
+  }, 'บันทึกแล้ว เมนูของแบรนด์นี้เปลี่ยนตามทันที');
+  return { state, revalidate: `${brandPath(tenantId, brandId)}/settings` };
+}
+
 export async function addDocument(
   api: ApiClient,
   rawTenantId: unknown,
@@ -101,7 +120,7 @@ export async function addDocument(
       ...(sourceUri === undefined ? {} : { sourceUri }),
     });
   }, `เพิ่มเอกสาร "${input.data.title}" แล้ว ระบบกำลังเตรียมให้ค้นหาได้`);
-  return { state, revalidate: brandPath(tenantId, brandId) };
+  return { state, revalidate: `${brandPath(tenantId, brandId)}/documents` };
 }
 
 export async function eraseDocument(
@@ -119,7 +138,7 @@ export async function eraseDocument(
   const state = await attempt(async () => {
     await api.eraseDocument(tenantId, brandId, documentId, input.data.reason);
   }, 'ลบเอกสารพร้อมข้อมูลที่ใช้ค้นหาแล้ว');
-  return { state, revalidate: brandPath(tenantId, brandId) };
+  return { state, revalidate: `${brandPath(tenantId, brandId)}/documents` };
 }
 
 export type SearchState =

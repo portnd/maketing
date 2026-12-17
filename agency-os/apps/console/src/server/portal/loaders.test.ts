@@ -69,10 +69,10 @@ function stubApi() {
 }
 
 describe('pendingApprovals', () => {
-  it('lists content in review and pipeline items pending approval, oldest first', async () => {
+  it('lists content the team passed on and pipeline items pending approval, oldest first', async () => {
     const { api, client } = stubApi();
     const pending = await pendingApprovals(client, T, B, VIEWER);
-    expect(api.listContent).toHaveBeenCalledWith(T, B, 'in_review');
+    expect(api.listContent).toHaveBeenCalledWith(T, B, 'client_review');
     expect(api.pipeline.listOutreach).toHaveBeenCalledWith(T, B, { status: 'pending_approval' });
     expect(api.pipeline.listProposals).toHaveBeenCalledWith(T, B, { status: 'pending_approval' });
     expect(pending.content.map((item) => item.id)).toEqual(['c-old', 'c-new']);
@@ -100,7 +100,7 @@ describe('pendingApprovals', () => {
 describe('loadDashboard', () => {
   it('gathers the week, open anomalies, the next 7 days of bookings, approvals and the pipeline', async () => {
     const { api, client, summary } = stubApi();
-    const dashboard = await loadDashboard(client, T, B, VIEWER, NOW);
+    const dashboard = await loadDashboard(client, T, B, VIEWER, ['booking', 'pipeline'], NOW);
     expect(api.weeklySummary).toHaveBeenCalledWith(T, B, undefined);
     expect(api.listAnomalies).toHaveBeenCalledWith(T, B, 'open');
     expect(api.listBookings).toHaveBeenCalledWith(T, B, {
@@ -118,7 +118,7 @@ describe('loadDashboard', () => {
 
   it('leaves out every section the role may not see, without asking the API', async () => {
     const { api, client } = stubApi();
-    const dashboard = await loadDashboard(client, T, B, NOTHING, NOW);
+    const dashboard = await loadDashboard(client, T, B, NOTHING, ['booking', 'pipeline'], NOW);
     expect(dashboard).toEqual({ pending: { content: [], outreach: [], proposals: [] } });
     expect(api.weeklySummary).not.toHaveBeenCalled();
     expect(api.listAnomalies).not.toHaveBeenCalled();
@@ -129,8 +129,19 @@ describe('loadDashboard', () => {
 
   it('reads the ads kill switch for a role that reads media', async () => {
     const { api, client } = stubApi();
-    const dashboard = await loadDashboard(client, T, B, { ...NOTHING, seeMedia: true }, NOW);
+    const dashboard = await loadDashboard(client, T, B, { ...NOTHING, seeMedia: true }, [], NOW);
     expect(api.media.getGuardrails).toHaveBeenCalledWith(T, B);
     expect(dashboard.killSwitch).toEqual({ state: 'stopped', reason: 'overspend' });
+  });
+
+  it('does not ask for tools the brand has switched off (ADR 0056)', async () => {
+    const { api, client } = stubApi();
+    const dashboard = await loadDashboard(client, T, B, VIEWER, [], NOW);
+    expect(dashboard.upcomingBookings).toBeUndefined();
+    expect(dashboard.pipeline).toBeUndefined();
+    expect(api.listBookings).not.toHaveBeenCalled();
+    expect(api.pipeline.forecast).not.toHaveBeenCalled();
+    // Something already waiting for the client is never hidden by a menu switch.
+    expect(pendingCount(dashboard.pending)).toBe(3);
   });
 });

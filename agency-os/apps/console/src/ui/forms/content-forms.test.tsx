@@ -7,7 +7,6 @@ import {
   ContentEditorForm,
   ContentMetricsForm,
   ContentPublishForm,
-  ContentReviewForm,
   ContentScheduleForm,
 } from './content-forms';
 
@@ -122,30 +121,6 @@ describe('ContentEditorForm', () => {
     });
     expect(screen.getByLabelText('เนื้อหา (Markdown)').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText<HTMLTextAreaElement>('เนื้อหา (Markdown)').value).toBe('Hook: ...');
-  });
-});
-
-describe('ContentReviewForm', () => {
-  it('sends the decision of the button pressed with the comment', async () => {
-    const user = userEvent.setup();
-    const { action, seen } = actionReturning({ status: 'success', message: 'ส่งกลับให้แก้ไขแล้ว' });
-    render(<ContentReviewForm action={action} />);
-    await user.type(screen.getByLabelText('ความเห็นถึงผู้เขียน'), 'ตัดคำว่ารักษา');
-    await user.click(screen.getByRole('button', { name: 'ขอให้แก้ไข' }));
-    await screen.findByRole('status');
-    expect(seen).toEqual([{ comment: 'ตัดคำว่ารักษา', decision: 'request_changes' }]);
-  });
-
-  it('shows the comment error on its field', async () => {
-    const user = userEvent.setup();
-    const { action } = actionReturning({
-      status: 'error',
-      message: 'กรุณาตรวจสอบข้อมูลที่กรอก',
-      fieldErrors: { comment: 'กรุณาบอกว่าต้องแก้ไขอะไร' },
-    });
-    render(<ContentReviewForm action={action} />);
-    await user.click(screen.getByRole('button', { name: 'ขอให้แก้ไข' }));
-    expect(await screen.findByText('กรุณาบอกว่าต้องแก้ไขอะไร')).toBeTruthy();
   });
 });
 

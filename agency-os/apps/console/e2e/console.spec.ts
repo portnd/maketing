@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Download, type Page } from '@playwright/test';
+import pg from 'pg';
 import { E2E } from './env';
 
 /** Signs in on the development Keycloak's own login page, as a person would. */
@@ -59,6 +60,22 @@ test('a team member signs in, manages a Brand Brain document and signs out', asy
   await page.getByRole('link', { name: brandName }).click();
   await expect(page.getByRole('heading', { name: brandName, level: 1 })).toBeVisible();
 
+  // Six menus, and nothing the brand does not use (ADR 0056).
+  const menu = page.getByRole('navigation', { name: 'เมนูของแบรนด์' });
+  await expect(menu.getByRole('link')).toHaveText([
+    'หน้าหลัก',
+    'คอนเทนต์',
+    'รีวิวและ Google',
+    'ผลลัพธ์',
+    'ข้อมูลแบรนด์',
+    'ตั้งค่า',
+  ]);
+  await expect(menu.getByRole('link', { name: 'หน้าหลัก' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByText('ไม่มีงานค้างที่ทีมเรา')).toBeVisible();
+  await menu.getByRole('link', { name: 'ข้อมูลแบรนด์' }).click();
+  await expect(page.getByText('ยังไม่มีโปรไฟล์')).toBeVisible();
+  await page.getByRole('link', { name: 'เอกสาร', exact: true }).click();
+
   // Validation errors appear on the field and keep what was typed.
   await page.getByLabel('เนื้อหา').fill('คอร์ส Sound Healing สำหรับองค์กร ราคา 15,000 บาทต่อครั้ง');
   await page.getByRole('button', { name: 'เพิ่มเอกสาร' }).click();
@@ -80,9 +97,15 @@ test('a team member signs in, manages a Brand Brain document and signs out', asy
   await item.getByRole('button', { name: 'ยืนยันการลบถาวร' }).click();
   await expect(page.getByText('ยังไม่มีเอกสาร')).toBeVisible();
 
-  // The other sections render for a new brand.
-  await page.getByRole('link', { name: 'โปรไฟล์แบรนด์' }).click();
-  await expect(page.getByText('ยังไม่มีโปรไฟล์')).toBeVisible();
+  // A tool switched on joins the menu at once, and leaves it the same way.
+  await menu.getByRole('link', { name: 'ตั้งค่า' }).click();
+  const tools = page.getByRole('form', { name: 'เครื่องมือที่แบรนด์ใช้' });
+  await tools.getByRole('checkbox', { name: /^การจอง/ }).check();
+  await tools.getByRole('button', { name: 'บันทึก' }).click();
+  await expect(menu.getByRole('link', { name: 'การจอง' })).toBeVisible();
+  await tools.getByRole('checkbox', { name: /^การจอง/ }).uncheck();
+  await tools.getByRole('button', { name: 'บันทึก' }).click();
+  await expect(menu.getByRole('link', { name: 'การจอง' })).toHaveCount(0);
   await page.getByRole('link', { name: 'คิวอนุมัติ' }).click();
   await expect(page.getByRole('heading', { name: 'คิวอนุมัติ', level: 1 })).toBeVisible();
 
@@ -105,7 +128,8 @@ test('a team member connects Search Console to a brand, then pauses and resumes 
   await page.getByLabel('ชื่อแบรนด์').fill(brandName);
   await page.getByRole('button', { name: 'สร้างแบรนด์' }).click();
   await page.getByRole('link', { name: brandName }).click();
-  await page.getByRole('link', { name: 'ข้อมูลการตลาด' }).click();
+  await page.getByRole('link', { name: 'ตั้งค่า', exact: true }).click();
+  await page.getByRole('link', { name: 'เชื่อมข้อมูล', exact: true }).click();
   await expect(page.getByText('ยังไม่ได้เชื่อมแหล่งข้อมูล')).toBeVisible();
   await expect(page.getByText('sync@agency-os-e2e.iam.gserviceaccount.com')).toHaveCount(2);
 
@@ -141,7 +165,7 @@ test('a team member connects Search Console to a brand, then pauses and resumes 
   await expect(ga4).toContainText('รอดึงข้อมูลครั้งแรก');
 
   // The report tab: nothing synced yet, so the week is flagged incomplete and nothing is anomalous.
-  await page.getByRole('link', { name: 'รายงาน', exact: true }).click();
+  await page.getByRole('link', { name: 'ผลลัพธ์', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'สรุปรายสัปดาห์' })).toBeVisible();
   await expect(page.getByText('ข้อมูลสัปดาห์นี้ยังไม่ครบ', { exact: false })).toBeVisible();
   await expect(page.getByText('ยังไม่มีข้อมูล', { exact: true })).toHaveCount(2);
@@ -222,16 +246,20 @@ test('a client approver lands in the portal, reads the brand and downloads its r
   // Home: nothing connected or booked yet, nothing waiting.
   await expect(page.getByRole('heading', { name: /^ตัวเลขสำคัญ/ })).toBeVisible();
   await expect(page.getByText('ยังไม่มีตัวเลขของสัปดาห์นี้', { exact: false })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'งานรออนุมัติ 0 ไม่มีงานค้าง' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /^การจองใน 7 วันข้างหน้า 0 / })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ไม่มีงานรออนุมัติ' })).toBeVisible();
   await expect(page.getByText('ไม่มีความผิดปกติที่ต้องติดตาม')).toBeVisible();
-  await expect(page.getByText('ยังไม่มีดีลในไปป์ไลน์')).toBeVisible();
+  // Bookings and the pipeline stay out until the brand uses them (ADR 0056).
+  await expect(page.getByText(/^การจอง/)).toHaveCount(0);
+  await expect(page.getByText(/ไปป์ไลน์/)).toHaveCount(0);
 
   await page.getByRole('link', { name: 'รออนุมัติ', exact: true }).click();
   await expect(page.getByText('ไม่มีงานรออนุมัติ')).toBeVisible();
 
+  await page.getByRole('link', { name: 'อนุมัติแล้ว', exact: true }).click();
+  await expect(page.getByText('ยังไม่มีงานที่อนุมัติแล้ว')).toBeVisible();
+
   // Bookings are read-only for an approver: no confirm or cancel.
-  await page.getByRole('link', { name: 'การจอง', exact: true }).click();
+  await page.goto(new URL(page.url()).pathname.replace(/approved$/, 'bookings'));
   await expect(page.getByText('ไม่มีการจองใน 30 วันข้างหน้า')).toBeVisible();
   await expect(page.getByRole('button', { name: 'ยกเลิกการจอง' })).toHaveCount(0);
 
@@ -258,6 +286,42 @@ test('a client approver lands in the portal, reads the brand and downloads its r
   expect(violations).toEqual([]);
 });
 
+/**
+ * An approved profile for a brand, as the word check needs before work is submitted. Claude drafts
+ * profiles over MCP and a person approves them, so there is no form that writes one.
+ */
+async function approvedProfile(brandId: string): Promise<void> {
+  const profile = {
+    identity: { name: 'E2E', positioning: 'งานหลังคา' },
+    voice: {
+      traits: ['ตรงไปตรงมา'],
+      formality: 'friendly',
+      preferredTerms: [],
+      avoidTerms: [],
+      languages: ['th'],
+    },
+    offers: [],
+    audiences: [],
+    serviceAreas: [],
+    guardrails: { prohibitedClaims: [], requiredDisclaimers: [] },
+  };
+  const client = new pg.Client({ connectionString: E2E.ownerDatabaseUrl });
+  await client.connect();
+  try {
+    await client.query(
+      `INSERT INTO brand_brain.profiles
+         (id, tenant_id, brand_id, version, status, profile, created_by_type, created_by_id,
+          approved_by, approved_at)
+       SELECT gen_random_uuid(), b.tenant_id, b.id, 1, 'approved', $2, 'system', 'e2e', u.id, now()
+         FROM brand_brain.brands b, core.users u
+        WHERE b.id = $1 AND u.idp_subject = $3`,
+      [brandId, JSON.stringify(profile), E2E.userSubject],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
 /** A vertical MP4 of `megabytes`: a real header, then padding. Only its size and header matter. */
 function clip(megabytes: number): Buffer {
   const u32 = (value: number) => {
@@ -283,9 +347,7 @@ function clip(megabytes: number): Buffer {
   ]);
 }
 
-test('a post keeps its pictures and video, and the client sees them before approving', async ({
-  page,
-}) => {
+test('a post goes from files to the team, the client and the ready files', async ({ page }) => {
   const violations: string[] = [];
   page.on('console', (message) => {
     if (message.text().includes('Content Security Policy')) violations.push(message.text());
@@ -298,25 +360,30 @@ test('a post keeps its pictures and video, and the client sees them before appro
   await page.getByRole('button', { name: 'สร้างแบรนด์' }).click();
   await page.getByRole('link', { name: brandName }).click();
   await expect(page.getByRole('heading', { name: brandName, level: 1 })).toBeVisible();
-  await page.goto(`${new URL(page.url()).pathname}/content`);
-  const form = page.getByRole('form', { name: 'สร้างคอนเทนต์' });
-  await form.getByLabel('รูปแบบ').selectOption('story');
-  await form.getByLabel('ช่องทาง').selectOption('facebook');
-  await form.getByLabel('หัวข้อ').fill('หลังคาใหม่ก่อนหน้าฝน');
-  await form.getByLabel('เนื้อหา (Markdown)').fill('ดูงานจริงก่อนตัดสินใจ');
-  await form.getByRole('button', { name: 'บันทึก' }).click();
-  await expect(page).toHaveURL(/\/content\/[0-9a-f-]{36}$/);
+  const brand = new URL(page.url()).pathname;
+  const write = async (format: string, channel: string, title: string) => {
+    await page.goto(`${brand}/content/new`);
+    await page.getByText('เขียนโพสต์เองทีละช่อง').click();
+    const form = page.getByRole('form', { name: 'สร้างคอนเทนต์' });
+    await form.getByLabel('รูปแบบ').selectOption(format);
+    await form.getByLabel('ช่องทาง').selectOption(channel);
+    await form.getByLabel('หัวข้อ').fill(title);
+    await form.getByLabel('เนื้อหา (Markdown)').fill('ดูงานจริงก่อนตัดสินใจ');
+    await form.getByRole('button', { name: 'บันทึก' }).click();
+    await expect(page).toHaveURL(/\/content\/[0-9a-f-]{36}$/);
+  };
 
+  await write('story', 'facebook', 'สตอรี่หน้าฝน');
   // The post says what the system will do with it, and the brand's Page is not connected yet.
   await expect(page.getByText('โพสต์อัตโนมัติได้เฉพาะรูปแบบแคปชั่น')).toBeVisible();
-  const post = new URL(page.url()).pathname;
-  await page.goto(`${post.slice(0, post.lastIndexOf('/'))}/channels`);
+  await page.goto(`${brand}/content/channels`);
   await expect(page.getByText('ยังไม่ได้เชื่อมเพจ')).toBeVisible();
   // Refused before anything is sent to Facebook.
   await page.getByLabel('โทเค็นของเพจ').fill('cut-short');
   await page.getByRole('button', { name: 'เชื่อมเพจ' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'โทเค็นไม่ครบ' })).toBeVisible();
-  await page.goto(post);
+  await write('media_set', 'multi', 'หลังคาใหม่ก่อนหน้าฝน');
+  const post = new URL(page.url()).pathname;
 
   // A real JPEG, shown back from the library: the browser decodes it, so the bytes are intact.
   const picker = page.getByLabel('เพิ่มรูปหรือวิดีโอ');
@@ -326,8 +393,9 @@ test('a post keeps its pictures and video, and the client sees them before appro
   await upload.click();
   await expect(page.getByRole('status')).toContainText('บันทึกสื่อของโพสต์แล้ว');
   const files = page.getByRole('list', { name: 'สื่อของโพสต์' });
-  const picture = files.getByRole('img');
-  await expect(picture).toHaveCount(1);
+  const viewer = page.getByRole('region', { name: 'ไฟล์ในชุดนี้' });
+  const picture = viewer.getByRole('img').first();
+  await expect(files.getByRole('img')).toHaveCount(1);
   const decodedWidth = () =>
     picture.evaluate((image) => (image instanceof HTMLImageElement ? image.naturalWidth : 0));
   await expect.poll(decodedWidth).toBeGreaterThan(0);
@@ -358,8 +426,28 @@ test('a post keeps its pictures and video, and the client sees them before appro
   });
   expect(foreign.status()).toBe(403);
 
+  // A strip of many pictures scrolls by itself: a phone's page stays as wide as the phone.
+  const shots: { name: string; mimeType: string; buffer: Buffer }[] = [];
+  for (const height of [500, 510, 520, 530, 540, 550]) {
+    const clipped = { x: 0, y: 0, width: 400, height };
+    shots.push({
+      name: `shot-${String(height)}.jpg`,
+      mimeType: 'image/jpeg',
+      buffer: await page.screenshot({ type: 'jpeg', clip: clipped }),
+    });
+  }
+  await picker.setInputFiles(shots);
+  await upload.click();
+  await expect(files.getByRole('listitem')).toHaveCount(8);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await viewer.getByRole('button', { name: 'ภาพฟีด' }).first().click();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   // Order and removal save at once.
-  await files.getByRole('button', { name: 'เลื่อนขึ้นก่อน' }).click();
+  await files.getByRole('button', { name: 'เลื่อนขึ้นก่อน' }).first().click();
   await expect(files.getByRole('listitem').first().locator('video')).toHaveCount(1);
 
   // A person's own look at the files: sent back only with a reason, then passed.
@@ -376,12 +464,51 @@ test('a post keeps its pictures and video, and the client sees them before appro
   await expect(page).toHaveURL(`${E2E.consoleUrl}/auth/signed-out`);
   expect((await page.request.get(source)).status()).toBe(401);
 
-  // The client reads the same files in the portal, with nothing to change there.
+  // The client cannot see work the team has not passed on, not even by its address.
+  const portal = `/portal/t/${tenantId}/brands/${brandId}`;
   await signIn(page, '/', E2E.clientUsername);
   await expect(page).toHaveURL(/\/portal\//);
-  await page.goto(`/portal/t/${tenantId}/brands/${brandId}/approvals/content/${itemId}`);
-  await expect(files.getByRole('listitem')).toHaveCount(2);
+  await page.goto(`${portal}/approvals/content/${itemId}`);
+  await expect(page.getByRole('heading', { name: 'ไม่พบหน้านี้' })).toBeVisible();
+  await page.goto(portal);
+  await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
+
+  // The team submits (the brand needs an approved profile first), looks and passes it on.
+  await signIn(page, post);
+  await page.getByRole('button', { name: 'ส่งตรวจ', exact: true }).click();
+  await expect(page.getByText(/ยังไม่มีโปรไฟล์ที่อนุมัติ/)).toBeVisible();
+  await approvedProfile(brandId);
+  await page.getByRole('button', { name: 'ส่งตรวจ', exact: true }).click();
+  await page.getByRole('button', { name: 'ผ่าน ส่งให้ลูกค้าอนุมัติ' }).click();
+  await expect(page.getByRole('heading', { name: 'รอลูกค้าอนุมัติ' })).toBeVisible();
+  await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
+
+  // The client finds it waiting, looks at each file and approves; nothing can be changed there.
+  await signIn(page, portal, E2E.clientUsername);
+  await expect(page.getByRole('heading', { name: 'มี 1 ชิ้นรอคุณดู' })).toBeVisible();
+  await page.getByRole('link', { name: /หลังคาใหม่ก่อนหน้าฝน/ }).click();
+  await expect(viewer.locator('video')).toHaveCount(1);
+  await viewer
+    .getByRole('button', { name: /^สตอรี่|^ภาพฟีด/ })
+    .first()
+    .click();
   await expect.poll(decodedWidth).toBeGreaterThan(0);
   await expect(page.getByLabel('เพิ่มรูปหรือวิดีโอ')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'ดาวน์โหลดทั้งชุด' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'อนุมัติทั้งชุด' }).click();
+  await expect(page.getByRole('link', { name: 'ดาวน์โหลดทั้งชุด' })).toBeVisible();
+  await page.getByRole('link', { name: 'อนุมัติแล้ว', exact: true }).first().click();
+  await expect(page.getByRole('list', { name: 'ไฟล์พร้อมใช้' })).toContainText('หลังคาใหม่ก่อนหน้าฝน');
+  await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
+
+  // The team takes the approved files away as one ZIP.
+  await signIn(page, `/t/${tenantId}/brands/${brandId}/content/files`);
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'ดาวน์โหลดทั้งชุด' }).click();
+  const zip = await waiting;
+  expect(zip.suggestedFilename()).toMatch(/\.zip$/);
+  const bytes = await readFile(await zip.path());
+  expect(bytes.subarray(0, 2).toString('latin1')).toBe('PK');
+  expect(bytes.length).toBeGreaterThan(video.length);
   expect(violations).toEqual([]);
 });

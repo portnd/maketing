@@ -145,9 +145,12 @@ describe('portalNav', () => {
   const base = `/portal/t/${TENANT}/brands/${BRAND}`;
 
   it('shows every section to a client viewer', () => {
-    expect(portalNav(TENANT, BRAND, portalAccess(membership('client_viewer', VIEWER)))).toEqual([
+    expect(
+      portalNav(TENANT, BRAND, portalAccess(membership('client_viewer', VIEWER)), ['booking']),
+    ).toEqual([
       { href: base, label: 'ภาพรวม' },
       { href: `${base}/approvals`, label: 'รออนุมัติ' },
+      { href: `${base}/approved`, label: 'อนุมัติแล้ว' },
       { href: `${base}/bookings`, label: 'การจอง' },
       { href: `${base}/reports`, label: 'รายงาน' },
     ]);
@@ -155,8 +158,18 @@ describe('portalNav', () => {
 
   it('hides the sections a role cannot read', () => {
     const access = portalAccess(membership('engineer', ['analytics.read']));
-    expect(portalNav(TENANT, BRAND, access).map((item) => item.label)).toEqual([
+    expect(portalNav(TENANT, BRAND, access, []).map((item) => item.label)).toEqual([
       'ภาพรวม',
+      'รายงาน',
+    ]);
+  });
+
+  it('leaves bookings out when the brand does not take them here (ADR 0056)', () => {
+    const access = portalAccess(membership('client_viewer', VIEWER));
+    expect(portalNav(TENANT, BRAND, access, []).map((item) => item.label)).toEqual([
+      'ภาพรวม',
+      'รออนุมัติ',
+      'อนุมัติแล้ว',
       'รายงาน',
     ]);
   });

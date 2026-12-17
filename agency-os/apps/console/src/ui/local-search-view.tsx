@@ -294,7 +294,7 @@ export function GeoSummary({
         <dt className="text-xs text-slate-500">Baseline</dt>
         <dd className="font-medium">
           {research.baseline === undefined
-            ? 'ยังไม่ได้เก็บ baseline (เก็บได้ในแท็บวิจัยแบรนด์)'
+            ? 'ยังไม่ได้เก็บ baseline (เก็บได้ในหน้าวิจัยตลาด)'
             : `${formatShare(research.baseline.mentionRate)} · เมื่อ ${formatDate(research.baseline.capturedOn)}`}
         </dd>
       </div>

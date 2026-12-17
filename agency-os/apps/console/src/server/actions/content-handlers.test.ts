@@ -6,6 +6,7 @@ import {
   contentPath,
   createContentItem,
   moveContentItem,
+  orderContentItem,
   publishContentItem,
   recordContentMetrics,
   reviewContentItem,
@@ -26,6 +27,7 @@ function stubApi(overrides: Partial<Record<keyof ApiClient, unknown>> = {}): Api
     checkContent: vi.fn(ok),
     moveContent: vi.fn(ok),
     reviewContent: vi.fn(ok),
+    passContentToClient: vi.fn(ok),
     scheduleContent: vi.fn(ok),
     publishContent: vi.fn(ok),
     recordContentMetrics: vi.fn(ok),
@@ -164,6 +166,61 @@ describe('the creator brief (ADR 0040)', () => {
   });
 });
 
+describe('orderContentItem', () => {
+  const order = (files: readonly string[], fields: Record<string, string> = {}) => {
+    const data = form({ title: ' เซ็ตใหม่รับตรุษจีน ', audience: 'b2c', detail: '', ...fields });
+    for (const file of files) data.append('files', file);
+    return data;
+  };
+
+  it('puts a whole set in the queue, with the files to make in its brief', async () => {
+    const api = stubApi();
+    const outcome = await orderContentItem(
+      api,
+      T,
+      B,
+      order(['clip', 'story'], { detail: 'ใช้สีแดงทอง' }),
+    );
+    expect(api.createContent).toHaveBeenCalledWith(T, B, {
+      status: 'idea',
+      format: 'media_set',
+      channel: 'multi',
+      audience: 'b2c',
+      language: 'th',
+      title: 'เซ็ตใหม่รับตรุษจีน',
+      mediaNotes: 'ไฟล์ที่ต้องการ: คลิปแนวตั้ง 9:16, สตอรี่ 9:16\n\nใช้สีแดงทอง',
+    });
+    expect(outcome).toEqual({
+      state: { status: 'success', message: 'เข้าคิวผลิตแล้ว' },
+      redirectTo: `/t/${T}/brands/${B}/content?stage=making`,
+    });
+  });
+
+  it('asks for a subject and at least one kind of file', async () => {
+    const api = stubApi();
+    const empty = await orderContentItem(api, T, B, order([], { title: ' ' }));
+    expect(empty.state).toMatchObject({
+      fieldErrors: { title: 'กรุณาบอกว่าอยากทำเรื่องอะไร', files: 'เลือกไฟล์อย่างน้อยหนึ่งแบบ' },
+    });
+    const odd = order(['clip'], { title: 'สองบรรทัด\nในหัวข้อ' });
+    odd.append('files', new Blob(['x']));
+    expect((await orderContentItem(api, T, B, odd)).state.status).toBe('error');
+    expect((await orderContentItem(api, 'x', B, order(['clip']))).state.status).toBe('error');
+    expect(api.createContent).not.toHaveBeenCalled();
+  });
+
+  it('stays on the form when the API refuses', async () => {
+    const outcome = await orderContentItem(
+      stubApi({ createContent: vi.fn(conflict) }),
+      T,
+      B,
+      order(['feed']),
+    );
+    expect(outcome.state.status).toBe('error');
+    expect(outcome.redirectTo).toBeUndefined();
+  });
+});
+
 describe('item handlers', () => {
   it('updates with null clearing the emptied notes and plan', async () => {
     const api = stubApi();
@@ -197,7 +254,7 @@ describe('item handlers', () => {
 
   it.each([
     ['draft', 'เริ่มเขียนฉบับร่างแล้ว'],
-    ['submit', 'ส่งตรวจแล้ว ผู้มีสิทธิ์อนุมัติจะเห็นในหน้านี้และในคิวอนุมัติ'],
+    ['submit', 'ส่งตรวจแล้ว ทีมเราตรวจก่อน แล้วค่อยส่งให้ลูกค้า'],
     ['unschedule', 'ยกเลิกการตั้งเวลาแล้ว'],
     ['archive', 'เก็บเข้าคลังแล้ว'],
     ['revise', 'นำกลับมาแก้ไขแล้ว ต้องส่งตรวจใหม่ก่อนเผยแพร่'],
@@ -219,6 +276,7 @@ describe('item handlers', () => {
     for (const [reason, words] of [
       ['media_not_reviewed', 'ยังไม่ผ่านการตรวจคุณภาพ'],
       ['media_needs_work', 'ขอให้แก้ก่อน'],
+      ['no_approved_profile', 'ยังไม่มีโปรไฟล์ที่อนุมัติ'],
     ] as const) {
       expect(await refusedFor(reason)).toMatchObject({
         status: 'error',
@@ -231,13 +289,13 @@ describe('item handlers', () => {
     const api = stubApi();
     expect(
       (await reviewContentItem(api, T, B, I, form({ decision: 'approve', comment: '' }))).state,
-    ).toEqual({ status: 'success', message: 'อนุมัติแล้ว' });
+    ).toEqual({ status: 'success', message: 'อนุมัติแล้ว ไฟล์อยู่ในไฟล์พร้อมใช้' });
     expect(
       (await reviewContentItem(api, T, B, I, form({ decision: 'request_changes', comment: 'แก้' })))
         .state,
-    ).toEqual({ status: 'success', message: 'ส่งกลับให้แก้ไขแล้ว' });
-    expect(api.reviewContent).toHaveBeenNthCalledWith(1, T, B, I, 'approve', undefined);
-    expect(api.reviewContent).toHaveBeenNthCalledWith(2, T, B, I, 'request_changes', 'แก้');
+    ).toEqual({ status: 'success', message: 'ส่งกลับไปแก้แล้ว' });
+    expect(api.reviewContent).toHaveBeenNthCalledWith(1, T, B, I, 'approve', undefined, false);
+    expect(api.reviewContent).toHaveBeenNthCalledWith(2, T, B, I, 'request_changes', 'แก้', false);
     const invalid = await reviewContentItem(
       api,
       T,
@@ -246,6 +304,28 @@ describe('item handlers', () => {
       form({ decision: 'request_changes', comment: '' }),
     );
     expect(invalid.state).toMatchObject({ fieldErrors: { comment: 'กรุณาบอกว่าต้องแก้ไขอะไร' } });
+  });
+
+  it('passes a piece to the client, and says when the clip was not heard yet', async () => {
+    const api = stubApi();
+    const heard = form({ decision: 'pass_to_client', comment: '', soundHeard: 'yes' });
+    const outcome = await reviewContentItem(api, T, B, I, heard);
+    expect(outcome).toMatchObject({ state: { status: 'success' }, revalidate: ITEM_PAGE });
+    expect(api.passContentToClient).toHaveBeenCalledWith(T, B, I, true);
+    expect(api.reviewContent).not.toHaveBeenCalled();
+
+    const refusal = new ApiProblem(409, 'CONFLICT', undefined, 'sound_not_heard');
+    const refused = await reviewContentItem(
+      stubApi({ passContentToClient: vi.fn(() => Promise.reject(refusal)) }),
+      T,
+      B,
+      I,
+      form({ decision: 'pass_to_client' }),
+    );
+    expect(refused.state).toMatchObject({
+      status: 'error',
+      message: expect.stringContaining('ฟังเสียง') as string,
+    });
   });
 
   it('schedules, publishes and records results', async () => {

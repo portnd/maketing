@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BRAND, IMAGE_ID, imageFile, TENANT } from '../../../test/content-media-fixtures';
+import { BRAND, IMAGE_ID, imageFile, ITEM, TENANT } from '../../../test/content-media-fixtures';
 import type { ApiClient } from '../api/client';
 import type { ContentMediaClient } from '../api/content-media-client';
 import { ApiProblem } from '../api/problem';
-import { receiveMedia, serveMedia } from './media-routes';
+import { receiveMedia, serveArchive, serveMedia } from './media-routes';
 
 const APP = 'https://app.example.test';
 const ids = { tenantId: TENANT, brandId: BRAND, assetId: IMAGE_ID };
@@ -67,6 +67,61 @@ describe('serveMedia', () => {
     expect((await serveMedia(undefined, ids, null)).status).toBe(401);
     expect((await serveMedia(api, { ...ids, assetId: '..' }, null)).status).toBe(404);
     expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe('serveArchive', () => {
+  const set = { tenantId: TENANT, brandId: BRAND, itemId: ITEM };
+  const serving = (response: Response) => {
+    const archive = vi.fn<ContentMediaClient['archive']>().mockResolvedValue(response);
+    return { archive, api: apiWith({ archive }) };
+  };
+
+  it('passes the ZIP on with its name and size, and nothing else', async () => {
+    const { archive, api } = serving(
+      new Response('PK', {
+        headers: {
+          'content-type': 'application/zip',
+          'content-length': '2',
+          'content-disposition': 'attachment; filename="set.zip"',
+          'set-cookie': 'a=b',
+        },
+      }),
+    );
+    const response = await serveArchive(api, set);
+    expect(archive).toHaveBeenCalledWith(TENANT, BRAND, ITEM);
+    expect([response.status, await response.text()]).toEqual([200, 'PK']);
+    const headers = Object.fromEntries(response.headers);
+    expect(headers).toMatchObject({
+      'content-type': 'application/zip',
+      'content-length': '2',
+      'content-disposition': 'attachment; filename="set.zip"',
+      'cache-control': 'no-store',
+    });
+    expect(headers).not.toHaveProperty('set-cookie');
+  });
+
+  it('serves a ZIP whose size is not known yet', async () => {
+    const response = await serveArchive(serving(new Response('PK')).api, set);
+    expect(response.headers.has('content-length')).toBe(false);
+  });
+
+  it('hides what went wrong, and asks nothing without a session or a real id', async () => {
+    for (const [given, expected] of [
+      [409, 409],
+      [404, 404],
+      [500, 502],
+    ] as const) {
+      const response = await serveArchive(
+        serving(new Response('secret', { status: given })).api,
+        set,
+      );
+      expect([response.status, await response.text()]).toEqual([expected, '']);
+    }
+    const { archive, api } = serving(new Response(''));
+    expect((await serveArchive(undefined, set)).status).toBe(401);
+    expect((await serveArchive(api, { ...set, itemId: '..' })).status).toBe(404);
+    expect(archive).not.toHaveBeenCalled();
   });
 });
 

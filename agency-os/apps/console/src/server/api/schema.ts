@@ -562,7 +562,10 @@ export type paths = {
       path?: never;
       cookie?: never;
     };
-    /** Pending approval requests, oldest first */
+    /**
+     * Pending approval requests, oldest first
+     * @description Client roles do not get `content.review` requests: one opens before the team has let the client see the item. Their content list shows what waits for them.
+     */
     get: {
       parameters: {
         query?: {
@@ -795,6 +798,8 @@ export type paths = {
                 /** Format: uuid */
                 id: string;
                 name: string;
+                /** @description Extra tools in its menus (ADR 0056) */
+                tools: ('booking' | 'pipeline' | 'ads')[];
               }[];
               nextCursor?: string;
             };
@@ -846,6 +851,8 @@ export type paths = {
               /** Format: uuid */
               id: string;
               name: string;
+              /** @description Extra tools in its menus (ADR 0056) */
+              tools: ('booking' | 'pipeline' | 'ads')[];
             };
           };
         };
@@ -902,6 +909,8 @@ export type paths = {
               /** Format: uuid */
               id: string;
               name: string;
+              /** @description Extra tools in its menus (ADR 0056) */
+              tools: ('booking' | 'pipeline' | 'ads')[];
             };
           };
         };
@@ -2861,6 +2870,8 @@ export type paths = {
               /** Format: uuid */
               id: string;
               name: string;
+              /** @description Extra tools in its menus (ADR 0056) */
+              tools: ('booking' | 'pipeline' | 'ads')[];
             };
           };
         };
@@ -3092,6 +3103,7 @@ export type paths = {
                 allowedActions: (
                   | 'start_draft'
                   | 'submit'
+                  | 'pass_to_client'
                   | 'approve'
                   | 'request_changes'
                   | 'schedule'
@@ -3115,7 +3127,8 @@ export type paths = {
                   | 'linkedin'
                   | 'google_business'
                   | 'website'
-                  | 'line';
+                  | 'line'
+                  | 'multi';
                 /** Format: date-time */
                 createdAt: string;
                 createdBy: {
@@ -3131,6 +3144,8 @@ export type paths = {
                   comment?: string;
                   /** @enum {string} */
                   outcome: 'approved' | 'changes_requested';
+                  /** @enum {string} */
+                  side?: 'team' | 'client';
                 };
                 /** @enum {string} */
                 format:
@@ -3140,7 +3155,8 @@ export type paths = {
                   | 'story'
                   | 'blog_post'
                   | 'linkedin_post'
-                  | 'gbp_post';
+                  | 'gbp_post'
+                  | 'media_set';
                 /** @enum {string} */
                 goal?:
                   | 'line_add'
@@ -3210,11 +3226,19 @@ export type paths = {
                   | 'idea'
                   | 'draft'
                   | 'in_review'
+                  | 'client_review'
                   | 'approved'
                   | 'changes_requested'
                   | 'scheduled'
                   | 'published'
                   | 'archived';
+                /** @description Who of the team let the client see the item */
+                teamPass?: {
+                  /** Format: date-time */
+                  at: string;
+                  /** Format: uuid */
+                  by: string;
+                };
                 title: string;
                 /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
                 trackingLink?: string;
@@ -3431,7 +3455,7 @@ export type paths = {
     };
     /**
      * Content items of a brand, newest first
-     * @description Without `status`, every item except archived ones.
+     * @description Without `status`, every item except archived ones. Client roles get only items the team has let through (client_review, approved, scheduled, published).
      */
     get: {
       parameters: {
@@ -3442,6 +3466,7 @@ export type paths = {
             | 'idea'
             | 'draft'
             | 'in_review'
+            | 'client_review'
             | 'approved'
             | 'changes_requested'
             | 'scheduled'
@@ -3468,6 +3493,7 @@ export type paths = {
                 allowedActions: (
                   | 'start_draft'
                   | 'submit'
+                  | 'pass_to_client'
                   | 'approve'
                   | 'request_changes'
                   | 'schedule'
@@ -3491,7 +3517,8 @@ export type paths = {
                   | 'linkedin'
                   | 'google_business'
                   | 'website'
-                  | 'line';
+                  | 'line'
+                  | 'multi';
                 /** Format: date-time */
                 createdAt: string;
                 createdBy: {
@@ -3507,6 +3534,8 @@ export type paths = {
                   comment?: string;
                   /** @enum {string} */
                   outcome: 'approved' | 'changes_requested';
+                  /** @enum {string} */
+                  side?: 'team' | 'client';
                 };
                 /** @enum {string} */
                 format:
@@ -3516,7 +3545,8 @@ export type paths = {
                   | 'story'
                   | 'blog_post'
                   | 'linkedin_post'
-                  | 'gbp_post';
+                  | 'gbp_post'
+                  | 'media_set';
                 /** @enum {string} */
                 goal?:
                   | 'line_add'
@@ -3562,6 +3592,17 @@ export type paths = {
                 /** @enum {string} */
                 language: 'th' | 'en';
                 liveUrl?: string;
+                /** @description The item's files in short: the first image and clip, and how many of each use */
+                media?: {
+                  bytes: number;
+                  /** Format: uuid */
+                  clipId?: string;
+                  clips: number;
+                  /** Format: uuid */
+                  coverId?: string;
+                  feed: number;
+                  stories: number;
+                };
                 mediaLinks: string[];
                 mediaNotes?: string;
                 /** Format: uuid */
@@ -3586,11 +3627,19 @@ export type paths = {
                   | 'idea'
                   | 'draft'
                   | 'in_review'
+                  | 'client_review'
                   | 'approved'
                   | 'changes_requested'
                   | 'scheduled'
                   | 'published'
                   | 'archived';
+                /** @description Who of the team let the client see the item */
+                teamPass?: {
+                  /** Format: date-time */
+                  at: string;
+                  /** Format: uuid */
+                  by: string;
+                };
                 title: string;
                 /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
                 trackingLink?: string;
@@ -3609,7 +3658,7 @@ export type paths = {
     put?: never;
     /**
      * Create a content item (an idea or a draft)
-     * @description Credited to the caller and audited as `content.item_created`. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https. The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case letters, digits and hyphens) with a label. A persona (ADR 0035) must be confirmed and for the item's audience (409 otherwise; 400 when unknown); an item keeps it after the persona ages.
+     * @description Credited to the caller and audited as `content.item_created`. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, media_set 2,200, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https. The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case letters, digits and hyphens) with a label. A persona (ADR 0035) must be confirmed and for the item's audience (409 otherwise; 400 when unknown); an item keeps it after the persona ages.
      */
     post: {
       parameters: {
@@ -3635,7 +3684,8 @@ export type paths = {
               | 'linkedin'
               | 'google_business'
               | 'website'
-              | 'line';
+              | 'line'
+              | 'multi';
             /** @enum {string} */
             format:
               | 'carousel'
@@ -3644,7 +3694,8 @@ export type paths = {
               | 'story'
               | 'blog_post'
               | 'linkedin_post'
-              | 'gbp_post';
+              | 'gbp_post'
+              | 'media_set';
             goal?:
               | (
                   | 'line_add'
@@ -3701,6 +3752,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -3724,7 +3776,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -3740,6 +3793,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -3749,7 +3804,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -3819,11 +3875,19 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -3874,6 +3938,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -3897,7 +3962,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -3913,6 +3979,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -3922,7 +3990,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -4005,11 +4074,19 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -4030,7 +4107,7 @@ export type paths = {
     head?: never;
     /**
      * Change the words or the plan of an item that is still being written
-     * @description Only for idea, draft and changes_requested items (409 otherwise). Fields left out stay; null clears mediaNotes or plannedAt. Drops the last guardrail check. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https. The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case letters, digits and hyphens) with a label. A persona (ADR 0035) must be confirmed and for the item's audience (409 otherwise; 400 when unknown); an item keeps it after the persona ages.
+     * @description Only for idea, draft and changes_requested items (409 otherwise). Fields left out stay; null clears mediaNotes or plannedAt. Drops the last guardrail check. Body is Markdown, capped per format (caption 2,200, story 1,000, gbp_post 1,500, linkedin_post 3,000, media_set 2,200, carousel and reel_script 5,000, blog_post 50,000 characters). Hashtags are stored without # and unique ignoring case (at most 30); media links are https. The brief (ADR 0040): a lead goal, a hook (at most 300 characters) and its type, up to 5 trend signal ids of the brand (400 when one is unknown) and an A/B variant group (lower-case letters, digits and hyphens) with a label. A persona (ADR 0035) must be confirmed and for the item's audience (409 otherwise; 400 when unknown); an item keeps it after the persona ages.
      */
     patch: {
       parameters: {
@@ -4057,7 +4134,8 @@ export type paths = {
               | 'linkedin'
               | 'google_business'
               | 'website'
-              | 'line';
+              | 'line'
+              | 'multi';
             /** @enum {string} */
             format?:
               | 'carousel'
@@ -4066,7 +4144,8 @@ export type paths = {
               | 'story'
               | 'blog_post'
               | 'linkedin_post'
-              | 'gbp_post';
+              | 'gbp_post'
+              | 'media_set';
             goal?:
               | (
                   | 'line_add'
@@ -4118,6 +4197,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -4141,7 +4221,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -4157,6 +4238,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -4166,7 +4249,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -4236,11 +4320,19 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -4266,8 +4358,8 @@ export type paths = {
     get?: never;
     put?: never;
     /**
-     * Approve an item in review (in_review → approved)
-     * @description Decides its `content.review` approval in the same transaction and emits `content.approved`. 409 when the item's status does not allow it.
+     * Approve an item (client_review → approved; for the team also in_review → approved)
+     * @description Decides its `content.review` approval in the same transaction, records whether the team or the client decided, and emits `content.approved`. 409 `sound_not_heard` when only the sound of a clip is left to judge and `soundHeard` is not true; when it is, it is kept as the person's own review of the files. 409 when the item's status does not allow it.
      */
     post: {
       parameters: {
@@ -4284,6 +4376,8 @@ export type paths = {
         content: {
           'application/json': {
             comment?: string;
+            /** @description The person listened to the clip to the end and calls its sound good */
+            soundHeard?: boolean;
           };
         };
       };
@@ -4298,6 +4392,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -4321,7 +4416,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -4337,6 +4433,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -4346,7 +4444,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -4416,11 +4515,19 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -4451,7 +4558,7 @@ export type paths = {
     put?: never;
     /**
      * Archive an item
-     * @description From any status but in_review (decide first) and archived. 409 when the item's status does not allow it.
+     * @description From any status but a review (decide first) and archived. 409 when the item's status does not allow it.
      */
     post: {
       parameters: {
@@ -4476,6 +4583,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -4499,7 +4607,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -4515,6 +4624,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -4524,7 +4635,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -4594,11 +4706,19 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -4654,6 +4774,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -4677,7 +4798,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -4693,6 +4815,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -4702,7 +4826,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -4772,11 +4897,19 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -4909,6 +5042,11 @@ export type paths = {
                 rightsNote?: string;
                 /** @enum {string} */
                 source: 'upload' | 'canva';
+                /**
+                 * @description A video is a clip, a tall image a story, any other for the feed
+                 * @enum {string}
+                 */
+                use: 'clip' | 'feed' | 'story';
                 width: number;
               }[];
             };
@@ -4918,7 +5056,7 @@ export type paths = {
     };
     /**
      * Replace a content item's files, in this order
-     * @description Only while the item is an idea, a draft or has changes requested (409 otherwise): an approval covers the exact files that go out. 409 when the files do not fit the format (a reel takes one video, a carousel images) or the channel (Instagram takes JPEG).
+     * @description Only while the item is an idea, a draft or has changes requested (409 otherwise): an approval covers the exact files that go out. 409 when the files do not fit the format (a reel takes one video, a carousel images, a media set up to 30 files with at most 3 clips) or the channel (Instagram takes JPEG).
      */
     put: {
       parameters: {
@@ -4972,6 +5110,11 @@ export type paths = {
                 rightsNote?: string;
                 /** @enum {string} */
                 source: 'upload' | 'canva';
+                /**
+                 * @description A video is a clip, a tall image a story, any other for the feed
+                 * @enum {string}
+                 */
+                use: 'clip' | 'feed' | 'story';
                 width: number;
               }[];
             };
@@ -4995,7 +5138,7 @@ export type paths = {
     };
     /**
      * Where the quality review of an item's files stands
-     * @description `not_needed` for real photos alone, `missing`, `outdated` (the files changed since), `needs_work` or `passed`. `latest` is the newest review.
+     * @description `not_needed` for real photos alone, `missing`, `outdated` (the files changed since), `needs_work`, `awaiting_listener` (good to the eye, but nobody has heard the sound: it may go to the team, who listens) or `passed`. `latest` is the newest review.
      */
     get: {
       parameters: {
@@ -5042,7 +5185,13 @@ export type paths = {
                 sound: 'none' | 'good' | 'bad' | 'not_heard';
               };
               /** @enum {string} */
-              status: 'not_needed' | 'missing' | 'outdated' | 'needs_work' | 'passed';
+              status:
+                | 'not_needed'
+                | 'missing'
+                | 'outdated'
+                | 'needs_work'
+                | 'awaiting_listener'
+                | 'passed';
             };
           };
         };
@@ -5051,7 +5200,7 @@ export type paths = {
     put?: never;
     /**
      * Record a quality review of an item's files
-     * @description Covers the exact files the item holds now. The server works out the verdict: every score at least 4, nothing left to fix, and a person called the sound good when there is any. Until it passes, the item cannot go to review (409). 409 once it has.
+     * @description Covers the exact files the item holds now. The server works out the verdict: every score at least 4, nothing left to fix, and a person called the sound good when there is any. The item goes to review once it passes, or when only the sound is left for the team to hear (409 otherwise). 409 once it is in review.
      */
     post: {
       parameters: {
@@ -5127,12 +5276,61 @@ export type paths = {
                 sound: 'none' | 'good' | 'bad' | 'not_heard';
               };
               /** @enum {string} */
-              status: 'not_needed' | 'missing' | 'outdated' | 'needs_work' | 'passed';
+              status:
+                | 'not_needed'
+                | 'missing'
+                | 'outdated'
+                | 'needs_work'
+                | 'awaiting_listener'
+                | 'passed';
             };
           };
         };
       };
     };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/media/archive': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * An approved item's files and caption in one ZIP
+     * @description Named by use (`clip-1.mp4`, `feed-1.jpg`, `story-1.jpg`, `caption.txt`). 409 `not_ready` before the item is approved, `no_media` without files.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': unknown;
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -5203,7 +5401,7 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
-  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish': {
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/pass-to-client': {
     parameters: {
       query?: never;
       header?: never;
@@ -5213,8 +5411,8 @@ export type paths = {
     get?: never;
     put?: never;
     /**
-     * Mark an approved item as published, with its live URL
-     * @description publishedAt defaults to now and may not be in the future. Emits `content.published`. 409 when the item's status does not allow it.
+     * Let the client see an item (in_review → client_review)
+     * @description The team's look before the client's (ADR 0055). Audited as `content.passed_to_client`. 409 `sound_not_heard` when only the sound of a clip is left to judge and `soundHeard` is not true; when it is, it is kept as the person's own review of the files. 409 when the item's status does not allow it.
      */
     post: {
       parameters: {
@@ -5230,10 +5428,8 @@ export type paths = {
       requestBody: {
         content: {
           'application/json': {
-            /** Format: uri */
-            liveUrl: string;
-            /** Format: date-time */
-            publishedAt?: string;
+            /** @description The person listened to the clip to the end and calls its sound good */
+            soundHeard?: boolean;
           };
         };
       };
@@ -5248,6 +5444,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -5271,7 +5468,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -5287,6 +5485,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -5296,7 +5496,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -5366,11 +5567,219 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
+              title: string;
+              /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
+              trackingLink?: string;
+              trendSignalIds: string[];
+              /** Format: date-time */
+              updatedAt: string;
+              variantGroup?: string;
+              variantLabel?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mark an approved item as published, with its live URL
+     * @description publishedAt defaults to now and may not be in the future. Emits `content.published`. 409 when the item's status does not allow it.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: uri */
+            liveUrl: string;
+            /** Format: date-time */
+            publishedAt?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              allowedActions: (
+                | 'start_draft'
+                | 'submit'
+                | 'pass_to_client'
+                | 'approve'
+                | 'request_changes'
+                | 'schedule'
+                | 'unschedule'
+                | 'publish'
+                | 'archive'
+                | 'revise'
+              )[];
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              body: string;
+              /** Format: uuid */
+              brandId: string;
+              /** @description The UTM campaign results are attributed by: ct-<12 hex> */
+              campaign: string;
+              /** @enum {string} */
+              channel:
+                | 'instagram'
+                | 'facebook'
+                | 'tiktok'
+                | 'linkedin'
+                | 'google_business'
+                | 'website'
+                | 'line'
+                | 'multi';
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              decision?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+                comment?: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
+              };
+              /** @enum {string} */
+              format:
+                | 'carousel'
+                | 'reel_script'
+                | 'caption'
+                | 'story'
+                | 'blog_post'
+                | 'linkedin_post'
+                | 'gbp_post'
+                | 'media_set';
+              /** @enum {string} */
+              goal?:
+                | 'line_add'
+                | 'booking_request'
+                | 'quote_request'
+                | 'b2b_quote'
+                | 'phone_call'
+                | 'form_lead'
+                | 'purchase'
+                | 'awareness';
+              guardrailCheck?: {
+                /** Format: date-time */
+                checkedAt: string;
+                findings: {
+                  end: number;
+                  /** @enum {string} */
+                  field: 'title' | 'body' | 'hashtags' | 'media_notes';
+                  index?: number;
+                  /** @enum {string} */
+                  kind: 'prohibited_claim' | 'avoid_term' | 'pack_claim' | 'unframed_estimate';
+                  start: number;
+                  term: string;
+                }[];
+                missingDisclaimers: string[];
+                profileVersion: number;
+                truncated: boolean;
+              };
+              hashtags: string[];
+              hook?: string;
+              /** @enum {string} */
+              hookType?:
+                | 'question'
+                | 'number'
+                | 'story'
+                | 'myth'
+                | 'how_to'
+                | 'trend'
+                | 'offer'
+                | 'social_proof'
+                | 'other';
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              language: 'th' | 'en';
+              liveUrl?: string;
+              mediaLinks: string[];
+              mediaNotes?: string;
+              /** Format: uuid */
+              personaId?: string;
+              /** Format: date-time */
+              plannedAt?: string;
+              /** Format: date-time */
+              publishedAt?: string;
+              review?: {
+                /** Format: uuid */
+                approvalId: string;
+                /** Format: date-time */
+                submittedAt: string;
+                submittedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+              };
+              /** @enum {string} */
+              status:
+                | 'idea'
+                | 'draft'
+                | 'in_review'
+                | 'client_review'
+                | 'approved'
+                | 'changes_requested'
+                | 'scheduled'
+                | 'published'
+                | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -5540,7 +5949,7 @@ export type paths = {
     get?: never;
     put?: never;
     /**
-     * Send an item in review back with what to change (in_review → changes_requested)
+     * Send an item back with what to change (in_review or client_review → changes_requested)
      * @description The comment is required; the `content.review` approval is rejected in the same transaction. 409 when the item's status does not allow it.
      */
     post: {
@@ -5572,6 +5981,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -5595,7 +6005,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -5611,6 +6022,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -5620,7 +6033,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -5690,11 +6104,19 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -5750,6 +6172,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -5773,7 +6196,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -5789,6 +6213,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -5798,7 +6224,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -5868,11 +6295,19 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -5935,6 +6370,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -5958,7 +6394,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -5974,6 +6411,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -5983,7 +6422,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -6053,11 +6493,19 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -6113,6 +6561,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -6136,7 +6585,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -6152,6 +6602,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -6161,7 +6613,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -6231,11 +6684,19 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -6291,6 +6752,7 @@ export type paths = {
               allowedActions: (
                 | 'start_draft'
                 | 'submit'
+                | 'pass_to_client'
                 | 'approve'
                 | 'request_changes'
                 | 'schedule'
@@ -6314,7 +6776,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** Format: date-time */
               createdAt: string;
               createdBy: {
@@ -6330,6 +6793,8 @@ export type paths = {
                 comment?: string;
                 /** @enum {string} */
                 outcome: 'approved' | 'changes_requested';
+                /** @enum {string} */
+                side?: 'team' | 'client';
               };
               /** @enum {string} */
               format:
@@ -6339,7 +6804,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -6409,11 +6875,19 @@ export type paths = {
                 | 'idea'
                 | 'draft'
                 | 'in_review'
+                | 'client_review'
                 | 'approved'
                 | 'changes_requested'
                 | 'scheduled'
                 | 'published'
                 | 'archived';
+              /** @description Who of the team let the client see the item */
+              teamPass?: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                by: string;
+              };
               title: string;
               /** @description The brand's landing page tagged with UTM parameters (absent for website items) */
               trackingLink?: string;
@@ -6489,6 +6963,11 @@ export type paths = {
                 rightsNote?: string;
                 /** @enum {string} */
                 source: 'upload' | 'canva';
+                /**
+                 * @description A video is a clip, a tall image a story, any other for the feed
+                 * @enum {string}
+                 */
+                use: 'clip' | 'feed' | 'story';
                 width: number;
               }[];
               nextCursor?: string;
@@ -6512,7 +6991,10 @@ export type paths = {
       path?: never;
       cookie?: never;
     };
-    /** One media file, described */
+    /**
+     * One media file, described
+     * @description Client roles get only files of items they may see (404 otherwise).
+     */
     get: {
       parameters: {
         query?: never;
@@ -6558,6 +7040,11 @@ export type paths = {
               rightsNote?: string;
               /** @enum {string} */
               source: 'upload' | 'canva';
+              /**
+               * @description A video is a clip, a tall image a story, any other for the feed
+               * @enum {string}
+               */
+              use: 'clip' | 'feed' | 'story';
               width: number;
             };
           };
@@ -6627,6 +7114,11 @@ export type paths = {
               rightsNote?: string;
               /** @enum {string} */
               source: 'upload' | 'canva';
+              /**
+               * @description A video is a clip, a tall image a story, any other for the feed
+               * @enum {string}
+               */
+              use: 'clip' | 'feed' | 'story';
               width: number;
             };
           };
@@ -6755,6 +7247,11 @@ export type paths = {
               rightsNote?: string;
               /** @enum {string} */
               source: 'upload' | 'canva';
+              /**
+               * @description A video is a clip, a tall image a story, any other for the feed
+               * @enum {string}
+               */
+              use: 'clip' | 'feed' | 'story';
               width: number;
             };
           };
@@ -6835,7 +7332,66 @@ export type paths = {
               rightsNote?: string;
               /** @enum {string} */
               source: 'upload' | 'canva';
+              /**
+               * @description A video is a clip, a tall image a story, any other for the feed
+               * @enum {string}
+               */
+              use: 'clip' | 'feed' | 'story';
               width: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/media/uploads': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Get an address that takes one file
+     * @description For a client that cannot send its token with the bytes, such as a chat. The address takes a `PUT` of exactly the file with this SHA-256 (`application/octet-stream`) for 15 minutes and stores it as an upload by the caller. `origin` says what the file shows: `real` (photographed or filmed), `design` (layout or graphics) or `ai_generated` (labelled as such when posted; never an invented customer, D16).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            origin: 'real' | 'design' | 'ai_generated';
+            sha256: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              expiresAt: string;
+              uploadUrl: string;
             };
           };
         };
@@ -6890,7 +7446,8 @@ export type paths = {
                   | 'linkedin'
                   | 'google_business'
                   | 'website'
-                  | 'line';
+                  | 'line'
+                  | 'multi';
                 engagements: number;
                 /** @enum {string} */
                 format:
@@ -6900,7 +7457,8 @@ export type paths = {
                   | 'story'
                   | 'blog_post'
                   | 'linkedin_post'
-                  | 'gbp_post';
+                  | 'gbp_post'
+                  | 'media_set';
                 linkClicks: number;
                 measured: number;
                 published: number;
@@ -8596,7 +9154,8 @@ export type paths = {
               | 'linkedin'
               | 'google_business'
               | 'website'
-              | 'line';
+              | 'line'
+              | 'multi';
             /** @enum {string} */
             format?:
               | 'carousel'
@@ -8605,7 +9164,8 @@ export type paths = {
               | 'story'
               | 'blog_post'
               | 'linkedin_post'
-              | 'gbp_post';
+              | 'gbp_post'
+              | 'media_set';
             /** @enum {string} */
             goal?:
               | 'line_add'
@@ -8875,7 +9435,8 @@ export type paths = {
                 | 'linkedin'
                 | 'google_business'
                 | 'website'
-                | 'line';
+                | 'line'
+                | 'multi';
               /** @enum {string} */
               format?:
                 | 'carousel'
@@ -8884,7 +9445,8 @@ export type paths = {
                 | 'story'
                 | 'blog_post'
                 | 'linkedin_post'
-                | 'gbp_post';
+                | 'gbp_post'
+                | 'media_set';
               /** @enum {string} */
               goal?:
                 | 'line_add'
@@ -9427,7 +9989,8 @@ export type paths = {
             | 'linkedin'
             | 'google_business'
             | 'website'
-            | 'line';
+            | 'line'
+            | 'multi';
           slots?: number;
         };
         header?: never;
@@ -23754,6 +24317,75 @@ export type paths = {
         };
       };
     };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/tools': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Switch the brand's extra tools on and off (ADR 0056)
+     * @description Booking, the B2B pipeline and ads appear in the menus only when on. It grants no permission and deletes nothing. Audited.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            tools: ('booking' | 'pipeline' | 'ads')[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description How the brand sells (ADR 0049); null = the legacy playbook until it is set */
+              businessModel:
+                | (
+                    | 'service_booking'
+                    | 'quote_project'
+                    | 'b2b_sales'
+                    | 'ecommerce'
+                    | 'local_retail'
+                    | 'lead_gen'
+                  )
+                | null;
+              /** @description Regulated claim families its copy can touch; empty = none applies */
+              claimPacks: ('health_wellness' | 'financial_return' | 'regulated_finance')[];
+              /** Format: date-time */
+              createdAt: string;
+              /** Format: uuid */
+              id: string;
+              name: string;
+              /** @description Extra tools in its menus (ADR 0056) */
+              tools: ('booking' | 'pipeline' | 'ads')[];
+            };
+          };
+        };
+      };
+    };
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;

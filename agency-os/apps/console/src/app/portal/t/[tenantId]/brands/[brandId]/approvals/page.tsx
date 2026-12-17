@@ -2,8 +2,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { portalAccess, portalBrandPath } from '../../../../../../../server/portal/access';
-import { pendingApprovals } from '../../../../../../../server/portal/loaders';
+import { approvalPath } from '../../../../../../../server/portal/handlers';
+import { pendingApprovals, pendingCount } from '../../../../../../../server/portal/loaders';
 import { load, membershipOf, requireApi } from '../../../../../../../server/request';
+import { EmptyState } from '../../../../../../../ui/components';
+import { PieceGrid } from '../../../../../../../ui/content-cards';
+import { mediaFolder } from '../../../../../../../ui/content-media';
 import { PendingList } from '../../../../../../../ui/portal-view';
 
 export const metadata: Metadata = { title: 'รออนุมัติ' };
@@ -22,16 +26,26 @@ export default async function PortalApprovalsPage({
   const pending = await load(here, () => pendingApprovals(api, tenantId, brandId, access));
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-600">
-        ไม่มีอะไรเผยแพร่หรือส่งออกไปในนามของคุณจนกว่าจะได้รับอนุมัติ แตะรายการเพื่ออ่านทั้งหมดก่อนตัดสิน
-      </p>
-      <PendingList
-        tenantId={tenantId}
-        brandId={brandId}
-        pending={pending}
-        canDecide={access.approveContent || access.approvePipeline}
-      />
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-bold">รออนุมัติ</h2>
+        <p className="mt-1 text-slate-600">
+          {access.approveContent || access.approvePipeline
+            ? 'กดเข้าไปดูทีละชิ้น ชอบแล้วกดอนุมัติ หรือบอกจุดที่อยากให้แก้ งานจะยังไม่ถูกนำไปใช้จนกว่าคุณจะอนุมัติ'
+            : 'บัญชีของคุณดูได้อย่างเดียว ผู้อนุมัติฝั่งลูกค้าเป็นผู้ตัดสิน'}
+        </p>
+      </div>
+      {pendingCount(pending) === 0 ? <EmptyState>ไม่มีงานรออนุมัติ</EmptyState> : null}
+      {pending.content.length === 0 ? null : (
+        <PieceGrid
+          items={pending.content}
+          itemHref={(id) => approvalPath(tenantId, brandId, 'content', id)}
+          folder={mediaFolder(tenantId, brandId)}
+          label="คอนเทนต์ที่รออนุมัติ"
+          withStage={false}
+        />
+      )}
+      <PendingList tenantId={tenantId} brandId={brandId} pending={pending} />
     </div>
   );
 }

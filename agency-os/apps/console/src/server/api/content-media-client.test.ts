@@ -75,6 +75,12 @@ describe('content media client', () => {
     ]);
   });
 
+  it('opens the ZIP of an approved set', async () => {
+    const { api, calls } = fakeApi(() => new Response('PK'));
+    expect(await (await api.archive(TENANT, BRAND, ITEM)).text()).toBe('PK');
+    expect(calls.map(([where]) => where)).toEqual([`GET ${C}/items/${ITEM}/media/archive`]);
+  });
+
   it('turns refusals into problems, also when the body is not JSON', async () => {
     const problem = { status: 409, code: 'CONFLICT', details: { reason: 'one_video' } };
     const { api } = fakeApi(() => Response.json(problem, { status: 409 }));

@@ -245,6 +245,12 @@ export interface ApiClient {
   readonly listBrands: (tenantId: string) => Promise<readonly Brand[]>;
   readonly getBrand: (tenantId: string, brandId: string) => Promise<Brand>;
   readonly createBrand: (tenantId: string, name: string) => Promise<Brand>;
+  /** Extra tools in the brand's menus (ADR 0056). */
+  readonly setBrandTools: (
+    tenantId: string,
+    brandId: string,
+    tools: readonly Brand['tools'][number][],
+  ) => Promise<Brand>;
   readonly setBusinessModel: (
     tenantId: string,
     brandId: string,
@@ -375,6 +381,15 @@ export interface ApiClient {
     itemId: string,
     decision: 'approve' | 'request_changes',
     comment: string | undefined,
+    /** The person listened to a clip nobody had heard yet (ADR 0055). */
+    soundHeard?: boolean,
+  ) => Promise<ContentItem>;
+  /** The team lets the client see the piece and decide (ADR 0055). */
+  readonly passContentToClient: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    soundHeard: boolean,
   ) => Promise<ContentItem>;
   readonly scheduleContent: (
     tenantId: string,
@@ -610,6 +625,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await client.POST('/v1/tenants/{tenantId}/brands', {
           params: { path: { tenantId } },
           body: { name },
+        }),
+      );
+    },
+
+    async setBrandTools(tenantId, brandId, tools): Promise<Brand> {
+      return unwrap(
+        await client.PUT('/v1/tenants/{tenantId}/brands/{brandId}/tools', {
+          params: brandPath(tenantId, brandId),
+          body: { tools: [...tools] },
         }),
       );
     },
@@ -1076,13 +1100,31 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       }
     },
 
-    async reviewContent(tenantId, brandId, itemId, decision, comment) {
+    async passContentToClient(tenantId, brandId, itemId, soundHeard) {
+      return unwrap(
+        await client.POST(
+          '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/pass-to-client',
+          {
+            params: { path: { tenantId, brandId, itemId } },
+            body: soundHeard ? { soundHeard } : {},
+          },
+        ),
+      );
+    },
+
+    async reviewContent(tenantId, brandId, itemId, decision, comment, soundHeard = false) {
       const params = { params: { path: { tenantId, brandId, itemId } } };
       if (decision === 'approve') {
         return unwrap(
           await client.POST(
             '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/approve',
-            { ...params, body: comment === undefined ? {} : { comment } },
+            {
+              ...params,
+              body: {
+                ...(comment === undefined ? {} : { comment }),
+                ...(soundHeard ? { soundHeard } : {}),
+              },
+            },
           ),
         );
       }

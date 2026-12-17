@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { brandMenus } from '../../../../../server/brand/navigation';
 import { portalBrandPath } from '../../../../../server/portal/access';
-import { load, requireApi } from '../../../../../server/request';
-import { BusinessModelBadge } from '../../../../../ui/business-model-view';
+import { load, membershipOf, requireApi } from '../../../../../server/request';
+import { BrandMenu, BrandPages } from '../../../../../ui/brand-nav';
 
-/** One brand: its name, how it sells, and its sections (Brand Brain, content, growth, audiences, data, SEO, readiness, B2B pipeline, settings). */
+/** One brand (ADR 0056): its six menus and the tools it uses, with the open menu's pages. */
 export default async function BrandLayout({
   children,
   params,
@@ -14,63 +15,36 @@ export default async function BrandLayout({
 }): Promise<ReactNode> {
   const { tenantId, brandId } = await params;
   const base = `/t/${tenantId}/brands/${brandId}`;
-  const api = await requireApi(base);
-  const brand = await load(base, () => api.getBrand(tenantId, brandId));
-  const tabs = [
-    { href: base, label: 'เอกสาร' },
-    { href: `${base}/search`, label: 'ค้นหา' },
-    { href: `${base}/profiles`, label: 'โปรไฟล์แบรนด์' },
-    { href: `${base}/content`, label: 'คอนเทนต์' },
-    { href: `${base}/feedback`, label: 'ช่องว่างความรู้' },
-    { href: `${base}/growth`, label: 'เติบโต' },
-    { href: `${base}/audience`, label: 'กลุ่มลูกค้า' },
-    { href: `${base}/research`, label: 'วิจัยแบรนด์' },
-    { href: `${base}/launch`, label: 'เปิดตัวเว็บ' },
-    { href: `${base}/media`, label: 'โฆษณา' },
-    { href: `${base}/local`, label: 'Local / รีวิว' },
-    { href: `${base}/data`, label: 'ข้อมูลการตลาด' },
-    { href: `${base}/seo`, label: 'โอกาส SEO' },
-    { href: `${base}/readiness`, label: 'ความพร้อมของข้อมูล' },
-    { href: `${base}/booking`, label: 'การจอง' },
-    { href: `${base}/reports`, label: 'รายงาน' },
-    { href: `${base}/pipeline`, label: 'ไปป์ไลน์ B2B' },
-    { href: `${base}/settings`, label: 'ตั้งค่าแบรนด์' },
-  ];
+  const [api, { permissions }] = await Promise.all([requireApi(base), membershipOf(tenantId)]);
+  const [brand, waiting] = await load(base, () =>
+    Promise.all([
+      api.getBrand(tenantId, brandId),
+      permissions.includes('content.draft.read')
+        ? api.listContent(tenantId, brandId, 'in_review')
+        : [],
+    ]),
+  );
+  const menus = brandMenus(base, brand.tools, permissions);
   return (
-    <>
-      <p className="mb-1 text-sm print:hidden">
-        <Link href={`/t/${tenantId}`} className="text-slate-500 hover:text-slate-800">
-          แบรนด์
-        </Link>
-        <span className="text-slate-400"> / </span>
-      </p>
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 print:hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold">{brand.name}</h1>
-          <BusinessModelBadge brand={brand} />
+    <div className="gap-9 lg:grid lg:grid-cols-[216px_minmax(0,1fr)]">
+      <aside className="mb-6 rounded-xl bg-slate-100 p-3 lg:sticky lg:top-4 lg:mb-0 lg:self-start print:hidden">
+        <div className="mb-2 px-3 py-2">
+          <h1 className="text-lg leading-snug font-bold break-words">{brand.name}</h1>
+          <p className="text-sm">
+            <Link
+              href={portalBrandPath(tenantId, brandId)}
+              className="text-slate-600 underline hover:text-slate-900"
+            >
+              ดูแบบที่ลูกค้าเห็น
+            </Link>
+          </p>
         </div>
-        <Link
-          href={portalBrandPath(tenantId, brandId)}
-          className="text-sm text-slate-600 underline hover:text-slate-900"
-        >
-          ดูแบรนด์นี้ในมุมมองลูกค้า
-        </Link>
+        <BrandMenu menus={menus} waiting={waiting.length} />
+      </aside>
+      <div className="min-w-0">
+        <BrandPages menus={menus} />
+        {children}
       </div>
-      <nav
-        aria-label="ส่วนของแบรนด์"
-        className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200"
-      >
-        {tabs.map((tab) => (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            className="-mb-px shrink-0 border-b-2 border-transparent px-4 py-2 text-sm whitespace-nowrap text-slate-600 hover:border-slate-300 hover:text-slate-900"
-          >
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
-      {children}
-    </>
+    </div>
   );
 }

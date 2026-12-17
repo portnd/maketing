@@ -109,6 +109,27 @@ describe('createApiClient', () => {
     });
   });
 
+  it("switches a brand's extra tools", async () => {
+    const { api, calls } = fakeApi(() => Response.json(brand));
+    expect(await api.setBrandTools(TENANT, BRAND, ['booking'])).toEqual(brand);
+    expect(calls[0]?.method).toBe('PUT');
+    expect(calls[0]?.url.pathname).toBe(`/v1/tenants/${TENANT}/brands/${BRAND}/tools`);
+    expect(calls[0]?.body).toEqual({ tools: ['booking'] });
+  });
+
+  it('passes a piece to the client, saying so when someone listened', async () => {
+    const { api, calls } = fakeApi(() => Response.json({ id: DOC }));
+    await api.passContentToClient(TENANT, BRAND, DOC, false);
+    await api.passContentToClient(TENANT, BRAND, DOC, true);
+    await api.reviewContent(TENANT, BRAND, DOC, 'approve', undefined, true);
+    const item = `/v1/tenants/${TENANT}/brands/${BRAND}/content/items/${DOC}`;
+    expect(calls.map((call) => [call.url.pathname, call.body])).toEqual([
+      [`${item}/pass-to-client`, {}],
+      [`${item}/pass-to-client`, { soundHeard: true }],
+      [`${item}/approve`, { soundHeard: true }],
+    ]);
+  });
+
   it('adds a document with or without a source link', async () => {
     const document = {
       id: DOC,

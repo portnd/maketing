@@ -1,4 +1,4 @@
-import type { Membership, Permission } from '../api/client';
+import type { Brand, Membership, Permission } from '../api/client';
 
 /**
  * Who sees what in the Client Portal (ADR 0039). The API decides every call; these rules only
@@ -76,13 +76,23 @@ export interface NavItem {
   readonly label: string;
 }
 
-/** The brand's sections the user may open, in the order a client reads them. */
-export function portalNav(tenantId: string, brandId: string, access: PortalAccess): NavItem[] {
+/** The brand's sections the user may open, in the order a client reads them (ADR 0056). */
+export function portalNav(
+  tenantId: string,
+  brandId: string,
+  access: PortalAccess,
+  tools: Brand['tools'],
+): NavItem[] {
   const base = portalBrandPath(tenantId, brandId);
   return [
     { href: base, label: 'ภาพรวม', show: true },
     { href: `${base}/approvals`, label: 'รออนุมัติ', show: access.seeApprovals },
-    { href: `${base}/bookings`, label: 'การจอง', show: access.seeBookings },
+    { href: `${base}/approved`, label: 'อนุมัติแล้ว', show: access.seeContent },
+    {
+      href: `${base}/bookings`,
+      label: 'การจอง',
+      show: access.seeBookings && tools.includes('booking'),
+    },
     { href: `${base}/reports`, label: 'รายงาน', show: access.seeReports },
   ]
     .filter((item) => item.show)

@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { acknowledgeAnomalyAction } from '../../../../../actions';
-import { load, requireApi } from '../../../../../../server/request';
+import { recentWindow } from '../../../../../../server/content/calendar-query';
+import { load, membershipOf, requireApi } from '../../../../../../server/request';
 import {
   nextWeekStart,
   reportsHref,
@@ -11,6 +12,7 @@ import {
 } from '../../../../../../server/reports/view';
 import { AnomalyList } from '../../../../../../ui/anomaly-list';
 import { buttonClass, Card, EmptyState } from '../../../../../../ui/components';
+import { ContentSummaryTable } from '../../../../../../ui/content-view';
 import { formatDate } from '../../../../../../ui/format';
 import {
   CampaignMoversTable,
@@ -48,11 +50,15 @@ export default async function ReportsPage({
       : shown.anomalies === 'all'
         ? `${base}?anomalies=all`
         : base;
-  const api = await requireApi(here);
-  const [summary, anomalies] = await load(here, () =>
+  const [api, { permissions }] = await Promise.all([requireApi(here), membershipOf(tenantId)]);
+  const window = recentWindow(now, 90);
+  const [summary, anomalies, content] = await load(here, () =>
     Promise.all([
       api.weeklySummary(tenantId, brandId, shown.weekStart),
       api.listAnomalies(tenantId, brandId, shown.anomalies === 'open' ? 'open' : undefined),
+      permissions.includes('content.read')
+        ? api.contentSummary(tenantId, brandId, window.from, window.to)
+        : undefined,
     ]),
   );
   const next = nextWeekStart(summary.week.start, now);
@@ -88,7 +94,7 @@ export default async function ReportsPage({
           )}
           {summary.freshness.length === 0 ? null : <FreshnessList freshness={summary.freshness} />}
           {summary.metrics.length === 0 ? (
-            <EmptyState>ยังไม่ได้เชื่อมแหล่งข้อมูล เชื่อมได้ที่แท็บ &ldquo;ข้อมูลการตลาด&rdquo;</EmptyState>
+            <EmptyState>ยังไม่ได้เชื่อมแหล่งข้อมูล เชื่อมได้ที่ ตั้งค่า &gt; เชื่อมข้อมูล</EmptyState>
           ) : (
             <WeeklyMetricsTable metrics={summary.metrics} />
           )}
@@ -108,6 +114,12 @@ export default async function ReportsPage({
       {summary.campaigns.length === 0 ? null : (
         <Card title="แคมเปญที่เปลี่ยนมากที่สุด">
           <CampaignMoversTable campaigns={summary.campaigns} />
+        </Card>
+      )}
+
+      {content === undefined ? null : (
+        <Card title="ผลของคอนเทนต์ 90 วันล่าสุด">
+          <ContentSummaryTable rows={content} />
         </Card>
       )}
 

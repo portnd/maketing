@@ -28,11 +28,13 @@ export default async function PortalLayout({
         <PreviewBanner role={roleLabel(membership.role)} consoleHref={`/t/${tenantId}`} />
       ) : null}
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <Link href={portalBase(tenantId)} className="font-semibold break-words">
             {membership.tenantName}
           </Link>
-          <span className="text-xs text-slate-500">พอร์ทัลลูกค้า · {roleLabel(membership.role)}</span>
+          <span className="hidden text-xs text-slate-500 sm:inline">
+            พอร์ทัลลูกค้า · {roleLabel(membership.role)}
+          </span>
           <div className="ml-auto flex items-center gap-3 text-sm">
             {membership.permissions.includes('member.read') ? (
               <Link
@@ -55,7 +57,7 @@ export default async function PortalLayout({
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
     </div>
   );
 }

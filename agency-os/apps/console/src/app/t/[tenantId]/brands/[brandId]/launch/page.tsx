@@ -37,7 +37,7 @@ export default async function LaunchPage({
       <div className="space-y-6">
         <EmptyState>
           ยังไม่มีโปรเจกต์เปิดตัวเว็บ บันทึกโจทย์ด้านล่าง หรือให้ Claude ร่างด้วยพรอมต์ launch_intake
-          งานวิจัยแบรนด์ทำในแท็บวิจัยแบรนด์ได้เลยโดยไม่ต้องรอโจทย์
+          งานวิจัยแบรนด์ทำในหน้าวิจัยตลาดได้เลยโดยไม่ต้องรอโจทย์
         </EmptyState>
         {access.manage ? (
           <Card title="โจทย์การเปิดตัวเว็บ">
