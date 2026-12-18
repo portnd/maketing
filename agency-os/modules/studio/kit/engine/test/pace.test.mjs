@@ -6,6 +6,7 @@ import {
   needs,
   runs,
   checkPace,
+  checkSlow,
   checkLength,
   play,
   songBeats,
@@ -93,4 +94,35 @@ test('the push-in starts again with a cut and runs on through a joined scene', (
   near(play(S, 2).push, 0.5);
   near(play(S, 4).push, 0);
   near(play(S, 6).push, 0.5);
+});
+
+test('a film that waits too long fails, the pace of the approved ones passes', () => {
+  const sign = ['Faculty', 'King Square'];
+  const slow = film([
+    [6.8, 'NEW MONTH.', 'เลือกได้ทุกสี'],
+    [12, 'NEW MONTH.', 'ผสมกี่สีก็ได้'],
+    [6, ...sign],
+  ]);
+  const why = checkSlow(runs(...slow), slow[1]);
+  assert.ok(why.some((x) => x.startsWith('nothing new is said until 6.8 s')));
+  assert.ok(why.some((x) => x.includes('"NEW MONTH." stays')));
+  const good = film([
+    [3.6, 'HOW MUCH?'],
+    [4.4, 'ราคานี้รวมอะไรบ้าง'],
+    [3.4, 'ผสมกี่สีก็ได้'],
+    [6.7, '750', 'รวม'],
+    [5, ...sign],
+  ]);
+  assert.deepEqual(checkSlow(runs(...good), good[1]), []);
+});
+test('a long silence in the middle fails', () => {
+  const [s, end] = film([
+    [3, 'ONE'],
+    [8, 'TWO'],
+    [4, 'THREE'],
+    [5, 'Faculty'],
+  ]);
+  assert.ok(
+    checkSlow(runs(s, end), end).some((x) => x.startsWith('nothing new is said from 3.0 s')),
+  );
 });

@@ -59,6 +59,30 @@ export const checkPace = (samples, end, known = []) => {
     }
   return { bad, runs: R };
 };
+// Too slow is a fault too. Measured on the approved films: a new line by 4.6 s at the latest, a new line at
+// least every 6.7 s, no line on for more than 39% of the film. The closing sign (its last stretch) is left out.
+export const SLOW = { first: 5, gap: 7, share: 0.45, sign: 6.5 };
+export const checkSlow = (R, end) => {
+  const body = R.filter((r) => r.from < end - SLOW.sign),
+    starts = [...new Set(R.map((r) => +r.from.toFixed(2)))].sort((a, b) => a - b),
+    bad = [];
+  const first = starts.find((t) => t >= 1);
+  if (first === undefined || first > SLOW.first)
+    bad.push(
+      `nothing new is said until ${first === undefined ? 'the end' : first.toFixed(1) + ' s'}: the approved films say something new by ${SLOW.first} s`,
+    );
+  for (let i = 1; i < starts.length; i++)
+    if (starts[i] - starts[i - 1] > SLOW.gap)
+      bad.push(
+        `nothing new is said from ${starts[i - 1].toFixed(1)} s to ${starts[i].toFixed(1)} s: at most ${SLOW.gap} s between new lines`,
+      );
+  for (const r of body)
+    if (r.to - r.from > SLOW.share * end)
+      bad.push(
+        `"${r.text}" stays ${(r.to - r.from).toFixed(1)} s of ${end.toFixed(1)} s: no line stays more than ${Math.round(SLOW.share * 100)}% of the film`,
+      );
+  return bad;
+};
 // A world is drawn in its own beats. `scenes` says how the song plays it: [song beats, from, to, { rate, on }].
 // The world moves from `from` at `rate`, stops just before `to`, and waits there while people read. `on` keeps the slow push-in of the scene before.
 export const songBeats = (scenes) => scenes.reduce((a, s) => a + s[0], 0);

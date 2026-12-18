@@ -10,7 +10,7 @@ import os from 'os';
 import { fileURLToPath } from 'url';
 import { checkWords, checkFinish, holds, checkBrand } from './check.mjs';
 import { tool, chrome } from './setup.mjs';
-import { checkPace, play, songBeats } from './pace.mjs';
+import { checkPace, checkSlow, play, songBeats } from './pace.mjs';
 import { checkSeen, checkFilm, checkVariety } from './variety.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   ROOT = path.dirname(HERE),
@@ -159,6 +159,7 @@ try {
     if (args.includes('--pace')) {
       const p = await timeLines();
       console.log(`\n${id}  ${secs.toFixed(1)} s, ${song.bpm} bpm`);
+      checkSlow(p.runs, secs).forEach((x) => console.log('  SLOW ', x));
       p.runs.forEach((q) => {
         const x = p.bad.find((z) => z.text === q.text);
         console.log(
@@ -205,10 +206,17 @@ try {
       ...checkFinish(asOld, lib, hash),
       ...checkFilm(post, { ...info, beats: B }, lib, songs, brand),
       ...checkVariety(post, posts),
-      ...(post.stills ? [] : (await timeLines()).bad).map(
-        (x) =>
-          `"${x.text}" at ${x.at.toFixed(1)} s stands ${x.has.toFixed(1)} s, needs ${x.need.toFixed(1)} s to be read`,
-      ),
+      ...(await (async () => {
+        if (post.stills) return [];
+        const p = await timeLines();
+        return [
+          ...p.bad.map(
+            (x) =>
+              `"${x.text}" at ${x.at.toFixed(1)} s stands ${x.has.toFixed(1)} s, needs ${x.need.toFixed(1)} s to be read`,
+          ),
+          ...checkSlow(p.runs, secs),
+        ];
+      })()),
     );
     if (clip && !bad.length) {
       await size(1920);
