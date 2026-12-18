@@ -21,7 +21,7 @@ export function checkWords(post, brand, lib, today = new Date()) {
     .filter(Boolean);
   const allowed = new Set(
     [...facts, brand.facts.place]
-      .flatMap((f) => f.numbers)
+      .flatMap((f) => f.numbers || [])
       .concat(post.allow || [])
       .flatMap(digits),
   );
@@ -32,12 +32,14 @@ export function checkWords(post, brand, lib, today = new Date()) {
   // a price must say what it buys in the same scene
   post.scenes.forEach((s, i) => {
     for (const f of facts)
-      for (const n of f.numbers.filter((n) => /\d{3}/.test(n)))
+      for (const n of (f.numbers || []).filter((n) => /\d{3}/.test(n)))
         if (all[i].includes(n) && !all[i].includes(f.mustSay))
           out.push(`scene ${i + 1}: ${n} appears without "${f.mustSay}"`);
   });
   let bare = text;
   for (const c of brand.approvedClaims || []) bare = bare.split(c.text).join('');
+  // Thai has no spaces between words: ดวง (luck) sits inside ดวงตา (eye). Words listed here are no claim.
+  for (const w of brand.forbiddenExcept || []) bare = bare.split(w).join(' ');
   for (const w of brand.forbidden)
     if (bare.toLowerCase().includes(w.toLowerCase())) out.push(`forbidden words: ${w}`);
   for (const s of post.scenes) {

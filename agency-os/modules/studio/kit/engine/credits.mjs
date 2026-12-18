@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 export function credits(posts, lib, songs) {
   const used = new Map();
   for (const p of posts)
-    for (const id of new Set(p.pictures)) used.set(id, [...(used.get(id) || []), p.id.slice(0, 2)]);
+    for (const id of new Set(p.pictures))
+      used.set(id, [...(used.get(id) || []), /^\d\d-/.test(p.id) ? p.id.slice(0, 2) : p.id]);
   const source = (id, p) => {
     if (!p) throw new Error(`no picture "${id}" in the library`);
     if (!p.page && !p.source) throw new Error(`${id}: no source on file`);

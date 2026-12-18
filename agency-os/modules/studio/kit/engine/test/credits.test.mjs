@@ -18,12 +18,13 @@ test('each picture is listed once with every post that uses it', () => {
     [
       { id: '01-x', pictures: ['a', 'a', 'b'], music: '1' },
       { id: '02-y', pictures: ['a'], music: '1' },
+      { id: '01a28859-c78a', pictures: ['b'], music: '1' },
     ],
     lib,
     songs,
   );
   assert.ok(out.includes('| a | 01, 02 | stock | @p https://x/a (L, checked d) |'));
-  assert.ok(out.includes('| b | 01 | work | the shop |'));
+  assert.ok(out.includes('| b | 01, 01a28859-c78a | work | the shop |'));
   assert.ok(out.includes('| 02-y | S | T | 100 | M |'));
 });
 test('a picture without a source, an unknown picture or an unknown song stops the list', () => {

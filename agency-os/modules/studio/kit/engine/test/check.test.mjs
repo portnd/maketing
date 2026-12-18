@@ -5,9 +5,11 @@ const brand = {
   contact: 'LINE',
   facts: {
     gel: { numbers: ['750'], mustSay: 'สีเจล' },
+    lash: { mustSay: 'ขนตา' },
     place: { numbers: ['3', '2', 'A214'], mustSay: 'King Square' },
   },
-  forbidden: ['รักษา', 'อันดับหนึ่ง', 'best'],
+  forbidden: ['รักษา', 'อันดับหนึ่ง', 'best', 'ดวง'],
+  forbiddenExcept: ['ดวงตา'],
   approvedClaims: [{ text: 'อันดับหนึ่งเรื่องเล็บดูสวยสุขภาพดี' }],
 };
 const lib = {
@@ -43,6 +45,18 @@ test('unknown fact fails', () =>
 test('forbidden words fail, also in capitals', () => {
   has(checkWords(post({ caption: 'สีเจล รักษาเล็บ' }), brand, lib), 'รักษา');
   has(checkWords(post({}, { punch: 'BEST' }), brand, lib), 'best');
+});
+test('a word that holds a forbidden one is no claim when the brand lists it', () => {
+  assert.deepEqual(checkWords(post({ caption: 'สีเจล 750 บาท ทัก LINE ดวงตาสวย' }), brand, lib), []);
+  has(checkWords(post({ caption: 'สีเจล 750 บาท ทัก LINE ดวงดี' }), brand, lib), 'ดวง');
+});
+test('a fact with no number is checked for its words', () => {
+  const lash = post({
+    facts: ['lash'],
+    caption: 'ต่อขนตา ทัก LINE',
+    scenes: [{ picture: 'a', word: 'Lash.', label: 'ขนตา' }],
+  });
+  assert.deepEqual(checkWords(lash, brand, lib), []);
 });
 test('the founder-approved line passes, other wording does not', () => {
   assert.deepEqual(
