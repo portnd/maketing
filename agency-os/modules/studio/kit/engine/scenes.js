@@ -114,10 +114,9 @@ W.cut = (() => {
     shop(LOOK.tag.ink, { style: `background:${LOOK.tag.bg};padding:6px 24px 8px;margin-left:4px` });
   // the largest scale on the 1200-wide sheet at which a cut-out still shows no more than its own pixels: a
   // 2400 px master may be drawn twice as large as a 1200 px one
-  const sharpOf = (id) => {
-    const img = keep.find((i) => i.src.endsWith(`/pictures/${id}-cut.png`));
-    return (LOOK.sharp * (img?.naturalWidth || 1200)) / 1200;
-  };
+  const widthOf = (id) =>
+    keep.find((i) => i.src.endsWith(`/pictures/${id}-cut.png`))?.naturalWidth || 1200;
+  const sharpOf = (id) => (LOOK.sharp * widthOf(id)) / 1200;
   // the box of what is not transparent in a cut-out, on its 1200-wide sheet, measured once from its pixels
   const bodies = {};
   const body = (id) => {
@@ -258,7 +257,8 @@ W.cut = (() => {
       person = subject(c.pic) === 'person',
       high = person ? F.y0 + LOOK.headline.top + LOOK.person.top : headBottom() + 40,
       fill = (F.h + LOOK.person.bleed - high) / o.h,
-      nail = !person && LIB[c.pic].nailPx ? 75 / LIB[c.pic].nailPx : 0,
+      // nailPx is one nail's width in the file's own pixels; on the sheet it is nailPx * 1200 / the file's width
+      nail = !person && LIB[c.pic].nailPx ? (75 * widthOf(c.pic)) / (1200 * LIB[c.pic].nailPx) : 0,
       k = Math.min(Math.max(fill, nail) * (c.k ?? 1), sharpOf(c.pic)),
       top = Math.max(high, F.h + LOOK.person.bleed - o.h * k),
       at = [o.x + o.w / 2, o.y],

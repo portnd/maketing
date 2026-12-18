@@ -240,6 +240,20 @@ test('hands stand under the headline, large enough that a nail is 75 px wide', (
   assert.ok(k * 100 >= 75);
 });
 
+test("a nail measured in a large master's own pixels is drawn 75 px wide", () => {
+  // 100 px in a 4800 px file is 25 units on the 1200-wide sheet, so the hands are drawn three times as large
+  // (read as sheet units, the nail would stand at 1.5 x 25 = 37 px)
+  const big = { ...hands, px: 4800, nailPx: 100 };
+  const { world, calls } = load({
+    lib: { h: big },
+    cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Any color', cut: 0 }],
+  });
+  world.draw(5);
+  const [, , , , k] = calls.find(([n]) => n === 'pic'),
+    px = (k * 100 * 1200) / 4800;
+  assert.ok(px >= 75 - 1e-9, `the nail stands ${px} px wide`);
+});
+
 test('a close keeps the line of the page before and draws the picture closer', () => {
   const { world, calls } = load({
     lib: { p: person },
