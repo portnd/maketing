@@ -52,8 +52,9 @@ const load = ({ cut, look, lib }) => {
     document: {
       createElement: () => ({
         getContext: () => ({
-          drawImage: (img, _x, _y, w, h) => {
-            drawn = { img, w, h };
+          filter: 'none',
+          drawImage(img, _x, _y, w, h) {
+            drawn = { img, w, h, filter: this.filter };
           },
           // alpha 255 inside the sheet's body, scaled to the canvas the scene measures on
           getImageData: () => {
@@ -64,7 +65,9 @@ const load = ({ cut, look, lib }) => {
               for (let x = 0; x < w; x++)
                 if (x >= x0 && x < x1 && y >= y0 && y < y1) {
                   const i = 4 * (y * w + x),
-                    [r, g, b] = img.sheet.rgb || [0, 0, 0];
+                    // only brightness() of a filter is modelled
+                    lift = +(drawn.filter.match(/brightness\(([\d.]+)\)/)?.[1] ?? 1),
+                    [r, g, b] = (img.sheet.rgb || [0, 0, 0]).map((v) => Math.min(255, v * lift));
                   data.set([r, g, b, 255], i);
                 }
             return { data };
@@ -321,4 +324,26 @@ test('a body cut by the edge of its photograph keeps that edge off the frame', (
   const [, , x, , k, o] = calls.find(([n]) => n === 'pic');
   const edge = o.flip ? x - (0 - o.at[0]) * k : x + (1200 - o.at[0]) * k;
   assert.ok(edge >= 1080, `the photo's edge stands at ${edge}`);
+});
+
+test("cloth is judged in the colours the stage shows it in, through the picture's tone", () => {
+  // grey cloth (150) is lifted to white (195) by its tone: a white box there takes the other colour
+  const run = (tone) => {
+    const cloth = {
+      kind: 'work',
+      cut: true,
+      h: 1600,
+      tone,
+      sheet: sheet(1600, [0, 300, 1200, 1600], [150, 150, 150]),
+    };
+    const { world, calls } = load({
+      lib: { h: cloth },
+      look: { caption: { alt: '#89ddfa' } },
+      cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', line: 'จองคิว', cut: 0 }],
+    });
+    world.draw(5);
+    return calls.find(([n]) => n === 'say')[3].bg;
+  };
+  assert.equal(run('brightness(1.3)'), '#89ddfa');
+  assert.equal(run(undefined), '#ffffff');
 });

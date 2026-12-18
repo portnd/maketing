@@ -25,8 +25,8 @@ W.cut = (() => {
     glow: 0.35, // a soft light in the middle of the ground, as on a studio wall
     headline: { weight: 600, upper: false, size: 320, width: 980, top: -20 },
     accent: { size: 150, x: 60, above: 30 },
-    // the share of the ring round a box that may be cloth of the box's own colour (the brand rule allows 12%)
-    melt: 0.1,
+    // the share of the ring round a box that may be cloth of the box's own colour (the brand rule allows 12%; the engine's boxes are estimates, so it keeps a margin)
+    melt: 0.08,
     // caption spots: [share of the room to the right, dy]; the first is the house place
     spots: [
       [0, 0],
@@ -128,6 +128,8 @@ W.cut = (() => {
     cv.width = W2;
     cv.height = H2;
     const g = cv.getContext('2d');
+    // measured in the colours it is shown in: the stage draws it through its library `tone` (a CSS filter)
+    g.filter = p.tone || 'none';
     g.drawImage(img, 0, 0, W2, H2);
     const d = g.getImageData(0, 0, W2, H2).data;
     let [x0, y0, x1, y1] = [W2, H2, 0, 0];
@@ -209,7 +211,10 @@ W.cut = (() => {
         y = F.label - LOOK.accent.above - s * 1.25;
       out.push({
         r: [LOOK.accent.x, y, LOOK.accent.x + wide(c.accent, accentFace()) * s, y + s * 1.25],
-        melt: (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 120,
+        // black ink needs 3:1 against what lies under it (stage.js stands()); the box round the word is mostly
+        // not ink, so a little dark in it is already a lot of dark under the letters
+        melt: (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 100,
+        limit: 0.02,
         none: true,
       });
     }
@@ -264,16 +269,14 @@ W.cut = (() => {
     const cover = (x, flip, spot) =>
       edgeShows(x, top, k, at, flip)
         ? 1e9
-        : zones(c, spot).reduce((a, { r, holes, melt, alt }) => {
+        : zones(c, spot).reduce((a, { r, holes, melt, alt, limit = LOOK.melt }) => {
             // a white box that would melt into white takes the brand's other box colour instead (the guide:
             // sky blue on cream, white on sky blue), so only a box with no other colour counts its melt
             const still = (ox, oy, kk, aa, fx, fy, st) => {
               const m = o.busy(r, ox, oy, kk, aa, flip, melt, holes),
-                swap = alt && m > LOOK.melt;
+                swap = alt && m > limit;
               if (swap) swapped[st] = true;
-              return (
-                (swap ? 0 : m > LOOK.melt ? 10 + m : m) + (person && crosses(r, fx, fy) ? 1e6 : 0)
-              );
+              return (swap ? 0 : m > limit ? 10 + m : m) + (person && crosses(r, fx, fy) ? 1e6 : 0);
             };
             // as drawn, and at the end of the stage's 3% push-in round the middle of the frame
             const P = 1.03,
