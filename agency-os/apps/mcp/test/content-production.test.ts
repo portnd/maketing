@@ -398,6 +398,7 @@ describe('production queue over MCP', () => {
       'look for it yourself',
       'The product may be found too',
       'A hand moves only in real footage',
+      'Only prices, facts and services that brand.json holds',
     ]) {
       expect(IDEA_STEPS).toContain(rule);
     }
