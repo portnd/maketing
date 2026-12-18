@@ -16,7 +16,7 @@ describe('night shift', () => {
   });
 
   it('gives each worker the trial brief with its own kinds and folder', () => {
-    const brief = workerBrief(['make', 'fix'], '/night/w1', 'Use the wrapper.');
+    const brief = workerBrief('["make","fix"]', '/night/w1', 'Use the wrapper.');
     expect(brief).toContain('kinds ["make","fix"]');
     expect(brief).toContain('Work only in /night/w1');
     expect(brief).toContain('Use the wrapper.');

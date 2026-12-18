@@ -29,11 +29,12 @@ export const DEFAULT_NIGHT_SHIFT = {
 const MIN_FREE_GB = 15;
 
 /** The brief each worker gets, word for word: the same one every trial used. */
-export function workerBrief(kinds: readonly string[], folder: string, reach: string): string {
+/** `kinds` as JSON, e.g. `["make","fix"]`. */
+export function workerBrief(kinds: string, folder: string, reach: string): string {
   return `Take one order from the production queue of Agency OS and finish it.
 
 ${reach}
-Start with take_production_job, with kinds ${JSON.stringify(kinds)}, and do what it answers. Take one order only. When it answers that no order waits, say "no order" and stop.
+Start with take_production_job, with kinds ${kinds}, and do what it answers. Take one order only. When it answers that no order waits, say "no order" and stop.
 
 Work only in ${folder} (create it, it is yours; cd into it before anything else).
 
@@ -62,7 +63,7 @@ export function nightShiftPrompt(shift: NightShift): string {
 
 The worker brief, with <kinds> and <folder> filled in:
 
-${workerBrief(['<kinds>'], '<folder>', reach)}`;
+${workerBrief('<kinds>', '<folder>', reach)}`;
 }
 
 const count = (value: string | undefined, fallback: number, most: number) => {
