@@ -378,7 +378,7 @@ describe('production queue over MCP', () => {
       'every new rule in rules/',
       'never rebuild a piece from its finished pictures',
       'It judges once',
-      'also after a FAIL',
+      'After a FAIL the server keeps the piece out of review',
       'training/<itemId>.md',
     ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
