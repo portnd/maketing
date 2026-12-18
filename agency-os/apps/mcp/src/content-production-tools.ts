@@ -266,7 +266,7 @@ export function registerContentProductionTools(
     {
       title: "Put a file in the brand's workshop",
       description:
-        "The workshop is the folder every worker of the brand starts from. Returns an address that takes exactly one file for 15 minutes and puts it at path, over the file that was there. First get its SHA-256 (shasum -a 256 FILE), then send it: curl -fsS -X PUT -H 'Content-Type: application/octet-stream' --data-binary @FILE 'uploadUrl'. Use it for a finished picture with its changed pictures/library.json, a licensed song with music/songs.json, and the worlds/ and posts/ files of a piece you handed in. Up to 50 MB: md, txt, json, jpg, png, mp3, m4a, mp4, mov, fonts, and .js under worlds/. Never change STANDARD.md, brand.json or reference/ unless a person asked for it.",
+        "The workshop is the folder every worker of the brand starts from. Returns an address that takes exactly one file for 15 minutes and puts it at path, over the file that was there. First get its SHA-256 (shasum -a 256 FILE), then send it: curl -fsS -X PUT -H 'Content-Type: application/octet-stream' --data-binary @FILE 'uploadUrl'. Use it for a finished picture with its changed pictures/library.json, a licensed song with music/songs.json, the worlds/ and posts/ files of a piece you handed in, a new rule in rules/ and its training/ note. Up to 50 MB: md, txt, json, jpg, png, mp3, m4a, mp4, mov, fonts, .js under worlds/ and .mjs under rules/. engine/ and guide/ belong to the house and are refused: say in your report what should change there. STANDARD.md only gains lines under What was refused; brand.json and reference/ change only when a person asked for it.",
       inputSchema: {
         tenantId: z.uuid(),
         brandId: z.uuid(),

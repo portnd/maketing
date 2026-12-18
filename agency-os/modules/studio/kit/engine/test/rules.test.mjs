@@ -106,3 +106,14 @@ test('words that tell the reader not to call fail, an invitation passes', async 
   assert.equal(applyRules([r], film({ post: { caption: 'ไม่ต้องโทร ทักแชทได้เลย' } })).length, 1);
   assert.deepEqual(applyRules([r], film({ post: { caption: 'ทัก LINE จองคิวได้เลย' } })), []);
 });
+
+test('the brand name never leaves a clip for more than a moment', async () => {
+  const r = (await import('../rules/name-on-screen.mjs')).default;
+  const named = (t) => ({ t, words: [], pics: [], shop: true });
+  const bare = (t) => ({ t, words: [], pics: [], shop: false });
+  const run = (samples) =>
+    applyRules([r], { post: { id: 'x' }, brand: { shopLabel: 'Shop' }, samples });
+  assert.match(run([named(0), bare(1), bare(1.3), named(1.6)])[0], /from 1.00 s to 1.60 s/);
+  assert.deepEqual(run([named(0), bare(1), named(1.1)]), []);
+  assert.deepEqual(run([named(0), { t: 1, words: ['Shop'], pics: [], shop: false }, named(2)]), []);
+});

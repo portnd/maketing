@@ -8,10 +8,17 @@ export default {
   exempt: {
     '03-eight-am': 'made before the research; its sixth story sets the address under GOOD MORNING',
   },
-  check({ brand, runs, frames }) {
+  check({ post, brand, runs, frames }) {
     const end = brand.end ?? {};
     const lines = end.lines ?? [];
-    const sign = [end.word, end.punch, ...lines, brand.shopLabel].filter(Boolean);
+    // the post's own closing lines (post.end) are part of its sign too
+    const sign = [
+      end.word,
+      end.punch,
+      ...lines,
+      brand.shopLabel,
+      ...(Array.isArray(post?.end) ? post.end : []),
+    ].filter(Boolean);
     const isAddress = (text) => lines.some((l) => text.includes(l));
     const isSign = (text) => sign.some((s) => s === text || s.includes(text) || text.includes(s));
     const out = [];

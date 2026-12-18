@@ -165,6 +165,7 @@ try {
           t: (b * 60) / song.bpm,
           words: m.words.filter((x) => x.role !== 'shop').map((x) => x.text),
           pics: m.pics.filter((p) => p.share > 0.01).map((p) => p.id),
+          shop: m.words.some((x) => x.role === 'shop'), // the brand's name in its corner
         });
       }
       samples = s;

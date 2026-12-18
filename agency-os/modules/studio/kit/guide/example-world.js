@@ -26,7 +26,7 @@ W.example = (() => {
       ['800 100px Unbounded', 'Ag8'],
       ['700 100px Kodchasan', 'กั้'],
     ],
-    pictures: [], // ids in pictures/library.json; a real film shows the product within 3 seconds
+    pictures: [], // ids in pictures/library.json; a real film shows the product within 5 seconds
     scenes: [
       [6, 0, 4, { rate: 0.6 }],
       [8, 4, 8],
