@@ -39,6 +39,7 @@ const found = {
 };
 
 const plan = {
+  format: 'thing from life',
   message: 'สีเจล 750',
   idea: 'ใบเสร็จที่หยุดที่ 750',
   rejected: ['ปฏิทิน: ซ้ำ', 'กล่อง: ใช้แล้ว'],
@@ -368,7 +369,7 @@ describe('production queue over MCP', () => {
       'save_production_plan',
       'has not seen your work',
       'No paid service',
-      'The reference pieces win over the brief',
+      'The pieces made before win over the brief',
       'posts/<itemId>.json',
       'find them yourself',
       'Every fault becomes a rule',

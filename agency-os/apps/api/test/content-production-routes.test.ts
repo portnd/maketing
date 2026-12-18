@@ -151,6 +151,7 @@ describe('content production routes', () => {
     calls().length = 0;
     const { look } = planDto();
     for (const bad of [
+      { format: '' },
       { message: '' },
       { rejected: ['one'] },
       { material: [] },

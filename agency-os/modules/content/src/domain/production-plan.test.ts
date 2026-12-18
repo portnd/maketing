@@ -3,6 +3,7 @@ import {
   createPlan,
   groundsAlike,
   LOOK_PARTS,
+  MAX_PLAN_FORMAT_CHARS,
   MAX_PLAN_IDEA_CHARS,
   MAX_PLAN_LINES,
   type PieceLook,
@@ -16,6 +17,7 @@ const LOOK: PieceLook = {
   opening: 'a receipt',
 };
 const PLAN: ProductionPlan = {
+  format: 'thing from life',
   message: 'สีเจล 750 ไม่มีบวกเพิ่ม',
   idea: 'ใบเสร็จที่พิมพ์ออกมาแล้วหยุดที่ 750',
   rejected: ['ปฏิทิน: ซ้ำกับงานเดิม', 'กล่องของขวัญ: ใช้ไปแล้ว'],
@@ -42,12 +44,15 @@ describe('createPlan', () => {
       ...PLAN,
       message: ` ${PLAN.message} `,
       rejected: PLAN.rejected.map((line) => ` ${line} `),
+      format: ' Thing From Life ',
       look: { ...LOOK, ground: ' #FBE571 ', typeface: ' Martian Mono ' },
     };
     expect(createPlan(padded, [OTHER])).toEqual({ ok: true, value: PLAN });
   });
 
   it.each([
+    ['format', { format: ' ' }],
+    ['format', { format: 'x'.repeat(MAX_PLAN_FORMAT_CHARS + 1) }],
     ['message', { message: ' ' }],
     ['idea', { idea: '' }],
     ['idea', { idea: 'x'.repeat(MAX_PLAN_IDEA_CHARS + 1) }],

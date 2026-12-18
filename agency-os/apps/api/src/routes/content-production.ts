@@ -1,4 +1,5 @@
 import {
+  MAX_PLAN_FORMAT_CHARS,
   MAX_PLAN_IDEA_CHARS,
   MAX_PLAN_LINE_CHARS,
   MAX_PLAN_LINES,
@@ -29,6 +30,11 @@ const look = z.strictObject({
   opening: planLine.describe('What the first picture shows'),
 });
 const plan = z.strictObject({
+  format: z
+    .string()
+    .min(1)
+    .max(MAX_PLAN_FORMAT_CHARS)
+    .describe('The kind of piece, such as a thing from life or the work up close'),
   message: z.string().min(1).max(MAX_PLAN_MESSAGE_CHARS),
   idea: z.string().min(1).max(MAX_PLAN_IDEA_CHARS),
   rejected: z.array(planLine).min(MIN_PLAN_REJECTED).max(MAX_PLAN_LINES),
@@ -49,7 +55,10 @@ export const jobView = z.object({
   steps: z
     .array(z.object({ at: z.iso.datetime(), note: z.string() }))
     .describe('What the worker said it was doing, oldest first'),
-  plan: plan.optional().describe('What the piece is going to be, once its worker wrote it down'),
+  plan: plan
+    .extend({ format: z.string().max(MAX_PLAN_FORMAT_CHARS) })
+    .optional()
+    .describe('What the piece is going to be, once its worker wrote it down'),
   requestedAt: z.iso.datetime(),
   takenAt: z.iso.datetime().optional(),
   finishedAt: z.iso.datetime().optional(),

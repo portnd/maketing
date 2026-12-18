@@ -56,6 +56,7 @@ describe('WorkStatus', () => {
   it('shows the idea Claude chose, once there is one', () => {
     const look = { ground: '#fbe571', typeface: 'Mono', motion: 'prints', opening: 'a receipt' };
     const plan = {
+      format: 'thing from life',
       message: 'สีเจล 750',
       idea: 'ใบเสร็จที่พิมพ์แล้วหยุดที่ 750',
       rejected: ['ก', 'ข'],

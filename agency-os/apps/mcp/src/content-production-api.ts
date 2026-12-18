@@ -17,6 +17,7 @@ export type PieceLook = z.output<typeof lookSchema>;
 
 const planSchema = z
   .object({
+    format: z.string(),
     message: z.string(),
     idea: z.string(),
     rejected: z.array(z.string()),

@@ -1471,6 +1471,8 @@ export interface ContentWorkshopPort {
 
 /** What a piece is going to be (ADR 0058). */
 export interface ProductionPlanDto {
+  /** Empty for plans saved before the format was asked for. */
+  readonly format: string;
   readonly message: string;
   readonly idea: string;
   readonly rejected: string[];

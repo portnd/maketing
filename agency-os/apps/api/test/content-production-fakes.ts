@@ -11,6 +11,7 @@ import type {
 export const JOB_1 = '00000000-0000-7000-8000-0000000000d1';
 
 export const planDto = (): ProductionPlanDto => ({
+  format: 'thing from life',
   message: 'สีเจล 750',
   idea: 'ใบเสร็จที่พิมพ์ออกมาแล้วหยุดที่ 750',
   rejected: ['ปฏิทิน: ซ้ำกับงานเดิม', 'กล่องของขวัญ: ใช้ไปแล้ว'],

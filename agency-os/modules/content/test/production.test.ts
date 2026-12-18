@@ -32,6 +32,7 @@ const problem = (result: Result<unknown, AppError>) =>
 
 const GROUNDS = ['#fbe571', '#3c81e4', '#ec695c'] as const;
 const plan = (n = 0): ProductionPlan => ({
+  format: 'thing from life',
   message: 'สีเจล 750',
   idea: 'ใบเสร็จที่หยุดที่ 750',
   rejected: ['ปฏิทิน: ซ้ำ', 'กล่อง: ใช้แล้ว'],

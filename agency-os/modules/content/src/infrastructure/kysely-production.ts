@@ -24,6 +24,14 @@ const actor = (type: string, id: string): Actor => ({
 });
 
 /** Written only by {@link progress}; anything else in the column is a bug, not input. */
+/** Plans saved before the format was asked for name none. */
+const withFormat = (
+  plan: Omit<ProductionPlan, 'format'> & { format?: string },
+): ProductionPlan => ({
+  ...plan,
+  format: plan.format ?? '',
+});
+
 function toSteps(value: unknown): ProductionStep[] {
   if (!Array.isArray(value)) throw new TypeError('Corrupt production steps');
   return (value as { at: string; note: string }[]).map(({ at, note }) => ({
@@ -44,7 +52,7 @@ function toJob(row: Selectable<ContentProductionJobs>, tenantId: TenantId): Prod
     note: row.note,
     steps: toSteps(row.steps),
     // Written only from a checked plan, like the steps.
-    plan: row.plan as ProductionPlan | null,
+    plan: row.plan === null ? null : withFormat(row.plan as unknown as ProductionPlan),
     requestedBy: actor(row.requested_by_type, row.requested_by_id),
     requestedAt: row.requested_at,
     claimedBy:

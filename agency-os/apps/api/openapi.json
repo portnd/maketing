@@ -20687,6 +20687,7 @@
                             "description": "What the piece is going to be, once its worker wrote it down",
                             "type": "object",
                             "properties": {
+                              "format": { "type": "string", "maxLength": 80 },
                               "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                               "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                               "rejected": {
@@ -20746,6 +20747,7 @@
                               }
                             },
                             "required": [
+                              "format",
                               "message",
                               "idea",
                               "rejected",
@@ -20892,6 +20894,7 @@
                               "description": "What the piece is going to be, once its worker wrote it down",
                               "type": "object",
                               "properties": {
+                                "format": { "type": "string", "maxLength": 80 },
                                 "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                                 "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                                 "rejected": {
@@ -20959,6 +20962,7 @@
                                 }
                               },
                               "required": [
+                                "format",
                                 "message",
                                 "idea",
                                 "rejected",
@@ -21100,6 +21104,7 @@
                       "description": "What the piece is going to be, once its worker wrote it down",
                       "type": "object",
                       "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
                         "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                         "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                         "rejected": {
@@ -21158,7 +21163,15 @@
                           }
                         }
                       },
-                      "required": ["message", "idea", "rejected", "look", "material", "facts"],
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
                       "additionalProperties": false
                     },
                     "requestedAt": {
@@ -21288,6 +21301,7 @@
                       "description": "What the piece is going to be, once its worker wrote it down",
                       "type": "object",
                       "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
                         "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                         "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                         "rejected": {
@@ -21346,7 +21360,15 @@
                           }
                         }
                       },
-                      "required": ["message", "idea", "rejected", "look", "material", "facts"],
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
                       "additionalProperties": false
                     },
                     "requestedAt": {
@@ -21476,6 +21498,12 @@
                   "plan": {
                     "type": "object",
                     "properties": {
+                      "format": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "The kind of piece, such as a thing from life or the work up close"
+                      },
                       "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                       "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                       "rejected": {
@@ -21534,7 +21562,15 @@
                         }
                       }
                     },
-                    "required": ["message", "idea", "rejected", "look", "material", "facts"],
+                    "required": [
+                      "format",
+                      "message",
+                      "idea",
+                      "rejected",
+                      "look",
+                      "material",
+                      "facts"
+                    ],
                     "additionalProperties": false
                   }
                 },
@@ -21633,6 +21669,7 @@
                       "description": "What the piece is going to be, once its worker wrote it down",
                       "type": "object",
                       "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
                         "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                         "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                         "rejected": {
@@ -21691,7 +21728,15 @@
                           }
                         }
                       },
-                      "required": ["message", "idea", "rejected", "look", "material", "facts"],
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
                       "additionalProperties": false
                     },
                     "requestedAt": {
@@ -21838,6 +21883,7 @@
                       "description": "What the piece is going to be, once its worker wrote it down",
                       "type": "object",
                       "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
                         "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                         "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                         "rejected": {
@@ -21896,7 +21942,15 @@
                           }
                         }
                       },
-                      "required": ["message", "idea", "rejected", "look", "material", "facts"],
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
                       "additionalProperties": false
                     },
                     "requestedAt": {
@@ -22011,6 +22065,7 @@
                               "description": "What the piece is going to be, once its worker wrote it down",
                               "type": "object",
                               "properties": {
+                                "format": { "type": "string", "maxLength": 80 },
                                 "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                                 "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                                 "rejected": {
@@ -22078,6 +22133,7 @@
                                 }
                               },
                               "required": [
+                                "format",
                                 "message",
                                 "idea",
                                 "rejected",
@@ -22333,6 +22389,7 @@
                               "description": "What the piece is going to be, once its worker wrote it down",
                               "type": "object",
                               "properties": {
+                                "format": { "type": "string", "maxLength": 80 },
                                 "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                                 "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                                 "rejected": {
@@ -22400,6 +22457,7 @@
                                 }
                               },
                               "required": [
+                                "format",
                                 "message",
                                 "idea",
                                 "rejected",
@@ -22690,6 +22748,7 @@
                       "description": "What the piece is going to be, once its worker wrote it down",
                       "type": "object",
                       "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
                         "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                         "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                         "rejected": {
@@ -22748,7 +22807,15 @@
                           }
                         }
                       },
-                      "required": ["message", "idea", "rejected", "look", "material", "facts"],
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
                       "additionalProperties": false
                     },
                     "requestedAt": {
@@ -22868,6 +22935,7 @@
                       "description": "What the piece is going to be, once its worker wrote it down",
                       "type": "object",
                       "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
                         "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                         "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                         "rejected": {
@@ -22926,7 +22994,15 @@
                           }
                         }
                       },
-                      "required": ["message", "idea", "rejected", "look", "material", "facts"],
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
                       "additionalProperties": false
                     },
                     "requestedAt": {
@@ -23075,6 +23151,7 @@
                             "description": "What the piece is going to be, once its worker wrote it down",
                             "type": "object",
                             "properties": {
+                              "format": { "type": "string", "maxLength": 80 },
                               "message": { "type": "string", "minLength": 1, "maxLength": 200 },
                               "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
                               "rejected": {
@@ -23134,6 +23211,7 @@
                               }
                             },
                             "required": [
+                              "format",
                               "message",
                               "idea",
                               "rejected",

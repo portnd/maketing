@@ -3553,6 +3553,7 @@ export type paths = {
                     says: string;
                     source: string;
                   }[];
+                  format: string;
                   idea: string;
                   look: {
                     /** @description The main ground colour */
@@ -3731,6 +3732,7 @@ export type paths = {
                     says: string;
                     source: string;
                   }[];
+                  format: string;
                   idea: string;
                   look: {
                     /** @description The main ground colour */
@@ -3823,6 +3825,7 @@ export type paths = {
                   says: string;
                   source: string;
                 }[];
+                format: string;
                 idea: string;
                 look: {
                   /** @description The main ground colour */
@@ -3916,6 +3919,7 @@ export type paths = {
                   says: string;
                   source: string;
                 }[];
+                format: string;
                 idea: string;
                 look: {
                   /** @description The main ground colour */
@@ -6163,6 +6167,7 @@ export type paths = {
                     says: string;
                     source: string;
                   }[];
+                  format: string;
                   idea: string;
                   look: {
                     /** @description The main ground colour */
@@ -6242,6 +6247,7 @@ export type paths = {
                   says: string;
                   source: string;
                 }[];
+                format: string;
                 idea: string;
                 look: {
                   /** @description The main ground colour */
@@ -6336,6 +6342,7 @@ export type paths = {
                   says: string;
                   source: string;
                 }[];
+                format: string;
                 idea: string;
                 look: {
                   /** @description The main ground colour */
@@ -8305,6 +8312,7 @@ export type paths = {
                     says: string;
                     source: string;
                   }[];
+                  format: string;
                   idea: string;
                   look: {
                     /** @description The main ground colour */
@@ -8378,6 +8386,8 @@ export type paths = {
                 says: string;
                 source: string;
               }[];
+              /** @description The kind of piece, such as a thing from life or the work up close */
+              format: string;
               idea: string;
               look: {
                 /** @description The main ground colour */
@@ -8426,6 +8436,7 @@ export type paths = {
                   says: string;
                   source: string;
                 }[];
+                format: string;
                 idea: string;
                 look: {
                   /** @description The main ground colour */
@@ -8529,6 +8540,7 @@ export type paths = {
                   says: string;
                   source: string;
                 }[];
+                format: string;
                 idea: string;
                 look: {
                   /** @description The main ground colour */
@@ -25797,6 +25809,7 @@ export type paths = {
                     says: string;
                     source: string;
                   }[];
+                  format: string;
                   idea: string;
                   look: {
                     /** @description The main ground colour */

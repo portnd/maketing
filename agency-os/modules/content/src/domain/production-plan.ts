@@ -22,6 +22,11 @@ export interface PlanFact {
 }
 
 export interface ProductionPlan {
+  /**
+   * The kind of piece, such as a thing from life, the work up close or a list of tips. The best
+   * format for the market is not settled yet; naming it lets results show which one works.
+   */
+  readonly format: string;
   /** The one thing a stranger remembers. */
   readonly message: string;
   /** The everyday thing that already says it, and what one sees. */
@@ -35,6 +40,7 @@ export interface ProductionPlan {
   readonly facts: readonly PlanFact[];
 }
 
+export const MAX_PLAN_FORMAT_CHARS = 80;
 export const MAX_PLAN_MESSAGE_CHARS = 200;
 export const MAX_PLAN_IDEA_CHARS = 1_000;
 export const MAX_PLAN_LINE_CHARS = 300;
@@ -92,6 +98,7 @@ export function createPlan(
 ): Result<ProductionPlan, AppError> {
   const bad = (text: string, max: number) => text === '' || charLength(text) > max;
   const trimmed = (lines: readonly string[]) => lines.map((line) => line.trim());
+  const format = input.format.trim().toLowerCase();
   const message = input.message.trim();
   const idea = input.idea.trim();
   const rejected = trimmed(input.rejected);
@@ -106,6 +113,7 @@ export function createPlan(
     motion: input.look.motion.trim(),
     opening: input.look.opening.trim(),
   };
+  if (bad(format, MAX_PLAN_FORMAT_CHARS)) return err(invalid('format', 'name the format'));
   if (bad(message, MAX_PLAN_MESSAGE_CHARS)) return err(invalid('message', 'say one thing'));
   if (bad(idea, MAX_PLAN_IDEA_CHARS)) return err(invalid('idea', 'say what one sees'));
   if (rejected.length < MIN_PLAN_REJECTED) {
@@ -143,5 +151,5 @@ export function createPlan(
       );
     }
   }
-  return ok({ message, idea, rejected, look, material, facts });
+  return ok({ format, message, idea, rejected, look, material, facts });
 }

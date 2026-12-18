@@ -92,6 +92,7 @@ export {
 } from './domain/ideas.js';
 export {
   LOOK_PARTS,
+  MAX_PLAN_FORMAT_CHARS,
   MAX_PLAN_IDEA_CHARS,
   MAX_PLAN_LINE_CHARS,
   MAX_PLAN_LINES,

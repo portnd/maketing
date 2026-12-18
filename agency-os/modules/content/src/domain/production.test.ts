@@ -197,6 +197,7 @@ describe('reportJob', () => {
 
 describe('planJob', () => {
   const plan: ProductionPlan = {
+    format: 'thing from life',
     message: 'สีเจล 750',
     idea: 'ใบเสร็จที่หยุดที่ 750',
     rejected: ['ปฏิทิน: ซ้ำ', 'กล่อง: ใช้แล้ว'],

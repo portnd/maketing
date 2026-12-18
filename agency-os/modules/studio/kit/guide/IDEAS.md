@@ -1,6 +1,24 @@
 # Ideas: what separates a piece from a template
 
-## One question
+## Formats: not settled yet
+
+The founder has set no house format. The nine reference pieces are all one format, the thing from life below, and they were praised for their editing, arrangement and care, not for that format. The best format for the market is still being found, so try different ones, name the one each piece uses (`format` in the plan and the post), and let the brand's results decide.
+
+Some formats to start from; a new one is welcome, given a short name:
+
+| Format               | What it is                                                                       | Needs                                     |
+| -------------------- | -------------------------------------------------------------------------------- | ----------------------------------------- |
+| thing from life      | an everyday thing that already says the message carries the whole piece (below)  | drawing with care                         |
+| the work up close    | the product itself, large and sharp, its detail, texture or shine is the show    | sharp photos or footage of the work       |
+| one hand, many looks | the same subject changing look on the beat                                       | several sharp pictures of one kind        |
+| a list               | three to five tips, reasons or choices, one per page                             | facts or know-how the brand stands behind |
+| how it is done       | the steps of the service in order                                                | real footage of the shop at work          |
+| a question answered  | a buyer's real worry, answered plainly                                           | the worry, from research or the brand     |
+| a trend              | a format moving on Reels or TikTok now (`list_trends`), in the brand's own taste | its source, and nothing copied whole      |
+
+Whatever the format: one message, the product real and well seen, the brand's name and closing sign, and the finish of the reference pieces. No AI-moving hands, and no staff or customers that are not the brand's own.
+
+## Thing from life: one question
 
 Start from the message and ask: **what thing in life already says this?** The thing brings its own colour, letters and movement. Never start from a style, and never from "a nice photo with a headline".
 
@@ -15,12 +33,12 @@ Start from the message and ask: **what thing in life already says this?** The th
 | we wear gloves              | a fashion parade            | full photographs, one word nailed in place, gloves change on the beat          |
 | sheer colour                | layers of gel               | pink on pink, petals that overlap and darken                                   |
 
-## Tests. Any "no" means start again
+## Tests for any format. Any "no" means start again
 
 1. Cover the logo. Could a rival use this picture for a different message? Then it is decoration.
 2. Take the words away. Does the picture still say half of it?
 3. Show it to someone for one second. Can they say what it is about?
-4. Put it on one sheet with the brand's other pieces. Does it look like none of them, and as good as all of them?
+4. Put it on one sheet with the brand's other pieces. Is it finished with as much care as they are? It need not look like them, and it should not copy one whole.
 5. Would a person send it to a friend, or save it, for any reason other than the price?
 
 ## Not ideas
