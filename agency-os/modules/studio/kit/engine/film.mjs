@@ -174,7 +174,9 @@ try {
           // boxes of what is seen, so rules can measure clearance and movement between keys
           boxes: {
             words: m.words.map(({ role, text, x, y, w, h }) => ({ role, text, box: [x, y, w, h] })),
-            pics: m.pics.filter((p) => p.share > 0.01).map(({ id, box }) => ({ id, box })),
+            pics: m.pics
+              .filter((p) => p.share > 0.01)
+              .map(({ id, box, nails }) => ({ id, box, nails })),
           },
         });
       }
@@ -201,7 +203,7 @@ try {
             pics: m.pics,
           });
         }
-      const found = applyRules(rules, filmOf(p.runs));
+      const found = [...applyRules(rules, filmOf(p.runs)), ...(await ev('faults()'))];
       console.log(found.length ? `FAILS   ${id}\n   - ${found.join('\n   - ')}` : `passes  ${id}`);
       if (found.length) failed++;
       continue;
@@ -278,6 +280,8 @@ try {
       })()),
     );
     bad.push(...applyRules(rules, filmOf(post.stills ? [] : runsOf(samples, secs))));
+    // what the world could not place cleanly (scenes.js: a cut edge or a nail off the frame)
+    bad.push(...(await ev('faults()')));
     if (clip && !bad.length) {
       await size(1920);
       const seq = path.join(tmp, id),

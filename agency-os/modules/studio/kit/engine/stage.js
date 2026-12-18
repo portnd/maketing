@@ -319,6 +319,16 @@ window.seen = () => {
       };
     })
     .filter((w) => w.x + w.w > 0 && w.x < F.w && w.y + w.h > 0 && w.y < F.h);
+  const nailsOn = (e, g) => {
+    const n = LIB[e.dataset.pic]?.nailBox;
+    if (!Array.isArray(n) || !g.width) return null;
+    const flip = /scale\(-/.test(e.style.transform),
+      sx = g.width / 1200,
+      sy = g.height / (e.offsetHeight || g.height / sx),
+      xs = [n[0], n[2]].map((v) => (flip ? g.right - v * sx : g.left + v * sx)),
+      ys = [n[1], n[3]].map((v) => g.top + v * sy);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(Math.round);
+  };
   const pics = [...r.querySelectorAll('img[data-k]')].map((e) => {
     const g = e.getBoundingClientRect();
     let seen = true;
@@ -334,10 +344,14 @@ window.seen = () => {
       share: seen ? (w * h) / (F.w * F.h) : 0,
       // where it stands and how big, push-in included, so a rule can see a crop change or a hold
       box: [g.left, g.top, g.width, g.height].map(Math.round),
+      // where the library's nailBox (on the 1200-wide sheet, which is the picture's own CSS box) stands in the frame
+      nails: nailsOn(e, g),
     };
   });
   return { words, pics, h: F.h };
 };
+// what the post's world could not place cleanly, once its frames are drawn (a world may keep none)
+window.faults = () => W[POST.world]?.faults || [];
 window.only = (n, cls) => {
   r.querySelectorAll('.on').forEach((e) => e.classList.remove('on'));
   if (n !== null) r.querySelectorAll('.t')[n].classList.add('on');

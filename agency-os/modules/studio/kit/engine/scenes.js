@@ -27,6 +27,13 @@ W.cut = (() => {
     accent: { size: 150, x: 60, above: 30 },
     // the share of the ring round a box that may be cloth of the box's own colour (the brand rule allows 12%; the engine's boxes are estimates, so it keeps a margin)
     melt: 0.08,
+    // how far in from the frame's edges every painted nail of a hand picture stands (founder, 19 Dec 2026: nails
+    // ran off the frame)
+    nailMargin: 16,
+    // how far below its place a page's picture still is when it is half faded in (figure: 60 px at the start)
+    rise: 30,
+    // how far a person may be lowered, step by step, when dark hair or a glove would stand behind the headline
+    drops: [0, 80, 160, 240, 320],
     // caption spots: [share of the room to the right, dy]; the first is the house place
     spots: [
       [0, 0],
@@ -80,6 +87,14 @@ W.cut = (() => {
       a: x,
       style: `transform:translateY(${(1 - x) * 30}px)`,
     });
+  };
+  // the box the headline's letters take, for the engine to keep dark hair and gloves out from behind them
+  const headBox = (t) => {
+    const w = LOOK.headline.upper ? t.toUpperCase() : t,
+      size = Math.min(LOOK.headline.size, fit(w, headFace(), LOOK.headline.width, -0.03)),
+      half = (wide(w, headFace()) * size * 0.97) / 2,
+      y = F.y0 + LOOK.headline.top;
+    return [540 - half, y + size * 0.12, 540 + half, y + size * 0.95];
   };
   const accent = (t, b, start) => {
     const x = go(b, start, 0.35),
@@ -240,6 +255,29 @@ W.cut = (() => {
   // where a cut-out stands on a page: k its scale, `at` the point of its sheet put at (x, top), mirrored when
   // flip. Unless the post sets x, the engine finds the place, the focus kept in the middle band of the frame,
   // where the Thai line, the tag and the accent do not melt into cloth of their own colour, before and after the cut
+  // the library's nailBox: the box round every painted nail of a hand picture, on its 1200-wide sheet
+  const nailBox = (id) => (Array.isArray(LIB[id].nailBox) ? LIB[id].nailBox : null);
+  // whether every nail stands inside the frame, a margin in from its edges, with the picture's point aa at (ox, oy)
+  const nailsIn = (id, ox, oy, kk, aa, flip) => {
+    const n = nailBox(id);
+    if (!n) return true;
+    const fx = flip ? -1 : 1,
+      xs = [n[0], n[2]].map((sx) => ox + (sx - aa[0]) * kk * fx),
+      ys = [n[1], n[3]].map((sy) => oy + (sy - aa[1]) * kk),
+      m = LOOK.nailMargin;
+    return (
+      Math.min(...xs) >= m &&
+      Math.max(...xs) <= F.w - m &&
+      Math.min(...ys) >= m &&
+      Math.max(...ys) <= F.h - m
+    );
+  };
+  // the largest zoom up to `want` at which the nails stay in the frame round the focus f held at (fx0, fy0)
+  const nailZoom = (id, fx0, fy0, kk, f, flip, want) => {
+    let z = want;
+    while (z > 1 && !nailsIn(id, fx0, fy0, kk * z, f, flip)) z -= 0.01;
+    return Math.max(1, z);
+  };
   const placed = (c) => {
     // one place per picture, scene and size of frame (a feed picture and a story differ)
     const key = `${F.h}|${c.pic}|${JSON.stringify(c)}`;
@@ -257,7 +295,20 @@ W.cut = (() => {
       fill = (F.h + LOOK.person.bleed - high) / o.h,
       // nailPx is one nail's width in the file's own pixels; on the sheet it is nailPx * 1200 / the file's width
       nail = !person && LIB[c.pic].nailPx ? (75 * widthOf(c.pic)) / (1200 * LIB[c.pic].nailPx) : 0,
-      k = Math.min(Math.max(fill, nail, span) * (c.k ?? 1), sharpOf(c.pic)),
+      nb = nailBox(c.pic),
+      // no larger than keeps every nail in the frame (push-in included): the nails' width within its width, and,
+      // with the body's top under the headline, the lowest nail above its foot
+      nailFit = nb
+        ? Math.min(
+            (F.w - 2 * LOOK.nailMargin) / ((nb[2] - nb[0]) * 1.03),
+            nb[3] > o.y
+              ? (F.h - LOOK.nailMargin - LOOK.rise - high) / ((nb[3] - o.y) * 1.03)
+              : Infinity,
+          ) /
+          // room for the cut closer, when the page has one
+          (c.cut === 0 || c.scene !== 'page' ? 1 : LOOK.step * 1.04)
+        : Infinity,
+      k = Math.min(Math.max(fill, nail, span) * (c.k ?? 1), sharpOf(c.pic), nailFit),
       top = Math.max(high, F.h + LOOK.person.bleed - o.h * k),
       at = [o.x + o.w / 2, o.y],
       f = focus(c),
@@ -273,8 +324,37 @@ W.cut = (() => {
       return (hasL && l > 0) || (hasR && r < F.w) || (cutB && oy + (sheetH - aa[1]) * kk < F.h);
     };
     // a body cut by the edge of its photograph shows that straight edge; the edge must lie off the frame
-    const cover = (x, flip, spot) =>
+    const cover = (x, flip, spot, top) =>
       (edgeShows(x, top, k, at, flip) ? 1e9 : 0) +
+      // every nail inside the frame, as drawn and at the end of the 3% push-in
+      (nailsIn(c.pic, x, top, k, at, flip) &&
+      nailsIn(c.pic, x, top + LOOK.rise, k, at, flip) &&
+      nailsIn(
+        c.pic,
+        F.w / 2 + (x - F.w / 2) * 1.03,
+        F.h / 2 + (top - F.h / 2) * 1.03,
+        k * 1.03,
+        at,
+        flip,
+      )
+        ? 0
+        : 1e9) +
+      // a person stands in front of the headline: black letters need light behind them where hair or a glove
+      // meets them (stage.js stands()); the headline leaves at the cut, so only the page before it counts
+      (person && c.head
+        ? (() => {
+            const m = o.busy(
+              headBox(c.head),
+              x,
+              top,
+              k,
+              at,
+              flip,
+              (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 100,
+            );
+            return m > 0.02 ? 10 + m : m;
+          })()
+        : 0) +
       zones(c, spot).reduce((a, { name, r, holes, melt, alt, altMelt, limit = LOOK.melt }) => {
         // a box that would melt into cloth of its colour takes the brand's other colour instead (the guide:
         // sky blue on cream, white on sky blue; the founder: a white tag on black cloth), and then counts
@@ -298,10 +378,17 @@ W.cut = (() => {
             );
         const px = x + (f[0] - at[0]) * k * (flip ? -1 : 1),
           py = top + (f[1] - at[1]) * k,
-          n = one(x, top, k, at, px, py, 0);
-        // after the cut the focus stays where it stood and the picture grows round it
+          n = one(x, top, k, at, px, py, 0),
+          // after the cut the focus stays where it stood and the picture grows round it, no closer than the
+          // nails allow (with the push-in on top)
+          zc = nailZoom(c.pic, px, py, k * 1.03, f, flip, z);
+        cutZoom = zc;
+        // a page that could cut closer but loses its cut to the nails holds one frame too long
+        const lost = c.cut !== 0 && z >= LOOK.step && zc < LOOK.step ? 1e5 : 0;
         return (
-          a + (c.cut === 0 || z < LOOK.step ? n : Math.max(n, one(px, py, k * z, f, px, py, 1)))
+          a +
+          lost +
+          (c.cut === 0 || zc < LOOK.step ? n : Math.max(n, one(px, py, k * zc, f, px, py, 1)))
         );
       }, 0);
     // the places tried: the focus anywhere in the middle band of the frame, the picture as it is and mirrored
@@ -319,22 +406,49 @@ W.cut = (() => {
           fx = flip ? -1 : 1;
         if (hasL) tries.push({ x: -((flip ? 1200 : 0) - at[0]) * k * fx - 2, flip });
         if (hasR) tries.push({ x: F.w - ((flip ? 0 : 1200) - at[0]) * k * fx + 2, flip });
+        // where the nails stand in the middle of the frame, or just inside either side of it, even past the band
+        const n = nailBox(c.pic);
+        if (n) {
+          const [a0, a1] = [n[0], n[2]].map((sx) => (sx - at[0]) * k * fx),
+            [l, r] = [Math.min(a0, a1), Math.max(a0, a1)],
+            m = LOOK.nailMargin;
+          tries.push(
+            { x: F.w / 2 - (l + r) / 2, flip },
+            { x: m + 8 - l, flip },
+            { x: F.w - m - 8 - r, flip },
+          );
+        }
       }
       tries.sort(
         (a, b) => Math.abs(a.x - base) + a.flip * 200 - (Math.abs(b.x - base) + b.flip * 200),
       );
-      search: for (const spot of c.spot ? [spots(c)[c.spot]] : spots(c))
-        for (const t of tries) {
-          swapped = [{}, {}];
-          const n = cover(t.x, t.flip, spot);
-          if (n < best.n) best = { n, ...t, spot, alt: swapped };
-          if (n < 10) break search;
-        }
+      // a person is lowered only when no place at its own height is clean
+      search: for (const dy of person ? LOOK.drops : [0])
+        for (const spot of c.spot ? [spots(c)[c.spot]] : spots(c))
+          for (const t of tries) {
+            swapped = [{}, {}];
+            cutZoom = z;
+            const n = cover(t.x, t.flip, spot, top + dy);
+            if (n < best.n) best = { n, ...t, spot, alt: swapped, top: top + dy, z: cutZoom };
+            if (n < 10) break search;
+          }
     }
     const { x, flip, spot, alt } = best;
-    return (placing[key] = { k, top, at, x, flip, spot, alt });
+    // a place that still shows a cut edge or puts a nail off the frame is a fault the film reports, not a choice
+    const at0 = best.top ?? top,
+      where = `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'})`;
+    // (a close draws its picture its own way and is judged there)
+    if (c.scene === 'page' && edgeShows(x, at0, k, at, flip))
+      fault(`${where}: a straight edge of its photograph shows at every place tried`);
+    if (c.scene === 'page' && !nailsIn(c.pic, x, at0, k, at, flip))
+      fault(`${where}: a nail runs off the frame at every place tried`);
+    return (placing[key] = { k, top: best.top ?? top, at, x, flip, spot, alt, z: best.z ?? z });
   };
   const placing = {};
+  const faults = [],
+    fault = (m) => faults.includes(m) || faults.push(m);
+  // the zoom the cut may take at the place being tried
+  let cutZoom = 1;
   // whether the box takes the brand's other colour before and after the cut
   let swapped = [{}, {}];
   // the focus of a cut-out, kept in the middle band of the frame and held still at the cut: c.at, else the
@@ -344,7 +458,13 @@ W.cut = (() => {
     const o = body(c.pic),
       person = subject(c.pic) === 'person';
     return (
-      c.at || (!person && LIB[c.pic].nails) || [o.x + o.w / 2, o.y + o.h * (person ? 0.28 : 0.5)]
+      c.at ||
+      (!person && LIB[c.pic].nails) ||
+      (!person &&
+        nailBox(c.pic) && [
+          (nailBox(c.pic)[0] + nailBox(c.pic)[2]) / 2,
+          (nailBox(c.pic)[1] + nailBox(c.pic)[3]) / 2,
+        ]) || [o.x + o.w / 2, o.y + o.h * (person ? 0.28 : 0.5)]
     );
   };
   // the cut-out on a page; from `cut` on, the same picture closer, its focus held where it stood
@@ -372,7 +492,7 @@ W.cut = (() => {
   const closer = (c) => {
     const p = LIB[c.pic],
       want = c.zoom || LOOK.closer,
-      can = p.cut ? Math.min(want, sharpOf(c.pic) / placed(c).k) : want;
+      can = p.cut ? Math.min(want, sharpOf(c.pic) / placed(c).k, placed(c).z) : want;
     return can >= LOOK.step ? can : 1;
   };
   // a page: the headline, the picture, the accent word and the Thai line. Part way through (c.cut of its beats)
@@ -405,21 +525,54 @@ W.cut = (() => {
       said = c.line ?? c.before?.line ?? '';
     if (!p.cut) {
       const f = c.at || [600, p.h / 2];
-      return (
-        photo(c.pic, 0, 0, F.w, F.h, { cx: f[0], cy: f[1], k: z }) + line(said, { line: true })
-      );
+      return photo(c.pic, 0, 0, F.w, F.h, { cx: f[0], cy: f[1], k: z }) + line(said, 1);
     }
+    // the picture comes closer round its focus, no closer than keeps every nail in the frame (push-in on top),
+    // moved sideways just enough that a cut edge of its photograph lies off the frame
+    const q = placed(c),
+      f = focus(c),
+      o = body(c.pic),
+      sheetH = LIB[c.pic].h,
+      fx = q.flip ? -1 : 1,
+      [hasL, hasR] = q.flip ? [o.x + o.w >= 1192, o.x <= 8] : [o.x <= 8, o.x + o.w >= 1192],
+      cutB = o.y + o.h >= sheetH - 8,
+      where = `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}, close)`;
+    const at = (zz) => {
+      const kk = Math.min(q.k * zz, sharpOf(c.pic)),
+        X = (sx, x) => x + (sx - f[0]) * kk * fx;
+      let x = 540;
+      // the focus at the house height, lower if the photograph's cut foot would otherwise show
+      const y = Math.max(F.h * 0.42, cutB ? F.h + 2 - (sheetH - f[1]) * kk : 0);
+      const lr = () => [Math.min(X(0, x), X(1200, x)), Math.max(X(0, x), X(1200, x))];
+      if (hasR && lr()[1] < F.w) x += F.w - lr()[1] + 2;
+      if (hasL && lr()[0] > 0) x -= lr()[0] + 2;
+      const [l, r] = lr(),
+        edge = (hasL && l > 0) || (hasR && r < F.w);
+      return { kk, x, y, edge, nails: nailsIn(c.pic, x, y, kk * 1.03, f, q.flip) };
+    };
+    let best = null;
+    for (let zz = Math.max(z, 1); zz >= 1 && !best; zz -= 0.01) {
+      const t = at(zz);
+      if (!t.edge && t.nails) best = t;
+    }
+    if (!best) {
+      best = at(1);
+      if (best.edge) fault(`${where}: a straight edge of its photograph shows`);
+      if (!best.nails) fault(`${where}: a nail runs off the frame`);
+    }
+    // the tag turns the brand's other colour where it would melt into cloth of its own (founder, 19 Dec 2026)
+    const tz = zones({ line: said }).find((zn) => zn.name === 'tag'),
+      tagAlt =
+        tz.alt && o.busy(tz.r, best.x, best.y, best.kk, f, q.flip, tz.melt, tz.holes) > LOOK.melt;
     return (
       ground() +
-      pic(c.pic, 540, F.h * 0.42, Math.min(placed(c).k * z, sharpOf(c.pic)), {
-        at: focus(c),
-        flip: placed(c).flip,
-      }) +
-      line(said, { line: true })
+      pic(c.pic, best.x, best.y, best.kk, { at: f, flip: q.flip }) +
+      line(said, 1, { tag: tagAlt })
     );
   };
   const scene = (b) => spans.find((s) => b < s.to) || spans[spans.length - 1];
   return {
+    faults,
     google: [],
     faces: [[`400 100px '${BRAND.fonts?.accent || 'Rock Salt'}'`, 'Ag8']],
     pictures: [...new Set(CUT.filter((c) => c.pic).map((c) => c.pic))],

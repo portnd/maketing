@@ -123,8 +123,10 @@ test('a person stands in front of the headline; at the cut inside the page the h
 });
 
 test('a person is measured from its pixels: the top of its body sits under the headline, the rest runs off the foot', () => {
+  // light skin and cloth: nothing dark behind the headline, so the person keeps its own height
+  const light = { ...person, sheet: sheet(2000, [300, 200, 900, 2000], [230, 200, 180]) };
   const { world, calls } = load({
-    lib: { p: person },
+    lib: { p: light },
     cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', cut: 0 }],
   });
   world.draw(5);
@@ -135,7 +137,8 @@ test('a person is measured from its pixels: the top of its body sits under the h
     scale = (1920 + 80 - top) / 1800;
   assert.ok(Math.abs(k - scale) < 1e-9);
   assert.ok(Math.abs(y - (top + (o.at[1] - 200) * scale)) < 1e-6);
-  assert.ok(x >= 600);
+  // nothing in the way: the focus stands at the house place
+  assert.ok(Math.abs(x - 600) < 16, `the focus stands at ${x}`);
 });
 
 test('a person moves, or is mirrored, until the Thai line and the tag stand clear of its body', () => {
@@ -386,4 +389,106 @@ test('a photo cut by both side edges is drawn at least as wide as the frame', ()
   world.draw(5);
   const [, , , , k] = calls.find(([n]) => n === 'pic');
   assert.ok(k * 1200 >= 1080, `drawn ${k * 1200} px wide`);
+});
+
+test('a person whose dark hair would stand behind the black headline is lowered until it does not', () => {
+  // a dark body reaching up into the headline: at its own height it darkens the letters
+  const dark = { ...person, sheet: sheet(2000, [300, 200, 900, 2000], [30, 25, 25]) };
+  const { world, calls } = load({
+    lib: { p: dark },
+    cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', cut: 0 }],
+  });
+  world.draw(5);
+  const [, , , y, k, o] = calls.find(([n]) => n === 'pic'),
+    bodyTop = y - (o.at[1] - 200) * k;
+  assert.ok(bodyTop >= 285 - 20 + 230 + 40, `the body's top stands at ${bodyTop}`);
+});
+
+// where a library nailBox stands on the frame, from a recorded pic call
+const nailsOnFrame = ([, , x, y, k, o], n) => {
+  const fx = o.flip ? -1 : 1,
+    xs = [n[0], n[2]].map((sx) => x + (sx - o.at[0]) * k * fx),
+    ys = [n[1], n[3]].map((sy) => y + (sy - o.at[1]) * k);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+};
+
+test('every nail of a hand stays inside the frame, before the cut and after it (founder, 19 Dec 2026)', () => {
+  // the nails run along the right side of the sheet, as real-hand's fingertips do
+  // a 2400 px master, sharp enough to cut 1.3 closer round the middle of the hand
+  const nailBox = [760, 160, 1140, 700],
+    h = {
+      ...hands,
+      px: 2400,
+      nailPx: 200,
+      nailBox,
+      sheet: sheet(1600, [200, 140, 1150, 1600], [220, 180, 160]),
+    };
+  const { world, calls } = load({
+    lib: { h },
+    cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Any color' }],
+  });
+  for (const b of [2, 9]) {
+    calls.length = 0;
+    world.draw(b);
+    const [x0, y0, x1, y1] = nailsOnFrame(
+      calls.find(([n]) => n === 'pic'),
+      nailBox,
+    );
+    assert.ok(
+      x0 >= 0 && y0 >= 0 && x1 <= 1080 && y1 <= 1920,
+      `beat ${b}: nails at ${[x0, y0, x1, y1]}`,
+    );
+  }
+});
+
+test('a close keeps every nail inside the frame, coming no closer than they allow', () => {
+  const nailBox = [100, 300, 1100, 700],
+    h = {
+      ...hands,
+      px: 2400,
+      nailPx: 200,
+      nailBox,
+      sheet: sheet(1600, [0, 100, 1200, 1600], [220, 180, 160]),
+    };
+  const { world, calls } = load({
+    lib: { h },
+    cut: [{ scene: 'close', beats: 4, pic: 'h', zoom: 1.6 }],
+  });
+  world.draw(1);
+  const [x0, , x1] = nailsOnFrame(
+    calls.find(([n]) => n === 'pic'),
+    nailBox,
+  );
+  assert.ok(x0 >= 0 && x1 <= 1080, `nails from ${x0} to ${x1}`);
+});
+
+test('a close shows its line whole, and its tag turns white on black cloth as a page does', () => {
+  const cloth = {
+    kind: 'work',
+    cut: true,
+    h: 1600,
+    sheet: sheet(1600, [0, 300, 1200, 1600], [10, 10, 10]),
+  };
+  const { world, calls } = load({
+    lib: { h: cloth },
+    look: { tag: { alt: { bg: '#ffffff', ink: '#000000' } } },
+    cut: [{ scene: 'close', beats: 3, pic: 'h', line: 'จองคิว' }],
+  });
+  world.draw(1);
+  const [, , , said] = calls.find(([n]) => n === 'say'),
+    [, ink] = calls.find(([n]) => n === 'shop');
+  assert.equal(said.in, 1);
+  assert.equal(ink, '#000000');
+});
+
+test('a close lowers its picture until the cut foot of the photograph lies off the frame', () => {
+  // a short photo whose body runs to its foot: at the house height its straight foot would show
+  const short = { ...hands, sheet: sheet(900, [0, 200, 1200, 900], [220, 180, 160]), h: 900 };
+  const { world, calls } = load({
+    lib: { h: short },
+    cut: [{ scene: 'close', beats: 3, pic: 'h' }],
+  });
+  world.draw(1);
+  const [, , , y, k, o] = calls.find(([n]) => n === 'pic');
+  assert.ok(y + (900 - o.at[1]) * k >= 1920, `the foot stands at ${y + (900 - o.at[1]) * k}`);
 });
