@@ -363,7 +363,9 @@ describe('production queue over MCP', () => {
 
   it('keeps the taker to facts, and away from the client and the channels', () => {
     for (const rule of [
-      'Use only facts, prices and pictures the brand has confirmed',
+      'Use only facts and prices the brand has confirmed',
+      'is made this way, not stopped',
+      'never called the shop',
       'never send it to the client and never post it',
       'guide/START.md',
       'save_production_plan',
@@ -392,6 +394,7 @@ describe('production queue over MCP', () => {
       'one thing for the reader to do',
       'also for a new occasion',
       'look for it yourself',
+      'The product may be found too',
       'A hand moves only in real footage',
     ]) {
       expect(IDEA_STEPS).toContain(rule);
