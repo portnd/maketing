@@ -261,15 +261,19 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
         summary: "Take the workspace's oldest waiting production order",
         description:
           'The order is the caller’s for two hours; every report starts them again. An order ' +
-          'whose worker went silent is handed out again, three times at most. `job` is null when ' +
-          'nothing waits.',
+          'whose worker went silent is handed out again, three times at most. `kinds` keeps to ' +
+          'orders of those kinds, so a shift can cap how many clips render at once. `job` is null ' +
+          'when nothing waits.',
         tags: ['content'],
         params: tenantParams,
+        body: z.strictObject({ kinds: z.array(z.enum(PRODUCTION_KINDS)).min(1).max(3) }).nullish(),
         response: { 200: maybeJob },
       },
     },
     async (request) => ({
-      job: unwrap(await production.take(requireTenantScope(request.principal))),
+      job: unwrap(
+        await production.take(requireTenantScope(request.principal), request.body?.kinds),
+      ),
     }),
   );
 

@@ -65,7 +65,11 @@ export type WorkshopText = z.output<typeof workshopTextSchema>;
 
 export interface ContentProductionApi {
   /** The workspace's oldest waiting order, now the caller's; null when nothing waits. */
-  takeProductionJob(token: string, tenantId: string): Promise<ProductionJob | null>;
+  takeProductionJob(
+    token: string,
+    tenantId: string,
+    kinds?: readonly ('ideas' | 'make' | 'fix')[],
+  ): Promise<ProductionJob | null>;
   reportProductionJob(
     token: string,
     tenantId: string,
@@ -168,11 +172,15 @@ export function createContentProductionApi(send: Send): ContentProductionApi {
         workshopTextSchema,
       ),
 
-    takeProductionJob: async (token, tenantId) =>
+    takeProductionJob: async (token, tenantId, kinds) =>
       (
         await send(
           token,
-          { method: 'POST', path: `/v1/tenants/${id(tenantId)}/content/production/take` },
+          {
+            method: 'POST',
+            path: `/v1/tenants/${id(tenantId)}/content/production/take`,
+            ...(kinds !== undefined && { body: { kinds } }),
+          },
           maybeJobSchema,
         )
       ).job,

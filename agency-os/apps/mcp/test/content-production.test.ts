@@ -65,7 +65,7 @@ describe('production queue API client', () => {
     };
     const api = createAgencyApi({ baseUrl: new URL('http://api.internal:8080/'), fetch });
     expect(await api.takeProductionJob('t', TENANT)).toEqual(PRODUCTION_JOB);
-    expect(await api.takeProductionJob('t', TENANT)).toBeNull();
+    expect(await api.takeProductionJob('t', TENANT, ['make'])).toBeNull();
     const report = { attempt: 1, outcome: 'working', note: 'ตัดคลิป' } as const;
     await api.reportProductionJob('t', TENANT, BRAND, order.jobId, report);
     const ideas = { jobId: order.jobId, attempt: 1, ...found };
@@ -94,10 +94,11 @@ describe('production queue API client', () => {
       text: '# Standard',
     });
     const take = ['POST', `/v1/tenants/${TENANT}/content/production/take`, undefined];
+    const takeMake = ['POST', `/v1/tenants/${TENANT}/content/production/take`, { kinds: ['make'] }];
     const content = `/v1/tenants/${TENANT}/brands/${BRAND}/content`;
     expect(requests).toEqual([
       take,
-      take,
+      takeMake,
       ['POST', `${content}/production/${order.jobId}/report`, report],
       ['POST', `${content}/ideas`, ideas],
       ['GET', `${content}/production/looks`, undefined],
@@ -168,6 +169,18 @@ describe('production queue over MCP', () => {
       workshop: WORKSHOP,
       takenLooks: [PIECE_LOOK],
     });
+    await client.close();
+  });
+
+  it('takes only the kinds a shift asks for', async () => {
+    const api = fakeApi();
+    const client = await connect(api);
+    await take(client, { kinds: ['ideas'] });
+    expect(api.calls.find(({ method }) => method === 'takeProductionJob')?.args.slice(1)).toEqual([
+      TENANT,
+      ['ideas'],
+    ]);
+    expect((await take(client, { kinds: ['video'] })).isError).toBe(true);
     await client.close();
   });
 

@@ -120,6 +120,15 @@ describe('content production routes', () => {
     }
   });
 
+  it('takes only the kinds asked for, and refuses a kind it does not know', async () => {
+    calls().length = 0;
+    await send({ method: 'POST', url: TAKE, payload: { kinds: ['ideas'] } });
+    expect(calls().at(-1)?.args.slice(1)).toEqual([['ideas']]);
+    for (const payload of [{ kinds: [] }, { kinds: ['video'] }, { kinds: ['make'], extra: 1 }]) {
+      expect((await send({ method: 'POST', url: TAKE, payload })).statusCode).toBe(400);
+    }
+  });
+
   it('passes a report on and refuses a malformed one', async () => {
     const url = `${BRAND}/production/${JOB_1}/report`;
     await send({ method: 'POST', url, payload: REPORT });
@@ -241,6 +250,8 @@ describe('createContentProductionAdapter', () => {
     expect(service.state).toHaveBeenCalledWith(ref);
     expect(await port.take(scope)).toEqual(ok(waiting));
     expect(service.take).toHaveBeenCalledWith({ tenantId: TENANT_A, actor });
+    await port.take(scope, ['make']);
+    expect(service.take).toHaveBeenLastCalledWith({ tenantId: TENANT_A, actor, kinds: ['make'] });
     service.take.mockResolvedValueOnce(ok(null));
     expect(await port.take(scope)).toEqual(ok(null));
   });

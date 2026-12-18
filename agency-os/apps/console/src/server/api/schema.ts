@@ -25816,7 +25816,7 @@ export type paths = {
     put?: never;
     /**
      * Take the workspace's oldest waiting production order
-     * @description The order is the caller’s for two hours; every report starts them again. An order whose worker went silent is handed out again, three times at most. `job` is null when nothing waits.
+     * @description The order is the caller’s for two hours; every report starts them again. An order whose worker went silent is handed out again, three times at most. `kinds` keeps to orders of those kinds, so a shift can cap how many clips render at once. `job` is null when nothing waits.
      */
     post: {
       parameters: {
@@ -25827,7 +25827,13 @@ export type paths = {
         };
         cookie?: never;
       };
-      requestBody?: never;
+      requestBody: {
+        content: {
+          'application/json': {
+            kinds: ('ideas' | 'make' | 'fix')[];
+          } | null;
+        };
+      };
       responses: {
         /** @description Default Response */
         200: {

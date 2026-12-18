@@ -153,6 +153,14 @@ export function registerContentProductionTools(
           .uuid()
           .optional()
           .describe('Only this workspace, from list_workspaces; every workspace when left out'),
+        kinds: z
+          .array(z.enum(['ideas', 'make', 'fix']))
+          .min(1)
+          .max(3)
+          .optional()
+          .describe(
+            'Only orders of these kinds, e.g. ["ideas"] while two clips already render; any kind when left out',
+          ),
       },
       outputSchema: {
         job: z.object(jobOutput).nullable(),
@@ -177,14 +185,14 @@ export function registerContentProductionTools(
       },
       annotations: WRITES,
     },
-    ({ tenantId }) =>
+    ({ tenantId, kinds }) =>
       run(async () => {
         const workspaces = (await api.workspaces(token)).filter(
           (workspace) => tenantId === undefined || workspace.tenantId === tenantId,
         );
         for (const workspace of workspaces) {
           const job = await api
-            .takeProductionJob(token, workspace.tenantId)
+            .takeProductionJob(token, workspace.tenantId, kinds)
             .catch((error: unknown) => {
               // A workspace where this person only reads has no orders for them.
               if (error instanceof ApiError && error.status === 403) return null;

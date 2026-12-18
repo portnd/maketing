@@ -60,8 +60,15 @@ export function createContentProductionAdapter(service: ProductionService): Cont
         await service.cancel({ ...item(scope, brandId, itemId), actor: actor(scope) }),
         toProductionJobDto,
       ),
-    take: async (scope) =>
-      map(await service.take({ tenantId: scope.tenantId, actor: actor(scope) }), orNull),
+    take: async (scope, kinds) =>
+      map(
+        await service.take({
+          tenantId: scope.tenantId,
+          actor: actor(scope),
+          ...(kinds !== undefined && { kinds }),
+        }),
+        orNull,
+      ),
     looks: (scope, brandId) => service.looks(brand(scope, brandId)),
     plan: async (scope, brandId, jobId, { attempt, plan }) =>
       map(

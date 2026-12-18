@@ -168,9 +168,10 @@ export function productionJobStore(trx: ScopedTransaction, tenantId: TenantId): 
       );
     },
 
-    async nextFreeForUpdate(now) {
+    async nextFreeForUpdate(now, kinds) {
       return one(
         await jobs()
+          .$if(kinds !== undefined, (query) => query.where('kind', 'in', [...(kinds ?? [])]))
           .where((eb) =>
             eb.or([
               eb('status', '=', 'queued'),

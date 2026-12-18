@@ -1588,7 +1588,11 @@ export interface ContentProductionPort {
     brandId: string,
     itemId: string,
   ): Promise<Result<ProductionJobDto, AppError>>;
-  take(scope: TenantAccessScope): Promise<Result<ProductionJobDto | null, AppError>>;
+  /** `kinds` keeps to orders of those kinds. */
+  take(
+    scope: TenantAccessScope,
+    kinds?: readonly ('ideas' | 'make' | 'fix')[],
+  ): Promise<Result<ProductionJobDto | null, AppError>>;
   report(
     scope: TenantAccessScope,
     brandId: string,

@@ -264,6 +264,14 @@ describe('production queue (PostgreSQL)', () => {
     expect(first.requestedAt < second.requestedAt).toBe(true);
   });
 
+  it('hands out only the kinds a shift asks for', async () => {
+    const made = await order(await piece());
+    const only = (kinds: readonly ('ideas' | 'make' | 'fix')[]) =>
+      production.take({ tenantId: ref.tenantId, actor: WORKER, kinds });
+    expect(value(await only(['ideas']))).toBeNull();
+    expect(value(await only(['fix', 'make']))).toMatchObject({ id: made.id, status: 'working' });
+  });
+
   it('never hands out another workspace’s order', async () => {
     await order(await piece());
     const stranger = await brand();

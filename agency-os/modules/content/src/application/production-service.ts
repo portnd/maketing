@@ -18,6 +18,7 @@ import {
   takeJob,
   type ProductionJob,
   type ProductionJobId,
+  type ProductionKind,
   type ProductionReport,
 } from '../domain/production.js';
 import type { BrandRef, BrandSource, ContentUnitOfWork, ItemRef } from './ports.js';
@@ -50,6 +51,8 @@ export interface ProductionService {
   take(command: {
     readonly tenantId: TenantId;
     readonly actor: Actor;
+    /** Only orders of these kinds, so a shift can cap how many clips render at once. */
+    readonly kinds?: readonly ProductionKind[];
   }): Promise<Result<ProductionJob | null, AppError>>;
   /** How the brand's newest pieces look: a new one shares most of its look with none of them. */
   looks(ref: BrandRef): Promise<Result<readonly PieceLook[], AppError>>;
@@ -147,7 +150,7 @@ export function createProductionService(deps: {
         const now = deps.clock.now();
         // Ends: every round closes one job for good, or returns.
         for (;;) {
-          const free = await tx.production.nextFreeForUpdate(now);
+          const free = await tx.production.nextFreeForUpdate(now, command.kinds);
           if (free === undefined) return ok(null);
           const taken = takeJob(free, command.actor, now);
           await tx.production.update(taken);
