@@ -65,7 +65,12 @@ Other commands: `node engine/setup.mjs` says what this computer can do. `--pace`
 
 ## A new picture or song
 
-Use the workshop's own first. To add one, its licence must allow advertising, and you write down the page, the maker and the date. Finish it as `guide/CRAFT.md` says, sign it off, and store it with `add_workshop_file`, together with the changed `library.json`. The next worker starts richer.
+Use the workshop's own first. When it lacks what the piece needs, find it yourself; do not wait to be sent pictures. Choose as carefully as the approved pieces were made, so the piece passes the first time:
+
+- Where: libraries whose free licence allows advertising, such as Unsplash and Pexels. Never a paid service, never "editorial use only", never a picture taken from somebody's post. Read the licence page and write down the page, the maker, the licence and the date in `library.json`.
+- What may be found: hands and nails in the brand's style, things, places, textures. Never the brand's own work: its real products and sets, a collection, its place, its staff or customers come only from the brand. A found person is never called a customer or staff, a found hand is never called the brand's work, and no price stands beside it.
+- Before you choose, lay ten or more side by side and hold the best beside `reference/`: the same light and care, sharp at full size where the product is, a natural skin tone, every finger counted and standing right, no logo, watermark or text, nothing that looks like a spent picture. A nail salon's found nails are clean, short or medium gel unless the brief says otherwise; never art or extensions beside a price for plain colour.
+- Then finish it as `guide/CRAFT.md` says, sign it off, and store it with `add_workshop_file`, together with the changed `library.json`. The next worker starts richer.
 
 When the piece is handed in, store its `worlds/`, `posts/` files and two or three stills under `reference/` the same way, but only for pieces a person has approved.
 

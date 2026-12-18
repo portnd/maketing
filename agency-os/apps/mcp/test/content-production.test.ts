@@ -371,6 +371,7 @@ describe('production queue over MCP', () => {
       'No paid service',
       'The reference pieces win over the brief',
       'posts/<itemId>.json',
+      'find them yourself',
       'never rebuild a piece from its finished pictures',
     ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
@@ -383,6 +384,7 @@ describe('production queue over MCP', () => {
       'ต้องถ่ายรูปเพิ่ม',
       'one thing for the reader to do',
       'also for a new occasion',
+      'look for it yourself',
       'A hand moves only in real footage',
     ]) {
       expect(IDEA_STEPS).toContain(rule);
