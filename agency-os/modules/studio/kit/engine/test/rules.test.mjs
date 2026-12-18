@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { ruleFiles, loadRule, applyRules } from '../rules.mjs';
+
+const HOUSE = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'rules');
+const rule = (name) => loadRule(path.join(HOUSE, name + '.mjs'), HOUSE);
+const brand = {
+  shopLabel: 'Shop • Town',
+  end: { word: 'Shop', punch: 'Nails', lines: ['Mall, 2nd floor', 'LINE: @shop'] },
+};
+const lib = { nails: { kind: 'stock', nails: true }, cup: { kind: 'stock' } };
+const film = (o) => ({
+  post: { caption: '' },
+  brand,
+  lib,
+  secs: 24,
+  runs: [],
+  samples: [],
+  frames: [],
+  ...o,
+});
+
+test('every house rule says what was said and the rule it became', async () => {
+  const files = ruleFiles(HOUSE);
+  assert.ok(files.length >= 4);
+  for (const f of files) {
+    const r = await loadRule(f, HOUSE);
+    assert.ok(r.said && r.rule, f);
+  }
+});
+
+test('a rule that breaks or answers wrongly is a problem, not a pass', () => {
+  const broken = {
+    name: 'b',
+    rule: 'r',
+    check: () => {
+      throw new Error('boom');
+    },
+  };
+  const odd = { name: 'o', rule: 'r', check: () => 'yes' };
+  assert.deepEqual(applyRules([broken, odd], film({})), [
+    'b broke: boom',
+    'o broke: check() must return a list',
+  ]);
+});
+
+test('a brand rule is loaded from its own folder and refused without said and rule', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-'));
+  fs.writeFileSync(path.join(dir, 'a.mjs'), 'export default { check: () => [] };');
+  await assert.rejects(loadRule(path.join(dir, 'a.mjs'), dir), /exports \{ said, rule, check/);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('the address under a headline in a clip fails, in the closing sign it passes', async () => {
+  const r = await rule('address-in-sign');
+  const under = film({
+    runs: [
+      { text: 'NEW NAILS', from: 0, to: 4 },
+      { text: 'Mall, 2nd floor', from: 1, to: 4 },
+    ],
+  });
+  const end = film({
+    runs: [
+      { text: 'NEW NAILS', from: 0, to: 4 },
+      { text: 'Shop', from: 19, to: 24 },
+      { text: 'Mall, 2nd floor', from: 19.5, to: 24 },
+    ],
+  });
+  assert.equal(applyRules([r], under).length, 1);
+  assert.deepEqual(applyRules([r], end), []);
+});
+
+test('a clip without nails, or with nails only late, fails', async () => {
+  const r = await rule('product-first');
+  const s = (t, ...pics) => ({ t, words: [], pics });
+  assert.match(applyRules([r], film({ samples: [s(0, 'cup'), s(20, 'cup')] }))[0], /never shows/);
+  assert.match(
+    applyRules([r], film({ samples: [s(0, 'cup'), s(15, 'nails')] }))[0],
+    /first shows at 15/,
+  );
+  assert.deepEqual(applyRules([r], film({ samples: [s(0, 'cup'), s(3, 'nails')] })), []);
+});
+
+test('the same hand filling every feed picture fails', async () => {
+  const r = await rule('feed-not-one-hand');
+  const f = (n, share) => ({ fmt: 'feed', n, words: [], pics: [{ id: 'nails', k: 1, share }] });
+  assert.equal(applyRules([r], film({ frames: [f(1, 0.5), f(2, 0.52), f(3, 0.5)] })).length, 1);
+  assert.deepEqual(applyRules([r], film({ frames: [f(1, 0.5), f(2, 0.2), f(3, 0.5)] })), []);
+});
+
+test('words that tell the reader not to call fail, an invitation passes', async () => {
+  const r = await rule('invite');
+  assert.equal(applyRules([r], film({ post: { caption: 'ไม่ต้องโทร ทักแชทได้เลย' } })).length, 1);
+  assert.deepEqual(applyRules([r], film({ post: { caption: 'ทัก LINE จองคิวได้เลย' } })), []);
+});

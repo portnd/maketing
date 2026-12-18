@@ -29,8 +29,11 @@ export const MAX_WORKSHOP_BYTES = 1024 * 1024 * 1024;
 const SEGMENT = '[A-Za-z0-9][A-Za-z0-9._-]*';
 const PATH = new RegExp(`^(?:${SEGMENT}/){0,5}${SEGMENT}$`);
 const DATA = /\.(?:md|txt|json|jpe?g|png|mp3|m4a|mp4|mov|woff2|ttf|otf)$/;
-/** A world is a drawing that runs in a browser page; nothing else in a workshop is code. */
-const WORLD = /^worlds\/[A-Za-z0-9_-]+\.js$/;
+/**
+ * The only code a workshop holds: a world, a drawing that runs in a browser page, and a rule, a check
+ * of the brand's pieces that the studio's engine runs. Both run on the worker's own computer.
+ */
+const WORLD = /^(?:worlds\/[A-Za-z0-9_-]+\.js|rules\/[A-Za-z0-9_-]+\.mjs)$/;
 /** The house's own folders: their files are reviewed and shipped with the code. */
 const HOUSE = /^(?:engine|guide)(?:\/|$)/i;
 

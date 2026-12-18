@@ -10,14 +10,16 @@ import os from 'os';
 import { fileURLToPath } from 'url';
 import { checkWords, checkFinish, holds, checkBrand } from './check.mjs';
 import { tool, chrome } from './setup.mjs';
-import { checkPace, checkSlow, play, songBeats } from './pace.mjs';
+import { checkPace, checkSlow, play, songBeats, runs as runsOf } from './pace.mjs';
 import { checkSeen, checkFilm, checkVariety } from './variety.mjs';
+import { ruleFiles, loadRule, applyRules } from './rules.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   ROOT = path.dirname(HERE),
   J = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const args = process.argv.slice(2),
   clip = args.includes('--clip'),
   look = args.includes('--look') && args[args.indexOf('--look') + 1],
+  trying = args.includes('--rule') && args[args.indexOf('--rule') + 1],
   FPS = 30;
 const brand = J('brand.json'),
   lib = J('pictures/library.json'),
@@ -28,6 +30,12 @@ const posts = fs
     .sort()
     .map((f) => J('posts/' + f)),
   mine = posts.filter((p) => p.world && (args[0] === 'all' || p.id === args[0]));
+// --rule tries one new rule on every post asked for, and nothing else
+const rules = trying
+  ? [await loadRule(trying, ROOT)]
+  : await Promise.all(
+      ruleFiles(path.join(HERE, 'rules'), path.join(ROOT, 'rules')).map((f) => loadRule(f, ROOT)),
+    );
 const wrong = checkBrand(brand);
 if (wrong.length) {
   console.log('brand.json: ' + wrong.join('; '));
@@ -96,7 +104,7 @@ const hash = (id) =>
 let failed = 0;
 try {
   for (const post of mine) {
-    if (post.stills && (clip || args.includes('--pace'))) {
+    if (post.stills && (clip || args.includes('--pace') || trying)) {
       console.log(post.id + ' is pictures only: it has no film');
       continue;
     }
@@ -107,7 +115,8 @@ try {
       made = [],
       said = new Set();
     // looks pile up, so a feed look and a story look of the same beats can be opened side by side
-    if (!look && !args.includes('--pace')) fs.rmSync(dir, { recursive: true, force: true });
+    if (!look && !args.includes('--pace') && !trying)
+      fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     await size(1920);
     await send('Page.navigate', { url: 'file://' + path.join(HERE, 'stage.html') + '?' + id }, S);
@@ -144,18 +153,48 @@ try {
         const p = play(info.scenes, s);
         return `draw(${p.b},'story',${p.push})`;
       };
+    let samples = [];
+    const frames = [];
     const timeLines = async () => {
       const s = [];
       await size(1920);
       for (let b = 0; b < B; b += 0.125) {
         await ev(`only(null,'');${frame(b)}`);
+        const m = await ev('seen()');
         s.push({
           t: (b * 60) / song.bpm,
-          words: (await ev('seen()')).words.filter((x) => x.role !== 'shop').map((x) => x.text),
+          words: m.words.filter((x) => x.role !== 'shop').map((x) => x.text),
+          pics: m.pics.filter((p) => p.share > 0.01).map((p) => p.id),
         });
       }
+      samples = s;
       return checkPace(s, secs, known);
     };
+    const filmOf = (runs) => ({ post, brand, lib, secs, runs, samples, frames });
+    if (trying) {
+      const p = post.stills ? { runs: [] } : await timeLines();
+      for (const [f, list] of [
+        ['feed', info.feed],
+        ['story', info.keys],
+      ])
+        for (const [i, b] of list.entries()) {
+          await size(f === 'feed' ? 1350 : 1920);
+          await ev(`only(null,'');draw(${b},'${f}');ready()`);
+          const m = await ev('seen()');
+          frames.push({
+            fmt: f,
+            n: i + 1,
+            beat: b,
+            t: post.stills ? 0 : (b * 60) / song.bpm,
+            words: m.words,
+            pics: m.pics,
+          });
+        }
+      const found = applyRules(rules, filmOf(p.runs));
+      console.log(found.length ? `FAILS   ${id}\n   - ${found.join('\n   - ')}` : `passes  ${id}`);
+      if (found.length) failed++;
+      continue;
+    }
     if (args.includes('--pace')) {
       const p = await timeLines();
       console.log(`\n${id}  ${secs.toFixed(1)} s, ${song.bpm} bpm`);
@@ -196,6 +235,14 @@ try {
           await ev(`only(null,'')`);
         }
         checkSeen(m, f, brand).forEach((x) => bad.push(`${f} ${i + 1} (beat ${b}): ${x}`));
+        frames.push({
+          fmt: f,
+          n: i + 1,
+          beat: b,
+          t: post.stills ? 0 : (b * 60) / song.bpm,
+          words: m.words,
+          pics: m.pics,
+        });
       }
     const asOld = {
       ...post,
@@ -218,6 +265,7 @@ try {
         ];
       })()),
     );
+    bad.push(...applyRules(rules, filmOf(post.stills ? [] : runsOf(samples, secs))));
     if (clip && !bad.length) {
       await size(1920);
       const seq = path.join(tmp, id),

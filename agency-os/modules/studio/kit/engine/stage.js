@@ -318,10 +318,21 @@ window.seen = () => {
       };
     })
     .filter((w) => w.x + w.w > 0 && w.x < F.w && w.y + w.h > 0 && w.y < F.h);
-  const pics = [...r.querySelectorAll('img[data-k]')].map((e) => ({
-    id: e.dataset.pic,
-    k: e.getBoundingClientRect().width && (+e.dataset.k * 1200) / e.naturalWidth,
-  }));
+  const pics = [...r.querySelectorAll('img[data-k]')].map((e) => {
+    const g = e.getBoundingClientRect();
+    let seen = true;
+    for (let p = e; p && p !== r; p = p.parentElement)
+      if (+getComputedStyle(p).opacity < 0.5 || getComputedStyle(p).visibility === 'hidden')
+        seen = false;
+    // how much of the frame the picture covers where it can be seen, 0 when it is off the page
+    const w = Math.max(0, Math.min(g.right, F.w) - Math.max(g.left, 0)),
+      h = Math.max(0, Math.min(g.bottom, F.h) - Math.max(g.top, 0));
+    return {
+      id: e.dataset.pic,
+      k: g.width && (+e.dataset.k * 1200) / e.naturalWidth,
+      share: seen ? (w * h) / (F.w * F.h) : 0,
+    };
+  });
   return { words, pics, h: F.h };
 };
 window.only = (n, cls) => {

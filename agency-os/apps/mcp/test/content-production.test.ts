@@ -372,6 +372,8 @@ describe('production queue over MCP', () => {
       'The reference pieces win over the brief',
       'posts/<itemId>.json',
       'find them yourself',
+      'Every fault becomes a rule',
+      'every new rule in rules/',
       'never rebuild a piece from its finished pictures',
     ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
