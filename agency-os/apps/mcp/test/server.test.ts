@@ -1193,6 +1193,27 @@ describe('MCP server over HTTP', () => {
     await client.close();
   });
 
+  it('offers the night shift with safe caps', async () => {
+    const client = await connect(await issuer.token());
+    const text = async (args: Record<string, string>) => {
+      const prompt = await client.getPrompt({ name: 'night_shift', arguments: args });
+      const content = prompt.messages[0]?.content;
+      return content?.type === 'text' ? content.text : '';
+    };
+    expect(await text({ folder: '/night', clipsAtOnce: '9', ideasAtOnce: 'x' })).toContain(
+      'At most 2 workers on make and fix orders at once',
+    );
+    const custom = await text({
+      folder: '/night',
+      clipsAtOnce: '1',
+      ideasAtOnce: '0',
+      stopAt: '05:30',
+    });
+    expect(custom).toContain('At most 1 workers');
+    expect(custom).toContain('at most 0 on idea orders');
+    expect(custom).toContain('After 05:30');
+  });
+
   it('offers the draft_brand_profile prompt with the reviewed drafting rules', async () => {
     const client = await connect(await issuer.token());
     const { prompts } = await client.listPrompts();
@@ -1205,6 +1226,7 @@ describe('MCP server over HTTP', () => {
       'draft_outreach_message',
       'draft_proposal',
       'launch_intake',
+      'night_shift',
       'onboard_brand',
       'produce_media',
       'progress_report',
