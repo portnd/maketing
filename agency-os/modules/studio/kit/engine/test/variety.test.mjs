@@ -26,6 +26,16 @@ test('a post may share a part or two with another, never most of its look', () =
     [],
   );
 });
+test('a brand with a locked look keeps its ground and face, and varies the rest', () => {
+  const brand = { look: { kept: ['ground', 'typeface'] } },
+    a = { id: 'a', music: '1', look: look() },
+    b = { id: 'b', music: '2', look: look({ motion: 'n' }) };
+  assert.deepEqual(checkVariety(a, [b], brand), []);
+  assert.deepEqual(checkVariety(a, [{ ...b, music: '1', look: look() }], brand), [
+    'the same template as b: motion, opening, song',
+  ]);
+  assert.equal(checkVariety(a, [b], {}).length, 1);
+});
 test('a post without a named look fails', () =>
   assert.equal(checkVariety({ id: 'a' }, []).length, 4));
 test("a film needs a licensed song, 15 to 34 seconds, five frames and the brand's work", () => {

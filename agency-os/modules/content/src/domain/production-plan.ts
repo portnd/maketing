@@ -84,6 +84,26 @@ export function groundsAlike(one: string, other: string): boolean {
   return Math.min(turn, 360 - turn) < 18 && Math.abs(a.light - b.light) < 0.2;
 }
 
+/**
+ * The look parts a brand keeps the same on every piece, from its workshop's brand.json
+ * (`look.kept`). A brand with a locked look varies inside it; nothing kept when the file says
+ * nothing or cannot be read.
+ */
+export function keptLookOf(brandJson: string): LookPart[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(brandJson);
+  } catch {
+    return [];
+  }
+  const look: unknown =
+    typeof parsed === 'object' && parsed !== null ? (parsed as { look?: unknown }).look : undefined;
+  const kept: unknown =
+    typeof look === 'object' && look !== null ? (look as { kept?: unknown }).kept : undefined;
+  if (!Array.isArray(kept)) return [];
+  return LOOK_PARTS.filter((part) => kept.includes(part));
+}
+
 const plain = (value: string) => value.trim().toLowerCase();
 const same = (part: LookPart, one: string, other: string): boolean =>
   part === 'ground' ? groundsAlike(one, other) : plain(one) === plain(other);
@@ -91,10 +111,12 @@ const same = (part: LookPart, one: string, other: string): boolean =>
 /**
  * The plan, tidied, or what is wrong with it: `plan_incomplete` names the field, and
  * `look_repeats` names the parts it shares with an earlier piece that shares most of its look.
+ * Parts the brand keeps are not compared; the others must not all repeat.
  */
 export function createPlan(
   input: ProductionPlan,
   earlier: readonly PieceLook[],
+  kept: readonly LookPart[] = [],
 ): Result<ProductionPlan, AppError> {
   const bad = (text: string, max: number) => text === '' || charLength(text) > max;
   const trimmed = (lines: readonly string[]) => lines.map((line) => line.trim());
@@ -137,9 +159,11 @@ export function createPlan(
   for (const part of LOOK_PARTS) {
     if (bad(look[part], MAX_PLAN_LINE_CHARS)) return err(invalid(`look.${part}`, 'name it'));
   }
-  for (const piece of earlier) {
-    const shared = LOOK_PARTS.filter((part) => same(part, look[part], piece[part]));
-    if (shared.length >= MAX_SHARED_LOOK_PARTS) {
+  const varied = LOOK_PARTS.filter((part) => !kept.includes(part));
+  const most = Math.min(MAX_SHARED_LOOK_PARTS, varied.length);
+  for (const piece of most === 0 ? [] : earlier) {
+    const shared = varied.filter((part) => same(part, look[part], piece[part]));
+    if (shared.length >= most) {
       return err(
         new AppError(
           'CONFLICT',

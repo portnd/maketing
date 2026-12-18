@@ -1,5 +1,7 @@
 # Craft: numbers you can check
 
+These are the house's lines for a brand without a look of its own. When the brand's `STANDARD.md` locks a look (its ground, its typeface, a caption box, a pale ground), the look wins and the lines below that fight it give way. Spelling, the frame, safe zones, sizes you can read and reading time never give way.
+
 ## The frame
 
 - Feed 1080 x 1350, story and clip 1080 x 1920. Words stay 40 px off the sides, below 250 px and above 1590 px in a story.

@@ -27,9 +27,18 @@ export const alike = (a, b) => {
 // Vary the look, never the same template again (founder, 18 Dec 2026): a post may share a part or two
 // with another (ground, headline face, way of moving, opening subject, song), not most of them.
 export const MOST = 3;
-export function checkVariety(post, posts) {
+// A brand with a locked look keeps some parts on every piece (brand.json look.kept, e.g.
+// ["ground", "typeface"]); those are not compared, and the free parts must not all repeat.
+export const keptOf = (brand = {}) =>
+  (Array.isArray(brand.look?.kept) ? brand.look.kept : [])
+    .map((k) => (k === 'typeface' ? 'face' : k))
+    .filter((k) => LOOK.includes(k));
+export function checkVariety(post, posts, brand = {}) {
   const out = [],
-    L = post.look || {};
+    L = post.look || {},
+    kept = keptOf(brand),
+    free = [...LOOK.filter((k) => !kept.includes(k)), 'song'],
+    most = Math.min(MOST, free.length);
   for (const k of LOOK) if (!L[k]) out.push(`look.${k} is not named`);
   for (const o of posts) {
     if (o.id === post.id || !o.look) continue;
@@ -37,8 +46,8 @@ export function checkVariety(post, posts) {
       ...(L.ground && o.look.ground && alike(L.ground, o.look.ground) ? ['ground'] : []),
       ...LOOK.slice(1).filter((k) => L[k] && L[k] === o.look[k]),
       ...(post.music && post.music === o.music ? ['song'] : []),
-    ];
-    if (shared.length >= MOST) out.push(`the same template as ${o.id}: ${shared.join(', ')}`);
+    ].filter((k) => free.includes(k));
+    if (shared.length >= most) out.push(`the same template as ${o.id}: ${shared.join(', ')}`);
   }
   return out;
 }

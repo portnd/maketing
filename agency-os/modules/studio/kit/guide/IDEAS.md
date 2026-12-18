@@ -45,6 +45,8 @@ Start from the message and ask: **what thing in life already says this?** The th
 
 All of these were made here, and all were refused: a photo with words laid over it. A flat colour block with a photo under it. A giant number. Rounded cards. A cut-out hand on a flat colour with a big slogan. A style borrowed from a reference without its thought. The same layout in another colour.
 
+A brand whose `STANDARD.md` locks a look has its format already: when that is a fashion photo with type set around the sitter, it is no fault. The idea then lives in the sitter, the pose, the crop and the words, and the look stays.
+
 ## Finding more than one
 
 Write ten things from life, fast. Throw away the first three: everyone has those. Look in other trades: kitchens, stations, sports, school, post, games, shops, weather, printed matter. Prefer a thing with a **moment** in it: something that prints, opens, peels, fills, flips, lands, switches. The moment is the film.

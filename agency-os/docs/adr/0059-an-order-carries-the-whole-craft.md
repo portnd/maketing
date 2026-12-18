@@ -108,3 +108,19 @@ The founder clarified three things after the first queue trials:
   song as a fifth part. A song may come back when the library has nothing else that fits. Before
   anything is drawn, `engine/repeat.mjs` refuses an offer whose facts were all said before, and an
   ideas group may hold a single idea, since a quota of three bred repeats.
+
+### Amendment, 18 Dec 2026 (evening): a brand may lock its look
+
+The founder locked Faculty Nails to the first draft the client liked: one sky-blue studio ground,
+a Didone headline with an italic accent, a white caption box with a black brand tag. The house
+variety rules had pushed every later piece away from it.
+
+- **The brand's standard wins.** `STANDARD.md` already outranked the guide; CRAFT, IDEAS, REVIEW,
+  START and the MCP art direction now say plainly that a look it locks is kept on every piece and
+  that house lines which fight it give way. Truth, spelling, the frame and reading time do not.
+  Leaving a locked look is a fault for that brand.
+- **`brand.json` `look.kept`** names the parts kept on purpose (e.g. `["ground", "typeface"]`). The
+  API reads it from the workshop when a plan is written and compares only the other parts; they may
+  not all repeat. The engine does the same, with the song as one of the free parts. A brand
+  without the key is checked as before. The workshop is the team's, so the key is set by people,
+  not by a worker's guess; the reviewer still judges every piece.

@@ -50,6 +50,7 @@ import {
   createMetaChannelDirectory,
   createIdeaService,
   createProductionService,
+  keptLookOf,
   createPublishingService,
   createKyselyContentUnitOfWork,
   createContentReportingFacts,
@@ -618,6 +619,11 @@ const app = await buildApp({
       brands: createContentBrandSource(brandBrain),
       ids: uuidV7Generator,
       clock: systemClock,
+      // A brand with a locked look names the parts it keeps in its workshop's brand.json.
+      keptLook: async (ref) => {
+        const file = await workshop?.service.read({ ...ref, path: 'brand.json' });
+        return file?.ok === true ? keptLookOf(file.value.text) : [];
+      },
     }),
   ),
   contentIdeas: createContentIdeasAdapter(

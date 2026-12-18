@@ -253,7 +253,7 @@ try {
       ...checkWords(asOld, brand, lib),
       ...checkFinish(asOld, lib, hash),
       ...checkFilm(post, { ...info, beats: B }, lib, songs, brand),
-      ...checkVariety(post, posts),
+      ...checkVariety(post, posts, brand),
       ...(await (async () => {
         if (post.stills) return [];
         const p = await timeLines();
