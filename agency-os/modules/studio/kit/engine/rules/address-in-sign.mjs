@@ -1,9 +1,15 @@
-// In a clip, the address and the contact come with the closing sign, never while a headline is up.
-// Stills are left out: approved piece 03 sets the address under its last line on a feed picture.
+// The address and the contact belong to the closing sign and the caption. Founder: "The location
+// should not be here". Research, 18 Dec 2026: no platform guide puts an address on screen during an ad;
+// Meta and local-business guides put it in the caption, the profile and the call to action, one
+// message per picture, and an end card that says what you get and what to do.
 export default {
   said: 'The location should not be here (it stood under the headline)',
-  rule: 'in a clip, address and contact come with the closing sign',
-  check({ brand, runs }) {
+  rule: 'address and contact only in the closing sign of a clip, on the last picture of a set, and in the caption',
+  exempt: {
+    '03-eight-am':
+      'approved before the research; its sixth story sets the address under GOOD MORNING',
+  },
+  check({ brand, runs, frames }) {
     const end = brand.end ?? {};
     const lines = end.lines ?? [];
     const sign = [end.word, end.punch, ...lines, brand.shopLabel].filter(Boolean);
@@ -16,6 +22,13 @@ export default {
           out.push(
             `"${a.text}" stands with "${r.text}" at ${Math.max(a.from, r.from).toFixed(1)} s`,
           );
+    for (const fmt of ['feed', 'story']) {
+      const mine = frames.filter((f) => f.fmt === fmt);
+      for (const f of mine.slice(0, -1)) {
+        const w = f.words.find((x) => x.role !== 'shop' && isAddress(x.text));
+        if (w) out.push(`${fmt} ${f.n}: "${w.text}" stands before the last picture`);
+      }
+    }
     return [...new Set(out)];
   },
 };

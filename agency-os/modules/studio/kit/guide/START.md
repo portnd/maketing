@@ -68,7 +68,7 @@ Other commands: `node engine/setup.mjs` says what this computer can do. `--pace`
 A fault that somebody had to point out must never need pointing out again. Whenever the team, the client or a reviewer finds one, before you repair the piece:
 
 1. Write it as a rule in `rules/<short-name>.mjs`, as `engine/rules.mjs` explains: what was said, word for word; the rule it became; and a `check(film)` that measures it on the clip, its lines, its pictures and its stills. The house's own rules in `engine/rules/` are examples.
-2. Prove it: `node engine/film.mjs all --rule rules/<short-name>.mjs` must pass every approved piece in `posts/` and fail the piece it was written for. When it fails an approved piece, the rule is wrong, not the piece: make it more exact. Never loosen a house rule to let a piece through.
+2. Prove it: `node engine/film.mjs all --rule rules/<short-name>.mjs` must pass every approved piece in `posts/` and fail the piece it was written for. When it fails an approved piece, the rule is wrong, not the piece: make it more exact. Never loosen a house rule to let a piece through. Only a rule the founder or research sets over approved work may name the older pieces it does not judge, in `exempt`, each with why.
 3. A fault no number can catch (a joke that falls flat, a word that sounds rude) goes as one line, with what was said, into `STANDARD.md` under "What was refused".
 4. Then repair the piece. `film.mjs` runs every rule, the house's and the brand's, on every piece from now on.
 5. Store the rule, or the changed `STANDARD.md`, with `add_workshop_file`, and name it in the report of the order, so the next worker starts with it.

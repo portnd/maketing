@@ -1,6 +1,8 @@
 // Rules: every fault a person found becomes a check, so no worker makes it again. A rule is a file
 // in engine/rules/ (the house, for every brand) or rules/ (this brand), with a default export:
 //   { said: 'what was said, word for word', rule: 'the rule it became', check(film) { return ['problem', ...] } }
+// `exempt: { '<post id>': 'why' }` names approved pieces made before the rule that it does not judge.
+// Only for a rule set by research or by the founder over approved work; never to let a new piece through.
 // film: { post, brand, lib, secs, runs, samples, frames }
 //   runs: [{ text, from, to }]  each line of the clip and how long it stands (seconds)
 //   samples: [{ t, words: [text], pics: [picture id] }]  eight looks a beat
@@ -33,6 +35,7 @@ export async function loadRule(file, root = process.cwd()) {
 export function applyRules(rules, film) {
   const out = [];
   for (const r of rules) {
+    if (r.exempt && Object.hasOwn(r.exempt, film.post?.id)) continue;
     let found;
     try {
       found = r.check(film);

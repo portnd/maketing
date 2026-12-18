@@ -72,6 +72,15 @@ test('the address under a headline in a clip fails, in the closing sign it passe
   });
   assert.equal(applyRules([r], under).length, 1);
   assert.deepEqual(applyRules([r], end), []);
+  const word = (text) => ({ text, role: 'label' });
+  const still = (n, ...texts) => ({ fmt: 'feed', n, words: texts.map(word), pics: [] });
+  const early = film({
+    frames: [still(1, 'NEW NAILS', 'Mall, 2nd floor'), still(2, 'Shop', 'Mall, 2nd floor')],
+  });
+  assert.match(
+    applyRules([r], early)[0],
+    /feed 1: "Mall, 2nd floor" stands before the last picture/,
+  );
 });
 
 test('a clip without nails, or with nails only late, fails', async () => {
