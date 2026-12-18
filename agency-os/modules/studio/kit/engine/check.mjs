@@ -58,6 +58,10 @@ export function checkWords(post, brand, lib, today = new Date()) {
       out.push(`${s.picture}: ${p.status}`);
     if (p.use === 'campaign' && !post.campaign)
       out.push(`${s.picture}: loud picture, campaign posts only`);
+    // the house world was tried on every picture once (library `houseLook`): one that has no clean place there
+    // is not laid in it, so no worker finds that out a piece at a time
+    if (post.world === 'cut' && p.houseLook?.fits === false)
+      out.push(`${s.picture}: does not fit the house look: ${p.houseLook.why}`);
     if (s.word && s.word.length > 14) out.push(`headline "${s.word}" is longer than 14 letters`);
   }
   const used = post.scenes.map((s) => s.picture);

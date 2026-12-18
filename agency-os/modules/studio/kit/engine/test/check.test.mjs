@@ -18,6 +18,13 @@ const lib = {
   raw: { kind: 'stock', use: 'core' },
   cup: { kind: 'work', cut: true, use: 'core', hold: 'ask the client' },
   old: { kind: 'stock', page: 'u', licenceChecked: 'd', use: 'core', status: 'reserve: broken' },
+  black: {
+    kind: 'stock',
+    page: 'u',
+    licenceChecked: 'd',
+    use: 'core',
+    houseLook: { fits: false, why: 'the black tag melts into the black jacket' },
+  },
 };
 const post = (o = {}, s = {}) => ({
   id: 'x',
@@ -135,4 +142,12 @@ test('a brand file must hold what every piece needs', () => {
   );
   assert.equal(checkBrand({}).length, 5);
   has(checkBrand({ facts: {} }), 'facts.place');
+});
+
+test('a picture that does not fit the house look is refused in the house world only', () => {
+  has(
+    checkWords(post({ world: 'cut' }, { picture: 'black' }), brand, lib),
+    'does not fit the house look',
+  );
+  assert.deepEqual(checkWords(post({ world: 'pace' }, { picture: 'black' }), brand, lib), []);
 });
