@@ -6,15 +6,15 @@ The founder has set no house format. The nine reference pieces are all one forma
 
 Some formats to start from; a new one is welcome, given a short name:
 
-| Format               | What it is                                                                       | Needs                                     |
-| -------------------- | -------------------------------------------------------------------------------- | ----------------------------------------- |
-| thing from life      | an everyday thing that already says the message carries the whole piece (below)  | drawing with care                         |
-| the work up close    | the product itself, large and sharp, its detail, texture or shine is the show    | sharp photos or footage of the work       |
-| one hand, many looks | the same subject changing look on the beat                                       | several sharp pictures of one kind        |
-| a list               | three to five tips, reasons or choices, one per page                             | facts or know-how the brand stands behind |
-| how it is done       | the steps of the service in order                                                | real footage of the shop at work          |
-| a question answered  | a buyer's real worry, answered plainly                                           | the worry, from research or the brand     |
-| a trend              | a format moving on Reels or TikTok now (`list_trends`), in the brand's own taste | its source, and nothing copied whole      |
+| Format               | What it is                                                                       | Needs                                                                              |
+| -------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| thing from life      | an everyday thing that already says the message carries the whole piece (below)  | drawing with care                                                                  |
+| the work up close    | the product itself, large and sharp, its detail, texture or shine is the show    | sharp photos or footage of the work, the brand's or found                          |
+| one hand, many looks | the same subject changing look on the beat                                       | several sharp pictures of one kind                                                 |
+| a list               | three to five tips, reasons or choices, one per page                             | facts or know-how the brand stands behind                                          |
+| how it is done       | the steps of the service in order                                                | footage of the shop at work, or found footage of the kind, never called the shop's |
+| a question answered  | a buyer's real worry, answered plainly                                           | the worry, from research or the brand                                              |
+| a trend              | a format moving on Reels or TikTok now (`list_trends`), in the brand's own taste | its source, and nothing copied whole                                               |
 
 Whatever the format: one message, the product real and well seen, the brand's name and closing sign, and the finish of the reference pieces. No AI-moving hands, and no staff or customers that are not the brand's own.
 
