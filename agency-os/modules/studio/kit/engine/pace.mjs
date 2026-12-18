@@ -85,7 +85,8 @@ export const checkSlow = (R, end) => {
 };
 // A page waiting to be read must not stand still (founder, 18 Dec 2026: three pieces in a row held a page
 // about 5 s with only the 3% push-in). Before the closing sign, the frame changes at least every HOLD
-// seconds: a new line, a new picture, or a picture that moves or grows by MOVE of its own size.
+// seconds: a new picture, or a picture that moves or grows by MOVE of its own size; on a page with no
+// photo, a new line.
 export const STILL = { hold: 3.5, move: 0.08 };
 const moved = (a, b) => {
   const [x, y, w, h] = a,
@@ -98,22 +99,32 @@ const moved = (a, b) => {
     Math.abs(H - h) > STILL.move * Math.max(h, 1)
   );
 };
+// A new caption under the same photo is no change to the eye (a price page held 8 s that way, 18 Dec 2026):
+// words count only on a page that has no photo.
 const differs = (a, b) => {
-  const key = (s) => [...s.words].sort().join('|') + '#' + [...s.pics].sort().join('|');
-  if (key(a) !== key(b)) return true;
+  const key = (l) => [...l].sort().join('|');
+  if (key(a.pics) !== key(b.pics)) return true;
+  if (!a.pics.length && key(a.words) !== key(b.words)) return true;
   const there = new Map((a.boxes?.pics ?? []).map((p) => [p.id, p.box]));
   return (b.boxes?.pics ?? []).some((p) => there.has(p.id) && moved(there.get(p.id), p.box));
 };
 // samples: [{ t, words, pics, boxes: { pics: [{ id, box: [x, y, w, h] }] } }] in order.
+// The closing sign is where the photos end for good; a sign over a photo is taken as the last SLOW.sign seconds.
+export const signAt = (samples, end) => {
+  const last = samples.findLastIndex((s) => s.pics.length);
+  return last >= 0 && last < samples.length - 1 ? samples[last + 1].t : end - SLOW.sign;
+};
 export const checkStill = (samples, end) => {
-  const body = samples.filter((s) => s.t < end - SLOW.sign),
+  const sign = signAt(samples, end),
+    body = samples.filter((s) => s.t < sign),
     bad = [];
   let from = body[0];
-  for (const s of body.slice(1).concat({ t: end - SLOW.sign, end: true })) {
+  for (const s of body.slice(1).concat({ t: sign, end: true })) {
     if (!s.end && !differs(from, s)) continue;
-    if (s.t - from.t > STILL.hold)
+    // the opening page may hold as long as CRAFT allows a first page (SLOW.first)
+    if (s.t - from.t > (from === body[0] ? SLOW.first : STILL.hold))
       bad.push(
-        `the frame stands still from ${from.t.toFixed(1)} s to ${s.t.toFixed(1)} s: change the crop, the pose or the picture at least every ${STILL.hold} s (a push-in of a few percent is not a change)`,
+        `the frame stands still from ${from.t.toFixed(1)} s to ${s.t.toFixed(1)} s: change the crop, the pose or the picture at least every ${STILL.hold} s, the opening by ${SLOW.first} s (a push-in of a few percent or a new caption under the same photo is not a change)`,
       );
     from = s;
   }

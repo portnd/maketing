@@ -137,7 +137,7 @@ test('a page that only creeps closer stands still; a new crop or line moves it o
   });
   const creep = [0, 1, 2, 3, 4, 5].map((t) => at(t, ['ONE'], [0, 0, 1000 + 5 * t, 1000 + 5 * t]));
   assert.deepEqual(checkStill(creep, 20), [
-    'the frame stands still from 0.0 s to 13.5 s: change the crop, the pose or the picture at least every 3.5 s (a push-in of a few percent is not a change)',
+    'the frame stands still from 0.0 s to 13.5 s: change the crop, the pose or the picture at least every 3.5 s, the opening by 5 s (a push-in of a few percent or a new caption under the same photo is not a change)',
   ]);
   const moving = [];
   for (let t = 0; t < 13.5; t += 0.5)
@@ -151,4 +151,30 @@ test('a page that only creeps closer stands still; a new crop or line moves it o
     at(6.6, ['TWO']),
   ];
   assert.deepEqual(checkStill(cut, 13.6), []);
+});
+
+test('a new caption under the same photo is no change; on a page with no photo it is', () => {
+  const at = (t, words, pics = ['a']) => ({
+    t,
+    words,
+    pics,
+    boxes: { pics: pics.map((id) => ({ id, box: [0, 0, 1000, 1000] })) },
+  });
+  const caps = [0, 2, 4, 6].map((t, i) => at(t, ['PRICE', 'line ' + String(i)]));
+  assert.equal(checkStill(caps, 14.5).length, 1);
+  const bare = [0, 2, 4, 6].map((t, i) => at(t, ['line ' + String(i)], []));
+  assert.deepEqual(checkStill(bare, 14.5), []);
+});
+
+test('a page held up to the closing sign is caught where the photos end', () => {
+  const at = (t, pics = ['a']) => ({
+    t,
+    words: ['ONE PRICE'],
+    pics,
+    boxes: { pics: pics.map((id) => ({ id, box: [0, 0, 1000, 1000] })) },
+  });
+  const film = [at(18, ['b']), at(19), at(22), at(23.8), at(23.9, []), at(28, [])];
+  assert.deepEqual(checkStill(film, 28.8), [
+    'the frame stands still from 19.0 s to 23.9 s: change the crop, the pose or the picture at least every 3.5 s, the opening by 5 s (a push-in of a few percent or a new caption under the same photo is not a change)',
+  ]);
 });
