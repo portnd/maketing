@@ -384,6 +384,8 @@ describe('production queue over MCP', () => {
     ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
     }
+    expect(PRODUCTION_STEPS).toContain('The factory always makes the piece');
+    expect(PRODUCTION_STEPS).toContain('ภาพหามาทั้งหมด ไม่มีงานจริงของร้าน');
     // the worker is trained to be right the first time, not to repair until a reviewer gives in
     expect(PRODUCTION_STEPS).not.toMatch(/ask a new agent|three rounds|many rounds/);
     for (const rule of [
