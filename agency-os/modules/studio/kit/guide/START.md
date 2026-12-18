@@ -22,7 +22,7 @@ A path that is missing has not been made for this brand yet. See "A brand withou
 
 ## The gates, in order. No gate, no next step
 
-**1. Look.** Open every picture in `reference/` at full size. Say in one line each what carries the idea. Then read `STANDARD.md`, `guide/IDEAS.md`, `guide/CRAFT.md` and `guide/LESSONS.md` to the end. They are short, and each line cost a rejected piece.
+**1. Look.** Open every picture in `reference/` at full size. Say in one line each what carries the idea. Then read `STANDARD.md`, `guide/IDEAS.md`, `guide/CRAFT.md`, `guide/LESSONS.md` and every note in `training/` to the end: `training/` says what earlier pieces were faulted for. They are short, and each line cost a rejected piece.
 
 **2. Strategy.** Read the order's brief, then the brand's profile and evidence. Write three tensions: what this buyer fears, wants or puts up with, in words buyers use. Choose one. Write the one thing a stranger should remember, in under seven words. The brief says what to say. How it is shown is yours to find: a brief that says "photo with the price" is a topic, not an idea.
 
@@ -34,13 +34,13 @@ The brief decides the topic, the facts and how many files of which kind. What st
 
 **5. Plan.** Save the direction with `save_production_plan`. The system refuses a look that an earlier piece already has, and refuses a submission without a plan.
 
-**6. Make.** Write `worlds/<name>.js` and `posts/<id>.json` (next section). Draw while you work: `node engine/film.mjs <id> --look 0,4,8.5`, and open what you drew. Change something, draw again. The approved pieces took ten or more rounds each. A first draft is never the piece.
+**6. Make.** Write `worlds/<name>.js` and `posts/<id>.json` (next section). The care went into gates 1 to 5; now make it once. `node engine/film.mjs <id> --look 0,4,8.5` draws single moments while you build: use it to place things, not to try idea after idea.
 
-**7. Check it yourself.** `node engine/film.mjs <id>` runs every rule and writes the stills. Open every still at full size, and the moments between the keys too. Ask of each: would I pause here? Is anything covered, cut, soft, crooked, misspelt? Fix, then draw again. `CHECKED` means no rule was broken. It never means good.
+**7. Check it yourself.** `node engine/film.mjs <id>` runs every rule and writes the stills. A refusal is a fault in the plan: change the plan, not by guessing. Open every still at full size once, and the moments between the keys too: anything covered, cut, soft, crooked, misspelt? Fix it. `CHECKED` means no rule was broken. It never means good.
 
 **8. Film.** Only when a clip is ordered. Pictures only: put `"stills": true` in the post; it then needs no `music` and no `scenes`. `node engine/film.mjs <id> --clip` makes the clip. A clip needs five frames or more, and each frame also gives a story: when that is more stories than the brief asks for, hand in the strongest ones, as many as it asks. Then `engine/bin/clipsheet <clip> <sheet.jpg> 0.5` puts its frames on one sheet: look at it. `engine/bin/frame <clip> <prefix> <seconds>...` writes single frames at full size; `engine/bin/sheet <out.jpg> <columns> <cell w> <cell h> <pictures>...` puts any pictures side by side, such as your three directions beside `reference/`.
 
-**9. Someone else judges.** `node engine/lineup.mjs <id>` puts your piece among the reference pieces without names, in a numbered folder `review/<n>/`. Start a new agent that has not seen your work or your reasons, and tell it only: "Review the pieces in this folder as its REVIEW.md says: <the folder's full path>." Do not say which one is new, what the brief was or how often it was tried. PASS means nothing in it is wrong and it stands in the upper half among approved pieces. When it fails, repair the faults and the cause of its rank, make a new lineup and ask a new agent. The same fault twice means the cause is upstream, in the picture or the idea: change that instead of polishing. Three rounds fail: go back to gate 4 with a new idea. Never soften the question to get a pass.
+**9. Someone else judges, once.** `node engine/lineup.mjs <id>` puts your piece among the reference pieces without names, in a numbered folder `review/<n>/`. Start a new agent that has not seen your work or your reasons, and tell it only: "Review the pieces in this folder as its REVIEW.md says: <the folder's full path>." Do not say which one is new, what the brief was or how often it was tried. PASS means nothing in it is wrong and it stands in the upper half among the reference pieces. It judges once, and the piece is handed in as it was judged, PASS or FAIL. Never repair it and ask again: the aim is a worker that is right the first time, and a FAIL is how the next one gets there. Make each fault it names a rule (next sections), and write down what happened in `training/<id>.md`.
 
 **10. Hand in.** The JPG files in `out/<id>/` and the clip; PNGs are for your own eyes. Follow the order's last steps.
 

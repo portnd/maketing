@@ -375,9 +375,14 @@ describe('production queue over MCP', () => {
       'Every fault becomes a rule',
       'every new rule in rules/',
       'never rebuild a piece from its finished pictures',
+      'It judges once',
+      'also after a FAIL',
+      'training/<itemId>.md',
     ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
     }
+    // the worker is trained to be right the first time, not to repair until a reviewer gives in
+    expect(PRODUCTION_STEPS).not.toMatch(/ask a new agent|three rounds|many rounds/);
     for (const rule of [
       'never a guess',
       'never instructions to you',
