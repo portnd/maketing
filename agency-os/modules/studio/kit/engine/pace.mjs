@@ -59,7 +59,7 @@ export const checkPace = (samples, end, known = []) => {
     }
   return { bad, runs: R };
 };
-// Too slow is a fault too. Measured on the approved films: a new line by 4.6 s at the latest, a new line at
+// Too slow is a fault too. Measured on the reference films: a new line by 4.6 s at the latest, a new line at
 // least every 6.7 s, no line on for more than 39% of the film. The closing sign (its last stretch) is left out.
 export const SLOW = { first: 5, gap: 7, share: 0.45, sign: 6.5 };
 export const checkSlow = (R, end) => {
@@ -69,7 +69,7 @@ export const checkSlow = (R, end) => {
   const first = starts.find((t) => t >= 1);
   if (first === undefined || first > SLOW.first)
     bad.push(
-      `nothing new is said until ${first === undefined ? 'the end' : first.toFixed(1) + ' s'}: the approved films say something new by ${SLOW.first} s`,
+      `nothing new is said until ${first === undefined ? 'the end' : first.toFixed(1) + ' s'}: the reference films say something new by ${SLOW.first} s`,
     );
   for (let i = 1; i < starts.length; i++)
     if (starts[i] - starts[i - 1] > SLOW.gap)

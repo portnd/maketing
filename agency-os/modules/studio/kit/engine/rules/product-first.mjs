@@ -6,9 +6,9 @@ export default {
   said: 'No picture showing nails? (models in gloves)',
   rule: 'real nails within the first 5 seconds of a clip, on screen for a quarter of it, and in a feed picture',
   exempt: {
-    '03-eight-am': 'approved before the research; nails first at 7.1 s',
-    '06-hello-nails': 'approved before the research; nails first at 5.5 s',
-    '08-gloves-on': 'approved before the research; the gloves come off at 10.3 s',
+    '03-eight-am': 'made before the research; nails first at 7.1 s',
+    '06-hello-nails': 'made before the research; nails first at 5.5 s',
+    '08-gloves-on': 'made before the research; the gloves come off at 10.3 s',
   },
   check({ post, lib, samples, frames }) {
     const real = (id) =>

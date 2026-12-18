@@ -6,8 +6,7 @@ export default {
   said: 'The location should not be here (it stood under the headline)',
   rule: 'address and contact only in the closing sign of a clip, on the last picture of a set, and in the caption',
   exempt: {
-    '03-eight-am':
-      'approved before the research; its sixth story sets the address under GOOD MORNING',
+    '03-eight-am': 'made before the research; its sixth story sets the address under GOOD MORNING',
   },
   check({ brand, runs, frames }) {
     const end = brand.end ?? {};

@@ -1,13 +1,13 @@
 // Rules: every fault a person found becomes a check, so no worker makes it again. A rule is a file
 // in engine/rules/ (the house, for every brand) or rules/ (this brand), with a default export:
 //   { said: 'what was said, word for word', rule: 'the rule it became', check(film) { return ['problem', ...] } }
-// `exempt: { '<post id>': 'why' }` names approved pieces made before the rule that it does not judge.
-// Only for a rule set by research or by the founder over approved work; never to let a new piece through.
+// `exempt: { '<post id>': 'why' }` names reference pieces that fall short of the rule, so they do not stop a
+// run. Never a new piece.
 // film: { post, brand, lib, secs, runs, samples, frames }
 //   runs: [{ text, from, to }]  each line of the clip and how long it stands (seconds)
 //   samples: [{ t, words: [text], pics: [picture id] }]  eight looks a beat
 //   frames: [{ fmt: 'feed'|'story', n, beat, t, words: [{ text, role, size, colour, x, y, w, h }], pics: [{ id, k }] }]
-// A new rule must pass every approved piece and fail the one it was written for:
+// A new rule must fail the piece it was written for, and flag no reference piece that lacks the fault:
 //   node engine/film.mjs all --rule rules/<name>.mjs
 import fs from 'fs';
 import path from 'path';

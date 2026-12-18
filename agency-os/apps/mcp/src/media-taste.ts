@@ -57,7 +57,7 @@ export const CONTROL = `How much control each way gives, most first:
 4. An AI picture without words, used behind a layout. Ask for several and keep one.
 5. A clip made whole by AI: never the same twice and not correctable in detail. Use it for a short silent background shot, not for a whole post.`;
 
-export const REVIEW_SCALE = `Score each from 1 to 5. The pieces of the brand that a person approved are the measure: ${String(PASSING_SCORE)} means no weaker on this point than the weakest of them, 5 as good as the best, 3 weaker than all of them, and it fails. Without approved pieces, ${String(PASSING_SCORE)} means a good agency would put its name on it. Only a fault that must be repaired goes into fixes; a wish does not:
+export const REVIEW_SCALE = `Score each from 1 to 5. The brand's reference pieces, the bar a person set for it, are the measure: ${String(PASSING_SCORE)} means no weaker on this point than the weakest of them, 5 as good as the best, 3 weaker than all of them, and it fails. Without reference pieces, ${String(PASSING_SCORE)} means a good agency would put its name on it. Only a fault that must be repaired goes into fixes; a wish does not:
 - idea: an everyday thing carries one message that a stranger gets in 2 seconds. A photo with words on it, however tidy, is at most 2.
 - composition: type and picture made as one, one loud thing, the product whole, large and uncovered.
 - typography: a headline with character that fills the width, read at phone size in half a second, Thai set properly.

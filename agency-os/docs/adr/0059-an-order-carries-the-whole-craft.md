@@ -10,7 +10,7 @@
 
 ## Context
 
-Nine pieces for one brand were approved. The first piece ordered through the queue (ADR 0058) was
+Nine pieces for one brand set the bar: the founder's guide to the least a piece may be in beauty and in a modern, international style (a guide, not approved work). The first piece ordered through the queue (ADR 0058) was
 refused as terrible. The difference was not the model. The nine came out of a method, drawing
 tools, retouched pictures and a ledger of the founder's verdicts that lay on one computer. The order
 carried six short steps, and the house taste rules in the MCP server were older than that method
@@ -29,7 +29,7 @@ to our MCP server, must work with the same knowledge and reach the same level.
      piece taught, and `engine/` with the tools that draw, check, retouch and film. It is code: it
      is reviewed, tested and released like the rest, and it names no brand.
    - The **brand's files** (`content.workshop_files`): its standard, confirmed facts, finished and
-     raw pictures, licensed songs, the drawings behind earlier pieces, and the approved pieces as
+     raw pictures, licensed songs, the drawings behind earlier pieces, and the reference pieces as
      the bar. Workers add to it, so the next one starts richer.
 3. **A brand's files are data.** Plain relative paths, known types, 50 MB a file and 1 GB a brand,
    within the storage of the workspace. `engine/` and `guide/` are reserved. The only code a brand
@@ -48,15 +48,15 @@ to our MCP server, must work with the same knowledge and reach the same level.
 6. **The house taste rules were rewritten** from the method that made the nine pieces. They replace
    the wording of ADR 0054; its review by somebody else stays.
 7. **The proof is a trial, not an opinion.** A change to the steps, rules or kit is tried with a
-   worker that has only the order, and its piece is laid beside the approved ones. When it is weaker,
+   worker that has only the order, and its piece is laid beside the reference ones. When it is weaker,
    the order or the kit is corrected, never the piece.
 
-8. **A piece is judged among approved pieces, blind.** `engine/lineup.mjs` mixes the new piece with
-   three approved ones, without names. The reviewer lists the faults and ranks all four before it
+8. **A piece is judged among the reference pieces, blind.** `engine/lineup.mjs` mixes the new piece with
+   three reference ones, without names. The reviewer lists the faults and ranks all four before it
    learns which one is new. The piece passes when nothing in it is wrong, its finish is no worse than
    theirs, it stands in the upper half and
-   repeats no approved piece. Reason: in the first trial a reviewer with an absolute scale refused
-   two pieces the founder had approved as well, so its refusals said nothing about the new work.
+   repeats no reference piece. Reason: in the first trial a reviewer with an absolute scale refused
+   two of the reference pieces as well, so its refusals said nothing about the new work.
 
 ## Alternatives considered
 
@@ -66,7 +66,7 @@ to our MCP server, must work with the same knowledge and reach the same level.
 
 ### The method as MCP text only
 
-- **Cons:** words describe a level and do not give it. The approved pieces, the finished pictures
+- **Cons:** words describe a level and do not give it. The reference pieces, the finished pictures
   and the drawing tools carried most of it, and none of those fits into a tool's answer.
 
 ### Keep the brand's files in the media library

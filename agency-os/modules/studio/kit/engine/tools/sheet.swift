@@ -1,5 +1,5 @@
 // sheet <out.jpg> <columns> <cell width> <cell height> <picture>...: lays pictures side by side on one sheet,
-// each fitted into its cell, so a new piece can sit beside reference/ or beside approved pieces.
+// each fitted into its cell, so a new piece can sit beside reference/ or beside other pieces.
 import AppKit
 let a = CommandLine.arguments
 guard a.count >= 6, let cols = Int(a[2]), let cw = Int(a[3]), let ch = Int(a[4]), cols > 0, cw > 6, ch > 6 else {

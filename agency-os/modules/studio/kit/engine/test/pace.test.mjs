@@ -96,7 +96,7 @@ test('the push-in starts again with a cut and runs on through a joined scene', (
   near(play(S, 6).push, 0.5);
 });
 
-test('a film that waits too long fails, the pace of the approved ones passes', () => {
+test('a film that waits too long fails, the pace of the reference ones passes', () => {
   const sign = ['Faculty', 'King Square'];
   const slow = film([
     [6.8, 'NEW MONTH.', 'เลือกได้ทุกสี'],

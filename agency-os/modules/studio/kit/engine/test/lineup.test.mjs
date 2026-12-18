@@ -18,7 +18,7 @@ test('a longer piece shows its first, its last and what lies between', () => {
   assert.deepEqual(spread([1, 2], 3), [1, 2]);
   assert.deepEqual(spread([1, 2, 3], 1), [1]);
 });
-test('the new piece stands among three different approved ones, anywhere', () => {
+test('the new piece stands among three different reference ones, anywhere', () => {
   const at = new Set();
   for (let i = 0; i < 200; i++) {
     const who = Object.entries(lineup(['p', 'q', 'r', 's', 't']));

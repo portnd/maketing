@@ -1,7 +1,7 @@
-// node engine/lineup.mjs <post id>   Puts a finished piece among approved ones, unnamed, for a reviewer who did not make it.
+// node engine/lineup.mjs <post id>   Puts a finished piece among the reference pieces, unnamed, for a reviewer who did not make it.
 // Writes review/<n>/ with folders A to D, sheet.html, brand.json, REVIEW.md, and key.json to open last.
 // The folder is numbered, never named after the piece: its name would tell the reviewer which one is new.
-// Judged alone, approved pieces are refused too; judged among them, a piece shows where it stands.
+// Judged alone, the reference pieces are refused too; judged among them, a piece shows where it stands.
 import { randomInt } from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url';
 const KINDS = { feed: 3, story: 2 };
 const LETTERS = ['A', 'B', 'C', 'D'];
 
-/** Approved pieces by name, each with its pictures in order; names look like 03-eight-am-feed-2.jpg. */
+/** Reference pieces by name, each with its pictures in order; names look like 03-eight-am-feed-2.jpg. */
 export function pieces(files) {
   const out = {};
   for (const f of [...files].sort()) {
@@ -27,7 +27,7 @@ export function spread(list, n) {
   return Array.from({ length: n }, (_, i) => list[Math.round((i * (list.length - 1)) / (n - 1))]);
 }
 
-/** The new piece and up to three approved ones, in an order nobody can guess. */
+/** The new piece and up to three reference pieces, in an order nobody can guess. */
 export function lineup(approved, pick = randomInt) {
   const pool = [...approved],
     chosen = [];
