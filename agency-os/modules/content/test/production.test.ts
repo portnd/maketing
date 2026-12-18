@@ -50,7 +50,6 @@ describe('production queue (PostgreSQL)', () => {
   let db: Database;
   let content: ContentService;
   let production: ProductionService;
-  let locked: Set<string>;
   let ref: BrandRef;
   const known = new Set<string>();
   const clock = new ManualClock('2026-12-18T03:00:00.000Z');
@@ -80,16 +79,7 @@ describe('production queue (PostgreSQL)', () => {
     });
     const uow = createKyselyContentUnitOfWork({ db, ids, clock });
     content = createContentService({ uow, brands, ids, clock });
-    const lockedBrands = new Set<string>();
-    locked = lockedBrands;
-    production = createProductionService({
-      uow,
-      brands,
-      ids,
-      clock,
-      keptLook: (ref) =>
-        Promise.resolve(lockedBrands.has(ref.brandId) ? (['ground', 'typeface'] as const) : []),
-    });
+    production = createProductionService({ uow, brands, ids, clock });
   });
   afterAll(() => db.destroy());
 
@@ -231,19 +221,19 @@ describe('production queue (PostgreSQL)', () => {
     expect(await audited(item.itemId)).toEqual(['requested']);
   });
 
-  it('keeps a brand’s pieces from looking alike, and other brands out of it', async () => {
+  it('lets every piece of a brand keep one look, and plans only for the order it holds', async () => {
     const jobs: ProductionJob[] = [];
     for (const n of [0, 1, 2]) {
       await order(await piece(ref, `ชิ้นที่ ${String(n)}`));
       jobs.push(await held());
     }
     const [first, second, third] = jobs as [ProductionJob, ProductionJob, ProductionJob];
-    value(await write(first));
-    expect(problem(await write(second))).toEqual(['CONFLICT', 'look_repeats']);
-    value(await write(second, plan(1)));
-    // A piece never stands in its own way.
-    value(await write(first));
-    expect(value(await production.looks(ref))).toHaveLength(2);
+    // Founder, 18 Dec 2026: a brand keeps its look, so an earlier piece's look is no reason to refuse.
+    expect(value(await write(first)).plan).toEqual(plan());
+    expect(value(await write(second)).plan).toEqual(plan());
+    expect(
+      value(await write(third, { ...plan(), format: 'the work up close' })).plan?.look,
+    ).toEqual(plan().look);
 
     value(
       await production.cancel({
@@ -257,26 +247,6 @@ describe('production queue (PostgreSQL)', () => {
       'NOT_FOUND',
       undefined,
     ]);
-    const other = await brand();
-    expect(value(await production.looks(other))).toEqual([]);
-    const unknown = { ...ref, brandId: ids.next<'BrandId'>() };
-    expect(problem(await production.looks(unknown))).toEqual(['NOT_FOUND', undefined]);
-  });
-
-  it('lets a brand with a locked look keep its ground and typeface', async () => {
-    const own = await brand(ref.tenantId);
-    locked.add(own.brandId);
-    const jobs: ProductionJob[] = [];
-    for (const n of [0, 1]) {
-      await order(await piece(own, `ชุดเดียวกัน ${String(n)}`));
-      jobs.push(await held());
-    }
-    const [first, second] = jobs as [ProductionJob, ProductionJob];
-    value(await write(first));
-    const same = plan();
-    expect(problem(await write(second, same))).toEqual(['CONFLICT', 'look_repeats']);
-    const { ground, typeface } = same.look;
-    value(await write(second, { ...plan(1), look: { ...plan(1).look, ground, typeface } }));
   });
 
   it('hands out the oldest order first and never the same one twice', async () => {

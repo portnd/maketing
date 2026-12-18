@@ -1565,7 +1565,6 @@ export interface ContentIdeasPort {
 
 /** The production queue as the HTTP layer sees it (ADR 0058). */
 export interface ContentProductionPort {
-  looks(scope: TenantAccessScope, brandId: string): Promise<Result<readonly PieceLook[], AppError>>;
   plan(
     scope: TenantAccessScope,
     brandId: string,

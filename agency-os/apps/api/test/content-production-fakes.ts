@@ -112,7 +112,6 @@ export function fakeContentProduction() {
     cancel: (...args) => answer('cancel', args, productionJobDto({ status: 'cancelled' })),
     take: (...args) => answer('take', args, port.job),
     report: (...args) => answer('report', args, productionJobDto()),
-    looks: (...args) => answer('looks', args, [planDto().look]),
     plan: (...args) => answer('plan', args, productionJobDto({ plan: planDto() })),
   };
   return Object.assign(port, methods);

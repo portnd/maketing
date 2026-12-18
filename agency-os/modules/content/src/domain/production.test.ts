@@ -208,7 +208,7 @@ describe('planJob', () => {
   const held = () => takeJob(queued(), WORKER, NOW);
 
   it('writes the plan down, keeps the job for another while, and a later try finds it', () => {
-    const planned = planJob(held(), 1, plan, [], LATER);
+    const planned = planJob(held(), 1, plan, LATER);
     if (!planned.ok) throw planned.error;
     expect(planned.value).toMatchObject({
       plan,
@@ -218,13 +218,12 @@ describe('planJob', () => {
     expect(takeJob(planned.value, WORKER, LATER).plan).toEqual(plan);
   });
 
-  it('refuses a lost job, an order for ideas, and the look of an earlier piece', () => {
+  it('refuses a lost job and an order for ideas', () => {
     const reason = (result: ReturnType<typeof planJob>) =>
       result.ok ? 'ok' : result.error.details?.['reason'];
-    expect(reason(planJob(held(), 2, plan, [], LATER))).toBe('not_yours');
+    expect(reason(planJob(held(), 2, plan, LATER))).toBe('not_yours');
     const ideas = { ...held(), kind: 'ideas' as const, itemId: null };
-    expect(reason(planJob(ideas, 1, plan, [], LATER))).toBe('not_a_piece');
-    expect(reason(planJob(held(), 1, plan, [plan.look], LATER))).toBe('look_repeats');
+    expect(reason(planJob(ideas, 1, plan, LATER))).toBe('not_a_piece');
   });
 
   it('is needed from the worker of a new piece, and from nobody else', () => {

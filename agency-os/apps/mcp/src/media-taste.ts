@@ -6,11 +6,11 @@ import { PASSING_SCORE } from '@agency-os/content/contract';
  * colour, a type size and a reading time do.
  */
 
-export const ART_DIRECTION = `Art direction. A stranger stops, smiles or wonders, and remembers one thing. Nobody thinks "template":
-- A brand whose own art direction locks a look keeps it on every piece: its ground, typeface and caption style win over the lines below. Vary inside it: the sitter, the pose, the crop, the words, the story. Truth, spelling and the frame still hold.
+export const ART_DIRECTION = `Art direction. A stranger stops, smiles or wonders, and remembers one thing:
+- A brand whose own art direction sets a look keeps it on every piece: its ground, typeface and caption style win over the lines below. Pieces of a brand share that look; it is wanted. What changes is the message, the idea and the pictures that carry it. Truth, spelling and the frame still hold.
 - One idea per piece. The format is not settled: try different ones and name each. One format is a thing from everyday life that already says the message. Ask "what thing in life already says this?" No hidden price: a receipt that prints line by line and stops at the price. Open early: a clock, the sun and an orange in one circle that never moves. Do not peel: a sheet whose corner asks to be peeled. The thing brings its own colour, letters and movement. Start from the message, never from a style. Test: cover the logo; if a rival could use it for another message, it is decoration, so start again.
 - A photo with words laid over it is not an idea. Neither is a block of flat colour stacked on a photo, a price in big numerals, or rounded cards on a flat ground. Any of these as the whole piece fails.
-- Vary the look: never the same theme, format and song again. A piece may share a part or two with an earlier one (a ground colour, a typeface, a way of moving, an opening picture, a song); it may not share most of its look with one of them, and a set may not read as one template. What stays the same is small: the brand's name in one face, size and corner, the closing sign, the voice, and the product shown large and true.
+- What stays on every piece: the brand's look, its name in one face, size and corner, the closing sign, the voice, and the product shown large and true.
 - One strong ground colour, sure of itself, with type of the opposite lightness. Pale on pale is weak. Brown, grey and dark photos sink in a feed.
 - The headline is big: it fills the width and reads at phone size in half a second. Its typeface has character. Plain interface faces (Sukhumvit, Sarabun, IBM Plex, Noto, Anuphan) are for small print only. One sentence stands whole, level, in one size. English only in words a Thai viewer knows at once. One small Thai line beside it carries the detail, at least 50 px on a 1080-wide frame, line height 1.3 or more.
 - One loud thing, then a long drop: the next size is a quarter of it or less.
@@ -44,7 +44,7 @@ export const COPY = `Words:
 export const MUSIC_DIRECTION = `Music and sound:
 - Choose the track before the edit: the cuts follow the music, never the other way round.
 - Take a finished track made by musicians, from a library the brand may use commercially (Canva's, or the platform's own). Never keep the music an AI video tool invents with its clip: the beat drifts, and nobody can fix it. Ask the tool for a silent clip, or mute it, and add the track afterwards.
-- One steady beat from start to end, with bass, groove and attitude. Nothing tagged corporate, uplifting, inspiring or motivational, no ukulele, glockenspiel or claps. Prefer a song the brand has not used; reuse one only when the library has nothing else that fits, and say why in the report. Two pieces of one set share a song only when the library truly has nothing else. When a person liked a song, never move the part they heard.
+- One steady beat from start to end, with bass, groove and attitude. Nothing tagged corporate, uplifting, inspiring or motivational, no ukulele, glockenspiel or claps. Prefer a song the brand has not used. When a person liked a song, never move the part they heard.
 - Cut and reveal words on the beat, start on the first beat of a bar, and end on the end of a phrase or with a short fade, never in the middle of a bar.
 - The piece must make complete sense with the sound off.
 - You cannot hear. Never say that music fits, sounds good or is in time. Describe what you chose and why, and ask a person to listen to the end.
@@ -64,5 +64,5 @@ export const REVIEW_SCALE = `Score each from 1 to 5. The brand's reference piece
 - typography: a headline with character that fills the width, read at phone size in half a second, Thai set properly.
 - colour: one sure ground that stops a thumb in a grey feed.
 - finish: nothing wrong at all: Thai spelling, vowels and tone marks, prices against the post, hands and fingers, edges, crops, words in the safe zone, sharpness, the right size and format.
-- brand_fit: could only be this brand, shows nothing the brand does not do, and stands beside the brand's reference pieces without shame in its finish. A piece that copies one of them whole (most of its look, its theme and its format) is at most 3; looking unlike them is no fault.
+- brand_fit: could only be this brand, shows nothing the brand does not do, and stands beside the brand's reference pieces without shame in its finish. Sharing the brand's look with them is no fault, and neither is looking unlike them.
 - pacing (video only): the first 2 seconds hold you, every line stands for its reading time when measured, nothing drags, and the end is finished.`;

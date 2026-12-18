@@ -1,7 +1,6 @@
 import type { TenantId } from '@agency-os/kernel';
 import type { BrandId, ContentItemId } from '../domain/content-item.js';
 import type { ContentIdea, CustomerGroups, IdeaBatch, IdeaId } from '../domain/ideas.js';
-import type { PieceLook } from '../domain/production-plan.js';
 import type { ProductionJob, ProductionJobId, ProductionKind } from '../domain/production.js';
 
 /** Production orders of the transaction's tenant (RLS, ADR 0058). */
@@ -34,8 +33,6 @@ export interface ProductionJobStore {
    * matter: waiting, being worked on, or blocked. Oldest order first, at most `limit`.
    */
   current(brandId: BrandId, limit: number): Promise<ProductionJob[]>;
-  /** How the brand's newest planned pieces look, newest first; one look per piece. */
-  looks(brandId: BrandId, limit: number, except?: ContentItemId): Promise<PieceLook[]>;
 }
 
 /** Ideas of the transaction's tenant (RLS, ADR 0058). */

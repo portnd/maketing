@@ -168,7 +168,6 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/content/media/{assetId}/content',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/metrics/summary',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/production',
-      '/v1/tenants/{tenantId}/brands/{brandId}/content/production/looks',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/plan',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/report',
       '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop',

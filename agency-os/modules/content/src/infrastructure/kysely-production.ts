@@ -10,7 +10,7 @@ import {
   type ProductionJobId,
   type ProductionStep,
 } from '../domain/production.js';
-import type { PieceLook, ProductionPlan } from '../domain/production-plan.js';
+import type { ProductionPlan } from '../domain/production-plan.js';
 import { narrow } from './narrow.js';
 
 const ACTOR_TYPES: readonly ActorType[] = ['user', 'agent', 'system'];
@@ -185,27 +185,6 @@ export function productionJobStore(trx: ScopedTransaction, tenantId: TenantId): 
           .skipLocked()
           .executeTakeFirst(),
       );
-    },
-
-    async looks(brandId, limit, except) {
-      const newest = trx
-        .selectFrom('content.production_jobs')
-        .distinctOn('item_id')
-        .select(['id', 'plan'])
-        .where('tenant_id', '=', tenantId)
-        .where('brand_id', '=', brandId)
-        .where('plan', 'is not', null)
-        .where('status', 'in', ['working', 'done'])
-        .$if(except !== undefined, (query) => query.where('item_id', '!=', except ?? null))
-        .orderBy('item_id')
-        .orderBy('id', 'desc');
-      const rows = await trx
-        .selectFrom(newest.as('job'))
-        .select('plan')
-        .orderBy('id', 'desc')
-        .limit(limit)
-        .execute();
-      return rows.map(({ plan }): PieceLook => (plan as unknown as ProductionPlan).look);
     },
 
     async current(brandId, limit) {

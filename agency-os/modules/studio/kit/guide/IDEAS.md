@@ -1,4 +1,4 @@
-# Ideas: what separates a piece from a template
+# Ideas: what makes a piece more than words on a photo
 
 ## Formats: not settled yet
 
@@ -38,7 +38,7 @@ Start from the message and ask: **what thing in life already says this?** The th
 1. Cover the logo. Could a rival use this picture for a different message? Then it is decoration.
 2. Take the words away. Does the picture still say half of it?
 3. Show it to someone for one second. Can they say what it is about?
-4. Put it on one sheet with the brand's other pieces. Is it finished with as much care as they are? It need not look like them, and it should not copy one whole.
+4. Put it on one sheet with the brand's other pieces. Is it finished with as much care as they are? Sharing their look is fine; making their point again is not.
 5. Would a person send it to a friend, or save it, for any reason other than the price?
 
 ## Not ideas
@@ -59,6 +59,6 @@ Real, by 5 seconds into a film, and back more than once; in a set, large in at l
 
 ## What stays and what changes
 
-Stays, so that people know the brand: its name in one face, size and corner; the closing sign; the voice; the standard of finish. Changes every time: ground, headline face, way of moving, first picture, song.
+Stays, so that people know the brand: its look as `STANDARD.md` sets it, which may be the same ground, headline face, way of moving and kind of opening on every piece; its name in one face, size and corner; the closing sign; the voice; the standard of finish. Changes every time: the message, the idea and the pictures that carry it. Prefer a song the brand has not used.
 
 Film thinking worth knowing: OPI Story of a Drop, Apple Don't Blink, Getty Love to Bingo, Saul Bass's titles, Western Spaghetti, Honda Paper. One object carries the idea. Take the thinking, never a layout, a picture or a line.

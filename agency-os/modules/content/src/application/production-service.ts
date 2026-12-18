@@ -9,12 +9,7 @@ import {
   type TenantId,
 } from '@agency-os/kernel';
 import { transition, type Actor } from '../domain/content-item.js';
-import {
-  RECENT_LOOKS,
-  type LookPart,
-  type PieceLook,
-  type ProductionPlan,
-} from '../domain/production-plan.js';
+import type { ProductionPlan } from '../domain/production-plan.js';
 import {
   orderProduction,
   planJob,
@@ -59,8 +54,6 @@ export interface ProductionService {
     /** Only orders of these kinds, so a shift can cap how many clips render at once. */
     readonly kinds?: readonly ProductionKind[];
   }): Promise<Result<ProductionJob | null, AppError>>;
-  /** How the brand's newest pieces look: a new one shares most of its look with none of them. */
-  looks(ref: BrandRef): Promise<Result<readonly PieceLook[], AppError>>;
   /** Writes down what the piece is going to be, before it is made. */
   plan(
     command: BrandRef & {
@@ -87,8 +80,6 @@ export function createProductionService(deps: {
   readonly brands: Pick<BrandSource, 'brandExists'>;
   readonly ids: IdGenerator;
   readonly clock: Clock;
-  /** The look parts the brand keeps on every piece (its workshop's brand.json); none by default. */
-  readonly keptLook?: (ref: BrandRef) => Promise<readonly LookPart[]>;
 }): ProductionService {
   return {
     order: (command) =>
@@ -167,35 +158,17 @@ export function createProductionService(deps: {
         }
       }),
 
-    async looks(ref) {
-      const [exists, looks] = await Promise.all([
-        deps.brands.brandExists(ref),
-        deps.uow.run({ tenantId: ref.tenantId }, (tx) =>
-          tx.production.looks(ref.brandId, RECENT_LOOKS),
-        ),
-      ]);
-      return exists ? ok(looks) : err(notFound('Brand'));
-    },
-
-    plan: async (command) => {
-      const kept = (await deps.keptLook?.(command)) ?? [];
-      return deps.uow.run(
+    plan: (command) =>
+      deps.uow.run(
         { tenantId: command.tenantId },
         async (tx): Promise<Result<ProductionJob, AppError>> => {
           const job = await tx.production.findForUpdate(command.brandId, command.jobId);
           if (job === undefined) return err(notFound('Production job'));
-          const earlier = await tx.production.looks(
-            command.brandId,
-            RECENT_LOOKS,
-            job.itemId ?? undefined,
-          );
-          const now = deps.clock.now();
-          const planned = planJob(job, command.attempt, command.plan, earlier, now, kept);
+          const planned = planJob(job, command.attempt, command.plan, deps.clock.now());
           if (planned.ok) await tx.production.update(planned.value);
           return planned;
         },
-      );
-    },
+      ),
 
     report: (command) =>
       deps.uow.run(

@@ -72,14 +72,12 @@ describe('production queue API client', () => {
     expect(await api.saveContentIdeas('t', TENANT, BRAND, ideas)).toEqual({ saved: 3 });
     const { files, ...download } = WORKSHOP;
     answers.push(
-      { looks: [{ ...PIECE_LOOK, extra: 1 }] },
       { ...PRODUCTION_JOB, plan },
       { ...download, files },
       { uploadUrl: WORKSHOP.downloadUrl, expiresAt: WORKSHOP.expiresAt },
       { path: 'STANDARD.md', sha256: 'b'.repeat(64), text: '# Standard', extra: 1 },
     );
     const file = { path: 'STANDARD.md', sha256: 'a'.repeat(64), replaces: 'b'.repeat(64) };
-    expect(await api.recentLooks('t', TENANT, BRAND)).toEqual([PIECE_LOOK]);
     const planned = { attempt: 1, plan };
     expect((await api.saveProductionPlan('t', TENANT, BRAND, order.jobId, planned)).plan).toEqual(
       plan,
@@ -101,7 +99,6 @@ describe('production queue API client', () => {
       takeMake,
       ['POST', `${content}/production/${order.jobId}/report`, report],
       ['POST', `${content}/ideas`, ideas],
-      ['GET', `${content}/production/looks`, undefined],
       ['PUT', `${content}/production/${order.jobId}/plan`, planned],
       ['POST', `${content}/workshop/downloads`, undefined],
       ['POST', `${content}/workshop/uploads`, file],
@@ -167,7 +164,6 @@ describe('production queue over MCP', () => {
       rules: PRODUCTION_RULES,
       standard: null,
       workshop: WORKSHOP,
-      takenLooks: [PIECE_LOOK],
     });
     await client.close();
   });
@@ -219,7 +215,7 @@ describe('production queue over MCP', () => {
     api.workshopDownload = () => Promise.reject(new ApiError(500, 'CONFIG_INVALID'));
     const client = await connect(api);
     expect((await take(client)).structuredContent).toMatchObject({ workshop: null });
-    api.recentLooks = () => Promise.reject(new ApiError(503, 'UNAVAILABLE'));
+    api.brandDocuments = () => Promise.reject(new ApiError(503, 'UNAVAILABLE'));
     expect((await take(client)).isError).toBe(true);
     await client.close();
   });
@@ -244,7 +240,6 @@ describe('production queue over MCP', () => {
       expect((await save({ plan: { ...plan, ...bad } })).isError).toBe(true);
     }
     for (const [reason, text] of [
-      ['look_repeats', 'Sharing one or two is fine'],
       ['not_yours', 'no longer yours'],
       ['not_a_piece', 'save_content_ideas'],
     ] as const) {

@@ -22,8 +22,8 @@ to our MCP server, must work with the same knowledge and reach the same level.
 ## Decision
 
 1. **`take_production_job` answers with everything.** The steps, the house rules, the brand's own
-   art direction, the looks already used, the plan of an earlier try, and an address to download the
-   brand's workshop.
+   art direction, the looks already used (dropped by the last amendment), the plan of an earlier
+   try, and an address to download the brand's workshop.
 2. **The workshop is one folder, put together at download.**
    - The **house studio** (`modules/studio/kit`): `guide/` with the method and what each refused
      piece taught, and `engine/` with the tools that draw, check, retouch and film. It is code: it
@@ -41,7 +41,8 @@ to our MCP server, must work with the same knowledge and reach the same level.
    - A new piece cannot be submitted by its worker without a **plan**: the one message, the idea,
      two directions that lost, the look, the material and the source of each fact.
    - A plan is refused when its ground colour, headline face, way of moving or first picture belongs
-     to one of the brand's nine newest pieces.
+     to one of the brand's nine newest pieces. (Removed by the last amendment: pieces keep the
+     brand's look.)
    - What a worker hands in always needs the review of someone who did not make it, also when every
      picture is a real photograph.
      People who submit a piece by hand are not asked for a plan.
@@ -103,13 +104,15 @@ The founder clarified three things after the first queue trials:
 - **The format is recorded.** The thing from life is one format among several (`guide/IDEAS.md`).
   Three directions try at least two formats, and every plan names its `format`, so results can show
   which format works. Plans saved earlier read with an empty format.
-- **Vary the look, never one template.** A plan is refused (`look_repeats`) only when it shares
+- **Vary the look, never one template** (removed by the last amendment). A plan is refused (`look_repeats`) only when it shares
   three or more of ground, typeface, motion and opening with one recent piece; the engine counts the
   song as a fifth part. A song may come back when the library has nothing else that fits. Before
   anything is drawn, `engine/repeat.mjs` refuses an offer whose facts were all said before, and an
   ideas group may hold a single idea, since a quota of three bred repeats.
 
 ### Amendment, 18 Dec 2026 (evening): a brand may lock its look
+
+Superseded by the last amendment: `look.kept` is gone, and a brand's look is its `STANDARD.md`.
 
 The founder locked Faculty Nails to the first draft the client liked: one sky-blue studio ground,
 a Didone headline with an italic accent, a white caption box with a black brand tag. The house
@@ -124,3 +127,27 @@ variety rules had pushed every later piece away from it.
   not all repeat. The engine does the same, with the song as one of the free parts. A brand
   without the key is checked as before. The workshop is the team's, so the key is set by people,
   not by a worker's guess; the reviewer still judges every piece.
+
+## Amendment, 2026-12-18 (night): pieces keep the brand's look
+
+The founder dropped the principle that every piece must be a different world, in their words:
+"ทุกชิ้นต้องเป็นคนละโลก อันนี้ให้ตัดทิ้งไปเลย". A brand with a locked look makes pieces that share
+it, and that is wanted; templates may come next, so pieces sharing ground, typeface, motion and
+opening is normal.
+
+Why: the brand's look lives in its `STANDARD.md`, and the variety check fought it. It pushed
+workers away from the look the client liked (the evening amendment above was a patch for that),
+produced off-brand pieces, and cost workers time redrawing directions that were right.
+
+- **The look-variety check is removed.** A plan's `look` is still required and validated (ground
+  as `#rrggbb`, every part named) and kept as history, but it is compared with no earlier piece:
+  `look_repeats` is gone from the API, and so are `GET .../production/looks`, the order's
+  `takenLooks` and the engine's "same template" check (`engine/variety.mjs` became
+  `engine/seen.mjs`, which keeps the frame and film checks).
+- **"A brand may lock its look" is removed as a mechanism.** `brand.json` `look.kept` and the API's
+  reading of it are gone. A brand's look is simply its `STANDARD.md`, which already outranks the
+  house guide; leaving it is still a fault.
+- **What stays.** A piece may not repeat an earlier piece's argument or offer (`engine/repeat.mjs`,
+  REVIEW step 5), and a picture an earlier piece opens with or shows largest is still spent. A new
+  song is a preference, never a refusal. Formats are still tried and named, so results can show
+  which one works.

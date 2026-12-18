@@ -41,12 +41,6 @@ const ROUTES: readonly RouteCase[] = [
   },
   { name: 'take', method: 'POST', url: TAKE, permission: 'content.write' },
   {
-    name: 'looks',
-    method: 'GET',
-    url: `${BRAND}/production/looks`,
-    permission: 'content.draft.read',
-  },
-  {
     name: 'plan',
     method: 'PUT',
     url: `${BRAND}/production/${JOB_1}/plan`,
@@ -147,16 +141,13 @@ describe('content production routes', () => {
     expect(calls()).toHaveLength(0);
   });
 
-  it('passes a plan on, gives the looks out, and refuses half a plan', async () => {
+  it('passes a plan on, and refuses half a plan', async () => {
     const url = `${BRAND}/production/${JOB_1}/plan`;
     const payload = { attempt: 1, plan: planDto() };
     expect((await send({ method: 'PUT', url, payload })).json()).toMatchObject({
       plan: planDto(),
     });
     expect(calls()).toEqual([{ method: 'plan', args: [SCOPE, BRAND_ID, JOB_1, payload] }]);
-    expect((await send({ method: 'GET', url: `${BRAND}/production/looks` })).json()).toEqual({
-      looks: [planDto().look],
-    });
     calls().length = 0;
     const { look } = planDto();
     for (const bad of [
@@ -208,7 +199,6 @@ describe('createContentProductionAdapter', () => {
     state: vi.fn(() => Promise.resolve(ok(null))),
     queue: vi.fn(() => Promise.resolve(ok({ jobs: [job] }))),
     take: vi.fn(() => Promise.resolve(ok<ProductionJob | null>(job))),
-    looks: vi.fn(() => Promise.resolve(ok([planDto().look]))),
     plan: vi.fn(() => Promise.resolve(ok({ ...job, plan: planDto() }))),
     report: vi.fn(() =>
       Promise.resolve(
@@ -269,8 +259,6 @@ describe('createContentProductionAdapter', () => {
       attempt: 2,
       plan: planDto(),
     });
-    expect(await port.looks(scope, BRAND_ID)).toEqual(ok([planDto().look]));
-    expect(service.looks).toHaveBeenCalledWith({ tenantId: TENANT_A, brandId: BRAND_ID });
   });
 
   it('sends a report with the try it belongs to', async () => {

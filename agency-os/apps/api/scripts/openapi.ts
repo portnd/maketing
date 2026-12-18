@@ -167,7 +167,6 @@ const app = await buildApp({
     cancel: unused,
     take: unused,
     report: unused,
-    looks: unused,
     plan: unused,
   },
   contentWorkshop: {

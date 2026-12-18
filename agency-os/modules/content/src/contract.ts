@@ -98,7 +98,6 @@ export {
   MAX_PLAN_LINES,
   MAX_PLAN_MESSAGE_CHARS,
   MIN_PLAN_REJECTED,
-  RECENT_LOOKS,
   type PieceLook,
   type ProductionPlan,
 } from './domain/production-plan.js';

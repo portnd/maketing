@@ -8364,7 +8364,7 @@ export type paths = {
     get?: never;
     /**
      * Write down what a taken piece is going to be
-     * @description Needed before the worker of a new piece can submit it. 400 `plan_incomplete` when a part is missing; 409 `look_repeats` when one of the newest pieces shares most of its look (three of ground, typeface, motion and opening); 409 `not_yours` when the order was given to somebody else. Sending it again replaces it.
+     * @description Needed before the worker of a new piece can submit it. The look is recorded, never compared: pieces of a brand may share it. 400 `plan_incomplete` when a part is missing; 409 `not_yours` when the order was given to somebody else. Sending it again replaces it.
      */
     put: {
       parameters: {
@@ -8573,59 +8573,6 @@ export type paths = {
         };
       };
     };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/v1/tenants/{tenantId}/brands/{brandId}/content/production/looks': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * How the brand's newest pieces look
-     * @description The looks of at most nine planned pieces, newest first. A new piece shares most of its look with none of them.
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          brandId: string;
-          tenantId: string;
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Default Response */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            'application/json': {
-              looks: {
-                /** @description The main ground colour */
-                ground: string;
-                /** @description The one way it moves */
-                motion: string;
-                /** @description What the first picture shows */
-                opening: string;
-                /** @description The headline face */
-                typeface: string;
-              }[];
-            };
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
     delete?: never;
     options?: never;
     head?: never;

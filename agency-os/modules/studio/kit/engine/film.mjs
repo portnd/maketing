@@ -11,7 +11,7 @@ import { fileURLToPath } from 'url';
 import { checkWords, checkFinish, holds, checkBrand } from './check.mjs';
 import { tool, chrome } from './setup.mjs';
 import { checkPace, checkSlow, checkStill, play, songBeats, runs as runsOf } from './pace.mjs';
-import { checkSeen, checkFilm, checkVariety } from './variety.mjs';
+import { checkSeen, checkFilm } from './seen.mjs';
 import { ruleFiles, loadRule, applyRules } from './rules.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   ROOT = path.dirname(HERE),
@@ -264,7 +264,6 @@ try {
       ...checkWords(asOld, brand, lib),
       ...checkFinish(asOld, lib, hash),
       ...checkFilm(post, { ...info, beats: B }, lib, songs, brand),
-      ...checkVariety(post, posts, brand),
       ...(await (async () => {
         if (post.stills) return [];
         const p = await timeLines();

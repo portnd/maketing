@@ -21,7 +21,6 @@ These are the house's lines for a brand without a look of its own. When the bran
 ## Colour
 
 - One strong ground, sure of itself, type of the opposite lightness. Pale on pale is weak; grey, brown and dark photos sink in a feed.
-- Two grounds look alike when they share a hue, whatever their names.
 
 ## Picture
 
@@ -48,7 +47,7 @@ These are the house's lines for a brand without a look of its own. When the bran
 - Reading time is the floor, not the pace. The reference films change what you see by about 4 s, then every 3 to 5 s. The first page never holds longer than 5 s, and no headline stays on for more than half the film: a page that must hold longer carries too many words, so move a line to another page. The film ends on its own move: the last motion carries into the closing sign, never a cut away from it. Check on the clip sheet at 0.5 s when the picture first changes.
 - The frame never stands still for more than 3.5 s before the closing sign (the opening page up to 5 s): a new picture, or a crop, pose or place that moves the picture by 8% of its size. The stage's 3% push-in is not a change, and neither is a new caption under the same photo; only a page with no photo moves on with a new line. `film.mjs` checks it (STILL); a page that must hold longer for reading moves inside it, such as a second, closer crop of the same photo.
 - First frame is the strongest picture. Every frame between the keys is clean too: a move can hide the product, drop the brand's name or cross a word.
-- Cuts fall on the beat. One song per film, licensed for ads; prefer one the brand has not used, and reuse one only when the library has nothing else that fits (say why in the report). The song has bass, groove and attitude. Nothing tagged corporate, uplifting, inspiring or motivational, no ukulele, glockenspiel or claps. Never move the start of a song a person liked. You cannot hear: say so.
+- Cuts fall on the beat. One song per film, licensed for ads; prefer one the brand has not used. The song has bass, groove and attitude. Nothing tagged corporate, uplifting, inspiring or motivational, no ukulele, glockenspiel or claps. Never move the start of a song a person liked. You cannot hear: say so.
 - People and hands move only in real footage.
 
 ## Words

@@ -1394,7 +1394,6 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     createMediaUpload: (...args) => record('createMediaUpload', args, MEDIA_UPLOAD),
     takeProductionJob: (...args) => record('takeProductionJob', args, PRODUCTION_JOB),
     reportProductionJob: (...args) => record('reportProductionJob', args, PRODUCTION_JOB),
-    recentLooks: (...args) => record('recentLooks', args, [PIECE_LOOK]),
     saveProductionPlan: (...args) => record('saveProductionPlan', args, PRODUCTION_JOB),
     workshopDownload: (...args) => record('workshopDownload', args, WORKSHOP),
     createWorkshopUpload: (...args) =>

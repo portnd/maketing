@@ -1981,9 +1981,6 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         planned,
       );
       expect(written.json()).toMatchObject({ plan: planDto() });
-      expect((await call(owner.subject, 'GET', `${content}/production/looks`)).json()).toEqual({
-        looks: [planDto().look],
-      });
       const empty = await call(owner.subject, 'POST', `${itemUrl}/submit`);
       expect(empty.json()).toMatchObject({ details: { reason: 'set_needs_files' } });
       await call(owner.subject, 'PUT', `${itemUrl}/media`, { assetIds });

@@ -1,43 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alike, checkVariety, checkFilm, checkSeen } from '../variety.mjs';
+import { checkFilm, checkSeen } from '../seen.mjs';
 import { checkWords } from '../check.mjs';
-const look = (o = {}) => ({ ground: '#fbe571', face: 'A', motion: 'm', opening: 'o', ...o });
-test('grounds are alike by hue and lightness, not by name', () => {
-  assert.equal(alike('#89ddfa', '#8fdcf5'), true);
-  assert.equal(alike('#89ddfa', '#fbe571'), false);
-  assert.equal(alike('#111111', '#1c1c1c'), true);
-  assert.equal(alike('#111111', '#f7f3ee'), false);
-  assert.equal(alike('#888888', '#ec695c'), false);
-});
-test('a post may share a part or two with another, never most of its look', () => {
-  const a = { id: 'a', music: '1', look: look() },
-    b = { id: 'b', music: '1', look: look({ ground: '#fce674' }) },
-    out = checkVariety(a, [a, b]);
-  assert.deepEqual(out, ['the same template as b: ground, face, motion, opening, song']);
-  const two = { id: 't', music: '1', look: look({ ground: '#7762f6', motion: 'n', opening: 'p' }) };
-  assert.deepEqual(checkVariety(a, [two]), []);
-  assert.equal(checkVariety(a, [{ ...two, look: { ...two.look, motion: 'm' } }]).length, 1);
-  assert.deepEqual(
-    checkVariety(a, [
-      a,
-      { id: 'c', music: '2', look: { ground: '#7762f6', face: 'B', motion: 'n', opening: 'p' } },
-    ]),
-    [],
-  );
-});
-test('a brand with a locked look keeps its ground and face, and varies the rest', () => {
-  const brand = { look: { kept: ['ground', 'typeface'] } },
-    a = { id: 'a', music: '1', look: look() },
-    b = { id: 'b', music: '2', look: look({ motion: 'n' }) };
-  assert.deepEqual(checkVariety(a, [b], brand), []);
-  assert.deepEqual(checkVariety(a, [{ ...b, music: '1', look: look() }], brand), [
-    'the same template as b: motion, opening, song',
-  ]);
-  assert.equal(checkVariety(a, [b], {}).length, 1);
-});
-test('a post without a named look fails', () =>
-  assert.equal(checkVariety({ id: 'a' }, []).length, 4));
 test("a film needs a licensed song, 15 to 34 seconds, five frames and the brand's work", () => {
   const songs = {
       1: { title: 's', licence: 'x', licenceChecked: 'd', bpm: 120 },

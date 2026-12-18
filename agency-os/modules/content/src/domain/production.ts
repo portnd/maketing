@@ -7,12 +7,7 @@ import {
   type ContentItem,
   type ContentItemId,
 } from './content-item.js';
-import {
-  createPlan,
-  type LookPart,
-  type PieceLook,
-  type ProductionPlan,
-} from './production-plan.js';
+import { createPlan, type ProductionPlan } from './production-plan.js';
 
 /** An order for ideas, or to make or fix one item, taken by one worker at a time (ADR 0058). */
 
@@ -200,9 +195,7 @@ export function planJob(
   job: ProductionJob,
   attempt: number,
   input: ProductionPlan,
-  earlier: readonly PieceLook[],
   now: Date,
-  kept: readonly LookPart[] = [],
 ): Result<ProductionJob, AppError> {
   const held = checkHeld(job, attempt);
   if (!held.ok) return held;
@@ -213,7 +206,7 @@ export function planJob(
       }),
     );
   }
-  const plan = createPlan(input, earlier, kept);
+  const plan = createPlan(input);
   return plan.ok ? ok({ ...renewLease(job, now), plan: plan.value }) : plan;
 }
 

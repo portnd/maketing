@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   createPlan,
-  groundsAlike,
-  keptLookOf,
-  LOOK_PARTS,
-  type LookPart,
   MAX_PLAN_FORMAT_CHARS,
   MAX_PLAN_IDEA_CHARS,
   MAX_PLAN_LINES,
@@ -27,18 +23,8 @@ const PLAN: ProductionPlan = {
   material: ['pictures/hand.jpg, the shop'],
   facts: [{ says: '750 บาท', source: 'brand profile v3' }],
 };
-const OTHER: PieceLook = {
-  ground: '#3c81e4',
-  typeface: 'Unbounded',
-  motion: 'one circle turns',
-  opening: 'a clock',
-};
-const outcome = (
-  plan: Partial<ProductionPlan>,
-  earlier: readonly PieceLook[] = [],
-  kept: readonly LookPart[] = [],
-) => {
-  const created = createPlan({ ...PLAN, ...plan }, earlier, kept);
+const outcome = (plan: Partial<ProductionPlan>) => {
+  const created = createPlan({ ...PLAN, ...plan });
   if (created.ok) return 'ok';
   const { code, details } = created.error;
   return [code, details?.['reason'], details?.['field']];
@@ -53,7 +39,7 @@ describe('createPlan', () => {
       format: ' Thing From Life ',
       look: { ...LOOK, ground: ' #FBE571 ', typeface: ' Martian Mono ' },
     };
-    expect(createPlan(padded, [OTHER])).toEqual({ ok: true, value: PLAN });
+    expect(createPlan(padded)).toEqual({ ok: true, value: PLAN });
   });
 
   it.each([
@@ -75,66 +61,5 @@ describe('createPlan', () => {
 
   it('lets a piece state no fact', () => {
     expect(outcome({ facts: [] })).toBe('ok');
-  });
-
-  it.each(LOOK_PARTS)('lets a piece share its %s with an earlier one', (part) => {
-    expect(outcome({}, [{ ...OTHER, [part]: LOOK[part].toUpperCase() }])).toBe('ok');
-  });
-
-  it('lets a piece share two parts, and refuses one that shares most of its look', () => {
-    const two = { ...OTHER, ground: LOOK.ground, typeface: LOOK.typeface };
-    expect(outcome({}, [two])).toBe('ok');
-    expect(outcome({}, [{ ...two, motion: LOOK.motion.toUpperCase() }])).toEqual([
-      'CONFLICT',
-      'look_repeats',
-      'look',
-    ]);
-  });
-});
-
-describe('a brand with a locked look', () => {
-  const kept = ['ground', 'typeface'] as const;
-  const locked = { ...OTHER, ground: LOOK.ground, typeface: LOOK.typeface };
-
-  it('keeps its ground and typeface on every piece and varies the rest', () => {
-    expect(outcome({}, [{ ...locked, motion: LOOK.motion }], kept)).toBe('ok');
-    expect(outcome({}, [locked, locked], kept)).toBe('ok');
-  });
-
-  it('still refuses a piece whose every free part repeats', () => {
-    expect(outcome({}, [{ ...locked, motion: LOOK.motion, opening: LOOK.opening }], kept)).toEqual([
-      'CONFLICT',
-      'look_repeats',
-      'look',
-    ]);
-  });
-
-  it('compares nothing when the brand keeps every part', () => {
-    expect(outcome({}, [LOOK], LOOK_PARTS)).toBe('ok');
-  });
-
-  it.each([
-    ['{"look":{"kept":["ground","typeface","song"]}}', ['ground', 'typeface']],
-    ['{"look":{"kept":"ground"}}', []],
-    ['{"hero":"nails"}', []],
-    ['not json', []],
-    ['null', []],
-  ])('reads the kept parts from brand.json %s', (text, parts) => {
-    expect(keptLookOf(text)).toEqual(parts);
-  });
-});
-
-describe('groundsAlike', () => {
-  it.each([
-    ['#fbe571', '#f8e05f', true],
-    ['#ff0010', '#ff1000', true],
-    ['#ffffff', '#f7f3ee', true],
-    ['#111111', '#cfc9c0', false],
-    ['#fbe571', '#ec695c', false],
-    ['#89ddfa', '#0b3a5c', false],
-    ['#777777', '#3c81e4', false],
-  ])('%s beside %s: %s', (one, other, alike) => {
-    expect(groundsAlike(one, other)).toBe(alike);
-    expect(groundsAlike(other, one)).toBe(alike);
   });
 });

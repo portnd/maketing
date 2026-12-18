@@ -69,7 +69,6 @@ export function createContentProductionAdapter(service: ProductionService): Cont
         }),
         orNull,
       ),
-    looks: (scope, brandId) => service.looks(brand(scope, brandId)),
     plan: async (scope, brandId, jobId, { attempt, plan }) =>
       map(
         await service.plan({

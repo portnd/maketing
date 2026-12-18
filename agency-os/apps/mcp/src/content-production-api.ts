@@ -13,7 +13,6 @@ const uuid = z.uuid();
 const lookSchema = z
   .object({ ground: z.string(), typeface: z.string(), motion: z.string(), opening: z.string() })
   .strip();
-export type PieceLook = z.output<typeof lookSchema>;
 
 const planSchema = z
   .object({
@@ -45,7 +44,6 @@ export type ProductionJob = z.output<typeof productionJobSchema>;
 const savedSchema = z.object({ saved: z.int() }).strip();
 const maybeJobSchema = z.object({ job: productionJobSchema.nullable() }).strip();
 
-const looksSchema = z.object({ looks: z.array(lookSchema) }).strip();
 const workshopSchema = z
   .object({
     downloadUrl: z.url(),
@@ -77,8 +75,6 @@ export interface ContentProductionApi {
     jobId: string,
     report: ProductionReport & { readonly attempt: number },
   ): Promise<ProductionJob>;
-  /** How the brand's newest pieces look, newest first. */
-  recentLooks(token: string, tenantId: string, brandId: string): Promise<readonly PieceLook[]>;
   saveProductionPlan(
     token: string,
     tenantId: string,
@@ -131,15 +127,6 @@ export function createContentProductionApi(send: Send): ContentProductionApi {
   const brand = (tenantId: string, brandId: string) =>
     `/v1/tenants/${id(tenantId)}/brands/${id(brandId)}/content`;
   return {
-    recentLooks: async (token, tenantId, brandId) =>
-      (
-        await send(
-          token,
-          { method: 'GET', path: `${brand(tenantId, brandId)}/production/looks` },
-          looksSchema,
-        )
-      ).looks,
-
     saveProductionPlan: async (token, tenantId, brandId, jobId, planned) =>
       send(
         token,
