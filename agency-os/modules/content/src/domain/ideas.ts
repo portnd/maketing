@@ -25,7 +25,8 @@ export type IdeaBatchId = Id<'IdeaBatchId'>;
 export type IdeaId = Id<'IdeaId'>;
 
 export const MAX_IDEA_GROUPS = 8;
-export const MIN_GROUP_IDEAS = 3;
+/** One is enough: a quota of three made workers stretch spent facts into repeats (18 Dec 2026). */
+export const MIN_GROUP_IDEAS = 1;
 export const MAX_GROUP_IDEAS = 6;
 export const MAX_BATCH_IDEAS = MAX_IDEA_GROUPS * MAX_GROUP_IDEAS;
 export const MAX_LEARNED = 8;

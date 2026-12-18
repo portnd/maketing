@@ -31,7 +31,7 @@ own computer, at no added cost.
 4. **The console shows the reports.** Each one is a line with its time; the newest 40 are kept. When
    Claude stops, the page says what is missing, such as real photographs.
 5. **Ideas come in rounds** (`content.idea_batches`, `content.ideas`). A round says what worked, what
-   did not and which data was missing, then gives 3 to 6 ideas for each customer group. The server
+   did not and which data was missing, then gives 1 to 6 ideas for each customer group (first 3 to 6; a quota made workers stretch spent facts into repeats, so 18 Dec 2026 it fell to 1). The server
    refuses a round that leaves out a confirmed persona or, without personas, an audience of the
    approved profile.
 6. **The order page has no fields.** A person ticks ideas, across groups, and orders them in one

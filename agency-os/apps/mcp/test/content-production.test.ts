@@ -282,7 +282,7 @@ describe('production queue over MCP', () => {
       BRAND,
       { jobId: order.jobId, attempt: 1, ...found },
     ]);
-    const thin = { ...found.groups[0], ideas: [idea] };
+    const thin = { ...found.groups[0], ideas: [] };
     const http = { ...found.groups[0], ideas: [idea, idea, { ...idea, sources: ['http://a.co'] }] };
     for (const groups of [[], [thin], [http]]) expect((await save({ groups })).isError).toBe(true);
     for (const [status, reason, text] of [
@@ -382,6 +382,7 @@ describe('production queue over MCP', () => {
       'training/<itemId>.md',
       'write plan.md, one line for every line under What was refused',
       'brand.json does not hold is not confirmed',
+      'node engine/repeat.mjs',
     ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
     }

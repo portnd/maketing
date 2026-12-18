@@ -221,6 +221,15 @@ describe('content ideas (PostgreSQL)', () => {
     expect(value(await save(job, [group('เจ้าสาว'), group('คนทำงาน')])).ideas).toHaveLength(6);
   });
 
+  it('takes a single idea for a group, because a quota only breeds repeats', async () => {
+    value(await ask());
+    const job = await held();
+    const one = group('เจ้าสาว');
+    expect(value(await save(job, [{ ...one, ideas: one.ideas.slice(0, 1) }])).ideas).toHaveLength(
+      1,
+    );
+  });
+
   it('names the confirmed persona on the piece', async () => {
     const id = ids.next<'PersonaId'>();
     const reviewer = ids.next<'UserId'>();

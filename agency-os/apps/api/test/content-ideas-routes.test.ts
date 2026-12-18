@@ -131,7 +131,7 @@ describe('content ideas routes', () => {
   it.each([
     ['save', { learned: {} }],
     ['save', { groups: [] }],
-    ['save', { groups: [{ ...GROUP, ideas: [IDEA, IDEA] }] }],
+    ['save', { groups: [{ ...GROUP, ideas: [] }] }],
     ['save', { groups: [{ ...GROUP, audience: 'x' }] }],
     ['save', { groups: [{ ...GROUP, ideas: [IDEA, IDEA, { ...IDEA, extra: 1 }] }] }],
     ['save', { attempt: 0 }],

@@ -1,0 +1,45 @@
+// node engine/repeat.mjs <fact id>...      Before anything is drawn: is this offer new?
+// node engine/repeat.mjs --post <post id>  The same, for the facts a post states (a fix leaves itself out).
+// An offer rests on its facts. When every fact but the place was already said by pieces made before
+// (posts/*.json, all of them taken together), the piece says nothing new, whatever the occasion or the
+// person it is told for: it is a repeat, and the order is reported blocked before anything is made.
+// Three queue pieces in a row failed review on exactly this, 18 Dec 2026.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Which of these facts no earlier piece states, and which pieces state the others. */
+export function repeatOf(facts, posts, self) {
+  const mine = [...new Set(facts)].filter((f) => f !== 'place');
+  const said = new Map();
+  for (const p of posts)
+    if (p.id !== self) for (const f of p.facts ?? []) said.set(f, [...(said.get(f) ?? []), p.id]);
+  return {
+    fresh: mine.filter((f) => !said.has(f)),
+    said: mine.filter((f) => said.has(f)).map((f) => [f, said.get(f)]),
+  };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+  const dir = path.join(root, 'posts');
+  const posts = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
+  const args = process.argv.slice(2);
+  const self = args[0] === '--post' ? args[1] : undefined;
+  const facts = self ? (posts.find((p) => p.id === self)?.facts ?? []) : args;
+  if (!facts.length) {
+    console.log('usage: node engine/repeat.mjs <fact id>... | --post <post id>');
+    process.exit(2);
+  }
+  const { fresh, said } = repeatOf(facts, posts, self);
+  for (const [f, ids] of said) console.log(`  said before: ${f} (${ids.join(', ')})`);
+  if (fresh.length) console.log(`NEW      ${fresh.join(', ')} is said for the first time`);
+  else
+    console.log(
+      'REPEAT   every fact but the place was said before: report the order blocked, make nothing',
+    );
+  process.exit(fresh.length ? 0 : 1);
+}
