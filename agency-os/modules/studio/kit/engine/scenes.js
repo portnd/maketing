@@ -12,6 +12,11 @@
 //   close: { pic, at?, zoom? }                                the same picture closer, on its focus point
 //   sign:  {}                                                 the brand's closing sign
 // `at` is the focus point on the picture's 1200-wide sheet (its anchor for a page, its centre for a close).
+// The engine places every cut-out itself: big enough to run off the foot, never past its own pixels, its photo's
+// cut edges off the frame, its focus held still at the cut. It then moves or mirrors it, and moves the words
+// between the caption spots, until the Thai line, the tag and the accent clear the body's edge and do not melt
+// into cloth of their own colour (a white box on white takes the brand's `caption.alt`). Set x, flip or spot in
+// the post only to overrule it.
 W.cut = (() => {
   // the house defaults; brand.json `look.scenes` sets the brand's own, key by key (Faculty Nails: ground #89ddfa)
   const LOOK = {
@@ -21,14 +26,30 @@ W.cut = (() => {
     headline: { weight: 600, upper: false, size: 320, width: 980, top: -20 },
     accent: { size: 150, x: 60, above: 30 },
     // where a person cut out stands: the top of the body this far under the headline's top, its middle at x
-    person: { top: 230, x: 600, bleed: 80, slide: 0.4, focusMax: 0.64 },
-    caption: { size: 46, bg: '#ffffff', ink: '#000000' },
+    // a caption may touch this many frame pixels of skin or dark cloth
+    clear: 30,
+    // the share of a box's margin that must be ground for skin or cloth in it to count as a near miss
+    edge: 0.15,
+    // caption spots: [share of the room to the right, dy]; the first is the house place
+    spots: [
+      [0, 0],
+      [1, 0],
+      [0, -130],
+      [1, -130],
+      [0, -260],
+      [1, -260],
+      [0, -390],
+      [1, -390],
+    ],
+    person: { top: 230, x: 600, bleed: 80, focusBand: [0.3, 0.68] },
+    // alt: the box on white or cream (unset: always bg)
+    caption: { size: 46, bg: '#ffffff', ink: '#000000', alt: null },
     tag: { bg: '#000000', ink: '#ffffff' },
     zoom: 1.6, // a close page
     closer: 1.3, // the cut inside a page
-    cutAt: 0.5,
-    accentAt: 0.12,
-    // the largest a picture is drawn on its 1200-wide sheet, leaving room for the stage's 3% push-in
+    cutAt: 0.62,
+    accentAt: 0.04,
+    // the largest a picture is drawn, as a share of its own pixels, leaving room for the stage's 3% push-in
     sharp: 0.97,
     step: 1.12, // the least a cut closer must grow to be seen as a cut
   };
@@ -77,22 +98,33 @@ W.cut = (() => {
       },
     );
   };
-  const line = (t, b) =>
+  // the words of a page moved together to one of the caption spots, [dx, dy] from the house place
+  const at2 = (spot, html) =>
+    spot && (spot[0] || spot[1])
+      ? `<div style="inset:0;transform:translate(${spot[0]}px,${spot[1]}px)">${html}</div>`
+      : html;
+  const line = (t, b, alt) =>
     (t
       ? say(t, LOOK.caption.ink, {
-          bg: LOOK.caption.bg,
+          bg: alt ? LOOK.caption.alt : LOOK.caption.bg,
           size: LOOK.caption.size,
           in: go(b, 0.15, 0.4),
         })
       : '') +
     shop(LOOK.tag.ink, { style: `background:${LOOK.tag.bg};padding:6px 24px 8px;margin-left:4px` });
+  // the largest scale on the 1200-wide sheet at which a cut-out still shows no more than its own pixels: a
+  // 2400 px master may be drawn twice as large as a 1200 px one
+  const sharpOf = (id) => {
+    const img = keep.find((i) => i.src.endsWith(`/pictures/${id}-cut.png`));
+    return (LOOK.sharp * (img?.naturalWidth || 1200)) / 1200;
+  };
   // the box of what is not transparent in a cut-out, on its 1200-wide sheet, measured once from its pixels
   const bodies = {};
   const body = (id) => {
     if (bodies[id]) return bodies[id];
     const img = keep.find((i) => i.src.endsWith(`/pictures/${id}-cut.png`)),
       p = LIB[id],
-      W2 = 300,
+      W2 = 600,
       H2 = Math.round((W2 * p.h) / 1200),
       cv = document.createElement('canvas');
     cv.width = W2;
@@ -127,56 +159,212 @@ W.cut = (() => {
       w: (x1 - x0 + 1) * u,
       h: (y1 - y0 + 1) * u,
       left,
+      // the area, in frame pixels, of the sheet's opaque pixels that `test` picks inside the frame rectangle r,
+      // when the sheet point `at` stands at (ox, oy) at scale k (mirrored when flip)
+      // over the frame rectangle r, less the holes (the boxes themselves and their own edge), sampled every 4 px: the
+      // area in frame pixels that `test` picks, and the share that is ground (transparent or off the sheet),
+      // when the sheet point `at` stands at (ox, oy) at scale k, mirrored when flip
+      busy(r, ox, oy, k, at, flip, test, holes = []) {
+        const fx = flip ? -1 : 1,
+          S = 4;
+        let n = 0,
+          all = 0,
+          ground = 0;
+        for (let Y = r[1]; Y < r[3]; Y += S)
+          for (let X = r[0]; X < r[2]; X += S) {
+            if (holes.some((h) => X >= h[0] && X < h[2] && Y >= h[1] && Y < h[3])) continue;
+            all++;
+            const x = Math.floor((at[0] + (fx * (X - ox)) / k) / u),
+              y = Math.floor((at[1] + (Y - oy) / k) / u);
+            if (x < 0 || y < 0 || x >= W2 || y >= H2) {
+              ground++;
+              continue;
+            }
+            const i = 4 * (y * W2 + x);
+            if (d[i + 3] <= 128) ground++;
+            else if (test(d[i], d[i + 1], d[i + 2])) n++;
+          }
+        return { area: n * S * S, ground: all ? ground / all : 1 };
+      },
     });
   };
   // what a cut-out shows: a person stands in front of the headline; hands and work stand under it, never over it
   const subject = (id) => LIB[id].subject || (LIB[id].kind === 'work' ? 'hands' : 'person');
   const headBottom = () => F.y0 + LOOK.headline.top + LOOK.headline.size * 0.95;
-  // how far right the Thai line and the shop's tag reach
-  const captionRight = (t) => {
-    const f = `600 1px ${SMALL()}`;
-    return (
-      56 + Math.max(t ? wide(t, f) * LOOK.caption.size + 48 : 0, wide(BRAND.shopLabel, f) * 40 + 52)
-    );
+  // skin, and cloth dark enough to swallow black letters: what a caption box, the tag or the accent must not touch
+  const skin = (r, g, b) =>
+    r > 95 && g > 40 && b > 20 && r > g && g > b && r - b > 28 && r < 250 && (r - b) / r > 0.18;
+  const dark = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 70;
+  // grey cloth a white box or a black tag melts into: light grey to white, or near black
+  const grey = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) < 24;
+  const white = (r, g, b) => grey(r, g, b) && 0.2126 * r + 0.7152 * g + 0.0722 * b > 160;
+  const black = (r, g, b) => grey(r, g, b) && 0.2126 * r + 0.7152 * g + 0.0722 * b < 90;
+  // whether the rectangle r crosses the face: a tenth of the frame round the focus of a person
+  const crosses = (r, fx, fy) => {
+    const s = 0.1 * F.h;
+    return r[0] < fx + s && r[2] > fx - s && r[1] < fy + s && r[3] > fy - s;
   };
-  // where a cut-out stands on a page: k its scale, `at` the point of its sheet put at (x, top). It moves right,
-  // up to `slide` of its width, until the Thai line and the tag stand on the ground and not on skin or cloth
+  // the boxes the Thai line, the tag and the accent word take, each with the margin it must keep clear: `test`
+  // picks what may not lie near the box's edge, `melt` what the box may not stand on at all (its own colour)
+  const zones = (c, [dx, dy] = [0, 0]) => {
+    const f = `600 1px ${SMALL()}`,
+      cs = LOOK.caption.size,
+      grow = (b, m) => [b[0] - m, b[1] - m, b[2] + m, b[3] + m],
+      tag = [60, F.label + 94, 60 + wide(BRAND.shopLabel, f) * 40 + 48, F.label + 148],
+      said = c.line && [56, F.label - 4, 56 + wide(c.line, f) * cs + 48, F.label - 4 + cs * 1.5],
+      // the boxes themselves and their own 12 px edge are not the picture
+      holes = [tag, said].filter(Boolean).map((b) => grow(b, 12)),
+      out = [{ r: grow(tag, 28), test: skin, melt: black }];
+    if (said)
+      out.push({
+        r: grow(said, Math.round(cs * 0.7)),
+        test: (r, g, b) => skin(r, g, b) || dark(r, g, b),
+        melt: white,
+        alt: !!LOOK.caption.alt,
+      });
+    if (c.accent) {
+      const s = LOOK.accent.size,
+        y = F.label - LOOK.accent.above - s * 1.25;
+      out.push({
+        r: [LOOK.accent.x, y, LOOK.accent.x + wide(c.accent, accentFace()) * s, y + s * 1.25],
+        test: () => false,
+        // black letters need 3:1 against what lies under them: nothing darker than mid grey
+        melt: (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 120,
+      });
+    }
+    const move = (b) => [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy];
+    return out.map((z) => ({ ...z, r: move(z.r), holes: holes.map(move) }));
+  };
+  // the caption spots, in the order they are tried: the house place (lower left), lower right, and both a
+  // little higher, as `guide/START.md` allows: when the brand's photo meets the caption, move the caption
+  const spots = (c) => {
+    const f = `600 1px ${SMALL()}`,
+      right = Math.max(
+        c.line ? 56 + wide(c.line, f) * LOOK.caption.size + 48 : 0,
+        56 + wide(BRAND.shopLabel, f) * 40 + 52,
+        c.accent ? LOOK.accent.x + wide(c.accent, accentFace()) * LOOK.accent.size : 0,
+      ),
+      dx = F.w - 56 - right;
+    return LOOK.spots.map(([sx, sy]) => [sx * dx, sy]);
+  };
+  // where a cut-out stands on a page: k its scale, `at` the point of its sheet put at (x, top), mirrored when
+  // flip. Unless the post sets x, the engine finds the place, the focus kept in the middle band of the frame,
+  // where the Thai line, the tag and the accent stand clear of skin and dark cloth, before and after the cut
   const placed = (c) => {
+    // one place per picture, scene and size of frame (a feed picture and a story differ)
+    const key = `${F.h}|${c.pic}|${JSON.stringify(c)}`;
+    if (placing[key]) return placing[key];
     const o = body(c.pic),
       person = subject(c.pic) === 'person',
       high = person ? F.y0 + LOOK.headline.top + LOOK.person.top : headBottom() + 40,
       fill = (F.h + LOOK.person.bleed - high) / o.h,
       nail = !person && LIB[c.pic].nailPx ? 75 / LIB[c.pic].nailPx : 0,
-      k = Math.min(Math.max(fill, nail) * (c.k ?? 1), LOOK.sharp),
+      k = Math.min(Math.max(fill, nail) * (c.k ?? 1), sharpOf(c.pic)),
       top = Math.max(high, F.h + LOOK.person.bleed - o.h * k),
-      at = [o.x + o.w / 2, o.y];
-    let x = c.x ?? LOOK.person.x;
+      at = [o.x + o.w / 2, o.y],
+      f = focus(c),
+      z = Math.min(c.zoom || LOOK.closer, sharpOf(c.pic) / k),
+      base = c.x ?? LOOK.person.x;
+    // how badly the words sit at a place: a box near the edge of the body (the ground and skin or dark cloth both
+    // in its margin) is a near miss; a box standing well inside the body, as in A2, is not. A box on near-white
+    // melts into it, and no box may cross the face
+    const near = (q) => (q.ground >= LOOK.edge ? q.area : 0);
+    // a body cut by the edge of its photograph shows that straight edge; the edge must lie off the frame
+    const sheetH = LIB[c.pic].h,
+      cutL = o.x <= 8,
+      cutR = o.x + o.w >= 1192,
+      cutB = o.y + o.h >= sheetH - 8;
+    const edgeShows = (ox, oy, kk, aa, flip) => {
+      const fx = flip ? -1 : 1,
+        X = (sx) => ox + (sx - aa[0]) * kk * fx,
+        [l, r] = flip ? [X(1200), X(0)] : [X(0), X(1200)],
+        [hasL, hasR] = flip ? [cutR, cutL] : [cutL, cutR];
+      return (hasL && l > 0) || (hasR && r < F.w) || (cutB && oy + (sheetH - aa[1]) * kk < F.h);
+    };
+    const cover = (x, flip, spot) =>
+      edgeShows(x, top, k, at, flip)
+        ? 1e9
+        : zones(c, spot).reduce((a, { r, holes, test, melt, alt }) => {
+            // a white box that would melt into white takes the brand's other box colour instead (the guide:
+            // sky blue on cream, white on sky blue), so only a box with no other colour counts its melt
+            const still = (ox, oy, kk, aa, fx, fy, st) => {
+              const m = o.busy(r, ox, oy, kk, aa, flip, melt, holes).area,
+                swap = alt && m > LOOK.clear;
+              if (swap) swapped[st] = true;
+              return (
+                near(o.busy(r, ox, oy, kk, aa, flip, test, holes)) +
+                (swap ? 0 : m) +
+                (person && crosses(r, fx, fy) ? 1e6 : 0)
+              );
+            };
+            // as drawn, and at the end of the stage's 3% push-in round the middle of the frame
+            const P = 1.03,
+              [cx, cy] = [F.w / 2, F.h / 2],
+              one = (ox, oy, kk, aa, fx, fy, st) =>
+                Math.max(
+                  still(ox, oy, kk, aa, fx, fy, st),
+                  still(cx + (ox - cx) * P, cy + (oy - cy) * P, kk * P, aa, fx, fy, st),
+                );
+            const px = x + (f[0] - at[0]) * k * (flip ? -1 : 1),
+              py = top + (f[1] - at[1]) * k,
+              n = one(x, top, k, at, px, py, 0);
+            // after the cut the focus stays where it stood and the picture grows round it
+            return (
+              a + (c.cut === 0 || z < LOOK.step ? n : Math.max(n, one(px, py, k * z, f, px, py, 1)))
+            );
+          }, 0);
+    // the places tried: the focus anywhere in the middle band of the frame, the picture as it is and mirrored
+    // (unless the post says), nearest the house place first; the first that clears wins, else the least covered
+    let best = { n: Infinity, x: base, flip: !!c.flip, spot: [0, 0], alt: [false, false] };
     if (c.x === undefined) {
-      const band = [F.label - 20, F.label + 160].map((Y) => at[1] + (Y - top) / k),
-        l = o.left(band[0], band[1]),
-        need = captionRight(c.line) + 28 - (l - at[0]) * k;
-      // never so far that the face or the nails leave the middle of the frame
-      const f = focus(c),
-        far = LOOK.person.focusMax * F.w - (f[0] - at[0]) * k;
-      if (l < Infinity && need > x)
-        x = Math.max(x, Math.min(need, x + LOOK.person.slide * o.w * k, far));
+      const [lo, hi] = LOOK.person.focusBand.map((v) => v * F.w),
+        tries = [];
+      for (const flip of c.flip === undefined ? [false, true] : [!!c.flip]) {
+        const d = (f[0] - at[0]) * k * (flip ? -1 : 1);
+        for (let t = lo - d; t <= hi - d; t += 16) tries.push({ x: t, flip });
+        // where a cut edge of the photograph just leaves the frame, even past the middle band: an edge that
+        // shows is a fault, a focus off the middle only a preference
+        const [hasL, hasR] = flip ? [cutR, cutL] : [cutL, cutR],
+          fx = flip ? -1 : 1;
+        if (hasL) tries.push({ x: -((flip ? 1200 : 0) - at[0]) * k * fx - 2, flip });
+        if (hasR) tries.push({ x: F.w - ((flip ? 0 : 1200) - at[0]) * k * fx + 2, flip });
+      }
+      tries.sort(
+        (a, b) => Math.abs(a.x - base) + a.flip * 200 - (Math.abs(b.x - base) + b.flip * 200),
+      );
+      search: for (const spot of c.spot ? [spots(c)[c.spot]] : spots(c))
+        for (const t of tries) {
+          swapped = [false, false];
+          const n = cover(t.x, t.flip, spot);
+          if (n < best.n) best = { n, ...t, spot, alt: swapped };
+          if (n <= LOOK.clear) break search;
+        }
     }
-    return { k, top, at, x };
+    const { x, flip, spot, alt } = best;
+    return (placing[key] = { k, top, at, x, flip, spot, alt });
   };
-  // the focus of a cut-out: the upper third of a person, the middle of hands, or c.at
+  const placing = {};
+  // whether the box takes the brand's other colour before and after the cut
+  let swapped = [false, false];
+  // the focus of a cut-out, kept in the middle band of the frame and held still at the cut: c.at, else the
+  // library's `nails` (the middle of the painted nails on the 1200-wide sheet) for hands, else the upper third of
+  // a person or the middle of hands
   const focus = (c) => {
-    const o = body(c.pic);
-    return c.at || [o.x + o.w / 2, o.y + o.h * (subject(c.pic) === 'person' ? 0.28 : 0.5)];
+    const o = body(c.pic),
+      person = subject(c.pic) === 'person';
+    return (
+      c.at || (!person && LIB[c.pic].nails) || [o.x + o.w / 2, o.y + o.h * (person ? 0.28 : 0.5)]
+    );
   };
   // the cut-out on a page; from `cut` on, the same picture closer, its focus held where it stood
   const figure = (c, b, cut) => {
     const q = placed(c),
       f = focus(c),
       z = cut ? closer(c) : 1,
-      px = q.x + (f[0] - q.at[0]) * q.k,
+      px = q.x + (f[0] - q.at[0]) * q.k * (q.flip ? -1 : 1),
       py = q.top + (f[1] - q.at[1]) * q.k,
       x = go(b, 0, 0.6);
-    return `<div style="inset:0;opacity:${x};transform:translateY(${(1 - x) * 60}px)">${pic(c.pic, px, py, Math.min(q.k * z, LOOK.sharp), { at: f, flip: c.flip })}</div>`;
+    return `<div style="inset:0;opacity:${x};transform:translateY(${(1 - x) * 60}px)">${pic(c.pic, px, py, Math.min(q.k * z, sharpOf(c.pic)), { at: f, flip: q.flip })}</div>`;
   };
   // a photograph with its own background: a window under the headline
   const windowed = (c, cut) => {
@@ -193,7 +381,7 @@ W.cut = (() => {
   const closer = (c) => {
     const p = LIB[c.pic],
       want = c.zoom || LOOK.closer,
-      can = p.cut ? Math.min(want, LOOK.sharp / placed(c).k) : want;
+      can = p.cut ? Math.min(want, sharpOf(c.pic) / placed(c).k) : want;
     return can >= LOOK.step ? can : 1;
   };
   // a page: the headline, the picture, the accent word and the Thai line. Part way through (c.cut of its beats)
@@ -212,8 +400,11 @@ W.cut = (() => {
           ? (words ? head(c.head, b) : '') + figure(c, b, cut)
           : figure(c, b, cut) + head(c.head, b)
         : windowed(c, cut) + head(c.head, b)) +
-      (c.accent && words ? accent(c.accent, b, c.beats * LOOK.accentAt) : '') +
-      line(c.line, b)
+      at2(
+        p.cut ? placed(c).spot : null,
+        (c.accent && words ? accent(c.accent, b, c.beats * LOOK.accentAt) : '') +
+          line(c.line, b, p.cut && placed(c).alt?.[cut ? 1 : 0]),
+      )
     );
   };
   // a page of no words: the same picture closer still, the Thai line of the page before kept on
@@ -227,9 +418,9 @@ W.cut = (() => {
     }
     return (
       ground() +
-      pic(c.pic, 540, F.h * 0.42, Math.min(placed(c).k * z, LOOK.sharp), {
+      pic(c.pic, 540, F.h * 0.42, Math.min(placed(c).k * z, sharpOf(c.pic)), {
         at: focus(c),
-        flip: c.flip,
+        flip: placed(c).flip,
       }) +
       line(said, 1)
     );

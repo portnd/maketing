@@ -6,7 +6,8 @@ import vm from 'node:vm';
 const SOURCE = readFileSync(new URL('../scenes.js', import.meta.url), 'utf8');
 
 // a cut-out sheet 1200 wide whose opaque body fills [x0, y0, x1, y1) of the sheet
-const sheet = (h, [x0, y0, x1, y1]) => ({
+const sheet = (h, [x0, y0, x1, y1], rgb) => ({
+  rgb,
   src: '',
   h,
   body: [x0, y0, x1, y1],
@@ -24,7 +25,11 @@ const load = ({ cut, look, lib }) => {
   let drawn = null;
   const keep = Object.entries(lib)
     .filter(([, p]) => p.cut)
-    .map(([id, p]) => ({ src: `../pictures/${id}-cut.png`, sheet: p.sheet }));
+    .map(([id, p]) => ({
+      src: `../pictures/${id}-cut.png`,
+      sheet: p.sheet,
+      naturalWidth: p.px ?? 1200,
+    }));
   const ctx = {
     W: {},
     POST: { cut },
@@ -57,7 +62,11 @@ const load = ({ cut, look, lib }) => {
               data = new Uint8ClampedArray(w * h * 4);
             for (let y = 0; y < h; y++)
               for (let x = 0; x < w; x++)
-                if (x >= x0 && x < x1 && y >= y0 && y < y1) data[4 * (y * w + x) + 3] = 255;
+                if (x >= x0 && x < x1 && y >= y0 && y < y1) {
+                  const i = 4 * (y * w + x),
+                    [r, g, b] = img.sheet.rgb || [0, 0, 0];
+                  data.set([r, g, b, 255], i);
+                }
             return { data };
           },
         }),
@@ -66,7 +75,7 @@ const load = ({ cut, look, lib }) => {
   };
   vm.createContext(ctx);
   vm.runInContext(SOURCE, ctx);
-  return { world: ctx.W.cut, calls };
+  return { world: ctx.W.cut, calls, ctx };
 };
 
 const person = { kind: 'stock', cut: true, h: 2000 },
@@ -126,7 +135,25 @@ test('a person is measured from its pixels: the top of its body sits under the h
   assert.ok(x >= 600);
 });
 
-test('a person moves right so the Thai line and the tag stand clear of its body', () => {
+test('a person moves, or is mirrored, until the Thai line and the tag stand clear of its body', () => {
+  // a body on the left half of its sheet covers the lower left of the frame where the line stands
+  // (a whole figure, cut by no edge of its photograph, so only the caption decides where it stands)
+  const leftBody = { ...person, sheet: sheet(2000, [40, 200, 700, 1960]) };
+  const { world, calls } = load({
+    lib: { p: leftBody },
+    cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว', cut: 0 }],
+  });
+  world.draw(5);
+  const [, , x, , k, o] = calls.find(([n]) => n === 'pic');
+  // where the body's left edge stands in the frame, mirrored or not
+  const edge = o.flip ? x - (700 - o.at[0]) * k : x + (40 - o.at[0]) * k;
+  assert.ok(edge > 56 + 6 * 0.55 * 46 + 48, `body starts at ${edge}`);
+  // the focus stays in the middle band of the frame
+  const focus = x + (o.at[0] - o.at[0]) * k;
+  assert.ok(focus >= 0.3 * 1080 - 1 && focus <= 0.68 * 1080 + 1, `focus at ${focus}`);
+});
+
+test('with no clear place the person stands where the least of it is covered, focus still in the middle', () => {
   const wideBody = { ...person, sheet: sheet(2000, [0, 200, 1200, 2000]) };
   const { world, calls } = load({
     lib: { p: wideBody },
@@ -134,9 +161,7 @@ test('a person moves right so the Thai line and the tag stand clear of its body'
   });
   world.draw(5);
   const [, , x] = calls.find(([n]) => n === 'pic');
-  assert.ok(x > 600, `stays at ${x}`);
-  // never so far that the face leaves the middle of the frame
-  assert.ok(x <= 0.64 * 1080 + 1);
+  assert.ok(x >= 0.3 * 1080 - 1 && x <= 0.68 * 1080 + 17, `stands at ${x}`);
 });
 
 test('a page cuts closer only when the picture can grow a visible step and stay sharp', () => {
@@ -162,6 +187,43 @@ test('a page cuts closer only when the picture can grow a visible step and stay 
       !cuts,
     );
   }
+});
+
+test('a 2400 px master may be drawn twice as large as a 1200 px one and still cut closer', () => {
+  const big = { ...person, sheet: sheet(2000, [300, 600, 900, 2000]) };
+  const sizes = [1200, 2400].map((px) => {
+    const { world, calls } = load({
+      lib: { p: { ...big, px } },
+      cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails' }],
+    });
+    world.draw(2);
+    const k1 = calls.find(([n]) => n === 'pic')[4];
+    calls.length = 0;
+    world.draw(8);
+    return [k1, calls.find(([n]) => n === 'pic')[4]];
+  });
+  // the small master cannot come closer; the big one comes 1.3 times closer, within its pixels
+  assert.equal(sizes[0][1], sizes[0][0]);
+  assert.ok(Math.abs(sizes[1][1] / sizes[1][0] - 1.3) < 1e-9 && sizes[1][1] <= 1.94);
+});
+
+test('a feed picture and a story of the same page are placed each for its own frame', () => {
+  const { world, calls, ctx } = load({
+    lib: { h: hands },
+    cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Any color', cut: 0 }],
+  });
+  const frames = {
+    feed: { w: 1080, h: 1350, y0: 40, label: 1143 },
+    story: { w: 1080, h: 1920, y0: 285, label: 1430 },
+  };
+  const ks = ['feed', 'story', 'feed'].map((fmt) => {
+    ctx.F = frames[fmt];
+    calls.length = 0;
+    world.draw(5);
+    return calls.find(([n]) => n === 'pic').slice(3, 5);
+  });
+  assert.notDeepEqual(ks[0], ks[1]);
+  assert.deepEqual(ks[0], ks[2]);
 });
 
 test('hands stand under the headline, large enough that a nail is 75 px wide', () => {
@@ -211,4 +273,38 @@ test('the brand look overrides the defaults, and a photo with its own ground sit
   calls.length = 0;
   world.draw(7);
   assert.ok(calls.find(([n]) => n === 'photo')[6].k > 1);
+});
+
+test("a white box that would melt into white cloth takes the brand's other box colour", () => {
+  const cloth = {
+    kind: 'work',
+    cut: true,
+    h: 1600,
+    sheet: sheet(1600, [0, 300, 1200, 1600], [245, 245, 245]),
+  };
+  const run = (alt) => {
+    const { world, calls } = load({
+      lib: { h: cloth },
+      look: { caption: { alt } },
+      cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', line: 'จองคิว', cut: 0 }],
+    });
+    world.draw(5);
+    return calls.find(([n]) => n === 'say')[3].bg;
+  };
+  assert.equal(run('#89ddfa'), '#89ddfa');
+  // without another colour the house box stays white
+  assert.equal(run(null), '#ffffff');
+});
+
+test('a body cut by the edge of its photograph keeps that edge off the frame', () => {
+  // the body runs to the right edge of its sheet: that edge must stand at or past the frame's right edge
+  const right = { ...person, sheet: sheet(2000, [500, 200, 1200, 2000], [200, 200, 200]) };
+  const { world, calls } = load({
+    lib: { p: right },
+    cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', cut: 0 }],
+  });
+  world.draw(5);
+  const [, , x, , k, o] = calls.find(([n]) => n === 'pic');
+  const edge = o.flip ? x - (0 - o.at[0]) * k : x + (1200 - o.at[0]) * k;
+  assert.ok(edge >= 1080, `the photo's edge stands at ${edge}`);
 });
