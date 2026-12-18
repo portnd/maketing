@@ -7,7 +7,10 @@ import { charLength } from './content-item.js';
  * pieces of a brand come out of one mould.
  */
 
-/** How a piece looks and moves. No two recent pieces of a brand share one of these. */
+/**
+ * How a piece looks and moves. Pieces may share a part or two; a piece that shares most of them
+ * with one recent piece is the same template again (founder, 18 Dec 2026: vary, not never repeat).
+ */
 export const LOOK_PARTS = ['ground', 'typeface', 'motion', 'opening'] as const;
 export type LookPart = (typeof LOOK_PARTS)[number];
 export type PieceLook = Readonly<Record<LookPart, string>>;
@@ -39,6 +42,8 @@ export const MIN_PLAN_REJECTED = 2;
 export const MAX_PLAN_LINES = 12;
 /** How many earlier pieces a new one must differ from. */
 export const RECENT_LOOKS = 9;
+/** How many look parts a new piece may not share with any one of them. */
+export const MAX_SHARED_LOOK_PARTS = 3;
 
 const invalid = (field: string, message: string): AppError =>
   new AppError('VALIDATION_FAILED', `Invalid plan: ${message}`, {
@@ -79,7 +84,7 @@ const same = (part: LookPart, one: string, other: string): boolean =>
 
 /**
  * The plan, tidied, or what is wrong with it: `plan_incomplete` names the field, and
- * `ground_repeats` and its like name the part of the look that an earlier piece already has.
+ * `look_repeats` names the parts it shares with an earlier piece that shares most of its look.
  */
 export function createPlan(
   input: ProductionPlan,
@@ -123,11 +128,18 @@ export function createPlan(
   }
   for (const part of LOOK_PARTS) {
     if (bad(look[part], MAX_PLAN_LINE_CHARS)) return err(invalid(`look.${part}`, 'name it'));
-    if (earlier.some((piece) => same(part, look[part], piece[part]))) {
+  }
+  for (const piece of earlier) {
+    const shared = LOOK_PARTS.filter((part) => same(part, look[part], piece[part]));
+    if (shared.length >= MAX_SHARED_LOOK_PARTS) {
       return err(
-        new AppError('CONFLICT', `An earlier piece of the brand already has this ${part}`, {
-          details: { reason: `${part}_repeats`, field: `look.${part}` },
-        }),
+        new AppError(
+          'CONFLICT',
+          `An earlier piece of the brand has the same ${shared.join(', ')}`,
+          {
+            details: { reason: 'look_repeats', field: 'look', parts: shared.join(',') },
+          },
+        ),
       );
     }
   }

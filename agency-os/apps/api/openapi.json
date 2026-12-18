@@ -21386,7 +21386,7 @@
       "get": {
         "summary": "How the brand's newest pieces look",
         "tags": ["content"],
-        "description": "The looks of at most nine planned pieces, newest first. A new piece shares no part of its look with them.",
+        "description": "The looks of at most nine planned pieces, newest first. A new piece shares most of its look with none of them.",
         "parameters": [
           {
             "schema": {
@@ -21464,7 +21464,7 @@
       "put": {
         "summary": "Write down what a taken piece is going to be",
         "tags": ["content"],
-        "description": "Needed before the worker of a new piece can submit it. 400 `plan_incomplete` when a part is missing; 409 `ground_repeats`, `typeface_repeats`, `motion_repeats` or `opening_repeats` when one of the newest pieces already looks like that; 409 `not_yours` when the order was given to somebody else. Sending it again replaces it.",
+        "description": "Needed before the worker of a new piece can submit it. 400 `plan_incomplete` when a part is missing; 409 `look_repeats` when one of the newest pieces shares most of its look (three of ground, typeface, motion and opening); 409 `not_yours` when the order was given to somebody else. Sending it again replaces it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -22502,7 +22502,7 @@
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "ideas": {
-                          "minItems": 3,
+                          "minItems": 1,
                           "maxItems": 6,
                           "type": "array",
                           "items": {

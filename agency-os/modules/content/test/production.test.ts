@@ -228,7 +228,7 @@ describe('production queue (PostgreSQL)', () => {
     }
     const [first, second, third] = jobs as [ProductionJob, ProductionJob, ProductionJob];
     value(await write(first));
-    expect(problem(await write(second))).toEqual(['CONFLICT', 'ground_repeats']);
+    expect(problem(await write(second))).toEqual(['CONFLICT', 'look_repeats']);
     value(await write(second, plan(1)));
     // A piece never stands in its own way.
     value(await write(first));

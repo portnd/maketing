@@ -51,7 +51,7 @@ export interface ProductionService {
     readonly tenantId: TenantId;
     readonly actor: Actor;
   }): Promise<Result<ProductionJob | null, AppError>>;
-  /** How the brand's newest pieces look: a new one shares nothing with them. */
+  /** How the brand's newest pieces look: a new one shares most of its look with none of them. */
   looks(ref: BrandRef): Promise<Result<readonly PieceLook[], AppError>>;
   /** Writes down what the piece is going to be, before it is made. */
   plan(

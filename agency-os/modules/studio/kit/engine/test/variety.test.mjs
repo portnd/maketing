@@ -10,12 +10,14 @@ test('grounds are alike by hue and lightness, not by name', () => {
   assert.equal(alike('#111111', '#f7f3ee'), false);
   assert.equal(alike('#888888', '#ec695c'), false);
 });
-test('a set may not repeat a ground, face, motion, opening or song', () => {
+test('a post may share a part or two with another, never most of its look', () => {
   const a = { id: 'a', music: '1', look: look() },
     b = { id: 'b', music: '1', look: look({ ground: '#fce674' }) },
     out = checkVariety(a, [a, b]);
-  assert.equal(out.length, 5);
-  assert.ok(out.some((x) => x.includes('same song as b')));
+  assert.deepEqual(out, ['the same template as b: ground, face, motion, opening, song']);
+  const two = { id: 't', music: '1', look: look({ ground: '#7762f6', motion: 'n', opening: 'p' }) };
+  assert.deepEqual(checkVariety(a, [two]), []);
+  assert.equal(checkVariety(a, [{ ...two, look: { ...two.look, motion: 'm' } }]).length, 1);
   assert.deepEqual(
     checkVariety(a, [
       a,

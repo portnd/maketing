@@ -223,7 +223,7 @@ describe('planJob', () => {
     expect(reason(planJob(held(), 2, plan, [], LATER))).toBe('not_yours');
     const ideas = { ...held(), kind: 'ideas' as const, itemId: null };
     expect(reason(planJob(ideas, 1, plan, [], LATER))).toBe('not_a_piece');
-    expect(reason(planJob(held(), 1, plan, [plan.look], LATER))).toBe('ground_repeats');
+    expect(reason(planJob(held(), 1, plan, [plan.look], LATER))).toBe('look_repeats');
   });
 
   it('is needed from the worker of a new piece, and from nobody else', () => {

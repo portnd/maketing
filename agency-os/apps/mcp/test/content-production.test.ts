@@ -223,10 +223,7 @@ describe('production queue over MCP', () => {
       expect((await save({ plan: { ...plan, ...bad } })).isError).toBe(true);
     }
     for (const [reason, text] of [
-      ['ground_repeats', 'ground colour'],
-      ['typeface_repeats', 'headline typeface'],
-      ['motion_repeats', 'way of moving'],
-      ['opening_repeats', 'first picture'],
+      ['look_repeats', 'Sharing one or two is fine'],
       ['not_yours', 'no longer yours'],
       ['not_a_piece', 'save_content_ideas'],
     ] as const) {

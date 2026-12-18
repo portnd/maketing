@@ -66,9 +66,18 @@ describe('createPlan', () => {
     expect(outcome({ facts: [] })).toBe('ok');
   });
 
-  it.each(LOOK_PARTS)('refuses the %s of an earlier piece', (part) => {
-    const earlier = { ...OTHER, [part]: LOOK[part].toUpperCase().replace('#', '#') };
-    expect(outcome({}, [earlier])).toEqual(['CONFLICT', `${part}_repeats`, `look.${part}`]);
+  it.each(LOOK_PARTS)('lets a piece share its %s with an earlier one', (part) => {
+    expect(outcome({}, [{ ...OTHER, [part]: LOOK[part].toUpperCase() }])).toBe('ok');
+  });
+
+  it('lets a piece share two parts, and refuses one that shares most of its look', () => {
+    const two = { ...OTHER, ground: LOOK.ground, typeface: LOOK.typeface };
+    expect(outcome({}, [two])).toBe('ok');
+    expect(outcome({}, [{ ...two, motion: LOOK.motion.toUpperCase() }])).toEqual([
+      'CONFLICT',
+      'look_repeats',
+      'look',
+    ]);
   });
 });
 

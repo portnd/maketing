@@ -149,7 +149,7 @@ export function registerContentProductionTools(
           .array(look)
           .optional()
           .describe(
-            "Looks of the brand's newest pieces, made or still being made, this one's own excepted for a fix: share no part of them",
+            "Looks of the brand's newest pieces, made or still being made, this one's own excepted for a fix: share most of the look with none of them",
           ),
         plan: plan.optional().describe('What an earlier try on this order planned'),
       },
@@ -239,7 +239,7 @@ export function registerContentProductionTools(
     {
       title: 'Write down what the piece will be',
       description:
-        'For an order of kind make or fix from take_production_job, after you drew three directions and chose one, before you make it. A new piece cannot be submitted without it. Refused when an earlier piece of the brand already has the ground colour, headline typeface, way of moving or opening: then choose another world, do not reword this one. Saving again replaces it, and keeps the order yours for two more hours.',
+        'For an order of kind make or fix from take_production_job, after you drew three directions and chose one, before you make it. A new piece cannot be submitted without it. Refused when one earlier piece of the brand already has three or more of its ground colour, headline typeface, way of moving and opening: then change the look, do not reword this one. Sharing one or two is fine. Saving again replaces it, and keeps the order yours for two more hours.',
       inputSchema: {
         tenantId: z.uuid().describe('tenantId of the order'),
         brandId: z.uuid().describe('brandId of the order'),
@@ -375,14 +375,10 @@ export function registerContentProductionTools(
 const NOT_YOURS =
   'this order is no longer yours: the team took it back, the work was handed in, or a later try has it. Stop, and hand in nothing for it';
 
-const REPEATS = (part: string) =>
-  `an earlier piece of the brand already has this ${part}. Choose another world that has its own; takenLooks in the order and posts/ in the workshop list what is used`;
 const PLAN_REFUSALS: Readonly<Record<string, string>> = {
   not_yours: NOT_YOURS,
-  ground_repeats: REPEATS('ground colour'),
-  typeface_repeats: REPEATS('headline typeface'),
-  motion_repeats: REPEATS('way of moving'),
-  opening_repeats: REPEATS('first picture'),
+  look_repeats:
+    'an earlier piece of the brand shares most of this look: ground colour, headline typeface, way of moving and first picture. Sharing one or two is fine; change the others so the piece is not the same template again. takenLooks in the order and posts/ in the workshop list what is used',
   not_a_piece: 'an order for ideas has no plan: hand in the ideas with save_content_ideas',
 };
 
