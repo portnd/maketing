@@ -88,3 +88,23 @@ to our MCP server, must work with the same knowledge and reach the same level.
 - A brand without pictures of its own work gets a blocked order that says which are missing.
 - The kit may name no brand and no private path; its tests check that the guide only names files
   that exist.
+
+## Amendment, 18 Dec 2026: craft references, open format, variety
+
+The founder clarified three things after the first queue trials:
+
+- **The nine are craft references, not a standard.** They were praised for their editing,
+  arrangement and care; their format is not the house format, and the best one for the market is
+  still being found. The blind lineup now ranks by craft only. Finish and pacing are scored against
+  the reference pieces; idea, composition, typography, colour and brand fit on the piece's own
+  merit. A piece passes when, by craft, it stands above at least one reference piece (no longer "the
+  upper half"), repeats no earlier piece and scores no point below 4. Resembling the nine earns
+  nothing; looking unlike them costs nothing.
+- **The format is recorded.** The thing from life is one format among several (`guide/IDEAS.md`).
+  Three directions try at least two formats, and every plan names its `format`, so results can show
+  which format works. Plans saved earlier read with an empty format.
+- **Vary the look, never one template.** A plan is refused (`look_repeats`) only when it shares
+  three or more of ground, typeface, motion and opening with one recent piece; the engine counts the
+  song as a fifth part. A song may come back when the library has nothing else that fits. Before
+  anything is drawn, `engine/repeat.mjs` refuses an offer whose facts were all said before, and an
+  ideas group may hold a single idea, since a quota of three bred repeats.
