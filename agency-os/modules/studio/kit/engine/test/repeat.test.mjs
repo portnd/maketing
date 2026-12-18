@@ -41,3 +41,29 @@ test('a workshop with no posts yet, reached through a link, says every fact is n
   fs.rmSync(link);
   fs.rmSync(root, { recursive: true });
 });
+test('an earlier try of the same order is left out with --item', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'repeat-')));
+  fs.mkdirSync(path.join(root, 'engine'));
+  fs.mkdirSync(path.join(root, 'posts'));
+  fs.copyFileSync(
+    fileURLToPath(new URL('../repeat.mjs', import.meta.url)),
+    path.join(root, 'engine/repeat.mjs'),
+  );
+  fs.writeFileSync(
+    path.join(root, 'posts/abc.json'),
+    JSON.stringify({ id: 'abc', facts: ['art-1200'] }),
+  );
+  const run = (...a) => {
+    try {
+      return execFileSync(process.execPath, [
+        path.join(root, 'engine/repeat.mjs'),
+        ...a,
+      ]).toString();
+    } catch (e) {
+      return e.stdout.toString();
+    }
+  };
+  assert.match(run('art-1200'), /REPEAT/);
+  assert.match(run('art-1200', '--item', 'abc'), /NEW/);
+  fs.rmSync(root, { recursive: true });
+});

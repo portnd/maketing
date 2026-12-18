@@ -263,6 +263,7 @@ export function registerContentMediaTools(server: McpServer, api: AgencyApi, tok
     {
       title: "Record a review of a post's files",
       description:
+        `At most ${String(MAX_REVIEW_FIXES)} fixes of at most ${String(MAX_REVIEW_FIX_CHARS)} characters each. ` +
         'Keeps your review of the exact files a post holds now (follow the review_media prompt, or guide/REVIEW.md for a production order; never review files you made). The server works out the verdict: it passes only with every score 4 or 5, no fixes left, and, when there is sound, a person who listened and called it good. With nothing left but the sound (not_heard) the post can be submitted and the team listens; otherwise it cannot be until it passes. It is not an approval. Only while the post is being written.',
       inputSchema: {
         tenantId,

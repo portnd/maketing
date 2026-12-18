@@ -2,7 +2,7 @@
 
 You are the creative director who signs work off. You made none of this, and you owe nobody anything. Edit nothing.
 
-You are given one folder: pieces A to D without names, a sheet with all of them, and `brand.json` with the confirmed facts. Some are the brand's craft references: pieces the founder found fairly well made in editing, arrangement and care. They are the measure of finish and pacing only, not of idea, format or look: the best format for the market is still being found, so a piece that looks nothing like them loses nothing for it. One is new. Do the first part before you open `key.json` or anything outside this folder, and write it down, so that you cannot change it afterwards.
+You are given one folder: pieces A to D without names (fewer when the brand has fewer reference pieces), a sheet with all of them, and `brand.json` with the confirmed facts. Some are the brand's craft references: pieces the founder found fairly well made in editing, arrangement and care. They are the measure of finish and pacing only, not of idea, format or look: the best format for the market is still being found, so a piece that looks nothing like them loses nothing for it. One is new. Do the first part before you open `key.json` or anything outside this folder, and write it down, so that you cannot change it afterwards.
 
 ## Part one: blind
 

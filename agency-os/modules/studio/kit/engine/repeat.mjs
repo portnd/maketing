@@ -1,4 +1,5 @@
-// node engine/repeat.mjs <fact id>...      Before anything is drawn: is this offer new?
+// node engine/repeat.mjs <fact id>... --item <item id>   Before anything is drawn: is this offer new?
+// (--item leaves out the order's own earlier try, which has the item's id as its post id)
 // node engine/repeat.mjs --post <post id>  The same, for the facts a post states (a fix leaves itself out).
 // An offer rests on its facts. When every fact but the place was already said by pieces made before
 // (posts/*.json, all of them taken together), the piece says nothing new, whatever the occasion or the
@@ -28,10 +29,14 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     .filter((f) => f.endsWith('.json'))
     .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
   const args = process.argv.slice(2);
-  const self = args[0] === '--post' ? args[1] : undefined;
-  const facts = self ? (posts.find((p) => p.id === self)?.facts ?? []) : args;
+  const flag = ['--post', '--item'].find((f) => args.includes(f));
+  const self = flag ? args[args.indexOf(flag) + 1] : undefined;
+  const rest = flag
+    ? args.filter((_, i) => i !== args.indexOf(flag) && i !== args.indexOf(flag) + 1)
+    : args;
+  const facts = flag === '--post' ? (posts.find((p) => p.id === self)?.facts ?? []) : rest;
   if (!facts.length) {
-    console.log('usage: node engine/repeat.mjs <fact id>... | --post <post id>');
+    console.log('usage: node engine/repeat.mjs <fact id>... [--item <item id>] | --post <post id>');
     process.exit(2);
   }
   const { fresh, said } = repeatOf(facts, posts, self);

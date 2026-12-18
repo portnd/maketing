@@ -1,5 +1,8 @@
-// node engine/beat.mjs song.wav [beats]   Finds the tempo and the best place to start. WAV: 22050 Hz, mono, 16 bit (afconvert -f WAVE -d LEI16@22050 -c 1).
+// node engine/beat.mjs song.mp3|song.wav [beats]   Finds the tempo and the best place to start. Any other file than
+// a WAV of 22050 Hz, mono, 16 bit is converted first with the Mac's own afconvert.
+import { execFileSync } from 'child_process';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 export const RATE = 22050,
@@ -140,12 +143,19 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   const args = process.argv.slice(2),
     beats = +(args.find((a) => /^\d+$/.test(a)) ?? 32);
   for (const f of args.filter((a) => !/^\d+$/.test(a))) {
-    const env = envelopes(read(f)),
+    let wav = f;
+    if (!f.toLowerCase().endsWith('.wav')) {
+      wav = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'beat-')), 'song.wav');
+      execFileSync('afconvert', ['-f', 'WAVE', '-d', 'LEI16@22050', '-c', '1', f, wav]);
+    }
+    const x = read(wav);
+    if (wav !== f) fs.rmSync(path.dirname(wav), { recursive: true });
+    const env = envelopes(x),
       t = tempo(env),
       s = start(env, t, beats);
     console.log(
       JSON.stringify({
-        id: path.basename(f, '.wav'),
+        id: path.basename(f, path.extname(f)),
         bpm: +(60 / t.bt).toFixed(2),
         beat: +t.bt.toFixed(5),
         start: s && +s.toFixed(3),
