@@ -38,6 +38,11 @@ Most come from a nail salon's set, December 2026. A piece that repeats one of th
 - A soft phone frame made the hero, because the brief named it. Six reviewers refused two good ideas for it.
 - Drawn sequins that shone more than the nails.
 - The same hand, the same size, in all three pictures of a set.
+- First try of a queue worker, 18 Dec 2026, ranked last of four. Its faults, all decided before drawing:
+  - The order offered the gift card again, the job and fact of an earlier piece: it should have been reported as a repeat, not made.
+  - "NO TOP UP" for "no extra charge": Thai readers know top up as phone credit (now `rules/top-up.mjs`). Say the plain thing.
+  - Every page in the same frame (ticket, photo, caption): a set changes its layout from page to page, as the reference pieces do.
+  - Only stock hands where the brand has its own work: the brand's own work leads, a found picture only fills in.
 
 So: whoever made or repaired a piece never signs it off alone.
 
