@@ -34,6 +34,19 @@ import { failure, refusal, result, run } from './tool-results.js';
  * piece for review.
  */
 
+const READS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
+
+/** What a 409 on add_workshop_file means. */
+const WORKSHOP_REFUSALS = (reason: string | undefined) =>
+  reason === 'workshop_file_changed'
+    ? 'another worker saved this file after you read it. Read it again with read_workshop_file, add your lines to that copy, and send it with replaces set to the new sha256; never send your older copy over theirs'
+    : undefined;
+
 const WRITES = {
   readOnlyHint: false,
   destructiveHint: false,
@@ -275,7 +288,7 @@ export function registerContentProductionTools(
     {
       title: "Put a file in the brand's workshop",
       description:
-        "The workshop is the folder every worker of the brand starts from. Returns an address that takes exactly one file for 15 minutes and puts it at path, over the file that was there. First get its SHA-256 (shasum -a 256 FILE), then send it: curl -fsS -X PUT -H 'Content-Type: application/octet-stream' --data-binary @FILE 'uploadUrl'. Use it for a finished picture with its changed pictures/library.json, a licensed song with music/songs.json, the worlds/ and posts/ files of a piece you handed in, a new rule in rules/ and its training/ note. Up to 50 MB: md, txt, json, jpg, png, mp3, m4a, mp4, mov, fonts, .js under worlds/ and .mjs under rules/. engine/ and guide/ belong to the house and are refused: say in your report what should change there. STANDARD.md only gains lines under What was refused; brand.json and reference/ change only when a person asked for it.",
+        "The workshop is the folder every worker of the brand starts from. Returns an address that takes exactly one file for 15 minutes and puts it at path, over the file that was there. Other workers may save the same files at the same time: replaces is the SHA-256 of the file as you last read it (read_workshop_file gives it, or shasum of the copy you downloaded and did not change), or new for a file that was not there. When it answers that another worker saved the file meanwhile, read it again with read_workshop_file, add your lines to that copy, and send it again: never send your older copy over theirs. First get its SHA-256 (shasum -a 256 FILE), then send it: curl -fsS -X PUT -H 'Content-Type: application/octet-stream' --data-binary @FILE 'uploadUrl'. Use it for a finished picture with its changed pictures/library.json, a licensed song with music/songs.json, the worlds/ and posts/ files of a piece you handed in, a new rule in rules/ and its training/ note. Up to 50 MB: md, txt, json, jpg, png, mp3, m4a, mp4, mov, fonts, .js under worlds/ and .mjs under rules/. engine/ and guide/ belong to the house and are refused: say in your report what should change there. STANDARD.md only gains lines under What was refused; brand.json and reference/ change only when a person asked for it.",
       inputSchema: {
         tenantId: z.uuid(),
         brandId: z.uuid(),
@@ -288,12 +301,39 @@ export function registerContentProductionTools(
           .string()
           .regex(/^[0-9a-f]{64}$/)
           .describe("The file's SHA-256 in lower-case hex"),
+        replaces: z
+          .union([z.string().regex(/^[0-9a-f]{64}$/), z.literal('new')])
+          .describe(
+            'The SHA-256 of the file this one replaces, as you last read it, or new when there was none',
+          ),
       },
       outputSchema: { uploadUrl: z.string(), expiresAt: z.string() },
       annotations: WRITES,
     },
     ({ tenantId, brandId, ...file }) =>
-      run(() => api.createWorkshopUpload(token, tenantId, brandId, file)),
+      run(() => api.createWorkshopUpload(token, tenantId, brandId, file), WORKSHOP_REFUSALS),
+  );
+
+  server.registerTool(
+    'read_workshop_file',
+    {
+      title: "Read a file of the brand's workshop as it is now",
+      description:
+        'Before you save a file that other workers change too (STANDARD.md, pictures/library.json, music/songs.json, CREDITS.md), read its newest copy here, add your lines to it, and send it with add_workshop_file, replaces set to the sha256 this gives. Text files up to 1 MB.',
+      inputSchema: {
+        tenantId: z.uuid(),
+        brandId: z.uuid(),
+        path: z
+          .string()
+          .min(1)
+          .max(MAX_WORKSHOP_PATH_CHARS)
+          .describe('Where it lies in the folder, e.g. STANDARD.md'),
+      },
+      outputSchema: { path: z.string(), sha256: z.string(), text: z.string() },
+      annotations: READS,
+    },
+    ({ tenantId, brandId, path }) =>
+      run(() => api.readWorkshopFile(token, tenantId, brandId, path)),
   );
 
   const lines = z.array(z.string().trim().min(1).max(MAX_LEARNED_CHARS)).max(MAX_LEARNED);

@@ -152,6 +152,7 @@ export function fakeContentWorkshop() {
         uploadUrl: 'https://api.example.com/v1/public/workshop/ticket',
         expiresAt,
       }),
+    readText: (...args) => answer('readText', args, { path: file.path, sha256: SHA, text: '# x' }),
     open: (...args) =>
       port.valid
         ? answer('open', args, {

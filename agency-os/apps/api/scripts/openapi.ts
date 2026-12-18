@@ -174,6 +174,7 @@ const app = await buildApp({
     describe: unused,
     createDownload: unused,
     createUpload: unused,
+    readText: unused,
     open: unused,
     acceptUpload: unused,
   },

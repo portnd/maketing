@@ -76,8 +76,9 @@ describe('production queue API client', () => {
       { ...PRODUCTION_JOB, plan },
       { ...download, files },
       { uploadUrl: WORKSHOP.downloadUrl, expiresAt: WORKSHOP.expiresAt },
+      { path: 'STANDARD.md', sha256: 'b'.repeat(64), text: '# Standard', extra: 1 },
     );
-    const file = { path: 'STANDARD.md', sha256: 'a'.repeat(64) };
+    const file = { path: 'STANDARD.md', sha256: 'a'.repeat(64), replaces: 'b'.repeat(64) };
     expect(await api.recentLooks('t', TENANT, BRAND)).toEqual([PIECE_LOOK]);
     const planned = { attempt: 1, plan };
     expect((await api.saveProductionPlan('t', TENANT, BRAND, order.jobId, planned)).plan).toEqual(
@@ -87,6 +88,11 @@ describe('production queue API client', () => {
     expect((await api.createWorkshopUpload('t', TENANT, BRAND, file)).uploadUrl).toBe(
       WORKSHOP.downloadUrl,
     );
+    expect(await api.readWorkshopFile('t', TENANT, BRAND, 'STANDARD.md')).toEqual({
+      path: 'STANDARD.md',
+      sha256: 'b'.repeat(64),
+      text: '# Standard',
+    });
     const take = ['POST', `/v1/tenants/${TENANT}/content/production/take`, undefined];
     const content = `/v1/tenants/${TENANT}/brands/${BRAND}/content`;
     expect(requests).toEqual([
@@ -98,6 +104,7 @@ describe('production queue API client', () => {
       ['PUT', `${content}/production/${order.jobId}/plan`, planned],
       ['POST', `${content}/workshop/downloads`, undefined],
       ['POST', `${content}/workshop/uploads`, file],
+      ['GET', `${content}/workshop/file`, undefined],
     ]);
     await expect(api.takeProductionJob('t', '../x')).rejects.toThrow();
   });
@@ -239,7 +246,7 @@ describe('production queue over MCP', () => {
   it('gives an address for one workshop file', async () => {
     const api = fakeApi();
     const client = await connect(api);
-    const file = { path: 'worlds/receipt.js', sha256: 'a'.repeat(64) };
+    const file = { path: 'worlds/receipt.js', sha256: 'a'.repeat(64), replaces: 'new' };
     const add = (args: Record<string, unknown>) =>
       client.callTool({
         name: 'add_workshop_file',
@@ -251,6 +258,20 @@ describe('production queue over MCP', () => {
     });
     expect(api.calls.at(-1)?.args.slice(1)).toEqual([TENANT, BRAND, file]);
     expect((await add({ sha256: 'x' })).isError).toBe(true);
+    expect((await add({ replaces: undefined })).isError).toBe(true);
+    api.createWorkshopUpload = () =>
+      Promise.reject(new ApiError(409, 'CONFLICT', [], 'workshop_file_changed'));
+    expect(JSON.stringify((await add({})).content)).toContain('read_workshop_file');
+    const read = await client.callTool({
+      name: 'read_workshop_file',
+      arguments: { tenantId: TENANT, brandId: BRAND, path: 'STANDARD.md' },
+    });
+    expect(read.structuredContent).toEqual({
+      path: 'STANDARD.md',
+      sha256: 'b'.repeat(64),
+      text: '#',
+    });
+    expect(api.calls.at(-1)?.args.slice(1)).toEqual([TENANT, BRAND, 'STANDARD.md']);
     await client.close();
   });
 
@@ -385,6 +406,7 @@ describe('production queue over MCP', () => {
       expect(PRODUCTION_STEPS).toContain(rule);
     }
     expect(PRODUCTION_STEPS).toContain('The factory always makes the piece');
+    expect(PRODUCTION_STEPS).toContain('read again with read_workshop_file');
     expect(PRODUCTION_STEPS).toContain('ภาพหามาทั้งหมด ไม่มีงานจริงของร้าน');
     // the worker is trained to be right the first time, not to repair until a reviewer gives in
     expect(PRODUCTION_STEPS).not.toMatch(/ask a new agent|three rounds|many rounds/);

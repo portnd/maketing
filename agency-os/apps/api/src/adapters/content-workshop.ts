@@ -29,6 +29,7 @@ export function createContentWorkshopAdapter(
       describe: unavailable,
       createDownload: unavailable,
       createUpload: unavailable,
+      readText: unavailable,
       open: () => Promise.resolve(undefined),
       acceptUpload: () => Promise.resolve(undefined),
     };
@@ -61,16 +62,27 @@ export function createContentWorkshopAdapter(
       });
     },
 
-    createUpload(scope, brandId, file) {
+    async createUpload(scope, brandId, { replaces, ...file }) {
       const allowed = checkWorkshopPath(file.path);
-      if (!allowed.ok) return Promise.resolve(allowed);
+      if (!allowed.ok) return allowed;
+      const replacing = replaces === 'new' ? null : replaces;
+      // Early, so a worker learns before it sends the bytes; the upload checks again.
+      const current = await service.checkReplaces({
+        ...brand(scope, brandId),
+        path: file.path,
+        ...(replacing !== undefined && { replaces: replacing }),
+      });
+      if (!current.ok) return current;
       const { token, expiresAt } = tickets.upload({
         ...brand(scope, brandId),
         userId: scope.userId,
         ...file,
+        ...(replacing !== undefined && { replaces: replacing }),
       });
-      return Promise.resolve(ok({ uploadUrl: address(token), expiresAt: expiresAt.toISOString() }));
+      return ok({ uploadUrl: address(token), expiresAt: expiresAt.toISOString() });
     },
+
+    readText: async (scope, brandId, path) => service.read({ ...brand(scope, brandId), path }),
 
     async open(token) {
       const holder = tickets.openDownload(token);

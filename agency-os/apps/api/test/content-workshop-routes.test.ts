@@ -1,7 +1,7 @@
 /** The brands' workshops over HTTP, and their adapter (ADR 0059). */
 import { Secret } from '@agency-os/config';
 import { createWorkshopTickets, type WorkshopService } from '@agency-os/content';
-import { AppError, err, ok } from '@agency-os/kernel';
+import { AppError, err, ok, type Result } from '@agency-os/kernel';
 import { ManualClock } from '@agency-os/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContentWorkshopAdapter } from '../src/adapters/content-workshop.js';
@@ -45,6 +45,13 @@ const ROUTES: readonly RouteCase[] = [
     permission: 'content.write',
     status: 201,
     payload: FILE,
+  },
+  {
+    name: 'read',
+    method: 'GET',
+    url: `${WORKSHOP}/file?path=STANDARD.md`,
+    permission: 'content.draft.read',
+    status: 200,
   },
 ];
 
@@ -95,11 +102,17 @@ describe('content workshop routes', () => {
     await send({ method: 'POST', url, payload: FILE });
     expect(calls()).toEqual([{ method: 'createUpload', args: [SCOPE, BRAND_ID, FILE] }]);
     calls().length = 0;
+    for (const replaces of [SHA, 'new']) {
+      await send({ method: 'POST', url, payload: { ...FILE, replaces } });
+      expect(calls().at(-1)?.args[2]).toEqual({ ...FILE, replaces });
+    }
+    calls().length = 0;
     for (const bad of [
       { path: '' },
       { path: 'x'.repeat(101) },
       { sha256: 'abc' },
       { sha256: SHA.toUpperCase() },
+      { replaces: 'old' },
       { extra: true },
     ]) {
       const payload = { ...FILE, ...bad };
@@ -159,6 +172,8 @@ describe('createContentWorkshopAdapter', () => {
   const service = {
     describe: vi.fn(() => Promise.resolve(ok(described))),
     save: vi.fn(() => Promise.resolve(ok({ ...FILE, byteSize: 3, id: 'hidden' }))),
+    checkReplaces: vi.fn((): Promise<Result<void, AppError>> => Promise.resolve(ok(undefined))),
+    read: vi.fn(() => Promise.resolve(ok({ path: 'STANDARD.md', sha256: SHA, text: '#' }))),
     open: vi.fn(() => Promise.resolve(ok({ version: 'v1', byteSize: 3, body: [] }))),
   };
   const clock = new ManualClock('2026-12-18T03:00:00.000Z');
@@ -204,6 +219,26 @@ describe('createContentWorkshopAdapter', () => {
     });
     expect(await port.open(ticket)).toBeUndefined();
     expect(await port.acceptUpload('x', body)).toBeUndefined();
+    // The file it replaces is checked when the address is made, and again when the bytes come.
+    const newer = await port.createUpload(scope, BRAND_ID, { ...FILE, replaces: 'new' });
+    if (!newer.ok) throw newer.error;
+    expect(service.checkReplaces).toHaveBeenLastCalledWith({
+      ...ref,
+      path: FILE.path,
+      replaces: null,
+    });
+    await port.acceptUpload(ticketOf(newer.value.uploadUrl), body);
+    expect(service.save).toHaveBeenLastCalledWith(expect.objectContaining({ replaces: null }));
+    service.checkReplaces.mockResolvedValueOnce(
+      err(new AppError('CONFLICT', 'changed', { details: { reason: 'workshop_file_changed' } })),
+    );
+    expect(await port.createUpload(scope, BRAND_ID, { ...FILE, replaces: SHA })).toMatchObject({
+      ok: false,
+      error: { details: { reason: 'workshop_file_changed' } },
+    });
+    expect(await port.readText(scope, BRAND_ID, 'STANDARD.md')).toEqual(
+      ok({ path: 'STANDARD.md', sha256: SHA, text: '#' }),
+    );
     expect(
       await port.createUpload(scope, BRAND_ID, { ...FILE, path: 'engine/a.md' }),
     ).toMatchObject({ ok: false, error: { details: { reason: 'path_reserved' } } });
@@ -215,6 +250,7 @@ describe('createContentWorkshopAdapter', () => {
     expect(await none.describe(scope, BRAND_ID)).toMatchObject(closed);
     expect(await none.createDownload(scope, BRAND_ID)).toMatchObject(closed);
     expect(await none.createUpload(scope, BRAND_ID, FILE)).toMatchObject(closed);
+    expect(await none.readText(scope, BRAND_ID, 'STANDARD.md')).toMatchObject(closed);
     expect(await none.open('x')).toBeUndefined();
     expect(await none.acceptUpload('x', {} as AsyncIterable<Uint8Array>)).toBeUndefined();
   });

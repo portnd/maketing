@@ -12,7 +12,9 @@ import type { Actor } from '../domain/content-item.js';
 import type { MediaAssetId } from '../domain/media.js';
 import {
   checkWorkshopPath,
+  isWorkshopText,
   MAX_WORKSHOP_BYTES,
+  MAX_WORKSHOP_TEXT_BYTES,
   MAX_WORKSHOP_FILE_BYTES,
   MAX_WORKSHOP_FILES,
   type WorkshopFile,
@@ -36,6 +38,12 @@ export interface Workshop {
   readonly files: readonly Pick<WorkshopFile, 'path' | 'byteSize' | 'sha256'>[];
 }
 
+export interface WorkshopText {
+  readonly path: string;
+  readonly sha256: string;
+  readonly text: string;
+}
+
 export interface WorkshopArchive {
   readonly version: string;
   readonly byteSize: number;
@@ -56,14 +64,38 @@ export interface WorkshopService {
       readonly body: AsyncIterable<Uint8Array>;
       /** Lower-case hex; any other bytes are refused. */
       readonly expectedSha256: string;
+      /**
+       * The file this one replaces, as the sender last read it: its SHA-256, or null for a new
+       * file. `CONFLICT` `workshop_file_changed` when another worker saved the path meanwhile, so
+       * two workers at once never lose each other's lines. Undefined takes the place as it is.
+       */
+      readonly replaces?: string | null;
     },
   ): Promise<Result<WorkshopFile, AppError>>;
+  /** Whether `replaces` still holds for `path`; the same check `save` makes. */
+  checkReplaces(
+    ref: BrandRef & { readonly path: string; readonly replaces?: string | null },
+  ): Promise<Result<void, AppError>>;
+  /** A text file of the brand as it is now, to add lines to: `NOT_FOUND` when there is none. */
+  read(ref: BrandRef & { readonly path: string }): Promise<Result<WorkshopText, AppError>>;
   /** The house studio and the brand's files as one folder in a ZIP. */
   open(ref: BrandRef & { readonly actor: Actor }): Promise<Result<WorkshopArchive, AppError>>;
 }
 
 const full = (reason: string, message: string) =>
   err(new AppError('CONFLICT', message, { details: { reason } }));
+
+/** Undefined when the file as it is now is the one the sender read. */
+const changed = (
+  path: string,
+  there: { readonly sha256: string } | undefined,
+  replaces: string | null | undefined,
+): AppError | undefined =>
+  replaces === undefined || (there?.sha256 ?? null) === replaces
+    ? undefined
+    : new AppError('CONFLICT', 'Another worker saved this file meanwhile', {
+        details: { reason: 'workshop_file_changed', path, current: there?.sha256 ?? 'none' },
+      });
 
 export function createWorkshopService(deps: {
   readonly uow: ContentUnitOfWork;
@@ -109,7 +141,39 @@ export function createWorkshopService(deps: {
       });
     },
 
-    async save({ actor, path, body, expectedSha256, ...ref }) {
+    async checkReplaces({ path, replaces, ...ref }) {
+      const found = await filesOf(ref);
+      if (!found.ok) return found;
+      const conflict = changed(
+        path,
+        found.value.find((file) => file.path === path),
+        replaces,
+      );
+      return conflict === undefined ? ok(undefined) : err(conflict);
+    },
+
+    async read({ path, ...ref }) {
+      const found = await filesOf(ref);
+      if (!found.ok) return found;
+      const file = found.value.find((there) => there.path === path);
+      if (file === undefined) return err(new AppError('NOT_FOUND', 'No such file in the workshop'));
+      if (!isWorkshopText(path) || file.byteSize > MAX_WORKSHOP_TEXT_BYTES) {
+        return err(
+          new AppError('VALIDATION_FAILED', 'Only text files up to 1 MB are read back', {
+            details: { field: 'path', reason: 'not_text' },
+          }),
+        );
+      }
+      const body = await deps.store.open(keyOf(file));
+      if (body === undefined) {
+        return err(new AppError('INTERNAL', 'The stored file is missing; save it again'));
+      }
+      const chunks: Uint8Array[] = [];
+      for await (const chunk of body) chunks.push(chunk);
+      return ok({ path, sha256: file.sha256, text: Buffer.concat(chunks).toString('utf8') });
+    },
+
+    async save({ actor, path, body, expectedSha256, replaces, ...ref }) {
       const allowed = checkWorkshopPath(path);
       if (!allowed.ok) return allowed;
       if (!(await deps.brands.brandExists(ref))) {
@@ -136,7 +200,7 @@ export function createWorkshopService(deps: {
           savedBy: actor,
           savedAt: deps.clock.now(),
         };
-        const saved = await saveRow(file, (target) => staged.commit(keyOf(target)));
+        const saved = await saveRow(file, replaces, (target) => staged.commit(keyOf(target)));
         if (!saved.ok) return saved;
         // After the commit: a reader of the old row may still be on its way, a lost byte is worse.
         if (saved.value.replaced !== undefined)
@@ -197,6 +261,7 @@ export function createWorkshopService(deps: {
 
   async function saveRow(
     file: WorkshopFile,
+    replaces: string | null | undefined,
     keepBytes: (target: WorkshopFile) => Promise<void>,
   ): Promise<Result<{ readonly file: WorkshopFile; readonly replaced?: WorkshopFile }, AppError>> {
     try {
@@ -204,6 +269,8 @@ export function createWorkshopService(deps: {
         await tx.media.lockLibrary();
         const files = await tx.workshop.list(file.brandId);
         const there = files.find(({ path }) => path === file.path);
+        const conflict = changed(file.path, there, replaces);
+        if (conflict !== undefined && there?.sha256 !== file.sha256) return err(conflict);
         if (there?.sha256 === file.sha256) {
           // The same bytes again also mend a row whose stored copy was lost.
           if ((await deps.store.blob(keyOf(there))) === undefined) await keepBytes(there);

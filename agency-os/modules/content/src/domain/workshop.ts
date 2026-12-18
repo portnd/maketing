@@ -25,6 +25,12 @@ export const MAX_WORKSHOP_PATH_CHARS = 100;
 export const MAX_WORKSHOP_FILE_BYTES = 50 * 1024 * 1024;
 export const MAX_WORKSHOP_FILES = 1_000;
 export const MAX_WORKSHOP_BYTES = 1024 * 1024 * 1024;
+/** The largest file read back as text, e.g. a STANDARD.md or a library.json. */
+export const MAX_WORKSHOP_TEXT_BYTES = 1024 * 1024;
+const TEXT = /\.(?:md|txt|json|js|mjs)$/;
+
+/** Whether a file is text a worker may read back, to add its lines to the newest copy. */
+export const isWorkshopText = (path: string): boolean => TEXT.test(path);
 
 const SEGMENT = '[A-Za-z0-9][A-Za-z0-9._-]*';
 const PATH = new RegExp(`^(?:${SEGMENT}/){0,5}${SEGMENT}$`);

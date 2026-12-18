@@ -23394,7 +23394,7 @@
       "post": {
         "summary": "Get an address that puts one file in a brand's workshop",
         "tags": ["content"],
-        "description": "The address takes a `PUT` of exactly the file with this SHA-256 (`application/octet-stream`, at most 50 MB) for 15 minutes and puts it at `path`, over the file that was there. 400 `path_invalid`, `path_reserved` (`engine/` and `guide/` belong to the house) or `type_not_allowed`.",
+        "description": "The address takes a `PUT` of exactly the file with this SHA-256 (`application/octet-stream`, at most 50 MB) for 15 minutes and puts it at `path`, over the file that was there. With `replaces` (the SHA-256 of the file as the sender last read it, or `new`), 409 `workshop_file_changed` when another worker saved it meanwhile, here or at the PUT. 400 `path_invalid`, `path_reserved` (`engine/` and `guide/` belong to the house) or `type_not_allowed`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -23408,7 +23408,13 @@
                     "maxLength": 100,
                     "description": "Where the file lies in the folder, e.g. `pictures/hand.jpg`"
                   },
-                  "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+                  "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                  "replaces": {
+                    "anyOf": [
+                      { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                      { "type": "string", "enum": ["new"] }
+                    ]
+                  }
                 },
                 "required": ["path", "sha256"],
                 "additionalProperties": false
@@ -23454,6 +23460,61 @@
                     }
                   },
                   "required": ["uploadUrl", "expiresAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/file": {
+      "get": {
+        "summary": "Read a text file of a brand's workshop as it is now",
+        "tags": ["content"],
+        "description": "For a worker that adds lines to a file others change too (`STANDARD.md`, `pictures/library.json`): read it, add, and save it with `replaces` set to this `sha256`. Text files (md, txt, json, js, mjs) up to 1 MB; 400 `not_text`, 404 when there is no such file.",
+        "parameters": [
+          {
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "description": "Where the file lies in the folder, e.g. `pictures/hand.jpg`"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": { "type": "string" },
+                    "sha256": { "type": "string" },
+                    "text": { "type": "string" }
+                  },
+                  "required": ["path", "sha256", "text"],
                   "additionalProperties": false
                 }
               }

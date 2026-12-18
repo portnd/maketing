@@ -1454,8 +1454,21 @@ export interface ContentWorkshopPort {
   createUpload(
     scope: TenantAccessScope,
     brandId: string,
-    file: { readonly path: string; readonly sha256: string },
+    file: {
+      readonly path: string;
+      readonly sha256: string;
+      /** The SHA-256 of the file it replaces as last read, or `new`; left out, nothing is checked. */
+      readonly replaces?: string;
+    },
   ): Promise<Result<{ readonly uploadUrl: string; readonly expiresAt: string }, AppError>>;
+  /** A text file of the brand's workshop as it is now. */
+  readText(
+    scope: TenantAccessScope,
+    brandId: string,
+    path: string,
+  ): Promise<
+    Result<{ readonly path: string; readonly sha256: string; readonly text: string }, AppError>
+  >;
   /** Undefined when the ticket is forged, damaged or expired. */
   open(
     ticket: string,

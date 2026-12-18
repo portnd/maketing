@@ -33,7 +33,11 @@ describe('workshop tickets', () => {
   it('name one file and its place, and fit the route however long the path', () => {
     const { tickets } = setup();
     const longest = { ...file(), path: `${'a'.repeat(MAX_WORKSHOP_PATH_CHARS - 4)}.jpg` };
-    for (const one of [file(), longest]) {
+    const replacing = [
+      { ...longest, replaces: 'cd'.repeat(32) },
+      { ...file(), replaces: null },
+    ];
+    for (const one of [file(), longest, ...replacing]) {
       const { token } = tickets.upload(one);
       expect(token).toMatch(/^[A-Za-z0-9_-]{100,400}$/);
       expect(tickets.openUpload(token)).toEqual(one);

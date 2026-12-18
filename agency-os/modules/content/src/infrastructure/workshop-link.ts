@@ -19,6 +19,8 @@ export interface WorkshopUpload extends Holder {
   readonly path: string;
   /** Lower-case hex: the one file this ticket takes. */
   readonly sha256: string;
+  /** The file it replaces as the sender read it, null for a new one; undefined checks nothing. */
+  readonly replaces?: string | null;
 }
 export interface Ticket {
   readonly token: string;
@@ -83,17 +85,31 @@ export function createWorkshopTickets(deps: {
   return {
     download: (holder) => seal('download', holder, []),
     openDownload: (token) => unseal('download', token)?.holder,
-    upload: ({ path, sha256, ...holder }) =>
-      seal('upload', holder, [Buffer.from(sha256, 'hex'), Buffer.from(path, 'utf8')]),
+    upload: ({ path, sha256, replaces, ...holder }) =>
+      seal('upload', holder, [
+        Buffer.from(sha256, 'hex'),
+        // 0: no check, 1: a new file, 2: the SHA-256 that follows.
+        Buffer.from([replaces === undefined ? 0 : replaces === null ? 1 : 2]),
+        typeof replaces === 'string' ? Buffer.from(replaces, 'hex') : Buffer.alloc(SHA_BYTES),
+        Buffer.from(path, 'utf8'),
+      ]),
     openUpload(token) {
       const opened = unseal('upload', token);
-      return (
-        opened && {
-          ...opened.holder,
-          sha256: opened.rest.toString('hex', 0, SHA_BYTES),
-          path: opened.rest.toString('utf8', SHA_BYTES),
-        }
-      );
+      if (opened === undefined) return undefined;
+      const { rest } = opened;
+      const check = rest[SHA_BYTES];
+      const replaces =
+        check === 1
+          ? null
+          : check === 2
+            ? rest.toString('hex', SHA_BYTES + 1, 2 * SHA_BYTES + 1)
+            : undefined;
+      return {
+        ...opened.holder,
+        sha256: rest.toString('hex', 0, SHA_BYTES),
+        ...(replaces !== undefined && { replaces }),
+        path: rest.toString('utf8', 2 * SHA_BYTES + 1),
+      };
     },
   };
 }

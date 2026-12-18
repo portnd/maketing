@@ -8732,6 +8732,55 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/file': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read a text file of a brand's workshop as it is now
+     * @description For a worker that adds lines to a file others change too (`STANDARD.md`, `pictures/library.json`): read it, add, and save it with `replaces` set to this `sha256`. Text files (md, txt, json, js, mjs) up to 1 MB; 400 `not_text`, 404 when there is no such file.
+     */
+    get: {
+      parameters: {
+        query: {
+          /** @description Where the file lies in the folder, e.g. `pictures/hand.jpg` */
+          path: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              path: string;
+              sha256: string;
+              text: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/uploads': {
     parameters: {
       query?: never;
@@ -8743,7 +8792,7 @@ export type paths = {
     put?: never;
     /**
      * Get an address that puts one file in a brand's workshop
-     * @description The address takes a `PUT` of exactly the file with this SHA-256 (`application/octet-stream`, at most 50 MB) for 15 minutes and puts it at `path`, over the file that was there. 400 `path_invalid`, `path_reserved` (`engine/` and `guide/` belong to the house) or `type_not_allowed`.
+     * @description The address takes a `PUT` of exactly the file with this SHA-256 (`application/octet-stream`, at most 50 MB) for 15 minutes and puts it at `path`, over the file that was there. With `replaces` (the SHA-256 of the file as the sender last read it, or `new`), 409 `workshop_file_changed` when another worker saved it meanwhile, here or at the PUT. 400 `path_invalid`, `path_reserved` (`engine/` and `guide/` belong to the house) or `type_not_allowed`.
      */
     post: {
       parameters: {
@@ -8760,6 +8809,7 @@ export type paths = {
           'application/json': {
             /** @description Where the file lies in the folder, e.g. `pictures/hand.jpg` */
             path: string;
+            replaces?: string | 'new';
             sha256: string;
           };
         };

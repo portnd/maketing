@@ -98,26 +98,63 @@ export const contentWorkshopRoutes: FastifyPluginCallbackZod<{
         description:
           'The address takes a `PUT` of exactly the file with this SHA-256 ' +
           '(`application/octet-stream`, at most 50 MB) for 15 minutes and puts it at `path`, over ' +
-          'the file that was there. 400 `path_invalid`, `path_reserved` (`engine/` and `guide/` ' +
-          'belong to the house) or `type_not_allowed`.',
+          'the file that was there. With `replaces` (the SHA-256 of the file as the sender last ' +
+          'read it, or `new`), 409 `workshop_file_changed` when another worker saved it ' +
+          'meanwhile, here or at the PUT. 400 `path_invalid`, `path_reserved` (`engine/` and ' +
+          '`guide/` belong to the house) or `type_not_allowed`.',
         tags: ['content'],
         params: brandParams,
-        body: z.strictObject({ path, sha256 }),
+        body: z.strictObject({
+          path,
+          sha256,
+          replaces: z.union([sha256, z.literal('new')]).optional(),
+        }),
         response: { 201: z.object({ uploadUrl: z.string(), expiresAt: z.iso.datetime() }) },
       },
     },
     async (request, reply) =>
-      reply
-        .code(201)
-        .send(
-          unwrap(
-            await workshop.createUpload(
-              requireTenantScope(request.principal),
-              request.params.brandId,
-              request.body,
-            ),
+      reply.code(201).send(
+        unwrap(
+          await workshop.createUpload(
+            requireTenantScope(request.principal),
+            request.params.brandId,
+            {
+              path: request.body.path,
+              sha256: request.body.sha256,
+              ...(request.body.replaces !== undefined && { replaces: request.body.replaces }),
+            },
           ),
         ),
+      ),
+  );
+
+  app.get(
+    `${base}/file`,
+    {
+      config: { access: access.tenant('content.draft.read') },
+      schema: {
+        summary: "Read a text file of a brand's workshop as it is now",
+        description:
+          'For a worker that adds lines to a file others change too (`STANDARD.md`, ' +
+          '`pictures/library.json`): read it, add, and save it with `replaces` set to this ' +
+          '`sha256`. Text files (md, txt, json, js, mjs) up to 1 MB; 400 `not_text`, 404 when ' +
+          'there is no such file.',
+        tags: ['content'],
+        params: brandParams,
+        querystring: z.object({ path }),
+        response: {
+          200: z.object({ path: z.string(), sha256: z.string(), text: z.string() }),
+        },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await workshop.readText(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.query.path,
+        ),
+      ),
   );
 
   // The signed ticket is the authorization of both public routes: one brand, a quarter of an hour.

@@ -58,6 +58,10 @@ const workshopSchema = z
 export type WorkshopDownload = z.output<typeof workshopSchema>;
 const workshopUploadSchema = z.object({ uploadUrl: z.url(), expiresAt: z.string() }).strip();
 export type WorkshopUpload = z.output<typeof workshopUploadSchema>;
+const workshopTextSchema = z
+  .object({ path: z.string(), sha256: z.string(), text: z.string() })
+  .strip();
+export type WorkshopText = z.output<typeof workshopTextSchema>;
 
 export interface ContentProductionApi {
   /** The workspace's oldest waiting order, now the caller's; null when nothing waits. */
@@ -84,8 +88,15 @@ export interface ContentProductionApi {
     token: string,
     tenantId: string,
     brandId: string,
-    file: { readonly path: string; readonly sha256: string },
+    file: { readonly path: string; readonly sha256: string; readonly replaces: string },
   ): Promise<WorkshopUpload>;
+  /** A text file of the brand's workshop as it is now, with its SHA-256. */
+  readWorkshopFile(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    path: string,
+  ): Promise<WorkshopText>;
   /** Saves what an order for ideas found, and closes the order. */
   saveContentIdeas(
     token: string,
@@ -105,6 +116,7 @@ type Send = <S extends z.ZodType>(
   request: {
     readonly method: 'GET' | 'POST' | 'PUT';
     readonly path: string;
+    readonly query?: Record<string, string>;
     readonly body?: unknown;
   },
   schema: S,
@@ -147,6 +159,13 @@ export function createContentProductionApi(send: Send): ContentProductionApi {
         token,
         { method: 'POST', path: `${brand(tenantId, brandId)}/workshop/uploads`, body: file },
         workshopUploadSchema,
+      ),
+
+    readWorkshopFile: async (token, tenantId, brandId, path) =>
+      send(
+        token,
+        { method: 'GET', path: `${brand(tenantId, brandId)}/workshop/file`, query: { path } },
+        workshopTextSchema,
       ),
 
     takeProductionJob: async (token, tenantId) =>

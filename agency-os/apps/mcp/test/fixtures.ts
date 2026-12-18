@@ -1402,6 +1402,8 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         uploadUrl: WORKSHOP.downloadUrl,
         expiresAt: WORKSHOP.expiresAt,
       }),
+    readWorkshopFile: (...args) =>
+      record('readWorkshopFile', args, { path: 'STANDARD.md', sha256: 'b'.repeat(64), text: '#' }),
     saveContentIdeas: (...args) => record('saveContentIdeas', args, { saved: 3 }),
     describeContentMedia: (...args) => record('describeContentMedia', args, MEDIA_FILE),
     setItemMedia: (...args) => record('setItemMedia', args, [MEDIA_FILE]),

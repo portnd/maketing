@@ -184,6 +184,7 @@ describe('MCP server over HTTP', () => {
       'propose_lesson_retirement',
       'propose_persona',
       'read_brand_document',
+      'read_workshop_file',
       'recommend_next_tests',
       'record_competitor',
       'record_competitor_gap',

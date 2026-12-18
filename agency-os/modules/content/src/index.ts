@@ -187,10 +187,12 @@ export {
   type HouseFile,
   type Workshop,
   type WorkshopArchive,
+  type WorkshopText,
   type WorkshopService,
 } from './application/workshop-service.js';
 export {
   checkWorkshopPath,
+  isWorkshopText,
   MAX_WORKSHOP_PATH_CHARS,
   type WorkshopFile,
 } from './domain/workshop.js';

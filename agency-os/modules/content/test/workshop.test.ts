@@ -202,6 +202,48 @@ describe('workshops (PostgreSQL)', () => {
     expect(stored()).toBe(1);
   });
 
+  it('never lets a worker send an older copy over another worker’s lines', async () => {
+    const first = value(await save('STANDARD.md', 'one'));
+    const replace = (text: string, replaces: string | null) => {
+      const bytes = Buffer.from(text);
+      return workshop.save({
+        ...ref,
+        actor: WORKER,
+        path: 'STANDARD.md',
+        body: chunks(bytes),
+        expectedSha256: shaOf(bytes),
+        replaces,
+      });
+    };
+    // Two workers read "one"; the first to save wins, the second is told to read again.
+    value(await replace('one two', first.sha256));
+    expect(problem(await replace('one three', first.sha256))).toEqual([
+      'CONFLICT',
+      'workshop_file_changed',
+    ]);
+    expect(
+      problem(await workshop.checkReplaces({ ...ref, path: 'STANDARD.md', replaces: null })),
+    ).toEqual(['CONFLICT', 'workshop_file_changed']);
+    const now = value(await workshop.read({ ...ref, path: 'STANDARD.md' }));
+    expect(now.text).toBe('one two');
+    value(await replace('one two three', now.sha256));
+    // A new place is new only once.
+    value(await workshop.checkReplaces({ ...ref, path: 'rules/a.mjs', replaces: null }));
+    expect(value(await workshop.describe(ref)).files).toHaveLength(1);
+  });
+
+  it('reads back only the brand’s own text files', async () => {
+    value(await save('pictures/hand.jpg', 'jpeg'));
+    expect(problem(await workshop.read({ ...ref, path: 'pictures/hand.jpg' }))).toEqual([
+      'VALIDATION_FAILED',
+      'not_text',
+    ]);
+    expect(problem(await workshop.read({ ...ref, path: 'missing.md' }))[0]).toBe('NOT_FOUND');
+    expect(problem(await workshop.read({ ...(await brand()), path: 'pictures/hand.jpg' }))[0]).toBe(
+      'NOT_FOUND',
+    );
+  });
+
   it('leaves no bytes behind when the save fails', async () => {
     const failing: ContentUnitOfWork = {
       run: async (scope, work) => {
