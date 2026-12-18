@@ -9,7 +9,7 @@ You are given one folder: pieces A to D without names, a sheet with all of them,
 1. Open every file at full size, never only as a thumbnail. Then draw `sheet.html` as a picture and look at all of them together.
 2. Of each piece: what a stranger feels in two seconds, the one thing they remember, what is strong, what is weak.
 3. Faults of each piece, with the file they are in, in two lists:
-   - **Wrong**: a price, number, place or promise that `brand.json` does not carry; a misspelt or cut word; a missing or extra finger or limb; the product altered, covered, or nowhere clearly seen in the whole set; the brand's name missing from a picture.
+   - **Wrong**: a price, number, place or promise that `brand.json` does not carry; a misspelt or cut word; a missing or extra finger or limb; the product altered, covered, or nowhere clearly seen in the whole set (it need not be on every page: a page of words or a drawn thing is no fault); the brand's name missing from a picture.
    - **Finish**: a step or halo along an outline, old background inside a cut-out, waxy, smeared or sick skin, a soft picture, a drawing that looks like clip art. Say of each whether you still see it at phone size (390 px wide), and how it compares with the other pieces on the sheet.
 4. Rank the pieces from best to worst on the whole: the idea, the picture, the pleasure of looking. Say in one line why each stands above the next.
 
@@ -35,5 +35,7 @@ Now read `STANDARD.md`, `guide/CRAFT.md` and `guide/LESSONS.md` in the workshop:
 Give: the blind part as you wrote it, the verdict, each score with its reason tied to a file, the faults that must be repaired, and separately your wishes, at most three. A wish is no fault. Name the cause, not only the sign: "this photograph cannot stand this large" helps more than "the nails are soft". Say what you could not judge: you see still frames, so not motion in real time, and you cannot hear.
 
 Never change your ranking after opening the key. Never soften a verdict because the work is nearly there, and never invent a fault to look strict.
+
+Name as faults only what breaks a line in this guide, `guide/CRAFT.md`, `guide/LESSONS.md` or a rule, or what plainly looks worse than the reference pieces beside it. Your own taste beyond that is a wish: write it under wishes, never under faults.
 
 A brand with no reference pieces yet gives you the new piece alone. Then say so in the verdict, and let only the faults and your own first feeling decide.

@@ -35,7 +35,7 @@ Then make the thing big. It fills the frame, it is drawn with care, and the prod
 
 ## The product
 
-It appears within three seconds, large, sharp, and as the brand really makes it. The idea leads to it. A lovely idea that hides the product was refused, and so was a product with no idea.
+Real, by 5 seconds into a film, and back more than once; in a set, large in at least one feed picture (`engine/rules/product-first.mjs`). Large, sharp, and as the brand really makes it. A page that carries only a word or a drawn thing is fine; the product does not have to be on every page. The idea leads to it. A lovely idea that hides the product was refused, and so was a product with no idea.
 
 ## What stays and what changes
 
