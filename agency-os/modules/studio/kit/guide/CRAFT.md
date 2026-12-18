@@ -9,7 +9,7 @@
 
 ## Type
 
-- The headline fills the width and reads at phone size in half a second. Level, one block, one size per sentence. Nothing covers a letter.
+- The headline fills the width and reads at phone size in half a second. Level, one block, one size per sentence. A person or a hand may stand in front of part of it, as in fashion and international ads, as long as it still reads at phone size in half a second.
 - The face has character and belongs to the thing: printer letters on a receipt, a fat round face for a sun, a fashion serif for sheer colour. Find it on Google Fonts. For a Thai headline too: Mitr, Kodchasan, Chakra Petch, Chonburi, Charm, Srisakdi and others all speak differently. Plain interface faces (Sarabun, Noto, IBM Plex, Anuphan) are for small print only.
 - English headlines use words a Thai viewer knows at once: "NEW NAILS", never an idiom. The Thai line says the same thing plainly, 50 px or more.
 - Thai needs room above: line height 1.3 or more. Open every vowel and tone mark at full size. Never split a word.
