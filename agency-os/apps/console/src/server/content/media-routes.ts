@@ -17,6 +17,15 @@ const refuse = (status: number, message: string) =>
 
 const PASSED_ON = ['content-type', 'content-length', 'content-range', 'accept-ranges'] as const;
 
+/**
+ * Lets go of an answer that is not passed on, without waiting: Next.js tees what fetch returns,
+ * and a cancelled branch of a tee only settles once the other branch is read, which nobody does.
+ * Waiting for it held the browser's request open, and a page of broken files froze the console.
+ */
+const drop = (answer: Response) => {
+  answer.body?.cancel().catch(() => undefined);
+};
+
 /** Serves one file to a signed-in user; the API decides whether they may read it. */
 export async function serveMedia(
   api: ApiClient | undefined,
@@ -34,7 +43,7 @@ export async function serveMedia(
     range ?? undefined,
   );
   if (!answer.ok && answer.status !== 416) {
-    await answer.body?.cancel();
+    drop(answer);
     const status = [401, 403, 404].includes(answer.status) ? answer.status : 502;
     return new Response(null, { status, headers: NO_STORE });
   }
@@ -62,7 +71,7 @@ export async function serveArchive(
   }
   const answer = await api.contentMedia.archive(ids.tenantId, ids.brandId, ids.itemId);
   if (!answer.ok) {
-    await answer.body?.cancel();
+    drop(answer);
     const status = [401, 403, 404, 409].includes(answer.status) ? answer.status : 502;
     return new Response(null, { status, headers: NO_STORE });
   }
