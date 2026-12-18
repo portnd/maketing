@@ -19,7 +19,7 @@ Judge the pieces, not their obedience to a brief. The pictures may come from a f
 
 Now read `STANDARD.md`, `guide/CRAFT.md` and `guide/LESSONS.md` in the workshop: two folders up from this one (`../../`).
 
-5. Is the new piece unlike every piece in `reference/`: its point (what it argues and offers), its ground, its letters, its thing from life, its first picture? The same argument in a new setting is a repeat.
+5. Is the new piece unlike every piece in `reference/`: its point (what it argues and offers), its ground, its letters, its thing from life, its first picture? The same argument in a new setting is a repeat, and so is the same offer (what it asks the reader to do, on the same facts) told for a new occasion or a festival; a new confirmed fact about the offer makes it new.
 6. Score the new piece from 1 to 5: idea, composition, typography, colour, finish, brand_fit, and pacing for a film. The approved pieces are the measure. 4: no weaker on this point than the weakest approved piece beside it. 5: as good as the best of them. 3: weaker than all of them.
 7. For a film, from the workshop run `engine/bin/clipsheet <clip> <sheet.jpg> 0.3`, then `engine/bin/frame <clip> <prefix> <seconds>...` for the weakest moments at full size (`node engine/setup.mjs` builds every tool missing from `engine/bin`), and read the times from `node engine/film.mjs <id> --pace`.
 

@@ -382,6 +382,8 @@ describe('production queue over MCP', () => {
       'is spent',
       'ต้องถ่ายรูปเพิ่ม',
       'one thing for the reader to do',
+      'also for a new occasion',
+      'A hand moves only in real footage',
     ]) {
       expect(IDEA_STEPS).toContain(rule);
     }
