@@ -46,7 +46,7 @@ The brief decides the topic, the facts and how many files of which kind. What st
 
 ## How a piece is built
 
-A **post** is a small file, `posts/<id>.json`: `id`, `job` (what the reader does next), `facts` (keys in `brand.json`), `caption`, `music` (a key in `songs.json`), `world`, and `look` with `ground`, `face`, `motion`, `opening`.
+A **post** is a small file, `posts/<id>.json`: `id`, `job` (what the reader does next), `facts` (keys in `brand.json`), `caption`, `music` (a key in `songs.json`), `world`, and `look` with `ground`, `face`, `motion`, `opening`. It may also have `allow` (numbers that are no claim, such as the dates on a drawn calendar: the check refuses any other number that no fact holds), `end` (the closing sign's lines, when the brand's own lines do not fit the order), `meets` (a reserve picture it may use, with why) and `stills` (pictures only, no clip).
 
 A **world** is a drawing that knows the time. `worlds/<name>.js` sets `W.<name>` to an object:
 
@@ -55,6 +55,7 @@ A **world** is a drawing that knows the time. `worlds/<name>.js` sets `W.<name>`
 - `scenes`: how the song plays it, `[song beats, from, to, { rate, on }]`. A scene moves from `from` towards `to`, then waits while people read
 - `keys`: the beats that become stories; `feed`: the beats that become feed pictures
 - `draw(b, f)`: returns the HTML at beat `b`, for `f` = `feed` (1080 x 1350) or `story` (1080 x 1920)
+- `push: false`: photographs stand still. Without it the stage pushes each one 3% closer while it shows
 
 `engine/stage.js` gives you the parts: `text`, `fit` (the size that fills a width), `say` (the Thai line), `shop` (the brand's name), `sign` (the closing sign), `pic`, `photo`, `tall`, `box`, `fill`, `svg`, `go`, `back`, `lerp`, `mix`, `shade`, `grain`. Lay everything out from `F.y0`, so one drawing serves both sizes. Anything CSS and SVG can draw, you can use: paper edges, curls, ribbons, clocks, buttons, shadows. `guide/example-world.js` is a short one with comments.
 

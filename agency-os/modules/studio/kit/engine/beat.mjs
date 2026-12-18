@@ -117,18 +117,32 @@ export function start(env, { bt, phase }, beats) {
   }
   return r.t;
 }
+/** Samples of a WAV made as the first line says; anything else would give a wrong tempo, so it is refused. */
 export const read = (f) => {
-  const b = fs.readFileSync(f),
-    d = b.indexOf('data') + 8,
+  const b = fs.readFileSync(f);
+  if (
+    b.toString('latin1', 0, 4) !== 'RIFF' ||
+    b.toString('latin1', 8, 12) !== 'WAVE' ||
+    b.readUInt16LE(22) !== 1 ||
+    b.readUInt32LE(24) !== RATE ||
+    b.readUInt16LE(34) !== 16
+  )
+    throw new Error(
+      `${f}: not a WAV of ${RATE} Hz, mono, 16 bit. Make one: afconvert -f WAVE -d LEI16@22050 -c 1 <song> <song>.wav`,
+    );
+  const d = b.indexOf('data') + 8,
     x = new Float32Array((b.length - d) >> 1);
   for (let i = 0; i < x.length; i++) x[i] = b.readInt16LE(d + 2 * i) / 32768;
   return x;
 };
-if (process.argv[1] === fileURLToPath(import.meta.url))
-  for (const f of process.argv.slice(2)) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // a number among the arguments is how many beats the piece runs, for where to start; 32 when none
+  const args = process.argv.slice(2),
+    beats = +(args.find((a) => /^\d+$/.test(a)) ?? 32);
+  for (const f of args.filter((a) => !/^\d+$/.test(a))) {
     const env = envelopes(read(f)),
       t = tempo(env),
-      s = start(env, t, 32);
+      s = start(env, t, beats);
     console.log(
       JSON.stringify({
         id: path.basename(f, '.wav'),
@@ -139,3 +153,4 @@ if (process.argv[1] === fileURLToPath(import.meta.url))
       }),
     );
   }
+}

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RATE, envelopes, tempo, start } from '../beat.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { RATE, envelopes, tempo, start, read } from '../beat.mjs';
 // a drum machine: a kick on every beat (louder on the bar), silent-ish for the first part, full after `lift`
 const drums = (bpm, first, secs, lift = 0) => {
   const x = new Float32Array(secs * RATE),
@@ -32,4 +35,25 @@ test('starts on a bar, where the song lifts', () => {
 test('a song shorter than the clip gives no start', () => {
   const env = envelopes(drums(120, 0.2, 10));
   assert.equal(start(env, tempo(env), 64), undefined);
+});
+test('reads only the WAV it is made for, and refuses what would give a wrong tempo', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'beat-')),
+    wav = (rate, channels) => {
+      const b = Buffer.alloc(44 + 8);
+      b.write('RIFF', 0, 'latin1');
+      b.write('WAVE', 8, 'latin1');
+      b.writeUInt16LE(channels, 22);
+      b.writeUInt32LE(rate, 24);
+      b.writeUInt16LE(16, 34);
+      b.write('data', 36, 'latin1');
+      b.writeInt16LE(16384, 44);
+      return b;
+    };
+  fs.writeFileSync(path.join(dir, 'ok.wav'), wav(RATE, 1));
+  fs.writeFileSync(path.join(dir, 'stereo.wav'), wav(44100, 2));
+  fs.writeFileSync(path.join(dir, 'song.mp3'), Buffer.from('ID3\u0004 not a wav at all'));
+  assert.equal(read(path.join(dir, 'ok.wav'))[0], 0.5);
+  assert.throws(() => read(path.join(dir, 'stereo.wav')), /afconvert/);
+  assert.throws(() => read(path.join(dir, 'song.mp3')), /not a WAV/);
+  fs.rmSync(dir, { recursive: true });
 });
