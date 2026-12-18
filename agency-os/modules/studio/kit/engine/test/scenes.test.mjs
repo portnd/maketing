@@ -347,3 +347,43 @@ test("cloth is judged in the colours the stage shows it in, through the picture'
   assert.equal(run('brightness(1.3)'), '#89ddfa');
   assert.equal(run(undefined), '#ffffff');
 });
+
+test('the black tag that would melt into black cloth turns white when the brand allows it', () => {
+  const cloth = {
+    kind: 'work',
+    cut: true,
+    h: 1600,
+    sheet: sheet(1600, [0, 300, 1200, 1600], [10, 10, 10]),
+  };
+  const run = (alt) => {
+    const { world, calls } = load({
+      lib: { h: cloth },
+      look: { tag: { alt } },
+      cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', line: 'จองคิว', cut: 0 }],
+    });
+    world.draw(5);
+    const [, ink, o] = calls.find(([n]) => n === 'shop');
+    return [ink, o.style.match(/background:([^;]+)/)[1]];
+  };
+  assert.deepEqual(run({ bg: '#ffffff', ink: '#000000' }), ['#000000', '#ffffff']);
+  // without the brand's word the tag stays black
+  assert.deepEqual(run(null), ['#ffffff', '#000000']);
+});
+
+test('a photo cut by both side edges is drawn at least as wide as the frame', () => {
+  // the body runs edge to edge of its 1200-wide sheet: drawn narrower than 1080 px, a straight edge would show
+  const wide = {
+    kind: 'work',
+    cut: true,
+    h: 1600,
+    px: 2400,
+    sheet: sheet(1600, [0, 0, 1200, 1600], [200, 160, 140]),
+  };
+  const { world, calls } = load({
+    lib: { w: wide },
+    cut: [{ scene: 'page', beats: 10, pic: 'w', head: 'Short.', cut: 0 }],
+  });
+  world.draw(5);
+  const [, , , , k] = calls.find(([n]) => n === 'pic');
+  assert.ok(k * 1200 >= 1080, `drawn ${k * 1200} px wide`);
+});

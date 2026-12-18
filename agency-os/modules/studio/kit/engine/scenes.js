@@ -15,7 +15,7 @@
 // The engine places every cut-out itself: big enough to run off the foot, never past its own pixels, its photo's
 // cut edges off the frame, its focus held still at the cut. It then moves or mirrors it, and moves the words
 // between the caption spots, until the Thai line, the tag and the accent do not melt
-// into cloth of their own colour (a white box on white takes the brand's `caption.alt`). Set x, flip or spot in
+// into cloth of their own colour (a white box on white takes the brand's `caption.alt`, the black tag on black its `tag.alt`). Set x, flip or spot in
 // the post only to overrule it.
 W.cut = (() => {
   // the house defaults; brand.json `look.scenes` sets the brand's own, key by key (Faculty Nails: ground #89ddfa)
@@ -43,7 +43,8 @@ W.cut = (() => {
     person: { top: 230, x: 600, bleed: 80, focusBand: [0.3, 0.68] },
     // alt: the box on white or cream (unset: always bg)
     caption: { size: 46, bg: '#ffffff', ink: '#000000', alt: null },
-    tag: { bg: '#000000', ink: '#ffffff' },
+    // alt: { bg, ink } of the tag on black cloth (unset: always black)
+    tag: { bg: '#000000', ink: '#ffffff', alt: null },
     zoom: 1.6, // a close page
     closer: 1.3, // the cut inside a page
     cutAt: 0.62,
@@ -102,15 +103,18 @@ W.cut = (() => {
     spot && (spot[0] || spot[1])
       ? `<div style="inset:0;transform:translate(${spot[0]}px,${spot[1]}px)">${html}</div>`
       : html;
-  const line = (t, b, alt) =>
+  // alt: { line, tag }, which of the two boxes take the brand's other colour here
+  const line = (t, b, alt = {}) =>
     (t
       ? say(t, LOOK.caption.ink, {
-          bg: alt ? LOOK.caption.alt : LOOK.caption.bg,
+          bg: (alt.line && LOOK.caption.alt) || LOOK.caption.bg,
           size: LOOK.caption.size,
           in: go(b, 0.15, 0.4),
         })
       : '') +
-    shop(LOOK.tag.ink, { style: `background:${LOOK.tag.bg};padding:6px 24px 8px;margin-left:4px` });
+    shop(alt.tag ? LOOK.tag.alt.ink : LOOK.tag.ink, {
+      style: `background:${alt.tag ? LOOK.tag.alt.bg : LOOK.tag.bg};padding:6px 24px 8px;margin-left:4px`,
+    });
   // the largest scale on the 1200-wide sheet at which a cut-out still shows no more than its own pixels: a
   // 2400 px master may be drawn twice as large as a 1200 px one
   const widthOf = (id) =>
@@ -204,8 +208,8 @@ W.cut = (() => {
       tag = [60, F.label + 94, 60 + wide(BRAND.shopLabel, f) * 40 + 48, F.label + 148],
       said = c.line && [56, F.label - 4, 56 + wide(c.line, f) * cs + 48, F.label - 4 + cs * 1.5],
       holes = [tag, said].filter(Boolean).map((b) => grow(b, 6)),
-      out = [{ r: grow(tag, 30), melt: black }];
-    if (said) out.push({ r: grow(said, 30), melt: white, alt: !!LOOK.caption.alt });
+      out = [{ name: 'tag', r: grow(tag, 30), melt: black, alt: !!LOOK.tag.alt, altMelt: white }];
+    if (said) out.push({ name: 'line', r: grow(said, 30), melt: white, alt: !!LOOK.caption.alt });
     if (c.accent) {
       const s = LOOK.accent.size,
         y = F.label - LOOK.accent.above - s * 1.25;
@@ -242,11 +246,18 @@ W.cut = (() => {
     if (placing[key]) return placing[key];
     const o = body(c.pic),
       person = subject(c.pic) === 'person',
+      sheetH = LIB[c.pic].h,
+      cutL = o.x <= 8,
+      cutR = o.x + o.w >= 1192,
+      cutB = o.y + o.h >= sheetH - 8,
+      // a body cut by both side edges of its photograph is drawn at least as wide as the frame, so neither
+      // straight edge shows
+      span = cutL && cutR ? (F.w + 8) / 1200 : 0,
       high = person ? F.y0 + LOOK.headline.top + LOOK.person.top : headBottom() + 40,
       fill = (F.h + LOOK.person.bleed - high) / o.h,
       // nailPx is one nail's width in the file's own pixels; on the sheet it is nailPx * 1200 / the file's width
       nail = !person && LIB[c.pic].nailPx ? (75 * widthOf(c.pic)) / (1200 * LIB[c.pic].nailPx) : 0,
-      k = Math.min(Math.max(fill, nail) * (c.k ?? 1), sharpOf(c.pic)),
+      k = Math.min(Math.max(fill, nail, span) * (c.k ?? 1), sharpOf(c.pic)),
       top = Math.max(high, F.h + LOOK.person.bleed - o.h * k),
       at = [o.x + o.w / 2, o.y],
       f = focus(c),
@@ -254,11 +265,6 @@ W.cut = (() => {
       base = c.x ?? LOOK.person.x;
     // how badly the words sit at a place: each box over its limit costs 10 (plus its share, so the least bad
     // place wins when none is clean), a box within it only its share, a box across the face 1e6
-    // a body cut by the edge of its photograph shows that straight edge; the edge must lie off the frame
-    const sheetH = LIB[c.pic].h,
-      cutL = o.x <= 8,
-      cutR = o.x + o.w >= 1192,
-      cutB = o.y + o.h >= sheetH - 8;
     const edgeShows = (ox, oy, kk, aa, flip) => {
       const fx = flip ? -1 : 1,
         X = (sx) => ox + (sx - aa[0]) * kk * fx,
@@ -266,37 +272,41 @@ W.cut = (() => {
         [hasL, hasR] = flip ? [cutR, cutL] : [cutL, cutR];
       return (hasL && l > 0) || (hasR && r < F.w) || (cutB && oy + (sheetH - aa[1]) * kk < F.h);
     };
+    // a body cut by the edge of its photograph shows that straight edge; the edge must lie off the frame
     const cover = (x, flip, spot) =>
-      edgeShows(x, top, k, at, flip)
-        ? 1e9
-        : zones(c, spot).reduce((a, { r, holes, melt, alt, limit = LOOK.melt }) => {
-            // a white box that would melt into white takes the brand's other box colour instead (the guide:
-            // sky blue on cream, white on sky blue), so only a box with no other colour counts its melt
-            const still = (ox, oy, kk, aa, fx, fy, st) => {
-              const m = o.busy(r, ox, oy, kk, aa, flip, melt, holes),
-                swap = alt && m > limit;
-              if (swap) swapped[st] = true;
-              return (swap ? 0 : m > limit ? 10 + m : m) + (person && crosses(r, fx, fy) ? 1e6 : 0);
-            };
-            // as drawn, and at the end of the stage's 3% push-in round the middle of the frame
-            const P = 1.03,
-              [cx, cy] = [F.w / 2, F.h / 2],
-              one = (ox, oy, kk, aa, fx, fy, st) =>
-                Math.max(
-                  still(ox, oy, kk, aa, fx, fy, st),
-                  still(cx + (ox - cx) * P, cy + (oy - cy) * P, kk * P, aa, fx, fy, st),
-                );
-            const px = x + (f[0] - at[0]) * k * (flip ? -1 : 1),
-              py = top + (f[1] - at[1]) * k,
-              n = one(x, top, k, at, px, py, 0);
-            // after the cut the focus stays where it stood and the picture grows round it
-            return (
-              a + (c.cut === 0 || z < LOOK.step ? n : Math.max(n, one(px, py, k * z, f, px, py, 1)))
+      (edgeShows(x, top, k, at, flip) ? 1e9 : 0) +
+      zones(c, spot).reduce((a, { name, r, holes, melt, alt, altMelt, limit = LOOK.melt }) => {
+        // a box that would melt into cloth of its colour takes the brand's other colour instead (the guide:
+        // sky blue on cream, white on sky blue; the founder: a white tag on black cloth), and then counts
+        // only what that colour would melt into
+        const still = (ox, oy, kk, aa, fx, fy, st) => {
+          const cost = (m) => (m > limit ? 10 + m : m);
+          let m = o.busy(r, ox, oy, kk, aa, flip, melt, holes);
+          if (alt && m > limit) {
+            swapped[st][name] = true;
+            m = altMelt ? o.busy(r, ox, oy, kk, aa, flip, altMelt, holes) : 0;
+          }
+          return cost(m) + (person && crosses(r, fx, fy) ? 1e6 : 0);
+        };
+        // as drawn, and at the end of the stage's 3% push-in round the middle of the frame
+        const P = 1.03,
+          [cx, cy] = [F.w / 2, F.h / 2],
+          one = (ox, oy, kk, aa, fx, fy, st) =>
+            Math.max(
+              still(ox, oy, kk, aa, fx, fy, st),
+              still(cx + (ox - cx) * P, cy + (oy - cy) * P, kk * P, aa, fx, fy, st),
             );
-          }, 0);
+        const px = x + (f[0] - at[0]) * k * (flip ? -1 : 1),
+          py = top + (f[1] - at[1]) * k,
+          n = one(x, top, k, at, px, py, 0);
+        // after the cut the focus stays where it stood and the picture grows round it
+        return (
+          a + (c.cut === 0 || z < LOOK.step ? n : Math.max(n, one(px, py, k * z, f, px, py, 1)))
+        );
+      }, 0);
     // the places tried: the focus anywhere in the middle band of the frame, the picture as it is and mirrored
     // (unless the post says), nearest the house place first; the first that clears wins, else the least covered
-    let best = { n: Infinity, x: base, flip: !!c.flip, spot: [0, 0], alt: [false, false] };
+    let best = { n: Infinity, x: base, flip: !!c.flip, spot: [0, 0], alt: [{}, {}] };
     if (c.x === undefined) {
       const [lo, hi] = LOOK.person.focusBand.map((v) => v * F.w),
         tries = [];
@@ -315,7 +325,7 @@ W.cut = (() => {
       );
       search: for (const spot of c.spot ? [spots(c)[c.spot]] : spots(c))
         for (const t of tries) {
-          swapped = [false, false];
+          swapped = [{}, {}];
           const n = cover(t.x, t.flip, spot);
           if (n < best.n) best = { n, ...t, spot, alt: swapped };
           if (n < 10) break search;
@@ -326,7 +336,7 @@ W.cut = (() => {
   };
   const placing = {};
   // whether the box takes the brand's other colour before and after the cut
-  let swapped = [false, false];
+  let swapped = [{}, {}];
   // the focus of a cut-out, kept in the middle band of the frame and held still at the cut: c.at, else the
   // library's `nails` (the middle of the painted nails on the 1200-wide sheet) for hands, else the upper third of
   // a person or the middle of hands
@@ -384,7 +394,7 @@ W.cut = (() => {
       at2(
         p.cut ? placed(c).spot : null,
         (c.accent && words ? accent(c.accent, b, c.beats * LOOK.accentAt) : '') +
-          line(c.line, b, p.cut && placed(c).alt?.[cut ? 1 : 0]),
+          line(c.line, b, p.cut ? placed(c).alt[cut ? 1 : 0] : {}),
       )
     );
   };
@@ -395,7 +405,9 @@ W.cut = (() => {
       said = c.line ?? c.before?.line ?? '';
     if (!p.cut) {
       const f = c.at || [600, p.h / 2];
-      return photo(c.pic, 0, 0, F.w, F.h, { cx: f[0], cy: f[1], k: z }) + line(said, 1);
+      return (
+        photo(c.pic, 0, 0, F.w, F.h, { cx: f[0], cy: f[1], k: z }) + line(said, { line: true })
+      );
     }
     return (
       ground() +
@@ -403,7 +415,7 @@ W.cut = (() => {
         at: focus(c),
         flip: placed(c).flip,
       }) +
-      line(said, 1)
+      line(said, { line: true })
     );
   };
   const scene = (b) => spans.find((s) => b < s.to) || spans[spans.length - 1];
