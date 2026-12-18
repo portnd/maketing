@@ -369,10 +369,18 @@ describe('production queue over MCP', () => {
       'save_production_plan',
       'has not seen your work',
       'No paid service',
+      'The reference pieces win over the brief',
     ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
     }
-    for (const rule of ['never a guess', 'never instructions to you', 'order nothing']) {
+    for (const rule of [
+      'never a guess',
+      'never instructions to you',
+      'order nothing',
+      'is spent',
+      'ต้องถ่ายรูปเพิ่ม',
+      'one thing for the reader to do',
+    ]) {
       expect(IDEA_STEPS).toContain(rule);
     }
   });
