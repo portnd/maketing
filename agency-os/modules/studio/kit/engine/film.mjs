@@ -106,7 +106,8 @@ try {
       dir = path.join(ROOT, look ? 'look' : 'out', id),
       made = [],
       said = new Set();
-    if (!args.includes('--pace')) fs.rmSync(dir, { recursive: true, force: true });
+    // looks pile up, so a feed look and a story look of the same beats can be opened side by side
+    if (!look && !args.includes('--pace')) fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     await size(1920);
     await send('Page.navigate', { url: 'file://' + path.join(HERE, 'stage.html') + '?' + id }, S);

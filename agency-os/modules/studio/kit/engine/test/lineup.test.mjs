@@ -45,9 +45,10 @@ test('the folder for the reviewer names nobody outside the key', () => {
   const run = () =>
     execFileSync(process.execPath, [path.join(root, 'engine/lineup.mjs'), '10-new']).toString();
   const dir = path.join(root, run().trim());
-  assert.match(run(), /review\/10-new-2/);
+  assert.equal(path.relative(root, dir), path.join('review', '1'));
+  assert.equal(run().trim(), path.join('review', '2'));
   const key = JSON.parse(fs.readFileSync(path.join(dir, 'key.json'), 'utf8')),
-    [letter] = Object.entries(key).find(([, name]) => name === 'THE NEW PIECE');
+    [letter] = Object.entries(key).find(([, name]) => name === 'THE NEW PIECE: 10-new');
   assert.equal(
     fs.readFileSync(path.join(dir, letter, 'feed-2.jpg'), 'utf8'),
     'out/10-new/feed-2.jpg',

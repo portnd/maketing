@@ -1,5 +1,6 @@
 // node engine/lineup.mjs <post id>   Puts a finished piece among approved ones, unnamed, for a reviewer who did not make it.
-// Writes review/<id>-<n>/ with folders A to D, sheet.html, brand.json, REVIEW.md, and key.json to open last.
+// Writes review/<n>/ with folders A to D, sheet.html, brand.json, REVIEW.md, and key.json to open last.
+// The folder is numbered, never named after the piece: its name would tell the reviewer which one is new.
 // Judged alone, approved pieces are refused too; judged among them, a piece shows where it stands.
 import { randomInt } from 'crypto';
 import fs from 'fs';
@@ -44,8 +45,8 @@ function build(root, id) {
   if (!mine) throw new Error(`out/${id} has no finished pictures: run node engine/film.mjs ${id}`);
   delete approved[id];
   let n = 1;
-  while (fs.existsSync(path.join(root, 'review', `${id}-${n}`))) n++;
-  const dir = path.join(root, 'review', `${id}-${n}`),
+  while (fs.existsSync(path.join(root, 'review', String(n)))) n++;
+  const dir = path.join(root, 'review', String(n)),
     who = lineup(Object.keys(approved).filter((p) => approved[p].feed.length));
   const rows = [];
   for (const [letter, name] of Object.entries(who)) {
@@ -73,7 +74,7 @@ function build(root, id) {
   );
   fs.copyFileSync(path.join(root, 'brand.json'), path.join(dir, 'brand.json'));
   fs.copyFileSync(path.join(root, 'guide/REVIEW.md'), path.join(dir, 'REVIEW.md'));
-  const key = Object.entries(who).map(([letter, name]) => [letter, name ?? 'THE NEW PIECE']);
+  const key = Object.entries(who).map(([letter, name]) => [letter, name ?? `THE NEW PIECE: ${id}`]);
   fs.writeFileSync(path.join(dir, 'key.json'), JSON.stringify(Object.fromEntries(key), null, 1));
   return path.relative(root, dir);
 }
