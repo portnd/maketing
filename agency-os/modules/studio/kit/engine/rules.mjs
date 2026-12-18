@@ -5,8 +5,9 @@
 // run. Never a new piece.
 // film: { post, brand, lib, secs, runs, samples, frames }
 //   runs: [{ text, from, to }]  each line of the clip and how long it stands (seconds)
-//   samples: [{ t, words: [text], pics: [picture id] }]  eight looks a beat
-//   frames: [{ fmt: 'feed'|'story', n, beat, t, words: [{ text, role, size, colour, x, y, w, h }], pics: [{ id, k }] }]
+//   samples: [{ t, words: [text], pics: [picture id], boxes: { words: [{ role, text, box }], pics: [{ id, box }] } }]
+//            eight looks a beat; box = [x, y, w, h] in pixels of the 1080 x 1920 story, push-in included
+//   frames: [{ fmt: 'feed'|'story', n, beat, t, words: [{ text, role, size, colour, x, y, w, h }], pics: [{ id, k, share, box }] }]
 // A new rule must fail the piece it was written for, and flag no reference piece that lacks the fault:
 //   node engine/film.mjs all --rule rules/<name>.mjs
 import fs from 'fs';

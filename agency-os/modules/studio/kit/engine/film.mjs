@@ -10,7 +10,7 @@ import os from 'os';
 import { fileURLToPath } from 'url';
 import { checkWords, checkFinish, holds, checkBrand } from './check.mjs';
 import { tool, chrome } from './setup.mjs';
-import { checkPace, checkSlow, play, songBeats, runs as runsOf } from './pace.mjs';
+import { checkPace, checkSlow, checkStill, play, songBeats, runs as runsOf } from './pace.mjs';
 import { checkSeen, checkFilm, checkVariety } from './variety.mjs';
 import { ruleFiles, loadRule, applyRules } from './rules.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
@@ -171,6 +171,11 @@ try {
           words: m.words.filter((x) => x.role !== 'shop').map((x) => x.text),
           pics: m.pics.filter((p) => p.share > 0.01).map((p) => p.id),
           shop: m.words.some((x) => x.role === 'shop'), // the brand's name in its corner
+          // boxes of what is seen, so rules can measure clearance and movement between keys
+          boxes: {
+            words: m.words.map(({ role, text, x, y, w, h }) => ({ role, text, box: [x, y, w, h] })),
+            pics: m.pics.filter((p) => p.share > 0.01).map(({ id, box }) => ({ id, box })),
+          },
         });
       }
       samples = s;
@@ -205,6 +210,7 @@ try {
       const p = await timeLines();
       console.log(`\n${id}  ${secs.toFixed(1)} s, ${song.bpm} bpm`);
       checkSlow(p.runs, secs).forEach((x) => console.log('  SLOW ', x));
+      checkStill(samples, secs).forEach((x) => console.log('  STILL', x));
       p.runs.forEach((q) => {
         const x = p.bad.find((z) => z.text === q.text);
         console.log(
@@ -268,6 +274,7 @@ try {
               `"${x.text}" at ${x.at.toFixed(1)} s stands ${x.has.toFixed(1)} s, needs ${x.need.toFixed(1)} s to be read`,
           ),
           ...checkSlow(p.runs, secs),
+          ...checkStill(samples, secs),
         ];
       })()),
     );

@@ -7,6 +7,7 @@ import {
   runs,
   checkPace,
   checkSlow,
+  checkStill,
   checkLength,
   play,
   songBeats,
@@ -125,4 +126,29 @@ test('a long silence in the middle fails', () => {
   assert.ok(
     checkSlow(runs(s, end), end).some((x) => x.startsWith('nothing new is said from 3.0 s')),
   );
+});
+
+test('a page that only creeps closer stands still; a new crop or line moves it on', () => {
+  const at = (t, words, box = [0, 0, 1000, 1000]) => ({
+    t,
+    words,
+    pics: ['a'],
+    boxes: { pics: [{ id: 'a', box }] },
+  });
+  const creep = [0, 1, 2, 3, 4, 5].map((t) => at(t, ['ONE'], [0, 0, 1000 + 5 * t, 1000 + 5 * t]));
+  assert.deepEqual(checkStill(creep, 20), [
+    'the frame stands still from 0.0 s to 13.5 s: change the crop, the pose or the picture at least every 3.5 s (a push-in of a few percent is not a change)',
+  ]);
+  const moving = [];
+  for (let t = 0; t < 13.5; t += 0.5)
+    moving.push(at(t, [t < 6 ? 'ONE' : 'TWO'], [0, 0, 1000 + 40 * t, 1000]));
+  assert.deepEqual(checkStill(moving, 20), []);
+  const cut = [
+    at(0, ['ONE']),
+    at(3, ['ONE']),
+    at(3.2, ['ONE'], [0, 0, 1300, 1300]),
+    at(6.5, ['ONE'], [0, 0, 1300, 1300]),
+    at(6.6, ['TWO']),
+  ];
+  assert.deepEqual(checkStill(cut, 13.6), []);
 });

@@ -331,6 +331,8 @@ window.seen = () => {
       id: e.dataset.pic,
       k: g.width && (+e.dataset.k * 1200) / e.naturalWidth,
       share: seen ? (w * h) / (F.w * F.h) : 0,
+      // where it stands and how big, push-in included, so a rule can see a crop change or a hold
+      box: [g.left, g.top, g.width, g.height].map(Math.round),
     };
   });
   return { words, pics, h: F.h };

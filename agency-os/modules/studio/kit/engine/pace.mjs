@@ -83,6 +83,42 @@ export const checkSlow = (R, end) => {
       );
   return bad;
 };
+// A page waiting to be read must not stand still (founder, 18 Dec 2026: three pieces in a row held a page
+// about 5 s with only the 3% push-in). Before the closing sign, the frame changes at least every HOLD
+// seconds: a new line, a new picture, or a picture that moves or grows by MOVE of its own size.
+export const STILL = { hold: 3.5, move: 0.08 };
+const moved = (a, b) => {
+  const [x, y, w, h] = a,
+    [X, Y, W, H] = b,
+    size = Math.max(w, h, 1);
+  return (
+    Math.abs(X - x) > STILL.move * size ||
+    Math.abs(Y - y) > STILL.move * size ||
+    Math.abs(W - w) > STILL.move * Math.max(w, 1) ||
+    Math.abs(H - h) > STILL.move * Math.max(h, 1)
+  );
+};
+const differs = (a, b) => {
+  const key = (s) => [...s.words].sort().join('|') + '#' + [...s.pics].sort().join('|');
+  if (key(a) !== key(b)) return true;
+  const there = new Map((a.boxes?.pics ?? []).map((p) => [p.id, p.box]));
+  return (b.boxes?.pics ?? []).some((p) => there.has(p.id) && moved(there.get(p.id), p.box));
+};
+// samples: [{ t, words, pics, boxes: { pics: [{ id, box: [x, y, w, h] }] } }] in order.
+export const checkStill = (samples, end) => {
+  const body = samples.filter((s) => s.t < end - SLOW.sign),
+    bad = [];
+  let from = body[0];
+  for (const s of body.slice(1).concat({ t: end - SLOW.sign, end: true })) {
+    if (!s.end && !differs(from, s)) continue;
+    if (s.t - from.t > STILL.hold)
+      bad.push(
+        `the frame stands still from ${from.t.toFixed(1)} s to ${s.t.toFixed(1)} s: change the crop, the pose or the picture at least every ${STILL.hold} s (a push-in of a few percent is not a change)`,
+      );
+    from = s;
+  }
+  return bad;
+};
 // A world is drawn in its own beats. `scenes` says how the song plays it: [song beats, from, to, { rate, on }].
 // The world moves from `from` at `rate`, stops just before `to`, and waits there while people read. `on` keeps the slow push-in of the scene before.
 export const songBeats = (scenes) => scenes.reduce((a, s) => a + s[0], 0);
