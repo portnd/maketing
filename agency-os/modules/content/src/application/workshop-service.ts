@@ -136,7 +136,7 @@ export function createWorkshopService(deps: {
           savedBy: actor,
           savedAt: deps.clock.now(),
         };
-        const saved = await saveRow(file, () => staged.commit(keyOf(file)));
+        const saved = await saveRow(file, (target) => staged.commit(keyOf(target)));
         if (!saved.ok) return saved;
         // After the commit: a reader of the old row may still be on its way, a lost byte is worse.
         if (saved.value.replaced !== undefined)
@@ -152,6 +152,18 @@ export function createWorkshopService(deps: {
       if (!found.ok) return found;
       const files = found.value;
       const version = versionOf(files);
+      // Before the first byte: a download that stops half way looks like a network fault.
+      const lost = [];
+      for (const file of files) {
+        if ((await deps.store.blob(keyOf(file))) === undefined) lost.push(file.path);
+      }
+      if (lost.length > 0) {
+        return err(
+          new AppError('INTERNAL', 'Files of this workshop are missing; save them again', {
+            details: { reason: 'workshop_files_missing', paths: lost.slice(0, 20) },
+          }),
+        );
+      }
       await deps.uow.run({ tenantId: ref.tenantId }, async (tx) => {
         expectOk(
           await tx.effects.audit({
@@ -185,14 +197,18 @@ export function createWorkshopService(deps: {
 
   async function saveRow(
     file: WorkshopFile,
-    keepBytes: () => Promise<void>,
+    keepBytes: (target: WorkshopFile) => Promise<void>,
   ): Promise<Result<{ readonly file: WorkshopFile; readonly replaced?: WorkshopFile }, AppError>> {
     try {
       return await deps.uow.run({ tenantId: file.tenantId }, async (tx) => {
         await tx.media.lockLibrary();
         const files = await tx.workshop.list(file.brandId);
         const there = files.find(({ path }) => path === file.path);
-        if (there?.sha256 === file.sha256) return ok({ file: there });
+        if (there?.sha256 === file.sha256) {
+          // The same bytes again also mend a row whose stored copy was lost.
+          if ((await deps.store.blob(keyOf(there))) === undefined) await keepBytes(there);
+          return ok({ file: there });
+        }
         const grows = file.byteSize - (there?.byteSize ?? 0);
         if (
           (there === undefined && files.length >= MAX_WORKSHOP_FILES) ||
@@ -220,7 +236,7 @@ export function createWorkshopService(deps: {
           }),
         );
         // Last, so a refused row never leaves a file; the catch below covers a failed commit.
-        await keepBytes();
+        await keepBytes(file);
         return ok({ file, ...(there !== undefined && { replaced: there }) });
       });
     } catch (error) {

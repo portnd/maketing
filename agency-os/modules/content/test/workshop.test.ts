@@ -231,6 +231,24 @@ describe('workshops (PostgreSQL)', () => {
     open.mockRestore();
   });
 
+  it('says which files are lost before sending a byte, and takes them back when saved again', async () => {
+    value(await save('a.txt', 'x'));
+    value(await save('b.txt', 'y'));
+    const lost = readdirSync(root, { recursive: true, withFileTypes: true }).find(
+      (entry) => entry.isFile() && entry.parentPath.includes(ref.brandId),
+    );
+    if (lost === undefined) throw new Error('nothing stored');
+    rmSync(join(lost.parentPath, lost.name));
+    const refused = await workshop.open({ ...ref, actor: WORKER });
+    expect(problem(refused)).toEqual(['INTERNAL', 'workshop_files_missing']);
+    expect(refused.ok ? [] : refused.error.details?.['paths']).toHaveLength(1);
+    value(await save('a.txt', 'x'));
+    value(await save('b.txt', 'y'));
+    expect(stored()).toBe(2);
+    const archive = value(await workshop.open({ ...ref, actor: WORKER }));
+    expect((await collect(archive.body)).length).toBe(archive.byteSize);
+  });
+
   it('shows no brand anything of another, nor an unknown one', async () => {
     value(await save('a.txt', 'x'));
     for (const other of [await brand(), await brand(ref.tenantId)]) {
