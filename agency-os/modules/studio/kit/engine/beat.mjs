@@ -135,7 +135,7 @@ export const read = (f) => {
   for (let i = 0; i < x.length; i++) x[i] = b.readInt16LE(d + 2 * i) / 32768;
   return x;
 };
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // a number among the arguments is how many beats the piece runs, for where to start; 32 when none
   const args = process.argv.slice(2),
     beats = +(args.find((a) => /^\d+$/.test(a)) ?? 32);

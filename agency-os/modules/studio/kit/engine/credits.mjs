@@ -1,5 +1,5 @@
 // Writes CREDITS.md from the posts, worlds, library and songs, so it can never be out of date. Run: node engine/credits.mjs
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 // posts: [{ id, pictures, music }]
 export function credits(posts, lib, songs) {
@@ -48,11 +48,11 @@ export const listed = (text) => {
   if (!m) throw new Error('the world lists no pictures');
   return [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 };
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const R = new URL('../', import.meta.url),
     json = (f) => JSON.parse(readFileSync(new URL(f, R))),
     posts = [];
-  for (const f of readdirSync(new URL('posts/', R))
+  for (const f of (existsSync(new URL('posts/', R)) ? readdirSync(new URL('posts/', R)) : [])
     .filter((f) => f.endsWith('.json'))
     .sort()) {
     const p = json('posts/' + f);

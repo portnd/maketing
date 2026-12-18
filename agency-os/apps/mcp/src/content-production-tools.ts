@@ -229,6 +229,7 @@ export function registerContentProductionTools(
     {
       title: 'Say how an order goes',
       description:
+        `Every note is at most ${String(MAX_PRODUCTION_NOTE_CHARS)} characters: put the long story in the training note in the workshop. ` +
         'For an order from take_production_job. working: one short line about what you are doing now, which the team reads in the Ops Console; it keeps the order yours for two more hours. blocked: you cannot go on; say exactly what you need from the team, and the order closes until a person orders again. There is no "done": submit_content_for_review, or save_content_ideas, closes the order.',
       inputSchema: {
         tenantId: z.uuid().describe('tenantId of the order'),

@@ -20,11 +20,11 @@ export function repeatOf(facts, posts, self) {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
   const dir = path.join(root, 'posts');
-  const posts = fs
-    .readdirSync(dir)
+  // A new workshop has no posts yet: nothing was said before.
+  const posts = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
     .filter((f) => f.endsWith('.json'))
     .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
   const args = process.argv.slice(2);

@@ -24,8 +24,9 @@ const args = process.argv.slice(2),
 const brand = J('brand.json'),
   lib = J('pictures/library.json'),
   songs = J('music/songs.json');
-const posts = fs
-    .readdirSync(path.join(ROOT, 'posts'))
+const posts = (
+    fs.existsSync(path.join(ROOT, 'posts')) ? fs.readdirSync(path.join(ROOT, 'posts')) : []
+  )
     .filter((f) => f.endsWith('.json'))
     .sort()
     .map((f) => J('posts/' + f)),
@@ -115,8 +116,12 @@ try {
       made = [],
       said = new Set();
     // looks pile up, so a feed look and a story look of the same beats can be opened side by side
+    // A run without --clip makes pictures only, so it keeps the clip that is already there:
+    // a reviewer checking the pictures must never cost the maker its film.
     if (!look && !args.includes('--pace') && !trying)
-      fs.rmSync(dir, { recursive: true, force: true });
+      for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : [])
+        if (clip || !f.endsWith('.mp4'))
+          fs.rmSync(path.join(dir, f), { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     await size(1920);
     await send('Page.navigate', { url: 'file://' + path.join(HERE, 'stage.html') + '?' + id }, S);

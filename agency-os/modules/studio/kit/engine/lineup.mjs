@@ -10,15 +10,35 @@ import { fileURLToPath } from 'url';
 const KINDS = { feed: 3, story: 2 };
 const LETTERS = ['A', 'B', 'C', 'D'];
 
-/** Reference pieces by name, each with its pictures in order; names look like 03-eight-am-feed-2.jpg. */
+const PICTURE = /^(.+)-(feed|story)-(\d+)\.(jpg|png)$/;
+/** Reference pieces by name, each with its pictures in order; names look like 03-eight-am-feed-2.jpg
+ * or look-A2-story-1.png. A JPG and a PNG of the same picture count once, as the JPG. */
 export function pieces(files) {
-  const out = {};
-  for (const f of [...files].sort()) {
-    const m = /^(.+)-(feed|story)-\d+\.jpg$/.exec(f);
-    if (m) ((out[m[1]] ??= { feed: [], story: [] })[m[2]] ??= []).push(f);
+  const out = {},
+    all = new Set(files);
+  const order = (f) => {
+    const [, name, kind, n] = PICTURE.exec(f);
+    return [name, kind, Number(n)];
+  };
+  const found = [...all]
+    .filter((f) => PICTURE.test(f))
+    .filter((f) => !(f.endsWith('.png') && all.has(f.replace(/\.png$/, '.jpg'))))
+    .sort((a, b) => {
+      const [x, y] = [order(a), order(b)];
+      return x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]) || x[2] - y[2];
+    });
+  for (const f of found) {
+    const [name, kind] = order(f);
+    (out[name] ??= { feed: [], story: [] })[kind].push(f);
   }
   return out;
 }
+
+/** The picture's own number and kind, so the reviewer's page names match the maker's files. */
+export const pageOf = (f) => {
+  const [, , kind, n, ext] = PICTURE.exec(f);
+  return `${kind}-${n}.${ext}`;
+};
 
 /** As many of a kind as the new piece has, spread from its first to its last picture. */
 export function spread(list, n) {
@@ -47,7 +67,9 @@ function build(root, id) {
   let n = 1;
   while (fs.existsSync(path.join(root, 'review', String(n)))) n++;
   const dir = path.join(root, 'review', String(n)),
-    who = lineup(Object.keys(approved).filter((p) => approved[p].feed.length));
+    who = lineup(
+      Object.keys(approved).filter((p) => approved[p].feed.length + approved[p].story.length),
+    );
   const rows = [];
   for (const [letter, name] of Object.entries(who)) {
     fs.mkdirSync(path.join(dir, letter), { recursive: true });
@@ -55,8 +77,8 @@ function build(root, id) {
     for (const [kind, most] of Object.entries(KINDS)) {
       const count = Math.min(most, mine[kind].length),
         files = spread((name ? approved[name] : mine)[kind], count);
-      files.forEach((f, i) => {
-        const to = `${letter}/${kind}-${i + 1}.jpg`;
+      files.forEach((f) => {
+        const to = `${letter}/${pageOf(f)}`;
         fs.copyFileSync(
           name ? path.join(reference, f) : path.join(from, f.slice('new-'.length)),
           path.join(dir, to),
@@ -64,13 +86,22 @@ function build(root, id) {
         row.push(to);
       });
     }
+    // The clip goes with its pictures: pacing is judged on it.
+    const clip = name
+      ? [path.join(reference, `${name}.mp4`)].find((f) => fs.existsSync(f))
+      : fs
+          .readdirSync(from)
+          .filter((f) => f.endsWith('.mp4'))
+          .map((f) => path.join(from, f))[0];
+    if (clip) fs.copyFileSync(clip, path.join(dir, letter, 'clip.mp4'));
+    const video = clip ? `<video src="${letter}/clip.mp4" controls></video>` : '';
     rows.push(
-      `<section><h1>${letter}</h1>${row.map((f) => `<img src="${f}">`).join('')}</section>`,
+      `<section><h1>${letter}</h1>${row.map((f) => `<img src="${f}">`).join('')}${video}</section>`,
     );
   }
   fs.writeFileSync(
     path.join(dir, 'sheet.html'),
-    `<style>body{margin:24px;background:#777;font:40px sans-serif}section{display:flex;gap:16px;margin-bottom:32px}img{height:520px}</style>${rows.join('')}`,
+    `<style>body{margin:24px;background:#777;font:40px sans-serif}section{display:flex;gap:16px;margin-bottom:32px}img,video{height:520px}</style>${rows.join('')}`,
   );
   fs.copyFileSync(path.join(root, 'brand.json'), path.join(dir, 'brand.json'));
   fs.copyFileSync(path.join(root, 'guide/REVIEW.md'), path.join(dir, 'REVIEW.md'));

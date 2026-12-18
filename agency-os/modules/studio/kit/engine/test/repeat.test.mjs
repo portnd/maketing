@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { repeatOf } from '../repeat.mjs';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const posts = [
   { id: '03-eight-am', facts: ['open-8', 'place'] },
@@ -21,4 +26,18 @@ test('one fact nobody said makes the offer new', () => {
 test('a fix leaves itself out', () => {
   assert.deepEqual(repeatOf(['service-lash'], posts, 'x-new').fresh, ['service-lash']);
   assert.deepEqual(repeatOf(['service-lash'], posts).fresh, []);
+});
+test('a workshop with no posts yet, reached through a link, says every fact is new', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'repeat-'))),
+    link = root + '-link';
+  fs.mkdirSync(path.join(root, 'engine'));
+  fs.copyFileSync(
+    fileURLToPath(new URL('../repeat.mjs', import.meta.url)),
+    path.join(root, 'engine/repeat.mjs'),
+  );
+  fs.symlinkSync(root, link);
+  const out = execFileSync(process.execPath, [path.join(link, 'engine/repeat.mjs'), 'art-1200']);
+  assert.match(out.toString(), /NEW {6}art-1200/);
+  fs.rmSync(link);
+  fs.rmSync(root, { recursive: true });
 });

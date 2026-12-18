@@ -5,13 +5,26 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lineup, pieces, spread } from '../lineup.mjs';
+import { lineup, pageOf, pieces, spread } from '../lineup.mjs';
 
 test('pictures are grouped by the piece they belong to', () => {
   const found = pieces(['03-a-b-feed-2.jpg', '03-a-b-feed-1.jpg', '03-a-b-story-1.jpg', 'x.png']);
   assert.deepEqual(found, {
     '03-a-b': { feed: ['03-a-b-feed-1.jpg', '03-a-b-feed-2.jpg'], story: ['03-a-b-story-1.jpg'] },
   });
+});
+test('a PNG beside its JPG counts once, and pages keep their own numbers', () => {
+  const found = pieces([
+    'look-A2-story-10.png',
+    'look-A2-story-2.png',
+    'n-feed-1.png',
+    'n-feed-1.jpg',
+  ]);
+  assert.deepEqual(found, {
+    'look-A2': { feed: [], story: ['look-A2-story-2.png', 'look-A2-story-10.png'] },
+    n: { feed: ['n-feed-1.jpg'], story: [] },
+  });
+  assert.equal(pageOf('look-A2-story-10.png'), 'story-10.png');
 });
 test('a longer piece shows its first, its last and what lies between', () => {
   assert.deepEqual(spread([1, 2, 3, 4, 5], 3), [1, 3, 5]);
@@ -39,6 +52,8 @@ test('the folder for the reviewer names nobody outside the key', () => {
   for (const p of ['01-one', '02-two', '03-three'])
     for (const k of ['feed-1', 'feed-2', 'story-1']) put(`reference/${p}-${k}.jpg`);
   for (const k of ['feed-1', 'feed-2', 'story-1']) put(`out/10-new/${k}.jpg`);
+  put('out/10-new/10-new.mp4', 'the new clip');
+  put('reference/01-one.mp4', 'an old clip');
   put('brand.json', '{}');
   put('guide/REVIEW.md');
   put('engine/lineup.mjs', fs.readFileSync(path.join(here, 'lineup.mjs')));
@@ -53,6 +68,7 @@ test('the folder for the reviewer names nobody outside the key', () => {
     fs.readFileSync(path.join(dir, letter, 'feed-2.jpg'), 'utf8'),
     'out/10-new/feed-2.jpg',
   );
+  assert.equal(fs.readFileSync(path.join(dir, letter, 'clip.mp4'), 'utf8'), 'the new clip');
   assert.doesNotMatch(fs.readFileSync(path.join(dir, 'sheet.html'), 'utf8'), /new|one|two|three/);
   fs.rmSync(root, { recursive: true });
 });

@@ -37,7 +37,7 @@ export const tools = () =>
     .readdirSync(path.join(HERE, 'tools'))
     .filter((f) => f.endsWith('.swift'))
     .map((f) => f.slice(0, -6));
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const b = browser();
   console.log(b ? 'stills: yes' : 'stills: NO, Chrome is missing');
   try {

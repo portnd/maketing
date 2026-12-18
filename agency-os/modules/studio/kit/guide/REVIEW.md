@@ -23,7 +23,7 @@ Now read `STANDARD.md`, `guide/CRAFT.md` and `guide/LESSONS.md` in the workshop:
 6. Score the new piece from 1 to 5: idea, composition, typography, colour, finish, brand_fit, and pacing for a film.
    - **finish and pacing**: the reference pieces are the measure. 4: no weaker than the weakest of them. 5: as good as the best. 3: weaker than all of them.
    - **idea, composition, typography, colour, brand_fit**: on the piece's own merit, by `guide/CRAFT.md`, `guide/IDEAS.md` and `STANDARD.md`, in whatever format it chose. 5: a stranger stops, gets it in two seconds and would send it on. 4: clear, sure and well made, nothing to forgive. 3: it works but is forgettable, or it breaks a line. 2: one gets it only by reading. 1: wrong. Resemblance to the reference pieces earns nothing, and difference from them costs nothing. When `STANDARD.md` says the reference pieces are the brand's locked look, a piece is judged against them in look as well, and leaving the look is a fault.
-7. For a film, from the workshop run `engine/bin/clipsheet <clip> <sheet.jpg> 0.3`, then `engine/bin/frame <clip> <prefix> <seconds>...` for the weakest moments at full size (`node engine/setup.mjs` builds every tool missing from `engine/bin`), and read the times from `node engine/film.mjs <id> --pace`.
+7. Change nothing in the maker's folder: never run `node engine/film.mjs` there except with `--pace`, which only reads. For a film, from the workshop run `engine/bin/clipsheet <clip> <sheet.jpg> 0.3`, then `engine/bin/frame <clip> <prefix> <seconds>...` for the weakest moments at full size (`node engine/setup.mjs` builds every tool missing from `engine/bin`), and read the times from `node engine/film.mjs <id> --pace`.
 
 ## The verdict
 
