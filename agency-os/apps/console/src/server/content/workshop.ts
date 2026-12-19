@@ -21,7 +21,17 @@ const RAW = new RegExp(`^raw/(${STEM})\\.(jpe?g|png|mp4|mov)$`);
 const SONG = new RegExp(`^music/(${STEM})\\.(?:mp3|m4a)$`);
 const TEMPLATE = new RegExp(`^(${TEMPLATES_ON}|${TEMPLATES_OFF})/(${STEM})\\.json$`);
 const CUT = /-cut$/;
-const EXTENSION = /^\.[A-Za-z0-9]{2,5}$/;
+const FOLDERS = ['pictures/', 'raw/', 'music/'] as const;
+const ALNUM = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+/** A file extension: a dot and two to five letters or digits. */
+const isExtension = (tail: string): boolean =>
+  tail.startsWith('.') &&
+  tail.length >= 3 &&
+  tail.length <= 6 &&
+  tail
+    .slice(1)
+    .split('')
+    .every((c) => ALNUM.includes(c));
 
 /** Shown as `850 KB` or `2.4 MB`. */
 export function fileSize(bytes: number): string {
@@ -206,10 +216,11 @@ export interface Uses {
 
 /** Whether a value names the file: its id, its name, its path or its cut-out. */
 const names = (value: string, stem: string): boolean => {
-  const bare = value.replace(/^(?:pictures|raw|music)\//, '');
+  const folder = FOLDERS.find((f) => value.startsWith(f));
+  const bare = folder === undefined ? value : value.slice(folder.length);
   return [stem, `${stem}-cut`].some(
     (name) =>
-      bare === name || (bare.startsWith(`${name}.`) && EXTENSION.test(bare.slice(name.length))),
+      bare === name || (bare.startsWith(`${name}.`) && isExtension(bare.slice(name.length))),
   );
 };
 

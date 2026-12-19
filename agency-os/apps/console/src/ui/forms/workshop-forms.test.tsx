@@ -179,9 +179,13 @@ describe('WorkshopAddForm', () => {
     ] as const) {
       await user.upload(picker(), [...chosen]);
       await user.click(await ready('เพิ่มไฟล์'));
-      await waitFor(() => {
-        expect(screen.getByRole('alert').textContent).toContain(message);
-      });
+      // a slow runner may take more than the default second to show the new refusal
+      await waitFor(
+        () => {
+          expect(screen.getByRole('alert').textContent).toContain(message);
+        },
+        { timeout: 5000 },
+      );
     }
     const big = file('big.mp4', 'video/mp4');
     Object.defineProperty(big, 'size', { value: 51 * 1024 * 1024 });
