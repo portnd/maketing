@@ -901,7 +901,9 @@ W.cover = (() => {
       `the back cover carries no Thai line ("${c.line}"): say it on a spread, or in the caption`,
     );
   for (const c of CUT.filter((c) => c.scene === 'spread' && !c.head))
-    fault('a spread has no headline: its panel is laid out under one');
+    fault(
+      `a spread has no headline${c.pic ? ` ("${c.pic}")` : ''}: its panel is laid out under one`,
+    );
   for (const c of CUT.filter((c) => c.scene === 'cover' && (!c.pic || !LIB[c.pic]?.cut)))
     fault(`the cover needs a cut-out person in "pic"${c.pic ? `: ${c.pic} is not cut out` : ''}`);
   for (const c of CUT.filter((c) => !['cover', 'spread', 'back'].includes(c.scene)))

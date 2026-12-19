@@ -67,8 +67,7 @@ export function tempo(env, lo = 88, hi = 132) {
     return r;
   };
   // coarse on the first 40 s, then fine over the whole song
-  const S = s.slice(0, Math.round(40 * FR)),
-    full = s.length;
+  const S = s.slice(0, Math.round(40 * FR));
   let c = { z: -1 };
   for (let bt = 60 / hi; bt <= 60 / lo; bt += 0.0008)
     for (let ph = 0; ph < bt; ph += 0.012) {

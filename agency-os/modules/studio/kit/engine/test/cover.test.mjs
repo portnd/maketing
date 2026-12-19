@@ -366,14 +366,14 @@ test('the back cover sets the name, the place and LINE, and a portrait under the
 test('every page draws, the tag stays through every turn, and the turns show both pages', () => {
   const { world, calls } = load({ cut: FILM }),
     tags = () => calls.filter(([n]) => n === 'shop').length;
-  let html = world.draw(6.6);
+  world.draw(6.6);
   assert.ok(
     calls.some(([n, t, , , , , , o]) => n === 'text' && t === 'Shop' && /uppercase/.test(o.style)),
   );
   assert.ok(calls.some(([n, id]) => n === 'pic' && id === 'sit'));
   assert.equal(tags(), 1);
   calls.length = 0;
-  html = world.draw(7.3);
+  let html = world.draw(7.3);
   // the cover folds away over the spread under it
   assert.match(html, /rotateY\(/);
   assert.ok(calls.some(([n, id]) => n === 'pic' && id === 'sit'));
@@ -421,7 +421,7 @@ test('the look asks an accent word, a Thai line on the cover and every spread, n
   );
   assert.ok(
     faults([cover(), spread({ head: undefined }), ...FILM.slice(2)]).some((f) =>
-      f.includes('a spread has no headline'),
+      f.includes('a spread has no headline ("hand")'),
     ),
   );
   assert.ok(

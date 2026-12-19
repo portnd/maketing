@@ -138,3 +138,13 @@ test("a picture's clips are its own clip-path and every box round it that clips 
   // a picture straight on the canvas has no clip but the frame
   assert.deepEqual(plain(clipsOf(el(rect(0, 0, 10, 10)))), []);
 });
+
+test('every part the guide offers a world stands on the global object, where a world script finds it', () => {
+  const guide = readFileSync(new URL('../../guide/START.md', import.meta.url), 'utf8'),
+    list = guide.match(/`engine\/stage\.js` gives you the parts: (.*?)\. Lay/)[1],
+    parts = [...list.matchAll(/`(\w+)`/g)].map((m) => m[1]);
+  assert.ok(parts.length > 10, `parts read from the guide: ${parts}`);
+  // and the easings and the clamp the house worlds use besides
+  for (const name of [...parts, 'cl', 'out', 'inOut'])
+    assert.equal(typeof Object.getOwnPropertyDescriptor(ctx, name)?.value, 'function', name);
+});

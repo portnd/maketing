@@ -236,8 +236,8 @@ test('a person moves, or is mirrored, until the Thai line and the tag stand clea
   // where the body's left edge stands in the frame, mirrored or not
   const edge = o.flip ? x - (700 - o.at[0]) * k : x + (40 - o.at[0]) * k;
   assert.ok(edge > 56 + 6 * 0.55 * 46 + 48, `body starts at ${edge}`);
-  // the focus stays in the middle band of the frame
-  const focus = x + (o.at[0] - o.at[0]) * k;
+  // the focus stays in the middle band of the frame: pic stands the picture's point o.at at x
+  const focus = x;
   assert.ok(focus >= 0.3 * 1080 - 1 && focus <= 0.68 * 1080 + 1, `focus at ${focus}`);
 });
 

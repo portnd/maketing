@@ -370,7 +370,7 @@ test('the look asks an accent word in the piece and a Thai line on every room an
   assert.ok(lost.some((f) => f.includes('no picture "gone"')));
   const headless = load({ cut: [room(), print({ head: undefined }), ...FILM.slice(2)] }).world
     .faults;
-  assert.ok(headless.some((f) => f.includes('a print has no headline')));
+  assert.ok(headless.some((f) => f.includes('a print has no headline ("hand")')));
 });
 
 test('a room whose floor line would run through its words, or words on its print, is a fault', () => {

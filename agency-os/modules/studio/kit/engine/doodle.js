@@ -1193,7 +1193,7 @@ W.doodle = (() => {
       `the sign carries no Thai line ("${c.line}"): say it on the scene before, or in the caption`,
     );
   for (const c of CUT.filter((c) => c.scene === 'print' && !c.head))
-    fault('a print has no headline: its card is laid out under one');
+    fault(`a print has no headline${c.pic ? ` ("${c.pic}")` : ''}: its card is laid out under one`);
   for (const c of CUT)
     for (const id of [c.pic, c.print].filter(Boolean))
       if (!LIB[id]) fault(`no picture "${id}" in the library`);

@@ -93,7 +93,6 @@ const tall = (id, sx, y, k, o = {}) => {
     `<div style="inset:0;-webkit-mask-image:${mask}">${pic(id, 540, y, k, { ...opt, at: [sx, 0] })}</div>`
   );
 };
-const ruler = document.createElement('canvas').getContext('2d');
 const wide = (t, f, ls = 0) => {
   const s = document.createElement('span');
   s.style.cssText = `position:absolute;white-space:nowrap;font:${f.replace(/(\d+)px/, '100px')};letter-spacing:${ls}em;${fitStyle}`;
@@ -208,6 +207,30 @@ const makeGrain = () => {
   x.putImageData(d, 0, 0);
   return c.toDataURL();
 };
+// The parts a world draws with (guide/START.md). A world is a script loaded after this one and calls them by name,
+// so they are put on the page's global object, where every later script finds them.
+Object.assign(globalThis, {
+  cl,
+  out,
+  inOut,
+  back,
+  lerp,
+  go,
+  mix,
+  box,
+  fill,
+  svg,
+  pic,
+  photo,
+  tall,
+  fit,
+  text,
+  shop,
+  say,
+  sign,
+  shade,
+  grain,
+});
 
 window.setup = async (brand, lib, post) => {
   BRAND = brand;
@@ -312,7 +335,7 @@ const clipPathBox = (cp, g, w, h) => {
   if (!cp || cp === 'none') return all;
   const sx = w ? g.width / w : 1,
     sy = h ? g.height / h : 1,
-    len = (v, of) => (/%$/.test(v) ? (parseFloat(v) / 100) * of : parseFloat(v) || 0),
+    len = (v, of) => (v.endsWith('%') ? (parseFloat(v) / 100) * of : parseFloat(v) || 0),
     m = cp.match(/^\s*(inset|polygon)\((.*)\)\s*$/);
   if (!m) return all;
   if (m[1] === 'inset') {
@@ -403,7 +426,7 @@ window.seen = () => {
   const nailsOn = (e, g) => {
     const n = LIB[e.dataset.pic]?.nailBox;
     if (!Array.isArray(n) || !g.width) return null;
-    const flip = /scale\(-/.test(e.style.transform),
+    const flip = e.style.transform.includes('scale(-'),
       sx = g.width / 1200,
       sy = g.height / (e.offsetHeight || g.height / sx),
       xs = [n[0], n[2]].map((v) => (flip ? g.right - v * sx : g.left + v * sx)),
