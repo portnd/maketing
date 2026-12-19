@@ -6,6 +6,7 @@ import { HOUSE_WORLDS, readHouse, isHouse, houseLookOf } from '../house.mjs';
 test('the house worlds are read from house.js, and each names a file the engine has', () => {
   assert.equal(HOUSE_WORLDS.cut, 'scenes.js');
   assert.equal(HOUSE_WORLDS.doodle, 'doodle.js');
+  assert.equal(HOUSE_WORLDS.cover, 'cover.js');
   for (const f of Object.values(HOUSE_WORLDS))
     assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), `engine/${f} is missing`);
   assert.deepEqual({ ...readHouse("var HOUSE_WORLDS = { a: 'a.js' };") }, { a: 'a.js' });

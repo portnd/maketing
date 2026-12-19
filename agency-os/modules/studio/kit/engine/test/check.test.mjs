@@ -5,6 +5,7 @@ import {
   checkFinish,
   checkWords,
   checkSitters,
+  sceneWords,
   holds,
   wordsByPicture,
 } from '../check.mjs';
@@ -225,4 +226,38 @@ test('a doodle sitter is a measured cut-out person; the room says what it lacks'
   assert.deepEqual(checkSitters({ ...cut('bare'), world: 'cut' }, sitters), []);
   assert.deepEqual(checkSitters(cut('nope'), sitters), []);
   assert.deepEqual(checkSitters({ world: 'doodle' }, sitters), []);
+});
+
+test("a house world's scene says every word it sets: headline, accent and line first, then its own copy", () => {
+  const c = {
+    scene: 'spread',
+    beats: 13,
+    pic: 'hand',
+    view: 'left',
+    at: [1, 2],
+    place: { story: { fx: 0.6 } },
+    big: '2,000',
+    body: 'Old gel off.',
+    line: 'ทั้งเซ็ต 2,000 บาท',
+    head: 'Full set.',
+    lines: [{ big: '18', head: 'Holiday looks' }],
+    flash: { top: 'ทั้งเซ็ต', big: '2,000' },
+  };
+  assert.deepEqual(sceneWords(c), [
+    'Full set.',
+    'ทั้งเซ็ต 2,000 บาท',
+    '2,000',
+    'Old gel off.',
+    '18',
+    'Holiday looks',
+    'ทั้งเซ็ต',
+  ]);
+  // the price on a spread is said with the Thai line that names what it buys, on the same picture
+  const [first, hand] = wordsByPicture(
+    { cut: [{ pic: 'sit', head: 'x' }, c] },
+    ['sit', 'hand'],
+    ['FACULTY'],
+  );
+  assert.equal(first.label, 'x FACULTY');
+  assert.match(hand.label, /^Full set\. ทั้งเซ็ต 2,000 บาท 2,000 Old gel off\./);
 });

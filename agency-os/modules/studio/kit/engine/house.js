@@ -4,4 +4,5 @@
 var HOUSE_WORLDS = {
   cut: 'scenes.js',
   doodle: 'doodle.js',
+  cover: 'cover.js',
 };
