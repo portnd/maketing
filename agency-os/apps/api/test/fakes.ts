@@ -1480,7 +1480,7 @@ export async function createTestApi(
       },
       booking: { customerReadsPerMinute: 1_000 },
       invitations: { attemptsPerMinute: 1_000 },
-      productionHelpers: { callsPerMinute: 1_000 },
+      productionHelpers: { callsPerMinute: 1_000, progressPerMinute: 1_000 },
     },
     trustProxy: false,
   });

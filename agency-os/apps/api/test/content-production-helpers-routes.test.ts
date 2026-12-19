@@ -261,10 +261,109 @@ describe('content production helper routes', () => {
   });
 });
 
+describe('progress route', () => {
+  const PROGRESS = `/v1/public/production-helper/jobs/${JOB_1}/progress`;
+  const BODY = { brandId: waitingJobDto().brandId, attempt: 2 };
+  let api: TestApi;
+  beforeAll(async () => {
+    api = await createTestApi();
+  });
+  afterAll(async () => {
+    await api.app.close();
+  });
+  beforeEach(() => {
+    api.contentProductionHelpersPort.calls.length = 0;
+    api.contentProductionHelpersPort.next = undefined;
+  });
+  const progress = (authorization: string | undefined, payload: unknown = BODY, url = PROGRESS) =>
+    api.app.inject({
+      method: 'POST',
+      url,
+      headers: authorization === undefined ? {} : { authorization },
+      payload: payload as Record<string, unknown>,
+    });
+  const calls = () => api.contentProductionHelpersPort.calls;
+
+  it('says Claude still runs, as the helper whose key it is, and nothing else', async () => {
+    const answer = await progress(`Helper ${HELPER_KEY}`);
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toEqual({ added: true });
+    expect(calls()).toEqual([
+      {
+        method: 'progress',
+        args: [
+          { helperId: HELPER_1, tenantId: TENANT_A },
+          { brandId: BODY.brandId, jobId: JOB_1, attempt: 2 },
+        ],
+      },
+    ]);
+  });
+
+  it.each([
+    ['no header', undefined],
+    ['a bearer token', `Bearer ${'k'.repeat(43)}`],
+    ['a short key', `Helper ${'k'.repeat(42)}`],
+    ['an unknown key', `Helper ${'u'.repeat(43)}`],
+  ])('answers 401 with nothing more for %s, before the body', async (_case, authorization) => {
+    const answer = await progress(authorization, { attempt: 'x' });
+    expect(answer.statusCode).toBe(401);
+    expect(Object.keys(answer.json<Record<string, unknown>>()).sort()).toEqual([
+      'code',
+      'requestId',
+      'status',
+      'title',
+      'type',
+    ]);
+    expect(calls()).toHaveLength(0);
+  });
+
+  it.each([
+    { attempt: 1 },
+    { brandId: 'nope', attempt: 1 },
+    { ...BODY, attempt: 0 },
+    { ...BODY, attempt: 4 },
+    { ...BODY, attempt: 1.5 },
+    { ...BODY, note: 'any words' },
+  ])('refuses a body it does not expect: %o', async (payload) => {
+    expect((await progress(`Helper ${HELPER_KEY}`, payload)).statusCode).toBe(400);
+    expect(calls()).toHaveLength(0);
+  });
+
+  it('refuses a job id that is not one', async () => {
+    const url = '/v1/public/production-helper/jobs/nope/progress';
+    expect((await progress(`Helper ${HELPER_KEY}`, BODY, url)).statusCode).toBe(400);
+    expect(calls()).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      409,
+      new AppError('CONFLICT', 'No', { details: { reason: 'not_yours' } }),
+      { details: { reason: 'not_yours' } },
+    ],
+    [
+      409,
+      new AppError('CONFLICT', 'No', { details: { reason: 'not_taken' } }),
+      { details: { reason: 'not_taken' } },
+    ],
+    [404, new AppError('NOT_FOUND', 'No'), { code: 'NOT_FOUND' }],
+    [401, new AppError('UNAUTHENTICATED', 'gone'), { code: 'UNAUTHENTICATED' }],
+  ])('passes a refusal on as %i', async (status, error, body) => {
+    api.contentProductionHelpersPort.next = err(error);
+    const answer = await progress(`Helper ${HELPER_KEY}`);
+    expect(answer.statusCode).toBe(status);
+    expect(answer.json()).toMatchObject(body);
+  });
+});
+
 describe('waiting route limits', () => {
   it('gives each helper its own budget and every unknown key its address’s', async () => {
     const api = await createTestApi({
-      rateLimit: { max: 1_000, timeWindowMs: 60_000, productionHelpers: { callsPerMinute: 2 } },
+      rateLimit: {
+        max: 1_000,
+        timeWindowMs: 60_000,
+        productionHelpers: { callsPerMinute: 2, progressPerMinute: 1_000 },
+      },
     });
     try {
       const port = api.contentProductionHelpersPort;
@@ -301,6 +400,35 @@ describe('waiting route limits', () => {
   });
 });
 
+describe('progress route limits', () => {
+  it('gives each helper its own budget, apart from waiting', async () => {
+    const api = await createTestApi({
+      rateLimit: {
+        max: 1_000,
+        timeWindowMs: 60_000,
+        productionHelpers: { callsPerMinute: 1, progressPerMinute: 2 },
+      },
+    });
+    try {
+      const send = (key: string) =>
+        api.app.inject({
+          method: 'POST',
+          url: `/v1/public/production-helper/jobs/${JOB_1}/progress`,
+          headers: { authorization: `Helper ${key}` },
+          payload: { brandId: waitingJobDto().brandId, attempt: 1 },
+        });
+      expect((await send(HELPER_KEY)).statusCode).toBe(200);
+      expect((await send(HELPER_KEY)).statusCode).toBe(200);
+      expect((await send(HELPER_KEY)).statusCode).toBe(429);
+      expect((await send('u'.repeat(43))).statusCode).toBe(401);
+      expect((await send('u'.repeat(43))).statusCode).toBe(401);
+      expect((await send('u'.repeat(43))).statusCode).toBe(429);
+    } finally {
+      await api.app.close();
+    }
+  });
+});
+
 describe('createContentProductionHelperAdapter', () => {
   const AT = new Date('2026-12-19T03:00:00.000Z');
   const helper = {
@@ -321,6 +449,7 @@ describe('createContentProductionHelperAdapter', () => {
       brandId: waitingJobDto().brandId,
       itemId: waitingJobDto().itemId,
       kind: 'make',
+      attempts: 0,
       ...overrides,
     }) as unknown as ProductionJob;
   const service = {
@@ -343,7 +472,10 @@ describe('createContentProductionHelperAdapter', () => {
       ),
     ),
     authenticate: vi.fn(() => Promise.resolve(ok({ id: HELPER_1, tenantId: TENANT_A }))),
-    wait: vi.fn(() => Promise.resolve(ok([job(), job({ kind: 'ideas', itemId: null })]))),
+    wait: vi.fn(() =>
+      Promise.resolve(ok([job(), job({ kind: 'ideas', itemId: null, attempts: 1 })])),
+    ),
+    progress: vi.fn(() => Promise.resolve(ok({ added: false }))),
   };
   const port = createContentProductionHelperAdapter(service as unknown as ProductionHelperService);
   const scope = SCOPE as Parameters<typeof port.list>[0];
@@ -406,7 +538,10 @@ describe('createContentProductionHelperAdapter', () => {
         intervalMs: 5,
       }),
     ).toEqual(
-      ok([waitingJobDto(), { id: JOB_1, kind: 'ideas', brandId: waitingJobDto().brandId }]),
+      ok([
+        waitingJobDto(),
+        { id: JOB_1, kind: 'ideas', brandId: waitingJobDto().brandId, attempt: 2 },
+      ]),
     );
     expect(service.wait).toHaveBeenCalledWith({
       helper: { id: HELPER_1, tenantId: TENANT_A },
@@ -414,6 +549,22 @@ describe('createContentProductionHelperAdapter', () => {
       signal,
       holdMs: 10,
       intervalMs: 5,
+    });
+  });
+
+  it('says Claude still runs as the helper, on the job and try it names', async () => {
+    const brandId = waitingJobDto().brandId;
+    expect(
+      await port.progress(
+        { helperId: HELPER_1, tenantId: TENANT_A },
+        { brandId, jobId: JOB_1, attempt: 2 },
+      ),
+    ).toEqual(ok({ added: false }));
+    expect(service.progress).toHaveBeenCalledWith({
+      helper: { id: HELPER_1, tenantId: TENANT_A },
+      brandId,
+      jobId: JOB_1,
+      attempt: 2,
     });
   });
 });

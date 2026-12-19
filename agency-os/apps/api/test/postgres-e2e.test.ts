@@ -2076,14 +2076,47 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       const answered = await held;
       expect(answered.statusCode).toBe(200);
       const { jobs } = answered.json<{ jobs: { id: string }[] }>();
-      expect(jobs).toEqual([{ id: jobs[0]?.id, kind: 'make', brandId, itemId: item.id }]);
+      expect(jobs).toEqual([
+        { id: jobs[0]?.id, kind: 'make', brandId, itemId: item.id, attempt: 1 },
+      ]);
+
+      // While Claude runs, the computer says so under RLS, with the hand-out number it was told.
+      const progress = (key: string, attempt = 1, jobId = jobs[0]?.id ?? '') =>
+        app.inject({
+          method: 'POST',
+          url: `/v1/public/production-helper/jobs/${jobId}/progress`,
+          headers: { authorization: `Helper ${key}` },
+          payload: { brandId, attempt },
+        });
+      const early = await progress(token);
+      expect(early.statusCode).toBe(409);
+      expect(early.json()).toMatchObject({ details: { reason: 'not_taken' } });
+      expect((await call(owner.subject, 'POST', `${tenant}/take`)).json()).toMatchObject({
+        job: { id: jobs[0]?.id, attempt: 1 },
+      });
+      const kept = await progress(token);
+      expect(kept.statusCode).toBe(200);
+      expect(kept.json()).toEqual({ added: false });
+      expect((await progress(token, 2)).json()).toMatchObject({ details: { reason: 'not_taken' } });
+      // Another workspace's computer finds no such order.
+      const strangerToken = (
+        await call(
+          other.subject,
+          'POST',
+          `/v1/tenants/${other.tenantId}/content/production/helpers`,
+          {
+            name: 'Other Mac',
+          },
+        )
+      ).json<{ token: string }>().token;
+      expect((await progress(strangerToken)).statusCode).toBe(404);
 
       expect((await call(owner.subject, 'GET', `${tenant}/helper`)).json()).toEqual({
         online: true,
         lastSeenAt: NOW.toISOString(),
         diskFreeGb: 42.5,
         running: 0,
-        waitingJobIds: [jobs[0]?.id],
+        waitingJobIds: [],
       });
       // Another workspace's people neither see nor disconnect this computer.
       const elsewhere = `/v1/tenants/${other.tenantId}/content/production`;

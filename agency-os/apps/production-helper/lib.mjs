@@ -10,6 +10,14 @@ export const MAX_JOBS = 2;
 export const MIN_FREE_GB = 15;
 /** An order not finished in this time is stopped: its lease is two hours (ADR 0062). */
 export const JOB_LIMIT_MS = 2 * 60 * 60 * 1000;
+/**
+ * How often the helper says that Claude still runs on an order. The server writes a line only
+ * after four minutes without one, so a run Claude reports on itself shows nothing extra (ADR 0066,
+ * amendment of 20 Dec 2026: a make order showed one line for half an hour).
+ */
+export const PROGRESS_EVERY_MS = 60 * 1000;
+/** A job's hand-out number is 1 to 3 (ADR 0062: three tries at most). */
+const MAX_ATTEMPT = 3;
 /** An order Claude ended on is not started again for this long, so a failing start never loops. */
 export const RETRY_MS = 10 * 60 * 1000;
 /** The Keychain item that holds each workspace's helper token, one account per tenant id. */
@@ -123,6 +131,18 @@ export function choose(
         !(now - (ended.get(j.id) ?? -Infinity) < RETRY_MS),
     )
     .slice(0, room);
+}
+
+/**
+ * What the helper sends back about a running order: its brand and the hand-out number Claude gets
+ * when it takes it. Undefined when the server's answer lacks them, as an older server's does: then
+ * the helper says nothing about that order.
+ */
+export function progressBody(job) {
+  const attempt = job?.attempt;
+  if (!UUID.test(job?.brandId ?? '') || !Number.isInteger(attempt)) return undefined;
+  if (attempt < 1 || attempt > MAX_ATTEMPT) return undefined;
+  return { brandId: job.brandId, attempt };
 }
 
 /** True when this process may run as the computer's one helper: no other live helper holds the folder. */
