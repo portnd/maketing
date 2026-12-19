@@ -41,7 +41,8 @@ database with our credentials. Therefore:
 
 ```
 src/      the agency-os source the images are built from (rsync, no secrets)
-deploy/   this folder: compose.yaml, roles.sql, postgres-init/, .env (mode 600)
+deploy/   this folder: compose.yaml, roles.sql, postgres-init/, .env (mode 600),
+          keycloak/themes/ (the sign-in look, ADR 0059, from infra/keycloak/ in the bundle)
 ```
 
 ## Releasing (CI/CD)
@@ -325,6 +326,14 @@ ssh -L 18080:127.0.0.1:18080 tnd@68.183.176.150
 
 The bootstrap admin password is `KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD` in `deploy/.env` on the
 server. Replace the bootstrap account with a named admin with MFA, then delete it.
+
+### Sign-in look (ADR 0059)
+
+Each deploy brings `keycloak/themes/agency-os/`, mounted read-only into Keycloak. Keycloak reads a
+theme once at start, so `keycloak-setup.sh` keeps a fingerprint of the files in
+`deploy/.keycloak-theme.sum` and restarts Keycloak when they change: sign-in is unavailable for
+about half a minute in that deploy only. If the files are missing, the realm falls back to
+Keycloak's own `keycloak.v2` look and the script prints a warning.
 
 ## Rollback
 
