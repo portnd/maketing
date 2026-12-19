@@ -1,4 +1,4 @@
-/** The production queue tools over MCP, and their API client (ADR 0058). */
+/** The production queue tools over MCP, and their API client (ADR 0062). */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';

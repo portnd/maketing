@@ -372,5 +372,5 @@ export const SIMPLE_CONTENT_ACTIONS = [
 ] as const;
 export const simpleContentAction = z.enum(SIMPLE_CONTENT_ACTIONS);
 
-/** What a computer that starts Claude is called when nobody named it (ADR 0062). */
+/** What a computer that starts Claude is called when nobody named it (ADR 0066). */
 export const DEFAULT_HELPER_NAME = 'เครื่องที่มี Claude';

@@ -24,7 +24,7 @@ module.exports = {
           '(^|/)test/',
           '\\.test\\.ts$',
           '(^|/)scripts/',
-          // Drawn into a browser page by kit/engine/film.mjs, or an example to read (ADR 0059).
+          // Drawn into a browser page by kit/engine/film.mjs, or an example to read (ADR 0063).
           '^modules/studio/kit/(engine/stage|engine/scenes|guide/example-world)\\.js$',
           // Rules the kit's engine/rules.mjs loads by file name from engine/rules/ and a workshop's rules/.
           '^modules/studio/kit/engine/rules/[^/]+\\.mjs$',

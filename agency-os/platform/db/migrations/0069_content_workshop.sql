@@ -1,4 +1,4 @@
--- The brands' workshops (ADR 0059), owned by modules/content.
+-- The brands' workshops (ADR 0063), owned by modules/content.
 --   workshop_files   one file of the folder that travels with every order for a piece: the brand's
 --                    standard, finished pictures, songs, drawings and approved pieces. The bytes
 --                    live in the media store under the row's id.
@@ -34,7 +34,7 @@ CREATE TABLE content.workshop_files (
 );
 
 COMMENT ON TABLE content.workshop_files IS
-  'The files a brand''s workers start from (ADR 0059). May show people: the bytes are private.';
+  'The files a brand''s workers start from (ADR 0063). May show people: the bytes are private.';
 
 ALTER TABLE content.workshop_files ENABLE ROW LEVEL SECURITY;
 ALTER TABLE content.workshop_files FORCE ROW LEVEL SECURITY;

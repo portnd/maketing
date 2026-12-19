@@ -1,4 +1,4 @@
-# 0059. An order carries the whole craft
+# 0063. An order carries the whole craft
 
 - **Status:** Accepted
 - **Date:** 2026-12-18
@@ -6,11 +6,11 @@
 - **Related:** ADR [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md),
   [0053](0053-media-library-production-and-auto-posting.md),
   [0054](0054-creative-direction-and-independent-media-review.md),
-  [0058](0058-a-production-queue-claude-works.md)
+  [0062](0062-a-production-queue-claude-works.md)
 
 ## Context
 
-Nine pieces for one brand set the bar: the founder's guide to the least a piece may be in beauty and in a modern, international style (a guide, not approved work). The first piece ordered through the queue (ADR 0058) was
+Nine pieces for one brand set the bar: the founder's guide to the least a piece may be in beauty and in a modern, international style (a guide, not approved work). The first piece ordered through the queue (ADR 0062) was
 refused as terrible. The difference was not the model. The nine came out of a method, drawing
 tools, retouched pictures and a ledger of the founder's verdicts that lay on one computer. The order
 carried six short steps, and the house taste rules in the MCP server were older than that method

@@ -1,4 +1,4 @@
-# 0058. A production queue that Claude works, and ideas people pick from
+# 0062. A production queue that Claude works, and ideas people pick from
 
 - **Status:** Accepted
 - **Date:** 2026-12-18

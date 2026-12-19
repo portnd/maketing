@@ -36,7 +36,7 @@ export default tseslint.config(
       '**/.next/**',
       '**/next-env.d.ts',
       '.semgrep/**',
-      // Scripts for the worker's computer, with their own tests (ADR 0059).
+      // Scripts for the worker's computer, with their own tests (ADR 0063).
       'modules/studio/kit/**',
     ],
   },
@@ -151,7 +151,7 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
-    // The helper on the computer that has Claude (ADR 0060): plain Node, its own composition root.
+    // The helper on the computer that has Claude (ADR 0066): plain Node, its own composition root.
     files: ['apps/production-helper/**/*.mjs'],
     languageOptions: {
       globals: {

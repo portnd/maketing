@@ -1,4 +1,4 @@
--- The computers that start Claude when an order arrives, owned by modules/content (ADR 0062).
+-- The computers that start Claude when an order arrives, owned by modules/content (ADR 0066).
 --   production_helpers   one small program on the agency's computer, with its own narrow key. It
 --                        asks the API whether an order waits and says how the computer is doing
 --                        (free disk, how many runs it has going); the console shows whether one is
@@ -35,7 +35,7 @@ CREATE TABLE content.production_helpers (
   created_by   uuid         NOT NULL REFERENCES core.users (id) ON DELETE RESTRICT,
   created_at   timestamptz  NOT NULL,
   -- What the computer said the last time it asked; all three are set together. `running` is a
-  -- bigint (Squawk prefers it to smallint, as attempts in 0065); the CHECK keeps it to 0..8.
+  -- bigint (Squawk prefers it to smallint, as attempts in 0068); the CHECK keeps it to 0..8.
   last_seen_at timestamptz,
   disk_free_gb numeric(6,1),
   running      bigint,
@@ -57,7 +57,7 @@ CREATE TABLE content.production_helpers (
 );
 
 COMMENT ON TABLE content.production_helpers IS
-  'Computers that start Claude when a production order waits (ADR 0062). Only the key''s SHA-256 is stored.';
+  'Computers that start Claude when a production order waits (ADR 0066). Only the key''s SHA-256 is stored.';
 
 -- The workspace's computers, and the person who connected each (FK).
 CREATE INDEX production_helpers_created_by_idx

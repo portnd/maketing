@@ -51,7 +51,7 @@ export interface WorkshopArchive {
   readonly body: AsyncIterable<Uint8Array>;
 }
 
-/** A brand's workshop: what every order for a piece brings along (ADR 0059). */
+/** A brand's workshop: what every order for a piece brings along (ADR 0063). */
 export interface WorkshopService {
   describe(ref: BrandRef): Promise<Result<Workshop, AppError>>;
   /**

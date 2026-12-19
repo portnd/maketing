@@ -2,7 +2,7 @@ import { AppError, err, ok, type Id, type Result, type TenantId } from '@agency-
 import type { Actor, BrandId } from './content-item.js';
 
 /**
- * A brand's workshop (ADR 0059): its standard, finished pictures, songs, the code that drew earlier
+ * A brand's workshop (ADR 0063): its standard, finished pictures, songs, the code that drew earlier
  * pieces and the approved pieces themselves. It travels with every order, so a worker who knows
  * nothing starts where the last one stopped.
  */

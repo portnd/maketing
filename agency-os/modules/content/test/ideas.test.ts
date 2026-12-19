@@ -1,4 +1,4 @@
-/** Ideas to pick from against PostgreSQL 17 (ADR 0058). */
+/** Ideas to pick from against PostgreSQL 17 (ADR 0062). */
 import { createDatabase, type Database } from '@agency-os/db';
 import { uuidV7Generator, type AppError, type Result, type TenantId } from '@agency-os/kernel';
 import { ManualClock, withClient } from '@agency-os/testing';

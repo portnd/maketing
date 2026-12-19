@@ -8,7 +8,7 @@ import type { Outcome } from './handlers';
 import { id } from './inputs';
 
 /**
- * Asking Claude for ideas and for pieces (ADR 0058). Pressing a button only writes an order: Claude
+ * Asking Claude for ideas and for pieces (ADR 0062). Pressing a button only writes an order: Claude
  * on the agency's computer looks at the queue by itself, and its work comes back to this console.
  */
 
@@ -96,7 +96,7 @@ export async function cancelPiece(api: ApiClient, ...raw: readonly unknown[]): P
   return { state, revalidate: `${contentPath(tenantId, brandId)}/${itemId}` };
 }
 
-// The computers that start Claude as soon as an order waits (ADR 0062).
+// The computers that start Claude as soon as an order waits (ADR 0066).
 
 const helperName = z
   .string()

@@ -88,7 +88,7 @@ export const jobView = z.object({
 const maybeJob = z.object({ job: jobView.nullable() });
 
 /**
- * The production queue (ADR 0058): the console orders a piece, a worker outside the system (Claude
+ * The production queue (ADR 0062): the console orders a piece, a worker outside the system (Claude
  * on the agency's computer) takes it, and submitting the piece for review closes the order.
  */
 export const contentProductionRoutes: FastifyPluginCallbackZod<{

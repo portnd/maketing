@@ -72,7 +72,7 @@ function toBatchDto(batch: IdeaBatch): NonNullable<IdeaBoardDto['batch']> {
   };
 }
 
-/** Ideas to pick from, in the composition root (ADR 0058). */
+/** Ideas to pick from, in the composition root (ADR 0062). */
 export function createContentIdeasAdapter(service: IdeaService): ContentIdeasPort {
   const brand = (scope: TenantAccessScope, brandId: string) => ({
     tenantId: scope.tenantId,

@@ -7,7 +7,7 @@ import { ActionButton } from './forms/action-button';
 import type { FormAction } from './forms/use-action-form';
 
 /**
- * The computers connected to start Claude as soon as an order waits (ADR 0062): which is on, when
+ * The computers connected to start Claude as soon as an order waits (ADR 0066): which is on, when
  * each last asked, and a button to disconnect one. One list for the whole workspace.
  */
 export function HelperList({

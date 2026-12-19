@@ -8,7 +8,7 @@ import type {
   ProductionHelperId,
 } from '../domain/production-helper.js';
 
-/** Production orders of the transaction's tenant (RLS, ADR 0058). */
+/** Production orders of the transaction's tenant (RLS, ADR 0062). */
 export interface ProductionJobStore {
   insert(job: ProductionJob): Promise<void>;
   update(job: ProductionJob): Promise<void>;
@@ -79,7 +79,7 @@ export interface SecureRandom {
 /** Waits `ms`; resolves false at once when `signal` aborts (the caller went away). */
 export type Pause = (ms: number, signal: AbortSignal) => Promise<boolean>;
 
-/** Ideas of the transaction's tenant (RLS, ADR 0058). */
+/** Ideas of the transaction's tenant (RLS, ADR 0062). */
 export interface IdeaStore {
   insert(batch: IdeaBatch): Promise<void>;
   /** The brand's newest round, its ideas in order. */

@@ -1,4 +1,4 @@
--- The production queue and the ideas people pick from (ADR 0058), owned by modules/content.
+-- The production queue and the ideas people pick from (ADR 0062), owned by modules/content.
 --   production_jobs   an order to think up ideas for a brand, or to make or fix one item: which
 --                     worker has it now, what it did so far, and why one stopped.
 --   idea_batches      one round of research: what worked before, what did not, what is unknown.
@@ -76,7 +76,7 @@ CREATE TABLE content.production_jobs (
 );
 
 COMMENT ON TABLE content.production_jobs IS
-  'Orders for ideas, or to make or fix a content item, taken by one worker at a time (ADR 0058).';
+  'Orders for ideas, or to make or fix a content item, taken by one worker at a time (ADR 0062).';
 
 -- One open order per item: pressing the button twice never makes a piece twice.
 CREATE UNIQUE INDEX production_jobs_one_open_idx
@@ -129,7 +129,7 @@ CREATE TABLE content.idea_batches (
 );
 
 COMMENT ON TABLE content.idea_batches IS
-  'One round of content research for a brand (ADR 0058); the newest one is what the console offers.';
+  'One round of content research for a brand (ADR 0062); the newest one is what the console offers.';
 
 CREATE TABLE content.ideas (
   id             uuid        PRIMARY KEY,

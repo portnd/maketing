@@ -6,9 +6,9 @@ import path from 'node:path';
 
 /** At most this many orders run at once: the subscription's usage limits (founder, 19 Dec 2026). */
 export const MAX_JOBS = 2;
-/** Below this much free disk no order starts (ADR 0060; the kit refuses too). */
+/** Below this much free disk no order starts (ADR 0066; the kit refuses too). */
 export const MIN_FREE_GB = 15;
-/** An order not finished in this time is stopped: its lease is two hours (ADR 0058). */
+/** An order not finished in this time is stopped: its lease is two hours (ADR 0062). */
 export const JOB_LIMIT_MS = 2 * 60 * 60 * 1000;
 /** An order Claude ended on is not started again for this long, so a failing start never loops. */
 export const RETRY_MS = 10 * 60 * 1000;
@@ -157,7 +157,7 @@ export function trouble(log) {
 
 /**
  * What Claude is told. The order's own text never goes in here: Claude reads it through the
- * queue's tools, where it arrives as data (ADR 0060, prompt injection).
+ * queue's tools, where it arrives as data (ADR 0066, prompt injection).
  */
 export function prompt(job) {
   return [

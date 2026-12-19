@@ -4,7 +4,7 @@
 --   new       made new in the ordered style, without a template
 -- Null on an order for ideas, and on every piece ordered before this column: the code reads such
 -- a piece as `template`, which is how pieces were made then, so no row is backfilled.
--- The CHECK is added NOT VALID, so no row is scanned under the lock; 0071 validates it.
+-- The CHECK is added NOT VALID, so no row is scanned under the lock; 0074 validates it.
 
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';

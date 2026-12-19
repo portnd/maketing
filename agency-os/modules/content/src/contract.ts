@@ -76,7 +76,7 @@ export {
   type MediaSource,
 } from './domain/media.js';
 export { MAX_WORKSHOP_PATH_CHARS } from './domain/workshop.js';
-/** The production queue and the ideas people pick from (ADR 0058). */
+/** The production queue and the ideas people pick from (ADR 0062). */
 export {
   MAX_BATCH_IDEAS,
   MAX_BRIEF_CHARS,

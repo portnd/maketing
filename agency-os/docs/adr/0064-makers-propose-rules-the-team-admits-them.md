@@ -1,13 +1,13 @@
-# 0060. Makers propose rules; the team admits them on proof
+# 0064. Makers propose rules; the team admits them on proof
 
 - **Status:** Accepted
 - **Date:** 2026-12-19
 - **Deciders:** Founder (sole decision-maker), Claude
-- **Related:** ADR [0059](0059-an-order-carries-the-whole-craft.md)
+- **Related:** ADR [0063](0063-an-order-carries-the-whole-craft.md)
 
 ## Context
 
-ADR 0059 let every maker turn each fault a reviewer named into a rule (`rules/*.mjs`) or a line in
+ADR 0063 let every maker turn each fault a reviewer named into a rule (`rules/*.mjs`) or a line in
 the brand's `STANDARD.md`, so the next piece would pass. By 18 Dec 2026 makers had written nineteen
 rules for one brand: seven were wrong or dead, and one, a colour test for skin, pushed the shop's own
 photographs out of a piece. Research the founder asked for (`reports/วิธีผลิตคลิปให้ผ่านรอบแรก.md`, step

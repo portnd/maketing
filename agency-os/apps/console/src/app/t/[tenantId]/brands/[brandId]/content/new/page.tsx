@@ -11,7 +11,7 @@ import { isOpen, LearnedView, WorkStatus, workTitle } from '../../../../../../..
 export const metadata: Metadata = { title: 'สั่งผลิตชิ้นใหม่' };
 
 /**
- * Pick what to make (ADR 0058). Claude thinks up the ideas from the brand's results and the web,
+ * Pick what to make (ADR 0062). Claude thinks up the ideas from the brand's results and the web,
  * for every customer group; a person only ticks the ones to make. There is nothing to fill in.
  */
 export default async function NewContentPage({

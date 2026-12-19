@@ -1,4 +1,4 @@
-/** The computers that start Claude when an order waits, against PostgreSQL 17 (ADR 0058). */
+/** The computers that start Claude when an order waits, against PostgreSQL 17 (ADR 0062). */
 import { createDatabase, withAccessScope, type Database } from '@agency-os/db';
 import {
   uuidV7Generator,

@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: 'ตั้งค่าแบรนด
  * Brand settings (ADR 0049): how the brand sells and which claim packs apply. Every engine reads
  * its playbook from these (conversions, guards, engine order and wording). Only people who sign
  * off the profile may change them; everyone else sees them. The computers that start Claude
- * (ADR 0062) are listed here too: the workspace has no settings page of its own.
+ * (ADR 0066) are listed here too: the workspace has no settings page of its own.
  */
 export default async function BrandSettingsPage({
   params,
@@ -38,7 +38,7 @@ export default async function BrandSettingsPage({
     membershipOf(tenantId),
   ]);
   const access = brandSettingsAccess(membership);
-  // Connecting the computer that starts Claude is the Creative Director side's (ADR 0062).
+  // Connecting the computer that starts Claude is the Creative Director side's (ADR 0066).
   const helpers = membership.permissions.includes('content.review')
     ? await load(here, () => api.contentProduction.helpers(tenantId))
     : null;

@@ -1,4 +1,4 @@
-/** The brands' workshops against PostgreSQL 17 and a real folder (ADR 0059). */
+/** The brands' workshops against PostgreSQL 17 and a real folder (ADR 0063). */
 import { createDatabase, type Database } from '@agency-os/db';
 import { uuidV7Generator, type AppError, type Result, type TenantId } from '@agency-os/kernel';
 import { ManualClock, withClient } from '@agency-os/testing';

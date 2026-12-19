@@ -9,7 +9,7 @@ import { formatTime } from './format';
 import { basisShort, styleName } from './content-labels';
 import { AutoRefresh } from './forms/auto-refresh';
 
-/** What Claude is doing with an order (ADRs 0058, 0062), in the words of those who wait. */
+/** What Claude is doing with an order (ADRs 0062, 0066), in the words of those who wait. */
 
 /** Below this much free disk the computer does not start new work. */
 export const LOW_DISK_GB = 15;

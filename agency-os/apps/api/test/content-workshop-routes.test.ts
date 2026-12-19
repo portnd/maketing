@@ -1,4 +1,4 @@
-/** The brands' workshops over HTTP, and their adapter (ADR 0059). */
+/** The brands' workshops over HTTP, and their adapter (ADR 0063). */
 import { Secret } from '@agency-os/config';
 import { createWorkshopTickets, type WorkshopService } from '@agency-os/content';
 import { AppError, err, ok, type Result } from '@agency-os/kernel';

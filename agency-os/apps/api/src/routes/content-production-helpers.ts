@@ -79,7 +79,7 @@ function requireHelper(request: FastifyRequest): HelperCaller {
 }
 
 /**
- * The computers that start Claude as soon as an order waits (ADR 0062). The system still never
+ * The computers that start Claude as soon as an order waits (ADR 0066). The system still never
  * calls Claude: a helper holds a question open, is answered when an order waits, and starts
  * Claude, which takes the order under a person's own login. A helper's key can do nothing else.
  */

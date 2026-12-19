@@ -38,7 +38,7 @@ const toUuid = (bytes: Buffer) =>
   bytes.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 
 /**
- * Signed addresses for a worker that runs commands but must not see a credential (ADR 0059): one
+ * Signed addresses for a worker that runs commands but must not see a credential (ADR 0063): one
  * opens a brand's workshop, one takes a single file for a single place. Each kind is signed for its
  * own purpose, so a download address never takes a file.
  */

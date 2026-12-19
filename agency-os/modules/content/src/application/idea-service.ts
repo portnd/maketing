@@ -43,7 +43,7 @@ export interface IdeaBoard {
 type Acting = BrandRef & { readonly actor: Actor };
 
 /**
- * Ideas for a brand (ADR 0058): a person asks for a round, a worker outside the system researches
+ * Ideas for a brand (ADR 0062): a person asks for a round, a worker outside the system researches
  * and proposes ideas for every customer group, and the person picks the ones to make.
  */
 export interface IdeaService {

@@ -2,7 +2,7 @@
   "name": "@agency-os/studio",
   "version": "0.0.0",
   "private": true,
-  "description": "The house studio (ADR 0059): the guide and the tools a worker needs to make a brand's content, packed into every workshop download.",
+  "description": "The house studio (ADR 0063): the guide and the tools a worker needs to make a brand's content, packed into every workshop download.",
   "type": "module",
   "exports": {
     ".": {

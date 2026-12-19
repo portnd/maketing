@@ -2,14 +2,14 @@ import { AppError, err, ok, type Result } from '@agency-os/kernel';
 import { charLength } from './content-item.js';
 
 /**
- * What a piece is going to be, written down before anything is drawn (ADR 0058). Without it a
+ * What a piece is going to be, written down before anything is drawn (ADR 0062). Without it a
  * worker lays words over a photo and calls it done; with it the idea can be judged before it is
  * made.
  */
 
 /**
  * How a piece looks and moves, recorded with its plan. Pieces of a brand may share all of it: a
- * brand keeps its look (founder, 18 Dec 2026, ADR 0059), so no look is compared with another.
+ * brand keeps its look (founder, 18 Dec 2026, ADR 0063), so no look is compared with another.
  */
 export const LOOK_PARTS = ['ground', 'typeface', 'motion', 'opening'] as const;
 export type LookPart = (typeof LOOK_PARTS)[number];

@@ -19,7 +19,7 @@ const fileView = z.object({ path: z.string(), byteSize: z.number().int(), sha256
 const ticketParams = z.object({ ticket: z.string().regex(/^[A-Za-z0-9_-]{100,400}$/) });
 
 /**
- * A brand's workshop (ADR 0059): the folder every worker starts from. The signed-in person gets
+ * A brand's workshop (ADR 0063): the folder every worker starts from. The signed-in person gets
  * short-lived addresses; the bytes go to and from those, so no credential meets a command line.
  */
 export const contentWorkshopRoutes: FastifyPluginCallbackZod<{

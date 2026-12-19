@@ -1,7 +1,7 @@
 import { PASSING_SCORE } from '@agency-os/content/contract';
 
 /**
- * The house standard for media (ADR 0054, 0058): what the founder liked and refused, as rules a
+ * The house standard for media (ADR 0054, 0062): what the founder liked and refused, as rules a
  * maker can follow and a reviewer can check. "Elegant" on its own changes nothing; a ground
  * colour, a type size and a reading time do.
  */

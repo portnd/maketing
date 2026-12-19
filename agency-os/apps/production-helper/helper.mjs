@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // node helper.mjs [helper.json]
-// Waits for production orders and starts Claude Code on each the moment it is ordered (ADR 0060).
+// Waits for production orders and starts Claude Code on each the moment it is ordered (ADR 0066).
 // macOS starts it at login (install.mjs). Waiting is a plain HTTP request the server holds open,
 // so it spends no tokens; only an order starts Claude. The helper's token can only wait: Claude
 // takes and reports the order through the agency-os MCP server under the founder's own login.

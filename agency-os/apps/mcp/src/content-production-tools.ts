@@ -29,7 +29,7 @@ import { PRODUCTION_RULES, PRODUCTION_STEPS } from './production-brief.js';
 import { failure, refusal, result, run } from './tool-results.js';
 
 /**
- * The production queue over MCP (ADR 0058): a person asks for ideas, or orders a piece, in the Ops
+ * The production queue over MCP (ADR 0062): a person asks for ideas, or orders a piece, in the Ops
  * Console; a chat on the agency's computer takes the order and hands in ideas to pick from, or a
  * piece for review.
  */
@@ -461,7 +461,7 @@ const SAVE_REFUSALS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Everything a worker needs to make the piece, so that one who knows nothing can (ADR 0059). What
+ * Everything a worker needs to make the piece, so that one who knows nothing can (ADR 0063). What
  * the brand or this installation does not have is null, and the steps say what to do then.
  */
 async function productionBrief(

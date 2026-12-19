@@ -50,14 +50,14 @@ function toJob(row: Selectable<ContentProductionJobs>, tenantId: TenantId): Prod
     brandId: row.brand_id as BrandId,
     itemId: row.item_id as ContentItemId | null,
     kind,
-    // A piece written by code older than 0067 names none: it is made in the default.
+    // A piece written by code older than 0070 names none: it is made in the default.
     style:
       row.style !== null
         ? narrow(PRODUCTION_STYLE_IDS, row.style, 'production style')
         : kind === 'ideas'
           ? null
           : DEFAULT_STYLE,
-    // A piece ordered before 0070 names none: it started from a template, as all did then.
+    // A piece ordered before 0073 names none: it started from a template, as all did then.
     basis:
       row.basis !== null
         ? narrow(PRODUCTION_BASIS_IDS, row.basis, 'production basis')

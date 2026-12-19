@@ -80,7 +80,7 @@ const foundBody = z.strictObject({
 });
 
 /**
- * Ideas to pick from (ADR 0058): the console asks for a round, a worker outside the system (Claude
+ * Ideas to pick from (ADR 0062): the console asks for a round, a worker outside the system (Claude
  * on the agency's computer) researches and saves it, and picking ideas queues the pieces.
  */
 export const contentIdeasRoutes: FastifyPluginCallbackZod<{ ideas: ContentIdeasPort }> = (

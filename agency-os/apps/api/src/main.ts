@@ -470,7 +470,7 @@ const uploadAddresses =
         publicUrl: config.PUBLIC_API_URL,
       };
 
-// The folder every worker starts from (ADR 0059): the house studio and the brand's own files.
+// The folder every worker starts from (ADR 0063): the house studio and the brand's own files.
 const workshop =
   mediaStore === undefined ||
   config.MEDIA_LINK_KEY === undefined ||

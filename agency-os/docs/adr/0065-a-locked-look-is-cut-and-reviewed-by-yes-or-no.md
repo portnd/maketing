@@ -1,9 +1,9 @@
-# 0061. A locked look is cut from its scenes and reviewed by yes or no
+# 0065. A locked look is cut from its scenes and reviewed by yes or no
 
 - **Status:** Accepted
 - **Date:** 2026-12-19
 - **Deciders:** Founder (sole decision-maker), Claude
-- **Related:** ADR [0059](0059-an-order-carries-the-whole-craft.md), [0060](0060-makers-propose-rules-the-team-admits-them.md)
+- **Related:** ADR [0063](0063-an-order-carries-the-whole-craft.md), [0064](0064-makers-propose-rules-the-team-admits-them.md)
 
 ## Context
 

@@ -6,7 +6,7 @@ import type {
 } from '@agency-os/content/contract';
 import { z } from 'zod';
 
-/** The production queue in the Agency OS API (ADR 0058), as the MCP server uses it. */
+/** The production queue in the Agency OS API (ADR 0062), as the MCP server uses it. */
 
 const uuid = z.uuid();
 
@@ -84,7 +84,7 @@ export interface ContentProductionApi {
     jobId: string,
     planned: { readonly attempt: number; readonly plan: ProductionPlan },
   ): Promise<ProductionJob>;
-  /** An address that gives out the brand's workshop (ADR 0059) for a quarter of an hour. */
+  /** An address that gives out the brand's workshop (ADR 0063) for a quarter of an hour. */
   workshopDownload(token: string, tenantId: string, brandId: string): Promise<WorkshopDownload>;
   createWorkshopUpload(
     token: string,

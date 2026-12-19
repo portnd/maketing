@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { charLength } from './content-item.js';
 
 /**
- * A small program on the agency's computer that starts Claude as soon as an order waits (ADR 0062).
+ * A small program on the agency's computer that starts Claude as soon as an order waits (ADR 0066).
  * It holds a key of its own that can only wait for orders and say how the computer is doing; Claude
  * still takes each order under a person's own login.
  */

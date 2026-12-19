@@ -118,7 +118,7 @@ export interface ApiDependencies {
   readonly content: ContentPort;
   readonly contentMedia: ContentMediaPort;
   readonly contentProduction: ContentProductionPort;
-  /** Computers that start Claude when an order waits (ADR 0058). */
+  /** Computers that start Claude when an order waits (ADR 0062). */
   readonly contentProductionHelpers: ContentProductionHelperPort;
   /** How long a helper's question is held; DEFAULT_PRODUCTION_HELPER_WAIT. */
   readonly productionHelperWait?: ProductionHelperWait;

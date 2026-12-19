@@ -56,7 +56,7 @@ export interface QueuePresence {
 }
 
 /**
- * The computers that start Claude when an order arrives (ADR 0062). The system still never calls
+ * The computers that start Claude when an order arrives (ADR 0066). The system still never calls
  * Claude: a helper asks, is told at once when an order waits, and starts Claude, which takes the
  * order under a person's login like before.
  */

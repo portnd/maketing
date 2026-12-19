@@ -16,7 +16,7 @@ export interface KitFile {
 const KIT = fileURLToPath(new URL('../kit/', import.meta.url));
 
 /**
- * The guide and the tools every brand's worker gets (ADR 0059). They are reviewed and shipped with
+ * The guide and the tools every brand's worker gets (ADR 0063). They are reviewed and shipped with
  * the code, so a worker never runs a tool that somebody merely uploaded.
  */
 export function studioKit(root = KIT): readonly KitFile[] {

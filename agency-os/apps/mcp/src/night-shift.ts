@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
 /**
- * The night shift of the production queue (ADR 0058): one chat leads, fresh agents work. The lead
+ * The night shift of the production queue (ADR 0062): one chat leads, fresh agents work. The lead
  * starts workers within caps that fit one Mac, records what each cost, and leaves a report in Thai
  * for the morning. Nothing reaches a client: every piece stops at the team's review.
  */

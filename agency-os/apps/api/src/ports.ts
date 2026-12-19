@@ -1428,7 +1428,7 @@ export interface WorkshopFileDto {
   readonly sha256: string;
 }
 
-/** The brands' workshops (ADR 0059): the folder that travels with every order. */
+/** The brands' workshops (ADR 0063): the folder that travels with every order. */
 export interface ContentWorkshopPort {
   describe(
     scope: TenantAccessScope,
@@ -1489,7 +1489,7 @@ export interface ContentWorkshopPort {
   ): Promise<Result<WorkshopFileDto, AppError> | undefined>;
 }
 
-/** What a piece is going to be (ADR 0058). */
+/** What a piece is going to be (ADR 0062). */
 export interface ProductionPlanDto {
   /** Empty for plans saved before the format was asked for. */
   readonly format: string;
@@ -1549,7 +1549,7 @@ export interface IdeaBoardDto {
   readonly research: ProductionJobDto | null;
 }
 
-/** Ideas to pick from, as the HTTP layer sees them (ADR 0058). */
+/** Ideas to pick from, as the HTTP layer sees them (ADR 0062). */
 export interface ContentIdeasPort {
   board(scope: TenantAccessScope, brandId: string): Promise<Result<IdeaBoardDto, AppError>>;
   research(scope: TenantAccessScope, brandId: string): Promise<Result<ProductionJobDto, AppError>>;
@@ -1577,7 +1577,7 @@ export interface ContentIdeasPort {
   ): Promise<Result<ProductionJobDto[], AppError>>;
 }
 
-/** The production queue as the HTTP layer sees it (ADR 0058). */
+/** The production queue as the HTTP layer sees it (ADR 0062). */
 export interface ContentProductionPort {
   plan(
     scope: TenantAccessScope,
@@ -1620,7 +1620,7 @@ export interface ContentProductionPort {
   ): Promise<Result<ProductionJobDto, AppError>>;
 }
 
-/** A computer that starts Claude when an order waits (ADR 0058), as the console lists it. */
+/** A computer that starts Claude when an order waits (ADR 0062), as the console lists it. */
 export interface ProductionHelperDto {
   readonly id: string;
   readonly name: string;

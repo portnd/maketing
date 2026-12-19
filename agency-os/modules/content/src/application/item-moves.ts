@@ -42,7 +42,7 @@ export function checkSummary(check: GuardrailCheck): JsonObject {
   };
 }
 
-/** Moves after which nobody has to make the item any more (ADR 0058). */
+/** Moves after which nobody has to make the item any more (ADR 0062). */
 const CLOSES_PRODUCTION = { submit: 'done', archive: 'cancelled' } as const;
 
 /**

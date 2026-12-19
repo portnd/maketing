@@ -17,7 +17,7 @@ import {
 import type { ProductionJobId } from './production.js';
 
 /**
- * Content ideas a person picks from (ADR 0058). A worker researches the brand, its results and the
+ * Content ideas a person picks from (ADR 0062). A worker researches the brand, its results and the
  * web, and proposes ideas for every customer group; nobody types a brief or chooses an audience.
  */
 

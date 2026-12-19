@@ -34,7 +34,7 @@ export function toProductionJobDto(job: ProductionJob): ProductionJobDto {
   };
 }
 
-/** The production queue in the composition root (ADR 0058). */
+/** The production queue in the composition root (ADR 0062). */
 export function createContentProductionAdapter(service: ProductionService): ContentProductionPort {
   const brand = (scope: TenantAccessScope, brandId: string) => ({
     tenantId: scope.tenantId,

@@ -559,7 +559,7 @@ describe('structural guarantees (every table)', () => {
     });
     // memberships also lets users see their own rows; every other tenant table is tenant-only.
     // The relay's policies, analytics.agent_scopes, the provisioner's token lookup and budget
-    // list (ADR 0048) and the production helper key lookup (0069) are the listed exceptions in
+    // list (ADR 0048) and the production helper key lookup (0072) are the listed exceptions in
     // the next test.
     expect(unscoped).toEqual([]);
   });
@@ -700,7 +700,7 @@ describe('structural guarantees (every table)', () => {
         policy: 'platform_operators_own_row',
         roles: ['agency_app'],
       },
-      // The production helper's waiting route (migration 0069): the one helper whose key hash the
+      // The production helper's waiting route (migration 0072): the one helper whose key hash the
       // transaction presents, before its tenant is known; every write stays tenant-scoped.
       {
         table: 'content.production_helpers',
@@ -1435,7 +1435,7 @@ describe('behavioural guarantees', () => {
     expect(visible.memberships).toEqual([{ tenant_id: a.tenantId }]);
   });
 
-  // Migration 0069: the waiting route finds the one helper whose key hash it presents, outside
+  // Migration 0072: the waiting route finds the one helper whose key hash it presents, outside
   // any tenant, and nothing else; a malformed or missing hash finds nothing.
   it('shows a production helper outside a tenant only to the transaction holding its key hash', async () => {
     const hashOf = async (tenantId: TenantId) =>
@@ -1553,9 +1553,9 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM content.media_assets'],
     ["UPDATE content.media_assets SET sha256 = repeat('b', 64)"],
     ['UPDATE content.item_media SET position = 2'],
-    // A changed workshop file is a new row (0066).
+    // A changed workshop file is a new row (0069).
     ["UPDATE content.workshop_files SET sha256 = repeat('b', 64)"],
-    // A helper key is revoked, never deleted; its name, owner and hash never change (0069).
+    // A helper key is revoked, never deleted; its name, owner and hash never change (0072).
     ['DELETE FROM content.production_helpers'],
     ["UPDATE content.production_helpers SET name = 'x'"],
     ["UPDATE content.production_helpers SET token_sha256 = sha256('x')"],

@@ -23,7 +23,7 @@ const COLUMNS = [
   'revoked_at',
 ] as const;
 
-/** pg returns numeric and bigint as text; both are small and exact here (CHECKs in 0069). */
+/** pg returns numeric and bigint as text; both are small and exact here (CHECKs in 0072). */
 const toNumber = (value: string | null): number | null => (value === null ? null : Number(value));
 
 function toHelper(row: Row, tenantId: TenantId): ProductionHelper {
@@ -107,7 +107,7 @@ export function productionHelperStore(
 
 /**
  * Finds a helper by its key outside any tenant: the transaction presents the key's hash and RLS
- * (production_helpers_token_lookup, 0069) shows exactly that row, nothing else.
+ * (production_helpers_token_lookup, 0072) shows exactly that row, nothing else.
  */
 export function createKyselyHelperKeys(db: Database): HelperKeys {
   return {

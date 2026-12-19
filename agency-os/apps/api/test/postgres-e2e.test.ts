@@ -1934,13 +1934,13 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         })
       ).json<{ id: string }>();
       const itemUrl = `${content}/items/${item.id}`;
-      // Ordered in the console and taken by a worker (ADR 0058).
+      // Ordered in the console and taken by a worker (ADR 0062).
       await call(owner.subject, 'PUT', `${itemUrl}/production`);
       const take = `/v1/tenants/${owner.tenantId}/content/production/take`;
       const taken = await call(owner.subject, 'POST', take);
       expect(taken.json()).toMatchObject({ job: { itemId: item.id, kind: 'make', attempt: 1 } });
       expect((await call(owner.subject, 'POST', take)).json()).toEqual({ job: null });
-      // Ideas are asked for, found by the worker and picked (ADR 0058).
+      // Ideas are asked for, found by the worker and picked (ADR 0062).
       await call(owner.subject, 'PUT', `${content}/ideas/research`);
       const asked = (await call(owner.subject, 'POST', take)).json<{ job: { id: string } }>();
       expect(asked).toMatchObject({ job: { kind: 'ideas', attempt: 1 } });
@@ -1959,7 +1959,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       const ordered = await call(owner.subject, 'POST', `${content}/ideas/order`, { ideaIds });
       expect(ordered.json<{ jobs: unknown[] }>().jobs).toHaveLength(2);
       expect((await call(client.subject, 'GET', `${content}/ideas`)).statusCode).toBe(403);
-      // The worker gets the workshop, fills it, and says what the piece will be (ADR 0059).
+      // The worker gets the workshop, fills it, and says what the piece will be (ADR 0063).
       const standard = Buffer.from('The standard of the brand');
       const place = await call(owner.subject, 'POST', `${content}/workshop/uploads`, {
         path: 'STANDARD.md',

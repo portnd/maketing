@@ -11,7 +11,7 @@ import { createPlan, type ProductionPlan } from './production-plan.js';
 import type { ProductionBasis } from './production-basis.js';
 import type { ProductionStyle, ProductionStyleId } from './production-style.js';
 
-/** An order for ideas, or to make or fix one item, taken by one worker at a time (ADR 0058). */
+/** An order for ideas, or to make or fix one item, taken by one worker at a time (ADR 0062). */
 
 export type ProductionJobId = Id<'ProductionJobId'>;
 

@@ -18,7 +18,7 @@ const host = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 
 /**
  * Ideas per customer group; ticking some, keeping or changing the style and what the pieces start
- * from, and pressing once is all an order takes (ADR 0058).
+ * from, and pressing once is all an order takes (ADR 0062).
  */
 export function IdeaPicker({
   groups,

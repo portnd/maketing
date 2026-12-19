@@ -1,4 +1,4 @@
--- Validates the constraint 0070 added NOT VALID. VALIDATE takes only a SHARE UPDATE EXCLUSIVE
+-- Validates the constraint 0073 added NOT VALID. VALIDATE takes only a SHARE UPDATE EXCLUSIVE
 -- lock, so reads and writes continue meanwhile.
 
 SET LOCAL lock_timeout = '5s';

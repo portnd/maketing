@@ -9,7 +9,7 @@ import { FormNotice } from './form-notice';
 import { fieldError, useActionForm, type FormAction } from './use-action-form';
 
 /**
- * Connecting the computer that starts Claude (ADR 0062). The key comes back from the API only in
+ * Connecting the computer that starts Claude (ADR 0066). The key comes back from the API only in
  * that answer, so it is shown here once, with a copy button, and never again.
  */
 

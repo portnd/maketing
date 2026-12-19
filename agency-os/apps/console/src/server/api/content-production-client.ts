@@ -2,7 +2,7 @@ import type { Client } from 'openapi-fetch';
 import { ApiProblem } from './problem';
 import type { paths } from './schema';
 
-/** The production queue and the ideas to pick from (ADR 0058) as the console uses them. */
+/** The production queue and the ideas to pick from (ADR 0062) as the console uses them. */
 
 const C = '/v1/tenants/{tenantId}/brands/{brandId}/content' as const;
 

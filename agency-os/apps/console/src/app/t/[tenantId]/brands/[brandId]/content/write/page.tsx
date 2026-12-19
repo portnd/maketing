@@ -6,7 +6,7 @@ import { ContentEditorForm } from '../../../../../../../ui/forms/content-forms';
 
 export const metadata: Metadata = { title: 'เขียนโพสต์เอง' };
 
-/** A post a person writes without Claude; ordering from Claude has no form (ADR 0058). */
+/** A post a person writes without Claude; ordering from Claude has no form (ADR 0062). */
 export default async function WriteContentPage({
   params,
 }: {

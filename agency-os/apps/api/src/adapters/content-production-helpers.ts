@@ -32,7 +32,7 @@ const identity = (caller: HelperCaller) => ({
   tenantId: caller.tenantId,
 });
 
-/** The computers that start Claude (ADR 0058) in the composition root. */
+/** The computers that start Claude (ADR 0062) in the composition root. */
 export function createContentProductionHelperAdapter(
   service: ProductionHelperService,
 ): ContentProductionHelperPort {

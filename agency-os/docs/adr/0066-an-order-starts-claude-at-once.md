@@ -1,14 +1,14 @@
-# 0062. An order starts Claude at once, on the computer that has it
+# 0066. An order starts Claude at once, on the computer that has it
 
 - **Status:** Accepted
 - **Date:** 2026-12-19
 - **Deciders:** Founder (sole decision-maker), Claude
-- **Related:** amends ADR [0058](0058-a-production-queue-claude-works.md) §2; ADR
-  [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md), [0059](0059-an-order-carries-the-whole-craft.md)
+- **Related:** amends ADR [0062](0062-a-production-queue-claude-works.md) §2; ADR
+  [0030](0030-agent-chat-over-mcp-as-the-reasoning-layer.md), [0063](0063-an-order-carries-the-whole-craft.md)
 
 ## Context
 
-ADR 0058 had a scheduled check on the agency's computer look at the queue every half hour. The
+ADR 0062 had a scheduled check on the agency's computer look at the queue every half hour. The
 founder wants the order button to start the work at once: "check whether Claude is open on this
 machine; if not, tell me to open it; if it is, send the work to it". They agreed to the design below
 on 19 Dec 2026 and ordered it in this session. ADR 0030 still holds: no model key on the server,
@@ -33,7 +33,7 @@ no added cost; Claude Code runs on the founder's own subscription on that comput
 4. **Claude does the order, not the helper.** For each waiting order the helper starts Claude Code
    headless (`claude -p`) in a fresh folder. Claude takes the order with `take_production_job` over
    the agency-os MCP server under the founder's own login, exactly as a person-started worker does
-   (lease, reports, hand-in: ADR 0058 §3, 0059). The helper goes straight back to waiting.
+   (lease, reports, hand-in: ADR 0062 §3, 0063). The helper goes straight back to waiting.
 5. **Limits.** At most two orders at once (the subscription's usage limits); more wait their turn.
    No order starts below 15 GB of free disk; the console says so. An order is stopped after two
    hours (its lease). The folder is deleted when Claude ends, whatever the outcome; logs are kept

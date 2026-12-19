@@ -412,7 +412,7 @@ export async function markNotPostedAction(
   return finish(await publishing.markNotPosted(await requireApi('/'), tenantId, brandId, itemId));
 }
 
-// The production queue and the ideas to pick from (ADR 0058).
+// The production queue and the ideas to pick from (ADR 0062).
 
 export async function askForIdeasAction(
   tenantId: string,

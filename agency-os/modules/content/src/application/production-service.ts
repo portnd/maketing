@@ -37,7 +37,7 @@ export interface ProductionQueue {
 type Acting = ItemRef & { readonly actor: Actor };
 
 /**
- * Orders from the console that a worker outside the system takes and hands back (ADR 0058). The
+ * Orders from the console that a worker outside the system takes and hands back (ADR 0062). The
  * system never makes anything itself; a job is done when its item is submitted
  * for review, or its ideas are saved.
  */

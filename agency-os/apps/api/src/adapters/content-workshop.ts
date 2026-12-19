@@ -9,7 +9,7 @@ import { WORKSHOP_PATH } from '../http/upload-path.js';
 import type { ContentWorkshopPort, TenantAccessScope } from '../ports.js';
 
 /**
- * The brands' workshops in the composition root (ADR 0059). Without a media folder, a link key and
+ * The brands' workshops in the composition root (ADR 0063). Without a media folder, a link key and
  * a public address there are none, and every call fails closed with CONFIG_INVALID.
  */
 export function createContentWorkshopAdapter(
