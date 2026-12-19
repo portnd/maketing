@@ -111,6 +111,12 @@ describe('WorkshopAddForm', () => {
     new File([bytes], name, { type });
   const picker = () => screen.getByLabelText<HTMLInputElement>('เลือกไฟล์');
 
+  it('shows the file picker as a pressable button, never as a text field', () => {
+    show();
+    expect(picker().className).toContain('file:min-h-11');
+    expect(picker().className).toContain('file:rounded-full');
+  });
+
   it('sends pictures to raw and songs to music by their SHA-256, then notes where they came from', async () => {
     const user = userEvent.setup();
     const { send, record } = show();

@@ -111,6 +111,16 @@ export function Button({ variant = 'primary', className, type, ...rest }: Button
   );
 }
 
+/**
+ * A file picker: its "choose files" part is a real bordered pill at least 44 px tall, so it never
+ * reads as a text field (ADR 0057).
+ */
+export const FILE_INPUT_CLASS =
+  'block w-full text-base text-muted cursor-pointer ' +
+  'file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-full file:border file:border-solid ' +
+  'file:border-ink/45 file:bg-raised file:px-5 file:py-2 file:text-base file:font-semibold ' +
+  'file:text-ink hover:file:border-ink disabled:cursor-not-allowed disabled:opacity-60';
+
 export const INPUT_CLASS =
   'block min-h-11 w-full rounded-xl border border-ink/45 bg-panel px-3 py-2 text-base text-ink ' +
   'placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 ' +

@@ -12,7 +12,15 @@ import {
   type AddFolder,
   type Uses,
 } from '../../server/content/workshop';
-import { Button, describedBy, Field, Icon, ICON, INPUT_CLASS } from '../components';
+import {
+  Button,
+  describedBy,
+  Field,
+  FILE_INPUT_CLASS,
+  Icon,
+  ICON,
+  INPUT_CLASS,
+} from '../components';
 import { FormNotice } from './form-notice';
 
 /** The team's own hands on a brand's workshop (ADR 0067): add files, take one out. */
@@ -284,7 +292,7 @@ export function WorkshopAddForm({
           multiple
           accept={ADD_ACCEPT}
           disabled={pending}
-          className={INPUT_CLASS}
+          className={FILE_INPUT_CLASS}
         />
       </Field>
       <fieldset className="space-y-2">
