@@ -1,7 +1,6 @@
 // node engine/make.mjs <fill.json> [--feed 3] [--stories 2]
 // A piece from a template in one go: the fill, the engine's checks, the pictures and the clip, the pictures to hand
-// in, and the lineup for the reviewer. Pieces made from a template spent half an hour each on 19 Dec 2026, most
-// of it in steps a template had already settled; this leaves the maker the words and the hand-in.
+// in. Pieces made from a template spent half an hour each on 19 Dec 2026, most of it in steps a template had already settled; this leaves the maker the words and the hand-in.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -92,7 +91,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     );
     process.exit(1);
   }
-  // the pictures to hand in stay in out/<id>/; the rest go to out/<id>/extra/, so the reviewer judges exactly
+  // the pictures to hand in stay in out/<id>/; the rest go to out/<id>/extra/, so the team sees exactly
   // what is handed in (workers moved them by hand on 19 Dec 2026)
   const lib = JSON.parse(fs.readFileSync(path.join(root, 'pictures', 'library.json'), 'utf8')),
     // the words of each place of the film, in the order of its places (the cut, then the sign)
@@ -112,12 +111,9 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     story: pick.story.map((x) => `${x}.jpg`),
   };
   fs.writeFileSync(path.join(out, 'handin.json'), JSON.stringify(handin, null, 1) + '\n');
-  const review = execFileSync(process.execPath, [path.join(HERE, 'lineup.mjs'), id], {
-    encoding: 'utf8',
-  }).trim();
   console.log(
     `MADE ${id} from ${t.name} in ${took()}, ${report.seconds} s of film\n` +
       `  hand in, in this order: ${[handin.clip, ...handin.feed, ...handin.story].map((x) => `out/${id}/${x}`).join(', ')}\n` +
-      `  review: ${path.join(root, review)}`,
+      `  look at each once at full size: nobody else reviews it before the team`,
   );
 }

@@ -6,7 +6,19 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { fill, keep, kept, lay, LIST, MAX_HAVE, prune, safe, walk } from '../fetch.mjs';
+import {
+  fill,
+  freeGb,
+  keep,
+  kept,
+  lay,
+  LIST,
+  MAX_HAVE,
+  prune,
+  roomFor,
+  safe,
+  walk,
+} from '../fetch.mjs';
 
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fetch-'));
@@ -128,4 +140,11 @@ test('a second order downloads only what changed, and the folder is the same', a
   } finally {
     server.close();
   }
+});
+
+test('no order is laid out on a nearly full disk', () => {
+  const here = os.tmpdir();
+  assert.ok(freeGb(here) > 0);
+  assert.throws(() => roomFor(here, 15, () => 9.5), /9\.5 GB free, under 15 GB.*ดิสก์ใกล้เต็ม/);
+  assert.doesNotThrow(() => roomFor(here, 15, () => 40));
 });

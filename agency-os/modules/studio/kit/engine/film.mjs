@@ -4,6 +4,7 @@
 // --places prints where every cut-out stands in the feed and the story, and checks nothing (template.mjs lock).
 // --jobs N draws a clip's frames in N tabs at once (default: half the cores, at most 4).
 // --look draws those beats into look/<id>/ and checks nothing: for working, never for showing.
+import { endWith, sweep } from './chromes.mjs';
 import { createHash } from 'crypto';
 import { spawn, execFileSync } from 'child_process';
 import fs from 'fs';
@@ -49,6 +50,9 @@ if (!mine.length) {
   console.log('no such post with a world');
   process.exit(2);
 }
+sweep();
+const kids = [];
+endWith(kids);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'film-'));
 // one Chrome; each draws on its own main thread, so a clip's frames are shared among several (--jobs)
 const launch = (dir) => {
@@ -64,6 +68,7 @@ const launch = (dir) => {
     ],
     { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] },
   );
+  kids.push(c);
   let n = 0,
     buf = '';
   const w = {};

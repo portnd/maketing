@@ -12,6 +12,23 @@ import { fileURLToPath } from 'node:url';
 export const LIST = '.workshop.json';
 /** The most files one request may say it keeps; the API refuses more. */
 export const MAX_HAVE = 2000;
+/** Below this much free disk no order is laid out (19 Dec 2026: render runs nearly filled the disk). */
+export const MIN_FREE_GB = 15;
+
+/** Free space, in GB, on the disk that holds `folder`. */
+export const freeGb = (folder) => {
+  const s = fs.statfsSync(folder);
+  return (s.bavail * s.bsize) / 1024 ** 3;
+};
+
+/** Refuses to start an order on a disk that is nearly full. */
+export function roomFor(folder, min = MIN_FREE_GB, free = freeGb) {
+  const left = free(folder);
+  if (left < min)
+    throw new Error(
+      `the disk has ${left.toFixed(1)} GB free, under ${min} GB: report the order blocked (ดิสก์ใกล้เต็ม) and make nothing`,
+    );
+}
 const SHA = /^[0-9a-f]{64}$/;
 
 export const cacheDir = (env = process.env) =>
@@ -120,6 +137,7 @@ const unzip = (zip, folder) => {
 
 export async function lay(url, folder, cache = cacheDir()) {
   fs.mkdirSync(folder, { recursive: true });
+  roomFor(folder);
   const zip = path.join(folder, '.workshop.zip'),
     have = kept(cache);
   await download(url, have, zip);
