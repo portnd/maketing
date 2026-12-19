@@ -224,11 +224,18 @@ W.cut = (() => {
     });
   };
   // what a cut-out shows: a person stands in front of the headline; hands and work stand under it, never over it
-  const subject = (id) => LIB[id].subject || (LIB[id].kind === 'work' ? 'hands' : 'person');
+  // a person has a face in the library; the shop's work, and a found hand with no face, are hands (a stock hand
+  // with no `subject` was placed as a person: worker, 19 Dec 2026)
+  const subject = (id) =>
+    LIB[id].subject ||
+    (LIB[id].kind !== 'work' && Array.isArray(LIB[id].face) ? 'person' : 'hands');
   const headBottom = () => F.y0 + LOOK.headline.top + LOOK.headline.size * 0.95;
   // cloth of a box's own colour: what a white box or the black tag would melt into
   const grey = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) < 24;
-  const white = (r, g, b) => grey(r, g, b) && 0.2126 * r + 0.7152 * g + 0.0722 * b > 160;
+  // near-white cloth melts a white box though it is faintly tinted (arms' lilac T-shirt, 228 204 230, dissolved the
+  // white box and tag: founder's reviewers, 19 Dec 2026); skin is further from grey than that
+  const white = (r, g, b) =>
+    Math.max(r, g, b) - Math.min(r, g, b) < 36 && 0.2126 * r + 0.7152 * g + 0.0722 * b > 160;
   const black = (r, g, b) => grey(r, g, b) && 0.2126 * r + 0.7152 * g + 0.0722 * b < 90;
   // a colour near the hex colour h; and whether two hex colours are near (a box of the ground's own colour melts
   // into the ground, founder's reviewer, 19 Dec 2026: the sky box on the hairbow page lost its left edge)
@@ -245,13 +252,13 @@ W.cut = (() => {
   };
   // the face box of a picture (library `face`, on its 1200-wide sheet) in the frame, with the sheet point aa at
   // (ox, oy) at scale kk, mirrored when flip; null when the library gives none
-  const faceOn = (id, ox, oy, kk, aa, flip) => {
-    const fc = LIB[id].face;
-    if (!Array.isArray(fc)) return null;
+  const boxOn = (fc, ox, oy, kk, aa, flip) => {
     const fx = flip ? -1 : 1,
       xs = [fc[0], fc[2]].map((sx) => ox + (sx - aa[0]) * kk * fx);
     return [Math.min(...xs), oy + (fc[1] - aa[1]) * kk, Math.max(...xs), oy + (fc[3] - aa[1]) * kk];
   };
+  const faceOn = (id, ox, oy, kk, aa, flip) =>
+    Array.isArray(LIB[id].face) ? boxOn(LIB[id].face, ox, oy, kk, aa, flip) : null;
   const meets = (a, b, m = 0) =>
     a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
   // how deep the band of bare ground over a picture is: the first row band from the frame's top where the
@@ -259,6 +266,12 @@ W.cut = (() => {
   const bareTop = (o, ox, oy, kk, aa, flip) => {
     for (let Y = 0; Y < F.h; Y += 12)
       if (o.busy([0, Y, F.w, Y + 12], ox, oy, kk, aa, flip, () => true) > 1 / 6) return Y;
+    return F.h;
+  };
+  // and under it, up from the frame's foot
+  const bareFoot = (o, ox, oy, kk, aa, flip) => {
+    for (let Y = F.h; Y > 0; Y -= 12)
+      if (o.busy([0, Y - 12, F.w, Y], ox, oy, kk, aa, flip, () => true) > 1 / 6) return F.h - Y;
     return F.h;
   };
   // the words of a close at the spot where they melt least, as a page chooses: { spot, alt, n }
@@ -299,11 +312,16 @@ W.cut = (() => {
         swap[z.name] = true;
         m = z.altMelt ? meltOf(o, z, ox, oy, kk, aa, flip, z.altMelt, z.altClear, limit) : 0;
       }
-      const face = faceOn(id, ox, oy, kk, aa, flip);
+      const face = faceOn(id, ox, oy, kk, aa, flip),
+        nails = Array.isArray(LIB[id].nailBox)
+          ? boxOn(LIB[id].nailBox, ox, oy, kk, aa, flip)
+          : null;
       return (
         a +
         (m > limit ? 10 + m : m) +
-        ((face ? meets(z.r, face, -24) : faceAt && crosses(z.r, ...faceAt)) ? 1e6 : 0)
+        ((face ? meets(z.r, face, -24) : faceAt && crosses(z.r, ...faceAt)) ? 1e6 : 0) +
+        // no word on a nail (REVIEW 9, 11: the price box lay over Holiday's thumb nail, 19 Dec 2026)
+        (nails && meets(z.r, nails, z.none ? 0 : -30) ? 1e6 : 0)
       );
     }, 0);
   // what the Thai line, the tag and the accent word must not stand on, as rules/caption-box-on-ground measures
@@ -562,6 +580,15 @@ W.cut = (() => {
     // (a close draws its picture its own way and is judged there)
     if (c.scene === 'page' && edgeShows(x, at0, k, at, flip))
       fault(`${where}: a straight edge of its photograph shows at every place tried`);
+    // hands stand under the headline: a picture drawn small leaves bare ground between the two, an empty band A2
+    // never has (founder's reviewers, 19 Dec 2026: 430 px under "Sunday", half a frame under "Holiday")
+    if (c.scene === 'page' && !person) {
+      const gap = bareTop(o, x, at0, k, at, flip) - headBottom();
+      if (gap > LOOK.emptyBand * F.h)
+        fault(
+          `${where}: the page leaves ${Math.round((gap / F.h) * 100)}% of the frame bare ground under the headline: use a picture that fills it, or show this one as a close`,
+        );
+    }
     if (c.scene === 'page' && !nailsIn(c.pic, x, at0, k, at, flip))
       fault(`${where}: a nail runs off the frame at every place tried`);
     return (placing[key] = { k, top: best.top ?? top, at, x, flip, spot, alt, z: best.z ?? z });
@@ -582,7 +609,7 @@ W.cut = (() => {
       person = subject(c.pic) === 'person';
     return (
       c.at ||
-      (!person && LIB[c.pic].nails) ||
+      (!person && Array.isArray(LIB[c.pic].nails) && LIB[c.pic].nails) ||
       (!person &&
         nailBox(c.pic) && [
           (nailBox(c.pic)[0] + nailBox(c.pic)[2]) / 2,
@@ -863,11 +890,15 @@ W.cut = (() => {
     }
     // a close fills its frame as A2's do: no band of bare ground over the picture deeper than LOOK.emptyBand of
     // the frame. The shop's work then fills it as its photograph; anything else is a fault to choose against
-    const bare = bareTop(o, best.x, best.y, best.kk, f, q.flip);
+    // nor under it (the hand-rainbow close left its bottom fifth bare: founder's reviewers, 19 Dec 2026)
+    const bare = Math.max(
+      bareTop(o, best.x, best.y, best.kk, f, q.flip),
+      bareFoot(o, best.x, best.y, best.kk, f, q.flip),
+    );
     if (bare > LOOK.emptyBand * F.h) {
       if (p.kind === 'work') return photoClose(c, p, z, said);
       fault(
-        `${where}: the close leaves ${Math.round((bare / F.h) * 100)}% of the frame bare ground above the picture`,
+        `${where}: the close leaves ${Math.round((bare / F.h) * 100)}% of the frame bare ground above or under the picture`,
       );
     }
     // the words stand where they melt least, each box taking the brand's other colour where it would melt into
@@ -891,9 +922,12 @@ W.cut = (() => {
     pictures: [...new Set(CUT.filter((c) => c.pic).map((c) => c.pic))],
     scenes: spans.map((s) => [s.beats, s.from, s.to]),
     // a story of every page and close once its words are in, and the sign once it is whole
+    // (a page that never cuts closer gives one: a second would be the same picture)
     keys: spans.flatMap((s) =>
       s.scene === 'page'
-        ? [s.from + s.beats * 0.45, s.from + s.beats * 0.85]
+        ? s.cut === 0
+          ? [s.from + s.beats * 0.45]
+          : [s.from + s.beats * 0.45, s.from + s.beats * 0.85]
         : [s.from + s.beats * (s.scene === 'sign' ? 0.85 : 0.6)],
     ),
     feed: spans.filter((s) => s.scene === 'page').map((s) => s.from + s.beats * 0.45),

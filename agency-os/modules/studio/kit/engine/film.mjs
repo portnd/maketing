@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { checkWords, checkFinish, holds, checkBrand } from './check.mjs';
+import { checkWords, checkFinish, holds, checkBrand, wordsByPicture } from './check.mjs';
 import { tool, chrome } from './setup.mjs';
 import { checkPace, checkSlow, checkStill, play, songBeats, runs as runsOf } from './pace.mjs';
 import { checkSeen, checkFilm } from './seen.mjs';
@@ -267,10 +267,7 @@ try {
           pics: m.pics,
         });
       }
-    const asOld = {
-      ...post,
-      scenes: info.pictures.map((p, i) => ({ picture: p, label: i ? '' : [...said].join(' ') })),
-    };
+    const asOld = { ...post, scenes: wordsByPicture(post, info.pictures, [...said]) };
     bad.push(
       ...checkWords(asOld, brand, lib),
       ...checkFinish(asOld, lib, hash),

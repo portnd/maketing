@@ -119,3 +119,20 @@ export const checkBrand = (b) => [
     : ['facts is missing']),
   ...(Array.isArray(b.forbidden) ? [] : ['forbidden is missing']),
 ];
+
+// each picture of a piece with the words that stand on it, as the old checks read a post's scenes: in a cut, each
+// scene's headline, accent and line go to its own picture (a line on the shop's page is not said of a found picture
+// before it: worker, 19 Dec 2026); words tied to no picture (the sign, a drawn world's) go to the first
+export function wordsByPicture(post, pictures, said) {
+  const on = new Map(pictures.map((p) => [p, []]));
+  for (const c of post.cut || [])
+    if (on.has(c.pic))
+      for (const w of [c.head, c.accent, c.line])
+        if (w && !on.get(c.pic).includes(w)) on.get(c.pic).push(w);
+  const placed = new Set([...on.values()].flat().map((w) => w.toLowerCase()));
+  const loose = said.filter((w) => !placed.has(w.toLowerCase()));
+  return pictures.map((p, i) => ({
+    picture: p,
+    label: [...on.get(p), ...(i ? [] : loose)].join(' '),
+  }));
+}

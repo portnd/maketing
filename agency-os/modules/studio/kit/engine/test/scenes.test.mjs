@@ -98,7 +98,7 @@ const load = ({ cut, look, lib }) => {
   return { world: ctx.W.cut, calls, ctx };
 };
 
-const person = { kind: 'stock', cut: true, h: 2000 },
+const person = { kind: 'stock', subject: 'person', cut: true, h: 2000 },
   hands = { kind: 'work', cut: true, h: 1600, nailPx: 100 };
 person.sheet = sheet(2000, [300, 200, 900, 2000]);
 // a person whose body runs almost the sheet's whole height, drawn small enough to cut a visible step closer
@@ -816,4 +816,110 @@ test("the words on a shop photograph move off a white part of it, judged on the 
   });
   white.world.draw(2);
   assert.ok(white.world.faults.some((f) => f.includes('melts into the photograph')));
+});
+
+test('no word stands on a nail: the Thai line, the tag and the accent keep off the nailBox (reviewers, 19 Dec 2026)', () => {
+  // the nails lie over the lower left, where the house place puts the words
+  // a hand cut by both sides of its photograph fills the frame's width, so it cannot move out of the way
+  const nailed = { ...hands, kind: 'stock', nailBox: [0, 1000, 500, 1400] };
+  nailed.sheet = sheet(1600, [0, 400, 1200, 1600], [200, 160, 140]);
+  const { world, calls } = load({
+    lib: { h: nailed },
+    cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', line: 'จองคิว', cut: 0 }],
+  });
+  const html = String(world.draw(5));
+  if (world.faults.some((f) => f.includes('melts'))) return;
+  // the hand may move and the words may move: either way the nails end clear of the words
+  const [, , x, y, k, o] = calls.find(([n]) => n === 'pic'),
+    [dx, dy] = (html.match(/translate\((-?[\d.]+)px,(-?[\d.]+)px\)/) || [0, 0, 0])
+      .slice(1)
+      .map(Number),
+    nails = [
+      x + (0 - o.at[0]) * k,
+      y + (1000 - o.at[1]) * k,
+      x + (500 - o.at[0]) * k,
+      y + (1400 - o.at[1]) * k,
+    ],
+    words = [56 + dx, 1426 + dy, 56 + 400 + dx, 1430 + 148 + dy];
+  assert.ok(
+    nails[2] <= words[0] || nails[0] >= words[2] || nails[3] <= words[1] || nails[1] >= words[3],
+    `nails ${nails.map(Math.round)} words ${words}`,
+  );
+});
+
+test('a hand drawn small under the headline, leaving bare ground between them, is a fault', () => {
+  const small = {
+    ...hands,
+    kind: 'stock',
+    sheet: sheet(1600, [500, 1100, 1000, 1600], [200, 160, 140]),
+  };
+  const { world } = load({
+    lib: { h: small },
+    cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', cut: 0 }],
+  });
+  world.draw(5);
+  assert.ok(
+    world.faults.some((f) => f.includes('bare ground under the headline')),
+    world.faults.join('; '),
+  );
+});
+
+test('a close that leaves bare ground under its picture is a fault, as one over it is', () => {
+  // a found hand whose body ends high on its sheet, the rest of the sheet empty
+  const high = {
+    ...hands,
+    kind: 'stock',
+    sheet: sheet(1600, [100, 0, 1100, 700], [200, 160, 140]),
+  };
+  const { world } = load({ lib: { h: high }, cut: [{ scene: 'close', beats: 3, pic: 'h' }] });
+  world.draw(1);
+  assert.ok(
+    world.faults.some((f) => f.includes('above or under the picture')),
+    world.faults.join('; '),
+  );
+});
+
+test('a page that never cuts closer gives one story, not two of the same picture', () => {
+  const { world } = load({
+    lib: { p: person },
+    cut: [
+      { scene: 'page', beats: 8, pic: 'p', head: 'A', cut: 0 },
+      { scene: 'page', beats: 8, pic: 'p', head: 'B' },
+    ],
+  });
+  assert.equal(world.keys.length, 3);
+});
+
+test('a found hand with no face in the library is placed as hands, under the headline', () => {
+  const found = {
+    kind: 'stock',
+    cut: true,
+    h: 1600,
+    sheet: sheet(1600, [200, 400, 1000, 1400], [200, 160, 140]),
+  };
+  const { world, calls } = load({
+    lib: { h: found },
+    cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', cut: 0 }],
+  });
+  world.draw(5);
+  // hands stand behind the headline in the order of drawing: the picture first, then the headline over it
+  const order = calls.filter(([n]) => n === 'text' || n === 'pic').map(([n]) => n);
+  assert.deepEqual(order, ['pic', 'text']);
+});
+
+test('a faintly tinted near-white cloth melts a white box as white cloth does', () => {
+  const lilac = {
+    kind: 'stock',
+    subject: 'person',
+    cut: true,
+    h: 1600,
+    sheet: sheet(1600, [0, 300, 1200, 1600], [228, 204, 230]),
+  };
+  const { world, calls } = load({
+    lib: { h: lilac },
+    look: { caption: { alt: '#89ddfa' } },
+    cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', line: 'จองคิว', cut: 0 }],
+  });
+  world.draw(5);
+  assert.equal(calls.find(([n]) => n === 'say')[3].bg, '#89ddfa');
 });

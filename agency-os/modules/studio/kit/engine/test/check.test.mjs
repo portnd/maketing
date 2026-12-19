@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkBrand, checkFinish, checkWords, holds } from '../check.mjs';
+import { checkBrand, checkFinish, checkWords, holds, wordsByPicture } from '../check.mjs';
 const brand = {
   contact: 'LINE',
   facts: {
@@ -150,4 +150,30 @@ test('a picture that does not fit the house look is refused in the house world o
     'does not fit the house look',
   );
   assert.deepEqual(checkWords(post({ world: 'pace' }, { picture: 'black' }), brand, lib), []);
+});
+
+test('each picture of a cut keeps the words that stand on it; loose words go to the first', () => {
+  const post = {
+    cut: [
+      { scene: 'page', pic: 'found', head: 'One color?', line: 'นิ้วละสี' },
+      { scene: 'page', pic: 'shop', head: 'Sweet', accent: 'pink.', line: 'งานจริงจากร้าน' },
+      { scene: 'sign' },
+    ],
+  };
+  assert.deepEqual(
+    wordsByPicture(
+      post,
+      ['found', 'shop'],
+      ['ONE COLOR?', 'นิ้วละสี', 'SWEET', 'งานจริงจากร้าน', 'ทัก LINE'],
+    ),
+    [
+      { picture: 'found', label: 'One color? นิ้วละสี ทัก LINE' },
+      { picture: 'shop', label: 'Sweet pink. งานจริงจากร้าน' },
+    ],
+  );
+  // a drawn world has no cut: every word goes to the first picture, as before
+  assert.deepEqual(wordsByPicture({}, ['a', 'b'], ['x', 'y']), [
+    { picture: 'a', label: 'x y' },
+    { picture: 'b', label: '' },
+  ]);
 });
