@@ -7,8 +7,9 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
-// The retouch tool is Swift and needs a Mac; elsewhere these tests are skipped.
-const hasSwift = spawnSync('swiftc', ['--version']).status === 0;
+// The retouch tool is Swift on macOS's AppKit and Core Graphics, so it builds only on a Mac with swiftc; elsewhere
+// these tests are skipped. A Linux runner may carry swiftc (GitHub's Ubuntu images do), but not AppKit.
+const hasSwift = process.platform === 'darwin' && spawnSync('swiftc', ['--version']).status === 0;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'retouch-'));
 const tool = path.join(dir, 'retouch');
 if (hasSwift)
