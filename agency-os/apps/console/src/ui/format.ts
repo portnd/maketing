@@ -91,6 +91,35 @@ export function formatTime(iso: string): string {
   return Number.isNaN(date.getTime()) ? '-' : TIME.format(date);
 }
 
+/** Whole minutes from `iso` to `now`; a clock a little ahead counts as now. */
+function minutesSince(iso: string, now: Date): number | undefined {
+  const at = new Date(iso).getTime();
+  if (Number.isNaN(at) || Number.isNaN(now.getTime())) return undefined;
+  return Math.max(0, Math.floor((now.getTime() - at) / 60_000));
+}
+
+/** A span of minutes as people say it: "6 นาที", "1 ชั่วโมง", "1 ชั่วโมง 5 นาที". */
+function span(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${String(minutes)} นาที`;
+  return rest === 0 ? `${String(hours)} ชั่วโมง` : `${String(hours)} ชั่วโมง ${String(rest)} นาที`;
+}
+
+/** How long ago `iso` was at `now`: "เมื่อสักครู่", "6 นาทีที่แล้ว"; unparseable input is "-". */
+export function formatAgo(iso: string, now: Date): string {
+  const minutes = minutesSince(iso, now);
+  if (minutes === undefined) return '-';
+  return minutes < 1 ? 'เมื่อสักครู่' : `${span(minutes)}ที่แล้ว`;
+}
+
+/** How long since `iso` at `now`: "ผ่านไป 6 นาที"; unparseable input is "-". */
+export function formatElapsed(iso: string, now: Date): string {
+  const minutes = minutesSince(iso, now);
+  if (minutes === undefined) return '-';
+  return minutes < 1 ? 'ผ่านไปไม่ถึงนาที' : `ผ่านไป ${span(minutes)}`;
+}
+
 /** A calendar date (`YYYY-MM-DD`) as e.g. "วันจันทร์ที่ 7 ธันวาคม". */
 export function formatDay(date: string): string {
   const parsed = new Date(`${date}T00:00:00Z`);

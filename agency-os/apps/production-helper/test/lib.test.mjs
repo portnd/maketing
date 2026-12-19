@@ -12,6 +12,8 @@ import {
   MAX_JOBS,
   MIN_FREE_GB,
   parseConfig,
+  PROGRESS_EVERY_MS,
+  progressBody,
   prompt,
   prune,
   RETRY_MS,
@@ -172,4 +174,23 @@ test('lets only one helper run on a computer', () => {
     true,
   );
   fs.rmSync(dir, { recursive: true });
+});
+
+test('sends back only the brand and the hand-out number, and nothing for an older server', () => {
+  const brandId = id(7);
+  assert.deepEqual(progressBody({ id: id(1), kind: 'make', brandId, attempt: 2, title: 'x' }), {
+    brandId,
+    attempt: 2,
+  });
+  for (const job of [
+    { id: id(1), brandId },
+    { id: id(1), brandId, attempt: 0 },
+    { id: id(1), brandId, attempt: 4 },
+    { id: id(1), brandId, attempt: 1.5 },
+    { id: id(1), brandId: 'x', attempt: 1 },
+    undefined,
+  ])
+    assert.equal(progressBody(job), undefined);
+  // the server writes a line after four quiet minutes; asking each minute keeps it close to that
+  assert.ok(PROGRESS_EVERY_MS <= 60_000);
 });

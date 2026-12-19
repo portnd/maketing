@@ -43,6 +43,9 @@ own computer, at no added cost.
    item still an idea is moved to draft in the same transaction), because review is entered only
    from a draft and the worker has no tool to start one: the first trial was blocked there.
 
+   _Amended 20 Dec 2026 (ADR 0066):_ the helper that started Claude on an order renews its lease
+   too, once a minute while Claude runs, under the same hand-out number check.
+
 ## Alternatives considered
 
 ### Call a model from the worker

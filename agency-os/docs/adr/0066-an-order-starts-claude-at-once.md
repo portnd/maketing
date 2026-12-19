@@ -78,3 +78,43 @@ no added cost; Claude Code runs on the founder's own subscription on that comput
   kept out of Claude's environment.
 - API and module tests on PostgreSQL 17: token hashing, revocation, the hold answered when an order
   arrives mid-wait, 401 on an unknown token, tenant isolation.
+
+## Amendment, 20 Dec 2026: an order says how it goes while Claude works
+
+A make order for Faculty Nails showed "รับงานแล้วเมื่อ 03:10 กำลังอ่านข้อมูลแบรนด์" for its whole
+run: no step was written and the row did not change from the claim to the hand-in, although Claude
+was making the stills and the clip the whole time. The make steps asked for a report "before each
+long step" only inside step 6, and the template path, which most orders take, replaces steps 2 to 6,
+so a worker on it was never told to report. The console's first line was a guess that stayed. The
+founder agreed to three changes:
+
+1. **The make steps report each stage**, on every path, with fixed plain Thai lines
+   (`MAKE_STAGES` in `apps/mcp/src/production-brief.ts`): กำลังโหลดไฟล์งานของแบรนด์,
+   กำลังอ่านบรีฟและข้อมูลแบรนด์, กำลังวางแผนชิ้นงาน, กำลังทำภาพนิ่ง, กำลังตัดคลิป, กำลังตรวจงาน,
+   กำลังส่งไฟล์ขึ้นระบบ (กำลังทำภาพนิ่งและคลิป before `make.mjs`, which does both).
+   `guide/START.md`'s short path says the same. The ideas steps are unchanged.
+2. **The helper says that Claude still runs.** While a run is alive, the helper calls
+   `POST /v1/public/production-helper/jobs/:jobId/progress` once a minute with `{ brandId, attempt }`,
+   the hand-out number the wait now answers with each order (`attempt`, the next try's). The key's
+   second and last power: it renews the order's lease as a report does and, when nobody wrote a line
+   for four minutes (`HELPER_QUIET_MS`), writes "Claude กำลังทำงาน ผ่านไปแล้ว N นาที" (minutes since
+   the order was taken), in place of its own line before, so a long silence takes one line. The
+   words are the server's: the helper sends no text. The hand-out number is checked as for a
+   report: `not_yours` (409) for an order closed or held by a later try, and the helper stops;
+   `not_taken` (409) while Claude has not taken that try yet, and the helper asks again. Each line
+   written is audited (`content.production_helper_progress`, actor the helper); a renewal alone is
+   not, like a working report. It has its own rate limit (20 a minute per helper).
+3. **The console shows how long ago** the latest line of a running order was ("· 6 นาทีที่แล้ว"),
+   and before the first one how long since it was taken ("ผ่านไป 6 นาที"), not a guess at what
+   Claude is doing.
+
+**The lease.** A lease is two hours from the claim and from every report (ADR 0062 §3). The helper
+stops Claude two hours after starting it, which is before the claim, so a silent run under the helper
+could not lose its order to a second worker; only the matching two numbers kept it so. The helper's
+calls now renew the lease while Claude runs, so a longer limit would stay safe. After Claude is
+stopped or dies without handing in, the order is handed out again two hours after the last call, as
+after a last report.
+
+Still open: Claude takes the oldest order of the kind, not the one the helper started it for, so
+with two orders running at once the helper's calls may speak for its twin; both run, so nothing is
+lost.

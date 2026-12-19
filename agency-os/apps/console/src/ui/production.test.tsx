@@ -63,10 +63,32 @@ describe('workTitle', () => {
 });
 
 describe('WorkStatus', () => {
-  it('lists what was done, with Thai times', () => {
-    render(<WorkStatus job={job({ status: 'working', takenAt: AT, steps })} presence={ON} />);
+  it('lists what was done, with Thai times, and how long ago the latest line was', () => {
+    const now = new Date('2026-12-18T03:26:10.000Z');
+    render(
+      <WorkStatus job={job({ status: 'working', takenAt: AT, steps })} presence={ON} now={now} />,
+    );
     const done = screen.getAllByRole('listitem').map((line) => line.textContent);
-    expect(done).toEqual(['10:05ดูผลโพสต์เก่า', '10:20สำรวจคู่แข่ง']);
+    expect(done).toEqual(['10:05ดูผลโพสต์เก่า', '10:20สำรวจคู่แข่ง · 6 นาทีที่แล้ว']);
+    expect(screen.getByText('· 6 นาทีที่แล้ว', { exact: false }).className).toContain('text-muted');
+  });
+
+  it('says nothing of time once the order stopped', () => {
+    const now = new Date('2026-12-18T05:00:00.000Z');
+    render(
+      <WorkStatus job={job({ status: 'blocked', note: 'x', steps })} presence={ON} now={now} />,
+    );
+    expect(screen.queryByText(/ที่แล้ว/)).toBeNull();
+  });
+
+  it('counts the time from now when it is not given', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-18T03:20:30.000Z'), toFake: ['Date'] });
+    try {
+      render(<WorkStatus job={job({ status: 'working', steps })} presence={ON} />);
+      expect(screen.getAllByRole('listitem')[1]?.textContent).toBe('10:20สำรวจคู่แข่ง · เมื่อสักครู่');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the idea Claude chose, once there is one', () => {
@@ -104,9 +126,15 @@ describe('WorkStatus', () => {
     );
   });
 
-  it('says it started before the first report', () => {
-    render(<WorkStatus job={job({ status: 'working', takenAt: AT })} presence={ON} />);
-    expect(screen.getByText(/รับงานแล้วเมื่อ 10:00/)).toBeTruthy();
+  it('says it started before the first report, and how long ago', () => {
+    const now = new Date('2026-12-18T03:06:00.000Z');
+    render(<WorkStatus job={job({ status: 'working', takenAt: AT })} presence={ON} now={now} />);
+    expect(screen.getByText('Claude รับงานแล้วเมื่อ 10:00 · ผ่านไป 6 นาที')).toBeTruthy();
+    // No guess at what it is doing before it said so.
+    expect(screen.queryByText(/อ่านข้อมูลแบรนด์/)).toBeNull();
+    cleanup();
+    render(<WorkStatus job={job({ status: 'working' })} presence={ON} now={now} />);
+    expect(screen.getByText('Claude รับงานแล้ว')).toBeTruthy();
   });
 
   it('says the work starts at once when the computer is on', () => {
@@ -171,13 +199,14 @@ describe('holdUp and placeInLine', () => {
 });
 
 describe('QueueSummary', () => {
-  const show = (jobs: readonly ProductionJob[], helper = ON) =>
+  const show = (jobs: readonly ProductionJob[], helper = ON, now?: Date) =>
     render(
       <QueueSummary
         jobs={jobs}
         titleOf={(id) => (id === 'i1' ? 'เล็บสุภาพ' : undefined)}
         base="/content"
         presence={helper}
+        {...(now !== undefined && { now })}
       />,
     );
 
@@ -208,6 +237,12 @@ describe('QueueSummary', () => {
       expect(link.className).not.toContain('underline');
       expect(link.querySelector('svg')).not.toBeNull();
     }
+  });
+
+  it('says how long ago Claude last said what it does', () => {
+    const now = new Date('2026-12-18T04:30:00.000Z');
+    show([job({ status: 'working', note: 'สำรวจคู่แข่ง', steps })], ON, now);
+    expect(screen.getByText('สำรวจคู่แข่ง · 1 ชั่วโมง 10 นาทีที่แล้ว')).toBeTruthy();
   });
 
   it('says how much Claude has going', () => {

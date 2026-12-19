@@ -100,6 +100,7 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/platform/tenants/{tenantId}',
       '/v1/platform/tenants/{tenantId}/budget',
       '/v1/platform/tenants/{tenantId}/invitations',
+      '/v1/public/production-helper/jobs/{jobId}/progress',
       '/v1/public/production-helper/wait',
       '/v1/tenants/{tenantId}',
       '/v1/tenants/{tenantId}/approvals',

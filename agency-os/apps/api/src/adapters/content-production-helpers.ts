@@ -1,8 +1,10 @@
 import type {
+  BrandId,
   ProductionHelper,
   ProductionHelperId,
   ProductionHelperService,
   ProductionJob,
+  ProductionJobId,
 } from '@agency-os/content';
 import { map } from '@agency-os/kernel';
 import type {
@@ -17,6 +19,7 @@ const toWaitingJob = (job: ProductionJob): WaitingJobDto => ({
   kind: job.kind,
   brandId: job.brandId,
   ...(job.itemId !== null && { itemId: job.itemId }),
+  attempt: job.attempts + 1,
 });
 
 const toHelperDto = (helper: ProductionHelper, online: boolean): ProductionHelperDto => ({
@@ -78,5 +81,12 @@ export function createContentProductionHelperAdapter(
         }),
         (jobs) => jobs.map(toWaitingJob),
       ),
+    progress: (caller, job) =>
+      service.progress({
+        helper: identity(caller),
+        brandId: job.brandId as BrandId,
+        jobId: job.jobId as ProductionJobId,
+        attempt: job.attempt,
+      }),
   };
 }

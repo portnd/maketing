@@ -16,6 +16,7 @@ import { mediaFolder } from '../../../../../ui/content-media';
 import { formatDate } from '../../../../../ui/format';
 import { listLight } from '../../../../../ui/piece-page';
 import { KeyNumbers } from '../../../../../ui/portal-view';
+import { profileGate, ProfileWaiting } from '../../../../../ui/profile-gate';
 import { RoomLight } from '../../../../../ui/room-light';
 
 export const metadata: Metadata = { title: 'หน้าหลัก' };
@@ -32,9 +33,10 @@ export default async function BrandHomePage({
   const { tenantId, brandId } = await params;
   const base = `/t/${tenantId}/brands/${brandId}`;
   const [api, { permissions }] = await Promise.all([requireApi(base), membershipOf(tenantId)]);
-  const [brand, items, summary] = await load(base, () =>
+  const [brand, profiles, items, summary] = await load(base, () =>
     Promise.all([
       api.getBrand(tenantId, brandId),
+      api.listProfiles(tenantId, brandId),
       permissions.includes('content.read') ? api.listContent(tenantId, brandId) : [],
       permissions.includes('analytics.read')
         ? api.weeklySummary(tenantId, brandId, undefined)
@@ -64,6 +66,12 @@ export default async function BrandHomePage({
           </Link>
         ) : null}
       </div>
+
+      <ProfileWaiting
+        gate={profileGate(profiles)}
+        profiles={`${base}/profiles`}
+        mayApprove={permissions.includes('brand.profile.approve')}
+      />
 
       <ul aria-label="งานในแต่ละขั้น" className="grid grid-cols-2 gap-1 sm:grid-cols-5">
         {STAGES.map((stage) => {

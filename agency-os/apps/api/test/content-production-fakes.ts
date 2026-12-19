@@ -220,6 +220,7 @@ export const waitingJobDto = (): WaitingJobDto => ({
   kind: 'make',
   brandId: '00000000-0000-7000-8000-0000000000b1',
   itemId: '00000000-0000-7000-8000-0000000000c1',
+  attempt: 1,
 });
 
 /**
@@ -283,6 +284,7 @@ export function fakeContentProductionHelpers(tenantId: HelperCaller['tenantId'])
         port.waiting = new Promise((next) => (started = next));
       });
     },
+    progress: (...args) => answer('progress', args, { added: true }),
   };
   return Object.assign(port, methods);
 }
