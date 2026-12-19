@@ -28,7 +28,7 @@ import {
   type ContentStatus,
   type ReviewSide,
 } from '../domain/content-item.js';
-import { checkItemMedia, checkSetHasFiles } from '../domain/media.js';
+import { checkItemMedia, checkSetHasFiles, type MediaAsset } from '../domain/media.js';
 import { checkMediaReviewed } from '../domain/media-review.js';
 import type { ItemMediaSummary } from './media-ports.js';
 import { settleSound } from './media-review-service.js';
@@ -49,9 +49,11 @@ import type {
   TrendSignalCheck,
   ContentTransaction,
   ContentUnitOfWork,
+  DecidedRound,
   ItemListQuery,
   ItemRef,
   RecordedMetrics,
+  RoundShown,
 } from './ports.js';
 
 export const MAX_LIST_LIMIT = 100;
@@ -72,6 +74,11 @@ export interface ContentServiceDependencies {
 export interface ContentItemDetails {
   readonly item: ContentItem;
   readonly metrics: RecordedMetrics | null;
+}
+
+/** A closed review round with the files it showed, described. */
+export interface ItemRound extends Omit<DecidedRound, 'shown'> {
+  readonly shown: (Omit<RoundShown, 'mediaIds'> & { readonly files: readonly MediaAsset[] }) | null;
 }
 
 export interface ItemPage {
@@ -108,6 +115,12 @@ export interface ContentService {
     },
   ): Promise<Result<ContentItem, AppError>>;
   getItem(ref: ItemRef & Viewing): Promise<Result<ContentItemDetails, AppError>>;
+  /**
+   * The item's closed review rounds, newest first, with the caption and files each showed and
+   * what its decider wrote. The client sees only the rounds the client decided: the team's own
+   * notes stay with the team.
+   */
+  reviewRounds(ref: ItemRef & Viewing): Promise<Result<readonly ItemRound[], AppError>>;
   listItems(
     query: BrandRef &
       Viewing &
@@ -261,11 +274,12 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
           note: moved.value.decision?.comment ?? undefined,
         });
         if (!decided.ok) return decided;
-        await tx.rounds.decide(
-          item.review.approvalId,
-          action.action === 'approve' ? 'approved' : 'changes_requested',
-          now,
-        );
+        await tx.rounds.decide(item.review.approvalId, {
+          outcome: action.action === 'approve' ? 'approved' : 'changes_requested',
+          decidedAt: now,
+          side: command.side,
+          comment: moved.value.decision?.comment ?? null,
+        });
         return ok(await persistMove(tx, item, moved.value, action, actor, now));
       },
     );
@@ -373,6 +387,31 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
         return ok(item);
       });
     },
+
+    reviewRounds: (ref) =>
+      deps.uow.run(scopeOf(ref), async (tx): Promise<Result<readonly ItemRound[], AppError>> => {
+        const item = await tx.items.find(ref.brandId, ref.itemId);
+        if (!item || !isVisibleTo(ref.side, item.status)) return err(notFound('Content item'));
+        const rounds = await tx.rounds.decided(
+          item.id,
+          ref.side === 'client' ? 'client' : undefined,
+        );
+        return ok(
+          await Promise.all(
+            rounds.map(async ({ shown, ...round }) => ({
+              ...round,
+              shown:
+                shown === null
+                  ? null
+                  : {
+                      body: shown.body,
+                      hashtags: shown.hashtags,
+                      files: await tx.media.findMany(item.brandId, shown.mediaIds),
+                    },
+            })),
+          ),
+        );
+      }),
 
     getItem: (ref) =>
       deps.uow.run(scopeOf(ref), async (tx) => {
@@ -520,17 +559,25 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
             },
           }),
         );
-        await tx.rounds.insert({
-          approvalId,
-          itemId: item.id,
-          brandId: item.brandId,
-          round: (await tx.rounds.count(item.id)) + 1,
-          submittedAt: now,
-          findings: check.findings.length,
-          missingDisclaimers: check.missingDisclaimers.length,
-          outcome: null,
-          decidedAt: null,
-        });
+        await tx.rounds.insert(
+          {
+            approvalId,
+            itemId: item.id,
+            brandId: item.brandId,
+            round: (await tx.rounds.count(item.id)) + 1,
+            submittedAt: now,
+            findings: check.findings.length,
+            missingDisclaimers: check.missingDisclaimers.length,
+            outcome: null,
+            decidedAt: null,
+          },
+          // What this round puts in front of its reviewers, kept to compare the next round with.
+          {
+            body: item.body,
+            hashtags: item.hashtags,
+            mediaIds: (await tx.media.ofItem(item.brandId, item.id)).map(({ id }) => id),
+          },
+        );
         return ok(await persistMove(tx, item, moved.value, action, command.actor, now));
       });
     },

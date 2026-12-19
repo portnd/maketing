@@ -553,6 +553,46 @@ describe('media library (PostgreSQL)', () => {
     await expect(collect(broken.body)).rejects.toThrow('is missing');
   });
 
+  it('shows the client the files of a round they sent back, and no file the team set aside', async () => {
+    const ref = await brand();
+    const userId = await person();
+    const first = value(await add(ref, jpeg(1080, 1350, 'first'))).id;
+    const second = value(await add(ref, jpeg(1080, 1350, 'second'))).id;
+    const teamOnly = value(await add(ref, jpeg(1080, 1350, 'team-only'))).id;
+    const post = await draft(ref);
+    const item = { ...ref, itemId: post.id, actor: CHAT, userId, side: 'team' as const };
+    const client = { ...item, side: 'client' as const };
+    const sees = async (assetId: MediaAssetId) =>
+      (await library.getAsset({ ...client, assetId })).ok;
+
+    // The team sends its own first try back: the client never saw it.
+    value(await library.setItemMedia({ ...item, assetIds: [teamOnly] }));
+    value(await content.submit(item));
+    value(await content.requestChanges({ ...item, comment: 'ภาพมืด' }));
+    // The client sends the next one back.
+    value(await library.setItemMedia({ ...item, assetIds: [first] }));
+    value(await content.submit(item));
+    value(await content.passToClient(item));
+    value(await content.requestChanges({ ...client, comment: 'ขอภาพหน้าร้าน' }));
+    value(await library.setItemMedia({ ...item, assetIds: [second] }));
+    // While the team works on it, the client sees none of it.
+    expect([await sees(first), await sees(second), await sees(teamOnly)]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+
+    value(await content.submit(item));
+    value(await content.passToClient(item));
+    expect([await sees(first), await sees(second), await sees(teamOnly)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    const [last] = value(await content.reviewRounds(client));
+    expect(last?.shown?.files.map((file) => file.id)).toEqual([first]);
+  });
+
   it('takes only the bytes an upload was made for', async () => {
     const ref = await brand();
     const bytes = jpeg(9, 9, 'ticket');

@@ -61,6 +61,33 @@ describe('reviewItem', () => {
     );
     expect(api.reviewContent).toHaveBeenCalledWith(T, B, I, 'request_changes', 'ตัดคำว่า "รักษา" ออก');
     expect(outcome.state).toEqual({ status: 'success', message: 'ส่งความเห็นให้ทีมงานแก้ไขแล้ว' });
+    // The piece goes back to the team, out of the client's sight: on to the list.
+    expect(outcome.redirectTo).toBe(`${PORTAL}/approvals?sent=1`);
+  });
+
+  it('goes on to the next waiting piece after sending one back, and only to an id', async () => {
+    const { client } = stubApi();
+    const next = '01a28cd1-0000-7000-8000-000000000009';
+    const ask = (to: string) =>
+      reviewItem(
+        client,
+        'content',
+        T,
+        B,
+        I,
+        form({ decision: 'request_changes', comment: 'แก้', next: to }),
+      );
+    expect((await ask(next)).redirectTo).toBe(`${PORTAL}/approvals/content/${next}?sent=1`);
+    expect((await ask('https://evil.example')).redirectTo).toBe(`${PORTAL}/approvals?sent=1`);
+    const approved = await reviewItem(
+      client,
+      'content',
+      T,
+      B,
+      I,
+      form({ decision: 'approve', next }),
+    );
+    expect(approved.redirectTo).toBeUndefined();
   });
 
   it.each([

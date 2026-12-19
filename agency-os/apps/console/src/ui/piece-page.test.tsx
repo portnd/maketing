@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IMAGE_ID, imageFile, VIDEO_ID, videoFile } from '../../test/content-media-fixtures';
 import { listLight, PiecePage, reelPiece, setLight } from './piece-page';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('./room-light', () => ({
   RoomLight: ({ light }: { light?: { src: string } }) => <i data-testid="light">{light?.src}</i>,
 }));
@@ -79,9 +80,33 @@ describe('PiecePage', () => {
       </PiecePage>,
     );
     expect(screen.getByRole('heading', { level: 2, name: 'งานตัวอย่าง' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: '← งานที่ทำอยู่' }).getAttribute('href')).toBe('/list');
+    expect(screen.getByRole('link', { name: 'งานที่ทำอยู่' }).getAttribute('href')).toBe('/list');
+    // Not waiting in a line: no count of pieces.
+    expect(screen.queryByText(/ชิ้นที่/)).toBeNull();
     expect(screen.getByRole('img').getAttribute('src')).toBe(`/m/${IMAGE_ID}`);
     expect(screen.getByTestId('light').textContent).toBe(`/m/${IMAGE_ID}`);
     expect(screen.getByRole('button', { name: 'ผ่าน' })).toBeTruthy();
+  });
+
+  it('dresses the files as the post and says which waiting piece this is', () => {
+    render(
+      <PiecePage
+        title="งานตัวอย่าง"
+        files={[imageFile()]}
+        folder="/m"
+        downloadable={false}
+        back={{ href: '/list', label: 'รออนุมัติ' }}
+        tag={<b>รออนุมัติ</b>}
+        about="ภาพชุด · Facebook"
+        queue={{ position: 2, total: 3, previous: '/p1', next: '/p3' }}
+        post={{ channel: 'facebook', brandName: 'Faculty Nails', caption: 'ลายใหม่', hashtags: [] }}
+      >
+        <button type="button">อนุมัติ</button>
+      </PiecePage>,
+    );
+    expect(screen.getByText('ชิ้นที่ 2 จาก 3')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ชิ้นถัดไป' }).getAttribute('href')).toBe('/p3');
+    expect(screen.getByRole('article', { name: 'ตัวอย่างโพสต์บน Faculty Nails' })).toBeTruthy();
+    expect(screen.getByText('ลายใหม่')).toBeTruthy();
   });
 });

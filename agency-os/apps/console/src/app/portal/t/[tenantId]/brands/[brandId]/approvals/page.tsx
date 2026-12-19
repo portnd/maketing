@@ -9,6 +9,7 @@ import { EmptyState } from '../../../../../../../ui/components';
 import { mediaFolder } from '../../../../../../../ui/content-media';
 import { reelPiece } from '../../../../../../../ui/piece-page';
 import { PendingList } from '../../../../../../../ui/portal-view';
+import { SENT_BACK } from '../../../../../../../ui/queue';
 import { Reel } from '../../../../../../../ui/reel';
 
 export const metadata: Metadata = { title: 'รออนุมัติ' };
@@ -16,10 +17,13 @@ export const metadata: Metadata = { title: 'รออนุมัติ' };
 /** Content, outreach and proposals waiting for the client's sign-off, oldest first. */
 export default async function PortalApprovalsPage({
   params,
+  searchParams,
 }: {
   readonly params: Promise<{ readonly tenantId: string; readonly brandId: string }>;
+  readonly searchParams: Promise<{ readonly sent?: string | string[] }>;
 }): Promise<ReactNode> {
   const { tenantId, brandId } = await params;
+  const { sent } = await searchParams;
   const here = portalBrandPath(tenantId, brandId, '/approvals');
   const access = portalAccess(await membershipOf(tenantId));
   if (!access.seeApprovals) notFound();
@@ -29,6 +33,11 @@ export default async function PortalApprovalsPage({
   return (
     <div className="reel-titled space-y-3">
       <h2 className="text-center text-3xl font-medium">รออนุมัติ</h2>
+      {sent === '1' ? (
+        <p role="status" className="text-center text-ok">
+          {SENT_BACK}
+        </p>
+      ) : null}
       {pendingCount(pending) === 0 ? <EmptyState>ไม่มีงานรออนุมัติ</EmptyState> : null}
       {pending.content.length === 0 ? null : (
         <Reel

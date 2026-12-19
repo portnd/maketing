@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button, describedBy, Field, INPUT_CLASS } from '../components';
 import { FormNotice } from './form-notice';
+import { PinnedNotes } from './pinned-notes';
 import { fieldError } from './use-action-form';
 
 type Notice = Parameters<typeof FormNotice>[0]['state'];
@@ -24,6 +25,8 @@ export function DecideButtons({
   commentId,
   example,
   hint,
+  pin = false,
+  caption,
   children,
 }: {
   /** Absent when the reader may only send back. */
@@ -35,6 +38,10 @@ export function DecideButtons({
   readonly commentId: string;
   readonly example?: string | undefined;
   readonly hint?: string;
+  /** Pin each note to the picture or clip moment on screen (a piece's page, ADR 0057). */
+  readonly pin?: boolean;
+  /** The caption, which the reader may rewrite in their own words while asking for a fix. */
+  readonly caption?: string | undefined;
   /** What must be confirmed before saying yes. */
   readonly children?: ReactNode;
 }): ReactNode {
@@ -47,23 +54,33 @@ export function DecideButtons({
   if (asking) {
     return (
       <div className="space-y-3">
-        <Field
-          id={commentId}
-          label="อยากให้แก้ตรงไหน"
-          error={error}
-          {...(hint !== undefined && { hint })}
-        >
-          <textarea
-            ref={take}
+        {pin ? (
+          <PinnedNotes
             id={commentId}
-            name="comment"
-            rows={3}
-            maxLength={2_000}
-            placeholder={example}
-            className={INPUT_CLASS}
-            {...describedBy(commentId, error)}
+            example={example}
+            hint={hint}
+            error={error}
+            caption={caption}
           />
-        </Field>
+        ) : (
+          <Field
+            id={commentId}
+            label="อยากให้แก้ตรงไหน"
+            error={error}
+            {...(hint !== undefined && { hint })}
+          >
+            <textarea
+              ref={take}
+              id={commentId}
+              name="comment"
+              rows={3}
+              maxLength={2_000}
+              placeholder={example}
+              className={INPUT_CLASS}
+              {...describedBy(commentId, error)}
+            />
+          </Field>
+        )}
         <FormNotice state={state} />
         <div className={row}>
           <Button

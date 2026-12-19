@@ -199,7 +199,10 @@ export function createMediaLibraryService(deps: {
 
   const getAsset = async (ref: AssetRef & Viewing): Promise<Result<MediaAsset, AppError>> => {
     const asset = await deps.uow.run({ tenantId: ref.tenantId }, async (tx) =>
-      ref.side === 'team' || (await tx.media.isShownToClient(ref.brandId, ref.assetId))
+      ref.side === 'team' ||
+      (await tx.media.isShownToClient(ref.brandId, ref.assetId)) ||
+      // A file of an earlier round the client decided on: what they asked to change.
+      (await tx.rounds.shownToClient(ref.brandId, ref.assetId))
         ? tx.media.find(ref.brandId, ref.assetId)
         : undefined,
     );

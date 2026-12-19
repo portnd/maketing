@@ -1,12 +1,13 @@
 import { exportJWK, generateKeyPair, SignJWT, createLocalJWKSet, type JWTVerifyGetKey } from 'jose';
 import type { BrandProfile } from '@agency-os/brand-brain/contract';
-import type { AgencyApi } from '../src/api.js';
+import type { AgencyApi, Promotion } from '../src/api.js';
 
 export const ISSUER = 'https://login.example.test/realms/agency-os';
 export const AUDIENCE = 'agency-os-api';
 export const TENANT = '01938f3e-0000-7000-8000-000000000001';
 export const BRAND = '01938f3e-0000-7000-8000-000000000003';
 export const DOCUMENT = '01938f3e-0000-7000-8000-0000000000d1';
+export const PROMOTION = '01938f3e-0000-7000-8000-0000000000f7';
 
 /** A valid BrandProfile (the schema the API enforces). */
 export const PROFILE: BrandProfile = {
@@ -1033,6 +1034,14 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
           detectedAt: '2026-11-25T02:00:00.000Z',
         },
       ]),
+    promotions: (...args) => record('promotions', args, [promotionFixture()]),
+    addPromotion: (...args) => record('addPromotion', args, promotionFixture()),
+    updatePromotion: (...args) =>
+      record('updatePromotion', args, {
+        ...promotionFixture(),
+        active: false,
+        state: 'off' as const,
+      }),
     brandDocuments: (...args) =>
       record('brandDocuments', args, [
         {
@@ -1460,5 +1469,20 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         createdAt: '2026-12-01T00:00:00.000Z',
         profile: PROFILE,
       }),
+  };
+}
+
+function promotionFixture(): Promotion {
+  return {
+    id: PROMOTION,
+    name: 'บัตรของขวัญ',
+    offer: 'บัตร 1,000 บาท ใช้ได้ทุกบริการ',
+    startsOn: '2026-12-06',
+    active: true,
+    state: 'running',
+    origin: 'found',
+    sourceUrl: 'https://www.facebook.com/brand/posts/1',
+    createdAt: '2026-12-06T03:00:00.000Z',
+    updatedAt: '2026-12-06T03:00:00.000Z',
   };
 }

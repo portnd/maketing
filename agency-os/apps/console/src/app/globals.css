@@ -35,6 +35,15 @@
   --color-ok-soft: #00000073;
   --color-bad: #ffaaa3;
   --color-bad-soft: #00000073;
+  /*
+   * A post as its app shows it (the client's piece page): the app's own dark colours, the same in
+   * any theme, because the frame is a picture of the post, not part of our pages.
+   */
+  --color-app: #000000;
+  --color-app-card: #242526;
+  --color-app-ink: #ffffff;
+  --color-app-tag: #e0f1ff;
+  --color-app-ring: #d62976;
 }
 
 :root {
@@ -95,6 +104,46 @@
 /* The first and last posters can reach the middle of the window. */
 .reel {
   padding-inline: calc(50vw - var(--reel) * 0.28125);
+}
+
+/* The thin line along the bottom of a clip in its app: played part white, the rest faint. */
+.post-seek {
+  appearance: none;
+  background: transparent;
+}
+.post-seek::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--color-app-ink) var(--done, 0%),
+    color-mix(in srgb, var(--color-app-ink) 35%, transparent) var(--done, 0%)
+  );
+}
+.post-seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--color-app-ink);
+}
+.post-seek::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-app-ink) 35%, transparent);
+}
+.post-seek::-moz-range-progress {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-app-ink);
+}
+.post-seek::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-app-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

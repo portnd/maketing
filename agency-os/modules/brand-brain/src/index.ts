@@ -7,6 +7,7 @@ export {
   ERASURE_REASONS,
   MAX_PAGE_SIZE,
   MAX_PROFILE_VERSIONS_LISTED,
+  MAX_PROMOTIONS_LISTED,
   MAX_FAILURE_REASON_LENGTH,
   MAX_QUERY_CHARS,
   MAX_SEARCH_LIMIT,
@@ -14,6 +15,7 @@ export {
   MAX_TEXT_FROM_CHUNK,
   SEARCH_PURPOSE,
   type AddDocumentCommand,
+  type AddPromotionCommand,
   type ApproveProfileCommand,
   type BrandBrainService,
   type BrandBrainServiceDependencies,
@@ -27,11 +29,13 @@ export {
   type ErasureReason,
   type Page,
   type PageQuery,
+  type PromotionView,
   type ReadDocumentTextQuery,
   type SaveProfileDraftCommand,
   type SearchQuery,
   type SetBusinessModelCommand,
   type SetToolsCommand,
+  type UpdatePromotionCommand,
 } from './application/brand-brain-service.js';
 export {
   validateBusinessModel,
@@ -102,6 +106,7 @@ export type {
   BrandBrainTransaction,
   BrandBrainUnitOfWork,
   BrandRecord,
+  PromotionRecord,
   ChunkEmbedding,
   ChunkToEmbed,
   DocumentChunkText,
@@ -164,3 +169,17 @@ export {
   toVectorLiteral,
 } from './infrastructure/kysely-brand-brain.js';
 export { BRAND_TOOLS, validateBrandTools, type BrandTool } from './domain/brand-tools.js';
+export {
+  bangkokDate as promotionDate,
+  MAX_PROMOTION_NAME_LENGTH,
+  MAX_PROMOTION_OFFER_LENGTH,
+  MAX_PROMOTION_SOURCE_URL_LENGTH,
+  PROMOTION_ORIGINS,
+  PROMOTION_STATES,
+  promotionState,
+  type PromotionId,
+  type PromotionInput,
+  type PromotionOrigin,
+  type PromotionPatch,
+  type PromotionState,
+} from './domain/promotion.js';

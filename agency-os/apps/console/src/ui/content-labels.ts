@@ -6,6 +6,7 @@ import type {
   ContentStatus,
   GuardrailFinding,
 } from '../server/api/client';
+import { formatDateTime } from './format';
 
 /** Thai names for the Content Engine's API enums; unknown values show as-is. */
 function lookup<K extends string>(table: Readonly<Record<K, string>>, value: string): string {
@@ -105,6 +106,36 @@ const HOOK_TYPE: Readonly<Record<NonNullable<ContentItem['hookType']>, string>> 
 };
 
 export const contentFormatLabel = (value: string): string => lookup(FORMAT, value);
+/**
+ * The same formats and channels in a shop owner's words, for the Client Portal: what the piece is
+ * and where it goes, without the team's working terms ("สคริปต์ Reel", "Carousel").
+ */
+const CLIENT_FORMAT: Readonly<Record<ContentFormat, string>> = {
+  carousel: 'ภาพชุด',
+  reel_script: 'คลิป',
+  caption: 'โพสต์',
+  story: 'สตอรี่',
+  blog_post: 'บทความ',
+  linkedin_post: 'โพสต์',
+  gbp_post: 'โพสต์',
+  media_set: 'ชุดคลิปและภาพ',
+};
+const CLIENT_CHANNEL: Readonly<Record<ContentChannel, string>> = {
+  ...CHANNEL,
+  google_business: 'Google Maps',
+  line: 'LINE',
+};
+export const clientFormatLabel = (value: string): string => lookup(CLIENT_FORMAT, value);
+export const clientChannelLabel = (value: string): string => lookup(CLIENT_CHANNEL, value);
+
+/** One line under a piece's name for the client: what it is, where it goes, and when if planned. */
+export function clientAbout(
+  item: Pick<ContentItem, 'format' | 'channel'> & { readonly plannedAt?: string | undefined },
+): string {
+  const what = `${clientFormatLabel(item.format)} · ${clientChannelLabel(item.channel)}`;
+  return item.plannedAt === undefined ? what : `${what} · ลง ${formatDateTime(item.plannedAt)}`;
+}
+
 export const contentGoalLabel = (value: string): string => lookup(GOAL, value);
 export const hookTypeLabel = (value: string): string => lookup(HOOK_TYPE, value);
 export const contentChannelLabel = (value: string): string => lookup(CHANNEL, value);

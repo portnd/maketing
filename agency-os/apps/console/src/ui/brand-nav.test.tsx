@@ -18,10 +18,12 @@ describe('BrandMenu', () => {
     render(<BrandMenu menus={menus} waiting={3} />);
     expect(current()).toBe('คอนเทนต์3');
     expect(screen.getByLabelText('รอเราตรวจ 3')).toBeTruthy();
-    // Every menu keeps its name, also where a phone shows only its drawing.
-    expect(screen.getAllByRole('link').map((link) => link.querySelector('path') !== null)).toEqual(
-      menus.map(() => true),
-    );
+    // Every menu has its drawing and its word, shown on a phone too: a drawing alone says little.
+    for (const link of screen.getAllByRole('link')) {
+      expect(link.querySelector('path')).not.toBeNull();
+      expect(link.querySelector('.sr-only, [class*="max-sm:sr-only"]')).toBeNull();
+    }
+    expect(screen.getAllByRole('link')).toHaveLength(menus.length);
     expect(screen.getByRole('link', { name: 'หน้าหลัก' })).toBeTruthy();
     cleanup();
     render(<BrandMenu menus={menus} waiting={0} />);

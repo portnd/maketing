@@ -139,6 +139,46 @@ describe('Agency OS API client', () => {
     });
   });
 
+  it('lists, adds and changes promotions, refusing a malformed answer (ADR 0058)', async () => {
+    const promotion = {
+      id: DOCUMENT,
+      name: 'บัตรของขวัญ',
+      offer: 'บัตร 1,000 บาท',
+      startsOn: '2026-12-06',
+      active: true,
+      state: 'running',
+      origin: 'found',
+      createdAt: '2026-12-06T03:00:00.000Z',
+      updatedAt: '2026-12-06T03:00:00.000Z',
+    };
+    const { requests, client } = api((_url, init) =>
+      Response.json(init?.method === 'GET' ? { items: [promotion] } : promotion, {
+        status: init?.method === 'POST' ? 201 : 200,
+      }),
+    );
+    expect(await client.promotions('t1', TENANT, BRAND)).toEqual([promotion]);
+    await client.addPromotion('t1', TENANT, BRAND, {
+      name: 'บัตรของขวัญ',
+      offer: 'บัตร 1,000 บาท',
+      origin: 'found',
+      endsOn: undefined,
+    });
+    await client.updatePromotion('t1', TENANT, BRAND, DOCUMENT, { active: false, endsOn: null });
+    const base = `/v1/tenants/${TENANT}/brands/${BRAND}/promotions`;
+    expect(requests.map((r) => [r.method, r.url.pathname, r.body])).toEqual([
+      ['GET', base, undefined],
+      ['POST', base, { name: 'บัตรของขวัญ', offer: 'บัตร 1,000 บาท', origin: 'found' }],
+      ['PATCH', `${base}/${DOCUMENT}`, { active: false, endsOn: null }],
+    ]);
+    await expect(
+      client.updatePromotion('t1', TENANT, BRAND, '../members', { active: true }),
+    ).rejects.toThrow();
+    const broken = api(() => Response.json({ items: [{ ...promotion, state: 'paused' }] }));
+    await expect(broken.client.promotions('t', TENANT, BRAND)).rejects.toMatchObject({
+      code: 'UNEXPECTED_RESPONSE',
+    });
+  });
+
   it('reads and writes Brand Brain with the caller token', async () => {
     const version = {
       version: 3,

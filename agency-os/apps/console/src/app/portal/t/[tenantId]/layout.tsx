@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { portalAccess, portalBase } from '../../../../server/portal/access';
 import { currentMe, membershipOf } from '../../../../server/request';
+import { CHIP_CLASS, ICON, Icon } from '../../../../ui/components';
 import { roleLabel } from '../../../../ui/labels';
 import { PreviewBanner } from '../../../../ui/portal-view';
 
@@ -34,19 +35,22 @@ export default async function PortalLayout({
           <span className="hidden text-xs text-muted sm:inline">
             พอร์ทัลลูกค้า · {roleLabel(membership.role)}
           </span>
-          <div className="ml-auto flex items-center gap-4">
+          <div className="ml-auto flex items-center gap-2 py-1.5">
             {membership.permissions.includes('member.read') ? (
-              <Link href={`${portalBase(tenantId)}/members`} className="text-muted hover:text-ink">
+              <Link href={`${portalBase(tenantId)}/members`} className={CHIP_CLASS}>
+                <Icon path={ICON.people} className="size-4" />
                 ทีม
               </Link>
             ) : null}
             {me.memberships.length > 1 ? (
-              <Link href="/" className="text-muted hover:text-ink">
+              <Link href="/" className={CHIP_CLASS}>
+                <Icon path={ICON.swap} className="size-4" />
                 เปลี่ยนบัญชี
               </Link>
             ) : null}
             <form action="/auth/logout" method="post">
-              <button type="submit" className="min-h-11 cursor-pointer text-muted hover:text-ink">
+              <button type="submit" className={`${CHIP_CLASS} cursor-pointer`}>
+                <Icon path={ICON.signOut} className="size-4" />
                 ออกจากระบบ
               </button>
             </form>

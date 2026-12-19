@@ -108,6 +108,9 @@ describe('loadMigrations', () => {
       'content_media_sets_validate',
       'content_items_team_passed_idx',
       'brand_tools',
+      'brand_promotions',
+      'content_review_rounds_shown',
+      'content_item_reviews_media_idx',
     ]);
   });
 });

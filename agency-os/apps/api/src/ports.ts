@@ -244,6 +244,39 @@ export interface IdPage<T> {
   readonly nextAfter?: string;
 }
 
+/** A promotion with what it is today on the Bangkok calendar (ADR 0058). */
+export interface PromotionView {
+  readonly id: string;
+  readonly name: string;
+  readonly offer: string;
+  readonly startsOn: string;
+  readonly endsOn?: string;
+  readonly active: boolean;
+  readonly state: 'upcoming' | 'running' | 'ended' | 'off';
+  readonly origin: 'client' | 'team' | 'found';
+  readonly sourceUrl?: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface PromotionInputView {
+  readonly name: string;
+  readonly offer: string;
+  readonly startsOn?: string | undefined;
+  readonly endsOn?: string | null | undefined;
+  readonly origin?: 'client' | 'team' | 'found' | undefined;
+  readonly sourceUrl?: string | null | undefined;
+}
+
+export interface PromotionPatchView {
+  readonly name?: string | undefined;
+  readonly offer?: string | undefined;
+  readonly startsOn?: string | undefined;
+  readonly endsOn?: string | null | undefined;
+  readonly sourceUrl?: string | null | undefined;
+  readonly active?: boolean | undefined;
+}
+
 export interface BrandView {
   readonly id: string;
   readonly name: string;
@@ -334,6 +367,21 @@ export interface BrandBrainPort {
     brandId: string,
     tools: readonly string[],
   ): Promise<Result<BrandView, AppError>>;
+  listPromotions(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<PromotionView[], AppError>>;
+  addPromotion(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: PromotionInputView,
+  ): Promise<Result<PromotionView, AppError>>;
+  updatePromotion(
+    scope: TenantAccessScope,
+    brandId: string,
+    promotionId: string,
+    patch: PromotionPatchView,
+  ): Promise<Result<PromotionView, AppError>>;
   listDocuments(
     scope: TenantAccessScope,
     brandId: string,
@@ -1572,6 +1620,22 @@ export interface ContentPublishingPort {
 }
 
 /** The Content Engine as the HTTP layer sees it (ADR 0037): ids validated, ISO dates out. */
+/** A closed review round (0066): who decided, what they wrote, and what the round showed. */
+export interface ContentRoundDto {
+  readonly round: number;
+  readonly outcome: 'approved' | 'changes_requested';
+  readonly decidedAt: string;
+  /** Absent on rounds decided before 0066. */
+  readonly side?: 'team' | 'client';
+  readonly comment?: string;
+  /** The caption and files as submitted; absent on rounds before 0066. */
+  readonly shown?: {
+    readonly body: string;
+    readonly hashtags: string[];
+    readonly files: MediaAssetDto[];
+  };
+}
+
 export interface ContentPort {
   listItems(
     scope: ContentAccessScope,
@@ -1594,6 +1658,12 @@ export interface ContentPort {
     brandId: string,
     itemId: string,
   ): Promise<Result<ContentItemDetailsDto, AppError>>;
+  /** Closed review rounds, newest first; client roles get only the rounds the client decided. */
+  reviewRounds(
+    scope: ContentAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<ContentRoundDto[], AppError>>;
   updateItem(
     scope: TenantAccessScope,
     brandId: string,

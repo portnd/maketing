@@ -455,6 +455,61 @@ describe('content (PostgreSQL)', () => {
     }
   });
 
+  it('keeps what each round showed and who decided it; the client reads only their own', async () => {
+    const ref = await brand();
+    const item = await created(ref, { body: 'เจล 750 บาท', hashtags: ['เล็บเจล'] });
+    const team = { ...at(ref, item), userId: ref.reviewer };
+    const client = { ...team, side: 'client' as const };
+    const notFound = { ok: false, error: { code: 'NOT_FOUND' } };
+
+    // Round 1: the team sends it back with a note of its own.
+    value(await service.submit(team));
+    value(await service.requestChanges({ ...team, comment: 'สีพื้นหลังจืดไป' }));
+    expect(await service.reviewRounds(client)).toMatchObject(notFound);
+    value(await service.updateItem({ ...at(ref, item), input: { body: 'เจล 790 บาท' } }));
+
+    // Round 2: the client sends it back.
+    value(await service.submit(team));
+    value(await service.passToClient(team));
+    value(await service.requestChanges({ ...client, comment: 'ขอราคา 750 เหมือนเดิม' }));
+    value(await service.updateItem({ ...at(ref, item), input: { body: 'เจล 750 บาท ทุกสี' } }));
+
+    // Round 3: open, in front of the client.
+    value(await service.submit(team));
+    value(await service.passToClient(team));
+    const forClient = value(await service.reviewRounds(client));
+    expect(forClient).toEqual([
+      {
+        round: 2,
+        outcome: 'changes_requested',
+        decidedAt: new Date(NOW),
+        side: 'client',
+        comment: 'ขอราคา 750 เหมือนเดิม',
+        shown: { body: 'เจล 790 บาท', hashtags: ['เล็บเจล'], files: [] },
+      },
+    ]);
+    const forTeam = value(await service.reviewRounds({ ...team, side: 'team' }));
+    expect(forTeam.map(({ round, side, comment }) => ({ round, side, comment }))).toEqual([
+      { round: 2, side: 'client', comment: 'ขอราคา 750 เหมือนเดิม' },
+      { round: 1, side: 'team', comment: 'สีพื้นหลังจืดไป' },
+    ]);
+    expect(forTeam[1]?.shown?.body).toBe('เจล 750 บาท');
+
+    // An approval is a round too, with or without words.
+    value(await service.approve(client));
+    expect(
+      value(await service.reviewRounds(client)).map(({ round, outcome, comment }) => ({
+        round,
+        outcome,
+        comment,
+      })),
+    ).toEqual([
+      { round: 3, outcome: 'approved', comment: null },
+      { round: 2, outcome: 'changes_requested', comment: 'ขอราคา 750 เหมือนเดิม' },
+    ]);
+    expect(await service.reviewRounds({ ...client, itemId: ids.next() })).toMatchObject(notFound);
+  });
+
   it('refuses transitions the lifecycle does not allow, and decisions on another kind', async () => {
     const ref = await brand();
     const idea = await created(ref, { body: '' }, 'idea');
