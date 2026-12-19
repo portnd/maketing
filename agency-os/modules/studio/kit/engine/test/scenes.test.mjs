@@ -1091,3 +1091,35 @@ test('a page with no Thai line is a fault when the look asks for one on every pa
   assert.equal(run(undefined), true);
   assert.equal(run('จองคิว'), false);
 });
+
+test("a template's kept place holds the picture still whatever the words, and the world reports it to keep (19 Dec 2026)", () => {
+  // the person of the test above that moves to clear the words: kept at x 700, mirrored, lowered 80, it stays there
+  const leftBody = { ...person, sheet: sheet(2000, [40, 200, 700, 1960]) };
+  const at = (head, place) => {
+    const { world, calls } = load({
+      lib: { p: leftBody },
+      cut: [{ scene: 'page', beats: 10, pic: 'p', head, line: 'จองคิว', cut: 0, place }],
+    });
+    world.draw(5);
+    const [, , x, y, , o] = calls.find(([n]) => n === 'pic');
+    return { x, y, flip: o.flip, kept: world.places()[0] };
+  };
+  const found = at('Nails'),
+    place = { story: { x: 700, flip: true, spot: 0, dy: 80 } },
+    a = at('Nails', place),
+    b = at('Gift', place);
+  assert.equal(a.x, 700);
+  assert.equal(a.flip, true);
+  assert.deepEqual([b.x, b.y, b.flip], [a.x, a.y, a.flip]);
+  assert.equal(a.y - at('Nails', { story: { ...place.story, dy: 0 } }).y, 80);
+  // what the engine found by itself is what it reports for a template to keep
+  assert.equal(found.kept.x, found.x);
+  assert.equal(found.kept.flip, !!found.flip);
+  // and kept, it gives back the very same frame
+  const again = at('Nails', { story: found.kept });
+  assert.deepEqual([again.x, again.y, again.flip], [found.x, found.y, found.flip]);
+  // the world lives in its own context: its objects are compared by their values
+  assert.deepEqual({ ...a.kept }, place.story);
+  // a place kept for the feed only leaves the story to the engine
+  assert.equal(at('Nails', { feed: place.story }).x, found.x);
+});

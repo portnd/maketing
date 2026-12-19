@@ -361,6 +361,8 @@ window.seen = () => {
 };
 // what the post's world could not place cleanly, once its frames are drawn (a world may keep none)
 window.faults = () => W[POST.world]?.faults || [];
+// where the post's world stood each cut-out in the frame last drawn (a world may keep none)
+window.places = () => W[POST.world]?.places?.() || [];
 window.only = (n, cls) => {
   r.querySelectorAll('.on').forEach((e) => e.classList.remove('on'));
   if (n !== null) r.querySelectorAll('.t')[n].classList.add('on');

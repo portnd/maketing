@@ -114,6 +114,11 @@ function build(root, id) {
   );
   fs.copyFileSync(path.join(root, 'brand.json'), path.join(dir, 'brand.json'));
   fs.copyFileSync(path.join(root, 'guide/REVIEW.md'), path.join(dir, 'REVIEW.md'));
+  // a piece from a founder-approved template is judged on its words alone (REVIEW.md); the file names the
+  // template, never the letter, so the lineup stays blind
+  const post = path.join(root, 'posts', `${id}.json`),
+    template = fs.existsSync(post) && JSON.parse(fs.readFileSync(post, 'utf8')).template;
+  if (template) fs.writeFileSync(path.join(dir, 'template.txt'), `${template}\n`);
   // Every file of the new piece is named in the key, for part two once the key is open: the blind sheet shows
   // only as many pages as the reference pieces have, so a fault on another story would go unseen. A copy beside
   // the sheet would let a reviewer match the new piece before judging it blind (founder's reviewers, 19 Dec 2026)

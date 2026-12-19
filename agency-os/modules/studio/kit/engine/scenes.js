@@ -438,6 +438,7 @@ W.cut = (() => {
     while (z > 1 && !nailsIn(id, fx0, fy0, kk * z, f, flip)) z -= 0.01;
     return Math.max(1, z);
   };
+  const fmtOf = () => (F.h > F.w * 1.5 ? 'story' : 'feed');
   const placed = (c) => {
     // one place per picture, scene and size of frame (a feed picture and a story differ)
     const key = `${F.h}|${c.pic}|${JSON.stringify(c)}`;
@@ -554,8 +555,17 @@ W.cut = (() => {
       }, 0));
     // the places tried: the focus anywhere in the middle band of the frame, the picture as it is and mirrored
     // (unless the post says), nearest the house place first; the first that clears wins, else the least covered
-    let best = { n: Infinity, x: base, flip: !!c.flip, spot: [0, 0], alt: [{}, {}] };
-    if (c.x === undefined) {
+    // a template keeps the place its founder-approved piece found, per size of frame: new words never move a
+    // picture off what the founder saw (templates, 19 Dec 2026)
+    const kept = c.place?.[fmtOf()];
+    let best = {
+      n: Infinity,
+      x: kept ? kept.x : base,
+      flip: kept ? !!kept.flip : !!c.flip,
+      spot: [0, 0],
+      alt: [{}, {}],
+    };
+    if (c.x === undefined && !kept) {
       const [lo, hi] = LOOK.person.focusBand.map((v) => v * F.w),
         tries = [];
       // a person may be mirrored to clear the words; a hand never (CRAFT: hands stand as their owner sees them)
@@ -609,22 +619,33 @@ W.cut = (() => {
           }
     }
     // a place the post set is judged the same way
-    if (c.x !== undefined) {
+    if (c.x !== undefined || kept) {
       swapped = [{}, {}];
       cutZoom = z;
-      const sp = c.spot ? spots(c)[c.spot] : spots(c)[0];
+      const ix = kept ? (kept.spot ?? 0) : (c.spot ?? 0),
+        sp = spots(c)[ix],
+        dy = kept?.dy ?? 0;
       blame = new Set();
-      const n = cover(c.x, !!c.flip, sp, top),
+      const n = cover(best.x, best.flip, sp, top + dy),
         why = [...blame];
       blame = null;
-      best = { ...best, spot: sp, n, words: wordsCost, why, alt: swapped, z: cutZoom };
+      best = {
+        ...best,
+        spot: sp,
+        n,
+        words: wordsCost,
+        why,
+        alt: swapped,
+        top: top + dy,
+        z: cutZoom,
+      };
     }
     const { x, flip, spot, alt } = best;
     // words that melt into cloth of their own colour or cross a face at every place tried are a fault the film
     // reports: the engine passed them as the least bad, and the reviewer failed them (19 Dec 2026)
     if (c.scene === 'page' && best.words >= 10 && best.n < 1e9)
       fault(
-        `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}): at every place tried ${best.why?.length ? best.why.join(', ') : 'the Thai line, the tag or the accent word melts into the picture or crosses a face, or the cut closer is lost to the nails'}`,
+        `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}): ${kept ? "at the template's place (change the words, not the place)" : 'at every place tried'} ${best.why?.length ? best.why.join(', ') : 'the Thai line, the tag or the accent word melts into the picture or crosses a face, or the cut closer is lost to the nails'}`,
       );
     // a place that still shows a cut edge or puts a nail off the frame is a fault the film reports, not a choice
     const at0 = best.top ?? top,
@@ -650,7 +671,26 @@ W.cut = (() => {
     }
     if (c.scene === 'page' && !nailsIn(c.pic, x, at0, k, at, flip))
       fault(`${where}: a nail runs off the frame at every place tried`);
-    return (placing[key] = { k, top: best.top ?? top, at, x, flip, spot, alt, z: best.z ?? z });
+    return (placing[key] = {
+      k,
+      top: best.top ?? top,
+      at,
+      x,
+      flip,
+      spot,
+      alt,
+      z: best.z ?? z,
+      // what a template keeps of this place (template.mjs lock)
+      kept: {
+        x: Math.round(x * 100) / 100,
+        flip: !!flip,
+        spot: Math.max(
+          0,
+          spots(c).findIndex((s) => s[0] === spot[0] && s[1] === spot[1]),
+        ),
+        dy: Math.round((best.top ?? top) - top),
+      },
+    });
   };
   const placing = {};
   const faults = [],
@@ -1018,6 +1058,13 @@ W.cut = (() => {
   const scene = (b) => spans.find((s) => b < s.to) || spans[spans.length - 1];
   return {
     faults,
+    // where each cut-out of the post stands in this size of frame, for a template to keep (template.mjs lock)
+    places: () =>
+      spans.map((s) =>
+        s.pic && LIB[s.pic]?.cut && (s.scene === 'page' || s.scene === 'close')
+          ? placed(s).kept
+          : null,
+      ),
     google: [],
     faces: [[`400 100px '${BRAND.fonts?.accent || 'Rock Salt'}'`, 'Ag8']],
     pictures: [...new Set(CUT.filter((c) => c.pic).map((c) => c.pic))],

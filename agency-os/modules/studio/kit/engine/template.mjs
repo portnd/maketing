@@ -1,5 +1,7 @@
 // node engine/template.mjs list               The brand's templates: pieces the founder approved, kept as cut sheets.
 // node engine/template.mjs fill <fill.json>   Writes posts/<id>.json from a template and your words, then run film.mjs.
+// node engine/template.mjs lock <name>        The house only: keeps in the template where each cut-out stands in the
+//                                             approved piece, so new words never move a picture.
 // A locked look is not drawn anew for every order. Pieces made from scratch failed review most of the day on
 // 19 Dec 2026 (fix one fault, the next piece found another); the four the founder approved kept passing. So a
 // piece starts from an approved one: its order of pages, beats, song and proven pictures stay, and only the
@@ -7,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const TEXT = ['head', 'accent', 'line'];
 // how much longer than the approved words new words may be: the place was proven for that length
@@ -27,6 +30,27 @@ export const choicesAt = (t, i) => [
   { pic: t.cut[i].pic },
   ...(t.choices?.[i] ?? []).map((o) => (typeof o === 'string' ? { pic: o } : o)),
 ];
+
+/** The fill that gives back the approved piece's own words. */
+export const ownWords = (t) => ({
+  id: `lock-${t.name}`,
+  job: 'lock',
+  facts: ['place'],
+  caption: 'lock',
+  cut: t.cut.map((c) => Object.fromEntries(TEXT.filter((k) => c[k] != null).map((k) => [k, c[k]]))),
+});
+
+/** A template with the places film.mjs --places found for its own words: { feed: [...], story: [...] }. */
+export function lockPlaces(t, found) {
+  return {
+    ...t,
+    cut: t.cut.map((c, i) => {
+      const { place, ...rest } = c,
+        p = { feed: found.feed?.[i], story: found.story?.[i] };
+      return p.feed || p.story ? { ...rest, place: p } : rest;
+    }),
+  };
+}
 
 /** A post from a template and a fill: { post } or { faults }. Nothing but words and proven pictures may change. */
 export function fill(t, f) {
@@ -81,7 +105,7 @@ export function fill(t, f) {
     const was = t.cut[i].pic;
     for (let j = i; j < t.cut.length && (j === i || t.cut[j].scene === 'close'); j++)
       if (t.cut[j].pic === was) {
-        for (const k of ['at', 'spot', 'k', 'flip', 'zoom', 'cut']) delete cut[j][k];
+        for (const k of ['at', 'spot', 'k', 'flip', 'zoom', 'cut', 'place']) delete cut[j][k];
         Object.assign(cut[j], j === i ? o : { ...(o.close ?? {}) }, { pic: want });
         delete cut[j].close;
       }
@@ -151,8 +175,36 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
       JSON.stringify(r.post, null, 2) + '\n',
     );
     console.log(`WROTE posts/${f.id}.json from ${t.name}: now node engine/film.mjs ${f.id}`);
+  } else if (cmd === 'lock' && file) {
+    const t = all.find((x) => x.name === file);
+    if (!t) {
+      console.error(`no template "${file}"`);
+      process.exit(1);
+    }
+    // the engine finds the places anew for the approved words, as it did for the approved piece
+    const bare = { ...t, cut: t.cut.map(({ place, ...c }) => c) },
+      { post } = fill(bare, ownWords(bare)),
+      at = path.join(root, 'posts', `${post.id}.json`);
+    fs.writeFileSync(at, JSON.stringify(post, null, 2) + '\n');
+    try {
+      const out = execFileSync(
+          process.execPath,
+          [path.join(root, 'engine', 'film.mjs'), post.id, '--places'],
+          {
+            encoding: 'utf8',
+          },
+        ),
+        found = JSON.parse(out.trim().split('\n').pop());
+      fs.writeFileSync(
+        path.join(dir, `${t.name}.json`),
+        JSON.stringify(lockPlaces(t, found), null, 2) + '\n',
+      );
+      console.log(`LOCKED ${t.name}: feed and story places kept in templates/${t.name}.json`);
+    } finally {
+      fs.rmSync(at, { force: true });
+    }
   } else {
-    console.error('node engine/template.mjs list | fill <fill.json>');
+    console.error('node engine/template.mjs list | fill <fill.json> | lock <name>');
     process.exit(1);
   }
 }

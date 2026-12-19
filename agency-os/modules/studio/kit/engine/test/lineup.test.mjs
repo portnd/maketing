@@ -80,6 +80,15 @@ test('the folder for the reviewer names nobody outside the key', () => {
   );
   for (const f of key.files) assert.ok(fs.existsSync(path.join(dir, f)), f);
   assert.ok(!fs.existsSync(path.join(dir, 'all')));
+  // a piece made from scratch is judged blind first; one from a founder-approved template says so, by name only
+  assert.ok(!fs.existsSync(path.join(dir, 'template.txt')));
+  put('posts/10-new.json', JSON.stringify({ id: '10-new', template: 'worry-answer' }));
+  const third = path.join(root, run().trim());
+  assert.equal(fs.readFileSync(path.join(third, 'template.txt'), 'utf8'), 'worry-answer\n');
+  // stills set aside in out/<id>/extra/ are not handed in and not judged
+  put('out/10-new/extra/story-9.jpg');
+  const fourth = JSON.parse(fs.readFileSync(path.join(root, run().trim(), 'key.json'), 'utf8'));
+  assert.equal(fourth.files.length, 6);
   fs.rmSync(root, { recursive: true });
 });
 

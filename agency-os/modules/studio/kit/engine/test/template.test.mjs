@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fill, limits, choicesAt } from '../template.mjs';
+import { fill, limits, choicesAt, lockPlaces, ownWords } from '../template.mjs';
 
 const t = {
   name: 'worry-answer',
@@ -98,4 +98,41 @@ test('a fill without the order id, job, facts or caption is refused', () => {
   const f = structuredClone(base);
   delete f.caption;
   assert.ok(fill(t, f).faults.some((x) => x.includes('"caption"')));
+});
+
+test('a template keeps the places its own words were given, and a fill carries them, a swapped picture dropping them', () => {
+  const found = {
+    feed: [
+      { x: 700, flip: false, spot: 0, dy: 80 },
+      { x: 540, flip: false, spot: 1, dy: 0 },
+      null,
+      null,
+      null,
+    ],
+    story: [
+      { x: 724, flip: true, spot: 4, dy: 0 },
+      { x: 574, flip: false, spot: 0, dy: 0 },
+      null,
+      null,
+      null,
+    ],
+  };
+  const locked = lockPlaces(t, found);
+  assert.deepEqual(locked.cut[0].place, { feed: found.feed[0], story: found.story[0] });
+  assert.equal(locked.cut[4].place, undefined);
+  // locking again replaces the places, never stacks them
+  assert.deepEqual(lockPlaces(locked, { feed: [], story: [] }).cut[0].place, undefined);
+  // the approved words fill the template as they are
+  const own = fill(t, ownWords(t));
+  assert.equal(own.faults, undefined);
+  assert.equal(own.post.cut[3].accent, 'none.');
+  const { post } = fill(locked, base);
+  assert.deepEqual(post.cut[0].place, locked.cut[0].place);
+  const f = structuredClone(base);
+  f.cut[1].pic = 'real-hand';
+  assert.equal(fill(locked, f).post.cut[1].place, undefined);
+  // a fill cannot set a place
+  const g = structuredClone(base);
+  g.cut[0].place = { story: { x: 0 } };
+  assert.ok(fill(locked, g).faults.some((x) => x.includes('"place" cannot change')));
 });

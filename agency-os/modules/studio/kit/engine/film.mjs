@@ -1,6 +1,8 @@
 // node engine/film.mjs <post id|all> [--clip] [--look 0,4,8.5]   Posts with their own world. Checks key frames, then writes out/<id>/.
 // A post with "stills": true is pictures only: no song, no scenes, no reading time.
 // --pace times every line against how long it takes to read.
+// --places prints where every cut-out stands in the feed and the story, and checks nothing (template.mjs lock).
+// --jobs N draws a clip's frames in N tabs at once (default: half the cores, at most 4).
 // --look draws those beats into look/<id>/ and checks nothing: for working, never for showing.
 import { createHash } from 'crypto';
 import { spawn, execFileSync } from 'child_process';
@@ -48,57 +50,99 @@ if (!mine.length) {
   process.exit(2);
 }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'film-'));
-const c = spawn(
-  chrome(),
-  [
-    '--headless=new',
-    '--remote-debugging-pipe',
-    '--hide-scrollbars',
-    '--allow-file-access-from-files',
-    '--user-data-dir=' + tmp,
-    'about:blank',
-  ],
-  { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] },
-);
-let n = 0,
-  buf = '';
-const w = {};
-c.stdio[4].on('data', (d) => {
-  buf += d;
-  let i;
-  while ((i = buf.indexOf('\0')) >= 0) {
-    const m = JSON.parse(buf.slice(0, i));
-    buf = buf.slice(i + 1);
-    if (m.id && w[m.id]) {
-      w[m.id](m);
-      delete w[m.id];
+// one Chrome; each draws on its own main thread, so a clip's frames are shared among several (--jobs)
+const launch = (dir) => {
+  const c = spawn(
+    chrome(),
+    [
+      '--headless=new',
+      '--remote-debugging-pipe',
+      '--hide-scrollbars',
+      '--allow-file-access-from-files',
+      '--user-data-dir=' + dir,
+      'about:blank',
+    ],
+    { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] },
+  );
+  let n = 0,
+    buf = '';
+  const w = {};
+  c.stdio[4].on('data', (d) => {
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\0')) >= 0) {
+      const m = JSON.parse(buf.slice(0, i));
+      buf = buf.slice(i + 1);
+      if (m.id && w[m.id]) {
+        w[m.id](m);
+        delete w[m.id];
+      }
     }
-  }
-});
-const send = (method, params = {}, sessionId) =>
-  new Promise((ok, no) => {
-    w[++n] = (m) => (m.error ? no(new Error(method + ': ' + m.error.message)) : ok(m.result));
-    c.stdio[3].write(JSON.stringify({ id: n, method, params, sessionId }) + '\0');
   });
-const { targetId } = await send('Target.createTarget', { url: 'about:blank' }),
-  { sessionId: S } = await send('Target.attachToTarget', { targetId, flatten: true });
-const ev = async (e) => {
-  const r = await send(
-    'Runtime.evaluate',
-    { expression: e, awaitPromise: true, returnByValue: true },
-    S,
-  );
-  if (r.exceptionDetails)
-    throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-  return r.result.value;
+  const send = (method, params = {}, sessionId) =>
+    new Promise((ok, no) => {
+      w[++n] = (m) => (m.error ? no(new Error(method + ': ' + m.error.message)) : ok(m.result));
+      c.stdio[3].write(JSON.stringify({ id: n, method, params, sessionId }) + '\0');
+    });
+  const close = () =>
+    new Promise((r) => {
+      if (c.exitCode !== null) return r();
+      c.on('exit', r);
+      c.kill();
+    });
+  return { c, send, close };
 };
-const size = (h) =>
-  send(
-    'Emulation.setDeviceMetricsOverride',
-    { width: 1080, height: h, deviceScaleFactor: 1, mobile: false },
-    S,
-  );
-const shot = async (as = { format: 'png' }) => (await send('Page.captureScreenshot', as, S)).data;
+const { c, send } = launch(tmp);
+// one tab of the browser: the stage of a post is drawn in it, and frames are taken from it
+const openTab = async (send) => {
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' }),
+    { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }),
+    ev = async (e) => {
+      const r = await send(
+        'Runtime.evaluate',
+        { expression: e, awaitPromise: true, returnByValue: true },
+        sessionId,
+      );
+      if (r.exceptionDetails)
+        throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+      return r.result.value;
+    },
+    size = (h) =>
+      send(
+        'Emulation.setDeviceMetricsOverride',
+        { width: 1080, height: h, deviceScaleFactor: 1, mobile: false },
+        sessionId,
+      ),
+    // the fast PNG coder: the same pixels, a smaller share of the browser's one thread
+    shot = async (as = { format: 'png', optimizeForSpeed: true }) =>
+      (await send('Page.captureScreenshot', as, sessionId)).data,
+    // the stage of a post, set up as the checks saw it
+    stage = async (id, post) => {
+      await size(1920);
+      await send(
+        'Page.navigate',
+        { url: 'file://' + path.join(HERE, 'stage.html') + '?' + id },
+        sessionId,
+      );
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 250));
+        if (await ev("typeof setup === 'function' && document.readyState === 'complete'")) break;
+      }
+      return ev(`setup(${JSON.stringify(brand)},${JSON.stringify(lib)},${JSON.stringify(post)})`);
+    };
+  return { targetId, ev, size, shot, stage };
+};
+// the Chromes that draw a clip's frames beside the first, closed when it is drawn
+const helpers = [];
+const main = await openTab(send),
+  { ev, size, shot } = main;
+// how many tabs draw the frames of a clip at once: each frame is drawn and photographed whole in one tab, so the
+// film is the same frame for frame however many there are (--jobs N; one tab took about 6 minutes a clip)
+const JOBS = Math.max(
+  1,
+  Number(args.includes('--jobs') && args[args.indexOf('--jobs') + 1]) ||
+    Math.min(4, Math.floor(os.cpus().length / 2)),
+);
 const hash = (id) =>
   createHash('sha1')
     .update(fs.readFileSync(path.join(ROOT, 'pictures', id + (lib[id].cut ? '-cut.png' : '.jpg'))))
@@ -116,25 +160,30 @@ try {
       bad = [],
       dir = path.join(ROOT, look ? 'look' : 'out', id),
       made = [],
-      said = new Set();
+      said = new Set(),
+      shows = {};
     // looks pile up, so a feed look and a story look of the same beats can be opened side by side
     // A run without --clip makes pictures only, so it keeps the clip that is already there:
     // a reviewer checking the pictures must never cost the maker its film.
-    if (!look && !args.includes('--pace') && !trying && !auditing)
+    if (!look && !args.includes('--pace') && !args.includes('--places') && !trying && !auditing)
       for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : [])
         if (clip || !f.endsWith('.mp4'))
           fs.rmSync(path.join(dir, f), { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     await size(1920);
-    await send('Page.navigate', { url: 'file://' + path.join(HERE, 'stage.html') + '?' + id }, S);
-    for (let i = 0; i < 60; i++) {
-      await new Promise((r) => setTimeout(r, 250));
-      if (await ev("typeof setup === 'function' && document.readyState === 'complete'")) break;
-    }
-    const info = await ev(
-      `setup(${JSON.stringify(brand)},${JSON.stringify(lib)},${JSON.stringify(post)})`,
-    );
+    const info = await main.stage(id, post);
     info.missing.forEach((m) => bad.push('not loaded: ' + m));
+    // --places: where every cut-out stands in the feed and the story, for template.mjs lock to keep
+    if (args.includes('--places')) {
+      const out = {};
+      for (const f of ['feed', 'story']) {
+        await size(f === 'feed' ? 1350 : 1920);
+        await ev(`only(null,'');draw(0,'${f}')`);
+        out[f] = await ev('places()');
+      }
+      console.log(JSON.stringify(out));
+      continue;
+    }
     const save = async (b, f, name) => {
       await size(f === 'feed' ? 1350 : 1920);
       await ev(`only(null,'');draw(${b},'${f}');ready()`);
@@ -246,6 +295,15 @@ try {
       ['story', info.keys],
     ])
       for (const [i, b] of list.entries()) {
+        // which place of the cut sheet the picture shows, for make.mjs to choose what is handed in
+        const at = (info.scenes ?? []).findIndex(([, from, to]) => b >= from && b < to),
+          place = at < 0 ? (info.scenes ?? []).length - 1 : at;
+        if (place >= 0)
+          shows[`${f}-${i + 1}`] = {
+            place,
+            scene: post.cut?.[place]?.scene,
+            pic: post.cut?.[place]?.pic ?? null,
+          };
         const full = await save(b, f, `${f}-${i + 1}.png`),
           m = await ev('seen()');
         for (const x of m.words) {
@@ -291,15 +349,32 @@ try {
     if (clip && !bad.length) {
       await size(1920);
       const seq = path.join(tmp, id),
-        N = Math.round(secs * FPS);
+        N = Math.round(secs * FPS),
+        more = await Promise.all(
+          Array.from({ length: Math.min(JOBS, N) - 1 }, async () => {
+            const b = launch(fs.mkdtempSync(path.join(tmp, 'job-'))),
+              t = await openTab(b.send);
+            helpers.push(b);
+            await t.stage(id, post);
+            await t.size(1920);
+            return t;
+          }),
+        ),
+        tabs = [main, ...more];
       fs.mkdirSync(seq);
-      for (let i = 0; i < N; i++) {
-        await ev(`${frame(((i / FPS) * song.bpm) / 60)};ready()`);
-        fs.writeFileSync(
-          path.join(seq, String(i).padStart(4, '0') + '.png'),
-          Buffer.from(await shot(), 'base64'),
-        );
-      }
+      // each tab takes every k-th frame
+      await Promise.all(
+        tabs.map(async (t, j) => {
+          for (let i = j; i < N; i += tabs.length) {
+            await t.ev(`${frame(((i / FPS) * song.bpm) / 60)};ready()`);
+            fs.writeFileSync(
+              path.join(seq, String(i).padStart(4, '0') + '.png'),
+              Buffer.from(await t.shot(), 'base64'),
+            );
+          }
+        }),
+      );
+      await Promise.all(helpers.splice(0).map((b) => b.close()));
       const run = (b, ...a) => execFileSync(tool(b), a, { stdio: 'pipe' }),
         silent = path.join(tmp, id + '.mp4');
       run('enc', seq, '1', silent);
@@ -332,6 +407,7 @@ try {
             song: `${song.title}, ${song.by}`,
           }),
           words: [...said],
+          stills: shows,
           credits: info.pictures
             .map((p) => lib[p])
             .filter((p) => p?.kind === 'stock')
@@ -353,6 +429,7 @@ try {
     if (bad.length) failed++;
   }
 } finally {
+  await Promise.all(helpers.map((b) => b.close()));
   await new Promise((r) => {
     c.on('exit', r);
     c.kill();
