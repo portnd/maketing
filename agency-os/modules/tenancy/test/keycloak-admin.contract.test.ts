@@ -101,7 +101,7 @@ async function serviceToken(): Promise<string> {
 }
 
 describe('Keycloak admin adapter (contract, dev realm)', () => {
-  it('creates an account that must set a password and an authenticator at first sign-in', async () => {
+  it('creates an account that must set its own password at first sign-in, and nothing else', async () => {
     const email = freshEmail();
     const created = await adapter().ensureAccount({
       email,
@@ -120,9 +120,7 @@ describe('Keycloak admin adapter (contract, dev realm)', () => {
       firstName: 'Somchai',
       lastName: 'Jaidee',
     });
-    expect(user['requiredActions']).toEqual(
-      expect.arrayContaining(['UPDATE_PASSWORD', 'CONFIGURE_TOTP']),
-    );
+    expect(user['requiredActions']).toEqual(['UPDATE_PASSWORD']);
   });
 
   it('is idempotent by email: a retry refreshes the unused one-time password, same account', async () => {

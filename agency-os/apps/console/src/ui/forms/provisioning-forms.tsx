@@ -350,7 +350,7 @@ export function AcceptInvitationForm({
                 <strong className="font-mono">{state.temporaryPassword}</strong>
               </p>
               <p className="text-xs">
-                เข้าสู่ระบบครั้งแรกแล้วระบบจะให้ตั้งรหัสผ่านใหม่ และตั้งแอปยืนยันตัวตน (เช่น Google Authenticator) ทันที
+                เข้าสู่ระบบครั้งแรกแล้วระบบจะให้ตั้งรหัสผ่านใหม่ของตัวเองทันที (อย่างน้อย 15 ตัวอักษร)
               </p>
             </div>
           )}
