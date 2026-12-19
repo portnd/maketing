@@ -30,7 +30,7 @@ W.cut = (() => {
     ink: '#000000',
     glow: 0.35, // a soft light in the middle of the ground, as on a studio wall
     headline: { weight: 600, upper: false, size: 320, width: 980, top: -20 },
-    accent: { size: 150, x: 60, above: 30 },
+    accent: { size: 150, x: 60, above: 30, every: true },
     // the widest bare ground a page may leave beside its picture, under the headline, as a share of the width
     emptySide: 0.3,
     // the share of the ring round a box that may be cloth of the box's own colour (the brand rule allows 12%; the engine's boxes are estimates, so it keeps a margin)
@@ -655,6 +655,16 @@ W.cut = (() => {
   const placing = {};
   const faults = [],
     fault = (m) => faults.includes(m) || faults.push(m);
+  // the locked look has one accent word in every piece (STANDARD; a piece without it failed, founder's reviewer,
+  // 19 Dec 2026); a brand whose look sets accent.every false may leave it out
+  if (
+    LOOK.accent.every !== false &&
+    CUT.some((c) => c.scene === 'page') &&
+    !CUT.some((c) => c.accent)
+  )
+    fault(
+      'no page carries the accent word: the locked look has one in every piece. Give it to a page whose picture leaves it room',
+    );
   // the zoom the cut may take at the place being tried, and what its words alone cost there
   let cutZoom = 1,
     wordsCost = 0;
@@ -691,8 +701,16 @@ W.cut = (() => {
   // a photograph with its own background: under the headline, edge to edge and down to the frame's foot, the
   // Thai line and the tag standing on it. A boxed window left a bare band of ground under it that read as pasted
   // (founder's reviewers, 19 Dec 2026)
+  // the photograph starts just under the letters the headline really has: a headline without descenders ends at
+  // its baseline, and the room kept for a full size left 165 px of bare sky over the photograph of "New nails."
+  // (founder's reviewer, 19 Dec 2026)
+  const photoTop = (c) => {
+    const w = LOOK.headline.upper ? String(c.head || '').toUpperCase() : String(c.head || ''),
+      size = Math.min(LOOK.headline.size, fit(w, headFace(), LOOK.headline.width, -0.03));
+    return F.y0 + LOOK.headline.top + size * (/[gjpqy,]/.test(w) ? 0.95 : 0.76) + 28;
+  };
   const windowed = (c, cut) => {
-    const top = headBottom() + 40;
+    const top = photoTop(c);
     return photo(c.pic, 0, top, F.w, F.h - top, {
       cx: c.at?.[0],
       cy: c.at?.[1],
@@ -707,7 +725,7 @@ W.cut = (() => {
     const key = `${F.h}|${JSON.stringify(c)}`;
     if (shots[key]) return shots[key];
     const p = LIB[c.pic],
-      top = headBottom() + 40,
+      top = photoTop(c),
       H = F.h - top,
       o = body(c.pic, true),
       z = c.cut !== 0 ? closer(c) : 1,

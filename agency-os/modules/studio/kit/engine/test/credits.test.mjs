@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { credits, listed } from '../credits.mjs';
+import { credits, listed, picturesOf } from '../credits.mjs';
 const lib = {
     a: {
       kind: 'stock',
@@ -38,4 +38,23 @@ test('a picture without a source, an unknown picture or an unknown song stops th
 test('the picture list is read from a world file', () => {
   assert.deepEqual(listed("x, pictures: ['a', 'b-c'], beats: 3"), ['a', 'b-c']);
   assert.throws(() => listed('beats: 3'));
+});
+
+test('a house-look post names its pictures in its own cut, with no world file to read', () => {
+  const none = () => assert.fail('no world file is read');
+  assert.deepEqual(
+    picturesOf(
+      { world: 'cut', cut: [{ pic: 'a' }, { pic: 'b' }, { pic: 'a' }, { scene: 'sign' }] },
+      none,
+    ),
+    ['a', 'b'],
+  );
+  assert.deepEqual(
+    picturesOf({ world: 'w' }, () => "pictures: ['x']"),
+    ['x'],
+  );
+  assert.deepEqual(picturesOf({ scenes: [{ picture: 'p', close: { picture: 'q' } }] }, none), [
+    'p',
+    'q',
+  ]);
 });

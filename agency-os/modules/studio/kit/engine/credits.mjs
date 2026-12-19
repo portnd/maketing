@@ -48,6 +48,14 @@ export const listed = (text) => {
   if (!m) throw new Error('the world lists no pictures');
   return [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 };
+// the pictures a post shows: the house world `cut` names them in the post's own cut, which has no world file
+// (credits crashed on every house-look post, worker, 19 Dec 2026); another world lists them in its file
+export const picturesOf = (p, readWorld) =>
+  p.world === 'cut'
+    ? [...new Set((p.cut || []).map((c) => c.pic).filter(Boolean))]
+    : p.world
+      ? listed(readWorld(p.world))
+      : (p.scenes || []).flatMap((s) => [s.picture, s.close?.picture]).filter(Boolean);
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const R = new URL('../', import.meta.url),
     json = (f) => JSON.parse(readFileSync(new URL(f, R))),
@@ -56,9 +64,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     .filter((f) => f.endsWith('.json'))
     .sort()) {
     const p = json('posts/' + f);
-    const pictures = p.world
-      ? listed(readFileSync(new URL(`worlds/${p.world}.js`, R), 'utf8'))
-      : (p.scenes || []).flatMap((s) => [s.picture, s.close?.picture]).filter(Boolean);
+    const pictures = picturesOf(p, (w) => readFileSync(new URL(`worlds/${w}.js`, R), 'utf8'));
     posts.push({ id: p.id, pictures, music: p.music });
   }
   writeFileSync(

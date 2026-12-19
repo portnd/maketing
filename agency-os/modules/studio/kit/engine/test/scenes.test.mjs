@@ -40,7 +40,11 @@ const load = ({ cut, look, lib }) => {
   const ctx = {
     W: {},
     POST: { cut },
-    BRAND: { look: { scenes: look }, fonts: { accent: 'Rock Salt' }, shopLabel: 'Shop • Town' },
+    BRAND: {
+      look: { scenes: { accent: { every: false }, ...look } },
+      fonts: { accent: 'Rock Salt' },
+      shopLabel: 'Shop • Town',
+    },
     LIB: lib,
     F: { w: 1080, h: 1920, y0: 285, label: 1430 },
     keep,
@@ -1014,4 +1018,37 @@ test('a page that leaves wide bare ground beside a narrow picture is a fault (re
   const wide = run([0, 200, 1200, 2000]);
   wide.draw(5);
   assert.ok(!wide.faults.some((f) => f.includes('beside the picture')), wide.faults.join('\n'));
+});
+
+test('a piece with no accent word on any page is a fault when the look asks for one in every piece', () => {
+  const run = (cut) =>
+    load({ lib: { p: person }, look: { accent: { every: true } }, cut }).world.faults;
+  assert.ok(
+    run([{ scene: 'page', beats: 8, pic: 'p', head: 'Hi' }]).some((f) => f.includes('accent word')),
+  );
+  assert.ok(
+    !run([{ scene: 'page', beats: 8, pic: 'p', head: 'Hi', accent: 'yes.' }]).some((f) =>
+      f.includes('no page carries'),
+    ),
+  );
+});
+
+test('a photograph starts just under the headline letters it really has', () => {
+  const shot = {
+    kind: 'shop',
+    h: 1600,
+    px: 3000,
+    sheet: sheet(1600, [0, 0, 1200, 1600], [200, 200, 200]),
+  };
+  const top = (head) => {
+    const { world, calls } = load({
+      lib: { s: shot },
+      cut: [{ scene: 'page', beats: 8, pic: 's', head, cut: 0 }],
+    });
+    world.draw(2);
+    return calls.find(([n]) => n === 'photo')[3];
+  };
+  // no descender: the photograph rises to the baseline; a descender keeps the room under it
+  assert.ok(top('New nails.') < top('Big day'), `${top('New nails.')} ${top('Big day')}`);
+  assert.ok(top('New nails.') <= 285 - 20 + 320 * 0.76 + 28 + 1);
 });
