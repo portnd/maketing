@@ -19,7 +19,7 @@ Judge the pieces, not their obedience to a brief. The pictures may come from a f
 
 Now read `STANDARD.md`, `guide/CRAFT.md` and `guide/LESSONS.md` in the workshop: two folders up from this one (`../../`). For a film, from the workshop run `engine/bin/clipsheet <clip> <sheet.jpg> 0.3`, then `engine/bin/frame <clip> <prefix> <seconds>...` for any moment you doubt, at full size (`node engine/setup.mjs` builds every tool missing from `engine/bin`), and read the times from `node engine/film.mjs <id> --pace`. Change nothing in the maker's folder: never run `node engine/film.mjs` there except with `--pace`, which only reads.
 
-Answer the questions from every file of the new piece in `all/`, not only the pages on the sheet. Answer each question about the new piece with **yes** or **no**, and give each answer its reason: the file, the second or the place, and what you see. One question at a time; never answer one from your feeling about another. A question that does not apply (no film, no price) is yes. Only a no can be a fault.
+Answer the questions from every file of the new piece that `key.json` lists under `files`, not only the pages on the sheet. Answer each question about the new piece with **yes** or **no**, and give each answer its reason: the file, the second or the place, and what you see. One question at a time; never answer one from your feeling about another. A question that does not apply (no film, no price) is yes. Only a no can be a fault.
 
 **Wrong**
 1. Every price, number, place and promise is one `brand.json` carries; each price stands with what it buys and, where `brand.json` says, what it leaves out; nothing is said of a found picture that is only true of the shop's work. (brand_fit)
@@ -42,8 +42,8 @@ Answer the questions from every file of the new piece in `all/`, not only the pa
 14. No page looks rougher or emptier than the A2 moment it stands for: no pasted inset, no empty band, no flat dead area. (composition)
 
 **Film** (pacing; a piece of pictures only answers yes)
-15. Every line stands long enough to read (`--pace` shows no SHORT), and no picture sits still after its line is read.
-16. The frame changes at least every three to four seconds, and the cuts fall on the beat. Read it from the film's own check (`node engine/film.mjs <id>`: a STILL line is a no), not from frames: the cut closer inside a page is a change. A cut that is there but weak is a wish, not a no.
+15. Every line stands long enough to read (`--pace` shows no SHORT), and no picture sits still after its line is read. (pacing)
+16. The frame changes at least every three to four seconds, and the cuts fall on the beat. Read it from the film's own check (`node engine/film.mjs <id>`: a STILL line is a no), not from frames: the cut closer inside a page is a change. A cut that is there but weak is a wish, not a no. (pacing)
 
 **Idea**
 17. From its first page, a stranger gets the one point in two seconds. (idea)
@@ -53,7 +53,7 @@ Answer the questions from every file of the new piece in `all/`, not only the pa
 
 **PASS** when every answer is yes. **FAIL** when any is no.
 
-Record it with the scores the system asks for, worked out from the answers, never from a feeling: a criterion is **3** when any question marked with it is answered no, otherwise **4**; **5** only where your blind ranking put the piece above every reference piece. Each no goes into `fixes` as one order that can be carried out, naming the cause, not only the sign ("this photograph cannot stand this large; use it as a close"). Wishes go apart, at most three, and are never faults.
+Record it with the scores the system asks for, worked out from the answers, never from a feeling: a criterion is **3** when any question marked with it is answered no, otherwise **4**; **5** only where your blind ranking put the piece above every reference piece. Give every criterion a score, pacing included (a piece of pictures only scores pacing 4). Each no goes into `fixes` as one order of under 300 characters that can be carried out, naming the cause, not only the sign ("this photograph cannot stand this large; use it as a close"). Wishes go apart, at most three, and are never faults.
 
 Give: the blind part as you wrote it, the eighteen answers with their reasons, the verdict, the scores, the fixes, the wishes. Say what you could not judge: you see still frames, so not motion in real time, and you cannot hear.
 

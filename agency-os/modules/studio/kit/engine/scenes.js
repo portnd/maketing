@@ -7,16 +7,22 @@
 // next page; the closing sign last. The frame changes every one to three seconds without anything being drawn.
 //
 // post.cut: [{ scene, beats, ... }]
-//   page:  { pic, head, accent?, line?, at?, k?, x?, flip? }  a cut-out person in front of the headline; a photo
-//          with its own background stands in a window under the headline instead
-//   close: { pic, at?, zoom? }                                the same picture closer, on its focus point
+//   page:  { pic, head, accent?, line?, at?, k?, zoom?, cut?, spot?, x?, flip? }  a cut-out person in front of the
+//          headline; a photo with its own background stands under the headline instead, edge to edge down to the
+//          frame's foot
+//   close: { pic, at?, zoom?, line? }                         the same picture closer, on its focus point
 //   sign:  {}                                                 the brand's closing sign
-// `at` is the focus point on the picture's 1200-wide sheet (its anchor for a page, its centre for a close).
+// `at` is the focus point on the picture's 1200-wide sheet (its anchor for a page, its centre for a close); for a
+// hand it must lie on the nails (`nailBox`), or the close is a fault. `zoom` how much closer the cut or the close
+// comes (capped by the picture's sharpness); `cut: 0` a page that never cuts closer; `spot` an index into the
+// caption spots (0 the house place, lower left).
 // The engine places every cut-out itself: big enough to run off the foot, never past its own pixels, its photo's
-// cut edges off the frame, its focus held still at the cut. It then moves or mirrors it, and moves the words
-// between the caption spots, until the Thai line, the tag and the accent do not melt
-// into cloth of their own colour (a white box on white takes the brand's `caption.alt`, the black tag on black its `tag.alt`). Set x, flip or spot in
-// the post only to overrule it.
+// cut edges off the frame, its focus held still at the cut. It then moves the picture (a person may be mirrored, a
+// hand never) and moves the words between the caption spots, until the Thai line, the tag and the accent melt
+// into nothing of their own colour, judged on the whole ring round each box and on each side alone, and stand on
+// no face (the library's `face` box). A white box on white takes the brand's `caption.alt`, the black tag on black
+// its `tag.alt`. Where no place is clean the film reports a fault: choose another picture. `x`, `flip` and `spot`
+// overrule the engine, and the place they give is judged the same way.
 W.cut = (() => {
   // the house defaults; brand.json `look.scenes` sets the brand's own, key by key (Faculty Nails: ground #89ddfa)
   const LOOK = {
@@ -134,13 +140,17 @@ W.cut = (() => {
   // the largest scale on the 1200-wide sheet at which a cut-out still shows no more than its own pixels: a
   // 2400 px master may be drawn twice as large as a 1200 px one
   const widthOf = (id) =>
-    keep.find((i) => i.src.endsWith(`/pictures/${id}-cut.png`))?.naturalWidth || 1200;
+    keep.find((i) => i.src.endsWith(`/pictures/${id}-cut.png`))?.naturalWidth ||
+    keep.find((i) => i.src.endsWith(`/pictures/${id}.jpg`))?.naturalWidth ||
+    1200;
   const sharpOf = (id) => (LOOK.sharp * widthOf(id)) / 1200;
   // the box of what is not transparent in a cut-out, on its 1200-wide sheet, measured once from its pixels
   const bodies = {};
-  const body = (id) => {
-    if (bodies[id]) return bodies[id];
-    const img = keep.find((i) => i.src.endsWith(`/pictures/${id}-cut.png`)),
+  // shot: the photograph itself (pictures/<id>.jpg), opaque to its edges, for words laid over a photograph
+  const body = (id, shot = false) => {
+    const tag = shot ? `${id}.jpg` : id;
+    if (bodies[tag]) return bodies[tag];
+    const img = keep.find((i) => i.src.endsWith(`/pictures/${id}${shot ? '.jpg' : '-cut.png'}`)),
       p = LIB[id],
       W2 = 600,
       H2 = Math.round((W2 * p.h) / 1200),
@@ -179,7 +189,7 @@ W.cut = (() => {
           }
       return m;
     };
-    return (bodies[id] = {
+    return (bodies[tag] = {
       x: x0 * u,
       y: y0 * u,
       w: (x1 - x0 + 1) * u,
@@ -233,6 +243,69 @@ W.cut = (() => {
     const s = 0.1 * F.h;
     return r[0] < fx + s && r[2] > fx - s && r[1] < fy + s && r[3] > fy - s;
   };
+  // the face box of a picture (library `face`, on its 1200-wide sheet) in the frame, with the sheet point aa at
+  // (ox, oy) at scale kk, mirrored when flip; null when the library gives none
+  const faceOn = (id, ox, oy, kk, aa, flip) => {
+    const fc = LIB[id].face;
+    if (!Array.isArray(fc)) return null;
+    const fx = flip ? -1 : 1,
+      xs = [fc[0], fc[2]].map((sx) => ox + (sx - aa[0]) * kk * fx);
+    return [Math.min(...xs), oy + (fc[1] - aa[1]) * kk, Math.max(...xs), oy + (fc[3] - aa[1]) * kk];
+  };
+  const meets = (a, b, m = 0) =>
+    a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
+  // how deep the band of bare ground over a picture is: the first row band from the frame's top where the
+  // picture covers more than a sixth of the width (a raised glove at one side does not fill the sky)
+  const bareTop = (o, ox, oy, kk, aa, flip) => {
+    for (let Y = 0; Y < F.h; Y += 12)
+      if (o.busy([0, Y, F.w, Y + 12], ox, oy, kk, aa, flip, () => true) > 1 / 6) return Y;
+    return F.h;
+  };
+  // the words of a close at the spot where they melt least, as a page chooses: { spot, alt, n }
+  const closeWords = (o, id, said, ox, oy, kk, aa, flip) => {
+    let best = null;
+    for (const sp of spots({ line: said })) {
+      const swap = {},
+        n = wordCost(o, id, zones({ line: said }, sp), ox, oy, kk, aa, flip, swap, null);
+      if (!best || n < best.n) best = { spot: sp, alt: swap, n };
+      if (n < 10) break;
+    }
+    return best;
+  };
+  // how badly one box of words melts at a place: the share of its ring that holds its own colour, judged on
+  // the whole ring and on each side alone (one end of a box running onto cloth of its colour dissolves, though
+  // the ring as a whole is mostly clear: founder's reviewers, 19 Dec 2026). A side counts at SIDE of itself
+  // what the whole ring counts at the zone's limit
+  const SIDE = 0.3;
+  const meltOf = (o, z, ox, oy, kk, aa, flip, test, clear, limit) => {
+    const r = z.r,
+      whole = o.busy(r, ox, oy, kk, aa, flip, test, z.holes, clear);
+    if (z.none) return whole;
+    const sides = [
+      [r[0], r[1], r[0] + 30, r[3]],
+      [r[2] - 30, r[1], r[2], r[3]],
+      [r[0], r[1], r[2], r[1] + 30],
+      [r[0], r[3] - 30, r[2], r[3]],
+    ].map((q) => o.busy(q, ox, oy, kk, aa, flip, test, z.holes, clear));
+    return Math.max(whole, (Math.max(...sides) * limit) / SIDE);
+  };
+  // what the words cost at a place: each box over its limit 10 (plus its share), within it only its share, a box
+  // on a face 1e6. swap records which boxes took the brand's other colour
+  const wordCost = (o, id, list, ox, oy, kk, aa, flip, swap, faceAt) =>
+    list.reduce((a, z) => {
+      const limit = z.limit ?? LOOK.melt;
+      let m = meltOf(o, z, ox, oy, kk, aa, flip, z.melt, z.clear, limit);
+      if (z.alt && m > limit) {
+        swap[z.name] = true;
+        m = z.altMelt ? meltOf(o, z, ox, oy, kk, aa, flip, z.altMelt, z.altClear, limit) : 0;
+      }
+      const face = faceOn(id, ox, oy, kk, aa, flip);
+      return (
+        a +
+        (m > limit ? 10 + m : m) +
+        ((face ? meets(z.r, face, -24) : faceAt && crosses(z.r, ...faceAt)) ? 1e6 : 0)
+      );
+    }, 0);
   // what the Thai line, the tag and the accent word must not stand on, as rules/caption-box-on-ground measures
   // it: the ring from 6 to 30 px round each box, the boxes themselves left out, may hold little of the box's own
   // colour; the accent's black letters need nothing darker than mid grey under them
@@ -395,45 +468,35 @@ W.cut = (() => {
             return m > 0.02 ? 10 + m : m;
           })()
         : 0) +
-      zones(c, spot).reduce(
-        (a, { name, r, holes, melt, clear, alt, altMelt, altClear, limit = LOOK.melt }) => {
-          // a box that would melt into cloth of its colour takes the brand's other colour instead (the guide:
-          // sky blue on cream, white on sky blue; the founder: a white tag on black cloth), and then counts
-          // only what that colour would melt into
-          const still = (ox, oy, kk, aa, fx, fy, st) => {
-            const cost = (m) => (m > limit ? 10 + m : m);
-            let m = o.busy(r, ox, oy, kk, aa, flip, melt, holes, clear);
-            if (alt && m > limit) {
-              swapped[st][name] = true;
-              m = altMelt ? o.busy(r, ox, oy, kk, aa, flip, altMelt, holes, altClear) : 0;
-            }
-            return cost(m) + (person && crosses(r, fx, fy) ? 1e6 : 0);
-          };
-          // as drawn, and at the end of the stage's 3% push-in round the middle of the frame
-          const P = 1.03,
-            [cx, cy] = [F.w / 2, F.h / 2],
-            one = (ox, oy, kk, aa, fx, fy, st) =>
-              Math.max(
-                still(ox, oy, kk, aa, fx, fy, st),
-                still(cx + (ox - cx) * P, cy + (oy - cy) * P, kk * P, aa, fx, fy, st),
-              );
-          const px = x + (f[0] - at[0]) * k * (flip ? -1 : 1),
-            py = top + (f[1] - at[1]) * k,
-            n = one(x, top, k, at, px, py, 0),
-            // after the cut the focus stays where it stood and the picture grows round it, no closer than the
-            // nails allow (with the push-in on top)
-            zc = nailZoom(c.pic, px, py, k * 1.03, f, flip, z);
-          cutZoom = zc;
-          // a page that could cut closer but loses its cut to the nails holds one frame too long
-          const lost = c.cut !== 0 && z >= LOOK.step && zc < LOOK.step ? 1e5 : 0;
-          return (
-            a +
-            lost +
-            (c.cut === 0 || zc < LOOK.step ? n : Math.max(n, one(px, py, k * zc, f, px, py, 1)))
-          );
-        },
-        0,
-      );
+      (wordsCost = zones(c, spot).reduce((a, zn) => {
+        // a box that would melt into cloth of its colour takes the brand's other colour instead (the guide:
+        // sky blue on cream, white on sky blue; the founder: a white tag on black cloth), and then counts
+        // only what that colour would melt into
+        const still = (ox, oy, kk, aa, fx, fy, st) =>
+          wordCost(o, c.pic, [zn], ox, oy, kk, aa, flip, swapped[st], person && [fx, fy]);
+        // as drawn, and at the end of the stage's 3% push-in round the middle of the frame
+        const P = 1.03,
+          [cx, cy] = [F.w / 2, F.h / 2],
+          one = (ox, oy, kk, aa, fx, fy, st) =>
+            Math.max(
+              still(ox, oy, kk, aa, fx, fy, st),
+              still(cx + (ox - cx) * P, cy + (oy - cy) * P, kk * P, aa, fx, fy, st),
+            );
+        const px = x + (f[0] - at[0]) * k * (flip ? -1 : 1),
+          py = top + (f[1] - at[1]) * k,
+          n = one(x, top, k, at, px, py, 0),
+          // after the cut the focus stays where it stood and the picture grows round it, no closer than the
+          // nails allow (with the push-in on top)
+          zc = nailZoom(c.pic, px, py, k * 1.03, f, flip, z);
+        cutZoom = zc;
+        // a page that could cut closer but loses its cut to the nails holds one frame too long
+        const lost = c.cut !== 0 && z >= LOOK.step && zc < LOOK.step ? 1e5 : 0;
+        return (
+          a +
+          lost +
+          (c.cut === 0 || zc < LOOK.step ? n : Math.max(n, one(px, py, k * zc, f, px, py, 1)))
+        );
+      }, 0));
     // the places tried: the focus anywhere in the middle band of the frame, the picture as it is and mirrored
     // (unless the post says), nearest the house place first; the first that clears wins, else the least covered
     let best = { n: Infinity, x: base, flip: !!c.flip, spot: [0, 0], alt: [{}, {}] };
@@ -473,11 +536,26 @@ W.cut = (() => {
             swapped = [{}, {}];
             cutZoom = z;
             const n = cover(t.x, t.flip, spot, top + dy);
-            if (n < best.n) best = { n, ...t, spot, alt: swapped, top: top + dy, z: cutZoom };
+            if (n < best.n)
+              best = { n, words: wordsCost, ...t, spot, alt: swapped, top: top + dy, z: cutZoom };
             if (n < 10) break search;
           }
     }
+    // a place the post set is judged the same way
+    if (c.x !== undefined) {
+      swapped = [{}, {}];
+      cutZoom = z;
+      const sp = c.spot ? spots(c)[c.spot] : spots(c)[0];
+      const n = cover(c.x, !!c.flip, sp, top);
+      best = { ...best, spot: sp, n, words: wordsCost, alt: swapped, z: cutZoom };
+    }
     const { x, flip, spot, alt } = best;
+    // words that melt into cloth of their own colour or cross a face at every place tried are a fault the film
+    // reports: the engine passed them as the least bad, and the reviewer failed them (19 Dec 2026)
+    if (c.scene === 'page' && best.words >= 10 && best.n < 1e9)
+      fault(
+        `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}): at every place tried the Thai line, the tag or the accent word melts into the picture or crosses a face, or the cut closer is lost to the nails`,
+      );
     // a place that still shows a cut edge or puts a nail off the frame is a fault the film reports, not a choice
     const at0 = best.top ?? top,
       where = `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'})`;
@@ -491,8 +569,9 @@ W.cut = (() => {
   const placing = {};
   const faults = [],
     fault = (m) => faults.includes(m) || faults.push(m);
-  // the zoom the cut may take at the place being tried
-  let cutZoom = 1;
+  // the zoom the cut may take at the place being tried, and what its words alone cost there
+  let cutZoom = 1,
+    wordsCost = 0;
   // whether the box takes the brand's other colour before and after the cut
   let swapped = [{}, {}];
   // the focus of a cut-out, kept in the middle band of the frame and held still at the cut: c.at, else the
@@ -523,32 +602,137 @@ W.cut = (() => {
       x = c.before ? 1 : go(b, 0, 0.6);
     return `<div style="inset:0;opacity:${x};transform:translateY(${(1 - x) * 60}px)">${pic(c.pic, px, py, Math.min(q.k * z, sharpOf(c.pic)), { at: f, flip: q.flip })}</div>`;
   };
-  // a photograph with its own background: a window under the headline
+  // a photograph with its own background: under the headline, edge to edge and down to the frame's foot, the
+  // Thai line and the tag standing on it. A boxed window left a bare band of ground under it that read as pasted
+  // (founder's reviewers, 19 Dec 2026)
   const windowed = (c, cut) => {
-    const top = headBottom() + 40,
-      bottom = F.label - 30;
-    return photo(c.pic, 60, top, 960, bottom - top, {
+    const top = headBottom() + 40;
+    return photo(c.pic, 0, top, F.w, F.h - top, {
       cx: c.at?.[0],
       cy: c.at?.[1],
-      k: cut ? c.zoom || LOOK.closer : 1,
+      k: cut ? closer(c) : 1,
     });
   };
-  // how much closer the picture can come at the cut and stay sharp; below LOOK.step the cut is left out and the
-  // page must be short (pages under 3.5 s, as A2's are), or the picture needs a bigger master
-  const closer = (c) => {
+  // where the words of a photograph's page stand: the caption spot where the Thai line, the tag and the accent
+  // melt least into the photograph, before and after the cut, as stage.js photo() lays it in its window.
+  // { spot, alt: [before, after] }; a page with no clean spot is a fault
+  const shots = {};
+  const photoWords = (c) => {
+    const key = `${F.h}|${JSON.stringify(c)}`;
+    if (shots[key]) return shots[key];
     const p = LIB[c.pic],
-      want = c.zoom || LOOK.closer,
-      can = p.cut ? Math.min(want, sharpOf(c.pic) / placed(c).k, placed(c).z) : want;
+      top = headBottom() + 40,
+      H = F.h - top,
+      o = body(c.pic, true),
+      z = c.cut !== 0 ? closer(c) : 1,
+      cl2 = (v, lo, hi) => Math.min(Math.max(v, lo), hi),
+      at = (kz) => {
+        const k = kz * Math.max(F.w / 1200, H / p.h);
+        return [
+          k,
+          [
+            cl2(c.at?.[0] ?? 600, F.w / 2 / k, 1200 - F.w / 2 / k),
+            cl2(c.at?.[1] ?? p.h / 2, H / 2 / k, p.h - H / 2 / k),
+          ],
+        ];
+      };
+    let best = null;
+    for (const sp of c.spot ? [spots(c)[c.spot]] : spots(c)) {
+      const alt = [{}, {}],
+        n = Math.max(
+          ...[1, z].map((kz, i) => {
+            const [k, a] = at(kz);
+            return wordCost(
+              o,
+              c.pic,
+              zones(c, sp),
+              F.w / 2,
+              top + H / 2,
+              k,
+              a,
+              false,
+              alt[i],
+              null,
+            );
+          }),
+        );
+      if (!best || n < best.n) best = { spot: sp, alt, n };
+      if (n < 10) break;
+    }
+    if (best.n >= 10)
+      fault(
+        `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}): the Thai line, the tag or the accent word melts into the photograph at every spot`,
+      );
+    return (shots[key] = best);
+  };
+  // how much closer the picture can come at the cut and stay sharp; below LOOK.step the cut is left out and the
+  // page must be short (pages under 3.5 s, as A2's are), or the picture needs a bigger master. A person cuts in
+  // as A2 does: close enough to fill the frame to its top, where the headline stood (personCut)
+  const closer = (c) => {
+    const p = LIB[c.pic];
+    if (p.cut && subject(c.pic) === 'person') return personCut(c).z;
+    const want = c.zoom || LOOK.closer,
+      can = p.cut
+        ? Math.min(want, sharpOf(c.pic) / placed(c).k, placed(c).z)
+        : Math.min(want, sharpOf(c.pic) / (F.w / 1200));
     return can >= LOOK.step ? can : 1;
   };
-  // where the top of the body stands in the frame after the cut closer
-  const topAfter = (c) => {
+  // the cut of a person: at the cut the headline leaves, and the person, come closer round its focus, must fill
+  // the frame up to its top (or, failing that, the headline stays where the head leaves it readable): a cut that only grows a little left 300 to 480 px of bare sky where the headline had
+  // been, and a headline kept stood behind the head (founder's reviewers, 19 Dec 2026). The least zoom from the
+  // house's that fills it, stays sharp, keeps every nail inside and leaves the Thai line and the tag clean; with
+  // none, no cut, and the page must be short. { z, alt }: the zoom, and which boxes take the other colour after it
+  const cuts = {};
+  const personCut = (c) => {
+    const key = `${F.h}|${JSON.stringify(c)}`;
+    if (cuts[key]) return cuts[key];
     const q = placed(c),
       f = focus(c),
       o = body(c.pic),
+      px = q.x + (f[0] - q.at[0]) * q.k * (q.flip ? -1 : 1),
       py = q.top + (f[1] - q.at[1]) * q.k,
-      kk = Math.min(q.k * closer(c), sharpOf(c.pic));
-    return py + (o.y - f[1]) * kk;
+      most = nailZoom(c.pic, px, py, q.k * 1.03, f, q.flip, sharpOf(c.pic) / q.k),
+      from = Math.max(c.zoom || LOOK.closer, LOOK.step);
+    let got = { z: 1, alt: {} };
+    if (c.cut !== 0)
+      for (let z = from; z <= most + 1e-9; z += 0.05) {
+        if (bareTop(o, px, py, q.k * z, f, q.flip) > LOOK.emptyBand * F.h) continue;
+        const alt = {},
+          n = wordCost(
+            o,
+            c.pic,
+            zones({ ...c, accent: undefined }, q.spot),
+            px,
+            py,
+            q.k * z,
+            f,
+            q.flip,
+            alt,
+            [px, py],
+          );
+        if (n < 10) {
+          got = { z, alt };
+          break;
+        }
+      }
+    // failing that, the house's cut with the headline kept on, when the head, come closer, leaves its letters light
+    // behind them (stage.js stands()) and the words clean: the headline then fills the sky over the person
+    if (got.z === 1 && c.cut !== 0 && from <= most + 1e-9 && c.head) {
+      const kz = q.k * from,
+        dark = o.busy(
+          headBox(c.head),
+          px,
+          py,
+          kz,
+          f,
+          q.flip,
+          (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 100,
+        ),
+        alt = {},
+        n = wordCost(o, c.pic, zones(c, q.spot), px, py, kz, f, q.flip, alt, [px, py]);
+      if (dark <= 0.02 && n < 10) got = { z: from, alt, head: true };
+    }
+    return (cuts[key] = got);
   };
   // a page: the headline, the picture, the accent word and the Thai line. Part way through (c.cut of its beats)
   // the picture cuts closer, so the frame changes while the page is read. A person stands in front of the
@@ -558,9 +742,8 @@ W.cut = (() => {
     const cut = c.cut !== 0 && closer(c) > 1 && b >= c.beats * (c.cut ?? LOOK.cutAt),
       p = LIB[c.pic],
       person = p.cut && subject(c.pic) === 'person',
-      // the headline leaves at the cut only when the person, come closer, fills the frame up to it; a cut that
-      // only grows a little would otherwise leave the top bare sky (founder's reviewers, 19 Dec 2026)
-      words = !(person && cut && topAfter(c) <= headBottom());
+      // at the cut a person fills the frame up to its top (personCut), and the headline and the accent leave
+      words = !(person && cut && !personCut(c).head);
     return (
       ground() +
       (p.cut
@@ -569,9 +752,17 @@ W.cut = (() => {
           : figure(c, b, cut) + head(c.head, b)
         : windowed(c, cut) + head(c.head, b)) +
       at2(
-        p.cut ? placed(c).spot : null,
+        p.cut ? placed(c).spot : photoWords(c).spot,
         (c.accent && words ? accent(c.accent, b, c.beats * LOOK.accentAt) : '') +
-          line(c.line, b, p.cut ? placed(c).alt[cut ? 1 : 0] : {}),
+          line(
+            c.line,
+            b,
+            p.cut
+              ? person && cut
+                ? personCut(c).alt
+                : placed(c).alt[cut ? 1 : 0]
+              : photoWords(c).alt[cut ? 1 : 0],
+          ),
       )
     );
   };
@@ -587,14 +778,44 @@ W.cut = (() => {
       most = Math.min(
         sharpOf(c.pic) / fill,
         nb ? (F.w - 2 * LOOK.nailMargin) / ((nb[2] - nb[0]) * fill * 1.03) : Infinity,
+      ),
+      kz = Math.max(1, Math.min(z, most)),
+      k = kz * fill,
+      at = [
+        Math.min(Math.max(f[0], F.w / 2 / k), 1200 - F.w / 2 / k),
+        Math.min(Math.max(f[1], F.h / 2 / k), p.h - F.h / 2 / k),
+      ];
+    // the words where they melt least, judged on the photograph's own pixels
+    const w = closeWords(body(c.pic, true), c.pic, said, F.w / 2, F.h / 2, k, at, false);
+    if (w.n >= 10)
+      fault(
+        `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}, close): the Thai line or the tag melts into the photograph at every spot`,
       );
     return (
-      photo(c.pic, 0, 0, F.w, F.h, { cx: f[0], cy: f[1], k: Math.max(1, Math.min(z, most)) }) +
-      line(said, 1)
+      photo(c.pic, 0, 0, F.w, F.h, { cx: f[0], cy: f[1], k: kz }) +
+      at2(w.spot, line(said, 1, w.alt))
+    );
+  };
+  // a close of a hand picture looks at its nails: a focus the post set off the nails leaves them in a corner
+  const aimsOff = (c) => {
+    const nb = nailBox(c.pic);
+    return !!(
+      nb &&
+      c.at &&
+      !(
+        c.at[0] >= nb[0] - 40 &&
+        c.at[0] <= nb[2] + 40 &&
+        c.at[1] >= nb[1] - 40 &&
+        c.at[1] <= nb[3] + 40
+      )
     );
   };
   // a page of no words: the same picture closer still, the Thai line of the page before kept on
   const close = (c) => {
+    if (aimsOff(c))
+      fault(
+        `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}, close): its "at" lies off the nails: a close looks at the nails`,
+      );
     const p = LIB[c.pic],
       z = c.zoom || LOOK.zoom,
       said = c.line ?? c.before?.line ?? '';
@@ -642,21 +863,24 @@ W.cut = (() => {
     }
     // a close fills its frame as A2's do: no band of bare ground over the picture deeper than LOOK.emptyBand of
     // the frame. The shop's work then fills it as its photograph; anything else is a fault to choose against
-    const bare = best.y + (o.y - f[1]) * best.kk;
+    const bare = bareTop(o, best.x, best.y, best.kk, f, q.flip);
     if (bare > LOOK.emptyBand * F.h) {
       if (p.kind === 'work') return photoClose(c, p, z, said);
       fault(
         `${where}: the close leaves ${Math.round((bare / F.h) * 100)}% of the frame bare ground above the picture`,
       );
     }
-    // the tag turns the brand's other colour where it would melt into cloth of its own (founder, 19 Dec 2026)
-    const tz = zones({ line: said }).find((zn) => zn.name === 'tag'),
-      tagAlt =
-        tz.alt && o.busy(tz.r, best.x, best.y, best.kk, f, q.flip, tz.melt, tz.holes) > LOOK.melt;
+    // the words stand where they melt least, each box taking the brand's other colour where it would melt into
+    // cloth of its own (founder, 19 Dec 2026), and never on a face
+    const w = closeWords(o, c.pic, said, best.x, best.y, best.kk, f, q.flip);
+    if (w.n >= 10)
+      fault(
+        `${where}: the Thai line or the tag melts into the picture or crosses a face at every spot`,
+      );
     return (
       ground() +
       pic(c.pic, best.x, best.y, best.kk, { at: f, flip: q.flip }) +
-      line(said, 1, { tag: tagAlt })
+      at2(w.spot, line(said, 1, w.alt))
     );
   };
   const scene = (b) => spans.find((s) => b < s.to) || spans[spans.length - 1];

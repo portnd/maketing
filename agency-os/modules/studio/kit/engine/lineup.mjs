@@ -1,6 +1,6 @@
 // node engine/lineup.mjs <post id>   Puts a finished piece among the reference pieces, unnamed, for a reviewer who did not make it.
-// Writes review/<n>/ with folders A to D, sheet.html, brand.json, REVIEW.md, key.json to open last, and all/ with
-// every file of the new piece for part two.
+// Writes review/<n>/ with folders A to D, sheet.html, brand.json, REVIEW.md and key.json to open last. The key
+// names the new piece's folder, out/<id>/, whose every file part two judges.
 // The folder is numbered, never named after the piece: its name would tell the reviewer which one is new.
 // Judged alone, the reference pieces are refused too; judged among them, a piece shows where it stands.
 import { randomInt } from 'crypto';
@@ -112,15 +112,23 @@ function build(root, id) {
     path.join(dir, 'sheet.html'),
     `<style>body{margin:24px;background:#777;font:40px sans-serif}section{display:flex;gap:16px;margin-bottom:32px}img,video{height:520px}</style>${rows.join('')}`,
   );
-  // Every file of the new piece, for part two once the key is open: the blind sheet shows only as many pages as
-  // the reference pieces have, so a fault on another story would go unseen (founder's reviewers, 19 Dec 2026)
-  fs.mkdirSync(path.join(dir, 'all'), { recursive: true });
-  for (const f of everyFile(fs.readdirSync(from)))
-    fs.copyFileSync(path.join(from, f), path.join(dir, 'all', f));
   fs.copyFileSync(path.join(root, 'brand.json'), path.join(dir, 'brand.json'));
   fs.copyFileSync(path.join(root, 'guide/REVIEW.md'), path.join(dir, 'REVIEW.md'));
+  // Every file of the new piece is named in the key, for part two once the key is open: the blind sheet shows
+  // only as many pages as the reference pieces have, so a fault on another story would go unseen. A copy beside
+  // the sheet would let a reviewer match the new piece before judging it blind (founder's reviewers, 19 Dec 2026)
   const key = Object.entries(who).map(([letter, name]) => [letter, name ?? `THE NEW PIECE: ${id}`]);
-  fs.writeFileSync(path.join(dir, 'key.json'), JSON.stringify(Object.fromEntries(key), null, 1));
+  fs.writeFileSync(
+    path.join(dir, 'key.json'),
+    JSON.stringify(
+      {
+        ...Object.fromEntries(key),
+        files: everyFile(fs.readdirSync(from)).map((f) => path.relative(dir, path.join(from, f))),
+      },
+      null,
+      1,
+    ),
+  );
   return path.relative(root, dir);
 }
 

@@ -23,13 +23,20 @@ const load = ({ cut, look, lib }) => {
         return `<${name}>`;
       };
   let drawn = null;
-  const keep = Object.entries(lib)
-    .filter(([, p]) => p.cut)
-    .map(([id, p]) => ({
-      src: `../pictures/${id}-cut.png`,
-      sheet: p.sheet,
+  // as the stage keeps them: a cut-out and its photograph, or the photograph alone
+  const keep = Object.entries(lib).flatMap(([id, p]) => [
+    ...(p.cut
+      ? [{ src: `../pictures/${id}-cut.png`, sheet: p.sheet, naturalWidth: p.px ?? 1200 }]
+      : []),
+    {
+      src: `../pictures/${id}.jpg`,
+      sheet:
+        p.photoSheet ||
+        (p.cut ? sheet(p.h, [0, 0, 1200, p.h], [137, 221, 250]) : p.sheet) ||
+        sheet(p.h, [0, 0, 1200, p.h], p.rgb),
       naturalWidth: p.px ?? 1200,
-    }));
+    },
+  ]);
   const ctx = {
     W: {},
     POST: { cut },
@@ -63,7 +70,17 @@ const load = ({ cut, look, lib }) => {
               data = new Uint8ClampedArray(w * h * 4);
             for (let y = 0; y < h; y++)
               for (let x = 0; x < w; x++)
-                if (x >= x0 && x < x1 && y >= y0 && y < y1) {
+                if (
+                  img.sheet.parts
+                    ? img.sheet.parts.some(
+                        ([a0, b0, a1, b1]) =>
+                          x >= (a0 * w) / 1200 &&
+                          x < (a1 * w) / 1200 &&
+                          y >= (b0 * w) / 1200 &&
+                          y < (b1 * w) / 1200,
+                      )
+                    : x >= x0 && x < x1 && y >= y0 && y < y1
+                ) {
                   const i = 4 * (y * w + x),
                     // only brightness() of a filter is modelled
                     lift = +(drawn.filter.match(/brightness\(([\d.]+)\)/)?.[1] ?? 1),
@@ -111,8 +128,9 @@ test('the cut lays its scenes end to end and keys a story in every scene, two in
 });
 
 test('a person stands in front of the headline; at the cut inside the page the headline leaves and the line stays', () => {
+  // a sharp picture cut far closer fills the frame to its top, as A2 does
   const { world, calls } = load({
-    lib: { p: tall },
+    lib: { p: { ...tall, px: 6000, sheet: sheet(2000, [300, 40, 900, 2000], [200, 160, 140]) } },
     cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว' }],
   });
   const order = () => calls.filter(([n]) => n === 'text' || n === 'pic').map(([n]) => n);
@@ -122,6 +140,62 @@ test('a person stands in front of the headline; at the cut inside the page the h
   world.draw(7);
   assert.deepEqual(order(), ['pic']);
   assert.equal(calls.find(([n]) => n === 'say')[1], 'จองคิว');
+});
+
+test('a person cuts in until it fills the frame to its top, as A2 does, or not at all', () => {
+  const small = load({
+    lib: { p: tall },
+    cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว' }],
+  });
+  small.world.draw(2);
+  const k1 = small.calls.find(([n]) => n === 'pic')[4];
+  small.calls.length = 0;
+  small.world.draw(8);
+  // a 1200 px master cannot come close enough to fill the top, and its dark body would stand behind the headline:
+  // no cut, and the headline stays
+  assert.equal(small.calls.find(([n]) => n === 'pic')[4], k1);
+  assert.ok(small.calls.some(([n, t]) => n === 'text' && t === 'Nails'));
+  // a light one cuts the house's step closer and keeps the headline, which fills the sky over it
+  const light = load({
+    lib: { p: { ...tall, px: 1300, sheet: sheet(2000, [300, 40, 900, 2000], [230, 200, 180]) } },
+    cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว' }],
+  });
+  light.world.draw(2);
+  const l1 = light.calls.find(([n]) => n === 'pic')[4];
+  light.calls.length = 0;
+  light.world.draw(8);
+  assert.ok(light.calls.find(([n]) => n === 'pic')[4] / l1 >= 1.12);
+  assert.ok(light.calls.some(([n, t]) => n === 'text' && t === 'Nails'));
+  // skin-coloured, so the words stay clean however close it comes
+  const sharp = load({
+    lib: { p: { ...tall, px: 6000, sheet: sheet(2000, [300, 40, 900, 2000], [200, 160, 140]) } },
+    cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว' }],
+  });
+  sharp.world.draw(8);
+  const [, , , y, k, o] = sharp.calls.find(([n]) => n === 'pic');
+  // a sharp master comes close enough that the body's top lies within 12% of the frame's top
+  assert.ok(y + (40 - o.at[1]) * k <= 0.12 * 1920 + 1, `top at ${y + (40 - o.at[1]) * k}`);
+  assert.ok(!sharp.calls.some(([n, t]) => n === 'text' && t === 'Nails'));
+});
+
+test('the headline stays at the cut when the person leaves bare sky over it, though a raised arm reaches the top', () => {
+  // a narrow arm runs up to the sheet's top over one side; the body under it starts far lower
+  const arm = {
+    ...person,
+    sheet: {
+      ...sheet(2000, [300, 0, 900, 2000]),
+      parts: [
+        [300, 0, 380, 2000],
+        [300, 700, 900, 2000],
+      ],
+    },
+  };
+  const { world, calls } = load({
+    lib: { p: arm },
+    cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว' }],
+  });
+  world.draw(8);
+  assert.ok(calls.some(([n, t]) => n === 'text' && t === 'Nails'));
 });
 
 test('a person is measured from its pixels: the top of its body sits under the headline, the rest runs off the foot', () => {
@@ -172,11 +246,12 @@ test('with no clear place the person stands where the least of it is covered, fo
   assert.ok(x >= 0.3 * 1080 - 1 && x <= 0.68 * 1080 + 17, `stands at ${x}`);
 });
 
-test('a page cuts closer only when the picture can grow a visible step and stay sharp', () => {
-  const big = { ...person, sheet: sheet(2000, [300, 600, 900, 2000]) };
+test('a page of hands cuts closer only when the picture can grow a visible step and stay sharp', () => {
+  const h = { subject: 'hands' },
+    big = { ...person, ...h, sheet: sheet(2000, [300, 600, 900, 2000]) };
   for (const [lib, cuts] of [
-    [{ p: tall }, true],
-    [{ p: person }, true],
+    [{ p: { ...tall, ...h } }, true],
+    [{ p: { ...person, ...h } }, true],
     [{ p: big }, false],
   ]) {
     const { world, calls } = load({
@@ -190,16 +265,13 @@ test('a page cuts closer only when the picture can grow a visible step and stay 
     const k2 = calls.find(([n]) => n === 'pic')[4];
     assert.ok(k1 <= 0.97 && k2 <= 0.97 + 1e-9);
     assert.equal(k2 / k1 >= 1.12, cuts, `${k1} -> ${k2}`);
-    // without a cut the headline stays
-    assert.equal(
-      calls.some(([n, t]) => n === 'text' && t === 'Nails'),
-      !cuts,
-    );
+    // hands stand under the headline, which stays
+    assert.ok(calls.some(([n, t]) => n === 'text' && t === 'Nails'));
   }
 });
 
 test('a 2400 px master may be drawn twice as large as a 1200 px one and still cut closer', () => {
-  const big = { ...person, sheet: sheet(2000, [300, 600, 900, 2000]) };
+  const big = { ...person, subject: 'hands', sheet: sheet(2000, [300, 600, 900, 2000]) };
   const sizes = [1200, 2400].map((px) => {
     const { world, calls } = load({
       lib: { p: { ...big, px } },
@@ -281,9 +353,9 @@ test('a close keeps the line of the page before and draws the picture closer', (
   assert.ok(kClose > kPage * 1.1 && kClose <= 0.97, `${kPage} -> ${kClose}`);
 });
 
-test('the brand look overrides the defaults, and a photo with its own ground sits in a window', () => {
+test('the brand look overrides the defaults, and a photo with its own ground runs under the headline to the foot', () => {
   const { world, calls } = load({
-    lib: { s: { kind: 'shop', h: 1600 } },
+    lib: { s: { kind: 'shop', h: 1600, px: 3000 } },
     look: { ground: '#f7f3ee', headline: { size: 200 } },
     cut: [{ scene: 'page', beats: 8, pic: 's', head: 'Hello' }],
   });
@@ -292,10 +364,21 @@ test('the brand look overrides the defaults, and a photo with its own ground sit
   // a brand that sets one part of the headline keeps the house's other parts
   const head = calls.find(([n, t]) => n === 'text' && t === 'Hello');
   assert.ok(head[4] <= 200 && /^600 /.test(head[5]));
-  assert.ok(calls.some(([n]) => n === 'photo'));
+  // edge to edge and down to the foot of the frame: no bare band of ground beside or under it
+  const [, , x, y, w, h] = calls.find(([n]) => n === 'photo');
+  assert.deepEqual([x, w, y + h], [0, 1080, 1920]);
   calls.length = 0;
   world.draw(7);
   assert.ok(calls.find(([n]) => n === 'photo')[6].k > 1);
+});
+
+test('a photograph too small to come closer and stay sharp holds its frame instead of cutting', () => {
+  const { world, calls } = load({
+    lib: { s: { kind: 'shop', h: 1600, px: 1200 } },
+    cut: [{ scene: 'page', beats: 8, pic: 's', head: 'Hello' }],
+  });
+  world.draw(7);
+  assert.equal(calls.find(([n]) => n === 'photo')[6].k, 1);
 });
 
 test("a white box that would melt into white cloth takes the brand's other box colour", () => {
@@ -633,4 +716,104 @@ test('a hand is never mirrored to clear the words; a person may be', () => {
   });
   world.draw(5);
   assert.equal(calls.find(([n]) => n === 'pic')[5].flip, false);
+});
+
+test('words that melt into the picture at every place are a fault the film reports, on a page and in a close (reviewers, 19 Dec 2026)', () => {
+  const white = {
+    kind: 'stock',
+    cut: true,
+    h: 1600,
+    sheet: sheet(1600, [0, 0, 1200, 1600], [245, 245, 245]),
+  };
+  const page = load({
+    lib: { h: white },
+    look: { caption: { alt: null }, tag: { alt: null } },
+    cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', line: 'จองคิว', cut: 0 }],
+  });
+  page.world.draw(5);
+  assert.ok(
+    page.world.faults.some((f) => f.includes('melts into the picture')),
+    page.world.faults.join('; '),
+  );
+  const close = load({
+    lib: { h: white },
+    look: { caption: { alt: null }, tag: { alt: null } },
+    cut: [{ scene: 'close', beats: 3, pic: 'h', line: 'จองคิว' }],
+  });
+  close.world.draw(1);
+  assert.ok(
+    close.world.faults.some((f) => f.includes('melts into the picture')),
+    close.world.faults.join('; '),
+  );
+});
+
+test('the words never stand on the face the library marks; a face under every place is a fault', () => {
+  // the face box covers the whole sheet, so every caption spot falls on it
+  const faced = {
+    ...person,
+    face: [0, 0, 1200, 2000],
+    sheet: sheet(2000, [300, 200, 900, 2000], [120, 90, 70]),
+  };
+  const { world } = load({
+    lib: { p: faced },
+    cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว', cut: 0 }],
+  });
+  world.draw(5);
+  assert.ok(
+    world.faults.some((f) => f.includes('crosses a face')),
+    world.faults.join('; '),
+  );
+  // a face high on the sheet leaves the words free
+  const high = load({
+    lib: { p: { ...faced, face: [450, 200, 750, 500] } },
+    cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว', cut: 0 }],
+  });
+  high.world.draw(5);
+  assert.deepEqual([...high.world.faults], []);
+});
+
+test('a close of a hand that looks away from its nails is a fault (reviewer, 19 Dec 2026)', () => {
+  const nailed = { ...hands, kind: 'stock', nailBox: [300, 500, 700, 900] };
+  for (const [at, off] of [
+    [[820, 1300], true],
+    [[500, 700], false],
+  ]) {
+    const { world } = load({
+      lib: { h: nailed },
+      cut: [{ scene: 'close', beats: 3, pic: 'h', at }],
+    });
+    world.draw(1);
+    assert.equal(
+      world.faults.some((f) => f.includes('lies off the nails')),
+      off,
+      world.faults.join('; '),
+    );
+  }
+});
+
+test("the words on a shop photograph move off a white part of it, judged on the photograph's own pixels", () => {
+  // the photograph is white in its lower left, where the house place puts the Thai line and the tag
+  const shot = {
+    kind: 'shop',
+    h: 1600,
+    px: 3000,
+    sheet: sheet(1600, [0, 700, 640, 1600], [245, 245, 245]),
+  };
+  const { world } = load({
+    lib: { s: shot },
+    // a sky ground: the white box is no colour of the ground (a photograph has no ground showing through it)
+    look: { ground: '#89ddfa', caption: { alt: null } },
+    cut: [{ scene: 'page', beats: 8, pic: 's', head: 'Hello', line: 'จองคิว' }],
+  });
+  const html = String(world.draw(2));
+  assert.match(html, /translate\((?!0px,0px)/);
+  assert.deepEqual([...world.faults], []);
+  // white all over: no spot is clean, and the film says so
+  const white = load({
+    lib: { s: { ...shot, sheet: sheet(1600, [0, 0, 1200, 1600], [245, 245, 245]) } },
+    look: { caption: { alt: null }, tag: { alt: null } },
+    cut: [{ scene: 'page', beats: 8, pic: 's', head: 'Hello', line: 'จองคิว' }],
+  });
+  white.world.draw(2);
+  assert.ok(white.world.faults.some((f) => f.includes('melts into the photograph')));
 });

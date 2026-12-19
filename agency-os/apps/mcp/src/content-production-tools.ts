@@ -100,7 +100,9 @@ const plan = z.object({
     .array(planLine)
     .min(MIN_PLAN_REJECTED)
     .max(MAX_PLAN_LINES)
-    .describe('The other directions you drew, each with why it lost'),
+    .describe(
+      'The other directions you drew, each with why it lost; for a locked look, the other cuts you tried (pictures, order, words), each with why it lost',
+    ),
   look,
   material: z
     .array(planLine)
@@ -264,7 +266,7 @@ export function registerContentProductionTools(
     {
       title: 'Write down what the piece will be',
       description:
-        'For an order of kind make or fix from take_production_job, after you drew three directions and chose one, before you make it. A new piece cannot be submitted without it. The look is recorded, not compared: pieces of a brand may share it. Saving again replaces it, and keeps the order yours for two more hours.',
+        'For an order of kind make or fix from take_production_job, once you chose the plan (the cut sheet for a locked look, else one of three directions), before you make it. A new piece cannot be submitted without it. The look is recorded, not compared: pieces of a brand may share it. Saving again replaces it, and keeps the order yours for two more hours.',
       inputSchema: {
         tenantId: z.uuid().describe('tenantId of the order'),
         brandId: z.uuid().describe('brandId of the order'),

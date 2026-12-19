@@ -70,15 +70,16 @@ test('the folder for the reviewer names nobody outside the key', () => {
   );
   assert.equal(fs.readFileSync(path.join(dir, letter, 'clip.mp4'), 'utf8'), 'the new clip');
   assert.doesNotMatch(fs.readFileSync(path.join(dir, 'sheet.html'), 'utf8'), /new|one|two|three/);
-  // every file of the new piece waits in all/ for part two, the stories the blind sheet left out included
-  assert.deepEqual(fs.readdirSync(path.join(dir, 'all')).sort(), [
-    '10-new.mp4',
-    'feed-1.jpg',
-    'feed-2.jpg',
-    'story-1.jpg',
-    'story-2.jpg',
-    'story-3.jpg',
-  ]);
+  // the key names every file of the new piece for part two, the stories the blind sheet left out included; nothing
+  // beside the sheet copies them, so the new piece cannot be matched before the key is open
+  assert.deepEqual(
+    [...key.files].sort(),
+    ['10-new.mp4', 'feed-1.jpg', 'feed-2.jpg', 'story-1.jpg', 'story-2.jpg', 'story-3.jpg'].map(
+      (f) => path.join('..', '..', 'out', '10-new', f),
+    ),
+  );
+  for (const f of key.files) assert.ok(fs.existsSync(path.join(dir, f)), f);
+  assert.ok(!fs.existsSync(path.join(dir, 'all')));
   fs.rmSync(root, { recursive: true });
 });
 
