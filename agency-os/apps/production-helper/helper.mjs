@@ -21,6 +21,7 @@ import {
   supportDir,
   TOKEN,
   trouble,
+  holdLock,
 } from './lib.mjs';
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -74,6 +75,9 @@ export function start(config, deps = {}) {
   if (!claude) throw new Error('Claude Code is not on this computer: open the Claude app once');
   fs.mkdirSync(config.jobsDir, { recursive: true });
   fs.mkdirSync(config.logDir, { recursive: true });
+  // two helpers on one key share its call budget and could start the same order twice (19 Dec 2026)
+  if (!holdLock(config.jobsDir, deps.pid))
+    throw new Error(`another helper already runs on this computer (${config.jobsDir}/helper.pid)`);
   prune(config.jobsDir, 1);
   prune(config.logDir, 14);
   const running = new Map();

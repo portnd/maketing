@@ -16,6 +16,7 @@ import {
   prune,
   RETRY_MS,
   trouble,
+  holdLock,
 } from '../lib.mjs';
 
 const T = '01938f3e-0000-7000-8000-000000000001';
@@ -154,4 +155,21 @@ test('says why Claude could not work', () => {
   assert.match(trouble('Not logged in · Please run /login'), /not signed in/);
   assert.match(trouble('You have hit your usage limit'), /usage limit/);
   assert.equal(trouble('done'), undefined);
+});
+
+test('lets only one helper run on a computer', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'helper-lock-'));
+  assert.equal(
+    holdLock(dir, 100, () => true),
+    true,
+  );
+  assert.equal(
+    holdLock(dir, 200, () => true),
+    false,
+  );
+  assert.equal(
+    holdLock(dir, 200, () => false),
+    true,
+  );
+  fs.rmSync(dir, { recursive: true });
 });

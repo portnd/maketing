@@ -125,6 +125,27 @@ export function choose(
     .slice(0, room);
 }
 
+/** True when this process may run as the computer's one helper: no other live helper holds the folder. */
+export function holdLock(dir, pid = process.pid, alive = isAlive) {
+  const file = path.join(dir, 'helper.pid');
+  let other = NaN;
+  try {
+    other = Number.parseInt(fs.readFileSync(file, 'utf8'), 10);
+  } catch {}
+  if (Number.isInteger(other) && other !== pid && alive(other)) return false;
+  fs.writeFileSync(file, `${pid}\n`);
+  return true;
+}
+
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+}
+
 /** Why Claude could not work, read from the start of its log; undefined when nothing is known. */
 export function trouble(log) {
   if (/Not logged in|Please run \/login|Invalid API key|OAuth token has expired/i.test(log))
