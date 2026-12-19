@@ -11,6 +11,7 @@ import {
   type ProductionStep,
 } from '../domain/production.js';
 import type { ProductionPlan } from '../domain/production-plan.js';
+import { DEFAULT_STYLE, PRODUCTION_STYLE_IDS } from '../domain/production-style.js';
 import { narrow } from './narrow.js';
 
 const ACTOR_TYPES: readonly ActorType[] = ['user', 'agent', 'system'];
@@ -41,12 +42,20 @@ function toSteps(value: unknown): ProductionStep[] {
 }
 
 function toJob(row: Selectable<ContentProductionJobs>, tenantId: TenantId): ProductionJob {
+  const kind = narrow(PRODUCTION_KINDS, row.kind, 'production kind');
   return {
     id: row.id as ProductionJobId,
     tenantId,
     brandId: row.brand_id as BrandId,
     itemId: row.item_id as ContentItemId | null,
-    kind: narrow(PRODUCTION_KINDS, row.kind, 'production kind'),
+    kind,
+    // A piece written by code older than 0067 names none: it is made in the default.
+    style:
+      row.style !== null
+        ? narrow(PRODUCTION_STYLE_IDS, row.style, 'production style')
+        : kind === 'ideas'
+          ? null
+          : DEFAULT_STYLE,
     status: narrow(PRODUCTION_STATUSES, row.status, 'production status'),
     attempts: Number(row.attempts),
     note: row.note,
@@ -95,6 +104,7 @@ export function productionJobStore(trx: ScopedTransaction, tenantId: TenantId): 
           brand_id: job.brandId,
           item_id: job.itemId,
           kind: job.kind,
+          style: job.style,
           requested_by_type: job.requestedBy.type,
           requested_by_id: job.requestedBy.id,
           requested_at: job.requestedAt,

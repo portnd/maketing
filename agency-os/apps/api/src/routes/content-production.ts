@@ -8,6 +8,8 @@ import {
   MIN_PLAN_REJECTED,
   PRODUCTION_KINDS,
   PRODUCTION_STATUSES,
+  PRODUCTION_STYLE_IDS,
+  READY_PRODUCTION_STYLES,
 } from '@agency-os/content';
 import type { AppError, Result } from '@agency-os/kernel';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
@@ -43,12 +45,21 @@ const plan = z.strictObject({
   facts: z.array(z.strictObject({ says: planLine, source: planLine })).max(MAX_PLAN_LINES),
 });
 
+/** A style a piece may be ordered in now (modules/content PRODUCTION_STYLES). */
+export const orderStyle = z
+  .enum(READY_PRODUCTION_STYLES)
+  .describe('How the piece is arranged and paced, such as cutout-poster');
+
 /** An order as every route of the queue answers it. */
 export const jobView = z.object({
   id: z.uuid(),
   brandId: z.uuid(),
   itemId: z.uuid().optional().describe('Missing on an order for ideas'),
   kind: z.enum(PRODUCTION_KINDS),
+  style: z
+    .enum(PRODUCTION_STYLE_IDS)
+    .optional()
+    .describe('How the piece is arranged and paced; missing on an order for ideas'),
   status: z.enum(PRODUCTION_STATUSES),
   attempt: z.number().int().describe('Which try this is; 0 before anyone took it'),
   note: z.string().optional(),
@@ -131,9 +142,11 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
         summary: 'Order an item to be made or fixed',
         description:
           'An item that already waits or is being made keeps its order, so sending this twice is ' +
-          'safe. 409 once the item is in review or later.',
+          'safe. Without `style` the piece is made in the style of its last order, else the ' +
+          'default. 409 once the item is in review or later.',
         tags: ['content'],
         params: itemParams,
+        body: z.strictObject({ style: orderStyle.optional() }).nullish(),
         response: { 200: jobView },
       },
     },
@@ -143,6 +156,7 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
           requireTenantScope(request.principal),
           request.params.brandId,
           request.params.itemId,
+          request.body?.style,
         ),
       ),
   );

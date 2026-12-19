@@ -1,10 +1,17 @@
 import { z } from 'zod';
+import type { OrderStyle } from '../api/content-production-client';
 import { field } from './form-state';
 
 /**
  * Content Engine forms (ADR 0037). The limits mirror the API's so the writer sees a Thai message
  * on the field instead of a generic refusal; the API checks everything again.
  */
+
+/**
+ * The styles a piece may be ordered in now (modules/content PRODUCTION_STYLES), the default first.
+ * Doodle Room is planned and stays out until it is ready.
+ */
+export const ORDER_STYLES = ['cutout-poster'] as const satisfies readonly OrderStyle[];
 
 export const CONTENT_FORMATS = [
   'carousel',

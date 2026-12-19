@@ -47,7 +47,11 @@ function item(status: ContentItem['status']): ContentItem {
   return { ...created.value, status };
 }
 const order = (status: ContentItem['status']) =>
-  orderProduction(item(status), { id: 'job' as ProductionJobId, by: PERSON, now: NOW });
+  orderProduction(
+    item(status),
+    { id: 'job' as ProductionJobId, by: PERSON, now: NOW },
+    'cutout-poster',
+  );
 function queued(): ProductionJob {
   const ordered = order('idea');
   if (!ordered.ok) throw ordered.error;
@@ -62,6 +66,7 @@ describe('orderProduction', () => {
       brandId: 'brand',
       itemId: 'item',
       kind: 'make',
+      style: 'cutout-poster',
       status: 'queued',
       attempts: 0,
       note: null,
@@ -95,7 +100,7 @@ describe('orderIdeas', () => {
   it('is for the whole brand, not for one piece', () => {
     const brand = { tenantId: 'tenant' as TenantId, brandId: 'brand' as ContentItem['brandId'] };
     expect(orderIdeas(brand, { id: 'job' as ProductionJobId, by: PERSON, now: NOW })).toMatchObject(
-      { ...brand, kind: 'ideas', itemId: null, status: 'queued', attempts: 0 },
+      { ...brand, kind: 'ideas', itemId: null, style: null, status: 'queued', attempts: 0 },
     );
   });
 });

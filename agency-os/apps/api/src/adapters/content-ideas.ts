@@ -101,9 +101,14 @@ export function createContentIdeasAdapter(service: IdeaService): ContentIdeasPor
         }),
         ({ ideas }) => ({ saved: ideas.length }),
       ),
-    order: async (scope, brandId, ideaIds) =>
-      map(await service.order({ ...acting(scope, brandId), ideaIds }), (jobs) =>
-        jobs.map(toProductionJobDto),
+    order: async (scope, brandId, ideaIds, style) =>
+      map(
+        await service.order({
+          ...acting(scope, brandId),
+          ideaIds,
+          ...(style !== undefined && { style }),
+        }),
+        (jobs) => jobs.map(toProductionJobDto),
       ),
   };
 }

@@ -52,7 +52,26 @@ describe('orderIdeas', () => {
       state: { status: 'success' },
       redirectTo: `${CONTENT}?stage=making`,
     });
-    expect(calls.orderIdeas).toHaveBeenCalledWith(T, B, [I, J]);
+    expect(calls.orderIdeas).toHaveBeenCalledWith(T, B, [I, J], undefined);
+  });
+
+  it('passes the style on, and refuses one that is not ready', async () => {
+    const { api, ...calls } = stub();
+    const styled = (style: string) => {
+      const form = picks(I);
+      form.set('style', style);
+      return form;
+    };
+    expect((await orderIdeas(api, T, B, styled('cutout-poster'))).state.status).toBe('success');
+    expect(calls.orderIdeas).toHaveBeenCalledWith(T, B, [I], 'cutout-poster');
+    calls.orderIdeas.mockClear();
+    for (const style of ['doodle-room', 'vintage', '']) {
+      expect((await orderIdeas(api, T, B, styled(style))).state).toEqual({
+        status: 'error',
+        message: 'เลือกสไตล์จากรายการ',
+      });
+    }
+    expect(calls.orderIdeas).not.toHaveBeenCalled();
   });
 
   it('wants at least one, and only real ids', async () => {

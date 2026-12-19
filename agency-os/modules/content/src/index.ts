@@ -235,6 +235,14 @@ export {
   type ProductionPlan,
 } from './domain/production-plan.js';
 export {
+  DEFAULT_STYLE,
+  PRODUCTION_STYLE_IDS,
+  PRODUCTION_STYLES,
+  READY_PRODUCTION_STYLES,
+  type ProductionStyle,
+  type ProductionStyleId,
+} from './domain/production-style.js';
+export {
   MAX_PRODUCTION_NOTE_CHARS,
   PRODUCTION_KINDS,
   PRODUCTION_STATUSES,

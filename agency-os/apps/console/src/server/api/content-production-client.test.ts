@@ -38,12 +38,14 @@ describe('content production client', () => {
     await api.askForIdeas(TENANT, BRAND);
     await api.cancelIdeas(TENANT, BRAND);
     await api.orderIdeas(TENANT, BRAND, [ITEM]);
+    await api.orderIdeas(TENANT, BRAND, [ITEM], 'cutout-poster');
     expect(calls).toEqual([
-      `PUT ${C}/items/${ITEM}/production`,
+      `PUT ${C}/items/${ITEM}/production {}`,
       `POST ${C}/items/${ITEM}/production/cancel`,
       `PUT ${C}/ideas/research`,
       `POST ${C}/ideas/research/cancel`,
       `POST ${C}/ideas/order {"ideaIds":["${ITEM}"]}`,
+      `POST ${C}/ideas/order {"ideaIds":["${ITEM}"],"style":"cutout-poster"}`,
     ]);
   });
 

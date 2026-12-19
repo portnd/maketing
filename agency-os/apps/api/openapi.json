@@ -20655,6 +20655,11 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
                           "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                          "style": {
+                            "description": "How the piece is arranged and paced; missing on an order for ideas",
+                            "type": "string",
+                            "enum": ["cutout-poster", "doodle-room"]
+                          },
                           "status": {
                             "type": "string",
                             "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -20862,6 +20867,11 @@
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             },
                             "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                            "style": {
+                              "description": "How the piece is arranged and paced; missing on an order for ideas",
+                              "type": "string",
+                              "enum": ["cutout-poster", "doodle-room"]
+                            },
                             "status": {
                               "type": "string",
                               "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -21014,7 +21024,30 @@
       "put": {
         "summary": "Order an item to be made or fixed",
         "tags": ["content"],
-        "description": "An item that already waits or is being made keeps its order, so sending this twice is safe. 409 once the item is in review or later.",
+        "description": "An item that already waits or is being made keeps its order, so sending this twice is safe. Without `style` the piece is made in the style of its last order, else the default. 409 once the item is in review or later.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "style": {
+                        "type": "string",
+                        "enum": ["cutout-poster"],
+                        "description": "How the piece is arranged and paced, such as cutout-poster"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  { "type": "null" }
+                ]
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -21072,6 +21105,11 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["cutout-poster", "doodle-room"]
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -21269,6 +21307,11 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["cutout-poster", "doodle-room"]
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -21559,6 +21602,11 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["cutout-poster", "doodle-room"]
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -21773,6 +21821,11 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["cutout-poster", "doodle-room"]
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -21980,6 +22033,11 @@
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             },
                             "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                            "style": {
+                              "description": "How the piece is arranged and paced; missing on an order for ideas",
+                              "type": "string",
+                              "enum": ["cutout-poster", "doodle-room"]
+                            },
                             "status": {
                               "type": "string",
                               "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -22304,6 +22362,11 @@
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             },
                             "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                            "style": {
+                              "description": "How the piece is arranged and paced; missing on an order for ideas",
+                              "type": "string",
+                              "enum": ["cutout-poster", "doodle-room"]
+                            },
                             "status": {
                               "type": "string",
                               "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -22663,6 +22726,11 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["cutout-poster", "doodle-room"]
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -22850,6 +22918,11 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["cutout-poster", "doodle-room"]
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -22989,7 +23062,7 @@
       "post": {
         "summary": "Order the pieces of the picked ideas",
         "tags": ["content"],
-        "description": "Each idea becomes one media set in the production queue, all or none. An idea that was ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.",
+        "description": "Each idea becomes one media set in the production queue, all or none, made in `style` (the default when missing). An idea that was ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.",
         "requestBody": {
           "required": true,
           "content": {
@@ -23006,6 +23079,11 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
+                  },
+                  "style": {
+                    "type": "string",
+                    "enum": ["cutout-poster"],
+                    "description": "How the piece is arranged and paced, such as cutout-poster"
                   }
                 },
                 "required": ["ideaIds"],
@@ -23066,6 +23144,11 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
                           "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                          "style": {
+                            "description": "How the piece is arranged and paced; missing on an order for ideas",
+                            "type": "string",
+                            "enum": ["cutout-poster", "doodle-room"]
+                          },
                           "status": {
                             "type": "string",
                             "enum": ["queued", "working", "blocked", "done", "cancelled"]

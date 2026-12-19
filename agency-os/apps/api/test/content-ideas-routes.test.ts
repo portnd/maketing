@@ -122,9 +122,11 @@ describe('content ideas routes', () => {
   it('passes the findings and the picks on as they came', async () => {
     expect((await send(SAVE)).json()).toEqual({ saved: 3 });
     expect((await send(ORDER)).json()).toEqual({ jobs: [productionJobDto({ kind: 'make' })] });
+    await send({ ...ORDER, payload: { ideaIds: [IDEA_1], style: 'cutout-poster' } });
     expect(calls()).toEqual([
       { method: 'save', args: [SCOPE, BRAND_ID, FOUND] },
-      { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1]] },
+      { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], undefined] },
+      { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], 'cutout-poster'] },
     ]);
   });
 
@@ -138,6 +140,10 @@ describe('content ideas routes', () => {
     ['order', { ideaIds: [] }],
     ['order', { ideaIds: ['x'] }],
     ['order', { extra: true }],
+    // Doodle Room is planned, not ready: it cannot be ordered yet.
+    ['order', { style: 'doodle-room' }],
+    ['order', { style: 'vintage' }],
+    ['order', { style: null }],
   ])('%s refuses %j', async (name, bad) => {
     const route = name === 'save' ? SAVE : ORDER;
     const sent = await send({ ...route, payload: { ...route.payload, ...bad } });
@@ -158,6 +164,7 @@ describe('createContentIdeasAdapter', () => {
     brandId: BRAND_ID,
     itemId: null,
     kind: 'ideas',
+    style: null,
     status: 'queued',
     attempts: 0,
     note: null,
@@ -237,6 +244,12 @@ describe('createContentIdeasAdapter', () => {
     expect(service.save).toHaveBeenCalledWith({ ...acting, ...FOUND });
     expect(await port.order(scope, BRAND_ID, [IDEA_1])).toEqual(ok([jobDto]));
     expect(service.order).toHaveBeenCalledWith({ ...acting, ideaIds: [IDEA_1] });
+    await port.order(scope, BRAND_ID, [IDEA_1], 'cutout-poster');
+    expect(service.order).toHaveBeenLastCalledWith({
+      ...acting,
+      ideaIds: [IDEA_1],
+      style: 'cutout-poster',
+    });
   });
 });
 

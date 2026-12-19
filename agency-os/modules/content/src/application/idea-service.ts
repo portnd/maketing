@@ -26,6 +26,7 @@ import {
   type ProductionJob,
   type ProductionJobId,
 } from '../domain/production.js';
+import { checkStyle, DEFAULT_STYLE } from '../domain/production-style.js';
 import { ids, target } from './item-moves.js';
 import type { BrandRef, BrandSource, ContentUnitOfWork } from './ports.js';
 import { auditJob } from './production-audit.js';
@@ -60,10 +61,11 @@ export interface IdeaService {
   ): Promise<Result<IdeaBatch, AppError>>;
   /**
    * Makes a piece of each idea and queues it, all or none. An idea that was ordered before keeps
-   * its piece, so sending this twice is safe. Answers with the new orders.
+   * its piece, so sending this twice is safe. Every new piece is made in `style`, the default
+   * when none is given. Answers with the new orders.
    */
   order(
-    command: Acting & { readonly ideaIds: readonly string[] },
+    command: Acting & { readonly ideaIds: readonly string[]; readonly style?: string },
   ): Promise<Result<readonly ProductionJob[], AppError>>;
 }
 
@@ -170,6 +172,8 @@ export function createIdeaService(deps: {
           }),
         );
       }
+      const style = command.style === undefined ? ok(DEFAULT_STYLE) : checkStyle(command.style);
+      if (!style.ok) return style;
       const [model, customers] = await Promise.all([
         deps.brands.businessModel(command),
         deps.customers.customers(command),
@@ -213,11 +217,11 @@ export function createIdeaService(deps: {
           );
           await tx.ideas.markOrdered(idea.id, item.id, now);
           const job = expectOk(
-            orderProduction(item, {
-              id: deps.ids.next<'ProductionJobId'>(),
-              by: command.actor,
-              now,
-            }),
+            orderProduction(
+              item,
+              { id: deps.ids.next<'ProductionJobId'>(), by: command.actor, now },
+              style.value,
+            ),
           );
           await tx.production.insert(job);
           expectOk(await auditJob(tx, job, 'requested', command.actor, now));

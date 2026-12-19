@@ -128,6 +128,12 @@ const jobOutput = {
     .describe(
       'ideas: research and propose ideas; make: a new piece; fix: a piece that was sent back',
     ),
+  style: z
+    .string()
+    .optional()
+    .describe(
+      'How the piece is arranged and paced, e.g. cutout-poster; missing on an order for ideas',
+    ),
   requestedAt: z.string(),
 };
 
@@ -206,6 +212,7 @@ export function registerContentProductionTools(
               brand: brand.name,
               ...(job.itemId !== undefined && { itemId: job.itemId }),
               kind: job.kind,
+              ...(job.style !== undefined && { style: job.style }),
               requestedAt: job.requestedAt,
             },
             ...(job.kind === 'ideas'

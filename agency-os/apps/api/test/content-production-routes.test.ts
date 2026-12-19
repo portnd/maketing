@@ -114,6 +114,26 @@ describe('content production routes', () => {
     }
   });
 
+  it('orders in the style asked for, else leaves it out, and refuses one that is not ready', async () => {
+    await send({ method: 'PUT', url: ITEM, payload: { style: 'cutout-poster' } });
+    await send({ method: 'PUT', url: ITEM, payload: {} });
+    await send({ method: 'PUT', url: ITEM });
+    expect(calls().map(({ args }) => args.slice(1))).toEqual([
+      [BRAND_ID, ITEM_1, 'cutout-poster'],
+      [BRAND_ID, ITEM_1, undefined],
+      [BRAND_ID, ITEM_1, undefined],
+    ]);
+    calls().length = 0;
+    for (const payload of [
+      { style: 'doodle-room' },
+      { style: 'vintage' },
+      { style: 'cutout-poster', extra: 1 },
+    ]) {
+      expect((await send({ method: 'PUT', url: ITEM, payload })).statusCode).toBe(400);
+    }
+    expect(calls()).toHaveLength(0);
+  });
+
   it('takes only the kinds asked for, and refuses a kind it does not know', async () => {
     calls().length = 0;
     await send({ method: 'POST', url: TAKE, payload: { kinds: ['ideas'] } });
@@ -181,6 +201,7 @@ describe('createContentProductionAdapter', () => {
     brandId: BRAND_ID,
     itemId: ITEM_1,
     kind: 'make',
+    style: 'cutout-poster',
     status: 'queued',
     attempts: 0,
     note: null,
@@ -217,14 +238,28 @@ describe('createContentProductionAdapter', () => {
   const scope = { tenantId: TENANT_A, userId: ALICE } as Parameters<typeof port.take>[0];
   const ref = { tenantId: TENANT_A, brandId: BRAND_ID, itemId: ITEM_1 };
   const actor = { type: 'user', id: ALICE };
-  const base = { id: JOB_1, brandId: BRAND_ID, itemId: ITEM_1, kind: 'make' };
+  const base = {
+    id: JOB_1,
+    brandId: BRAND_ID,
+    itemId: ITEM_1,
+    kind: 'make',
+    style: 'cutout-poster',
+  };
   const requestedAt = AT.toISOString();
 
-  it('leaves the item out of an order for ideas', async () => {
-    service.take.mockResolvedValueOnce(ok({ ...job, kind: 'ideas', itemId: null }));
+  it('leaves the item and the style out of an order for ideas', async () => {
+    service.take.mockResolvedValueOnce(ok({ ...job, kind: 'ideas', itemId: null, style: null }));
     const taken = await port.take(scope);
     expect(taken).toMatchObject({ ok: true, value: { kind: 'ideas' } });
     expect(taken.ok && taken.value).not.toHaveProperty('itemId');
+    expect(taken.ok && taken.value).not.toHaveProperty('style');
+  });
+
+  it('orders in the style asked for, and leaves it to the service otherwise', async () => {
+    await port.order(scope, BRAND_ID, ITEM_1, 'cutout-poster');
+    expect(service.order).toHaveBeenLastCalledWith({ ...ref, actor, style: 'cutout-poster' });
+    await port.order(scope, BRAND_ID, ITEM_1);
+    expect(service.order).toHaveBeenLastCalledWith({ ...ref, actor });
   });
 
   it('acts as the signed-in person and leaves out what is not there', async () => {

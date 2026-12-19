@@ -154,7 +154,12 @@ describe('production queue (PostgreSQL)', () => {
     const item = await piece();
     expect(value(await production.state(item))).toBeNull();
     const ordered = await order(item);
-    expect(ordered).toMatchObject({ kind: 'make', status: 'queued', requestedBy: TEAM });
+    expect(ordered).toMatchObject({
+      kind: 'make',
+      style: 'cutout-poster',
+      status: 'queued',
+      requestedBy: TEAM,
+    });
     expect(value(await production.state(item))).toEqual(ordered);
 
     const job = await held();
@@ -212,6 +217,42 @@ describe('production queue (PostgreSQL)', () => {
     const fix = await order(item);
     expect(fix).toMatchObject({ kind: 'fix', status: 'queued', attempts: 0 });
     expect(await held()).toMatchObject({ id: fix.id, kind: 'fix' });
+  });
+
+  it('orders a piece in the style asked for, else in the one it had, else the default', async () => {
+    const item = await piece();
+    const asked = value(await production.order({ ...item, actor: TEAM, style: 'cutout-poster' }));
+    expect(asked).toMatchObject({ style: 'cutout-poster' });
+    // A style that is not ready is refused, also while the piece already waits.
+    expect(problem(await production.order({ ...item, actor: TEAM, style: 'doodle-room' }))).toEqual(
+      ['VALIDATION_FAILED', undefined],
+    );
+    value(await production.cancel({ ...item, actor: TEAM }));
+    const style = (jobId: string, to: string | null) =>
+      withClient(adminUrl, (client) =>
+        client.query('UPDATE content.production_jobs SET style = $2 WHERE id = $1', [jobId, to]),
+      );
+    // An order written before styles existed reads as the default.
+    await style(asked.id, null);
+    expect(value(await production.state(item))).toMatchObject({
+      id: asked.id,
+      style: 'cutout-poster',
+    });
+    // A style that stopped being ready is not ordered again.
+    await style(asked.id, 'doodle-room');
+    expect(value(await production.state(item))).toMatchObject({ style: 'doodle-room' });
+    const again = await order(item);
+    expect(again).toMatchObject({ style: 'cutout-poster' });
+    expect(value(await production.state(item))).toEqual(again);
+    await expect(style(again.id, 'Not A Style')).rejects.toThrow(/production_jobs_style_valid/);
+    const { rows } = await withClient(adminUrl, (client) =>
+      client.query<{ style: unknown }>(
+        `SELECT metadata -> 'style' AS style FROM core.audit_events
+         WHERE target_id = $1 AND action = 'content.production_requested' ORDER BY occurred_at, id`,
+        [item.itemId],
+      ),
+    );
+    expect(rows).toEqual([{ style: 'cutout-poster' }, { style: 'cutout-poster' }]);
   });
 
   it('keeps one order however often the button is pressed, also at the same moment', async () => {

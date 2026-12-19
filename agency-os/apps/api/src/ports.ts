@@ -31,6 +31,8 @@ import type {
   ProductionPlan,
   ProductionReport,
   ProductionStatus,
+  ProductionStyle,
+  ProductionStyleId,
   MediaReviewInput,
   MediaReviewStatus,
   MediaScores,
@@ -1500,6 +1502,8 @@ export interface ProductionJobDto {
   /** Missing on an order for ideas, which is for the whole brand. */
   readonly itemId?: string;
   readonly kind: ProductionKind;
+  /** How the piece is arranged and paced; missing on an order for ideas. */
+  readonly style?: ProductionStyleId;
   readonly status: ProductionStatus;
   /** Which try this is; a worker sends it back with every report. */
   readonly attempt: number;
@@ -1556,10 +1560,12 @@ export interface ContentIdeasPort {
       readonly groups: readonly IdeaGroupInput[];
     },
   ): Promise<Result<{ readonly saved: number }, AppError>>;
+  /** Every new piece is made in `style`; the default when it is missing. */
   order(
     scope: TenantAccessScope,
     brandId: string,
     ideaIds: readonly string[],
+    style?: ProductionStyle,
   ): Promise<Result<ProductionJobDto[], AppError>>;
 }
 
@@ -1577,10 +1583,12 @@ export interface ContentProductionPort {
     brandId: string,
     itemId: string,
   ): Promise<Result<ProductionJobDto | null, AppError>>;
+  /** Without `style`, the item is made in the style of its last order, else the default. */
   order(
     scope: TenantAccessScope,
     brandId: string,
     itemId: string,
+    style?: ProductionStyle,
   ): Promise<Result<ProductionJobDto, AppError>>;
   cancel(
     scope: TenantAccessScope,

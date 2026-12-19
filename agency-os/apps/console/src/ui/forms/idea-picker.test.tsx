@@ -33,11 +33,15 @@ function show(state: FormState = { status: 'success', message: 'ส่งแล�
 const send = () => screen.getByRole<HTMLButtonElement>('button', { name: 'ให้ Claude ทำ' });
 
 describe('IdeaPicker', () => {
-  it('sends the ticked ideas of several groups at once, and asks for nothing else', async () => {
+  it('sends the ticked ideas of several groups at once, in a style, and asks for nothing else', async () => {
     const { action, user } = show();
     expect(send().disabled).toBe(true);
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.queryByRole('combobox')).toBeNull();
+    // The style is the only other choice, and it starts on the one that is ready.
+    expect(screen.getAllByRole('combobox')).toHaveLength(1);
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'สไตล์' }).value).toBe(
+      'cutout-poster',
+    );
     await user.click(screen.getByRole('checkbox', { name: 'ไอเดีย 2' }));
     await user.click(screen.getByRole('checkbox', { name: 'ไอเดีย 4' }));
     expect(screen.getByText('เลือกแล้ว 2 ชิ้น')).toBeTruthy();
@@ -46,7 +50,19 @@ describe('IdeaPicker', () => {
     expect([...(action.mock.calls[0]?.[1].entries() ?? [])]).toEqual([
       ['ideaIds', '2'],
       ['ideaIds', '4'],
+      ['style', 'cutout-poster'],
     ]);
+  });
+
+  it('offers only the styles that are ready, by their names', () => {
+    show();
+    const style = screen.getByRole<HTMLSelectElement>('combobox', { name: 'สไตล์' });
+    expect([...style.options].map((option) => [option.value, option.text])).toEqual([
+      ['cutout-poster', 'Cutout Poster (โปสเตอร์ตัดแปะ)'],
+    ]);
+    // Doodle Room is planned, not ready, and nothing here is called a theme.
+    expect(screen.queryByText(/Doodle Room|ธีม|theme/i)).toBeNull();
+    expect(style.className).toContain('min-h-11');
   });
 
   it('ticks and clears a whole customer group', async () => {

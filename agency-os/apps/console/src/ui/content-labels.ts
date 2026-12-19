@@ -6,11 +6,26 @@ import type {
   ContentStatus,
   GuardrailFinding,
 } from '../server/api/client';
+import type { ProductionStyle } from '../server/api/content-production-client';
 
 /** Thai names for the Content Engine's API enums; unknown values show as-is. */
 function lookup<K extends string>(table: Readonly<Record<K, string>>, value: string): string {
   return (table as Readonly<Record<string, string>>)[value] ?? value;
 }
+
+/** The styles' names as the founder uses them: English, with the Thai in brackets. */
+const STYLE: Readonly<Record<ProductionStyle, { readonly name: string; readonly label: string }>> =
+  {
+    'cutout-poster': { name: 'Cutout Poster', label: 'Cutout Poster (โปสเตอร์ตัดแปะ)' },
+    'doodle-room': { name: 'Doodle Room', label: 'Doodle Room (ห้องวาดมือ)' },
+  };
+
+/** A style with its Thai, for a choice; unknown values show as-is. */
+export const styleLabel = (value: string): string =>
+  (STYLE as Readonly<Record<string, { label: string }>>)[value]?.label ?? value;
+/** A style's short name, for a line of status. */
+export const styleName = (value: string): string =>
+  (STYLE as Readonly<Record<string, { name: string }>>)[value]?.name ?? value;
 
 const FORMAT: Readonly<Record<ContentFormat, string>> = {
   carousel: 'Carousel (หลายภาพ)',

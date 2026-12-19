@@ -158,6 +158,7 @@ describe('production queue over MCP', () => {
         brand: 'บ้านเสียงบำบัด',
         itemId: PRODUCTION_JOB.itemId,
         kind: 'make',
+        style: 'cutout-poster',
         requestedAt: PRODUCTION_JOB.requestedAt,
       },
       steps: PRODUCTION_STEPS,
@@ -285,7 +286,7 @@ describe('production queue over MCP', () => {
 
   it('hands over an order for ideas with its own steps', async () => {
     const api = fakeApi();
-    const { itemId: _none, ...job } = PRODUCTION_JOB;
+    const { itemId: _none, style: _noStyle, ...job } = PRODUCTION_JOB;
     api.takeProductionJob = () => Promise.resolve({ ...job, kind: 'ideas' });
     const client = await connect(api);
     const taken = (await take(client)).structuredContent as { job: object; steps: string };
@@ -295,6 +296,7 @@ describe('production queue over MCP', () => {
       workshop: WORKSHOP,
     });
     expect(taken.job).not.toHaveProperty('itemId');
+    expect(taken.job).not.toHaveProperty('style');
     await client.close();
   });
 
@@ -412,6 +414,9 @@ describe('production queue over MCP', () => {
       "the brand's look is locked",
       'brand.json does not hold is not confirmed',
       'node engine/repeat.mjs',
+      'The order names its style',
+      '"world": "cut"',
+      'gate 4a',
     ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
     }

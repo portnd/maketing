@@ -110,6 +110,8 @@ describe('loadMigrations', () => {
       'brand_tools',
       'content_production_jobs',
       'content_workshop',
+      'content_production_styles',
+      'content_production_styles_validate',
     ]);
   });
 });

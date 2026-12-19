@@ -21,6 +21,7 @@ import {
   type ProductionKind,
   type ProductionReport,
 } from '../domain/production.js';
+import { checkStyle, styleAgain } from '../domain/production-style.js';
 import type { BrandRef, BrandSource, ContentUnitOfWork, ItemRef } from './ports.js';
 import { persistMove } from './item-moves.js';
 import { auditJob } from './production-audit.js';
@@ -40,8 +41,11 @@ type Acting = ItemRef & { readonly actor: Actor };
  * for review, or its ideas are saved.
  */
 export interface ProductionService {
-  /** Queues the item; an item that already waits or is being made keeps its job. */
-  order(command: Acting): Promise<Result<ProductionJob, AppError>>;
+  /**
+   * Queues the item in `style`; without one, in the style of its last order, else the default. An
+   * item that already waits or is being made keeps its job and its style.
+   */
+  order(command: Acting & { readonly style?: string }): Promise<Result<ProductionJob, AppError>>;
   /** Takes the order back. A worker that has it is told at its next report. */
   cancel(command: Acting): Promise<Result<ProductionJob, AppError>>;
   /** The item's newest job, or null when it was never ordered. */
@@ -82,16 +86,20 @@ export function createProductionService(deps: {
   readonly clock: Clock;
 }): ProductionService {
   return {
-    order: (command) =>
-      deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
+    async order(command) {
+      const asked = command.style === undefined ? ok(undefined) : checkStyle(command.style);
+      if (!asked.ok) return asked;
+      return deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
         // The item's lock also keeps two orders for it from racing each other.
         const item = await tx.items.findForUpdate(command.brandId, command.itemId);
         if (item === undefined) return err(notFound('Content item'));
         const open = await tx.production.openForUpdate(item.id);
         if (open !== undefined) return ok(open);
+        const style =
+          asked.value ?? styleAgain((await tx.production.latest(command.brandId, item.id))?.style);
         const now = deps.clock.now();
         const id = deps.ids.next<'ProductionJobId'>();
-        const ordered = orderProduction(item, { id, by: command.actor, now });
+        const ordered = orderProduction(item, { id, by: command.actor, now }, style);
         if (!ordered.ok) return ordered;
         // Someone is making it now: a draft, which the worker can hand in for review.
         if (item.status === 'idea') {
@@ -102,7 +110,8 @@ export function createProductionService(deps: {
         await tx.production.insert(ordered.value);
         expectOk(await auditJob(tx, ordered.value, 'requested', command.actor, now));
         return ordered;
-      }),
+      });
+    },
 
     cancel: (command) =>
       deps.uow.run(

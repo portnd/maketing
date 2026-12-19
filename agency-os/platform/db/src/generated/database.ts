@@ -653,6 +653,10 @@ export interface ContentProductionJobs {
   requested_by_type: string;
   status: string;
   steps: Generated<Json>;
+  /**
+   * How the piece is arranged and paced (modules/content PRODUCTION_STYLES). Null on an order for ideas.
+   */
+  style: string | null;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
 }

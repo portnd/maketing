@@ -8,6 +8,7 @@ import {
   type ContentItemId,
 } from './content-item.js';
 import { createPlan, type ProductionPlan } from './production-plan.js';
+import type { ProductionStyle, ProductionStyleId } from './production-style.js';
 
 /** An order for ideas, or to make or fix one item, taken by one worker at a time (ADR 0058). */
 
@@ -43,6 +44,8 @@ export interface ProductionJob {
   /** Null exactly when the order is for ideas: those are for the whole brand. */
   readonly itemId: ContentItemId | null;
   readonly kind: ProductionKind;
+  /** How the piece is arranged and paced; null exactly when the order is for ideas. */
+  readonly style: ProductionStyleId | null;
   readonly status: ProductionStatus;
   readonly attempts: number;
   readonly note: string | null;
@@ -65,7 +68,7 @@ interface Order {
 
 const waiting = (
   order: Order,
-  what: Pick<ProductionJob, 'tenantId' | 'brandId' | 'itemId' | 'kind'>,
+  what: Pick<ProductionJob, 'tenantId' | 'brandId' | 'itemId' | 'kind' | 'style'>,
 ): ProductionJob => ({
   ...what,
   id: order.id,
@@ -92,10 +95,18 @@ export const orderIdeas = (
     brandId: brand.brandId,
     itemId: null,
     kind: 'ideas',
+    style: null,
   });
 
-/** `CONFLICT` once the item is in review or later: its words and files are fixed then. */
-export function orderProduction(item: ContentItem, order: Order): Result<ProductionJob, AppError> {
+/**
+ * An order to make or fix the item in `style`. `CONFLICT` once the item is in review or later: its
+ * words and files are fixed then.
+ */
+export function orderProduction(
+  item: ContentItem,
+  order: Order,
+  style: ProductionStyle,
+): Result<ProductionJob, AppError> {
   const editable = checkEditable(item.status, 'edit');
   if (!editable.ok) return editable;
   return ok(
@@ -104,6 +115,7 @@ export function orderProduction(item: ContentItem, order: Order): Result<Product
       brandId: item.brandId,
       itemId: item.id,
       kind: item.status === 'changes_requested' ? 'fix' : 'make',
+      style,
     }),
   );
 }

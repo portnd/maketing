@@ -68,6 +68,14 @@ describe('WorkStatus', () => {
     expect(screen.getByText('ใบเสร็จที่พิมพ์แล้วหยุดที่ 750')).toBeTruthy();
   });
 
+  it('names the style the piece is made in, and none for ideas', () => {
+    render(<WorkStatus job={job({ style: 'cutout-poster' })} now={NOW} />);
+    expect(screen.getByText('สไตล์:').parentElement?.textContent).toBe('สไตล์: Cutout Poster');
+    cleanup();
+    render(<WorkStatus job={job({ kind: 'ideas' })} now={NOW} />);
+    expect(screen.queryByText(/สไตล์/)).toBeNull();
+  });
+
   it('says it started before the first report', () => {
     render(<WorkStatus job={job({ status: 'working', takenAt: AT })} now={NOW} />);
     expect(screen.getByText(/รับงานแล้วเมื่อ 10:00/)).toBeTruthy();

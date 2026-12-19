@@ -3579,6 +3579,11 @@ export type paths = {
                   at: string;
                   note: string;
                 }[];
+                /**
+                 * @description How the piece is arranged and paced; missing on an order for ideas
+                 * @enum {string}
+                 */
+                style?: 'cutout-poster' | 'doodle-room';
                 /** Format: date-time */
                 takenAt?: string;
               } | null;
@@ -3682,7 +3687,7 @@ export type paths = {
     put?: never;
     /**
      * Order the pieces of the picked ideas
-     * @description Each idea becomes one media set in the production queue, all or none. An idea that was ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.
+     * @description Each idea becomes one media set in the production queue, all or none, made in `style` (the default when missing). An idea that was ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.
      */
     post: {
       parameters: {
@@ -3698,6 +3703,11 @@ export type paths = {
         content: {
           'application/json': {
             ideaIds: string[];
+            /**
+             * @description How the piece is arranged and paced, such as cutout-poster
+             * @enum {string}
+             */
+            style?: 'cutout-poster';
           };
         };
       };
@@ -3758,6 +3768,11 @@ export type paths = {
                   at: string;
                   note: string;
                 }[];
+                /**
+                 * @description How the piece is arranged and paced; missing on an order for ideas
+                 * @enum {string}
+                 */
+                style?: 'cutout-poster' | 'doodle-room';
                 /** Format: date-time */
                 takenAt?: string;
               }[];
@@ -3851,6 +3866,11 @@ export type paths = {
                 at: string;
                 note: string;
               }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?: 'cutout-poster' | 'doodle-room';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -3945,6 +3965,11 @@ export type paths = {
                 at: string;
                 note: string;
               }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?: 'cutout-poster' | 'doodle-room';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -6193,6 +6218,11 @@ export type paths = {
                   at: string;
                   note: string;
                 }[];
+                /**
+                 * @description How the piece is arranged and paced; missing on an order for ideas
+                 * @enum {string}
+                 */
+                style?: 'cutout-poster' | 'doodle-room';
                 /** Format: date-time */
                 takenAt?: string;
               } | null;
@@ -6203,7 +6233,7 @@ export type paths = {
     };
     /**
      * Order an item to be made or fixed
-     * @description An item that already waits or is being made keeps its order, so sending this twice is safe. 409 once the item is in review or later.
+     * @description An item that already waits or is being made keeps its order, so sending this twice is safe. Without `style` the piece is made in the style of its last order, else the default. 409 once the item is in review or later.
      */
     put: {
       parameters: {
@@ -6216,7 +6246,17 @@ export type paths = {
         };
         cookie?: never;
       };
-      requestBody?: never;
+      requestBody: {
+        content: {
+          'application/json': {
+            /**
+             * @description How the piece is arranged and paced, such as cutout-poster
+             * @enum {string}
+             */
+            style?: 'cutout-poster';
+          } | null;
+        };
+      };
       responses: {
         /** @description Default Response */
         200: {
@@ -6273,6 +6313,11 @@ export type paths = {
                 at: string;
                 note: string;
               }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?: 'cutout-poster' | 'doodle-room';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -6368,6 +6413,11 @@ export type paths = {
                 at: string;
                 note: string;
               }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?: 'cutout-poster' | 'doodle-room';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -8338,6 +8388,11 @@ export type paths = {
                   at: string;
                   note: string;
                 }[];
+                /**
+                 * @description How the piece is arranged and paced; missing on an order for ideas
+                 * @enum {string}
+                 */
+                style?: 'cutout-poster' | 'doodle-room';
                 /** Format: date-time */
                 takenAt?: string;
               }[];
@@ -8462,6 +8517,11 @@ export type paths = {
                 at: string;
                 note: string;
               }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?: 'cutout-poster' | 'doodle-room';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -8566,6 +8626,11 @@ export type paths = {
                 at: string;
                 note: string;
               }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?: 'cutout-poster' | 'doodle-room';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -25838,6 +25903,11 @@ export type paths = {
                   at: string;
                   note: string;
                 }[];
+                /**
+                 * @description How the piece is arranged and paced; missing on an order for ideas
+                 * @enum {string}
+                 */
+                style?: 'cutout-poster' | 'doodle-room';
                 /** Format: date-time */
                 takenAt?: string;
               } | null;

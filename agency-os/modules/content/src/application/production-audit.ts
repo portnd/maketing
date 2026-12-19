@@ -25,6 +25,7 @@ export function auditJob(
       brandId: job.brandId,
       jobId: job.id,
       kind: job.kind,
+      ...(job.style !== null && { style: job.style }),
       attempts: job.attempts,
     },
   });

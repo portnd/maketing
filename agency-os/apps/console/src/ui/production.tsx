@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { IdeaBatch, ProductionJob } from '../server/api/content-production-client';
 import { formatDateTime, formatTime } from './format';
+import { styleName } from './content-labels';
 import { AutoRefresh } from './forms/auto-refresh';
 
 /** What Claude is doing with an order (ADR 0058), in the words of the people who wait for it. */
@@ -51,6 +52,12 @@ export function WorkStatus({
           {job.note}
         </p>
       ) : null}
+      {job.style === undefined ? null : (
+        <p>
+          <span className="font-semibold">สไตล์: </span>
+          {styleName(job.style)}
+        </p>
+      )}
       {job.plan === undefined ? null : (
         <p>
           <span className="font-semibold">ไอเดีย: </span>

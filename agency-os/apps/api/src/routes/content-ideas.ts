@@ -20,7 +20,7 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { access, requireTenantScope } from '../http/access.js';
 import type { ContentIdeasPort } from '../ports.js';
-import { jobView } from './content-production.js';
+import { jobView, orderStyle } from './content-production.js';
 
 const brandParams = z.object({ tenantId: z.uuid(), brandId: z.uuid() });
 
@@ -198,11 +198,15 @@ export const contentIdeasRoutes: FastifyPluginCallbackZod<{ ideas: ContentIdeasP
       schema: {
         summary: 'Order the pieces of the picked ideas',
         description:
-          'Each idea becomes one media set in the production queue, all or none. An idea that was ' +
-          'ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.',
+          'Each idea becomes one media set in the production queue, all or none, made in `style` ' +
+          '(the default when missing). An idea that was ordered before keeps its piece, so ' +
+          'sending this twice is safe. Answers with the new orders.',
         tags: ['content'],
         params: brandParams,
-        body: z.strictObject({ ideaIds: z.array(z.uuid()).min(1).max(MAX_BATCH_IDEAS) }),
+        body: z.strictObject({
+          ideaIds: z.array(z.uuid()).min(1).max(MAX_BATCH_IDEAS),
+          style: orderStyle.optional(),
+        }),
         response: { 200: z.object({ jobs: z.array(jobView) }) },
       },
     },
@@ -212,6 +216,7 @@ export const contentIdeasRoutes: FastifyPluginCallbackZod<{ ideas: ContentIdeasP
           requireTenantScope(request.principal),
           request.params.brandId,
           request.body.ideaIds,
+          request.body.style,
         ),
       ),
     }),

@@ -1,16 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { ORDER_STYLES } from '../../server/actions/content-inputs';
 import type { ContentIdea, IdeaGroup } from '../../server/api/content-production-client';
 import type { FormState } from '../../server/actions/form-state';
-import { Button } from '../components';
+import { Button, INPUT_CLASS } from '../components';
+import { styleLabel } from '../content-labels';
 import { FormNotice } from './form-notice';
 import { useActionForm, type FormAction } from './use-action-form';
 
 const host = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 
-/** Ideas per customer group; ticking some and pressing once is all an order takes (ADR 0058). */
+/**
+ * Ideas per customer group; ticking some, keeping or changing the style and pressing once is all
+ * an order takes (ADR 0058).
+ */
 export function IdeaPicker({
   groups,
   action,
@@ -23,6 +28,7 @@ export function IdeaPicker({
 }): ReactNode {
   const { state, pending, formRef, onSubmit } = useActionForm(action, undefined, null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const styleId = useId();
   // A refresh may have brought other ideas, or somebody else ordered one meanwhile.
   const free = (group: IdeaGroup) => group.ideas.filter((idea) => idea.itemId === undefined);
   const count = groups.flatMap(free).filter((idea) => ticked.has(idea.id)).length;
@@ -89,6 +95,24 @@ export function IdeaPicker({
           {count === 0 ? 'แตะคอนเทนต์ที่อยากให้ทำ เลือกได้หลายชิ้น' : `เลือกแล้ว ${String(count)} ชิ้น`}
         </p>
         <FormNotice state={state} />
+        {/* How the pieces are arranged and paced; the brand's colours and fonts come anyway. */}
+        <div className="flex items-center gap-2 max-sm:w-full">
+          <label htmlFor={styleId} className="shrink-0 font-semibold">
+            สไตล์
+          </label>
+          <select
+            id={styleId}
+            name="style"
+            defaultValue={ORDER_STYLES[0]}
+            className={`${INPUT_CLASS} sm:w-auto`}
+          >
+            {ORDER_STYLES.map((style) => (
+              <option key={style} value={style}>
+                {styleLabel(style)}
+              </option>
+            ))}
+          </select>
+        </div>
         <Button type="submit" disabled={pending || count === 0} className="max-sm:w-full">
           {pending ? 'กำลังส่ง…' : 'ให้ Claude ทำ'}
         </Button>

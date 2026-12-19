@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT_GOALS } from '../server/actions/content-inputs';
 import { LANDING_PAGE_KEYS } from '../server/actions/growth-inputs';
-import { contentGoalLabel, findingKindLabel } from './content-labels';
+import { ORDER_STYLES } from '../server/actions/content-inputs';
+import { contentGoalLabel, findingKindLabel, styleLabel, styleName } from './content-labels';
 
 const thai = /[฀-๿]/;
 
@@ -32,5 +33,16 @@ describe('content labels (ADR 0049)', () => {
   it('names the claim-pack finding kinds in Thai', () => {
     expect(findingKindLabel('pack_claim')).toBe('คำกล่าวอ้างที่กฎของธุรกิจนี้ห้าม');
     expect(findingKindLabel('unframed_estimate')).toBe('ตัวเลขประหยัด/คืนทุนที่ไม่ได้บอกว่าเป็นค่าประมาณ');
+  });
+
+  it('names the styles in English with the Thai, and shows an unknown one as it is', () => {
+    expect(ORDER_STYLES).toEqual(['cutout-poster']);
+    expect(styleLabel('cutout-poster')).toBe('Cutout Poster (โปสเตอร์ตัดแปะ)');
+    expect(styleName('cutout-poster')).toBe('Cutout Poster');
+    expect(styleLabel('doodle-room')).toBe('Doodle Room (ห้องวาดมือ)');
+    expect(styleName('doodle-room')).toBe('Doodle Room');
+    for (const style of ORDER_STYLES) expect(styleLabel(style)).toMatch(thai);
+    expect(styleLabel('new-style')).toBe('new-style');
+    expect(styleName('new-style')).toBe('new-style');
   });
 });
