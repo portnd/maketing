@@ -24,7 +24,7 @@ describe('roleGrants', () => {
   const F = false;
   // The full matrix, written out so any grant change shows up in review.
   // tenant.read, audit.verify, approval.read, approval.decide,
-  // brand.read, brand.write, brand.profile.approve, brand.erase,
+  // brand.read, brand.write, brand.profile.approve, brand.erase, brand.promotion.write,
   // analytics.read, analytics.manage,
   // booking.read, booking.write, booking.manage, booking.customer.read,
   // pipeline.read, pipeline.write, pipeline.approve,
@@ -39,6 +39,7 @@ describe('roleGrants', () => {
   // local_search.read, local_search.write, local_search.approve,
   // member.read, member.manage, budget.read
   type Row = [
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -132,6 +133,7 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
     ],
     strategist: [
       T,
@@ -142,6 +144,7 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      T,
       T,
       T,
       T,
@@ -190,6 +193,7 @@ describe('roleGrants', () => {
       T,
       F,
       T,
+      T,
       F,
       F,
       F,
@@ -233,6 +237,7 @@ describe('roleGrants', () => {
       T,
       F,
       T,
+      F,
       F,
       F,
       F,
@@ -283,6 +288,7 @@ describe('roleGrants', () => {
       F,
       F,
       F,
+      F,
       T,
       T,
       T,
@@ -327,6 +333,7 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      F,
       F,
       F,
       F,
@@ -387,6 +394,7 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
       F,
       F,
       F,
@@ -424,6 +432,7 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      T,
       T,
       F,
       T,
@@ -471,6 +480,7 @@ describe('roleGrants', () => {
       F,
       F,
       F,
+      F,
       T,
       F,
       T,
@@ -512,7 +522,7 @@ describe('roleGrants', () => {
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(45);
+    expect(PERMISSIONS).toHaveLength(46);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [
@@ -658,6 +668,8 @@ describe('client portal capabilities', () => {
     // Budgets are the client's money: only its admin drafts, approves or sets guardrails.
     ['media.write', ['client_admin']],
     ['media.approve', ['client_admin']],
+    // The shop keeps its own offers: who approves the work knows which offers still run (ADR 0058).
+    ['brand.promotion.write', ['client_admin', 'client_approver']],
   ] as const)('%s is held by %j', (permission, roles) => {
     expect(holders(permission)).toEqual(roles);
   });

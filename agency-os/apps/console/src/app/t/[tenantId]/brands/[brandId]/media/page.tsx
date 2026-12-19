@@ -48,7 +48,7 @@ export default async function MediaPage({
 
   return (
     <div className="space-y-6">
-      <p className="max-w-3xl text-sm text-slate-600">
+      <p className="max-w-3xl text-sm text-muted">
         ระดับ L1: ระบบเสนอการปรับงบจากตัวเลขจริง คนอนุมัติ แล้วคนเข้าไปปรับใน Meta Ads Manager เอง
         ระบบไม่ได้แก้ไขโฆษณาใด ๆ ให้ ข้อเสนอทุกฉบับต้องอยู่ในขอบเขตด้านล่าง
       </p>
@@ -87,7 +87,7 @@ export default async function MediaPage({
 
       <Card title="ขอบเขตการใช้งบ">
         {guardrails.configured ? null : (
-          <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="mb-3 rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
             ยังไม่ได้ตั้งขอบเขต ระบบจะไม่รับข้อเสนอปรับงบจนกว่าจะบันทึก
           </p>
         )}

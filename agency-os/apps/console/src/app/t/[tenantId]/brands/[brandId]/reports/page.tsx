@@ -80,7 +80,7 @@ export default async function ReportsPage({
             สัปดาห์ถัดไป →
           </Link>
         )}
-        <span className="text-sm text-slate-700">
+        <span className="text-sm text-ink">
           {formatDate(summary.week.start)} – {formatDate(summary.week.end)}
         </span>
       </div>
@@ -88,7 +88,7 @@ export default async function ReportsPage({
       <Card title="สรุปรายสัปดาห์">
         <div className="space-y-4">
           {summary.complete ? null : (
-            <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <p className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
               ข้อมูลสัปดาห์นี้ยังไม่ครบ บางแหล่งยังดึงข้อมูลไม่ถึงวันสุดท้ายของสัปดาห์ ตัวเลขอาจเปลี่ยนเมื่อซิงก์ครบ
             </p>
           )}
@@ -98,7 +98,7 @@ export default async function ReportsPage({
           ) : (
             <WeeklyMetricsTable metrics={summary.metrics} />
           )}
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             เทียบกับสัปดาห์ {formatDate(summary.previousWeek.start)} –{' '}
             {formatDate(summary.previousWeek.end)} และค่าเฉลี่ยรายสัปดาห์ของ{' '}
             {formatDate(summary.averageWeeks.start)} – {formatDate(summary.averageWeeks.end)}
@@ -132,8 +132,8 @@ export default async function ReportsPage({
               aria-current={filter.value === shown.anomalies ? 'page' : undefined}
               className={`rounded px-3 py-1 text-sm ${
                 filter.value === shown.anomalies
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-ink text-paper'
+                  : 'bg-panel text-ink hover:bg-raised'
               }`}
             >
               {filter.label}

@@ -107,8 +107,8 @@ export function GuardrailsForm({
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-slate-800">เพดานงบต่อสกุลเงิน</legend>
-        <p className="text-xs text-slate-500">
+        <legend className="text-sm font-medium text-ink">เพดานงบต่อสกุลเงิน</legend>
+        <p className="text-xs text-muted">
           จำนวนเงินเป็นหน่วยหลัก (บาท) เว้นว่างทั้งแถวเพื่อลบเพดานนั้น ไม่มีเพดานของสกุลเงินใด
           ระบบจะไม่รับข้อเสนอในสกุลนั้น
         </p>
@@ -140,18 +140,18 @@ export function GuardrailsForm({
             />
           </div>
         ))}
-        {capsError === undefined ? null : <p className="text-xs text-red-700">{capsError}</p>}
+        {capsError === undefined ? null : <p className="text-xs text-bad">{capsError}</p>}
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-slate-800">แคมเปญที่อนุญาตให้เสนอปรับงบ</legend>
+        <legend className="text-sm font-medium text-ink">แคมเปญที่อนุญาตให้เสนอปรับงบ</legend>
         {campaigns.length === 0 ? (
-          <p className="text-xs text-slate-500">ยังไม่พบแคมเปญใน 28 วันที่ผ่านมา</p>
+          <p className="text-xs text-muted">ยังไม่พบแคมเปญใน 28 วันที่ผ่านมา</p>
         ) : (
           <ul className="grid gap-1 sm:grid-cols-2">
             {campaigns.map((campaign) => (
               <li key={campaign.campaignId}>
-                <label className="flex items-start gap-2 text-sm text-slate-700">
+                <label className="flex items-start gap-2 text-sm text-ink">
                   <input
                     type="checkbox"
                     name="campaignId"
@@ -161,7 +161,7 @@ export function GuardrailsForm({
                   />
                   <span>
                     {campaign.campaignName}
-                    <span className="block text-xs text-slate-500">{campaign.campaignId}</span>
+                    <span className="block text-xs text-muted">{campaign.campaignId}</span>
                   </span>
                 </label>
               </li>
@@ -235,16 +235,16 @@ export function KillSwitchForm({
       ref={formRef}
       onSubmit={onSubmit}
       aria-label={stopping ? 'ยืนยันหยุดโฆษณา' : 'ยืนยันเปิดรับข้อเสนองบ'}
-      className={`space-y-3 rounded-md border p-3 ${stopping ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-slate-50'}`}
+      className={`space-y-3 rounded-md border p-3 ${stopping ? 'border-bad/40 bg-bad-soft' : 'border-line bg-panel'}`}
       noValidate
     >
       <input type="hidden" name="state" value={stopping ? 'stopped' : 'active'} />
-      <p className={`text-sm ${stopping ? 'text-red-900' : 'text-slate-800'}`}>
+      <p className={`text-sm ${stopping ? 'text-bad' : 'text-ink'}`}>
         {stopping
           ? 'ยืนยันหยุดโฆษณาของแบรนด์นี้: ระบบจะไม่รับข้อเสนองบใหม่ และข้อเสนอที่รออยู่จะอนุมัติไม่ได้'
           : 'ยืนยันเปิดรับข้อเสนองบอีกครั้ง: แคมเปญใน Ads Manager จะไม่เปิดเอง ต้องเปิดด้วยตัวเอง'}
       </p>
-      {stopping ? <p className="text-sm font-medium text-red-900">{ADS_MANAGER_NOTE}</p> : null}
+      {stopping ? <p className="text-sm font-medium text-bad">{ADS_MANAGER_NOTE}</p> : null}
       <Field
         id="kill-switch-reason"
         label={stopping ? 'เหตุผลที่หยุด' : 'เหตุผลที่เปิดอีกครั้ง'}

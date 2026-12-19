@@ -32,7 +32,7 @@ export function OrderForm({ action }: { readonly action: FormAction<FormState> }
         />
       </Field>
       <fieldset className="space-y-1" {...describedBy('order-files', filesError)}>
-        <legend className="text-sm font-medium text-slate-800">ไฟล์ที่ต้องการ</legend>
+        <legend className="text-sm font-medium text-ink">ไฟล์ที่ต้องการ</legend>
         {(Object.keys(ORDER_FILES) as OrderFile[]).map((file) => (
           <label key={file} className="flex min-h-11 items-center gap-3 text-sm">
             <input
@@ -46,7 +46,7 @@ export function OrderForm({ action }: { readonly action: FormAction<FormState> }
           </label>
         ))}
         {filesError === undefined ? null : (
-          <p id="order-files-error" className="text-xs text-red-700">
+          <p id="order-files-error" className="text-xs text-bad">
             {filesError}
           </p>
         )}

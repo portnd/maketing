@@ -4,15 +4,187 @@
   --font-sans:
     'Anuphan Variable', 'Noto Sans Thai', 'Leelawadee UI', 'Thonburi', ui-sans-serif, system-ui,
     sans-serif;
-  /* One accent, kept for the next thing to press and for the place the reader is in. */
-  --color-accent: #1647d8;
-  --color-accent-strong: #0f37ad;
-  --color-accent-soft: #eaf0ff;
+  /* Small print never drops below 13px; titles grow with the window. */
+  --text-xs: 0.8125rem;
+  --text-3xl: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem);
+  --text-3xl--line-height: 1.35;
+  --text-4xl: clamp(2rem, 1.3rem + 2.6vw, 3.25rem);
+  --text-4xl--line-height: 1.35;
+  /* Where pages get room for two columns. */
+  --breakpoint-app: 56.25rem;
+
+  /*
+   * The screening room (ADR 0057): always dark, lit by the work on the page. Pages name a
+   * colour's job, never its value. Surfaces are veils over the room, so they take its colour.
+   */
+  --color-paper: #141210;
+  --color-panel: #00000052;
+  --color-raised: #ffffff1a;
+  --color-film: #171513;
+  --color-ink: #f6f2ec;
+  --color-muted: #ffffffb8;
+  --color-line: #ffffff2b;
+  /* The next thing to press is the brightest thing in the room. */
+  --color-accent: #f6f2ec;
+  --color-accent-strong: #ffffff;
+  --color-accent-soft: #ffffff1a;
+  --color-on-accent: #141210;
+  --color-warn: #ffc27a;
+  --color-warn-soft: #00000073;
+  --color-ok: #8be3b6;
+  --color-ok-soft: #00000073;
+  --color-bad: #ffaaa3;
+  --color-bad-soft: #00000073;
+  /*
+   * A post as its app shows it (the client's piece page): the app's own dark colours, the same in
+   * any theme, because the frame is a picture of the post, not part of our pages.
+   */
+  --color-app: #000000;
+  --color-app-card: #242526;
+  --color-app-ink: #ffffff;
+  --color-app-tag: #e0f1ff;
+  --color-app-ring: #d62976;
+}
+
+:root {
+  color-scheme: dark;
+  /* Pages without a picture of their own sit in a plain dark room. */
+  --room: #1a1917;
+  --reel: clamp(300px, calc(100dvh - 470px), 820px);
+  background: #1a1917;
+}
+
+@layer base {
+  body {
+    overflow-x: clip;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--color-accent);
+  }
+  /* A list opened by the system has no room behind it. */
+  option {
+    background: var(--color-film);
+    color: var(--color-ink);
+  }
+}
+
+/*
+ * One column unless a page says otherwise, never wider than its place: without this a long row of
+ * thumbnails or a long word stretches the whole page on a phone.
+ */
+@layer components {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.room {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--room);
+  transition: background-color 0.6s;
+}
+.room::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 35%, rgb(0 0 0 / 0.66));
+}
+
+/* Under a title of its own the row is shorter, so its button stays above the dock. */
+.reel-titled {
+  --reel: clamp(260px, calc(100dvh - 570px), 820px);
+}
+/* The first and last posters can reach the middle of the window. */
+.reel {
+  padding-inline: calc(50vw - var(--reel) * 0.28125);
+}
+
+/* The thin line along the bottom of a clip in its app: played part white, the rest faint. */
+.post-seek {
+  appearance: none;
+  background: transparent;
+}
+.post-seek::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--color-app-ink) var(--done, 0%),
+    color-mix(in srgb, var(--color-app-ink) 35%, transparent) var(--done, 0%)
+  );
+}
+.post-seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--color-app-ink);
+}
+.post-seek::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-app-ink) 35%, transparent);
+}
+.post-seek::-moz-range-progress {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-app-ink);
+}
+.post-seek::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-app-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room {
+    transition: none;
+  }
+}
+
+/* On a phone the decision sits where the thumb is, in the dock's place. */
+@media (width < 40rem) {
+  body:has([data-decide]) .dock {
+    display: none;
+  }
 }
 
 /* Printable pages (the Research Dossier, ADR 0044): print the document, not the navigation. */
 @media print {
+  /* Paper is white: the same jobs, in ink. */
+  :root {
+    color-scheme: light;
+    background: #ffffff;
+    --color-paper: #ffffff;
+    --color-panel: #f4f4f2;
+    --color-raised: #e9e9e6;
+    --color-film: #ffffff;
+    --color-ink: #15171a;
+    --color-muted: #5c6066;
+    --color-line: #d5d5d0;
+    --color-accent: #1647d8;
+    --color-accent-strong: #0f37ad;
+    --color-accent-soft: #eaf0ff;
+    --color-on-accent: #ffffff;
+    --color-warn: #8a4600;
+    --color-warn-soft: #fff0dc;
+    --color-ok: #0b6b41;
+    --color-ok-soft: #e0f5ea;
+    --color-bad: #b3261e;
+    --color-bad-soft: #fde9e7;
+  }
   nav,
+  .room,
   .no-print {
     display: none !important;
   }

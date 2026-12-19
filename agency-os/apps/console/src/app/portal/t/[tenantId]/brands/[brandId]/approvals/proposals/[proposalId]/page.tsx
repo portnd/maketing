@@ -32,10 +32,10 @@ export default async function PortalProposalReviewPage({
 
   return (
     <div className="space-y-6">
-      <Link href={list} className="text-sm text-slate-500 hover:text-slate-800">
+      <Link href={list} className="text-sm text-muted hover:text-ink">
         ← รออนุมัติ
       </Link>
-      <h2 className="text-xl font-semibold break-words text-slate-900">{proposal.title}</h2>
+      <h2 className="text-xl font-semibold break-words text-ink">{proposal.title}</h2>
       <ProposalDetail proposal={proposal} />
       <Card title="การตัดสินใจของคุณ">
         {open && access.approvePipeline ? (
@@ -45,9 +45,9 @@ export default async function PortalProposalReviewPage({
             changesHint="จำเป็นเมื่อขอให้แก้ไข เช่น ราคา ขอบเขตงาน หรือเงื่อนไข ทีมงานจะทำข้อเสนอใหม่แล้วส่งให้อนุมัติอีกครั้ง"
           />
         ) : open ? (
-          <p className="text-sm text-slate-600">รอผู้อนุมัติฝั่งลูกค้าตัดสิน บัญชีของคุณดูได้อย่างเดียว</p>
+          <p className="text-sm text-muted">รอผู้อนุมัติฝั่งลูกค้าตัดสิน บัญชีของคุณดูได้อย่างเดียว</p>
         ) : (
-          <p className="text-sm text-slate-600">รายการนี้ไม่ได้รออนุมัติแล้ว</p>
+          <p className="text-sm text-muted">รายการนี้ไม่ได้รออนุมัติแล้ว</p>
         )}
       </Card>
     </div>

@@ -8,21 +8,90 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 const BUTTON_BASE =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ' +
-  'transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ' +
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 text-base font-semibold ' +
+  'transition-colors ' +
   'disabled:cursor-not-allowed disabled:opacity-60';
 
 const BUTTON_VARIANTS: Readonly<Record<ButtonVariant, string>> = {
-  primary: 'bg-accent text-white hover:bg-accent-strong focus-visible:outline-accent',
-  secondary:
-    'border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 focus-visible:outline-slate-400',
-  danger: 'bg-red-700 text-white hover:bg-red-600 focus-visible:outline-red-700',
-  ghost: 'text-slate-700 hover:bg-slate-100 focus-visible:outline-slate-400',
+  primary: 'bg-accent text-on-accent hover:bg-accent-strong',
+  secondary: 'border border-ink/45 text-ink hover:border-ink hover:bg-raised',
+  danger: 'bg-bad text-paper hover:opacity-90',
+  ghost: 'text-ink hover:bg-raised',
 };
 
 export function buttonClass(variant: ButtonVariant = 'primary'): string {
   return `${BUTTON_BASE} ${BUTTON_VARIANTS[variant]}`;
 }
+
+/**
+ * What can be pressed looks pressable (ADR 0057): never bare or underlined text. A way somewhere
+ * is a bordered pill with an arrow; a quieter one in a bar of tools is a smaller chip; an arrow
+ * alone is a round, filled button. Every one is at least 44 px tall.
+ */
+export const GO_CLASS =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-ink/35 px-4 ' +
+  'font-medium text-ink transition-colors hover:border-ink hover:bg-raised';
+
+export const CHIP_CLASS =
+  'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm ' +
+  'text-ink transition-colors hover:border-ink hover:bg-raised';
+
+export const ROUND_CLASS =
+  'grid size-11 shrink-0 place-items-center rounded-full border border-ink/35 bg-raised ' +
+  'text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper';
+
+/** A round arrow that cannot go anywhere: there, but plainly out of use. */
+export const ROUND_OFF_CLASS =
+  'grid size-11 shrink-0 place-items-center rounded-full border border-line text-muted opacity-40';
+
+/** Line drawings for controls, 24 × 24. */
+export const ICON = {
+  back: 'M19 12H5M11 6l-6 6 6 6',
+  forward: 'M5 12h14M13 6l6 6-6 6',
+  previous: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  out: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  signOut: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+  add: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6 6 18',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  compare: 'M8 4v16M16 4v16M4 8h4M16 16h4',
+  people:
+    'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M21.5 20a6.5 6.5 0 0 0-4-6',
+  swap: 'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  check: 'M5 12.5l4.5 4.5L19 7',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  clock: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+  power: 'M12 3v8M6.5 6.5a8 8 0 1 0 11 0',
+} as const;
+
+export function Icon({
+  path,
+  className = 'size-5',
+}: {
+  readonly path: string;
+  readonly className?: string;
+}): ReactNode {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={`${className} shrink-0 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]`}
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+/** One word in a row of links: the open one is bright, the rest wait. */
+export const rowLink = (current: boolean): string =>
+  `flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap focus-visible:-outline-offset-3 ${
+    current ? 'font-semibold text-ink' : 'text-muted hover:text-ink'
+  }`;
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: ButtonVariant;
@@ -39,9 +108,9 @@ export function Button({ variant = 'primary', className, type, ...rest }: Button
 }
 
 export const INPUT_CLASS =
-  'block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 ' +
-  'placeholder:text-slate-400 focus:border-accent focus:outline-none focus:ring-2 ' +
-  'focus:ring-accent-soft aria-[invalid=true]:border-red-600';
+  'block min-h-11 w-full rounded-xl border border-ink/45 bg-panel px-3 py-2 text-base text-ink ' +
+  'placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 ' +
+  'focus:ring-accent/40 aria-[invalid=true]:border-bad';
 
 export function Card({
   children,
@@ -51,9 +120,9 @@ export function Card({
   readonly title?: string;
 }): ReactNode {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5">
+    <section className="rounded-2xl border border-line bg-panel p-5">
       {title === undefined ? null : (
-        <h2 className="mb-4 text-base font-semibold text-slate-900">{title}</h2>
+        <h2 className="mb-4 text-xl leading-snug font-semibold text-ink">{title}</h2>
       )}
       {children}
     </section>
@@ -72,24 +141,27 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-        {description === undefined ? null : (
-          <p className="mt-1 text-sm text-slate-600">{description}</p>
-        )}
+        <h1 className="text-3xl font-semibold text-ink">{title}</h1>
+        {description === undefined ? null : <p className="mt-1 text-muted">{description}</p>}
       </div>
       {actions}
     </div>
   );
 }
 
+/** The space around a page that has no brand menu beside it. */
+export function PageFrame({ children }: { readonly children: ReactNode }): ReactNode {
+  return <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-8">{children}</div>;
+}
+
 type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
 const TONES: Readonly<Record<Tone, string>> = {
-  neutral: 'bg-slate-100 text-slate-700',
-  success: 'bg-green-100 text-green-800',
-  warning: 'bg-amber-100 text-amber-800',
-  danger: 'bg-red-100 text-red-800',
-  info: 'bg-sky-100 text-sky-800',
+  neutral: 'bg-panel text-ink',
+  success: 'bg-ok-soft text-ok',
+  warning: 'bg-warn-soft text-warn',
+  danger: 'bg-bad-soft text-bad',
+  info: 'bg-accent-soft text-accent',
 };
 
 export function Badge({
@@ -100,7 +172,9 @@ export function Badge({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${TONES[tone]}`}>
+    <span
+      className={`inline-flex rounded-full px-2.5 text-xs leading-6 font-semibold ${TONES[tone]}`}
+    >
       {children}
     </span>
   );
@@ -108,7 +182,7 @@ export function Badge({
 
 export function EmptyState({ children }: { readonly children: ReactNode }): ReactNode {
   return (
-    <p className="rounded-md border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+    <p className="rounded-xl border border-dashed border-ink/35 p-6 text-center text-muted">
       {children}
     </p>
   );
@@ -130,13 +204,13 @@ export function Field({
 }): ReactNode {
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+      <label htmlFor={id} className="block font-semibold text-ink">
         {label}
       </label>
       {children}
-      {hint === undefined ? null : <p className="text-xs text-slate-500">{hint}</p>}
+      {hint === undefined ? null : <p className="text-xs text-muted">{hint}</p>}
       {error === undefined ? null : (
-        <p id={`${id}-error`} className="text-xs text-red-700">
+        <p id={`${id}-error`} className="text-xs text-bad">
           {error}
         </p>
       )}

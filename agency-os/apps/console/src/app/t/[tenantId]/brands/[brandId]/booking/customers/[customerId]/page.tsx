@@ -35,23 +35,23 @@ export default async function CustomerPage({
   return (
     <div className="space-y-6">
       <p className="text-sm">
-        <Link href={base} className="text-slate-500 hover:text-slate-800">
+        <Link href={base} className="text-muted hover:text-ink">
           ← กลับไปรายการจอง
         </Link>
       </p>
       <Card title="ข้อมูลลูกค้า">
-        <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p className="mb-4 rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
           ข้อมูลส่วนบุคคล (PDPA): ใช้เพื่อติดต่อและไปให้บริการเท่านั้น การเปิดดูครั้งนี้ถูกบันทึกไว้แล้ว
         </p>
         <dl className="grid gap-2 sm:grid-cols-[8rem_1fr]">
           {rows.map(([label, value]) => (
             <div key={label} className="contents">
-              <dt className="text-sm text-slate-500">{label}</dt>
-              <dd className="text-sm whitespace-pre-line text-slate-900">{value ?? '-'}</dd>
+              <dt className="text-sm text-muted">{label}</dt>
+              <dd className="text-sm whitespace-pre-line text-ink">{value ?? '-'}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-xs text-slate-500">บันทึกเมื่อ {formatDateTime(customer.createdAt)}</p>
+        <p className="mt-4 text-xs text-muted">บันทึกเมื่อ {formatDateTime(customer.createdAt)}</p>
       </Card>
     </div>
   );

@@ -257,7 +257,7 @@ Platform operators create client workspaces in the console at `https://app.agenc
 tenant, monthly AI budget, and a **one-time invite link** for the first person (stage 0 Keycloak
 has no SMTP, so nothing is emailed). The link is shown once; send it privately (for example LINE).
 The invitee opens it, types a display name and gets a sign-in name and a one-time password; at
-first sign-in Keycloak makes them set a new password and an authenticator app.
+first sign-in Keycloak makes them set a new password of their own (ADR 0061: no one-time code).
 
 What the deploy does by itself (no manual step):
 

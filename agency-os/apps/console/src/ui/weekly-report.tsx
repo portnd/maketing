@@ -20,12 +20,7 @@ const NUMBER = 'py-2 pr-3 text-right tabular-nums';
 
 /** A change in green or red; "-" in grey when there is nothing to compare. */
 export function Change({ pct }: { readonly pct: number | undefined }): ReactNode {
-  const tone =
-    pct === undefined || pct === 0
-      ? 'text-slate-500'
-      : pct > 0
-        ? 'text-emerald-700'
-        : 'text-red-700';
+  const tone = pct === undefined || pct === 0 ? 'text-muted' : pct > 0 ? 'text-ok' : 'text-bad';
   return <span className={tone}>{formatChange(pct)}</span>;
 }
 
@@ -38,7 +33,7 @@ export function WeeklyMetricsTable({
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">ตัวชี้วัดรายสัปดาห์</caption>
-        <thead className="border-b border-slate-200 text-xs text-slate-500">
+        <thead className="border-b border-line text-xs text-muted">
           <tr>
             <th scope="col" className={HEAD}>
               ตัวชี้วัด
@@ -60,10 +55,10 @@ export function WeeklyMetricsTable({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {metrics.map((row) => (
             <tr key={`${row.metric}\u001f${row.currency ?? ''}`}>
-              <th scope="row" className="py-2 pr-3 font-medium text-slate-900">
+              <th scope="row" className="py-2 pr-3 font-medium text-ink">
                 {metricLabel(row.metric)}
               </th>
               <td className={NUMBER}>{formatAmount(row.thisWeek, row.currency)}</td>
@@ -94,7 +89,7 @@ function PairCell({
   return (
     <td className={NUMBER}>
       <span className="block">{formatAmount(pair.thisWeek, currency)}</span>
-      <span className="block text-xs text-slate-500">
+      <span className="block text-xs text-muted">
         จาก {formatAmount(pair.lastWeek, currency)} · <Change pct={pair.changePct} />
       </span>
     </td>
@@ -110,7 +105,7 @@ export function ChannelMoversTable({
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">ช่องทางที่เปลี่ยนมากที่สุด</caption>
-        <thead className="border-b border-slate-200 text-xs text-slate-500">
+        <thead className="border-b border-line text-xs text-muted">
           <tr>
             <th scope="col" className={HEAD}>
               ช่องทาง (GA4)
@@ -126,10 +121,10 @@ export function ChannelMoversTable({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {channels.map((row) => (
             <tr key={`${row.channel}\u001f${row.currency}`}>
-              <th scope="row" className="py-2 pr-3 font-medium break-words text-slate-900">
+              <th scope="row" className="py-2 pr-3 font-medium break-words text-ink">
                 {row.channel}
               </th>
               <PairCell pair={row.sessions} />
@@ -152,7 +147,7 @@ export function CampaignMoversTable({
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">แคมเปญ Meta ที่เปลี่ยนมากที่สุด</caption>
-        <thead className="border-b border-slate-200 text-xs text-slate-500">
+        <thead className="border-b border-line text-xs text-muted">
           <tr>
             <th scope="col" className={HEAD}>
               แคมเปญ (Meta)
@@ -168,12 +163,12 @@ export function CampaignMoversTable({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {campaigns.map((row) => (
             <tr key={`${row.adAccount}\u001f${row.campaignId}\u001f${row.currency}`}>
-              <th scope="row" className="py-2 pr-3 font-medium break-words text-slate-900">
+              <th scope="row" className="py-2 pr-3 font-medium break-words text-ink">
                 {row.campaignName}
-                <span className="block text-xs font-normal text-slate-500">{row.adAccount}</span>
+                <span className="block text-xs font-normal text-muted">{row.adAccount}</span>
               </th>
               <PairCell pair={row.spendMinor} currency={row.currency} />
               <PairCell pair={row.leads} />
@@ -197,11 +192,11 @@ export function FreshnessList({
       {freshness.map((source) => (
         <li
           key={`${source.provider}\u001f${source.account}`}
-          className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-1.5 text-sm"
+          className="flex items-center gap-2 rounded-md border border-line px-3 py-1.5 text-sm"
           title={`ซิงก์ล่าสุด ${formatDateTime(source.lastSyncedAt)}`}
         >
           <span className="font-medium">{providerLabel(source.provider)}</span>
-          <span className="text-xs break-all text-slate-500">{source.account}</span>
+          <span className="text-xs break-all text-muted">{source.account}</span>
           {source.status === 'active' ? null : (
             <Badge tone="neutral">{connectionStatusLabel(source.status)}</Badge>
           )}

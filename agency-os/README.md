@@ -105,7 +105,7 @@ The Client Portal (ADR 0039) is part of the console, at `/portal`. Clients use t
 and the same Keycloak sign-in as the agency team (stage 0: `https://app.agency.how.co.th`):
 
 1. The agency creates the client's account in Keycloak (realm `agency-os`). On first sign-in the
-   client sets a password and an authenticator app (TOTP is required for every account).
+   client sets a password of their own (a password alone signs in, ADR 0061).
 2. The agency links the account to the client's tenant with a client role in `core.memberships`
    (`client_admin`, `client_approver` or `client_viewer`), as
    `infra/internal/provision-founder.sql` does for the founder.

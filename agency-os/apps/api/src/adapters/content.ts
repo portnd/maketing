@@ -25,6 +25,7 @@ import type {
   RecordedMetricsDto,
   TenantAccessScope,
 } from '../ports.js';
+import { toMediaAssetDto } from './content-media.js';
 
 /**
  * The Content Engine in the composition root (ADR 0037). The guardrails and the business model
@@ -153,10 +154,11 @@ export function toContentItemDto(
 }
 
 export function toItemMediaSummaryDto(summary: ItemMediaSummary): ItemMediaSummaryDto {
-  const { coverId, clipId, ...counts } = summary;
+  const { coverId, storyId, clipId, ...counts } = summary;
   return {
     ...counts,
     ...(coverId !== null && { coverId }),
+    ...(storyId !== null && { storyId }),
     ...(clipId !== null && { clipId }),
   };
 }
@@ -263,6 +265,30 @@ export function createContentAdapter(
         ...toDto(item),
         ...(metrics !== null && { metrics: toRecordedMetricsDto(metrics) }),
       }));
+    },
+
+    async reviewRounds(scope, brandId, itemId) {
+      const rounds = await service.reviewRounds({
+        ...brand(scope, brandId),
+        itemId: itemId as ContentItemId,
+        side: scope.side,
+      });
+      return map(rounds, (list) =>
+        list.map((round) => ({
+          round: round.round,
+          outcome: round.outcome,
+          decidedAt: round.decidedAt.toISOString(),
+          ...(round.side !== null && { side: round.side }),
+          ...(round.comment !== null && { comment: round.comment }),
+          ...(round.shown !== null && {
+            shown: {
+              body: round.shown.body,
+              hashtags: [...round.shown.hashtags],
+              files: round.shown.files.map(toMediaAssetDto),
+            },
+          }),
+        })),
+      );
     },
 
     async updateItem(scope, brandId, itemId, input) {

@@ -39,7 +39,7 @@ export default async function DealPage({
 
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-semibold text-slate-900">{deal.title}</h2>
+      <h2 className="text-xl font-semibold text-ink">{deal.title}</h2>
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-3">
           <Card title="รายละเอียด">
@@ -54,7 +54,7 @@ export default async function DealPage({
             {proposals.length === 0 ? (
               <EmptyState>ยังไม่มีข้อเสนอ ให้ AI ร่างผ่านแชตด้วย prompt draft_proposal</EmptyState>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-line">
                 {proposals.map((proposal) => (
                   <li key={proposal.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
                     <Badge tone={reviewTone(proposal.status)}>
@@ -66,7 +66,7 @@ export default async function DealPage({
                     >
                       {proposal.title}
                     </Link>
-                    <span className="text-slate-600">
+                    <span className="text-muted">
                       {formatMoney(proposal.totalMinor, proposal.currency)}
                     </span>
                   </li>
@@ -78,7 +78,7 @@ export default async function DealPage({
             {forDeal.length === 0 ? (
               <EmptyState>ยังไม่มีข้อความสำหรับดีลนี้</EmptyState>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-line">
                 {forDeal.map((draft) => (
                   <li key={draft.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
                     <Badge tone={reviewTone(draft.status)}>{reviewStatusLabel(draft.status)}</Badge>

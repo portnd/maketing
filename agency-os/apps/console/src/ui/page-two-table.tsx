@@ -34,7 +34,7 @@ export function PageTwoTable({
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">คำค้นที่อยู่หน้า 2 ของ Google</caption>
-        <thead className="border-b border-slate-200 text-xs text-slate-500">
+        <thead className="border-b border-line text-xs text-muted">
           <tr>
             <th scope="col" className="py-2 pr-3 font-medium">
               คำค้น
@@ -59,18 +59,18 @@ export function PageTwoTable({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {items.map((item) => (
             <tr key={`${item.query}\u001f${item.page}`}>
-              <th scope="row" className="py-2 pr-3 font-medium break-words text-slate-900">
+              <th scope="row" className="py-2 pr-3 font-medium break-words text-ink">
                 {item.query}
               </th>
-              <td className="max-w-xs py-2 pr-3 break-all text-slate-600">
+              <td className="max-w-xs py-2 pr-3 break-all text-muted">
                 <a
                   href={item.page}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline decoration-slate-300 hover:decoration-slate-600"
+                  className="underline decoration-muted hover:decoration-muted"
                 >
                   {pagePath(item.page)}
                 </a>
@@ -83,7 +83,7 @@ export function PageTwoTable({
               </td>
               <td className="py-2 pr-3 text-right tabular-nums">{formatNumber(item.clicks)}</td>
               <td className="py-2 pr-3 text-right tabular-nums">{PERCENT.format(item.ctr)}</td>
-              <td className="py-2 text-right font-semibold text-emerald-700 tabular-nums">
+              <td className="py-2 text-right font-semibold text-ok tabular-nums">
                 +{formatNumber(item.potentialClicks)}
               </td>
             </tr>

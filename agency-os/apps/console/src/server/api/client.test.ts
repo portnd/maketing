@@ -117,6 +117,32 @@ describe('createApiClient', () => {
     expect(calls[0]?.body).toEqual({ tools: ['booking'] });
   });
 
+  it("lists, adds and switches a brand's promotions", async () => {
+    const promotion = { id: DOC, name: 'บัตรของขวัญ', state: 'running' };
+    const { api, calls } = fakeApi((request) =>
+      Response.json(request.method === 'GET' ? { items: [promotion] } : promotion),
+    );
+    expect(await api.listPromotions(TENANT, BRAND)).toEqual([promotion]);
+    await api.addPromotion(TENANT, BRAND, { name: 'บัตรของขวัญ', offer: 'บัตร 1,000 บาท' });
+    await api.updatePromotion(TENANT, BRAND, DOC, { active: false, endsOn: null });
+    const base = `/v1/tenants/${TENANT}/brands/${BRAND}/promotions`;
+    expect(calls.map(({ method, url, body }) => [method, url.pathname, body])).toEqual([
+      ['GET', base, undefined],
+      ['POST', base, { name: 'บัตรของขวัญ', offer: 'บัตร 1,000 บาท' }],
+      ['PATCH', `${base}/${DOC}`, { active: false, endsOn: null }],
+    ]);
+  });
+
+  it("reads a piece's closed review rounds", async () => {
+    const round = { round: 1, outcome: 'changes_requested', decidedAt: '2026-12-19T03:00:00.000Z' };
+    const { api, calls } = fakeApi(() => Response.json({ items: [round] }));
+    expect(await api.contentRounds(TENANT, BRAND, DOC)).toEqual([round]);
+    expect(calls[0]?.method).toBe('GET');
+    expect(calls[0]?.url.pathname).toBe(
+      `/v1/tenants/${TENANT}/brands/${BRAND}/content/items/${DOC}/rounds`,
+    );
+  });
+
   it('passes a piece to the client, saying so when someone listened', async () => {
     const { api, calls } = fakeApi(() => Response.json({ id: DOC }));
     await api.passContentToClient(TENANT, BRAND, DOC, false);

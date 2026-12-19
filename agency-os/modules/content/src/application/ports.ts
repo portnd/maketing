@@ -12,7 +12,9 @@ import type {
   ContentItemId,
   ContentStatus,
   HookType,
+  ReviewSide,
 } from '../domain/content-item.js';
+import type { MediaAssetId } from '../domain/media.js';
 import type { MediaAssetStore, MediaReviewStore } from './media-ports.js';
 import type { ChannelCredentials, PublishingStore } from './publishing-ports.js';
 import type { BrandModelFacts } from '@agency-os/onboarding/contract';
@@ -111,16 +113,41 @@ export interface ReviewRound {
   readonly decidedAt: Date | null;
 }
 
+/** What a round put in front of its reviewer: the caption and the files, as submitted. */
+export interface RoundShown {
+  readonly body: string;
+  readonly hashtags: readonly string[];
+  readonly mediaIds: readonly MediaAssetId[];
+}
+
+/** Who closed a round and what they wrote (0066). */
+export interface RoundDecision {
+  readonly outcome: 'approved' | 'changes_requested';
+  readonly decidedAt: Date;
+  readonly side: ReviewSide;
+  readonly comment: string | null;
+}
+
+/** A closed round as the piece page compares it; rounds before 0066 have no side or snapshot. */
+export interface DecidedRound {
+  readonly round: number;
+  readonly outcome: 'approved' | 'changes_requested';
+  readonly decidedAt: Date;
+  readonly side: ReviewSide | null;
+  readonly comment: string | null;
+  readonly shown: RoundShown | null;
+}
+
 /** Review rounds of the transaction's tenant, written with the item's own transitions. */
 export interface ReviewRoundStore {
   /** How many rounds the item has had. */
   count(itemId: ContentItemId): Promise<number>;
-  insert(round: ReviewRound): Promise<void>;
-  decide(
-    approvalId: string,
-    outcome: 'approved' | 'changes_requested',
-    decidedAt: Date,
-  ): Promise<void>;
+  insert(round: ReviewRound, shown: RoundShown): Promise<void>;
+  decide(approvalId: string, decision: RoundDecision): Promise<void>;
+  /** The item's closed rounds, newest first; only those `side` decided when it is given. */
+  decided(itemId: ContentItemId, side?: ReviewSide): Promise<DecidedRound[]>;
+  /** Whether a client-visible item of the brand had the file in a round the client decided. */
+  shownToClient(brandId: BrandId, assetId: MediaAssetId): Promise<boolean>;
 }
 
 /** Side effects that commit atomically with the item change. */

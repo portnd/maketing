@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { createBrandAction } from '../../actions';
 import { load, requireApi } from '../../../server/request';
 import { BusinessModelBadge } from '../../../ui/business-model-view';
-import { Card, EmptyState, PageHeader } from '../../../ui/components';
+import { Card, EmptyState, PageFrame, PageHeader } from '../../../ui/components';
 import { formatDateTime } from '../../../ui/format';
 import { CreateBrandForm } from '../../../ui/forms/create-brand-form';
 
@@ -21,7 +21,7 @@ export default async function BrandsPage({
   const brands = await load(here, () => api.listBrands(tenantId));
 
   return (
-    <>
+    <PageFrame>
       <PageHeader title="แบรนด์" description="เลือกแบรนด์ที่จะทำงานด้วย" />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
@@ -29,7 +29,7 @@ export default async function BrandsPage({
             {brands.length === 0 ? (
               <EmptyState>ยังไม่มีแบรนด์ เริ่มจากสร้างแบรนด์แรกทางขวา</EmptyState>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-line">
                 {brands.map((brand) => (
                   <li key={brand.id}>
                     <Link
@@ -40,7 +40,7 @@ export default async function BrandsPage({
                         <span className="font-medium">{brand.name}</span>
                         <BusinessModelBadge brand={brand} />
                       </span>
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-muted">
                         สร้างเมื่อ {formatDateTime(brand.createdAt)}
                       </span>
                     </Link>
@@ -54,6 +54,6 @@ export default async function BrandsPage({
           <CreateBrandForm action={createBrandAction.bind(null, tenantId)} />
         </Card>
       </div>
-    </>
+    </PageFrame>
   );
 }

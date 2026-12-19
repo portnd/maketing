@@ -24,9 +24,9 @@ import { dimensionValue, figure, percent } from './growth-view';
  * Suggestions only: the plan stays with Claude and the team, the approval with a person.
  */
 
-const TABLE = 'min-w-full divide-y divide-slate-200 text-sm';
-const TH = 'px-3 py-2 text-left font-medium text-slate-600';
-const TD = 'px-3 py-2 text-slate-800';
+const TABLE = 'min-w-full divide-y divide-line text-sm';
+const TH = 'px-3 py-2 text-left font-medium text-muted';
+const TD = 'px-3 py-2 text-ink';
 
 function ModeBadge({ mode }: { readonly mode: 'exploit' | 'explore' }): ReactNode {
   return mode === 'explore' ? (
@@ -47,7 +47,7 @@ function ArmTable({
 }): ReactNode {
   return (
     <div>
-      <h3 className="mb-2 text-sm font-semibold text-slate-700">{title}</h3>
+      <h3 className="mb-2 text-sm font-semibold text-ink">{title}</h3>
       <div className="overflow-x-auto">
         <table className={TABLE}>
           <thead>
@@ -60,7 +60,7 @@ function ArmTable({
               <th className={TH}>โอกาสดีที่สุด</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {arms.map((arm) => (
               <tr key={arm.value}>
                 <td className={TD}>
@@ -90,13 +90,13 @@ export function NextTestsView({ next }: { readonly next: NextTests }): ReactNode
   return (
     <div className="space-y-6">
       {next.status === 'not_enough_data' ? (
-        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+        <p className="rounded-md bg-warn-soft p-3 text-sm text-warn">
           ข้อมูลยังไม่พอ: มีชิ้นที่เผยแพร่และนับได้ {formatNumber(next.trials)} จาก{' '}
           {formatNumber(next.rule.minTrials)} ชิ้นที่ต้องการ แนวทางส่วนใหญ่จึงเป็นการลองของใหม่
           ยังไม่ใช่ผู้ชนะที่พิสูจน์แล้ว
         </p>
       ) : null}
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted">
         ข้อเสนอสำหรับสัปดาห์ที่เริ่ม {formatDate(next.week)} จากชิ้นที่เผยแพร่แล้ว {formatNumber(next.trials)} ชิ้น
         (นับเมื่อเผยแพร่ครบ {formatNumber(next.rule.maturityDays)} วัน หรือได้ลีดแล้ว) ผลใหม่มีน้ำหนักมากกว่า
         (ครึ่งชีวิต {formatNumber(next.halfLifeWeeks)} สัปดาห์) เว้นอย่างน้อย{' '}
@@ -113,7 +113,7 @@ export function NextTestsView({ next }: { readonly next: NextTests }): ReactNode
               <th className={TH}>ประเภทฮุก</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {next.slots.map((slot) => (
               <tr key={slot.slot}>
                 <td className={TD}>{formatNumber(slot.slot)}</td>
@@ -236,26 +236,26 @@ function ExampleCard({
     example.goal === undefined ? undefined : contentGoalLabel(example.goal),
   ].filter((part): part is string => part !== undefined);
   return (
-    <li className="space-y-1 rounded-md border border-slate-200 p-3 text-sm">
+    <li className="space-y-1 rounded-md border border-line p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={itemHref(example.itemId)} className="font-medium text-sky-700 underline">
+        <Link href={itemHref(example.itemId)} className="font-medium text-accent underline">
           {example.title}
         </Link>
         {example.comeback ? <Badge tone="warning">ลองกลับมาใช้ (เคยหยุดได้ผล)</Badge> : null}
       </div>
       {example.hook === undefined ? null : (
-        <p className="text-slate-700">ฮุก: &ldquo;{example.hook}&rdquo;</p>
+        <p className="text-ink">ฮุก: &ldquo;{example.hook}&rdquo;</p>
       )}
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         {facts.join(' · ')} · เผยแพร่ {formatDate(example.publishedOn)}
       </p>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         ลีด {formatNumber(example.leads)} · เซสชัน {formatNumber(example.sessions)} · ลีดถ่วงความสด{' '}
         {figure(example.decayedLeads)} · หัวข้อใกล้ {percent(example.similarity)} · คะแนน{' '}
         {figure(example.score)}
       </p>
       {example.fatigued.length === 0 && example.fadedTrends.length === 0 ? null : (
-        <p className="text-xs text-amber-700">
+        <p className="text-xs text-warn">
           {[
             ...example.fatigued.map(
               (flag) =>
@@ -265,7 +265,7 @@ function ExampleCard({
           ].join(' · ')}
         </p>
       )}
-      <p className="whitespace-pre-line text-slate-600">
+      <p className="whitespace-pre-line text-muted">
         {example.bodyExcerpt}
         {example.bodyTruncated ? '…' : ''}
       </p>
@@ -286,8 +286,8 @@ export function WinningExamplesView({
       <p
         className={
           found.status === 'ok'
-            ? 'text-sm text-slate-600'
-            : 'rounded-md bg-amber-50 p-3 text-sm text-amber-800'
+            ? 'text-sm text-muted'
+            : 'rounded-md bg-warn-soft p-3 text-sm text-warn'
         }
       >
         {examplesNote(found)}

@@ -58,10 +58,10 @@ export function IntakeForm({
           {...describedBy('launch-goals', errors.goals)}
         />
       </Field>
-      <fieldset className="space-y-2 rounded-md border border-slate-200 p-3">
-        <legend className="px-1 text-sm font-medium text-slate-800">กลุ่มเป้าหมาย</legend>
+      <fieldset className="space-y-2 rounded-md border border-line p-3">
+        <legend className="px-1 text-sm font-medium text-ink">กลุ่มเป้าหมาย</legend>
         {errors.audiences === undefined ? null : (
-          <p className="text-xs text-red-700">{errors.audiences}</p>
+          <p className="text-xs text-bad">{errors.audiences}</p>
         )}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="b2c" defaultChecked={brief === null || b2c !== undefined} />
@@ -109,7 +109,7 @@ export function IntakeForm({
             ))}
           </select>
         </Field>
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-muted">
           ระบบตรวจว่า conversion ตรงกับรูปแบบธุรกิจของแบรนด์ (ADR 0049)
         </p>
         <Field id="launch-b2b-description" label="ใครคือกลุ่ม B2B" error={errors.b2bDescription}>

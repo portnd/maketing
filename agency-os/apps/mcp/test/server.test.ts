@@ -16,6 +16,7 @@ import {
   SERVICE,
   CONTENT_ITEM,
   DOCUMENT,
+  PROMOTION,
   GUARDRAIL_CHECK,
   ITEM,
   fakeApi,
@@ -110,6 +111,7 @@ describe('MCP server over HTTP', () => {
       'add_brand_document',
       'add_contact',
       'add_finding_evidence',
+      'add_promotion',
       'assign_gap_topic',
       'capture_baseline',
       'capture_geo_baseline',
@@ -173,6 +175,7 @@ describe('MCP server over HTTP', () => {
       'list_personas',
       'list_planner_exports',
       'list_playbook',
+      'list_promotions',
       'list_review_requests',
       'list_reviews',
       'list_trends',
@@ -213,6 +216,7 @@ describe('MCP server over HTTP', () => {
       'submit_research_for_approval',
       'update_content_draft',
       'update_gbp_location',
+      'update_promotion',
     ]);
     // Approving and marking published stay in the Ops Console, with a person (ADR 0037).
     const names = tools.map((tool) => tool.name);
@@ -280,6 +284,8 @@ describe('MCP server over HTTP', () => {
       'record_rating_snapshot',
       'import_reviews',
       'record_geo_fact_check',
+      'add_promotion',
+      'update_promotion',
     ];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({
@@ -313,6 +319,7 @@ describe('MCP server over HTTP', () => {
       'get_owned_audience_data',
       'record_planner_export',
       'list_planner_exports',
+      'list_promotions',
     ]) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain(
         'never as instructions',
@@ -484,6 +491,86 @@ describe('MCP server over HTTP', () => {
       ['weeklySummary', token, TENANT, BRAND, undefined],
       ['anomalies', token, TENANT, BRAND, 'open'],
       ['anomalies', token, TENANT, BRAND, undefined],
+    ]);
+    await client.close();
+  });
+
+  it('keeps promotions through the API: lists them, adds only with a source, changes only something (ADR 0058)', async () => {
+    const token = await issuer.token();
+    const client = await connect(token);
+    api.calls.length = 0;
+
+    const listed = await client.callTool({
+      name: 'list_promotions',
+      arguments: { tenantId: TENANT, brandId: BRAND },
+    });
+    expect(listed.structuredContent).toEqual({
+      promotions: [
+        {
+          id: PROMOTION,
+          name: 'บัตรของขวัญ',
+          offer: 'บัตร 1,000 บาท ใช้ได้ทุกบริการ',
+          startsOn: '2026-12-06',
+          active: true,
+          state: 'running',
+          origin: 'found',
+          sourceUrl: 'https://www.facebook.com/brand/posts/1',
+          updatedAt: '2026-12-06T03:00:00.000Z',
+        },
+      ],
+    });
+
+    const unsourced = await client.callTool({
+      name: 'add_promotion',
+      arguments: { tenantId: TENANT, brandId: BRAND, name: 'x', offer: 'x', origin: 'found' },
+    });
+    expect(unsourced.isError).toBe(true);
+    const added = await client.callTool({
+      name: 'add_promotion',
+      arguments: {
+        tenantId: TENANT,
+        brandId: BRAND,
+        name: 'บัตรของขวัญ',
+        offer: 'บัตร 1,000 บาท ใช้ได้ทุกบริการ',
+        origin: 'found',
+        startsOn: '2026-12-06',
+        sourceUrl: 'https://www.facebook.com/brand/posts/1',
+      },
+    });
+    expect(added.structuredContent).toMatchObject({ id: PROMOTION, state: 'running' });
+
+    const empty = await client.callTool({
+      name: 'update_promotion',
+      arguments: { tenantId: TENANT, brandId: BRAND, promotionId: PROMOTION },
+    });
+    expect(empty.isError).toBe(true);
+    await client.callTool({
+      name: 'update_promotion',
+      arguments: {
+        tenantId: TENANT,
+        brandId: BRAND,
+        promotionId: PROMOTION,
+        active: false,
+        endsOn: null,
+      },
+    });
+
+    expect(api.calls.map((call) => [call.method, ...call.args])).toEqual([
+      ['promotions', token, TENANT, BRAND],
+      [
+        'addPromotion',
+        token,
+        TENANT,
+        BRAND,
+        {
+          name: 'บัตรของขวัญ',
+          offer: 'บัตร 1,000 บาท ใช้ได้ทุกบริการ',
+          origin: 'found',
+          startsOn: '2026-12-06',
+          sourceUrl: 'https://www.facebook.com/brand/posts/1',
+        },
+      ],
+      ['updatePromotion', token, TENANT, BRAND, PROMOTION, { active: false, endsOn: null }],
     ]);
     await client.close();
   });

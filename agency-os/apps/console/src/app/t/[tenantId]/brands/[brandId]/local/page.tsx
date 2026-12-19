@@ -86,7 +86,7 @@ export default async function LocalSearchPage({
       <GbpBanner gbp={overview.gbp} />
 
       <Card title="โปรไฟล์ธุรกิจบน Google">
-        <p className="mb-3 text-sm text-slate-600">
+        <p className="mb-3 text-sm text-muted">
           {`รีวิวที่นำเข้า ${String(overview.reviews.total)} รายการ · 1–3 ดาว ${String(overview.reviews.negative)} · รอทีมดูแล ${String(overview.reviews.openEscalations)} · คำตอบรออนุมัติ ${String(overview.pendingReplies)} · คำขอรีวิวรออนุมัติ ${String(overview.pendingRequests)}`}
         </p>
         <LocationList
@@ -94,7 +94,7 @@ export default async function LocalSearchPage({
           {...(access.write && {
             actions: (location) => (
               <details className="text-sm">
-                <summary className="cursor-pointer text-slate-600">แก้ไขโปรไฟล์</summary>
+                <summary className="cursor-pointer text-muted">แก้ไขโปรไฟล์</summary>
                 <div className="mt-2">
                   <LocationForm
                     action={updateLocalLocationAction.bind(null, tenantId, brandId, location.id)}
@@ -200,7 +200,7 @@ export default async function LocalSearchPage({
       </Card>
 
       <Card title="คำขอรีวิว">
-        <p className="mb-3 text-xs text-slate-600">
+        <p className="mb-3 text-xs text-muted">
           ระบบสร้างร่างเมื่อ session ที่จองจบหรือปิดดีลได้ ตามรูปแบบธุรกิจของแบรนด์ ขอแต่ละคนได้ไม่เกินหนึ่งครั้งใน 180 วัน
           อนุมัติแล้วคนส่งเอง ระบบไม่ส่งข้อความ
         </p>
@@ -240,7 +240,7 @@ export default async function LocalSearchPage({
           )}
         />
         {access.write ? (
-          <div className="mt-4 border-t border-slate-100 pt-4">
+          <div className="mt-4 border-t border-line pt-4">
             <RequestForm
               action={createReviewRequestAction.bind(null, tenantId, brandId)}
               listings={listings}
@@ -250,7 +250,7 @@ export default async function LocalSearchPage({
       </Card>
 
       <Card title="หน้าบริการตามพื้นที่">
-        <p className="mb-3 text-xs text-slate-600">
+        <p className="mb-3 text-xs text-muted">
           หนึ่งไอเดียต่อพื้นที่ให้บริการใน Brand Profile ที่มี keyword จากงานวิจัยแบรนด์
           ส่งเข้าหน้าคอนเทนต์เป็นไอเดียบทความเว็บไซต์ พื้นที่ที่ไม่มีคนค้นหาจะไม่ได้หน้า (กันหน้าซ้ำที่ Google ลดอันดับ)
         </p>
@@ -269,7 +269,7 @@ export default async function LocalSearchPage({
       <Card title="GEO: คำตอบของ AI เทียบกับ Brand Profile">
         <div className="space-y-4">
           <GeoSummary research={geo.research} />
-          <p className="text-sm text-slate-600">{`รอแก้ที่ต้นทาง ${String(geo.open)} รายการ`}</p>
+          <p className="text-sm text-muted">{`รอแก้ที่ต้นทาง ${String(geo.open)} รายการ`}</p>
           <FactCheckList
             checks={geo.factChecks}
             {...(access.write && {
@@ -285,7 +285,7 @@ export default async function LocalSearchPage({
             })}
           />
           {access.write ? (
-            <div className="border-t border-slate-100 pt-4">
+            <div className="border-t border-line pt-4">
               <FactCheckForm
                 action={recordGeoFactCheckAction.bind(null, tenantId, brandId)}
                 observations={geo.research.observations}

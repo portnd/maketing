@@ -52,9 +52,9 @@ import {
  * is shown as text, never as markup.
  */
 
-const TABLE = 'min-w-full divide-y divide-slate-200 text-sm';
-const TH = 'px-3 py-2 text-left font-medium text-slate-600';
-const TD = 'px-3 py-2 text-slate-800';
+const TABLE = 'min-w-full divide-y divide-line text-sm';
+const TH = 'px-3 py-2 text-left font-medium text-muted';
+const TD = 'px-3 py-2 text-ink';
 
 /**
  * The stages of §8.15.2 a new launch goes through; those after strategy are locked until Web 1.
@@ -124,14 +124,11 @@ export function StageTimeline({
         ))}
       </ol>
       {legacy ? (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           โปรเจกต์นี้ค้างอยู่ที่ขั้นเดิม: {stageLabel(project.stage)} เริ่มวางกลยุทธ์ต่อได้เมื่องานวิจัยแบรนด์อนุมัติแล้ว
         </p>
       ) : null}
-      <div
-        className="space-y-1 rounded-md border border-slate-200 p-3 text-sm"
-        aria-label="งานวิจัยแบรนด์"
-      >
+      <div className="space-y-1 rounded-md border border-line p-3 text-sm" aria-label="งานวิจัยแบรนด์">
         <p>
           งานวิจัยแบรนด์:{' '}
           <Badge tone={research.approved ? 'success' : 'warning'}>
@@ -144,17 +141,17 @@ export function StageTimeline({
         {project.researchDossierVersion === null ? null : (
           <p>โปรเจกต์นี้ใช้ Dossier ฉบับที่ {formatNumber(project.researchDossierVersion)}</p>
         )}
-        {waiting === null ? null : <p className="text-sky-900">{waiting}</p>}
+        {waiting === null ? null : <p className="text-accent">{waiting}</p>}
         <Link href={researchHref} className="underline">
           เปิดหน้าวิจัยตลาด
         </Link>
       </div>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted">
         {next.prompt === null
           ? 'ขั้นนี้ไม่มีงานให้ Claude ทำต่อ'
           : `งานต่อไปทำใน Claude ด้วยพรอมต์ ${next.prompt}`}
       </p>
-      <ol className="space-y-1 text-sm text-slate-700" aria-label="ประวัติ">
+      <ol className="space-y-1 text-sm text-ink" aria-label="ประวัติ">
         {history.map((change) => (
           <li key={change.id}>
             {formatDateTime(change.occurredAt)} · {stageActionLabel(change.action)}
@@ -201,7 +198,7 @@ export function CollectorList({
             {collectorStateLabel(collector.state)}
           </Badge>
           {collector.reason === undefined ? null : (
-            <span className="ml-1 text-xs text-slate-500">{collector.reason}</span>
+            <span className="ml-1 text-xs text-muted">{collector.reason}</span>
           )}
         </li>
       ))}
@@ -260,7 +257,7 @@ export function BaselineTable({
 }): ReactNode {
   return (
     <div className="overflow-x-auto">
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         Baseline ถึง {formatDate(baseline.through)} · Search Console ซิงก์ถึง{' '}
         {formatDate(baseline.searchConsoleSyncedThrough ?? undefined)}
       </p>
@@ -277,7 +274,7 @@ export function BaselineTable({
             <th className={TH}>ลีด Meta</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {baseline.windows.map((window) => (
             <tr key={window.days}>
               <td className={TD}>{window.days} วัน</td>
@@ -312,7 +309,7 @@ export function KeywordVolume({ keyword }: { readonly keyword: Keyword }): React
       <span className="flex flex-wrap items-center gap-1">
         {range} <Badge tone="info">{PLANNER_EXPORT_MARK}</Badge>
       </span>
-      <span className="block text-xs text-slate-500">
+      <span className="block text-xs text-muted">
         แสดงใน Planner: {mark.shown} · {mark.label} · ส่งออกเมื่อ {formatDate(mark.exportedOn)}
       </span>
     </span>
@@ -325,7 +322,7 @@ export function KeywordTable({ universe }: { readonly universe: KeywordUniverse 
   }
   return (
     <div className="space-y-2">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted">
         {formatNumber(universe.stats.total)} คำ · {formatNumber(universe.stats.clusters)} กลุ่ม ·
         ติดหน้าแรก {formatNumber(universe.stats.rankingTop10)} คำ · มีปริมาณค้นหา{' '}
         {formatNumber(universe.stats.withVolume)} คำ (จาก {PLANNER_EXPORT_MARK}{' '}
@@ -344,7 +341,7 @@ export function KeywordTable({ universe }: { readonly universe: KeywordUniverse 
               <th className={TH}>อันดับตอนนี้</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {universe.keywords.map((keyword) => (
               <tr key={keyword.id}>
                 <td className={TD}>
@@ -407,13 +404,13 @@ export function CompetitorBoardView({ board }: { readonly board: CompetitorBoard
               <th className={TH}>ช่องว่าง</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {board.rows.map((row) => (
               <tr key={row.key}>
                 <td className={TD}>
                   {row.topic}
                   {row.cluster === null ? null : (
-                    <span className="block text-xs text-slate-500">กลุ่ม {row.cluster}</span>
+                    <span className="block text-xs text-muted">กลุ่ม {row.cluster}</span>
                   )}
                 </td>
                 <td className={TD}>
@@ -450,7 +447,7 @@ export function OpportunityTable({
   }
   return (
     <div className="overflow-x-auto">
-      <p className="mb-2 text-xs text-slate-500">
+      <p className="mb-2 text-xs text-muted">
         คะแนน = ความต้องการ × ช่องว่าง × ความตรงกับเป้าหมาย × ความตรงกับกลุ่มลูกค้า (แต่ละตัว 0–3)
       </p>
       <table className={TABLE}>
@@ -462,16 +459,16 @@ export function OpportunityTable({
             <th className={TH}>สถานะ</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {opportunities.map((row) => (
             <tr key={row.id}>
               <td className={TD}>
                 {row.title}
                 {row.format === null ? null : (
-                  <span className="block text-xs text-slate-500">{formatLabel(row.format)}</span>
+                  <span className="block text-xs text-muted">{formatLabel(row.format)}</span>
                 )}
                 {row.angle === null ? null : (
-                  <span className="block text-xs text-slate-500">มุม: {row.angle}</span>
+                  <span className="block text-xs text-muted">มุม: {row.angle}</span>
                 )}
               </td>
               <td className={TD}>
@@ -479,7 +476,7 @@ export function OpportunityTable({
               </td>
               <td className={TD}>
                 <strong>{formatNumber(row.scoring.score)}</strong>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-muted">
                   {row.scoring.demand} × {row.scoring.gap} × {row.scoring.intentFit} ×{' '}
                   {row.scoring.personaFit}
                 </span>
@@ -489,7 +486,7 @@ export function OpportunityTable({
                   <>
                     <Badge tone="danger">ตัดออก: {exclusionLabel(row.exclusionReason ?? '')}</Badge>
                     {row.alternativeAngle === null ? null : (
-                      <span className="block text-xs text-slate-500">
+                      <span className="block text-xs text-muted">
                         มุมทดแทน: {row.alternativeAngle}
                       </span>
                     )}
@@ -527,7 +524,7 @@ function GeoSummaryTable({ summary }: { readonly summary: GeoSummary }): ReactNo
               <th className={TH}>อ้างเว็บแบรนด์</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {summary.byAssistant.map((row) => (
               <tr key={row.assistant}>
                 <td className={TD}>{assistantLabel(row.assistant)}</td>
@@ -574,16 +571,16 @@ export function GeoBoardView({
         <GeoSummaryTable summary={geo.summary} />
       )}
       {geo.baseline === null ? (
-        <p className="text-sm text-slate-600">ยังไม่ได้บันทึก baseline</p>
+        <p className="text-sm text-muted">ยังไม่ได้บันทึก baseline</p>
       ) : (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           Baseline วันที่ {formatDate(geo.baseline.capturedOn)} · ถูกพูดถึง{' '}
           {percent(geo.baseline.summary.mentionRate)} · share of voice{' '}
           {percent(geo.baseline.summary.shareOfVoice)}
         </p>
       )}
       {geo.comparison === null ? null : (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           เทียบ baseline ({formatNumber(geo.comparison.daysSinceBaseline)} วัน): ถูกพูดถึง{' '}
           {delta(geo.comparison.mentionRateDelta)} · share of voice{' '}
           {delta(geo.comparison.shareOfVoiceDelta)}
@@ -629,7 +626,7 @@ function RunRow({ run }: { readonly run: PerformanceRun }): ReactNode {
     <tr>
       <td className={TD}>
         {formatDateTime(run.requestedAt)} · {strategyLabel(run.strategy)}
-        <span className="block text-xs text-slate-500">{run.url}</span>
+        <span className="block text-xs text-muted">{run.url}</span>
       </td>
       <td className={TD}>
         {runStatusLabel(run.status)}
@@ -649,7 +646,7 @@ function RunRow({ run }: { readonly run: PerformanceRun }): ReactNode {
               <Vital label="CLS" vital="cls" value={measurement.lab.cls} />
             </span>
             {measurement.field === null ? (
-              <span className="block text-xs text-slate-500">ยังไม่มีข้อมูลผู้ใช้จริง (CrUX)</span>
+              <span className="block text-xs text-muted">ยังไม่มีข้อมูลผู้ใช้จริง (CrUX)</span>
             ) : (
               <span className="block">
                 ผู้ใช้จริง (p75): <Vital label="LCP" vital="lcpMs" value={measurement.field.lcpP75Ms} />
@@ -667,7 +664,7 @@ function RunRow({ run }: { readonly run: PerformanceRun }): ReactNode {
 export function PerformanceView({ board }: { readonly board: PerformanceBoard }): ReactNode {
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted">
         เว็บเดิม: {board.currentSiteUrl ?? 'โจทย์ยังไม่ระบุ'}
         {board.waiver === null ? '' : ` · ยกเว้นการวัด: ${board.waiver}`}
       </p>
@@ -683,7 +680,7 @@ export function PerformanceView({ board }: { readonly board: PerformanceBoard })
                 <th className={TH}>ผล</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {board.runs.map((run) => (
                 <RunRow key={run.id} run={run} />
               ))}
@@ -702,7 +699,7 @@ export function DossierChecks({ checks }: { readonly checks: readonly DossierChe
         <li key={check.id} className="flex flex-wrap items-center gap-2">
           <Badge tone={check.pass ? 'success' : 'danger'}>{check.pass ? 'ผ่าน' : 'ไม่ผ่าน'}</Badge>
           <span>{checkLabel(check.id)}</span>
-          <span className="text-xs text-slate-500">{check.reason}</span>
+          <span className="text-xs text-muted">{check.reason}</span>
         </li>
       ))}
     </ul>
@@ -717,7 +714,7 @@ export function DossierDocument({ dossier }: { readonly dossier: Dossier }): Rea
     <article className="dossier space-y-6 text-sm">
       <header>
         <h1 className="text-2xl font-semibold">Research Dossier</h1>
-        <p className="text-slate-600">
+        <p className="text-muted">
           สร้างเมื่อ {formatDateTime(dossier.generatedAt)} · งานวิจัย {programStageLabel(dossier.stage)}{' '}
           · {dossier.passed ? 'ผ่านด่านคุณภาพทุกข้อ' : 'ยังไม่ผ่านด่านคุณภาพ'}
         </p>

@@ -45,19 +45,19 @@ export default async function BudgetProposalPage({
 
   return (
     <div className="space-y-6">
-      <Link href={media} className="text-sm text-slate-500 hover:text-slate-800">
+      <Link href={media} className="text-sm text-muted hover:text-ink">
         ← โฆษณา
       </Link>
 
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-slate-900">
+        <h1 className="text-xl font-semibold text-ink">
           {`ข้อเสนอปรับงบ ${String(proposal.changes.length)} แคมเปญ`}
         </h1>
         <Badge tone={PROPOSAL_TONE[proposal.status] ?? 'neutral'}>
           {proposalStatusLabel(proposal.status)}
         </Badge>
       </div>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted">
         {`อ้างอิงข้อมูล ${String(proposal.windowDays)} วัน ${formatDate(proposal.snapshot.current.from)} – ${formatDate(proposal.asOf)} · ร่างโดย${actorLabel(proposal.createdBy.type)} เมื่อ ${formatDateTime(proposal.createdAt)}`}
         {proposal.submission === undefined
           ? ''
@@ -78,12 +78,12 @@ export default async function BudgetProposalPage({
       </Card>
 
       <Card title="เหตุผล">
-        <p className="whitespace-pre-wrap text-sm text-slate-800">{proposal.rationale}</p>
+        <p className="whitespace-pre-wrap text-sm text-ink">{proposal.rationale}</p>
       </Card>
 
       {can('approve') || can('reject') ? (
         <Card title="ตัดสิน">
-          <p className="mb-3 text-sm text-slate-600">
+          <p className="mb-3 text-sm text-muted">
             ระบบตรวจขอบเขตและสวิตช์หยุดโฆษณาอีกครั้งตอนอนุมัติ อนุมัติแล้วยังไม่มีอะไรเปลี่ยนใน Ads Manager
             ต้องเข้าไปปรับงบเองแล้วกลับมาบันทึก
           </p>
@@ -95,7 +95,7 @@ export default async function BudgetProposalPage({
 
       {can('mark_applied') ? (
         <Card title="ปรับใน Ads Manager แล้ว">
-          <p className="mb-3 text-sm text-slate-600">
+          <p className="mb-3 text-sm text-muted">
             ปรับงบต่อวันของแต่ละแคมเปญใน Meta Ads Manager ตามตารางด้านบนก่อน แล้วบันทึกว่าปรับอะไรไป
           </p>
           <MarkAppliedForm
@@ -105,13 +105,13 @@ export default async function BudgetProposalPage({
       ) : null}
 
       {proposal.decision === undefined ? null : (
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-ink">
           {`${proposal.decision.outcome === 'approved' ? 'อนุมัติ' : 'ไม่อนุมัติ'}เมื่อ ${formatDateTime(proposal.decision.at)}`}
           {proposal.decision.note === undefined ? '' : `: ${proposal.decision.note}`}
         </p>
       )}
       {proposal.application === undefined ? null : (
-        <p className="text-sm text-green-800">
+        <p className="text-sm text-ok">
           {`ปรับใน Ads Manager แล้วเมื่อ ${formatDateTime(proposal.application.at)}: ${proposal.application.note}`}
         </p>
       )}

@@ -13,6 +13,14 @@ export {
   MAX_TITLE_LENGTH,
   type DocumentKind,
 } from './domain/document.js';
+// The promotion limits and words the API enforces (ADR 0058), so a chat is refused before the call.
+export {
+  MAX_PROMOTION_NAME_LENGTH,
+  MAX_PROMOTION_OFFER_LENGTH,
+  MAX_PROMOTION_SOURCE_URL_LENGTH,
+  PROMOTION_ORIGINS,
+  PROMOTION_STATES,
+} from './domain/promotion.js';
 export {
   PROFILE_EXTRACT_INSTRUCTIONS,
   profileExtractInstructions,

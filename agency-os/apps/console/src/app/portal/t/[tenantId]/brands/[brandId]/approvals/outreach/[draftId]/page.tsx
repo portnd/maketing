@@ -36,7 +36,7 @@ export default async function PortalOutreachReviewPage({
 
   return (
     <div className="space-y-6">
-      <Link href={list} className="text-sm text-slate-500 hover:text-slate-800">
+      <Link href={list} className="text-sm text-muted hover:text-ink">
         ← รออนุมัติ
       </Link>
       <OutreachDetail draft={draft} contact={contact} />
@@ -48,9 +48,9 @@ export default async function PortalOutreachReviewPage({
             changesHint="จำเป็นเมื่อขอให้แก้ไข ทีมงานจะร่างข้อความใหม่ตามความเห็นนี้แล้วส่งให้อนุมัติอีกครั้ง ระบบไม่ส่งข้อความเอง"
           />
         ) : open ? (
-          <p className="text-sm text-slate-600">รอผู้อนุมัติฝั่งลูกค้าตัดสิน บัญชีของคุณดูได้อย่างเดียว</p>
+          <p className="text-sm text-muted">รอผู้อนุมัติฝั่งลูกค้าตัดสิน บัญชีของคุณดูได้อย่างเดียว</p>
         ) : (
-          <p className="text-sm text-slate-600">รายการนี้ไม่ได้รออนุมัติแล้ว</p>
+          <p className="text-sm text-muted">รายการนี้ไม่ได้รออนุมัติแล้ว</p>
         )}
       </Card>
     </div>

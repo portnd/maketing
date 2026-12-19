@@ -18,9 +18,9 @@ import {
  * render without Next.js in tests. Excerpts and statements are shown as text, never as markup.
  */
 
-const TABLE = 'min-w-full divide-y divide-slate-200 text-sm';
-const TH = 'px-3 py-2 text-left font-medium text-slate-600';
-const TD = 'px-3 py-2 text-slate-800';
+const TABLE = 'min-w-full divide-y divide-line text-sm';
+const TH = 'px-3 py-2 text-left font-medium text-muted';
+const TD = 'px-3 py-2 text-ink';
 
 /** "อ่อน (สมมติฐาน)" or "มีหลักฐานรองรับ", with the counts behind it. */
 export function StrengthBadge({ strength }: { readonly strength: Finding['strength'] }): ReactNode {
@@ -52,21 +52,21 @@ export function EvidenceList({ evidence }: { readonly evidence: readonly Evidenc
             <th className={TH}>ตัวเลข</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {evidence.map((row) => (
             <tr key={row.id}>
               <td className={TD}>{formatDate(row.observedOn)}</td>
               <td className={TD}>
                 <p>{evidenceSourceLabel(row.sourceType)}</p>
-                <p className="text-xs text-slate-500">{evidenceMethodLabel(row.method)}</p>
+                <p className="text-xs text-muted">{evidenceMethodLabel(row.method)}</p>
                 {row.sourceUrl === undefined ? (
-                  <p className="text-xs text-slate-500">{row.dataset}</p>
+                  <p className="text-xs text-muted">{row.dataset}</p>
                 ) : (
                   <a
                     href={row.sourceUrl}
                     rel="noopener noreferrer nofollow"
                     target="_blank"
-                    className="text-xs break-all text-slate-600 underline"
+                    className="text-xs break-all text-muted underline"
                   >
                     {row.sourceUrl}
                   </a>
@@ -75,7 +75,7 @@ export function EvidenceList({ evidence }: { readonly evidence: readonly Evidenc
               <td className={TD}>
                 {row.excerpt}
                 {row.redactedItems > 0 ? (
-                  <span className="ml-1 text-xs text-slate-500">
+                  <span className="ml-1 text-xs text-muted">
                     (ลบข้อมูลส่วนบุคคล {formatNumber(row.redactedItems)} จุด)
                   </span>
                 ) : null}
@@ -95,15 +95,15 @@ export function EvidenceList({ evidence }: { readonly evidence: readonly Evidenc
 
 function FindingRow({ finding }: { readonly finding: Finding }): ReactNode {
   return (
-    <li className="space-y-1 rounded-md border border-slate-200 p-3 text-sm">
+    <li className="space-y-1 rounded-md border border-line p-3 text-sm">
       <p className="flex flex-wrap items-center gap-2">
         <Badge tone="info">{findingKindLabel(finding.kind)}</Badge>
         {finding.audience === undefined ? null : (
-          <span className="text-xs text-slate-500">{audienceLabel(finding.audience)}</span>
+          <span className="text-xs text-muted">{audienceLabel(finding.audience)}</span>
         )}
         <span className="font-medium">{finding.statement}</span>
       </p>
-      <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+      <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <StrengthBadge strength={finding.strength} />
         {finding.strength.newestObservedOn === undefined
           ? null
@@ -134,18 +134,18 @@ function PersonaCard({
   readonly actions?: ReactNode;
 }): ReactNode {
   return (
-    <li id={`persona-${persona.id}`} className="space-y-2 rounded-md border border-slate-200 p-4">
+    <li id={`persona-${persona.id}`} className="space-y-2 rounded-md border border-line p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={PERSONA_TONE[persona.status]}>{personaStatusLabel(persona.status)}</Badge>
         <h3 className="text-base font-semibold">{persona.name}</h3>
-        <span className="text-xs text-slate-500">{audienceLabel(persona.audience)}</span>
+        <span className="text-xs text-muted">{audienceLabel(persona.audience)}</span>
       </div>
-      <p className="text-sm whitespace-pre-line text-slate-700">{persona.description}</p>
+      <p className="text-sm whitespace-pre-line text-ink">{persona.description}</p>
       <p className="text-sm">
-        <span className="text-slate-500">เป้าหมาย:</span> {leadGoalLabel(persona.leadGoal)} ·{' '}
-        <span className="text-slate-500">คำชวน:</span> {persona.cta}
+        <span className="text-muted">เป้าหมาย:</span> {leadGoalLabel(persona.leadGoal)} ·{' '}
+        <span className="text-muted">คำชวน:</span> {persona.cta}
       </p>
-      <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+      <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <StrengthBadge strength={persona.strength} />
         {persona.freshUntil === undefined ? null : `ข้อมูลยังสดถึง ${formatDate(persona.freshUntil)}`}
         {persona.lastConfirmedAt === undefined
@@ -153,13 +153,13 @@ function PersonaCard({
           : ` · ยืนยันล่าสุด ${formatDateTime(persona.lastConfirmedAt)}`}
       </p>
       {persona.status === 'stale' ? (
-        <p className="text-xs text-amber-800">
+        <p className="text-xs text-warn">
           หลักฐานเก่ากว่า 8 สัปดาห์ตั้งแต่ {formatDateTime(persona.staleSince)}{' '}
           คอนเทนต์ใหม่ใช้ไม่ได้จนกว่าจะเพิ่มหลักฐานใหม่และยืนยันอีกครั้ง
         </p>
       ) : null}
       <details>
-        <summary className="cursor-pointer text-sm text-slate-600">
+        <summary className="cursor-pointer text-sm text-muted">
           ข้อค้นพบที่ใช้ ({formatNumber(persona.findings.length)})
         </summary>
         <ul className="mt-2 space-y-2">
@@ -200,7 +200,7 @@ export function PersonaCards({
   ) =>
     list.length === 0 ? null : (
       <section>
-        <h3 className="mb-2 text-sm font-semibold text-slate-700">{title}</h3>
+        <h3 className="mb-2 text-sm font-semibold text-ink">{title}</h3>
         <ul className="space-y-3">
           {list.map((persona) => (
             <PersonaCard key={persona.id} persona={persona} actions={actionsOf?.(persona)} />
@@ -217,7 +217,7 @@ export function PersonaCards({
       {section('ร่าง', of('draft'), retire)}
       {history.length === 0 ? null : (
         <details>
-          <summary className="cursor-pointer text-sm text-slate-600">
+          <summary className="cursor-pointer text-sm text-muted">
             ประวัติ: ไม่ยืนยันและเลิกใช้แล้ว ({formatNumber(history.length)})
           </summary>
           <ul className="mt-2 space-y-3">
@@ -237,7 +237,7 @@ export function PersonaLeadsTable({ leads }: { readonly leads: PersonaLeads }): 
   }
   return (
     <div className="space-y-2">
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         คอนเทนต์ที่เผยแพร่ {formatDate(leads.from)} – {formatDate(leads.to)} นับผล{' '}
         {formatNumber(leads.attributionDays)} วันหลังเผยแพร่ จากรหัสแคมเปญในลิงก์ติดตาม
       </p>
@@ -253,12 +253,12 @@ export function PersonaLeadsTable({ leads }: { readonly leads: PersonaLeads }): 
               <th className={TH}>ลีดรวม</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {leads.personas.map((row) => (
               <tr key={row.personaId}>
                 <td className={TD}>
                   {row.name}{' '}
-                  <span className="text-xs text-slate-500">{personaStatusLabel(row.status)}</span>
+                  <span className="text-xs text-muted">{personaStatusLabel(row.status)}</span>
                 </td>
                 <td className={TD}>{formatNumber(row.items)}</td>
                 <td className={TD}>{formatNumber(row.sessions)}</td>

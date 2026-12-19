@@ -12,11 +12,11 @@ export type Piece = Pick<
 >;
 
 const STAGE_TONE: Readonly<Record<Stage, string>> = {
-  making: 'bg-slate-100 text-slate-700',
-  team: 'bg-amber-100 text-amber-900',
-  client: 'bg-accent-soft text-accent',
-  fix: 'bg-red-100 text-red-800',
-  ready: 'bg-green-100 text-green-800',
+  making: 'bg-warn-soft text-muted',
+  team: 'bg-warn-soft text-warn',
+  client: 'bg-warn-soft text-ink',
+  fix: 'bg-bad-soft text-bad',
+  ready: 'bg-ok-soft text-ok',
 };
 
 export function StageTag({
@@ -29,12 +29,12 @@ export function StageTag({
 }): ReactNode {
   const stage = stageOf(status);
   return stage === undefined ? (
-    <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+    <span className="inline-flex rounded-full bg-panel px-2.5 text-xs leading-6 font-semibold text-muted">
       เก็บเข้าคลัง
     </span>
   ) : (
     <span
-      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${STAGE_TONE[stage]}`}
+      className={`inline-flex rounded-full px-2.5 text-xs leading-6 font-semibold whitespace-nowrap ${STAGE_TONE[stage]}`}
     >
       {forClient && stage === 'client' ? 'รออนุมัติ' : STAGE_LABEL[stage]}
     </span>
@@ -66,7 +66,8 @@ export function PieceCover({
   readonly folder: string;
 }): ReactNode {
   const { media } = item;
-  const fill = 'h-full w-full object-cover';
+  const fill =
+    'h-full w-full object-cover transition-transform duration-300 group-hover/card:scale-[1.025] motion-reduce:transition-none';
   if (media?.coverId !== undefined) {
     return <img src={`${folder}/${media.coverId}`} alt="" loading="lazy" className={fill} />;
   }
@@ -84,7 +85,7 @@ export function PieceCover({
   }
   const words = item.body === '' ? item.mediaNotes : item.body;
   return (
-    <span className="flex h-full flex-col justify-end p-4 text-sm leading-relaxed text-slate-600">
+    <span className="flex h-full flex-col justify-end p-4 text-sm leading-relaxed text-muted">
       <span className="line-clamp-6 whitespace-pre-line">{words ?? 'ยังไม่มีไฟล์'}</span>
     </span>
   );
@@ -103,18 +104,18 @@ export function PieceCard({
 }): ReactNode {
   const empty = filesText(item.media) === undefined;
   return (
-    <Link href={href} className="group block">
+    <Link href={href} className="group/card block">
       <span
-        className={`block aspect-4/5 overflow-hidden rounded-xl bg-slate-100 ${
-          empty ? 'border border-dashed border-slate-400 bg-white' : ''
+        className={`block aspect-4/5 overflow-hidden rounded-xl bg-panel ${
+          empty ? 'border border-dashed border-ink/35 bg-panel' : ''
         }`}
       >
         <PieceCover item={item} folder={folder} />
       </span>
-      <span className="mt-2.5 block leading-snug font-semibold text-slate-900 group-hover:underline">
+      <span className="mt-2.5 block leading-snug font-semibold text-ink group-hover/card:underline">
         {item.title}
       </span>
-      <span className="mt-0.5 block text-sm text-slate-600">
+      <span className="mt-0.5 block text-sm text-muted">
         {filesText(item.media) ?? contentFormatLabel(item.format)}
       </span>
       {withStage ? (
@@ -142,7 +143,7 @@ export function PieceGrid({
   return (
     <ul
       aria-label={label}
-      className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 xl:grid-cols-4"
+      className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(215px,1fr))] sm:gap-x-5 sm:gap-y-[26px]"
     >
       {items.map((item) => (
         <li key={item.id}>
@@ -166,21 +167,21 @@ export function PieceRows({
   readonly label: string;
 }): ReactNode {
   return (
-    <ul aria-label={label} className="divide-y divide-slate-200">
+    <ul aria-label={label} className="divide-y divide-line border-t border-line">
       {items.map((item) => (
         <li key={item.id}>
           <Link
             href={itemHref(item.id)}
-            className="group grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[56px_minmax(0,1fr)_auto]"
+            className="group grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[64px_minmax(0,1fr)_auto]"
           >
-            <span className="row-span-2 block h-[70px] overflow-hidden rounded-md bg-slate-100 text-[0px] sm:row-span-1">
+            <span className="row-span-2 block h-[70px] overflow-hidden rounded-[7px] bg-panel text-[0px] sm:row-span-1 sm:h-20">
               <PieceCover item={item} folder={folder} />
             </span>
             <span>
-              <span className="block font-semibold text-slate-900 group-hover:underline">
+              <span className="block font-semibold text-ink group-hover:underline">
                 {item.title}
               </span>
-              <span className="block text-sm text-slate-600">
+              <span className="block text-sm text-muted">
                 {filesText(item.media) ?? contentFormatLabel(item.format)}
               </span>
             </span>

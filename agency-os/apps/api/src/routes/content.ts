@@ -1,3 +1,4 @@
+import { assetView } from './content-media.js';
 import {
   CALENDAR_PERIODS,
   CHECKED_FIELDS,
@@ -116,6 +117,7 @@ const listItemView = itemView.extend({
   media: z
     .object({
       coverId: z.uuid().optional(),
+      storyId: z.uuid().optional(),
       clipId: z.uuid().optional(),
       clips: z.number().int(),
       feed: z.number().int(),
@@ -123,7 +125,9 @@ const listItemView = itemView.extend({
       bytes: z.number().int(),
     })
     .optional()
-    .describe("The item's files in short: the first image and clip, and how many of each use"),
+    .describe(
+      "The item's files in short: the first image, story and clip, and how many of each use",
+    ),
 });
 
 const metricsBody = z.strictObject({
@@ -296,6 +300,52 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
           request.params.itemId,
         ),
       ),
+  );
+
+  app.get(
+    `${base}/items/:itemId/rounds`,
+    {
+      config: { access: access.tenant('content.read') },
+      schema: {
+        summary: "An item's closed review rounds, newest first",
+        description:
+          'Who decided each round, what they wrote, and the caption and files the round showed, ' +
+          'so a reviewer can see what changed since. Client roles get only the rounds the client ' +
+          'decided: the team keeps its own notes. Rounds decided before these were kept have no ' +
+          '`side`, `comment` or `shown`. 404 for an item the caller may not see.',
+        tags: ['content'],
+        params: itemParams,
+        response: {
+          200: z.object({
+            items: z.array(
+              z.object({
+                round: z.number().int().min(1),
+                outcome: z.enum(['approved', 'changes_requested']),
+                decidedAt: z.iso.datetime(),
+                side: z.enum(['team', 'client']).optional(),
+                comment: z.string().optional(),
+                shown: z
+                  .object({
+                    body: z.string(),
+                    hashtags: z.array(z.string()),
+                    files: z.array(assetView),
+                  })
+                  .optional(),
+              }),
+            ),
+          }),
+        },
+      },
+    },
+    async (request) => ({
+      items: unwrap(
+        await content.reviewRounds(
+          requireContentScope(request.principal),
+          request.params.brandId,
+          request.params.itemId,
+        ),
+      ),
+    }),
   );
 
   app.patch(

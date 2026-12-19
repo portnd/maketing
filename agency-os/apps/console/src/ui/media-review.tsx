@@ -39,7 +39,7 @@ export function MediaReviewSummary({ review }: { readonly review: MediaReviewSta
   const { label, tone } = STATUS[review.status];
   const { latest } = review;
   return (
-    <div className="space-y-3 text-sm text-slate-700">
+    <div className="space-y-3 text-sm text-ink">
       <p className="flex flex-wrap items-center gap-2">
         <Badge tone={tone}>{label}</Badge>
         {latest === undefined
@@ -52,7 +52,7 @@ export function MediaReviewSummary({ review }: { readonly review: MediaReviewSta
             <dl className="flex flex-wrap gap-x-5 gap-y-1" aria-label="คะแนน">
               {CRITERIA.filter(([key]) => latest.scores?.[key] !== undefined).map(([key, name]) => (
                 <div key={key} className="flex gap-1">
-                  <dt className="text-slate-500">{name}</dt>
+                  <dt className="text-muted">{name}</dt>
                   <dd className="font-medium">{latest.scores?.[key]}/5</dd>
                 </div>
               ))}

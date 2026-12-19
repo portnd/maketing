@@ -13,9 +13,9 @@ import { actorLabel } from './labels';
  * markup.
  */
 
-const TABLE = 'min-w-full divide-y divide-slate-200 text-sm';
-const TH = 'px-3 py-2 text-left font-medium text-slate-600';
-const TD = 'px-3 py-2 text-slate-800';
+const TABLE = 'min-w-full divide-y divide-line text-sm';
+const TH = 'px-3 py-2 text-left font-medium text-muted';
+const TD = 'px-3 py-2 text-ink';
 
 /** One line on what approving does; shown above the exports. */
 export const PLANNER_APPROVAL_NOTE =
@@ -32,13 +32,13 @@ export function PlannerRowsTable({ detail }: { readonly detail: PlannerExportDet
             <th className={TH}>ที่ Planner แสดง</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {detail.rows.map((row) => (
             <tr key={row.query}>
               <td className={TD}>{row.query}</td>
               <td className={TD}>
                 <span className="whitespace-pre">{row.shown}</span>
-                <span className="ml-2 text-xs text-slate-500">
+                <span className="ml-2 text-xs text-muted">
                   ({formatNumber(row.min)}–{formatNumber(row.max)})
                 </span>
               </td>
@@ -61,28 +61,25 @@ function PlannerExportItem({
 }): ReactNode {
   const pending = item.status === 'pending_approval';
   return (
-    <li
-      id={`planner-export-${item.id}`}
-      className="space-y-2 rounded-md border border-slate-200 p-4"
-    >
+    <li id={`planner-export-${item.id}`} className="space-y-2 rounded-md border border-line p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={PLANNER_EXPORT_TONE[item.status]}>
           {plannerExportStatusLabel(item.status)}
         </Badge>
         <h3 className="text-base font-semibold">{item.label}</h3>
       </div>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-ink">
         ส่งออกเมื่อ {formatDate(item.exportedOn)} · ค่าเฉลี่ยช่วง {formatDate(item.periodFrom)} –{' '}
         {formatDate(item.periodTo)} · พื้นที่ {item.locations} · ภาษา {item.language} ·{' '}
         {formatNumber(item.rowCount)} คำ
       </p>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         เสนอโดย{actorLabel(item.requestedBy.type)} เมื่อ {formatDateTime(item.createdAt)}
         {item.decidedAt === undefined ? null : ` · ตัดสินเมื่อ ${formatDateTime(item.decidedAt)}`}
       </p>
       {pending ? (
         detail === undefined ? (
-          <p className="text-sm text-amber-800">โหลดรายการคำค้นของไฟล์นี้ไม่ได้ กรุณารีเฟรชหน้าก่อนตัดสิน</p>
+          <p className="text-sm text-warn">โหลดรายการคำค้นของไฟล์นี้ไม่ได้ กรุณารีเฟรชหน้าก่อนตัดสิน</p>
         ) : (
           <>
             <PlannerRowsTable detail={detail} />
@@ -134,22 +131,22 @@ export function PlannerExportList({
   );
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-600">{PLANNER_APPROVAL_NOTE}</p>
+      <p className="text-sm text-muted">{PLANNER_APPROVAL_NOTE}</p>
       {pending.length === 0 ? null : (
         <section>
-          <h3 className="mb-2 text-sm font-semibold text-slate-700">รออนุมัติ</h3>
+          <h3 className="mb-2 text-sm font-semibold text-ink">รออนุมัติ</h3>
           {list(pending, true)}
         </section>
       )}
       {approved.length === 0 ? null : (
         <section>
-          <h3 className="mb-2 text-sm font-semibold text-slate-700">อนุมัติแล้ว</h3>
+          <h3 className="mb-2 text-sm font-semibold text-ink">อนุมัติแล้ว</h3>
           {list(approved, false)}
         </section>
       )}
       {rejected.length === 0 ? null : (
         <details>
-          <summary className="cursor-pointer text-sm text-slate-600">
+          <summary className="cursor-pointer text-sm text-muted">
             ไม่อนุมัติ ({formatNumber(rejected.length)})
           </summary>
           <div className="mt-2">{list(rejected, false)}</div>

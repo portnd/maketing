@@ -20,9 +20,9 @@ if ! kc get realms/agency-os >/dev/null 2>&1; then
 fi
 
 # Security baseline (ASVS-aligned): no self sign-up, brute-force lockout, strong passwords,
-# short tokens and sessions. An 8-character minimum is the founder's choice and is acceptable
-# only because TOTP is required for every account (NIST SP 800-63B: 8 minimum for a password
-# used with a second factor). If the OTP requirement is ever relaxed, raise it to 15.
+# short tokens and sessions. A password alone signs in (ADR 0061), so the minimum is 15
+# characters (NIST SP 800-63B for a single-factor password); a password set before keeps working
+# until it is next changed.
 kc update realms/agency-os \
   -s registrationAllowed=false \
   -s resetPasswordAllowed=false \
@@ -34,7 +34,7 @@ kc update realms/agency-os \
   -s failureFactor=5 \
   -s maxFailureWaitSeconds=900 \
   -s waitIncrementSeconds=60 \
-  -s 'passwordPolicy=length(8) and maxLength(128) and notUsername and notEmail and passwordHistory(3)' \
+  -s 'passwordPolicy=length(15) and maxLength(128) and notUsername and notEmail and passwordHistory(3)' \
   -s accessTokenLifespan=300 \
   -s ssoSessionIdleTimeout=1800 \
   -s ssoSessionMaxLifespan=36000 \
@@ -42,10 +42,18 @@ kc update realms/agency-os \
   -s refreshTokenMaxReuse=0 \
   -s sslRequired=external >/dev/null
 
-# Every account must set up an authenticator app before first use; after that the browser
-# flow asks for the OTP on every sign-in.
+# A password alone signs in (ADR 0061): no account is asked to set up a one-time code, also one
+# made before that still waits for it, and the browser flow no longer asks for a code, also from
+# accounts that set one up before. The step keeps its place and priority in the flow.
 kc update authentication/required-actions/CONFIGURE_TOTP -r agency-os \
-  -s enabled=true -s defaultAction=true >/dev/null
+  -s enabled=false -s defaultAction=false >/dev/null
+kc get authentication/flows/browser/executions -r agency-os --fields id,displayName,priority \
+  --format csv --noquotes |
+  awk -F, '$2 ~ /^Browser - Conditional (OTP|2FA)$/ { print $1 "," $3 }' |
+  while IFS=, read -r STEP_ID STEP_PRIORITY; do
+    printf '{"id":"%s","requirement":"DISABLED","priority":%s}' "$STEP_ID" "$STEP_PRIORITY" |
+      kc update authentication/flows/browser/executions -r agency-os -f - >/dev/null
+  done
 
 # The public `agency-os-web` client was replaced by the console's confidential client (ADR 0027).
 OLD_ID=$(kc get clients -r agency-os -q clientId=agency-os-web --fields id --format csv --noquotes)
@@ -216,7 +224,7 @@ kc update "clients/$PROV_ID/default-client-scopes/$ADMIN_SCOPE_ID" -r agency-os 
 # The founder's account, with a one-time password that must be replaced at first sign-in.
 if [ -z "$(kc get users -r agency-os -q username=founder --fields id --format csv --noquotes)" ]; then
   kc create users -r agency-os -s username=founder -s enabled=true \
-    -s 'requiredActions=["UPDATE_PASSWORD","CONFIGURE_TOTP"]' >/dev/null
+    -s 'requiredActions=["UPDATE_PASSWORD"]' >/dev/null
   PASSWORD=$(openssl rand -base64 24 | tr -d '/+=\n' | cut -c1-20)
   printf '%s\n' "$PASSWORD" > founder-initial-password
   chmod 600 founder-initial-password

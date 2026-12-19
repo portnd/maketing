@@ -30,14 +30,14 @@ export function ChannelAccounts({
 }): ReactNode {
   if (accounts.length === 0) return <EmptyState>ยังไม่ได้เชื่อมเพจ</EmptyState>;
   return (
-    <ul className="divide-y divide-slate-200" aria-label="ช่องทางที่เชื่อมไว้">
+    <ul className="divide-y divide-line" aria-label="ช่องทางที่เชื่อมไว้">
       {accounts.map((account) => (
         <li key={account.channel} className="flex flex-wrap items-center gap-3 py-4">
           <div className="min-w-0 basis-full space-y-1 sm:flex-1">
-            <p className="font-medium text-slate-900">
+            <p className="font-medium text-ink">
               {CHANNEL_NAME[account.channel]} · {account.displayName}
             </p>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-muted">
               {account.lastError === undefined
                 ? account.autoPost
                   ? `โพสต์ให้เฉพาะรายการที่ตั้งเวลาไว้หลัง ${formatDateTime(account.autoPostSince)}`
@@ -85,10 +85,10 @@ export function PostingProblems({
     <ul className="space-y-3" aria-label="โพสต์ที่ต้องดู">
       {problems.map((problem) => (
         <li key={problem.itemId} className="text-sm">
-          <Link href={itemHref(problem.itemId)} className="font-medium text-sky-700 underline">
+          <Link href={itemHref(problem.itemId)} className="font-medium text-accent underline">
             {problem.title}
           </Link>
-          <span className="text-slate-600">
+          <span className="text-muted">
             {' '}
             · {CHANNEL_NAME[problem.channel]} · {formatDateTime(problem.plannedAt)} ·{' '}
             {postErrorText(problem.error)}
@@ -118,12 +118,12 @@ function outlook(publishing: ItemPublishing): { tone: 'success' | 'warning'; tex
 const STATUS: Readonly<
   Record<NonNullable<ItemPublishing['publication']>['status'], readonly [string, string]>
 > = {
-  preparing: ['กำลังเตรียมส่ง', 'bg-sky-50 text-sky-900'],
-  sending: ['กำลังส่งขึ้นเพจ', 'bg-sky-50 text-sky-900'],
-  published: ['ขึ้นแล้ว', 'bg-green-50 text-green-800'],
-  failed: ['ไม่ได้โพสต์', 'bg-red-50 text-red-800'],
-  needs_check: ['รอคนตรวจ', 'bg-amber-50 text-amber-900'],
-  cancelled: ['ยกเลิกแล้ว', 'bg-slate-100 text-slate-700'],
+  preparing: ['กำลังเตรียมส่ง', 'bg-accent-soft text-accent'],
+  sending: ['กำลังส่งขึ้นเพจ', 'bg-accent-soft text-accent'],
+  published: ['ขึ้นแล้ว', 'bg-ok-soft text-ok'],
+  failed: ['ไม่ได้โพสต์', 'bg-bad-soft text-bad'],
+  needs_check: ['รอคนตรวจ', 'bg-warn-soft text-warn'],
+  cancelled: ['ยกเลิกแล้ว', 'bg-panel text-ink'],
 };
 
 /** One item: the exact words that go out, whether they will, and what happened last. */
@@ -160,18 +160,14 @@ export function ItemPublishingCard({
         </div>
       )}
       {settled || publication?.status === 'needs_check' ? null : (
-        <p
-          className={next.tone === 'success' ? 'text-sm text-green-800' : 'text-sm text-amber-900'}
-        >
+        <p className={next.tone === 'success' ? 'text-sm text-ok' : 'text-sm text-warn'}>
           {next.text}
         </p>
       )}
       {text === '' ? null : (
         <div className="space-y-1">
-          <p className="text-xs text-slate-500">ข้อความที่จะขึ้นจริง</p>
-          <p className="rounded-md bg-slate-50 p-3 text-sm whitespace-pre-wrap text-slate-900">
-            {text}
-          </p>
+          <p className="text-xs text-muted">ข้อความที่จะขึ้นจริง</p>
+          <p className="rounded-md bg-panel p-3 text-sm whitespace-pre-wrap text-ink">{text}</p>
         </div>
       )}
     </div>

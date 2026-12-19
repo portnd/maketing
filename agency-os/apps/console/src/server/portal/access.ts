@@ -52,6 +52,10 @@ export interface PortalAccess {
   readonly seeMedia: boolean;
   /** Stop or resume the ads kill switch from the home page (media.kill). */
   readonly stopAds: boolean;
+  /** The brand's offers and what each is today (ADR 0058). */
+  readonly seePromotions: boolean;
+  /** Add offers and switch them on and off (brand.promotion.write). */
+  readonly editPromotions: boolean;
 }
 
 export function portalAccess(membership: Pick<Membership, 'role' | 'permissions'>): PortalAccess {
@@ -68,6 +72,8 @@ export function portalAccess(membership: Pick<Membership, 'role' | 'permissions'
     seeApprovals: has('content.read') || has('pipeline.read'),
     seeMedia: has('media.read'),
     stopAds: has('media.read') && has('media.kill'),
+    seePromotions: has('brand.read'),
+    editPromotions: has('brand.read') && has('brand.promotion.write'),
   };
 }
 
@@ -88,6 +94,7 @@ export function portalNav(
     { href: base, label: 'ภาพรวม', show: true },
     { href: `${base}/approvals`, label: 'รออนุมัติ', show: access.seeApprovals },
     { href: `${base}/approved`, label: 'อนุมัติแล้ว', show: access.seeContent },
+    { href: `${base}/promotions`, label: 'โปรโมชั่น', show: access.seePromotions },
     {
       href: `${base}/bookings`,
       label: 'การจอง',

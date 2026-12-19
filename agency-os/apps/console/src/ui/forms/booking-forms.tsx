@@ -76,7 +76,7 @@ function ActiveBox({
   readonly defaultChecked: boolean;
 }) {
   return (
-    <label htmlFor={id} className="flex items-center gap-2 text-sm text-slate-800">
+    <label htmlFor={id} className="flex items-center gap-2 text-sm text-ink">
       <input id={id} name="active" type="checkbox" defaultChecked={defaultChecked} />
       เปิดให้จอง
     </label>
@@ -236,12 +236,12 @@ export function ProviderForm({
         {...(provider !== undefined && { defaultValue: provider.displayName })}
       />
       <fieldset className="space-y-1">
-        <legend className="text-sm font-medium text-slate-800">บริการที่ทำได้</legend>
+        <legend className="text-sm font-medium text-ink">บริการที่ทำได้</legend>
         {services.length === 0 ? (
-          <p className="text-xs text-slate-500">ยังไม่มีบริการ เพิ่มบริการก่อน</p>
+          <p className="text-xs text-muted">ยังไม่มีบริการ เพิ่มบริการก่อน</p>
         ) : (
           services.map((service) => (
-            <label key={service.id} className="flex items-center gap-2 text-sm text-slate-700">
+            <label key={service.id} className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 name="serviceIds"
@@ -279,7 +279,7 @@ export function WeeklyHoursForm({
         const startId = `start-${String(weekday)}`;
         return (
           <div key={weekday} className="grid grid-cols-[6rem_1fr_1fr] items-center gap-2">
-            <span className="text-sm text-slate-700">{weekdayLabel(weekday)}</span>
+            <span className="text-sm text-ink">{weekdayLabel(weekday)}</span>
             <input
               id={startId}
               name={startId}
@@ -299,7 +299,7 @@ export function WeeklyHoursForm({
               className={INPUT_CLASS}
             />
             {error === undefined ? null : (
-              <p id={`${startId}-error`} className="col-span-3 text-xs text-red-700">
+              <p id={`${startId}-error`} className="col-span-3 text-xs text-bad">
                 {error}
               </p>
             )}
@@ -422,7 +422,7 @@ function CustomerFields({
           {...describedBy(`${idPrefix}-address`, fieldError(state, 'address'))}
         />
       </Field>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         ข้อมูลลูกค้าถูกเข้ารหัสก่อนเก็บ และเปิดดูได้เฉพาะผู้มีสิทธิ์ ทุกครั้งที่เปิดดูจะถูกบันทึกไว้
       </p>
     </>
@@ -453,19 +453,19 @@ export function NewBookingForm({
         className="space-y-2"
         aria-describedby={slotError === undefined ? undefined : 'slot-error'}
       >
-        <legend className="text-sm font-medium text-slate-800">เวลาที่ว่าง</legend>
+        <legend className="text-sm font-medium text-ink">เวลาที่ว่าง</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {slots.map((slot) => {
             const value = `${slot.providerId}|${slot.startsAt}`;
             return (
               <label
                 key={value}
-                className="flex items-center gap-2 rounded-md border border-slate-200 px-2 py-1 text-sm"
+                className="flex items-center gap-2 rounded-md border border-line px-2 py-1 text-sm"
               >
                 <input type="radio" name="slot" value={value} />
                 <span>
                   {formatTime(slot.startsAt)}–{formatTime(slot.endsAt)}
-                  <span className="block text-xs text-slate-500">
+                  <span className="block text-xs text-muted">
                     {providerNames[slot.providerId] ?? 'ผู้ให้บริการ'}
                   </span>
                 </span>
@@ -474,7 +474,7 @@ export function NewBookingForm({
           })}
         </div>
         {slotError === undefined ? null : (
-          <p id="slot-error" className="text-xs text-red-700">
+          <p id="slot-error" className="text-xs text-bad">
             {slotError}
           </p>
         )}
@@ -487,7 +487,7 @@ export function NewBookingForm({
         maxLength={2000}
         state={state}
       />
-      <label htmlFor="confirm-now" className="flex items-center gap-2 text-sm text-slate-800">
+      <label htmlFor="confirm-now" className="flex items-center gap-2 text-sm text-ink">
         <input id="confirm-now" name="confirmNow" type="checkbox" />
         ยืนยันการจองทันที (ต้องมีข้อมูลลูกค้า)
       </label>

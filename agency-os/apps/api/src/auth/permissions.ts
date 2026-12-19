@@ -22,6 +22,7 @@ export const PERMISSIONS = [
   'brand.write',
   'brand.profile.approve',
   'brand.erase',
+  'brand.promotion.write',
   'analytics.read',
   'analytics.manage',
   'booking.read',
@@ -126,6 +127,11 @@ export type Permission = (typeof PERMISSIONS)[number];
  * - content.publish.manage: connects a brand's Facebook Page and Instagram account and turns
  *   auto-posting on or off (ADR 0053): whoever answers for what appears in the brand's name
  *   without another look. agency_owner for the agency, client_admin for the client.
+ *
+ * Promotions (ADR 0058): brand.read lists them. brand.promotion.write adds, edits and switches
+ *   them on and off: everyone who writes brand knowledge (brand.write) and client_approver, because
+ *   the shop owner who approves the work is the one who knows which offers still run. Not
+ *   client_viewer. Nothing is ever deleted.
  *
  * Feedback Loop (ADR 0038). Questions are stored de-identified; an approved gap document becomes
  * knowledge Brand Brain answers customers from:
@@ -259,6 +265,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'approval.decide',
     'brand.read',
     'brand.write',
+    'brand.promotion.write',
     'brand.profile.approve',
     'brand.erase',
     'analytics.read',
@@ -305,6 +312,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'approval.decide',
     'brand.read',
     'brand.write',
+    'brand.promotion.write',
     'analytics.read',
     'analytics.manage',
     'booking.read',
@@ -338,6 +346,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'approval.decide',
     'brand.read',
     'brand.write',
+    'brand.promotion.write',
     'brand.profile.approve',
     'analytics.read',
     'pipeline.read',
@@ -435,6 +444,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'approval.decide',
     'brand.read',
     'brand.write',
+    'brand.promotion.write',
     'brand.profile.approve',
     'brand.erase',
     'analytics.read',
@@ -473,6 +483,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'approval.decide',
     'brand.read',
     'brand.profile.approve',
+    'brand.promotion.write',
     'analytics.read',
     'booking.read',
     'pipeline.read',

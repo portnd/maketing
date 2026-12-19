@@ -18,9 +18,11 @@ import type {
   DocumentCount,
   DocumentRecord,
   DocumentSource,
+  PromotionRecord,
   SearchHit,
 } from '../application/ports.js';
 import { BRAND_TOOLS, type BrandTool } from '../domain/brand-tools.js';
+import { PROMOTION_ORIGINS, type PromotionId, type PromotionOrigin } from '../domain/promotion.js';
 import {
   EXTRACTION_STATUSES,
   type ExtractionStatus,
@@ -147,6 +149,62 @@ export function toBrand(row: BrandRow): BrandRecord {
     claimPacks: row.claim_packs.map((pack) => narrow<ClaimPack>(CLAIM_PACKS, pack, 'claim pack')),
     tools: row.tools.map((tool) => narrow<BrandTool>(BRAND_TOOLS, tool, 'brand tool')),
     createdAt: row.created_at,
+  };
+}
+
+/** Dates are read as `YYYY-MM-DD` text: a JavaScript Date would shift them by the time zone. */
+const PROMOTION_COLUMNS = [
+  'id',
+  'tenant_id',
+  'brand_id',
+  'name',
+  'offer',
+  sql<string>`starts_on::text`.as('starts_on'),
+  sql<string | null>`ends_on::text`.as('ends_on'),
+  'active',
+  'origin',
+  'source_url',
+  'created_by_type',
+  'created_by_id',
+  'created_at',
+  'updated_at',
+] as const;
+
+export interface PromotionRow {
+  id: string;
+  tenant_id: string;
+  brand_id: string;
+  name: string;
+  offer: string;
+  starts_on: string;
+  ends_on: string | null;
+  active: boolean;
+  origin: string;
+  source_url: string | null;
+  created_by_type: string;
+  created_by_id: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export function toPromotion(row: PromotionRow): PromotionRecord {
+  return {
+    id: row.id as PromotionId,
+    tenantId: row.tenant_id as TenantId,
+    brandId: row.brand_id as BrandId,
+    name: row.name,
+    offer: row.offer,
+    startsOn: row.starts_on,
+    ...(row.ends_on !== null && { endsOn: row.ends_on }),
+    active: row.active,
+    origin: narrow<PromotionOrigin>(PROMOTION_ORIGINS, row.origin, 'promotion origin'),
+    ...(row.source_url !== null && { sourceUrl: row.source_url }),
+    createdBy: {
+      type: narrow(AUTHOR_TYPES, row.created_by_type, 'actor type'),
+      id: row.created_by_id,
+    },
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -298,6 +356,66 @@ function store(trx: ScopedTransaction): BrandBrainStore {
         .updateTable('brand_brain.brands')
         .set({ tools: [...tools] })
         .where('id', '=', brandId)
+        .execute();
+    },
+
+    async listPromotions(brandId, limit) {
+      const rows = await trx
+        .selectFrom('brand_brain.promotions')
+        .select(PROMOTION_COLUMNS)
+        .where('brand_id', '=', brandId)
+        .orderBy('starts_on', 'desc')
+        .orderBy('id', 'desc')
+        .limit(limit)
+        .execute();
+      return rows.map(toPromotion);
+    },
+
+    async insertPromotion(promotion) {
+      await trx
+        .insertInto('brand_brain.promotions')
+        .values({
+          id: promotion.id,
+          tenant_id: promotion.tenantId,
+          brand_id: promotion.brandId,
+          name: promotion.name,
+          offer: promotion.offer,
+          starts_on: promotion.startsOn,
+          ends_on: promotion.endsOn ?? null,
+          active: promotion.active,
+          origin: promotion.origin,
+          source_url: promotion.sourceUrl ?? null,
+          created_by_type: promotion.createdBy.type,
+          created_by_id: promotion.createdBy.id,
+          created_at: promotion.createdAt,
+          updated_at: promotion.updatedAt,
+        })
+        .execute();
+    },
+
+    async findPromotion(promotionId, options) {
+      let query = trx
+        .selectFrom('brand_brain.promotions')
+        .select(PROMOTION_COLUMNS)
+        .where('id', '=', promotionId);
+      if (options?.forUpdate === true) query = query.forUpdate();
+      const row = await query.executeTakeFirst();
+      return row ? toPromotion(row) : undefined;
+    },
+
+    async updatePromotion(promotion) {
+      await trx
+        .updateTable('brand_brain.promotions')
+        .set({
+          name: promotion.name,
+          offer: promotion.offer,
+          starts_on: promotion.startsOn,
+          ends_on: promotion.endsOn ?? null,
+          active: promotion.active,
+          source_url: promotion.sourceUrl ?? null,
+          updated_at: promotion.updatedAt,
+        })
+        .where('id', '=', promotion.id)
         .execute();
     },
 

@@ -34,7 +34,7 @@ export default async function ProfileVersionPage({
         <Badge tone={profile.status === 'approved' ? 'success' : 'neutral'}>
           {profileStatusLabel(profile.status)}
         </Badge>
-        <span className="text-sm text-slate-500">
+        <span className="text-sm text-muted">
           สร้างโดย {actorLabel(profile.createdBy.type)} · {formatDateTime(profile.createdAt)}
           {profile.approval === undefined
             ? ''

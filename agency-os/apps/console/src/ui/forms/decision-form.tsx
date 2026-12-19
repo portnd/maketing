@@ -19,7 +19,7 @@ export function DecisionForm({
   const noteError = fieldError(state, 'note');
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-2" noValidate>
-      <label htmlFor={noteId} className="block text-sm font-medium text-slate-800">
+      <label htmlFor={noteId} className="block text-sm font-medium text-ink">
         หมายเหตุ (ถ้ามี)
       </label>
       <textarea
@@ -31,7 +31,7 @@ export function DecisionForm({
         {...describedBy(noteId, noteError)}
       />
       {noteError === undefined ? null : (
-        <p id={`${noteId}-error`} className="text-xs text-red-700">
+        <p id={`${noteId}-error`} className="text-xs text-bad">
           {noteError}
         </p>
       )}

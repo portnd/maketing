@@ -309,12 +309,36 @@ describe('createContentAdapter', () => {
     const mocks = {
       createItem: vi.fn().mockResolvedValue(ok(item())),
       getItem: vi.fn().mockResolvedValue(ok({ item: item(), metrics: METRICS })),
+      reviewRounds: vi.fn().mockResolvedValue(
+        ok([
+          {
+            round: 2,
+            outcome: 'changes_requested',
+            decidedAt: AT,
+            side: 'client',
+            comment: 'ขอราคาเดิม',
+            shown: { body: 'เจล 790 บาท', hashtags: ['เล็บเจล'], files: [] },
+          },
+          { round: 1, outcome: 'approved', decidedAt: AT, side: null, comment: null, shown: null },
+        ]),
+      ),
       listItems: vi.fn().mockResolvedValue(
         ok({
           items: [item()],
           nextBefore: ITEM,
           media: new Map([
-            [ITEM, { coverId: null, clipId: 'clip', clips: 1, feed: 0, stories: 0, bytes: 9 }],
+            [
+              ITEM,
+              {
+                coverId: null,
+                storyId: null,
+                clipId: 'clip',
+                clips: 1,
+                feed: 0,
+                stories: 0,
+                bytes: 9,
+              },
+            ],
           ]),
         }),
       ),
@@ -470,6 +494,31 @@ describe('createContentAdapter', () => {
     );
     expect(landingPages).toHaveBeenCalledTimes(1);
     expect(landingPages).toHaveBeenCalledWith({ tenantId: TENANT, brandId: BRAND });
+  });
+
+  it('maps the review rounds as the viewer sees them, leaving out what an old round never kept', async () => {
+    const { mocks, fake } = service();
+    const adapter = createContentAdapter(fake);
+    const client = { ...SCOPE, side: 'client' as const };
+    expect(await adapter.reviewRounds(client, BRAND, ITEM)).toEqual(
+      ok([
+        {
+          round: 2,
+          outcome: 'changes_requested',
+          decidedAt: AT.toISOString(),
+          side: 'client',
+          comment: 'ขอราคาเดิม',
+          shown: { body: 'เจล 790 บาท', hashtags: ['เล็บเจล'], files: [] },
+        },
+        { round: 1, outcome: 'approved', decidedAt: AT.toISOString() },
+      ]),
+    );
+    expect(mocks.reviewRounds).toHaveBeenCalledWith({
+      tenantId: TENANT,
+      brandId: BRAND,
+      itemId: ITEM,
+      side: 'client',
+    });
   });
 
   it('passes module failures through untouched', async () => {

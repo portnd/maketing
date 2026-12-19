@@ -40,9 +40,7 @@ export default async function ContentCalendarPage({
               href={link(period, query.date)}
               aria-current={period === query.period ? 'page' : undefined}
               className={`rounded px-3 py-1 text-sm ${
-                period === query.period
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                period === query.period ? 'bg-ink text-paper' : 'bg-panel text-ink hover:bg-raised'
               }`}
             >
               {period === 'week' ? 'สัปดาห์' : 'เดือน'}
@@ -62,7 +60,7 @@ export default async function ContentCalendarPage({
           ถัดไป →
         </Link>
         <Link href={content} className={buttonClass('secondary')}>
-          กลับไปที่บอร์ด
+          กลับไปงานที่ทำอยู่
         </Link>
       </div>
       <ContentCalendarView calendar={calendar} itemHref={(id) => `${content}/${id}`} />

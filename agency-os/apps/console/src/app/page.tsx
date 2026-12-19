@@ -26,9 +26,9 @@ export default async function HomePage(): Promise<ReactNode> {
       {me.platformOperator ? (
         <div className="mb-4">
           <Card>
-            <Link href="/admin" className="flex items-center justify-between hover:text-slate-600">
+            <Link href="/admin" className="flex items-center justify-between hover:text-muted">
               <span className="font-medium">ผู้ดูแลแพลตฟอร์ม</span>
-              <span className="text-xs text-slate-500">สร้าง workspace · งบ · เชิญคน</span>
+              <span className="text-xs text-muted">สร้าง workspace · งบ · เชิญคน</span>
             </Link>
           </Card>
         </div>
@@ -37,15 +37,15 @@ export default async function HomePage(): Promise<ReactNode> {
         {me.memberships.length === 0 ? (
           <EmptyState>บัญชีนี้ยังไม่ได้รับสิทธิ์เข้าถึง tenant ใด กรุณาติดต่อผู้ดูแลระบบ</EmptyState>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line">
             {me.memberships.map((membership) => (
               <li key={membership.tenantId}>
                 <Link
                   href={tenantHome(membership)}
-                  className="flex items-center justify-between py-3 hover:text-slate-600"
+                  className="flex items-center justify-between py-3 hover:text-muted"
                 >
                   <span className="font-medium">{membership.tenantName}</span>
-                  <span className="text-xs text-slate-500">{roleLabel(membership.role)}</span>
+                  <span className="text-xs text-muted">{roleLabel(membership.role)}</span>
                 </Link>
               </li>
             ))}

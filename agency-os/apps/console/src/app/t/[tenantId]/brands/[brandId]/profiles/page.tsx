@@ -30,18 +30,18 @@ export default async function ProfilesPage({
           {profiles.length === 0 ? (
             <EmptyState>ยังไม่มีโปรไฟล์ ร่างด้วย Claude จากเอกสารของแบรนด์ได้ (ดูวิธีทางขวา)</EmptyState>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {profiles.map((profile) => (
                 <li key={profile.version}>
                   <Link
                     href={`${here}/${String(profile.version)}`}
-                    className="flex flex-wrap items-center gap-3 py-3 hover:text-slate-600"
+                    className="flex flex-wrap items-center gap-3 py-3 hover:text-muted"
                   >
                     <span className="font-medium">เวอร์ชัน {profile.version}</span>
                     <Badge tone={STATUS_TONE[profile.status]}>
                       {profileStatusLabel(profile.status)}
                     </Badge>
-                    <span className="ml-auto text-xs text-slate-500">
+                    <span className="ml-auto text-xs text-muted">
                       สร้างโดย {actorLabel(profile.createdBy.type)} ·{' '}
                       {formatDateTime(profile.createdAt)}
                     </span>
@@ -53,7 +53,7 @@ export default async function ProfilesPage({
         </Card>
       </div>
       <Card title="ร่างโปรไฟล์ด้วย Claude">
-        <div className="space-y-3 text-sm text-slate-700">
+        <div className="space-y-3 text-sm text-ink">
           <p>
             ใน Claude (เว็บ เดสก์ท็อป หรือ Claude Code) ที่เชื่อม connector Agency OS แล้ว เลือก prompt{' '}
             <code>draft_brand_profile</code> หรือพิมพ์ว่า “ร่างโปรไฟล์แบรนด์นี้จากเอกสาร”
@@ -63,7 +63,7 @@ export default async function ProfilesPage({
           </p>
         </div>
         <details className="mt-4 text-sm">
-          <summary className="cursor-pointer text-slate-500">
+          <summary className="cursor-pointer text-muted">
             ให้ระบบร่างเอง (ต้องตั้งค่า API key ของ Anthropic บนเซิร์ฟเวอร์)
           </summary>
           <div className="mt-3">

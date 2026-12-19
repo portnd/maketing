@@ -127,8 +127,8 @@ export interface IdentityAccount {
  */
 export interface IdentityProviderAdmin {
   /**
-   * Finds the account for `email` or creates it with a one-time password the person must change,
-   * plus an authenticator-app setup, at first sign-in. An account that still waits for its first
+   * Finds the account for `email` or creates it with a one-time password the person must change
+   * at first sign-in (a password alone signs in, ADR 0061). An account that still waits for its first
    * sign-in and was created at or after `unusedSince` gets a fresh one-time password, so a failed
    * accept can be retried; any other existing account is only linked.
    */

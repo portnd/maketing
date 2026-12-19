@@ -3592,7 +3592,7 @@ export type paths = {
                 /** @enum {string} */
                 language: 'th' | 'en';
                 liveUrl?: string;
-                /** @description The item's files in short: the first image and clip, and how many of each use */
+                /** @description The item's files in short: the first image, story and clip, and how many of each use */
                 media?: {
                   bytes: number;
                   /** Format: uuid */
@@ -3602,6 +3602,8 @@ export type paths = {
                   coverId?: string;
                   feed: number;
                   stories: number;
+                  /** Format: uuid */
+                  storyId?: string;
                 };
                 mediaLinks: string[];
                 mediaNotes?: string;
@@ -6321,6 +6323,97 @@ export type paths = {
         };
       };
     };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/rounds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * An item's closed review rounds, newest first
+     * @description Who decided each round, what they wrote, and the caption and files the round showed, so a reviewer can see what changed since. Client roles get only the rounds the client decided: the team keeps its own notes. Rounds decided before these were kept have no `side`, `comment` or `shown`. 404 for an item the caller may not see.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                comment?: string;
+                /** Format: date-time */
+                decidedAt: string;
+                /** @enum {string} */
+                outcome: 'approved' | 'changes_requested';
+                round: number;
+                shown?: {
+                  body: string;
+                  files: {
+                    altText?: string;
+                    /** Format: uuid */
+                    brandId: string;
+                    byteSize: number;
+                    /** Format: date-time */
+                    createdAt: string;
+                    createdBy: {
+                      id: string;
+                      /** @enum {string} */
+                      type: 'user' | 'agent' | 'system';
+                    };
+                    durationMs?: number;
+                    hasSound?: boolean;
+                    height: number;
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    kind: 'image' | 'video';
+                    /** @enum {string} */
+                    mimeType: 'image/jpeg' | 'image/png' | 'video/mp4' | 'video/quicktime';
+                    /** @enum {string} */
+                    origin: 'real' | 'design' | 'ai_generated';
+                    rightsNote?: string;
+                    /** @enum {string} */
+                    source: 'upload' | 'canva';
+                    /**
+                     * @description A video is a clip, a tall image a story, any other for the feed
+                     * @enum {string}
+                     */
+                    use: 'clip' | 'feed' | 'story';
+                    width: number;
+                  }[];
+                  hashtags: string[];
+                };
+                /** @enum {string} */
+                side?: 'team' | 'client';
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -21404,6 +21497,256 @@ export type paths = {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/promotions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The brand's promotions and what each is today (ADR 0058)
+     * @description Every promotion, running first, then upcoming, ended and switched off; the latest start first within each. Content should quote only running ones.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** @description The shop still runs it (the switch) */
+                active: boolean;
+                /** Format: date-time */
+                createdAt: string;
+                /**
+                 * Format: date
+                 * @description The last day it runs; absent while it has no end
+                 */
+                endsOn?: string;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @description The offer in the shop's words: what the customer gets, prices, terms */
+                offer: string;
+                /**
+                 * @description client, team, or found in the brand’s own old posts
+                 * @enum {string}
+                 */
+                origin: 'client' | 'team' | 'found';
+                sourceUrl?: string;
+                /**
+                 * Format: date
+                 * @description YYYY-MM-DD, Bangkok calendar
+                 */
+                startsOn: string;
+                /**
+                 * @description What it is today: off when switched off, else upcoming, running or ended by the dates
+                 * @enum {string}
+                 */
+                state: 'upcoming' | 'running' | 'ended' | 'off';
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Record an offer the brand runs (ADR 0058)
+     * @description Switched on. The words are kept as the shop says them; dates are YYYY-MM-DD on the Bangkok calendar. Audited and published as `brand.promotion_changed`.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            endsOn?: string | null;
+            name: string;
+            offer: string;
+            /**
+             * @description Defaults to team
+             * @enum {string}
+             */
+            origin?: 'client' | 'team' | 'found';
+            /** @description https link to where it was published */
+            sourceUrl?: string | null;
+            /**
+             * Format: date
+             * @description Defaults to today
+             */
+            startsOn?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description The shop still runs it (the switch) */
+              active: boolean;
+              /** Format: date-time */
+              createdAt: string;
+              /**
+               * Format: date
+               * @description The last day it runs; absent while it has no end
+               */
+              endsOn?: string;
+              /** Format: uuid */
+              id: string;
+              name: string;
+              /** @description The offer in the shop's words: what the customer gets, prices, terms */
+              offer: string;
+              /**
+               * @description client, team, or found in the brand’s own old posts
+               * @enum {string}
+               */
+              origin: 'client' | 'team' | 'found';
+              sourceUrl?: string;
+              /**
+               * Format: date
+               * @description YYYY-MM-DD, Bangkok calendar
+               */
+              startsOn: string;
+              /**
+               * @description What it is today: off when switched off, else upcoming, running or ended by the dates
+               * @enum {string}
+               */
+              state: 'upcoming' | 'running' | 'ended' | 'off';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/promotions/{promotionId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Edit a promotion or switch it on or off (ADR 0058)
+     * @description Only the fields sent change; `null` clears the last day or the link. Nothing is ever deleted: switch a promotion off instead. Each change is audited.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          promotionId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @description Switch it on or off; nothing is deleted */
+            active?: boolean;
+            /** @description null: no end */
+            endsOn?: string | null;
+            name?: string;
+            offer?: string;
+            /** @description null: no link */
+            sourceUrl?: string | null;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD, Bangkok calendar
+             */
+            startsOn?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description The shop still runs it (the switch) */
+              active: boolean;
+              /** Format: date-time */
+              createdAt: string;
+              /**
+               * Format: date
+               * @description The last day it runs; absent while it has no end
+               */
+              endsOn?: string;
+              /** Format: uuid */
+              id: string;
+              name: string;
+              /** @description The offer in the shop's words: what the customer gets, prices, terms */
+              offer: string;
+              /**
+               * @description client, team, or found in the brand’s own old posts
+               * @enum {string}
+               */
+              origin: 'client' | 'team' | 'found';
+              sourceUrl?: string;
+              /**
+               * Format: date
+               * @description YYYY-MM-DD, Bangkok calendar
+               */
+              startsOn: string;
+              /**
+               * @description What it is today: off when switched off, else upcoming, running or ended by the dates
+               * @enum {string}
+               */
+              state: 'upcoming' | 'running' | 'ended' | 'off';
+              /** Format: date-time */
+              updatedAt: string;
+            };
+          };
+        };
+      };
+    };
     trace?: never;
   };
   '/v1/tenants/{tenantId}/brands/{brandId}/reports/marketing-daily': {

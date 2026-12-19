@@ -72,6 +72,19 @@ const DAY = new Intl.DateTimeFormat('th-TH', {
   timeZone: 'UTC',
 });
 
+const POST_DAY = new Intl.DateTimeFormat('th-TH', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'Asia/Bangkok',
+});
+
+/** When a post goes out, as people say it: "วันอาทิตย์ที่ 20 ธันวาคม เวลา 19:00" (Bangkok). */
+export function formatPostTime(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '-' : `${POST_DAY.format(date)} เวลา ${TIME.format(date)}`;
+}
+
 /** The Bangkok time of day of an ISO timestamp, e.g. "09:30"; unparseable input is "-". */
 export function formatTime(iso: string): string {
   const date = new Date(iso);

@@ -57,7 +57,7 @@ export default async function PortalBookingsPage({
     return (
       <div className="space-y-2">
         {booking.status !== 'requested' ? null : booking.customerId === undefined ? (
-          <p className="text-xs text-slate-600">ทีมงานจะติดต่อลูกค้าเพื่อยืนยัน</p>
+          <p className="text-xs text-muted">ทีมงานจะติดต่อลูกค้าเพื่อยืนยัน</p>
         ) : (
           <ActionButton
             action={confirmPortalBookingAction.bind(null, tenantId, brandId, booking.id)}

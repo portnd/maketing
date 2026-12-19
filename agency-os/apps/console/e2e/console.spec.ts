@@ -71,7 +71,7 @@ test('a team member signs in, manages a Brand Brain document and signs out', asy
     'ตั้งค่า',
   ]);
   await expect(menu.getByRole('link', { name: 'หน้าหลัก' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('ไม่มีงานค้างที่ทีมเรา')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'วันนี้ไม่มีงานค้าง' })).toBeVisible();
   await menu.getByRole('link', { name: 'ข้อมูลแบรนด์' }).click();
   await expect(page.getByText('ยังไม่มีโปรไฟล์')).toBeVisible();
   await page.getByRole('link', { name: 'เอกสาร', exact: true }).click();
@@ -265,14 +265,16 @@ test('a client approver lands in the portal, reads the brand and downloads its r
 
   // Reports, and both downloads: UTF-8 with a byte-order mark for Excel, Thai headers.
   await page.getByRole('link', { name: 'รายงาน', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'สรุปรายสัปดาห์' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'รายงาน', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ตัวเลขสำคัญ' })).toBeVisible();
+  await expect(page.getByText('สัปดาห์นี้ไม่มีอะไรผิดปกติ')).toBeVisible();
   const [weeklyName, weekly] = await downloaded(page, () =>
-    page.getByRole('link', { name: 'ดาวน์โหลดสรุปสัปดาห์นี้ (CSV)' }).click(),
+    page.getByRole('link', { name: 'ดาวน์โหลดสรุปสัปดาห์' }).click(),
   );
   expect(weeklyName).toMatch(/^weekly-summary_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv$/);
   expect(weekly.startsWith('\uFEFF"ตัวชี้วัด","สกุลเงิน"')).toBe(true);
   const [dailyName, daily] = await downloaded(page, () =>
-    page.getByRole('button', { name: 'ดาวน์โหลดตัวเลขรายวัน (CSV)' }).click(),
+    page.getByRole('button', { name: 'ดาวน์โหลดตัวเลขรายวัน' }).click(),
   );
   expect(dailyName).toMatch(/^marketing-daily_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv$/);
   expect(daily.startsWith('\uFEFF"วันที่","คลิกจาก Google Search"')).toBe(true);
@@ -479,7 +481,7 @@ test('a post goes from files to the team, the client and the ready files', async
   await expect(page.getByText(/ยังไม่มีโปรไฟล์ที่อนุมัติ/)).toBeVisible();
   await approvedProfile(brandId);
   await page.getByRole('button', { name: 'ส่งตรวจ', exact: true }).click();
-  await page.getByRole('button', { name: 'ผ่าน ส่งให้ลูกค้าอนุมัติ' }).click();
+  await page.getByRole('button', { name: 'ผ่าน ส่งให้ลูกค้า' }).click();
   await expect(page.getByRole('heading', { name: 'รอลูกค้าอนุมัติ' })).toBeVisible();
   await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
 

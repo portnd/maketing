@@ -15,6 +15,8 @@ import {
   DOCUMENT_1,
   EXTRACTION_1,
   profileView,
+  PROMOTION_1,
+  promotionView,
   TENANT_A,
   type TestApi,
 } from './fakes.js';
@@ -24,7 +26,7 @@ const DOC_URL = `${BASE}/${BRAND_1}/documents/${DOCUMENT_1}`;
 
 interface RouteCase {
   readonly name: string;
-  readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   readonly url: string;
   readonly permission: Permission;
   readonly payload?: Record<string, unknown>;
@@ -63,6 +65,29 @@ const ROUTES: readonly RouteCase[] = [
     url: `${BASE}/${BRAND_1}/tools`,
     permission: 'brand.profile.approve',
     payload: { tools: ['booking'] },
+    status: 200,
+  },
+  {
+    name: 'list promotions',
+    method: 'GET',
+    url: `${BASE}/${BRAND_1}/promotions`,
+    permission: 'brand.read',
+    status: 200,
+  },
+  {
+    name: 'add promotion',
+    method: 'POST',
+    url: `${BASE}/${BRAND_1}/promotions`,
+    permission: 'brand.promotion.write',
+    payload: { name: 'บัตรของขวัญ', offer: 'บัตร 1,000 บาท' },
+    status: 201,
+  },
+  {
+    name: 'switch promotion',
+    method: 'PATCH',
+    url: `${BASE}/${BRAND_1}/promotions/${PROMOTION_1}`,
+    permission: 'brand.promotion.write',
+    payload: { active: false },
     status: 200,
   },
   {
@@ -237,6 +262,90 @@ describe('Brand Brain routes', () => {
     const response = await send(route);
     expect(response.statusCode).toBe(404);
     expect(api.brandBrainPort.calls).toHaveLength(0);
+  });
+
+  describe('promotions (ADR 0058)', () => {
+    it('lists them and passes the brand on', async () => {
+      const response = await send({ method: 'GET', url: `${BASE}/${BRAND_1}/promotions` });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ items: [promotionView()] });
+      expect(api.brandBrainPort.calls[0]).toMatchObject({
+        method: 'listPromotions',
+        args: [{ tenantId: TENANT_A }, BRAND_1],
+      });
+    });
+
+    it('passes a new promotion on as sent', async () => {
+      const payload = {
+        name: 'Holiday Collection',
+        offer: 'อาร์ต 1–2 นิ้ว 1,200 บาท',
+        startsOn: '2026-11-23',
+        endsOn: null,
+        origin: 'found',
+        sourceUrl: 'https://www.facebook.com/facultynails/posts/2',
+      };
+      const response = await send({
+        method: 'POST',
+        url: `${BASE}/${BRAND_1}/promotions`,
+        payload,
+      });
+      expect(response.statusCode).toBe(201);
+      expect(api.brandBrainPort.calls[0]?.args[2]).toEqual(payload);
+    });
+
+    it.each([
+      [{ name: '', offer: 'x' }],
+      [{ name: 'x', offer: 'x'.repeat(1_001) }],
+      [{ name: 'x', offer: 'x', startsOn: '19/12/2026' }],
+      [{ name: 'x', offer: 'x', origin: 'ai' }],
+      [{ name: 'x', offer: 'x', active: false }],
+    ])('refuses a malformed new promotion %o before the module', async (payload) => {
+      const response = await send({
+        method: 'POST',
+        url: `${BASE}/${BRAND_1}/promotions`,
+        payload,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(api.brandBrainPort.calls).toHaveLength(0);
+    });
+
+    it('passes a change on, and refuses an empty or unknown one', async () => {
+      const url = `${BASE}/${BRAND_1}/promotions/${PROMOTION_1}`;
+      const switched = await send({
+        method: 'PATCH',
+        url,
+        payload: { active: false, endsOn: null },
+      });
+      expect(switched.json()).toMatchObject({ active: false, state: 'off' });
+      expect(api.brandBrainPort.calls[0]?.args.slice(1)).toEqual([
+        BRAND_1,
+        PROMOTION_1,
+        { active: false, endsOn: null },
+      ]);
+      for (const payload of [{}, { colour: 'red' }, { active: 'no' }]) {
+        expect((await send({ method: 'PATCH', url, payload })).statusCode).toBe(400);
+      }
+      expect(
+        (
+          await send({
+            method: 'PATCH',
+            url: `${BASE}/${BRAND_1}/promotions/nope`,
+            payload: { active: true },
+          })
+        ).statusCode,
+      ).toBe(400);
+      expect(api.brandBrainPort.calls).toHaveLength(1);
+    });
+
+    it('answers 404 when the module does not find it', async () => {
+      api.brandBrainPort.next = err(new AppError('NOT_FOUND', 'Promotion not found'));
+      const response = await send({
+        method: 'PATCH',
+        url: `${BASE}/${BRAND_1}/promotions/${PROMOTION_1}`,
+        payload: { active: true },
+      });
+      expect(response.statusCode).toBe(404);
+    });
   });
 
   describe('brands', () => {

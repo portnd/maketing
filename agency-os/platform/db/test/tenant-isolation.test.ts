@@ -453,6 +453,7 @@ describe('structural guarantees (every table)', () => {
       'brand_brain.documents',
       'brand_brain.profile_extractions',
       'brand_brain.profiles',
+      'brand_brain.promotions',
       'content.channel_accounts',
       'content.item_embeddings',
       'content.item_media',
@@ -979,6 +980,11 @@ describe('behavioural guarantees', () => {
           [uuidV7Generator.next(), tenant.tenantId, brandId],
         );
         await client.query(
+          `INSERT INTO brand_brain.promotions (id, tenant_id, brand_id, name, offer, starts_on, origin, created_by_type, created_by_id, created_at, updated_at)
+           VALUES ($1, $2, $3, 'Gift card', 'A 1,000 baht card', '2026-12-06', 'client', 'system', 'seed', now(), now())`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId],
+        );
+        await client.query(
           `INSERT INTO brand_brain.profile_extractions (id, tenant_id, brand_id, requested_by_type, requested_by_id)
            VALUES ($1, $2, $3, 'system', 'seed')`,
           [uuidV7Generator.next(), tenant.tenantId, brandId],
@@ -1227,6 +1233,7 @@ describe('behavioural guarantees', () => {
     'brand_brain.documents',
     'brand_brain.profile_extractions',
     'brand_brain.profiles',
+    'brand_brain.promotions',
     'content.channel_accounts',
     'content.item_embeddings',
     'content.item_media',

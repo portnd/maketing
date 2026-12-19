@@ -19,6 +19,10 @@ const REALM_FILE = fileURLToPath(
   new URL('../../../infra/dev/keycloak/agency-os-realm.json', import.meta.url),
 );
 const CLIENT_SECRET = 'provisioner-dev-secret-local-only';
+/** The sign-in look (ADR 0059), mounted as compose.yaml mounts it. */
+const THEME_DIR = fileURLToPath(
+  new URL('../../../infra/keycloak/themes/agency-os', import.meta.url),
+);
 
 /**
  * The dev realm as is, except `sslRequired`: Testcontainers reaches Keycloak through Docker's port
@@ -39,6 +43,9 @@ beforeAll(async () => {
     .withEnvironment({ KC_HEALTH_ENABLED: 'true' })
     .withCopyContentToContainer([
       { content: realmForTest(), target: '/opt/keycloak/data/import/agency-os-realm.json' },
+    ])
+    .withCopyDirectoriesToContainer([
+      { source: THEME_DIR, target: '/opt/keycloak/themes/agency-os' },
     ])
     .withExposedPorts(8080, 9000)
     .withWaitStrategy(Wait.forHttp('/health/ready', 9000).forStatusCode(200))
@@ -94,7 +101,7 @@ async function serviceToken(): Promise<string> {
 }
 
 describe('Keycloak admin adapter (contract, dev realm)', () => {
-  it('creates an account that must set a password and an authenticator at first sign-in', async () => {
+  it('creates an account that must set its own password at first sign-in, and nothing else', async () => {
     const email = freshEmail();
     const created = await adapter().ensureAccount({
       email,
@@ -113,9 +120,7 @@ describe('Keycloak admin adapter (contract, dev realm)', () => {
       firstName: 'Somchai',
       lastName: 'Jaidee',
     });
-    expect(user['requiredActions']).toEqual(
-      expect.arrayContaining(['UPDATE_PASSWORD', 'CONFIGURE_TOTP']),
-    );
+    expect(user['requiredActions']).toEqual(['UPDATE_PASSWORD']);
   });
 
   it('is idempotent by email: a retry refreshes the unused one-time password, same account', async () => {
@@ -181,5 +186,59 @@ describe('Keycloak admin adapter (contract, dev realm)', () => {
     expect(clients.status).toBe(403);
     expect(realm.status).toBe(403);
     expect([401, 403]).toContain(master.status);
+  });
+});
+
+describe('sign-in pages (ADR 0059)', () => {
+  /** The console's own sign-in request, as the console sends it (PKCE S256). */
+  function signInUrl(locale?: string): URL {
+    const url = new URL('realms/agency-os/protocol/openid-connect/auth', baseUrl.href);
+    url.search = new URLSearchParams({
+      client_id: 'agency-os-console',
+      redirect_uri: 'http://localhost:53000/auth/callback',
+      response_type: 'code',
+      scope: 'openid',
+      code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      code_challenge_method: 'S256',
+      ...(locale === undefined ? {} : { ui_locales: locale }),
+    }).toString();
+    return url;
+  }
+
+  it('renders the Agency OS page in Thai by default, keeping the fields people and tests use', async () => {
+    const response = await fetch(signInUrl());
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(html).toContain('<html class="aos" lang="th"');
+    expect(html).toContain('<title>เข้าสู่ระบบ · Agency OS</title>');
+    expect(html).toContain('ใช้อีเมลที่ได้รับคำเชิญจากทีมงาน');
+    for (const id of ['id="username"', 'id="password"', 'id="kc-login"']) {
+      expect(html).toContain(id);
+    }
+    expect(html).not.toMatch(/FreeMarker|template error/i);
+  });
+
+  it('speaks English when asked, and offers both languages in a fixed order', async () => {
+    const html = await (await fetch(signInUrl('en'))).text();
+    expect(html).toContain('<title>Sign in · Agency OS</title>');
+    // The apostrophe survives the message format and comes out escaped, as text should.
+    expect(html).toMatch(/Can(?:'|&#39;|&#x27;|&apos;)t sign in\?/);
+    expect(html.indexOf('>ไทย</a>')).toBeLessThan(html.indexOf('>EN</a>'));
+  });
+
+  it('serves its own styles and Thai font from Keycloak, nothing from another host', async () => {
+    const html = await (await fetch(signInUrl())).text();
+    const stylesheet = /href="([^"]+\/css\/login\.css)"/.exec(html)?.[1];
+    expect(stylesheet).toBeDefined();
+    const css = await fetch(new URL(stylesheet ?? '', baseUrl.href));
+    expect(css.status).toBe(200);
+    const font = await fetch(
+      new URL(
+        (stylesheet ?? '').replace('css/login.css', 'fonts/anuphan-thai-wght-normal.woff2'),
+        baseUrl.href,
+      ),
+    );
+    expect(font.status).toBe(200);
+    expect(html).not.toMatch(/(?:src|href)="https?:\/\/(?!localhost)/);
   });
 });

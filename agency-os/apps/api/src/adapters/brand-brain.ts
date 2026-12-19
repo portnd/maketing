@@ -10,6 +10,7 @@ import type {
   Page,
   ProfileExtraction,
   ProfileExtractionId,
+  PromotionView as PromotionRecordView,
   SearchHit,
 } from '@agency-os/brand-brain';
 import { map } from '@agency-os/kernel';
@@ -22,9 +23,26 @@ import type {
   ProfileExtractionView,
   ProfileSummaryView,
   ProfileView,
+  PromotionView,
   SearchHitView,
   TenantAccessScope,
 } from '../ports.js';
+
+export function toPromotionView(promotion: PromotionRecordView): PromotionView {
+  return {
+    id: promotion.id,
+    name: promotion.name,
+    offer: promotion.offer,
+    startsOn: promotion.startsOn,
+    ...(promotion.endsOn !== undefined && { endsOn: promotion.endsOn }),
+    active: promotion.active,
+    state: promotion.state,
+    origin: promotion.origin,
+    ...(promotion.sourceUrl !== undefined && { sourceUrl: promotion.sourceUrl }),
+    createdAt: promotion.createdAt.toISOString(),
+    updatedAt: promotion.updatedAt.toISOString(),
+  };
+}
 
 export function toBrandView(brand: BrandRecord): BrandView {
   return {
@@ -161,6 +179,35 @@ export function createBrandBrainAdapter(service: BrandBrainService): BrandBrainP
         tools,
       });
       return map(result, toBrandView);
+    },
+
+    async listPromotions(scope, id) {
+      const result = await service.listPromotions({
+        tenantId: scope.tenantId,
+        brandId: brandId(id),
+      });
+      return map(result, (promotions) => promotions.map(toPromotionView));
+    },
+
+    async addPromotion(scope, id, input) {
+      const result = await service.addPromotion({
+        tenantId: scope.tenantId,
+        brandId: brandId(id),
+        actor: actorOf(scope),
+        input,
+      });
+      return map(result, toPromotionView);
+    },
+
+    async updatePromotion(scope, id, promotionId, patch) {
+      const result = await service.updatePromotion({
+        tenantId: scope.tenantId,
+        brandId: brandId(id),
+        promotionId,
+        actor: actorOf(scope),
+        patch,
+      });
+      return map(result, toPromotionView);
     },
 
     async listDocuments(scope, id, page) {
