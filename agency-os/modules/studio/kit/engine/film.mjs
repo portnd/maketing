@@ -11,7 +11,14 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { checkWords, checkFinish, holds, checkBrand, wordsByPicture } from './check.mjs';
+import {
+  checkWords,
+  checkFinish,
+  holds,
+  checkBrand,
+  wordsByPicture,
+  checkSitters,
+} from './check.mjs';
 import { tool, chrome } from './setup.mjs';
 import { checkPace, checkSlow, checkStill, play, songBeats, runs as runsOf } from './pace.mjs';
 import { checkSeen, checkFilm } from './seen.mjs';
@@ -334,6 +341,8 @@ try {
     bad.push(
       ...checkWords(asOld, brand, lib),
       ...checkFinish(asOld, lib, hash),
+      // a doodle sitter the library has not measured (floor, heightM) is placed by a guess
+      ...checkSitters(post, lib),
       ...checkFilm(post, { ...info, beats: B }, lib, songs, brand),
       ...(await (async () => {
         if (post.stills) return [];
@@ -349,7 +358,8 @@ try {
       })()),
     );
     bad.push(...applyRules(rules, filmOf(post.stills ? [] : runsOf(samples, secs))));
-    // what the world could not place cleanly (scenes.js: a cut edge or a nail off the frame)
+    // what the world could not place cleanly (scenes.js: a cut edge or a nail off the frame; doodle.js: a sitter
+    // or a print the words cannot clear)
     bad.push(...(await ev('faults()')));
     if (clip && !bad.length) {
       await size(1920);

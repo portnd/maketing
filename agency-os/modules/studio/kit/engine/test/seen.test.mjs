@@ -34,6 +34,12 @@ test('a brand with a locked look is cut from its scenes, never drawn anew', () =
     checkFilm({ stills: true, world: 'tea' }, ok, lib, songs, locked)[0],
     /look is locked/,
   );
+  // every house world is the brand's own: doodle too
+  assert.deepEqual(checkFilm({ music: '1', world: 'doodle' }, ok, lib, songs, locked), []);
+  assert.match(
+    checkFilm({ music: '1', world: 'tea' }, ok, lib, songs, locked)[0],
+    /"world": "cut", "world": "doodle"/,
+  );
   // a brand that has not locked its look may still draw a world
   assert.deepEqual(checkFilm({ music: '1', world: 'tea' }, ok, lib, songs, {}), []);
 });

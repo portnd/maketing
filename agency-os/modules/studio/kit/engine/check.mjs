@@ -1,4 +1,5 @@
 // Pure rules for a post. No browser, no files: everything comes in as data, problems come out as text.
+import { houseLookOf } from './house.mjs';
 export const SAFE = {
   feed: { l: 40, r: 1040, t: 40, b: 1310 },
   story: { l: 60, r: 1020, t: 250, b: 1590 },
@@ -58,10 +59,10 @@ export function checkWords(post, brand, lib, today = new Date()) {
       out.push(`${s.picture}: ${p.status}`);
     if (p.use === 'campaign' && !post.campaign)
       out.push(`${s.picture}: loud picture, campaign posts only`);
-    // the house world was tried on every picture once (library `houseLook`): one that has no clean place there
-    // is not laid in it, so no worker finds that out a piece at a time
-    if (post.world === 'cut' && p.houseLook?.fits === false)
-      out.push(`${s.picture}: does not fit the house look: ${p.houseLook.why}`);
+    // a house world was tried on every picture once (library `houseLook`, per world: `houseLook.doodle`): one that
+    // has no clean place there is not laid in it, so no worker finds that out a piece at a time
+    const tried = houseLookOf(p, post.world);
+    if (tried?.fits === false) out.push(`${s.picture}: does not fit the house look: ${tried.why}`);
     if (s.word && s.word.length > 14) out.push(`headline "${s.word}" is longer than 14 letters`);
   }
   const used = post.scenes.map((s) => s.picture);
@@ -135,4 +136,33 @@ export function wordsByPicture(post, pictures, said) {
     picture: p,
     label: [...on.get(p), ...(i ? [] : loose)].join(' '),
   }));
+}
+
+// the house world `doodle` stands a cut-out person on its drawn floor: the library says where the floor is under
+// the feet (`floor`, [x, y] on the 1200-wide sheet) and how tall the body is (`heightM`, metres from the floor point
+// up to the top of its `box`). Without them the world guesses, and a guessed sitter floats or stands a giant
+export const SITTER = ['floor', 'heightM'];
+const measured = {
+  floor: (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite),
+  heightM: (v) => Number.isFinite(v) && v > 0.2 && v < 2.5,
+};
+export function checkSitters(post, lib) {
+  if (post.world !== 'doodle') return [];
+  const out = [];
+  for (const c of post.cut || []) {
+    if (!c.pic || !['room', 'sign'].includes(c.scene)) continue;
+    const p = lib[c.pic];
+    if (!p) continue; // checkWords names a picture the library lacks
+    if (!p.cut) out.push(`${c.pic}: a sitter in the room is a cut-out (pictures/${c.pic}-cut.png)`);
+    if ((p.subject ?? (Array.isArray(p.face) ? 'person' : 'hands')) !== 'person')
+      out.push(
+        `${c.pic}: a sitter in the room is a person; hands and the shop's work go in a print`,
+      );
+    const miss = SITTER.filter((k) => !measured[k](p[k]));
+    if (miss.length)
+      out.push(
+        `${c.pic}: a sitter needs ${miss.join(' and ')} in the library (floor: [x, y], the point on the floor under the feet on the 1200-wide sheet; heightM: metres from that point up to the top of its box), or the room guesses where it stands`,
+      );
+  }
+  return [...new Set(out)];
 }

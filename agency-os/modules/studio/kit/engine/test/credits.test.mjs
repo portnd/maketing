@@ -49,6 +49,21 @@ test('a house-look post names its pictures in its own cut, with no world file to
     ),
     ['a', 'b'],
   );
+  // a doodle room names its sitter in pic and its wall print in print
+  assert.deepEqual(
+    picturesOf(
+      {
+        world: 'doodle',
+        cut: [
+          { scene: 'room', pic: 's', print: 'h' },
+          { scene: 'print', pic: 'h' },
+          { scene: 'sign' },
+        ],
+      },
+      none,
+    ),
+    ['s', 'h'],
+  );
   assert.deepEqual(
     picturesOf({ world: 'w' }, () => "pictures: ['x']"),
     ['x'],

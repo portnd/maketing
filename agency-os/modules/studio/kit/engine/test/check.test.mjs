@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkBrand, checkFinish, checkWords, holds, wordsByPicture } from '../check.mjs';
+import {
+  checkBrand,
+  checkFinish,
+  checkWords,
+  checkSitters,
+  holds,
+  wordsByPicture,
+} from '../check.mjs';
 const brand = {
   contact: 'LINE',
   facts: {
@@ -176,4 +183,46 @@ test('each picture of a cut keeps the words that stand on it; loose words go to 
     { picture: 'a', label: 'x y' },
     { picture: 'b', label: '' },
   ]);
+});
+
+test('a picture a house world was tried on and refused is refused in that world only', () => {
+  const tried = {
+    ...lib,
+    sit: {
+      kind: 'stock',
+      page: 'u',
+      licenceChecked: 'd',
+      use: 'core',
+      houseLook: { fits: true, doodle: { fits: false, why: 'no feet to stand on the floor' } },
+    },
+  };
+  has(
+    checkWords(post({ world: 'doodle' }, { picture: 'sit' }), brand, tried),
+    'no feet to stand on',
+  );
+  assert.deepEqual(checkWords(post({ world: 'cut' }, { picture: 'sit' }), brand, tried), []);
+  // the bare finding is the cut's: a doodle post does not inherit it
+  assert.deepEqual(checkWords(post({ world: 'doodle' }, { picture: 'black' }), brand, lib), []);
+});
+
+test('a doodle sitter is a measured cut-out person; the room says what it lacks', () => {
+  const sitters = {
+    ok: { cut: true, face: [1, 1, 2, 2], floor: [450, 1570], heightM: 1.05 },
+    bare: { cut: true, face: [1, 1, 2, 2] },
+    flat: { face: [1, 1, 2, 2], floor: [1, 2], heightM: 1 },
+    hand: { cut: true, kind: 'work', nailBox: [1, 1, 2, 2], floor: [1, 2], heightM: 1 },
+    giant: { cut: true, face: [1, 1, 2, 2], floor: [1, 2], heightM: 9 },
+  };
+  const cut = (pic, scene = 'room') => ({ world: 'doodle', cut: [{ scene, pic }] });
+  assert.deepEqual(checkSitters(cut('ok'), sitters), []);
+  has(checkSitters(cut('bare'), sitters), 'needs floor and heightM');
+  has(checkSitters(cut('flat'), sitters), 'is a cut-out');
+  has(checkSitters(cut('hand'), sitters), 'is a person');
+  has(checkSitters(cut('giant'), sitters), 'needs heightM');
+  has(checkSitters(cut('bare', 'sign'), sitters), 'needs floor');
+  // a print is no sitter, another world has none, and a picture the library lacks is named elsewhere
+  assert.deepEqual(checkSitters(cut('hand', 'print'), sitters), []);
+  assert.deepEqual(checkSitters({ ...cut('bare'), world: 'cut' }, sitters), []);
+  assert.deepEqual(checkSitters(cut('nope'), sitters), []);
+  assert.deepEqual(checkSitters({ world: 'doodle' }, sitters), []);
 });

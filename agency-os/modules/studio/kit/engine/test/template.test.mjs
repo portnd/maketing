@@ -136,3 +136,34 @@ test('a template keeps the places its own words were given, and a fill carries t
   g.cut[0].place = { story: { x: 0 } };
   assert.ok(fill(locked, g).faults.some((x) => x.includes('"place" cannot change')));
 });
+
+test('a template of another house world fills a post of that world, and a cut template stays cut', () => {
+  const doodle = {
+    ...t,
+    world: 'doodle',
+    cut: [
+      {
+        scene: 'room',
+        beats: 8,
+        pic: 'sit',
+        print: 'hand',
+        head: 'Nails',
+        accent: 'first.',
+        line: 'แวะ',
+      },
+      { scene: 'sign', beats: 9, pic: 'sit' },
+    ],
+    choices: {},
+  };
+  const { post, faults } = fill(doodle, {
+    ...base,
+    cut: [{ head: 'Hands', accent: 'first.', line: 'มา' }, {}],
+  });
+  assert.equal(faults, undefined);
+  assert.equal(post.world, 'doodle');
+  assert.equal(post.cut[0].print, 'hand');
+  assert.equal(fill(t, base).post.world, 'cut');
+  // the sitter's place a lock keeps rides on the template like the cut's
+  const locked = lockPlaces(doodle, { feed: [{ X: 0.3 }, { X: 0.3 }], story: [{ X: 0.35 }, null] });
+  assert.deepEqual(locked.cut[0].place, { feed: { X: 0.3 }, story: { X: 0.35 } });
+});

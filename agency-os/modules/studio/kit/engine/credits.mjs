@@ -1,6 +1,7 @@
 // Writes CREDITS.md from the posts, worlds, library and songs, so it can never be out of date. Run: node engine/credits.mjs
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { isHouse } from './house.mjs';
 // posts: [{ id, pictures, music }]
 export function credits(posts, lib, songs) {
   const used = new Map();
@@ -48,11 +49,12 @@ export const listed = (text) => {
   if (!m) throw new Error('the world lists no pictures');
   return [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 };
-// the pictures a post shows: the house world `cut` names them in the post's own cut, which has no world file
-// (credits crashed on every house-look post, worker, 19 Dec 2026); another world lists them in its file
+// the pictures a post shows: a house world (`cut`, `doodle`) names them in the post's own cut, which has no world
+// file (credits crashed on every house-look post, worker, 19 Dec 2026); another world lists them in its file. A
+// doodle room names its wall print in `print`
 export const picturesOf = (p, readWorld) =>
-  p.world === 'cut'
-    ? [...new Set((p.cut || []).map((c) => c.pic).filter(Boolean))]
+  isHouse(p.world)
+    ? [...new Set((p.cut || []).flatMap((c) => [c.pic, c.print]).filter(Boolean))]
     : p.world
       ? listed(readWorld(p.world))
       : (p.scenes || []).flatMap((s) => [s.picture, s.close?.picture]).filter(Boolean);

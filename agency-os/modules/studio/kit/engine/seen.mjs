@@ -2,6 +2,7 @@
 // share their look (founder, 18 Dec 2026): nothing here compares one piece with another. Pure: data in, problems out.
 import { SAFE } from './check.mjs';
 import { checkLength } from './pace.mjs';
+import { HOUSE_WORLDS, isHouse } from './house.mjs';
 // brand.hero: what every film must show, in words; its pictures are the brand's own work, or marked `hero` in the library
 export function checkFilm(post, info, lib, songs, brand = {}) {
   const out = [],
@@ -9,10 +10,12 @@ export function checkFilm(post, info, lib, songs, brand = {}) {
     shown = info.pictures.some(
       (p) => lib[p]?.kind === 'work' || lib[p]?.hero === true || lib[p]?.nails === true,
     );
-  // a brand whose look is locked (brand.json look.scenes) is cut from its scenes, never drawn anew (ADR 0061)
-  if (brand.look?.scenes && post.world !== 'cut')
+  // a brand whose look is locked (brand.json look.scenes) is made in a house world, never drawn anew (ADR 0061)
+  if (brand.look?.scenes && !isHouse(post.world))
     out.push(
-      `this brand's look is locked: cut the piece from its scenes ("world": "cut"), never draw a world of its own`,
+      `this brand's look is locked: make the piece in a house world (${Object.keys(HOUSE_WORLDS)
+        .map((w) => `"world": "${w}"`)
+        .join(', ')}), never draw a world of its own`,
     );
   // pictures only: no song, no scenes, no length
   if (post.stills)

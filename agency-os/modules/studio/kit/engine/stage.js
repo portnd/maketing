@@ -216,8 +216,11 @@ window.setup = async (brand, lib, post) => {
   GRAIN = makeGrain();
   await new Promise((ok, no) => {
     const s = document.createElement('script');
-    // `cut` is the house world, cut from the brand's own scenes (engine/scenes.js); any other is the workshop's
-    s.src = post.world === 'cut' ? 'scenes.js' : `../worlds/${post.world}.js`;
+    // a house world is the engine's own (house.js: `cut` from the brand's scenes, `doodle` its drawn room); any
+    // other is the workshop's
+    s.src = Object.hasOwn(HOUSE_WORLDS, post.world)
+      ? HOUSE_WORLDS[post.world]
+      : `../worlds/${post.world}.js`;
     s.onload = ok;
     s.onerror = () => no(new Error('no world ' + post.world));
     document.head.append(s);

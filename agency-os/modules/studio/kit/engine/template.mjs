@@ -119,7 +119,8 @@ export function fill(t, f) {
     caption: f.caption,
     music: t.music,
     format: t.format,
-    world: 'cut',
+    // a template is a piece of one house world (`cut` unless it says)
+    world: t.world ?? 'cut',
     allow: [],
     template: t.name,
     look: t.look,
