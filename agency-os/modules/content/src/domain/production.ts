@@ -218,7 +218,14 @@ export const HELPER_QUIET_MS = 4 * 60 * 1000;
 /** The helper's line: the minutes since the job was taken, in the words the console shows. */
 export const helperNote = (minutes: number): string =>
   `Claude กำลังทำงาน ผ่านไปแล้ว ${String(minutes)} นาที`;
-const HELPER_NOTE = /^Claude กำลังทำงาน ผ่านไปแล้ว \d+ นาที$/u;
+const HELPER_HEAD = 'Claude กำลังทำงาน ผ่านไปแล้ว ';
+const HELPER_TAIL = ' นาที';
+/** Whether a line is one the helper wrote: the head, whole minutes and the tail, nothing else. */
+export function isHelperNote(note: string): boolean {
+  if (!note.startsWith(HELPER_HEAD) || !note.endsWith(HELPER_TAIL)) return false;
+  const minutes = note.slice(HELPER_HEAD.length, note.length - HELPER_TAIL.length);
+  return String(Number.parseInt(minutes, 10)) === minutes;
+}
 
 /** What the helper's word did: `added` is false when a line was written recently enough. */
 export interface HelperProgress {
@@ -256,7 +263,7 @@ export function helperProgress(
   const since = job.claimedAt ?? now;
   const note = helperNote(Math.max(0, Math.floor((now.getTime() - since.getTime()) / 60_000)));
   const earlier =
-    last !== undefined && HELPER_NOTE.test(last.note) ? job.steps.slice(0, -1) : job.steps;
+    last !== undefined && isHelperNote(last.note) ? job.steps.slice(0, -1) : job.steps;
   return ok({
     job: { ...kept, note, steps: [...earlier, { at: now, note }].slice(-MAX_PRODUCTION_STEPS) },
     added: true,

@@ -9,6 +9,7 @@ import {
   HELPER_QUIET_MS,
   helperNote,
   helperProgress,
+  isHelperNote,
   MAX_PRODUCTION_ATTEMPTS,
   MAX_PRODUCTION_NOTE_CHARS,
   MAX_PRODUCTION_STEPS,
@@ -380,5 +381,16 @@ describe('a job, whatever happens to it', () => {
         }
       }),
     );
+  });
+});
+
+describe('isHelperNote', () => {
+  it("knows only the helper's own line, with whole minutes", () => {
+    expect(isHelperNote(helperNote(0))).toBe(true);
+    expect(isHelperNote(helperNote(125))).toBe(true);
+    expect(isHelperNote('Claude กำลังทำงาน ผ่านไปแล้ว  นาที')).toBe(false);
+    expect(isHelperNote('Claude กำลังทำงาน ผ่านไปแล้ว 5x นาที')).toBe(false);
+    expect(isHelperNote('Claude กำลังทำงาน ผ่านไปแล้ว 5 นาที แล้ว')).toBe(false);
+    expect(isHelperNote('กำลังทำภาพนิ่ง')).toBe(false);
   });
 });
