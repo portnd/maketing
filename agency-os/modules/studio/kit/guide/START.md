@@ -44,7 +44,7 @@ The brief decides the topic, the facts and how many files of which kind. What st
 
 **9. Someone else judges, once.** `node engine/lineup.mjs <id>` puts your piece among the reference pieces without names, in a numbered folder `review/<n>/`. Start a new agent that has not seen your work or your reasons, and tell it only: "Review the pieces in this folder as its REVIEW.md says: <the folder's full path>." Do not say which one is new, what the brief was or how often it was tried. PASS means every question in `REVIEW.md` is answered yes. It judges once, and the piece goes to the team as it was judged, PASS or FAIL. Never repair it and ask again: the aim is a worker that is right the first time, and a FAIL is how the next one gets there. Write each fault it names as a proposed rule ("A fault someone found", below), and write down what happened in `training/<id>.md`.
 
-**10. Hand in.** The JPG files in `out/<id>/` and the clip; PNGs are for your own eyes. Follow the order's last steps.
+**10. Hand in.** The JPG files in `out/<id>/` and the clip; PNGs are for your own eyes. Choose the pictures so the set handed in still says the whole offer: a picture with a price also shows what it buys, or the set holds the picture that does (the 1,500 art piece handed in its price without "All in.", 19 Dec 2026). Follow the order's last steps.
 
 ## How a piece is built
 

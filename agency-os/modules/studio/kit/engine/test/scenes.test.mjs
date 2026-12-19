@@ -764,9 +764,15 @@ test('the words never stand on the face the library marks; a face under every pl
     world.faults.some((f) => f.includes('crosses a face')),
     world.faults.join('; '),
   );
-  // a face high on the sheet leaves the words free
+  // a face high on the sheet leaves the words free (a sitter wide enough to leave no bare side)
   const high = load({
-    lib: { p: { ...faced, face: [450, 200, 750, 500] } },
+    lib: {
+      p: {
+        ...faced,
+        face: [450, 200, 750, 500],
+        sheet: sheet(2000, [100, 200, 1100, 2000], [120, 90, 70]),
+      },
+    },
     cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว', cut: 0 }],
   });
   high.world.draw(5);
@@ -991,4 +997,21 @@ test('a word that finds no clear place is named in the fault with its cause (wor
     world.faults.some((f) => /at every place tried .*the Thai line melts into the picture/.test(f)),
     world.faults.join('\n'),
   );
+});
+
+test('a page that leaves wide bare ground beside a narrow picture is a fault (reviewer, 19 Dec 2026)', () => {
+  const run = (body) =>
+    load({
+      lib: { p: { ...person, sheet: sheet(2000, body) } },
+      cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Hi', cut: 0 }],
+    }).world;
+  const narrow = run([590, 200, 610, 2000]);
+  narrow.draw(5);
+  assert.ok(
+    narrow.faults.some((f) => f.includes('bare ground beside the picture')),
+    narrow.faults.join('\n'),
+  );
+  const wide = run([0, 200, 1200, 2000]);
+  wide.draw(5);
+  assert.ok(!wide.faults.some((f) => f.includes('beside the picture')), wide.faults.join('\n'));
 });

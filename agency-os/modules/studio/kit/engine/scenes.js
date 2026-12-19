@@ -31,6 +31,8 @@ W.cut = (() => {
     glow: 0.35, // a soft light in the middle of the ground, as on a studio wall
     headline: { weight: 600, upper: false, size: 320, width: 980, top: -20 },
     accent: { size: 150, x: 60, above: 30 },
+    // the widest bare ground a page may leave beside its picture, under the headline, as a share of the width
+    emptySide: 0.3,
     // the share of the ring round a box that may be cloth of the box's own colour (the brand rule allows 12%; the engine's boxes are estimates, so it keeps a margin)
     melt: 0.08,
     // how far in from the frame's edges every painted nail of a hand picture stands (founder, 19 Dec 2026: nails
@@ -276,6 +278,17 @@ W.cut = (() => {
       if (o.busy([0, Y - 12, F.w, Y], ox, oy, kk, aa, flip, () => true) > 1 / 6) return F.h - Y;
     return F.h;
   };
+  // and beside it, under the headline: the bare ground on each side, less the room the words take on their side,
+  // the wider of the two (feed-2 of the 1,500 art piece left its right half flat blue beside a narrow sitter:
+  // founder's reviewer, 19 Dec 2026). A2's own layout, a sitter on one side and the words on the other, passes
+  const bareSide = (o, ox, oy, kk, aa, flip, from, words, wordsRight) => {
+    const col = (X) => o.busy([X, from, X + 12, F.h], ox, oy, kk, aa, flip, () => true) > 1 / 6;
+    let l = 0,
+      r = 0;
+    while (l < F.w && !col(l)) l += 12;
+    while (r < F.w && !col(F.w - 12 - r)) r += 12;
+    return Math.max(l - (wordsRight ? 0 : words), r - (wordsRight ? words : 0));
+  };
   // the words of a close at the spot where they melt least, as a page chooses: { spot, alt, n }
   const closeWords = (o, id, said, ox, oy, kk, aa, flip) => {
     let best = null;
@@ -384,16 +397,19 @@ W.cut = (() => {
     const move = (b) => [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy];
     return out.map((z) => ({ ...z, r: move(z.r), holes: z.none ? [] : holes.map(move) }));
   };
+  // how far in from the frame's edge the words reach
+  const wordsWidth = (c) => {
+    const f = `600 1px ${SMALL()}`;
+    return Math.max(
+      c.line ? 56 + wide(c.line, f) * LOOK.caption.size + 48 : 0,
+      56 + wide(BRAND.shopLabel, f) * 40 + 52,
+      c.accent ? LOOK.accent.x + wide(c.accent, accentFace()) * LOOK.accent.size : 0,
+    );
+  };
   // the caption spots, in the order they are tried: the house place (lower left), lower right, and both a
   // little higher, as `guide/START.md` allows: when the brand's photo meets the caption, move the caption
   const spots = (c) => {
-    const f = `600 1px ${SMALL()}`,
-      right = Math.max(
-        c.line ? 56 + wide(c.line, f) * LOOK.caption.size + 48 : 0,
-        56 + wide(BRAND.shopLabel, f) * 40 + 52,
-        c.accent ? LOOK.accent.x + wide(c.accent, accentFace()) * LOOK.accent.size : 0,
-      ),
-      dx = F.w - 56 - right;
+    const dx = F.w - 56 - wordsWidth(c);
     return LOOK.spots.map(([sx, sy]) => [sx * dx, sy]);
   };
   // where a cut-out stands on a page: k its scale, `at` the point of its sheet put at (x, top), mirrored when
@@ -471,6 +487,12 @@ W.cut = (() => {
     // a body cut by the edge of its photograph shows that straight edge; the edge must lie off the frame
     const cover = (x, flip, spot, top) =>
       (edgeShows(x, top, k, at, flip) ? 1e9 : 0) +
+      // a page standing its picture by its words leaves the far side bare: try the other side first
+      (c.scene === 'page' &&
+      bareSide(o, x, top, k, at, flip, headBottom(), wordsWidth(c), spot[0] > F.w / 4) >
+        LOOK.emptySide * F.w
+        ? 10
+        : 0) +
       // every nail inside the frame, as drawn and at the end of the 3% push-in
       (nailsIn(c.pic, x, top, k, at, flip) &&
       nailsIn(c.pic, x, top + LOOK.rise, k, at, flip) &&
@@ -617,6 +639,13 @@ W.cut = (() => {
       if (gap > LOOK.emptyBand * F.h)
         fault(
           `${where}: the page leaves ${Math.round((gap / F.h) * 100)}% of the frame bare ground under the headline: use a picture that fills it, or show this one as a close`,
+        );
+    }
+    if (c.scene === 'page') {
+      const side = bareSide(o, x, at0, k, at, flip, headBottom(), wordsWidth(c), spot[0] > F.w / 4);
+      if (side > LOOK.emptySide * F.w)
+        fault(
+          `${where}: the page leaves ${Math.round((side / F.w) * 100)}% of the frame's width bare ground beside the picture: choose a picture that fills the width, or stand it nearer the middle`,
         );
     }
     if (c.scene === 'page' && !nailsIn(c.pic, x, at0, k, at, flip))
