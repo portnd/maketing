@@ -56,7 +56,7 @@ describe('orderIdeas', () => {
       state: { status: 'success' },
       redirectTo: `${CONTENT}?stage=making`,
     });
-    expect(calls.orderIdeas).toHaveBeenCalledWith(T, B, [I, J], undefined);
+    expect(calls.orderIdeas).toHaveBeenCalledWith(T, B, [I, J], undefined, undefined);
   });
 
   it('passes the style on, and refuses one that is not ready', async () => {
@@ -67,12 +67,34 @@ describe('orderIdeas', () => {
       return form;
     };
     expect((await orderIdeas(api, T, B, styled('cutout-poster'))).state.status).toBe('success');
-    expect(calls.orderIdeas).toHaveBeenCalledWith(T, B, [I], 'cutout-poster');
+    expect(calls.orderIdeas).toHaveBeenCalledWith(T, B, [I], 'cutout-poster', undefined);
     calls.orderIdeas.mockClear();
     for (const style of ['doodle-room', 'vintage', '']) {
       expect((await orderIdeas(api, T, B, styled(style))).state).toEqual({
         status: 'error',
         message: 'เลือกสไตล์จากรายการ',
+      });
+    }
+    expect(calls.orderIdeas).not.toHaveBeenCalled();
+  });
+
+  it('passes on whether the pieces start from a template or new, and refuses anything else', async () => {
+    const { api, ...calls } = stub();
+    const based = (basis: string) => {
+      const form = picks(I);
+      form.set('style', 'cutout-poster');
+      form.set('basis', basis);
+      return form;
+    };
+    for (const basis of ['template', 'new']) {
+      expect((await orderIdeas(api, T, B, based(basis))).state.status).toBe('success');
+      expect(calls.orderIdeas).toHaveBeenLastCalledWith(T, B, [I], 'cutout-poster', basis);
+    }
+    calls.orderIdeas.mockClear();
+    for (const basis of ['scratch', 'Template', '']) {
+      expect((await orderIdeas(api, T, B, based(basis))).state).toEqual({
+        status: 'error',
+        message: 'เลือกว่าจะเริ่มจากแม่แบบหรือสร้างใหม่',
       });
     }
     expect(calls.orderIdeas).not.toHaveBeenCalled();

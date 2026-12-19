@@ -651,6 +651,10 @@ export interface ContentProductionHelpers {
 
 export interface ContentProductionJobs {
   attempts: Generated<Int8>;
+  /**
+   * What the piece starts from: template or new (modules/content PRODUCTION_BASES). Null on an order for ideas; null on a piece read as template.
+   */
+  basis: string | null;
   brand_id: string;
   claimed_at: Timestamp | null;
   claimed_by_id: string | null;

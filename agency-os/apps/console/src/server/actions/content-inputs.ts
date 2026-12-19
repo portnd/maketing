@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { OrderStyle } from '../api/content-production-client';
+import type { OrderBasis, OrderStyle } from '../api/content-production-client';
 import { field } from './form-state';
 
 /**
@@ -12,6 +12,12 @@ import { field } from './form-state';
  * Doodle Room is planned and stays out until it is ready.
  */
 export const ORDER_STYLES = ['cutout-poster'] as const satisfies readonly OrderStyle[];
+
+/**
+ * What a piece may start from (modules/content PRODUCTION_BASES), the default first: one of the
+ * brand's approved templates (Claude makes it new when none fits), or new from the start.
+ */
+export const ORDER_BASES = ['template', 'new'] as const satisfies readonly OrderBasis[];
 
 export const CONTENT_FORMATS = [
   'carousel',

@@ -20660,6 +20660,11 @@
                             "type": "string",
                             "enum": ["cutout-poster", "doodle-room"]
                           },
+                          "basis": {
+                            "description": "template or new: what the piece starts from; missing on an order for ideas",
+                            "type": "string",
+                            "enum": ["template", "new"]
+                          },
                           "status": {
                             "type": "string",
                             "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -20872,6 +20877,11 @@
                               "type": "string",
                               "enum": ["cutout-poster", "doodle-room"]
                             },
+                            "basis": {
+                              "description": "template or new: what the piece starts from; missing on an order for ideas",
+                              "type": "string",
+                              "enum": ["template", "new"]
+                            },
                             "status": {
                               "type": "string",
                               "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -21024,7 +21034,7 @@
       "put": {
         "summary": "Order an item to be made or fixed",
         "tags": ["content"],
-        "description": "An item that already waits or is being made keeps its order, so sending this twice is safe. Without `style` the piece is made in the style of its last order, else the default. 409 once the item is in review or later.",
+        "description": "An item that already waits or is being made keeps its order, so sending this twice is safe. Without `style` or `basis` the piece is made in the style and from the basis of its last order, else the default. 409 once the item is in review or later.",
         "requestBody": {
           "required": true,
           "content": {
@@ -21038,6 +21048,11 @@
                         "type": "string",
                         "enum": ["cutout-poster"],
                         "description": "How the piece is arranged and paced, such as cutout-poster"
+                      },
+                      "basis": {
+                        "type": "string",
+                        "enum": ["template", "new"],
+                        "description": "template: start from one of the brand's approved templates, made new when none fits the message; new: made new without a template"
                       }
                     },
                     "additionalProperties": false
@@ -21109,6 +21124,11 @@
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
                       "enum": ["cutout-poster", "doodle-room"]
+                    },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
                     },
                     "status": {
                       "type": "string",
@@ -21311,6 +21331,11 @@
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
                       "enum": ["cutout-poster", "doodle-room"]
+                    },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
                     },
                     "status": {
                       "type": "string",
@@ -21607,6 +21632,11 @@
                       "type": "string",
                       "enum": ["cutout-poster", "doodle-room"]
                     },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -21826,6 +21856,11 @@
                       "type": "string",
                       "enum": ["cutout-poster", "doodle-room"]
                     },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -22037,6 +22072,11 @@
                               "description": "How the piece is arranged and paced; missing on an order for ideas",
                               "type": "string",
                               "enum": ["cutout-poster", "doodle-room"]
+                            },
+                            "basis": {
+                              "description": "template or new: what the piece starts from; missing on an order for ideas",
+                              "type": "string",
+                              "enum": ["template", "new"]
                             },
                             "status": {
                               "type": "string",
@@ -22642,6 +22682,11 @@
                               "type": "string",
                               "enum": ["cutout-poster", "doodle-room"]
                             },
+                            "basis": {
+                              "description": "template or new: what the piece starts from; missing on an order for ideas",
+                              "type": "string",
+                              "enum": ["template", "new"]
+                            },
                             "status": {
                               "type": "string",
                               "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -23006,6 +23051,11 @@
                       "type": "string",
                       "enum": ["cutout-poster", "doodle-room"]
                     },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -23198,6 +23248,11 @@
                       "type": "string",
                       "enum": ["cutout-poster", "doodle-room"]
                     },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -23337,7 +23392,7 @@
       "post": {
         "summary": "Order the pieces of the picked ideas",
         "tags": ["content"],
-        "description": "Each idea becomes one media set in the production queue, all or none, made in `style` (the default when missing). An idea that was ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.",
+        "description": "Each idea becomes one media set in the production queue, all or none, made in `style` and starting from `basis` (each the default when missing). An idea that was ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.",
         "requestBody": {
           "required": true,
           "content": {
@@ -23359,6 +23414,11 @@
                     "type": "string",
                     "enum": ["cutout-poster"],
                     "description": "How the piece is arranged and paced, such as cutout-poster"
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": ["template", "new"],
+                    "description": "template: start from one of the brand's approved templates, made new when none fits the message; new: made new without a template"
                   }
                 },
                 "required": ["ideaIds"],
@@ -23423,6 +23483,11 @@
                             "description": "How the piece is arranged and paced; missing on an order for ideas",
                             "type": "string",
                             "enum": ["cutout-poster", "doodle-room"]
+                          },
+                          "basis": {
+                            "description": "template or new: what the piece starts from; missing on an order for ideas",
+                            "type": "string",
+                            "enum": ["template", "new"]
                           },
                           "status": {
                             "type": "string",

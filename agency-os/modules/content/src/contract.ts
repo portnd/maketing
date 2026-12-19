@@ -102,6 +102,12 @@ export {
   type ProductionPlan,
 } from './domain/production-plan.js';
 export {
+  DEFAULT_BASIS,
+  PRODUCTION_BASES,
+  PRODUCTION_BASIS_IDS,
+  type ProductionBasis,
+} from './domain/production-basis.js';
+export {
   DEFAULT_STYLE,
   PRODUCTION_STYLE_IDS,
   PRODUCTION_STYLES,

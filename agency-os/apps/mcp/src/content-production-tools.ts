@@ -134,6 +134,13 @@ const jobOutput = {
     .describe(
       'How the piece is arranged and paced, e.g. cutout-poster; missing on an order for ideas',
     ),
+  basis: z
+    .string()
+    .optional()
+    .describe(
+      'What the piece starts from. template: a template whose use fits the message, else made ' +
+        'new in the style; new: made new without a template. Missing on an order for ideas',
+    ),
   requestedAt: z.string(),
 };
 
@@ -213,6 +220,7 @@ export function registerContentProductionTools(
               ...(job.itemId !== undefined && { itemId: job.itemId }),
               kind: job.kind,
               ...(job.style !== undefined && { style: job.style }),
+              ...(job.basis !== undefined && { basis: job.basis }),
               requestedAt: job.requestedAt,
             },
             ...(job.kind === 'ideas'

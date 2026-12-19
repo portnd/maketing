@@ -30,6 +30,7 @@ export const productionJobDto = (overrides: Partial<ProductionJobDto> = {}): Pro
   itemId: '00000000-0000-7000-8000-0000000000c1',
   kind: 'fix',
   style: 'cutout-poster',
+  basis: 'template',
   status: 'working',
   attempt: 1,
   note: 'ตัดคลิป',
@@ -39,11 +40,12 @@ export const productionJobDto = (overrides: Partial<ProductionJobDto> = {}): Pro
   ...overrides,
 });
 
-/** An order for ideas: it has no item and no style. */
+/** An order for ideas: it has no item, no style and no basis. */
 export function ideasJobDto(overrides: Partial<ProductionJobDto> = {}): ProductionJobDto {
   const {
     itemId: _none,
     style: _noStyle,
+    basis: _noBasis,
     ...job
   } = productionJobDto({ kind: 'ideas', ...overrides });
   return job;

@@ -92,6 +92,18 @@ describe('WorkStatus', () => {
     expect(screen.queryByText(/สไตล์/)).toBeNull();
   });
 
+  it('says whether the piece starts from a template or is made new', () => {
+    render(<WorkStatus job={job({ style: 'cutout-poster', basis: 'template' })} presence={ON} />);
+    expect(screen.getByText('สไตล์:').parentElement?.textContent).toBe(
+      'สไตล์: Cutout Poster · จากแม่แบบ',
+    );
+    cleanup();
+    render(<WorkStatus job={job({ style: 'cutout-poster', basis: 'new' })} presence={ON} />);
+    expect(screen.getByText('สไตล์:').parentElement?.textContent).toBe(
+      'สไตล์: Cutout Poster · สร้างใหม่',
+    );
+  });
+
   it('says it started before the first report', () => {
     render(<WorkStatus job={job({ status: 'working', takenAt: AT })} presence={ON} />);
     expect(screen.getByText(/รับงานแล้วเมื่อ 10:00/)).toBeTruthy();

@@ -113,6 +113,8 @@ describe('loadMigrations', () => {
       'content_production_styles',
       'content_production_styles_validate',
       'content_production_helpers',
+      'content_production_basis',
+      'content_production_basis_validate',
     ]);
   });
 });

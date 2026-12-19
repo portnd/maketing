@@ -11,6 +11,7 @@ import {
   type ProductionStep,
 } from '../domain/production.js';
 import type { ProductionPlan } from '../domain/production-plan.js';
+import { DEFAULT_BASIS, PRODUCTION_BASIS_IDS } from '../domain/production-basis.js';
 import { DEFAULT_STYLE, PRODUCTION_STYLE_IDS } from '../domain/production-style.js';
 import { narrow } from './narrow.js';
 
@@ -56,6 +57,13 @@ function toJob(row: Selectable<ContentProductionJobs>, tenantId: TenantId): Prod
         : kind === 'ideas'
           ? null
           : DEFAULT_STYLE,
+    // A piece ordered before 0070 names none: it started from a template, as all did then.
+    basis:
+      row.basis !== null
+        ? narrow(PRODUCTION_BASIS_IDS, row.basis, 'production basis')
+        : kind === 'ideas'
+          ? null
+          : DEFAULT_BASIS,
     status: narrow(PRODUCTION_STATUSES, row.status, 'production status'),
     attempts: Number(row.attempts),
     note: row.note,
@@ -105,6 +113,7 @@ export function productionJobStore(trx: ScopedTransaction, tenantId: TenantId): 
           item_id: job.itemId,
           kind: job.kind,
           style: job.style,
+          basis: job.basis,
           requested_by_type: job.requestedBy.type,
           requested_by_id: job.requestedBy.id,
           requested_at: job.requestedAt,

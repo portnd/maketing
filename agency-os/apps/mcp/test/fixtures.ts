@@ -833,6 +833,7 @@ export const PRODUCTION_JOB = {
   itemId: '01a1d72a-79bf-7cd3-9c4b-3b9c5d1ea0f2',
   kind: 'make',
   style: 'cutout-poster',
+  basis: 'template',
   status: 'working',
   attempt: 1,
   requestedAt: '2026-12-18T03:00:00.000Z',

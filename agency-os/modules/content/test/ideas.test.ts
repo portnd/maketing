@@ -130,7 +130,13 @@ describe('content ideas (PostgreSQL)', () => {
   it('goes from the button to ideas for every customer group', async () => {
     expect(value(await ideas.board(ref))).toEqual({ batch: null, research: null });
     const asked = value(await ask());
-    expect(asked).toMatchObject({ kind: 'ideas', itemId: null, style: null, status: 'queued' });
+    expect(asked).toMatchObject({
+      kind: 'ideas',
+      itemId: null,
+      style: null,
+      basis: null,
+      status: 'queued',
+    });
     expect(value(await ideas.board(ref)).research).toEqual(asked);
 
     const job = await held();
@@ -174,8 +180,8 @@ describe('content ideas (PostgreSQL)', () => {
     const picked = [fourth ?? '', (first ?? '').toUpperCase()];
     const jobs = value(await order(picked));
     expect(jobs).toMatchObject([
-      { kind: 'make', style: 'cutout-poster', status: 'queued' },
-      { kind: 'make', style: 'cutout-poster', status: 'queued' },
+      { kind: 'make', style: 'cutout-poster', basis: 'template', status: 'queued' },
+      { kind: 'make', style: 'cutout-poster', basis: 'template', status: 'queued' },
     ]);
     const board = value(await ideas.board(ref)).batch?.ideas ?? [];
     expect(board.map((idea) => idea.itemId)).toEqual([
@@ -233,6 +239,33 @@ describe('content ideas (PostgreSQL)', () => {
         ]),
       ),
     ).rejects.toThrow(/production_jobs_style_valid/);
+  });
+
+  it('makes the picked ideas from a template or new as asked, and refuses another basis', async () => {
+    const batch = await round('เจ้าสาว');
+    const [first, second] = batch.ideas.map((idea) => idea.id);
+    const refused = await ideas.order({ ...ref, actor: TEAM, ideaIds: [first ?? ''], basis: '' });
+    expect(problem(refused)).toEqual(['VALIDATION_FAILED', undefined]);
+    expect(value(await production.queue(ref)).jobs).toEqual([]);
+    const jobs = value(
+      await ideas.order({
+        ...ref,
+        actor: TEAM,
+        ideaIds: [first ?? '', second ?? ''],
+        basis: 'new',
+      }),
+    );
+    expect(jobs.map((job) => job.basis)).toEqual(['new', 'new']);
+    expect(await held()).toMatchObject({ id: jobs[0]?.id, basis: 'new' });
+    // An order for ideas is for the whole brand and starts from nothing.
+    const research = value(await ideas.board(ref)).research;
+    await expect(
+      withClient(adminUrl, (client) =>
+        client.query(`UPDATE content.production_jobs SET basis = 'template' WHERE id = $1`, [
+          research?.id,
+        ]),
+      ),
+    ).rejects.toThrow(/production_jobs_basis_valid/);
   });
 
   it('never makes an idea twice when two people press at once', async () => {

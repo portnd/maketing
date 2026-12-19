@@ -2,19 +2,23 @@
 
 import Link from 'next/link';
 import { useId, useState, type ReactNode } from 'react';
-import { ORDER_STYLES } from '../../server/actions/content-inputs';
-import type { ContentIdea, IdeaGroup } from '../../server/api/content-production-client';
+import { ORDER_BASES, ORDER_STYLES } from '../../server/actions/content-inputs';
+import type {
+  ContentIdea,
+  IdeaGroup,
+  OrderBasis,
+} from '../../server/api/content-production-client';
 import type { FormState } from '../../server/actions/form-state';
 import { Button, INPUT_CLASS } from '../components';
-import { styleLabel } from '../content-labels';
+import { basisLabel, styleLabel, TEMPLATE_HINT } from '../content-labels';
 import { FormNotice } from './form-notice';
 import { useActionForm, type FormAction } from './use-action-form';
 
 const host = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 
 /**
- * Ideas per customer group; ticking some, keeping or changing the style and pressing once is all
- * an order takes (ADR 0058).
+ * Ideas per customer group; ticking some, keeping or changing the style and what the pieces start
+ * from, and pressing once is all an order takes (ADR 0058).
  */
 export function IdeaPicker({
   groups,
@@ -29,6 +33,9 @@ export function IdeaPicker({
   const { state, pending, formRef, onSubmit } = useActionForm(action, undefined, null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const styleId = useId();
+  const basisId = useId();
+  const hintId = useId();
+  const [basis, setBasis] = useState<OrderBasis>(ORDER_BASES[0]);
   // A refresh may have brought other ideas, or somebody else ordered one meanwhile.
   const free = (group: IdeaGroup) => group.ideas.filter((idea) => idea.itemId === undefined);
   const count = groups.flatMap(free).filter((idea) => ticked.has(idea.id)).length;
@@ -112,6 +119,45 @@ export function IdeaPicker({
               </option>
             ))}
           </select>
+        </div>
+        {/* A template is the founder's approved story in the style; Claude makes the piece new when
+            none fits the message, so the order never stops for want of one. */}
+        <div className="flex flex-col gap-1 max-sm:w-full">
+          <div className="flex items-center gap-2">
+            <span id={basisId} className="shrink-0 font-semibold">
+              เริ่มจาก
+            </span>
+            <div
+              role="radiogroup"
+              aria-labelledby={basisId}
+              aria-describedby={basis === 'template' ? hintId : undefined}
+              className="inline-flex gap-1 rounded-full border border-ink/45 bg-panel p-1 max-sm:grow"
+            >
+              {ORDER_BASES.map((value) => (
+                <label
+                  key={value}
+                  className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-4 whitespace-nowrap text-ink hover:bg-raised has-checked:bg-accent has-checked:font-semibold has-checked:text-on-accent has-focus-visible:ring-2 has-focus-visible:ring-accent/40 max-sm:grow"
+                >
+                  <input
+                    type="radio"
+                    name="basis"
+                    value={value}
+                    checked={basis === value}
+                    onChange={() => {
+                      setBasis(value);
+                    }}
+                    className="size-4 shrink-0 accent-current focus:outline-none"
+                  />
+                  {basisLabel(value)}
+                </label>
+              ))}
+            </div>
+          </div>
+          {basis === 'template' ? (
+            <p id={hintId} className="text-sm text-muted">
+              {TEMPLATE_HINT}
+            </p>
+          ) : null}
         </div>
         <Button type="submit" disabled={pending || count === 0} className="max-sm:w-full">
           {pending ? 'กำลังส่ง…' : 'ให้ Claude ทำ'}

@@ -101,12 +101,13 @@ export function createContentIdeasAdapter(service: IdeaService): ContentIdeasPor
         }),
         ({ ideas }) => ({ saved: ideas.length }),
       ),
-    order: async (scope, brandId, ideaIds, style) =>
+    order: async (scope, brandId, ideaIds, style, basis) =>
       map(
         await service.order({
           ...acting(scope, brandId),
           ideaIds,
           ...(style !== undefined && { style }),
+          ...(basis !== undefined && { basis }),
         }),
         (jobs) => jobs.map(toProductionJobDto),
       ),

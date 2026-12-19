@@ -33,6 +33,7 @@ const productionJobSchema = z
     itemId: uuid.optional(),
     kind: z.string(),
     style: z.string().optional(),
+    basis: z.string().optional(),
     status: z.string(),
     attempt: z.int(),
     note: z.string().optional(),

@@ -26,6 +26,7 @@ import {
   type ProductionJob,
   type ProductionJobId,
 } from '../domain/production.js';
+import { checkBasis, DEFAULT_BASIS } from '../domain/production-basis.js';
 import { checkStyle, DEFAULT_STYLE } from '../domain/production-style.js';
 import { ids, target } from './item-moves.js';
 import type { BrandRef, BrandSource, ContentUnitOfWork } from './ports.js';
@@ -61,11 +62,15 @@ export interface IdeaService {
   ): Promise<Result<IdeaBatch, AppError>>;
   /**
    * Makes a piece of each idea and queues it, all or none. An idea that was ordered before keeps
-   * its piece, so sending this twice is safe. Every new piece is made in `style`, the default
-   * when none is given. Answers with the new orders.
+   * its piece, so sending this twice is safe. Every new piece is made in `style` and starts from
+   * `basis` (a template, or new), each the default when none is given. Answers with the new orders.
    */
   order(
-    command: Acting & { readonly ideaIds: readonly string[]; readonly style?: string },
+    command: Acting & {
+      readonly ideaIds: readonly string[];
+      readonly style?: string;
+      readonly basis?: string;
+    },
   ): Promise<Result<readonly ProductionJob[], AppError>>;
 }
 
@@ -174,6 +179,8 @@ export function createIdeaService(deps: {
       }
       const style = command.style === undefined ? ok(DEFAULT_STYLE) : checkStyle(command.style);
       if (!style.ok) return style;
+      const basis = command.basis === undefined ? ok(DEFAULT_BASIS) : checkBasis(command.basis);
+      if (!basis.ok) return basis;
       const [model, customers] = await Promise.all([
         deps.brands.businessModel(command),
         deps.customers.customers(command),
@@ -220,7 +227,7 @@ export function createIdeaService(deps: {
             orderProduction(
               item,
               { id: deps.ids.next<'ProductionJobId'>(), by: command.actor, now },
-              style.value,
+              { style: style.value, basis: basis.value },
             ),
           );
           await tx.production.insert(job);

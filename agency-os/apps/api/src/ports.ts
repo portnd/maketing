@@ -27,6 +27,7 @@ import type {
   IdeaGroupInput,
   Learned,
   PieceLook,
+  ProductionBasis,
   ProductionKind,
   ProductionPlan,
   ProductionReport,
@@ -1508,6 +1509,8 @@ export interface ProductionJobDto {
   readonly kind: ProductionKind;
   /** How the piece is arranged and paced; missing on an order for ideas. */
   readonly style?: ProductionStyleId;
+  /** Whether the piece starts from a template or is made new; missing on an order for ideas. */
+  readonly basis?: ProductionBasis;
   readonly status: ProductionStatus;
   /** Which try this is; a worker sends it back with every report. */
   readonly attempt: number;
@@ -1564,12 +1567,13 @@ export interface ContentIdeasPort {
       readonly groups: readonly IdeaGroupInput[];
     },
   ): Promise<Result<{ readonly saved: number }, AppError>>;
-  /** Every new piece is made in `style`; the default when it is missing. */
+  /** Every new piece is made in `style`, starting from `basis`; each the default when missing. */
   order(
     scope: TenantAccessScope,
     brandId: string,
     ideaIds: readonly string[],
     style?: ProductionStyle,
+    basis?: ProductionBasis,
   ): Promise<Result<ProductionJobDto[], AppError>>;
 }
 
@@ -1587,12 +1591,16 @@ export interface ContentProductionPort {
     brandId: string,
     itemId: string,
   ): Promise<Result<ProductionJobDto | null, AppError>>;
-  /** Without `style`, the item is made in the style of its last order, else the default. */
+  /**
+   * Without `style` or `basis`, the item is made in the style and from the basis of its last
+   * order, else the default.
+   */
   order(
     scope: TenantAccessScope,
     brandId: string,
     itemId: string,
     style?: ProductionStyle,
+    basis?: ProductionBasis,
   ): Promise<Result<ProductionJobDto, AppError>>;
   cancel(
     scope: TenantAccessScope,

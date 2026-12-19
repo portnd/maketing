@@ -51,7 +51,32 @@ describe('IdeaPicker', () => {
       ['ideaIds', '2'],
       ['ideaIds', '4'],
       ['style', 'cutout-poster'],
+      ['basis', 'template'],
     ]);
+  });
+
+  it('starts from a template unless asked to make the pieces new, and says what happens then', async () => {
+    const { action, user } = show();
+    const group = screen.getByRole('radiogroup', { name: 'เริ่มจาก' });
+    const template = screen.getByRole<HTMLInputElement>('radio', { name: 'แม่แบบ' });
+    const fresh = screen.getByRole<HTMLInputElement>('radio', { name: 'สร้างใหม่ทั้งหมด' });
+    expect(screen.getAllByRole('radio')).toEqual([template, fresh]);
+    expect(template.checked).toBe(true);
+    // The hint belongs to the template choice: no template that fits means a new piece.
+    const hint = screen.getByText('ถ้าไม่มีแม่แบบที่เข้ากัน Claude จะสร้างใหม่');
+    expect(group.getAttribute('aria-describedby')).toBe(hint.id);
+    // Each choice is a pressable pill at least 44 px tall, with its words.
+    for (const choice of [template, fresh]) {
+      expect(choice.closest('label')?.className).toContain('min-h-11');
+    }
+    await user.click(screen.getByText('สร้างใหม่ทั้งหมด'));
+    expect(fresh.checked).toBe(true);
+    expect(screen.queryByText('ถ้าไม่มีแม่แบบที่เข้ากัน Claude จะสร้างใหม่')).toBeNull();
+    expect(group.hasAttribute('aria-describedby')).toBe(false);
+    await user.click(screen.getByRole('checkbox', { name: 'ไอเดีย 1' }));
+    await user.click(send());
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(action.mock.calls[0]?.[1].get('basis')).toBe('new');
   });
 
   it('offers only the styles that are ready, by their names', () => {

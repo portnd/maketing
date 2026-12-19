@@ -6,6 +6,7 @@ import {
   MAX_PLAN_MESSAGE_CHARS,
   MAX_PRODUCTION_NOTE_CHARS,
   MIN_PLAN_REJECTED,
+  PRODUCTION_BASIS_IDS,
   PRODUCTION_KINDS,
   PRODUCTION_STATUSES,
   PRODUCTION_STYLE_IDS,
@@ -50,6 +51,13 @@ export const orderStyle = z
   .enum(READY_PRODUCTION_STYLES)
   .describe('How the piece is arranged and paced, such as cutout-poster');
 
+/** What a piece starts from (modules/content PRODUCTION_BASES). */
+const basis = z.enum(PRODUCTION_BASIS_IDS);
+export const orderBasis = basis.describe(
+  "template: start from one of the brand's approved templates, made new when none fits the " +
+    'message; new: made new without a template',
+);
+
 /** An order as every route of the queue answers it. */
 export const jobView = z.object({
   id: z.uuid(),
@@ -60,6 +68,9 @@ export const jobView = z.object({
     .enum(PRODUCTION_STYLE_IDS)
     .optional()
     .describe('How the piece is arranged and paced; missing on an order for ideas'),
+  basis: basis
+    .optional()
+    .describe('template or new: what the piece starts from; missing on an order for ideas'),
   status: z.enum(PRODUCTION_STATUSES),
   attempt: z.number().int().describe('Which try this is; 0 before anyone took it'),
   note: z.string().optional(),
@@ -142,11 +153,13 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
         summary: 'Order an item to be made or fixed',
         description:
           'An item that already waits or is being made keeps its order, so sending this twice is ' +
-          'safe. Without `style` the piece is made in the style of its last order, else the ' +
-          'default. 409 once the item is in review or later.',
+          'safe. Without `style` or `basis` the piece is made in the style and from the basis of ' +
+          'its last order, else the default. 409 once the item is in review or later.',
         tags: ['content'],
         params: itemParams,
-        body: z.strictObject({ style: orderStyle.optional() }).nullish(),
+        body: z
+          .strictObject({ style: orderStyle.optional(), basis: orderBasis.optional() })
+          .nullish(),
         response: { 200: jobView },
       },
     },
@@ -157,6 +170,7 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
           request.params.brandId,
           request.params.itemId,
           request.body?.style,
+          request.body?.basis,
         ),
       ),
   );

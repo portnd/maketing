@@ -39,6 +39,8 @@ describe('content production client', () => {
     await api.cancelIdeas(TENANT, BRAND);
     await api.orderIdeas(TENANT, BRAND, [ITEM]);
     await api.orderIdeas(TENANT, BRAND, [ITEM], 'cutout-poster');
+    await api.orderIdeas(TENANT, BRAND, [ITEM], 'cutout-poster', 'new');
+    await api.orderIdeas(TENANT, BRAND, [ITEM], undefined, 'template');
     expect(calls).toEqual([
       `PUT ${C}/items/${ITEM}/production {}`,
       `POST ${C}/items/${ITEM}/production/cancel`,
@@ -46,6 +48,8 @@ describe('content production client', () => {
       `POST ${C}/ideas/research/cancel`,
       `POST ${C}/ideas/order {"ideaIds":["${ITEM}"]}`,
       `POST ${C}/ideas/order {"ideaIds":["${ITEM}"],"style":"cutout-poster"}`,
+      `POST ${C}/ideas/order {"ideaIds":["${ITEM}"],"style":"cutout-poster","basis":"new"}`,
+      `POST ${C}/ideas/order {"ideaIds":["${ITEM}"],"basis":"template"}`,
     ]);
   });
 

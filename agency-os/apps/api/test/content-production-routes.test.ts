@@ -119,9 +119,9 @@ describe('content production routes', () => {
     await send({ method: 'PUT', url: ITEM, payload: {} });
     await send({ method: 'PUT', url: ITEM });
     expect(calls().map(({ args }) => args.slice(1))).toEqual([
-      [BRAND_ID, ITEM_1, 'cutout-poster'],
-      [BRAND_ID, ITEM_1, undefined],
-      [BRAND_ID, ITEM_1, undefined],
+      [BRAND_ID, ITEM_1, 'cutout-poster', undefined],
+      [BRAND_ID, ITEM_1, undefined, undefined],
+      [BRAND_ID, ITEM_1, undefined, undefined],
     ]);
     calls().length = 0;
     for (const payload of [
@@ -129,6 +129,25 @@ describe('content production routes', () => {
       { style: 'vintage' },
       { style: 'cutout-poster', extra: 1 },
     ]) {
+      expect((await send({ method: 'PUT', url: ITEM, payload })).statusCode).toBe(400);
+    }
+    expect(calls()).toHaveLength(0);
+  });
+
+  it('orders from a template or new as asked, else leaves it out, and refuses another', async () => {
+    calls().length = 0;
+    await send({ method: 'PUT', url: ITEM, payload: { basis: 'new' } });
+    await send({
+      method: 'PUT',
+      url: ITEM,
+      payload: { style: 'cutout-poster', basis: 'template' },
+    });
+    expect(calls().map(({ args }) => args.slice(1))).toEqual([
+      [BRAND_ID, ITEM_1, undefined, 'new'],
+      [BRAND_ID, ITEM_1, 'cutout-poster', 'template'],
+    ]);
+    calls().length = 0;
+    for (const payload of [{ basis: 'scratch' }, { basis: '' }, { basis: null }]) {
       expect((await send({ method: 'PUT', url: ITEM, payload })).statusCode).toBe(400);
     }
     expect(calls()).toHaveLength(0);
@@ -202,6 +221,7 @@ describe('createContentProductionAdapter', () => {
     itemId: ITEM_1,
     kind: 'make',
     style: 'cutout-poster',
+    basis: 'new',
     status: 'queued',
     attempts: 0,
     note: null,
@@ -244,20 +264,26 @@ describe('createContentProductionAdapter', () => {
     itemId: ITEM_1,
     kind: 'make',
     style: 'cutout-poster',
+    basis: 'new',
   };
   const requestedAt = AT.toISOString();
 
-  it('leaves the item and the style out of an order for ideas', async () => {
-    service.take.mockResolvedValueOnce(ok({ ...job, kind: 'ideas', itemId: null, style: null }));
+  it('leaves the item, the style and the basis out of an order for ideas', async () => {
+    service.take.mockResolvedValueOnce(
+      ok({ ...job, kind: 'ideas', itemId: null, style: null, basis: null }),
+    );
     const taken = await port.take(scope);
     expect(taken).toMatchObject({ ok: true, value: { kind: 'ideas' } });
     expect(taken.ok && taken.value).not.toHaveProperty('itemId');
     expect(taken.ok && taken.value).not.toHaveProperty('style');
+    expect(taken.ok && taken.value).not.toHaveProperty('basis');
   });
 
-  it('orders in the style asked for, and leaves it to the service otherwise', async () => {
+  it('orders in the style and from the basis asked for, and leaves them to the service otherwise', async () => {
     await port.order(scope, BRAND_ID, ITEM_1, 'cutout-poster');
     expect(service.order).toHaveBeenLastCalledWith({ ...ref, actor, style: 'cutout-poster' });
+    await port.order(scope, BRAND_ID, ITEM_1, undefined, 'new');
+    expect(service.order).toHaveBeenLastCalledWith({ ...ref, actor, basis: 'new' });
     await port.order(scope, BRAND_ID, ITEM_1);
     expect(service.order).toHaveBeenLastCalledWith({ ...ref, actor });
   });

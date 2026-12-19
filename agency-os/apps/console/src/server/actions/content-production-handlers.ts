@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { ApiClient } from '../api/client';
 import { ApiProblem, problemMessage } from '../api/problem';
 import { contentPath } from './content-handlers';
-import { DEFAULT_HELPER_NAME, ORDER_STYLES } from './content-inputs';
+import { DEFAULT_HELPER_NAME, ORDER_BASES, ORDER_STYLES } from './content-inputs';
 import { attempt, field, invalidForm, UNREACHABLE, type FormState } from './form-state';
 import type { Outcome } from './handlers';
 import { id } from './inputs';
@@ -19,6 +19,8 @@ const itemInput = z.tuple([id, id, id]);
 const ideaIds = z.array(id).min(1).max(48);
 /** Missing on a page from before styles: the API then makes the piece in its default. */
 const style = z.enum(ORDER_STYLES).optional();
+/** Missing on a page from before the choice: the API then starts the piece from a template. */
+const basis = z.enum(ORDER_BASES).optional();
 
 const newPath = (tenantId: string, brandId: string) => `${contentPath(tenantId, brandId)}/new`;
 
@@ -58,8 +60,13 @@ export async function orderIdeas(
     const state: FormState = { status: 'error', message: 'เลือกสไตล์จากรายการ' };
     return { state };
   }
+  const based = basis.safeParse(form.get('basis') ?? undefined);
+  if (!based.success) {
+    const state: FormState = { status: 'error', message: 'เลือกว่าจะเริ่มจากแม่แบบหรือสร้างใหม่' };
+    return { state };
+  }
   const state = await attempt(
-    () => api.contentProduction.orderIdeas(...input.data, picked.data, styled.data),
+    () => api.contentProduction.orderIdeas(...input.data, picked.data, styled.data, based.data),
     'ส่งให้ Claude ทำแล้ว',
   );
   return state.status === 'success'

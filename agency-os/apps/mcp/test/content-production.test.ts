@@ -159,6 +159,7 @@ describe('production queue over MCP', () => {
         itemId: PRODUCTION_JOB.itemId,
         kind: 'make',
         style: 'cutout-poster',
+        basis: 'template',
         requestedAt: PRODUCTION_JOB.requestedAt,
       },
       steps: PRODUCTION_STEPS,
@@ -166,6 +167,15 @@ describe('production queue over MCP', () => {
       standard: null,
       workshop: WORKSHOP,
     });
+    await client.close();
+  });
+
+  it('says when the piece is to be made new, without a template', async () => {
+    const api = fakeApi();
+    api.takeProductionJob = () => Promise.resolve({ ...PRODUCTION_JOB, basis: 'new' });
+    const client = await connect(api);
+    const taken = (await take(client)).structuredContent as { job: object };
+    expect(taken.job).toMatchObject({ style: 'cutout-poster', basis: 'new' });
     await client.close();
   });
 
@@ -286,7 +296,7 @@ describe('production queue over MCP', () => {
 
   it('hands over an order for ideas with its own steps', async () => {
     const api = fakeApi();
-    const { itemId: _none, style: _noStyle, ...job } = PRODUCTION_JOB;
+    const { itemId: _none, style: _noStyle, basis: _noBasis, ...job } = PRODUCTION_JOB;
     api.takeProductionJob = () => Promise.resolve({ ...job, kind: 'ideas' });
     const client = await connect(api);
     const taken = (await take(client)).structuredContent as { job: object; steps: string };
@@ -297,6 +307,7 @@ describe('production queue over MCP', () => {
     });
     expect(taken.job).not.toHaveProperty('itemId');
     expect(taken.job).not.toHaveProperty('style');
+    expect(taken.job).not.toHaveProperty('basis');
     await client.close();
   });
 
@@ -417,9 +428,21 @@ describe('production queue over MCP', () => {
       'The order names its style',
       '"world": "cut"',
       'gate 4a',
+      // What the piece starts from (founder, 19 Dec 2026): a template that fits, else new.
+      'The order names what the piece starts from (job.basis; missing means template)',
+      'node engine/template.mjs list',
+      'whose use fits the order',
+      'node engine/template.mjs fill',
+      'When no template fits the message, say why in one line and make the piece new',
+      'never refuse or block an order because no template fits',
+      'With new: use no template',
+      'template <name>, or new: <the one-line reason>',
+      'with basis new, or when none fits, cut the piece new in that style (gate 4)',
     ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
     }
+    // No template that fits is no reason to stop (founder, 19 Dec 2026).
+    expect(PRODUCTION_STEPS).not.toContain('When a template in templates/ fits the brief');
     // a maker proposes rules; it no longer stores them
     expect(PRODUCTION_STEPS).not.toContain('every new rule in rules/');
     // no other agent reviews the piece before the team (founder, 19 Dec 2026)

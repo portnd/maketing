@@ -123,10 +123,14 @@ describe('content ideas routes', () => {
     expect((await send(SAVE)).json()).toEqual({ saved: 3 });
     expect((await send(ORDER)).json()).toEqual({ jobs: [productionJobDto({ kind: 'make' })] });
     await send({ ...ORDER, payload: { ideaIds: [IDEA_1], style: 'cutout-poster' } });
+    await send({ ...ORDER, payload: { ideaIds: [IDEA_1], basis: 'new' } });
+    await send({ ...ORDER, payload: { ideaIds: [IDEA_1], basis: 'template' } });
     expect(calls()).toEqual([
       { method: 'save', args: [SCOPE, BRAND_ID, FOUND] },
-      { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], undefined] },
-      { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], 'cutout-poster'] },
+      { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], undefined, undefined] },
+      { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], 'cutout-poster', undefined] },
+      { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], undefined, 'new'] },
+      { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], undefined, 'template'] },
     ]);
   });
 
@@ -144,6 +148,9 @@ describe('content ideas routes', () => {
     ['order', { style: 'doodle-room' }],
     ['order', { style: 'vintage' }],
     ['order', { style: null }],
+    ['order', { basis: 'scratch' }],
+    ['order', { basis: 'Template' }],
+    ['order', { basis: null }],
   ])('%s refuses %j', async (name, bad) => {
     const route = name === 'save' ? SAVE : ORDER;
     const sent = await send({ ...route, payload: { ...route.payload, ...bad } });
@@ -165,6 +172,7 @@ describe('createContentIdeasAdapter', () => {
     itemId: null,
     kind: 'ideas',
     style: null,
+    basis: null,
     status: 'queued',
     attempts: 0,
     note: null,
@@ -250,6 +258,8 @@ describe('createContentIdeasAdapter', () => {
       ideaIds: [IDEA_1],
       style: 'cutout-poster',
     });
+    await port.order(scope, BRAND_ID, [IDEA_1], undefined, 'new');
+    expect(service.order).toHaveBeenLastCalledWith({ ...acting, ideaIds: [IDEA_1], basis: 'new' });
   });
 });
 

@@ -6,7 +6,7 @@ import type {
   ProductionJob,
 } from '../server/api/content-production-client';
 import { formatTime } from './format';
-import { styleName } from './content-labels';
+import { basisShort, styleName } from './content-labels';
 import { AutoRefresh } from './forms/auto-refresh';
 
 /** What Claude is doing with an order (ADRs 0058, 0062), in the words of those who wait. */
@@ -93,6 +93,7 @@ export function WorkStatus({
         <p>
           <span className="font-semibold">สไตล์: </span>
           {styleName(job.style)}
+          {job.basis === undefined ? null : ` · ${basisShort(job.basis)}`}
         </p>
       )}
       {job.plan === undefined ? null : (

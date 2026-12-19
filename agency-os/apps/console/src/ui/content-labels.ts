@@ -6,7 +6,7 @@ import type {
   ContentStatus,
   GuardrailFinding,
 } from '../server/api/client';
-import type { ProductionStyle } from '../server/api/content-production-client';
+import type { ProductionBasis, ProductionStyle } from '../server/api/content-production-client';
 
 /** Thai names for the Content Engine's API enums; unknown values show as-is. */
 function lookup<K extends string>(table: Readonly<Record<K, string>>, value: string): string {
@@ -26,6 +26,23 @@ export const styleLabel = (value: string): string =>
 /** A style's short name, for a line of status. */
 export const styleName = (value: string): string =>
   (STYLE as Readonly<Record<string, { name: string }>>)[value]?.name ?? value;
+
+/** What a piece starts from: the label on the choice, and the short form for a line of status. */
+const BASIS: Readonly<Record<ProductionBasis, { readonly label: string; readonly short: string }>> =
+  {
+    template: { label: 'แม่แบบ', short: 'จากแม่แบบ' },
+    new: { label: 'สร้างใหม่ทั้งหมด', short: 'สร้างใหม่' },
+  };
+
+/** Said under the template choice: an order is never refused for want of a template. */
+export const TEMPLATE_HINT = 'ถ้าไม่มีแม่แบบที่เข้ากัน Claude จะสร้างใหม่';
+
+/** A basis as the order choice names it; unknown values show as-is. */
+export const basisLabel = (value: string): string =>
+  (BASIS as Readonly<Record<string, { label: string }>>)[value]?.label ?? value;
+/** A basis in short, for a line of status. */
+export const basisShort = (value: string): string =>
+  (BASIS as Readonly<Record<string, { short: string }>>)[value]?.short ?? value;
 
 const FORMAT: Readonly<Record<ContentFormat, string>> = {
   carousel: 'Carousel (หลายภาพ)',

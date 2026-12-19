@@ -35,6 +35,15 @@ export type OrderStyle = NonNullable<
   >['content']['application/json']['style']
 >;
 
+/** What a piece starts from, as a job names it: a template, or new; ideas have none. */
+export type ProductionBasis = NonNullable<ProductionJob['basis']>;
+/** What a piece may be ordered to start from. */
+export type OrderBasis = NonNullable<
+  NonNullable<
+    paths[`${typeof C}/ideas/order`]['post']['requestBody']
+  >['content']['application/json']['basis']
+>;
+
 interface Outcome<T> {
   readonly data?: T;
   readonly error?: unknown;
@@ -59,12 +68,16 @@ export interface ContentProductionClient {
   readonly ideas: (tenantId: string, brandId: string) => Promise<IdeaBoard>;
   readonly askForIdeas: (tenantId: string, brandId: string) => Promise<void>;
   readonly cancelIdeas: (tenantId: string, brandId: string) => Promise<void>;
-  /** Every new piece is made in `style`; the API's default when it is missing. */
+  /**
+   * Every new piece is made in `style` and starts from `basis`; each the API's default when it is
+   * missing.
+   */
   readonly orderIdeas: (
     tenantId: string,
     brandId: string,
     ideaIds: readonly string[],
     style?: OrderStyle,
+    basis?: OrderBasis,
   ) => Promise<void>;
   readonly presence: (tenantId: string) => Promise<HelperPresence>;
   readonly helpers: (tenantId: string) => Promise<readonly ProductionHelper[]>;
@@ -103,7 +116,7 @@ export function createContentProductionClient(client: Client<paths>): ContentPro
       return unwrap(await client.GET(`${C}/items/{itemId}/production`, path)).job;
     },
     async order(tenantId, brandId, itemId) {
-      // No style: the piece is made again in the style of its last order.
+      // No style or basis: the piece is made again as its last order was.
       const path = item(tenantId, brandId, itemId);
       unwrap(await client.PUT(`${C}/items/{itemId}/production`, { ...path, body: {} }));
     },
@@ -120,11 +133,15 @@ export function createContentProductionClient(client: Client<paths>): ContentPro
     async cancelIdeas(tenantId, brandId) {
       unwrap(await client.POST(`${C}/ideas/research/cancel`, brand(tenantId, brandId)));
     },
-    async orderIdeas(tenantId, brandId, ideaIds, style) {
+    async orderIdeas(tenantId, brandId, ideaIds, style, basis) {
       unwrap(
         await client.POST(`${C}/ideas/order`, {
           ...brand(tenantId, brandId),
-          body: { ideaIds: [...ideaIds], ...(style !== undefined && { style }) },
+          body: {
+            ideaIds: [...ideaIds],
+            ...(style !== undefined && { style }),
+            ...(basis !== undefined && { basis }),
+          },
         }),
       );
     },

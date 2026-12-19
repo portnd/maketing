@@ -21,6 +21,7 @@ import {
   type ProductionKind,
   type ProductionReport,
 } from '../domain/production.js';
+import { basisAgain, checkBasis } from '../domain/production-basis.js';
 import { checkStyle, styleAgain } from '../domain/production-style.js';
 import type { BrandRef, BrandSource, ContentUnitOfWork, ItemRef } from './ports.js';
 import { persistMove } from './item-moves.js';
@@ -42,10 +43,13 @@ type Acting = ItemRef & { readonly actor: Actor };
  */
 export interface ProductionService {
   /**
-   * Queues the item in `style`; without one, in the style of its last order, else the default. An
-   * item that already waits or is being made keeps its job and its style.
+   * Queues the item in `style`, starting from `basis` (a template, or new); each one left out is
+   * taken from the item's last order, else the default. An item that already waits or is being
+   * made keeps its job, its style and its basis.
    */
-  order(command: Acting & { readonly style?: string }): Promise<Result<ProductionJob, AppError>>;
+  order(
+    command: Acting & { readonly style?: string; readonly basis?: string },
+  ): Promise<Result<ProductionJob, AppError>>;
   /** Takes the order back. A worker that has it is told at its next report. */
   cancel(command: Acting): Promise<Result<ProductionJob, AppError>>;
   /** The item's newest job, or null when it was never ordered. */
@@ -89,17 +93,25 @@ export function createProductionService(deps: {
     async order(command) {
       const asked = command.style === undefined ? ok(undefined) : checkStyle(command.style);
       if (!asked.ok) return asked;
+      const askedBasis = command.basis === undefined ? ok(undefined) : checkBasis(command.basis);
+      if (!askedBasis.ok) return askedBasis;
       return deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
         // The item's lock also keeps two orders for it from racing each other.
         const item = await tx.items.findForUpdate(command.brandId, command.itemId);
         if (item === undefined) return err(notFound('Content item'));
         const open = await tx.production.openForUpdate(item.id);
         if (open !== undefined) return ok(open);
-        const style =
-          asked.value ?? styleAgain((await tx.production.latest(command.brandId, item.id))?.style);
+        const last =
+          asked.value === undefined || askedBasis.value === undefined
+            ? await tx.production.latest(command.brandId, item.id)
+            : undefined;
+        const making = {
+          style: asked.value ?? styleAgain(last?.style),
+          basis: askedBasis.value ?? basisAgain(last?.basis),
+        };
         const now = deps.clock.now();
         const id = deps.ids.next<'ProductionJobId'>();
-        const ordered = orderProduction(item, { id, by: command.actor, now }, style);
+        const ordered = orderProduction(item, { id, by: command.actor, now }, making);
         if (!ordered.ok) return ordered;
         // Someone is making it now: a draft, which the worker can hand in for review.
         if (item.status === 'idea') {

@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT_GOALS } from '../server/actions/content-inputs';
 import { LANDING_PAGE_KEYS } from '../server/actions/growth-inputs';
-import { ORDER_STYLES } from '../server/actions/content-inputs';
-import { contentGoalLabel, findingKindLabel, styleLabel, styleName } from './content-labels';
+import { ORDER_BASES, ORDER_STYLES } from '../server/actions/content-inputs';
+import {
+  basisLabel,
+  basisShort,
+  contentGoalLabel,
+  findingKindLabel,
+  styleLabel,
+  styleName,
+  TEMPLATE_HINT,
+} from './content-labels';
 
 const thai = /[฀-๿]/;
 
@@ -44,5 +52,16 @@ describe('content labels (ADR 0049)', () => {
     for (const style of ORDER_STYLES) expect(styleLabel(style)).toMatch(thai);
     expect(styleLabel('new-style')).toBe('new-style');
     expect(styleName('new-style')).toBe('new-style');
+  });
+
+  it('names what a piece starts from in Thai, in full on the choice and short in a status', () => {
+    expect(ORDER_BASES).toEqual(['template', 'new']);
+    expect(ORDER_BASES.map(basisLabel)).toEqual(['แม่แบบ', 'สร้างใหม่ทั้งหมด']);
+    expect(ORDER_BASES.map(basisShort)).toEqual(['จากแม่แบบ', 'สร้างใหม่']);
+    expect(TEMPLATE_HINT).toBe('ถ้าไม่มีแม่แบบที่เข้ากัน Claude จะสร้างใหม่');
+    // Nothing here is called a theme (the founder's words: style, brand kit, template).
+    expect(ORDER_BASES.map(basisLabel).join(' ')).not.toMatch(/ธีม|theme/i);
+    expect(basisLabel('scratch')).toBe('scratch');
+    expect(basisShort('scratch')).toBe('scratch');
   });
 });

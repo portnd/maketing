@@ -3593,6 +3593,11 @@ export type paths = {
               research: {
                 /** @description Which try this is; 0 before anyone took it */
                 attempt: number;
+                /**
+                 * @description template or new: what the piece starts from; missing on an order for ideas
+                 * @enum {string}
+                 */
+                basis?: 'template' | 'new';
                 /** Format: uuid */
                 brandId: string;
                 /** Format: date-time */
@@ -3747,7 +3752,7 @@ export type paths = {
     put?: never;
     /**
      * Order the pieces of the picked ideas
-     * @description Each idea becomes one media set in the production queue, all or none, made in `style` (the default when missing). An idea that was ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.
+     * @description Each idea becomes one media set in the production queue, all or none, made in `style` and starting from `basis` (each the default when missing). An idea that was ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.
      */
     post: {
       parameters: {
@@ -3762,6 +3767,11 @@ export type paths = {
       requestBody: {
         content: {
           'application/json': {
+            /**
+             * @description template: start from one of the brand's approved templates, made new when none fits the message; new: made new without a template
+             * @enum {string}
+             */
+            basis?: 'template' | 'new';
             ideaIds: string[];
             /**
              * @description How the piece is arranged and paced, such as cutout-poster
@@ -3782,6 +3792,11 @@ export type paths = {
               jobs: {
                 /** @description Which try this is; 0 before anyone took it */
                 attempt: number;
+                /**
+                 * @description template or new: what the piece starts from; missing on an order for ideas
+                 * @enum {string}
+                 */
+                basis?: 'template' | 'new';
                 /** Format: uuid */
                 brandId: string;
                 /** Format: date-time */
@@ -3880,6 +3895,11 @@ export type paths = {
             'application/json': {
               /** @description Which try this is; 0 before anyone took it */
               attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
               /** Format: uuid */
               brandId: string;
               /** Format: date-time */
@@ -3979,6 +3999,11 @@ export type paths = {
             'application/json': {
               /** @description Which try this is; 0 before anyone took it */
               attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
               /** Format: uuid */
               brandId: string;
               /** Format: date-time */
@@ -6232,6 +6257,11 @@ export type paths = {
               job: {
                 /** @description Which try this is; 0 before anyone took it */
                 attempt: number;
+                /**
+                 * @description template or new: what the piece starts from; missing on an order for ideas
+                 * @enum {string}
+                 */
+                basis?: 'template' | 'new';
                 /** Format: uuid */
                 brandId: string;
                 /** Format: date-time */
@@ -6293,7 +6323,7 @@ export type paths = {
     };
     /**
      * Order an item to be made or fixed
-     * @description An item that already waits or is being made keeps its order, so sending this twice is safe. Without `style` the piece is made in the style of its last order, else the default. 409 once the item is in review or later.
+     * @description An item that already waits or is being made keeps its order, so sending this twice is safe. Without `style` or `basis` the piece is made in the style and from the basis of its last order, else the default. 409 once the item is in review or later.
      */
     put: {
       parameters: {
@@ -6309,6 +6339,11 @@ export type paths = {
       requestBody: {
         content: {
           'application/json': {
+            /**
+             * @description template: start from one of the brand's approved templates, made new when none fits the message; new: made new without a template
+             * @enum {string}
+             */
+            basis?: 'template' | 'new';
             /**
              * @description How the piece is arranged and paced, such as cutout-poster
              * @enum {string}
@@ -6327,6 +6362,11 @@ export type paths = {
             'application/json': {
               /** @description Which try this is; 0 before anyone took it */
               attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
               /** Format: uuid */
               brandId: string;
               /** Format: date-time */
@@ -6427,6 +6467,11 @@ export type paths = {
             'application/json': {
               /** @description Which try this is; 0 before anyone took it */
               attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
               /** Format: uuid */
               brandId: string;
               /** Format: date-time */
@@ -8402,6 +8447,11 @@ export type paths = {
               jobs: {
                 /** @description Which try this is; 0 before anyone took it */
                 attempt: number;
+                /**
+                 * @description template or new: what the piece starts from; missing on an order for ideas
+                 * @enum {string}
+                 */
+                basis?: 'template' | 'new';
                 /** Format: uuid */
                 brandId: string;
                 /** Format: date-time */
@@ -8531,6 +8581,11 @@ export type paths = {
             'application/json': {
               /** @description Which try this is; 0 before anyone took it */
               attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
               /** Format: uuid */
               brandId: string;
               /** Format: date-time */
@@ -8640,6 +8695,11 @@ export type paths = {
             'application/json': {
               /** @description Which try this is; 0 before anyone took it */
               attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
               /** Format: uuid */
               brandId: string;
               /** Format: date-time */
@@ -26099,6 +26159,11 @@ export type paths = {
               job: {
                 /** @description Which try this is; 0 before anyone took it */
                 attempt: number;
+                /**
+                 * @description template or new: what the piece starts from; missing on an order for ideas
+                 * @enum {string}
+                 */
+                basis?: 'template' | 'new';
                 /** Format: uuid */
                 brandId: string;
                 /** Format: date-time */

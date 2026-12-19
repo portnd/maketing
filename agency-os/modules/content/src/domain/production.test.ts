@@ -46,11 +46,11 @@ function item(status: ContentItem['status']): ContentItem {
   if (!created.ok) throw created.error;
   return { ...created.value, status };
 }
-const order = (status: ContentItem['status']) =>
+const order = (status: ContentItem['status'], basis: 'template' | 'new' = 'template') =>
   orderProduction(
     item(status),
     { id: 'job' as ProductionJobId, by: PERSON, now: NOW },
-    'cutout-poster',
+    { style: 'cutout-poster', basis },
   );
 function queued(): ProductionJob {
   const ordered = order('idea');
@@ -67,6 +67,7 @@ describe('orderProduction', () => {
       itemId: 'item',
       kind: 'make',
       style: 'cutout-poster',
+      basis: 'template',
       status: 'queued',
       attempts: 0,
       note: null,
@@ -89,6 +90,14 @@ describe('orderProduction', () => {
     expect(order(status)).toMatchObject({ ok: true, value: { kind } });
   });
 
+  it('keeps what the piece starts from, a template or nothing', () => {
+    expect(order('idea', 'new')).toMatchObject({ ok: true, value: { basis: 'new' } });
+    expect(order('changes_requested', 'new')).toMatchObject({
+      ok: true,
+      value: { kind: 'fix', basis: 'new' },
+    });
+  });
+
   it.each(
     CONTENT_STATUSES.filter((status) => !['idea', 'draft', 'changes_requested'].includes(status)),
   )('refuses an item in %s', (status) => {
@@ -100,7 +109,15 @@ describe('orderIdeas', () => {
   it('is for the whole brand, not for one piece', () => {
     const brand = { tenantId: 'tenant' as TenantId, brandId: 'brand' as ContentItem['brandId'] };
     expect(orderIdeas(brand, { id: 'job' as ProductionJobId, by: PERSON, now: NOW })).toMatchObject(
-      { ...brand, kind: 'ideas', itemId: null, style: null, status: 'queued', attempts: 0 },
+      {
+        ...brand,
+        kind: 'ideas',
+        itemId: null,
+        style: null,
+        basis: null,
+        status: 'queued',
+        attempts: 0,
+      },
     );
   });
 });
