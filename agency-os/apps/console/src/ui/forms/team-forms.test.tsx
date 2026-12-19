@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FormState } from '../../server/actions/form-state';
 import { BrandToolsForm } from './brand-tools-form';
-import { OrderForm } from './order-form';
 import { TeamDecisionForm } from './team-decision-form';
 
 afterEach(cleanup);
@@ -77,38 +76,6 @@ describe('TeamDecisionForm', () => {
     await user.click(screen.getByRole('button', { name: 'อนุมัติแทนลูกค้า' }));
     await screen.findByRole('status');
     expect(sent(action)).toContainEqual(['decision', 'approve']);
-  });
-});
-
-describe('OrderForm', () => {
-  it('orders all three kinds unless one is unticked', async () => {
-    const user = userEvent.setup();
-    const action = actionReturning(OK);
-    render(<OrderForm action={action} />);
-    await user.type(screen.getByLabelText('อยากทำเรื่องอะไร'), 'เซ็ตใหม่');
-    await user.click(screen.getByRole('checkbox', { name: 'สตอรี่ 9:16' }));
-    await user.click(screen.getByRole('button', { name: 'ส่งเข้าคิวผลิต' }));
-    await screen.findByRole('status');
-    expect(sent(action)).toEqual([
-      ['title', 'เซ็ตใหม่'],
-      ['files', 'clip'],
-      ['files', 'feed'],
-      ['audience', 'b2c'],
-      ['detail', ''],
-    ]);
-  });
-
-  it('says on the group when no kind is chosen', async () => {
-    const user = userEvent.setup();
-    const message = 'เลือกไฟล์อย่างน้อยหนึ่งแบบ';
-    render(
-      <OrderForm
-        action={actionReturning({ status: 'error', message: 'x', fieldErrors: { files: message } })}
-      />,
-    );
-    await user.click(screen.getByRole('button', { name: 'ส่งเข้าคิวผลิต' }));
-    expect(await screen.findByText(message)).toBeTruthy();
-    expect(screen.getByRole('group').getAttribute('aria-describedby')).toBe('order-files-error');
   });
 });
 

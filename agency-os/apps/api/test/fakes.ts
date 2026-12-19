@@ -61,6 +61,12 @@ import { fakeBooking } from './booking-fakes.js';
 import { fakeLocalSearch } from './local-search-fakes.js';
 import { fakeReporting } from './reporting-fakes.js';
 import { fakeContentMedia } from './content-media-fakes.js';
+import {
+  fakeContentIdeas,
+  fakeContentProduction,
+  fakeContentProductionHelpers,
+  fakeContentWorkshop,
+} from './content-production-fakes.js';
 import { fakeContentPublishing } from './content-publishing-fakes.js';
 import { fakeMedia } from './media-fakes.js';
 import { fakeFeedback } from './feedback-fakes.js';
@@ -1344,6 +1350,10 @@ export interface TestApi {
   bookingPort: ReturnType<typeof fakeBooking>;
   contentPort: ReturnType<typeof fakeContent>;
   contentMediaPort: ReturnType<typeof fakeContentMedia>;
+  contentProductionPort: ReturnType<typeof fakeContentProduction>;
+  contentProductionHelpersPort: ReturnType<typeof fakeContentProductionHelpers>;
+  contentIdeasPort: ReturnType<typeof fakeContentIdeas>;
+  contentWorkshopPort: ReturnType<typeof fakeContentWorkshop>;
   contentPublishingPort: ReturnType<typeof fakeContentPublishing>;
   mediaPort: ReturnType<typeof fakeMedia>;
   feedbackPort: ReturnType<typeof fakeFeedback>;
@@ -1393,6 +1403,10 @@ export async function createTestApi(
   const bookingPort = fakeBooking();
   const contentPort = fakeContent();
   const contentMediaPort = fakeContentMedia();
+  const contentProductionPort = fakeContentProduction();
+  const contentProductionHelpersPort = fakeContentProductionHelpers(TENANT_A);
+  const contentIdeasPort = fakeContentIdeas();
+  const contentWorkshopPort = fakeContentWorkshop();
   const contentPublishingPort = fakeContentPublishing();
   const mediaPort = fakeMedia();
   const feedbackPort = fakeFeedback();
@@ -1441,6 +1455,11 @@ export async function createTestApi(
     pipeline: pipelinePort,
     content: contentPort,
     contentMedia: contentMediaPort,
+    contentProduction: contentProductionPort,
+    contentProductionHelpers: contentProductionHelpersPort,
+    productionHelperWait: { holdMs: 5_000, intervalMs: 1_000 },
+    contentIdeas: contentIdeasPort,
+    contentWorkshop: contentWorkshopPort,
     contentPublishing: contentPublishingPort,
     media: mediaPort,
     feedback: feedbackPort,
@@ -1461,6 +1480,7 @@ export async function createTestApi(
       },
       booking: { customerReadsPerMinute: 1_000 },
       invitations: { attemptsPerMinute: 1_000 },
+      productionHelpers: { callsPerMinute: 1_000 },
     },
     trustProxy: false,
   });
@@ -1473,6 +1493,10 @@ export async function createTestApi(
     bookingPort,
     contentPort,
     contentMediaPort,
+    contentProductionPort,
+    contentProductionHelpersPort,
+    contentIdeasPort,
+    contentWorkshopPort,
     contentPublishingPort,
     mediaPort,
     feedbackPort,

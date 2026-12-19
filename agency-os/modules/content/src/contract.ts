@@ -75,3 +75,53 @@ export {
   type MediaOrigin,
   type MediaSource,
 } from './domain/media.js';
+export { MAX_WORKSHOP_PATH_CHARS } from './domain/workshop.js';
+/** The production queue and the ideas people pick from (ADR 0062). */
+export {
+  MAX_BATCH_IDEAS,
+  MAX_BRIEF_CHARS,
+  MAX_GROUP_IDEAS,
+  MAX_IDEA_GROUPS,
+  MAX_IDEA_SOURCES,
+  MAX_LEARNED,
+  MAX_LEARNED_CHARS,
+  MAX_REASON_CHARS,
+  MIN_GROUP_IDEAS,
+  type IdeaGroupInput,
+  type Learned,
+} from './domain/ideas.js';
+export {
+  LOOK_PARTS,
+  MAX_PLAN_FORMAT_CHARS,
+  MAX_PLAN_IDEA_CHARS,
+  MAX_PLAN_LINE_CHARS,
+  MAX_PLAN_LINES,
+  MAX_PLAN_MESSAGE_CHARS,
+  MIN_PLAN_REJECTED,
+  type PieceLook,
+  type ProductionPlan,
+} from './domain/production-plan.js';
+export {
+  DEFAULT_BASIS,
+  PRODUCTION_BASES,
+  PRODUCTION_BASIS_IDS,
+  type ProductionBasis,
+} from './domain/production-basis.js';
+export {
+  DEFAULT_STYLE,
+  PRODUCTION_STYLE_IDS,
+  PRODUCTION_STYLES,
+  READY_PRODUCTION_STYLES,
+  STYLE_WORLDS,
+  styleWorld,
+  type ProductionStyle,
+  type ProductionStyleId,
+} from './domain/production-style.js';
+export {
+  MAX_PRODUCTION_NOTE_CHARS,
+  PRODUCTION_KINDS,
+  PRODUCTION_STATUSES,
+  type ProductionKind,
+  type ProductionReport,
+  type ProductionStatus,
+} from './domain/production.js';

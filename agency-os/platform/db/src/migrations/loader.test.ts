@@ -111,6 +111,13 @@ describe('loadMigrations', () => {
       'brand_promotions',
       'content_review_rounds_shown',
       'content_item_reviews_media_idx',
+      'content_production_jobs',
+      'content_workshop',
+      'content_production_styles',
+      'content_production_styles_validate',
+      'content_production_helpers',
+      'content_production_basis',
+      'content_production_basis_validate',
     ]);
   });
 });

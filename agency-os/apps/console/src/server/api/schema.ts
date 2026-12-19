@@ -510,6 +510,66 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/public/production-helper/wait': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Wait for a production order, as a connected computer
+     * @description Send `Authorization: Helper <key>` from POST …/content/production/helpers; any other, unknown or revoked key is 401 with nothing more. Records the report at once, then answers as soon as an order waits (queued, or taken by a worker that went silent), oldest first, at most five. Otherwise the question is held up to 25 seconds and answered with no jobs. Start one Claude run per answer and ask again; at most ten questions a minute.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            diskFreeGb: number;
+            running: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              jobs: {
+                /** Format: uuid */
+                brandId: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}': {
     parameters: {
       query?: never;
@@ -3446,6 +3506,613 @@ export type paths = {
     };
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/ideas': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A brand's newest ideas, per customer group
+     * @description `batch` is the newest round of research, `research` the newest order for one and how it goes. Both are null before the first.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              batch: {
+                /** Format: date-time */
+                createdAt: string;
+                groups: {
+                  ideas: {
+                    /** @enum {string} */
+                    audience: 'b2c' | 'b2b';
+                    brief: string;
+                    /** @enum {string} */
+                    goal?:
+                      | 'line_add'
+                      | 'booking_request'
+                      | 'quote_request'
+                      | 'b2b_quote'
+                      | 'phone_call'
+                      | 'form_lead'
+                      | 'purchase'
+                      | 'awareness';
+                    hook: string;
+                    /** @enum {string} */
+                    hookType?:
+                      | 'question'
+                      | 'number'
+                      | 'story'
+                      | 'myth'
+                      | 'how_to'
+                      | 'trend'
+                      | 'offer'
+                      | 'social_proof'
+                      | 'other';
+                    /** Format: uuid */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description The piece it became, once ordered
+                     */
+                    itemId?: string;
+                    /** Format: uuid */
+                    personaId?: string;
+                    reason: string;
+                    sources: string[];
+                    title: string;
+                  }[];
+                  name: string;
+                }[];
+                /** Format: uuid */
+                id: string;
+                learned: {
+                  /** @description Data that was missing, so nothing is claimed about it */
+                  gaps: string[];
+                  notWorked: string[];
+                  worked: string[];
+                };
+              } | null;
+              research: {
+                /** @description Which try this is; 0 before anyone took it */
+                attempt: number;
+                /**
+                 * @description template or new: what the piece starts from; missing on an order for ideas
+                 * @enum {string}
+                 */
+                basis?: 'template' | 'new';
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                finishedAt?: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+                note?: string;
+                /** @description What the piece is going to be, once its worker wrote it down */
+                plan?: {
+                  facts: {
+                    says: string;
+                    source: string;
+                  }[];
+                  format: string;
+                  idea: string;
+                  look: {
+                    /** @description The main ground colour */
+                    ground: string;
+                    /** @description The one way it moves */
+                    motion: string;
+                    /** @description What the first picture shows */
+                    opening: string;
+                    /** @description The headline face */
+                    typeface: string;
+                  };
+                  material: string[];
+                  message: string;
+                  rejected: string[];
+                };
+                /** Format: date-time */
+                requestedAt: string;
+                /** @enum {string} */
+                status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+                /** @description What the worker said it was doing, oldest first */
+                steps: {
+                  /** Format: date-time */
+                  at: string;
+                  note: string;
+                }[];
+                /**
+                 * @description How the piece is arranged and paced; missing on an order for ideas
+                 * @enum {string}
+                 */
+                style?:
+                  | 'cutout-poster'
+                  | 'doodle-room'
+                  | 'cover-story'
+                  | 'swatch-deck'
+                  | 'photo-pinboard'
+                  | 'grid-reveal'
+                  | 'type-beat'
+                  | 'chat-bubble'
+                  | 'film-strip';
+                /** Format: date-time */
+                takenAt?: string;
+              } | null;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Save the ideas a round of research found
+     * @description For the worker that holds the order; saving closes it. Every customer group the brand knows needs its own ideas: 400 `group_missing` otherwise. 409 `not_yours` when the order was cancelled or given to a later try.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            attempt: number;
+            groups: {
+              /** @enum {string} */
+              audience: 'b2c' | 'b2b';
+              ideas: {
+                brief: string;
+                /** @enum {string} */
+                goal?:
+                  | 'line_add'
+                  | 'booking_request'
+                  | 'quote_request'
+                  | 'b2b_quote'
+                  | 'phone_call'
+                  | 'form_lead'
+                  | 'purchase'
+                  | 'awareness';
+                hook: string;
+                /** @enum {string} */
+                hookType?:
+                  | 'question'
+                  | 'number'
+                  | 'story'
+                  | 'myth'
+                  | 'how_to'
+                  | 'trend'
+                  | 'offer'
+                  | 'social_proof'
+                  | 'other';
+                reason: string;
+                sources?: string[];
+                title: string;
+              }[];
+              name: string;
+              /** Format: uuid */
+              personaId?: string;
+            }[];
+            /** Format: uuid */
+            jobId: string;
+            learned: {
+              gaps: string[];
+              notWorked: string[];
+              worked: string[];
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              saved: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/ideas/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Order the pieces of the picked ideas
+     * @description Each idea becomes one media set in the production queue, all or none, made in `style` and starting from `basis` (each the default when missing). An idea that was ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /**
+             * @description template: start from one of the brand's approved templates, made new when none fits the message; new: made new without a template
+             * @enum {string}
+             */
+            basis?: 'template' | 'new';
+            ideaIds: string[];
+            /**
+             * @description How the piece is arranged and paced, such as cutout-poster
+             * @enum {string}
+             */
+            style?:
+              | 'cutout-poster'
+              | 'doodle-room'
+              | 'cover-story'
+              | 'swatch-deck'
+              | 'photo-pinboard'
+              | 'grid-reveal'
+              | 'type-beat'
+              | 'chat-bubble'
+              | 'film-strip';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              jobs: {
+                /** @description Which try this is; 0 before anyone took it */
+                attempt: number;
+                /**
+                 * @description template or new: what the piece starts from; missing on an order for ideas
+                 * @enum {string}
+                 */
+                basis?: 'template' | 'new';
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                finishedAt?: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+                note?: string;
+                /** @description What the piece is going to be, once its worker wrote it down */
+                plan?: {
+                  facts: {
+                    says: string;
+                    source: string;
+                  }[];
+                  format: string;
+                  idea: string;
+                  look: {
+                    /** @description The main ground colour */
+                    ground: string;
+                    /** @description The one way it moves */
+                    motion: string;
+                    /** @description What the first picture shows */
+                    opening: string;
+                    /** @description The headline face */
+                    typeface: string;
+                  };
+                  material: string[];
+                  message: string;
+                  rejected: string[];
+                };
+                /** Format: date-time */
+                requestedAt: string;
+                /** @enum {string} */
+                status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+                /** @description What the worker said it was doing, oldest first */
+                steps: {
+                  /** Format: date-time */
+                  at: string;
+                  note: string;
+                }[];
+                /**
+                 * @description How the piece is arranged and paced; missing on an order for ideas
+                 * @enum {string}
+                 */
+                style?:
+                  | 'cutout-poster'
+                  | 'doodle-room'
+                  | 'cover-story'
+                  | 'swatch-deck'
+                  | 'photo-pinboard'
+                  | 'grid-reveal'
+                  | 'type-beat'
+                  | 'chat-bubble'
+                  | 'film-strip';
+                /** Format: date-time */
+                takenAt?: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/ideas/research': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Ask for new ideas
+     * @description Queues a round of research for the brand. A round that already waits or runs is kept, so sending this twice is safe.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                format: string;
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/ideas/research/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Take the order for ideas back
+     * @description 409 `not_queued` when there is no open order.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                format: string;
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/content/items': {
     parameters: {
       query?: never;
@@ -5601,6 +6268,355 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * An item's newest production order
+     * @description `job` is null when the item was never ordered.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              job: {
+                /** @description Which try this is; 0 before anyone took it */
+                attempt: number;
+                /**
+                 * @description template or new: what the piece starts from; missing on an order for ideas
+                 * @enum {string}
+                 */
+                basis?: 'template' | 'new';
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                finishedAt?: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+                note?: string;
+                /** @description What the piece is going to be, once its worker wrote it down */
+                plan?: {
+                  facts: {
+                    says: string;
+                    source: string;
+                  }[];
+                  format: string;
+                  idea: string;
+                  look: {
+                    /** @description The main ground colour */
+                    ground: string;
+                    /** @description The one way it moves */
+                    motion: string;
+                    /** @description What the first picture shows */
+                    opening: string;
+                    /** @description The headline face */
+                    typeface: string;
+                  };
+                  material: string[];
+                  message: string;
+                  rejected: string[];
+                };
+                /** Format: date-time */
+                requestedAt: string;
+                /** @enum {string} */
+                status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+                /** @description What the worker said it was doing, oldest first */
+                steps: {
+                  /** Format: date-time */
+                  at: string;
+                  note: string;
+                }[];
+                /**
+                 * @description How the piece is arranged and paced; missing on an order for ideas
+                 * @enum {string}
+                 */
+                style?:
+                  | 'cutout-poster'
+                  | 'doodle-room'
+                  | 'cover-story'
+                  | 'swatch-deck'
+                  | 'photo-pinboard'
+                  | 'grid-reveal'
+                  | 'type-beat'
+                  | 'chat-bubble'
+                  | 'film-strip';
+                /** Format: date-time */
+                takenAt?: string;
+              } | null;
+            };
+          };
+        };
+      };
+    };
+    /**
+     * Order an item to be made or fixed
+     * @description An item that already waits or is being made keeps its order, so sending this twice is safe. Without `style` or `basis` the piece is made in the style and from the basis of its last order, else the default. 409 once the item is in review or later.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /**
+             * @description template: start from one of the brand's approved templates, made new when none fits the message; new: made new without a template
+             * @enum {string}
+             */
+            basis?: 'template' | 'new';
+            /**
+             * @description How the piece is arranged and paced, such as cutout-poster
+             * @enum {string}
+             */
+            style?:
+              | 'cutout-poster'
+              | 'doodle-room'
+              | 'cover-story'
+              | 'swatch-deck'
+              | 'photo-pinboard'
+              | 'grid-reveal'
+              | 'type-beat'
+              | 'chat-bubble'
+              | 'film-strip';
+          } | null;
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                format: string;
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Take an item's production order back
+     * @description Also while someone works on it: they learn it at their next report. 409 `not_queued` when there is no open order.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                format: string;
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/publish': {
     parameters: {
       query?: never;
@@ -7564,6 +8580,587 @@ export type paths = {
     };
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/production': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A brand's production orders that still matter
+     * @description The newest order of each item, and the newest order for ideas, when it waits, is being worked on or is blocked; oldest order first, at most 100.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              jobs: {
+                /** @description Which try this is; 0 before anyone took it */
+                attempt: number;
+                /**
+                 * @description template or new: what the piece starts from; missing on an order for ideas
+                 * @enum {string}
+                 */
+                basis?: 'template' | 'new';
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                finishedAt?: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+                note?: string;
+                /** @description What the piece is going to be, once its worker wrote it down */
+                plan?: {
+                  facts: {
+                    says: string;
+                    source: string;
+                  }[];
+                  format: string;
+                  idea: string;
+                  look: {
+                    /** @description The main ground colour */
+                    ground: string;
+                    /** @description The one way it moves */
+                    motion: string;
+                    /** @description What the first picture shows */
+                    opening: string;
+                    /** @description The headline face */
+                    typeface: string;
+                  };
+                  material: string[];
+                  message: string;
+                  rejected: string[];
+                };
+                /** Format: date-time */
+                requestedAt: string;
+                /** @enum {string} */
+                status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+                /** @description What the worker said it was doing, oldest first */
+                steps: {
+                  /** Format: date-time */
+                  at: string;
+                  note: string;
+                }[];
+                /**
+                 * @description How the piece is arranged and paced; missing on an order for ideas
+                 * @enum {string}
+                 */
+                style?:
+                  | 'cutout-poster'
+                  | 'doodle-room'
+                  | 'cover-story'
+                  | 'swatch-deck'
+                  | 'photo-pinboard'
+                  | 'grid-reveal'
+                  | 'type-beat'
+                  | 'chat-bubble'
+                  | 'film-strip';
+                /** Format: date-time */
+                takenAt?: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/plan': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Write down what a taken piece is going to be
+     * @description Needed before the worker of a new piece can submit it. The look is recorded, never compared: pieces of a brand may share it. 400 `plan_incomplete` when a part is missing; 409 `not_yours` when the order was given to somebody else. Sending it again replaces it.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          jobId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            attempt: number;
+            plan: {
+              facts: {
+                says: string;
+                source: string;
+              }[];
+              /** @description The kind of piece, such as a thing from life or the work up close */
+              format: string;
+              idea: string;
+              look: {
+                /** @description The main ground colour */
+                ground: string;
+                /** @description The one way it moves */
+                motion: string;
+                /** @description What the first picture shows */
+                opening: string;
+                /** @description The headline face */
+                typeface: string;
+              };
+              material: string[];
+              message: string;
+              rejected: string[];
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                format: string;
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/report': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Say how a taken order goes
+     * @description `working` keeps the order for two more hours; `blocked` gives it back to a person with what is missing. There is no "done": submitting the item for review, or saving the ideas, closes the order. 409 `not_yours` when the order was cancelled or given to a later try: stop then.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          jobId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            attempt: number;
+            note: string;
+            /** @enum {string} */
+            outcome: 'working' | 'blocked';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix';
+              note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                format: string;
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
+              /** Format: date-time */
+              takenAt?: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * What a brand's workshop holds
+     * @description The brand's own files, without those of the house studio.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              byteSize: number;
+              files: {
+                byteSize: number;
+                path: string;
+                sha256: string;
+              }[];
+              version: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/downloads': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Get an address to download a brand's workshop from
+     * @description A ZIP with the house studio (`guide/`, `engine/`) and the files of the brand. The address opens for 15 minutes. The same `version` is the same folder.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              byteSize: number;
+              downloadUrl: string;
+              /** Format: date-time */
+              expiresAt: string;
+              /** @description The brand's own files; 0 before it has a workshop */
+              files: number;
+              version: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/file': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read a text file of a brand's workshop as it is now
+     * @description For a worker that adds lines to a file others change too (`STANDARD.md`, `pictures/library.json`): read it, add, and save it with `replaces` set to this `sha256`. Text files (md, txt, json, js, mjs) up to 1 MB; 400 `not_text`, 404 when there is no such file.
+     */
+    get: {
+      parameters: {
+        query: {
+          /** @description Where the file lies in the folder, e.g. `pictures/hand.jpg` */
+          path: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              path: string;
+              sha256: string;
+              text: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/uploads': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Get an address that puts one file in a brand's workshop
+     * @description The address takes a `PUT` of exactly the file with this SHA-256 (`application/octet-stream`, at most 50 MB) for 15 minutes and puts it at `path`, over the file that was there. With `replaces` (the SHA-256 of the file as the sender last read it, or `new`), 409 `workshop_file_changed` when another worker saved it meanwhile, here or at the PUT. 400 `path_invalid`, `path_reserved` (`engine/` and `guide/` belong to the house) or `type_not_allowed`.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @description Where the file lies in the folder, e.g. `pictures/hand.jpg` */
+            path: string;
+            replaces?: string | 'new';
+            sha256: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              expiresAt: string;
+              uploadUrl: string;
+            };
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -24783,6 +26380,307 @@ export type paths = {
     };
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/content/production/helper': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Whether a computer that starts Claude is on, and how it is
+     * @description Online when a connected computer asked within the last 45 seconds. `lastSeenAt`, `diskFreeGb` and `running` are what the one that asked last said; missing when none ever asked. `waitingJobIds` are the orders a worker could take now, oldest first.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              diskFreeGb?: number;
+              /** Format: date-time */
+              lastSeenAt?: string;
+              online: boolean;
+              /** @description Claude runs going on that computer */
+              running?: number;
+              waitingJobIds: string[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/content/production/helpers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The workspace's connected computers
+     * @description First connected first; revoked ones are left out.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              helpers: {
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: date-time
+                 * @description Missing until the computer first asked
+                 */
+                lastSeenAt?: string;
+                name: string;
+                /** @description Asked within the last 45 seconds */
+                online: boolean;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Connect a computer that starts Claude when an order waits
+     * @description Answers with the key once: it is never shown again. The key only waits for orders (POST /v1/public/production-helper/wait). 409 `too_many_helpers` at ten connected.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            name: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              id: string;
+              name: string;
+              /** @description Send as `Authorization: Helper <token>`; shown only here */
+              token: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/content/production/helpers/{helperId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Disconnect a computer: its key stops working at once
+     * @description Disconnecting one twice is fine; 404 for a computer the workspace never had.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          helperId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/content/production/take': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Take the workspace's oldest waiting production order
+     * @description The order is the caller’s for two hours; every report starts them again. An order whose worker went silent is handed out again, three times at most. `kinds` keeps to orders of those kinds, so a shift can cap how many clips render at once. `job` is null when nothing waits.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            kinds: ('ideas' | 'make' | 'fix')[];
+          } | null;
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              job: {
+                /** @description Which try this is; 0 before anyone took it */
+                attempt: number;
+                /**
+                 * @description template or new: what the piece starts from; missing on an order for ideas
+                 * @enum {string}
+                 */
+                basis?: 'template' | 'new';
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                finishedAt?: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+                note?: string;
+                /** @description What the piece is going to be, once its worker wrote it down */
+                plan?: {
+                  facts: {
+                    says: string;
+                    source: string;
+                  }[];
+                  format: string;
+                  idea: string;
+                  look: {
+                    /** @description The main ground colour */
+                    ground: string;
+                    /** @description The one way it moves */
+                    motion: string;
+                    /** @description What the first picture shows */
+                    opening: string;
+                    /** @description The headline face */
+                    typeface: string;
+                  };
+                  material: string[];
+                  message: string;
+                  rejected: string[];
+                };
+                /** Format: date-time */
+                requestedAt: string;
+                /** @enum {string} */
+                status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+                /** @description What the worker said it was doing, oldest first */
+                steps: {
+                  /** Format: date-time */
+                  at: string;
+                  note: string;
+                }[];
+                /**
+                 * @description How the piece is arranged and paced; missing on an order for ideas
+                 * @enum {string}
+                 */
+                style?:
+                  | 'cutout-poster'
+                  | 'doodle-room'
+                  | 'cover-story'
+                  | 'swatch-deck'
+                  | 'photo-pinboard'
+                  | 'grid-reveal'
+                  | 'type-beat'
+                  | 'chat-bubble'
+                  | 'film-strip';
+                /** Format: date-time */
+                takenAt?: string;
+              } | null;
+            };
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;

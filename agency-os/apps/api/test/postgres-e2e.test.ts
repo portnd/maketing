@@ -98,9 +98,16 @@ import {
   createKyselyContentUnitOfWork,
   createMediaFetcher,
   createUploadTickets,
+  createWorkshopService,
+  createWorkshopTickets,
   createZipArchiver,
   createMediaLibraryService,
   createMediaReviewService,
+  createIdeaService,
+  createProductionService,
+  createProductionHelperService,
+  createKyselyHelperKeys,
+  timerPause,
   createMediaLinks,
   createPublishingService,
   createContentReportingFacts,
@@ -115,6 +122,10 @@ import {
   LESSON_APPROVAL_KIND,
 } from '@agency-os/growth';
 import { createContentMediaAdapter } from '../src/adapters/content-media.js';
+import { createContentIdeasAdapter, createCustomerSource } from '../src/adapters/content-ideas.js';
+import { createContentWorkshopAdapter } from '../src/adapters/content-workshop.js';
+import { createContentProductionAdapter } from '../src/adapters/content-production.js';
+import { createContentProductionHelperAdapter } from '../src/adapters/content-production-helpers.js';
 import { createContentPublishingAdapter } from '../src/adapters/content-publishing.js';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
 import {
@@ -197,6 +208,7 @@ import { createUnconfiguredProvisioning } from '../src/adapters/tenancy.js';
 import { PERMISSIONS } from '../src/auth/permissions.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiServer } from '../src/http/app.js';
+import { planDto } from './content-production-fakes.js';
 import { AUDIENCE, createTestIssuer, ISSUER, NOW, type TestIssuer } from './tokens.js';
 
 const { adminUrl, appUrl } = inject('postgres');
@@ -544,6 +556,49 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           tickets: createUploadTickets({ key: mediaLinkKey, clock: { now: () => NOW } }),
           publicUrl: new URL('https://api.example.com'),
         },
+      ),
+      contentWorkshop: createContentWorkshopAdapter({
+        service: createWorkshopService({
+          uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+          brands: createContentBrandSource(brandBrain),
+          store: createFileMediaStore(mediaRoot),
+          archiver: createZipArchiver(),
+          house: [],
+          ids: uuidV7Generator,
+          clock: fixedClock,
+          quotaBytes: 1_000_000,
+        }),
+        tickets: createWorkshopTickets({ key: mediaLinkKey, clock: { now: () => NOW } }),
+        publicUrl: new URL('https://api.example.com'),
+      }),
+      contentProduction: createContentProductionAdapter(
+        createProductionService({
+          uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+          brands: createContentBrandSource(brandBrain),
+          ids: uuidV7Generator,
+          clock: fixedClock,
+        }),
+      ),
+      contentProductionHelpers: createContentProductionHelperAdapter(
+        createProductionHelperService({
+          uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+          keys: createKyselyHelperKeys(db),
+          ids: uuidV7Generator,
+          clock: fixedClock,
+          random: { bytes: (length) => new Uint8Array(randomBytes(length)) },
+          pause: timerPause,
+        }),
+      ),
+      // Short, so a held question is answered within the test.
+      productionHelperWait: { holdMs: 3_000, intervalMs: 50 },
+      contentIdeas: createContentIdeasAdapter(
+        createIdeaService({
+          uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+          brands: createContentBrandSource(brandBrain),
+          customers: createCustomerSource(insight, brandBrain),
+          ids: uuidV7Generator,
+          clock: fixedClock,
+        }),
       ),
       contentPublishing: createContentPublishingAdapter(
         createPublishingService({
@@ -1739,10 +1794,8 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       await call(owner.subject, 'POST', `${brands}/${brandId}/profiles`, { profile: mediaProfile });
       await call(owner.subject, 'POST', `${brands}/${brandId}/profiles/1/approval`);
 
-      // A design waits for a look at its taste and finish; the approver never sees it before.
+      // A look at taste and finish can be kept, but none is needed to submit (19 Dec 2026).
       const review = `${files}-review`;
-      const submit = () => call(owner.subject, 'POST', `${content}/items/${item.id}/submit`);
-      expect((await submit()).json()).toMatchObject({ details: { reason: 'media_not_reviewed' } });
       const scores = {
         idea: 4,
         composition: 4,
@@ -1758,7 +1811,6 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         fixes: ['ตัวหนังสือเล็กเกินไปบนมือถือ'],
       });
       expect([looked.statusCode, looked.json()]).toMatchObject([201, { status: 'needs_work' }]);
-      expect((await submit()).json()).toMatchObject({ details: { reason: 'media_needs_work' } });
       expect((await call(owner.subject, 'GET', review)).json()).toEqual(looked.json());
 
       const bytes = `${content}/media/${asset.id}/content`;
@@ -1882,6 +1934,66 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         })
       ).json<{ id: string }>();
       const itemUrl = `${content}/items/${item.id}`;
+      // Ordered in the console and taken by a worker (ADR 0062).
+      await call(owner.subject, 'PUT', `${itemUrl}/production`);
+      const take = `/v1/tenants/${owner.tenantId}/content/production/take`;
+      const taken = await call(owner.subject, 'POST', take);
+      expect(taken.json()).toMatchObject({ job: { itemId: item.id, kind: 'make', attempt: 1 } });
+      expect((await call(owner.subject, 'POST', take)).json()).toEqual({ job: null });
+      // Ideas are asked for, found by the worker and picked (ADR 0062).
+      await call(owner.subject, 'PUT', `${content}/ideas/research`);
+      const asked = (await call(owner.subject, 'POST', take)).json<{ job: { id: string } }>();
+      expect(asked).toMatchObject({ job: { kind: 'ideas', attempt: 1 } });
+      const idea = { title: 'เล็บสุภาพ', hook: 'เล็บใส่สูท', reason: 'คนทักมาก', brief: 'คลิปจริง' };
+      const found = await call(owner.subject, 'POST', `${content}/ideas`, {
+        jobId: asked.job.id,
+        attempt: 1,
+        learned: { worked: [], notWorked: [], gaps: ['ยังไม่ได้เชื่อม Meta'] },
+        groups: [{ name: 'คนทำงาน', audience: 'b2c', ideas: [idea, idea, idea] }],
+      });
+      expect(found.statusCode).toBe(201);
+      const board = (await call(owner.subject, 'GET', `${content}/ideas`)).json<{
+        batch: { groups: { ideas: { id: string }[] }[] };
+      }>();
+      const ideaIds = board.batch.groups[0]?.ideas.slice(0, 2).map(({ id }) => id);
+      const ordered = await call(owner.subject, 'POST', `${content}/ideas/order`, { ideaIds });
+      expect(ordered.json<{ jobs: unknown[] }>().jobs).toHaveLength(2);
+      expect((await call(client.subject, 'GET', `${content}/ideas`)).statusCode).toBe(403);
+      // The worker gets the workshop, fills it, and says what the piece will be (ADR 0063).
+      const standard = Buffer.from('The standard of the brand');
+      const place = await call(owner.subject, 'POST', `${content}/workshop/uploads`, {
+        path: 'STANDARD.md',
+        sha256: createHash('sha256').update(standard).digest('hex'),
+      });
+      const kept = await app.inject({
+        method: 'PUT',
+        url: new URL(place.json<{ uploadUrl: string }>().uploadUrl).pathname,
+        headers: { 'content-type': 'application/octet-stream' },
+        payload: standard,
+      });
+      expect(kept.json()).toMatchObject({ path: 'STANDARD.md', byteSize: standard.length });
+      const folder = await call(owner.subject, 'POST', `${content}/workshop/downloads`);
+      const download = folder.json<{ downloadUrl: string; files: number }>();
+      expect(download.files).toBe(1);
+      const unpacked = await app.inject({
+        method: 'GET',
+        url: new URL(download.downloadUrl).pathname,
+      });
+      expect(unpacked.statusCode).toBe(200);
+      expect(unpacked.rawPayload.includes(standard)).toBe(true);
+      expect((await call(client.subject, 'GET', `${content}/workshop`)).statusCode).toBe(403);
+
+      const unplanned = await call(owner.subject, 'POST', `${itemUrl}/submit`);
+      expect(unplanned.json()).toMatchObject({ details: { reason: 'plan_missing' } });
+      const { id: jobId } = taken.json<{ job: { id: string } }>().job;
+      const planned = { attempt: 1, plan: planDto() };
+      const written = await call(
+        owner.subject,
+        'PUT',
+        `${content}/production/${jobId}/plan`,
+        planned,
+      );
+      expect(written.json()).toMatchObject({ plan: planDto() });
       const empty = await call(owner.subject, 'POST', `${itemUrl}/submit`);
       expect(empty.json()).toMatchObject({ details: { reason: 'set_needs_files' } });
       await call(owner.subject, 'PUT', `${itemUrl}/media`, { assetIds });
@@ -1893,6 +2005,10 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         fixes: [],
       });
       await call(owner.subject, 'POST', `${itemUrl}/submit`);
+      expect((await call(owner.subject, 'GET', `${itemUrl}/production`)).json()).toMatchObject({
+        job: { status: 'done' },
+      });
+      expect((await call(client.subject, 'GET', `${itemUrl}/production`)).statusCode).toBe(403);
 
       const file = `${content}/media/${assetIds[0] ?? ''}/content`;
       const reach = async (url: string) => (await call(client.subject, 'GET', url)).statusCode;
@@ -1917,6 +2033,100 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       for (const part of [...pictures, 'feed-1.png', 'story-1.png', 'caption.txt', 'ทำเล็บเจล']) {
         expect(zip.rawPayload.includes(part)).toBe(true);
       }
+    });
+
+    it('starts Claude at once: a connected computer is told about an order made while it waits', async () => {
+      const owner = await seed('agency_owner');
+      const other = await seed('agency_owner');
+      const tenant = `/v1/tenants/${owner.tenantId}/content/production`;
+      const brands = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', brands, { name: 'Helper Brand' })).json<{
+        id: string;
+      }>().id;
+      const item = (
+        await call(owner.subject, 'POST', `${brands}/${brandId}/content/items`, {
+          format: 'caption',
+          channel: 'facebook',
+          audience: 'b2c',
+          language: 'th',
+          title: 'เล็บเจล',
+          body: 'ทำเล็บเจล',
+        })
+      ).json<{ id: string }>();
+
+      expect((await call(owner.subject, 'GET', `${tenant}/helper`)).json()).toEqual({
+        online: false,
+        waitingJobIds: [],
+      });
+      const connected = await call(owner.subject, 'POST', `${tenant}/helpers`, { name: 'Mac' });
+      expect(connected.statusCode).toBe(201);
+      const { id: helperId, token } = connected.json<{ id: string; token: string }>();
+      const wait = (key: string, payload = { running: 0, diskFreeGb: 42.5 }) =>
+        app.inject({
+          method: 'POST',
+          url: '/v1/public/production-helper/wait',
+          headers: { authorization: `Helper ${key}` },
+          payload,
+        });
+
+      // Nothing waits: the question is held, and answered once the console orders a piece.
+      const held = wait(token);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await call(owner.subject, 'PUT', `${brands}/${brandId}/content/items/${item.id}/production`);
+      const answered = await held;
+      expect(answered.statusCode).toBe(200);
+      const { jobs } = answered.json<{ jobs: { id: string }[] }>();
+      expect(jobs).toEqual([{ id: jobs[0]?.id, kind: 'make', brandId, itemId: item.id }]);
+
+      expect((await call(owner.subject, 'GET', `${tenant}/helper`)).json()).toEqual({
+        online: true,
+        lastSeenAt: NOW.toISOString(),
+        diskFreeGb: 42.5,
+        running: 0,
+        waitingJobIds: [jobs[0]?.id],
+      });
+      // Another workspace's people neither see nor disconnect this computer.
+      const elsewhere = `/v1/tenants/${other.tenantId}/content/production`;
+      expect((await call(other.subject, 'GET', `${elsewhere}/helper`)).json()).toMatchObject({
+        online: false,
+        waitingJobIds: [],
+      });
+      expect(
+        (await call(other.subject, 'DELETE', `${elsewhere}/helpers/${helperId}`)).statusCode,
+      ).toBe(404);
+
+      const list: unknown = (await call(owner.subject, 'GET', `${tenant}/helpers`)).json();
+      expect(list).toEqual({
+        helpers: [
+          {
+            id: helperId,
+            name: 'Mac',
+            createdAt: NOW.toISOString(),
+            lastSeenAt: NOW.toISOString(),
+            online: true,
+          },
+        ],
+      });
+      expect(JSON.stringify(list)).not.toContain(token);
+      expect(
+        (await call(owner.subject, 'DELETE', `${tenant}/helpers/${helperId}`)).statusCode,
+      ).toBe(204);
+      expect((await wait(token)).statusCode).toBe(401);
+      expect((await call(owner.subject, 'GET', `${tenant}/helpers`)).json()).toEqual({
+        helpers: [],
+      });
+      const { rows } = await withClient(adminUrl, (client) =>
+        client.query<{ action: string; metadata: unknown }>(
+          `SELECT action, metadata FROM core.audit_events
+            WHERE tenant_id = $1 AND action LIKE 'content.production_helper_%' ORDER BY seq`,
+          [owner.tenantId],
+        ),
+      );
+      expect(rows.map(({ action }) => action)).toEqual([
+        'content.production_helper_connected',
+        'content.production_helper_revoked',
+      ]);
+      expect(JSON.stringify(rows)).not.toContain(token);
     });
 
     it('runs content from draft to published with a review, guardrails, results and RLS', async () => {

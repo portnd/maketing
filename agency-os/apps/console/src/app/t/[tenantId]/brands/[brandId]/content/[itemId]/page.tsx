@@ -2,9 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
+  cancelPieceAction,
   checkContentAction,
   markNotPostedAction,
   moveContentAction,
+  orderPieceAction,
   publishContentAction,
   recordContentMetricsAction,
   reviewContentAction,
@@ -17,7 +19,7 @@ import { MAX_MEDIA_FILES } from '../../../../../../../server/actions/content-med
 import { stageOf } from '../../../../../../../server/content/stages';
 import { portalBrandPath } from '../../../../../../../server/portal/access';
 import { load, membershipOf, requireApi } from '../../../../../../../server/request';
-import { buttonClass } from '../../../../../../../ui/components';
+import { buttonClass, CHIP_CLASS, GO_CLASS, Icon, ICON } from '../../../../../../../ui/components';
 import { StageTag } from '../../../../../../../ui/content-cards';
 import {
   contentActionLabel,
@@ -46,6 +48,7 @@ import { MediaReviewForm } from '../../../../../../../ui/forms/media-review-form
 import { TeamDecisionForm } from '../../../../../../../ui/forms/team-decision-form';
 import { MediaReviewSummary } from '../../../../../../../ui/media-review';
 import { PiecePage } from '../../../../../../../ui/piece-page';
+import { isOpen, WorkStatus, workTitle } from '../../../../../../../ui/production';
 import { TakeAway } from '../../../../../../../ui/ready-files';
 
 export const metadata: Metadata = { title: 'คอนเทนต์' };
@@ -111,12 +114,14 @@ export default async function ContentItemPage({
   const content = `/t/${tenantId}/brands/${brandId}/content`;
   const here = `${content}/${itemId}`;
   const [api, { permissions }] = await Promise.all([requireApi(here), membershipOf(tenantId)]);
-  const [item, files, mediaReview, publishing] = await load(here, () =>
+  const [item, files, mediaReview, publishing, job, presence] = await load(here, () =>
     Promise.all([
       api.getContent(tenantId, brandId, itemId),
       api.contentMedia.itemMedia(tenantId, brandId, itemId),
       api.contentMedia.review(tenantId, brandId, itemId),
       api.contentPublishing.item(tenantId, brandId, itemId),
+      api.contentProduction.job(tenantId, brandId, itemId),
+      api.contentProduction.presence(tenantId),
     ]),
   );
   const can = (action: string) => (item.allowedActions as readonly string[]).includes(action);
@@ -135,6 +140,8 @@ export default async function ContentItemPage({
     (item.channel === 'facebook' || item.channel === 'instagram') &&
     (publishing.publication !== undefined || !['published', 'archived'].includes(item.status));
   const review = mediaReview.status;
+  const claudeHasIt = isOpen(job);
+  const stuck = job?.status === 'blocked';
   const decide = (
     <TeamDecisionForm
       action={reviewContentAction.bind(null, tenantId, brandId, itemId)}
@@ -174,28 +181,50 @@ export default async function ContentItemPage({
             </p>
           ) : null}
 
+          {editable ? (
+            <Block
+              title={job !== null && (claudeHasIt || stuck) ? workTitle(job) : 'ให้ Claude ทำต่อ'}
+            >
+              <div className="space-y-4">
+                {job !== null && (claudeHasIt || stuck) ? (
+                  <WorkStatus job={job} presence={presence} />
+                ) : null}
+                {claudeHasIt ? (
+                  <ActionButton
+                    action={cancelPieceAction.bind(null, tenantId, brandId, itemId)}
+                    label="ยกเลิก"
+                    pendingLabel="กำลังยกเลิก…"
+                    variant="secondary"
+                  />
+                ) : (
+                  <ActionButton
+                    action={orderPieceAction.bind(null, tenantId, brandId, itemId)}
+                    label={stuck ? 'สั่งอีกครั้ง' : stage === 'fix' ? 'ให้ Claude แก้' : 'ให้ Claude ทำ'}
+                    pendingLabel="กำลังส่ง…"
+                  />
+                )}
+              </div>
+            </Block>
+          ) : null}
           {item.status === 'idea' ? (
-            <Block title="อยู่ในคิวผลิต">
-              <p className="whitespace-pre-line text-ink">
+            <Block title="บรีฟ">
+              {item.hook === undefined ? null : <p className="mb-2 font-semibold">“{item.hook}”</p>}
+              <p className="break-words whitespace-pre-line text-ink">
                 {item.mediaNotes ?? 'ยังไม่ได้บอกรายละเอียด'}
               </p>
-              {mayWrite && can('start_draft') ? (
+              {can('start_draft') && mayWrite && !claudeHasIt ? (
                 <div className="mt-4">
                   <ActionButton
                     action={moveContentAction.bind(null, tenantId, brandId, itemId, 'draft')}
-                    label="เริ่มทำชิ้นนี้"
+                    label="เริ่มทำเอง"
                     pendingLabel="กำลังบันทึก…"
-                    explanation={
-                      files.length === 0
-                        ? 'บอก Claude ให้ทำชิ้นนี้ หรือเริ่มทำเองแล้วใส่ไฟล์ด้านล่าง'
-                        : 'ใส่ไฟล์แล้ว กดเริ่มทำเพื่อไปขั้นส่งตรวจ'
-                    }
+                    variant="secondary"
                   />
                 </div>
               ) : null}
             </Block>
           ) : null}
-          {can('submit') && mayWrite ? (
+          {can('submit') && mayWrite && !claudeHasIt ? (
             <Block title={stage === 'fix' ? 'แก้แล้วส่งตรวจใหม่' : 'พร้อมแล้วส่งให้ทีมตรวจ'}>
               <p className="mb-3 text-muted">ส่งแล้วจะแก้ไฟล์ไม่ได้จนกว่าจะตรวจเสร็จ</p>
               <ActionButton
@@ -214,16 +243,15 @@ export default async function ContentItemPage({
             <Block title="รอลูกค้าอนุมัติ">
               <p className="mb-3 text-muted">
                 ลูกค้าเห็นชิ้นนี้แล้ว
-                {item.teamPass === undefined
-                  ? ''
-                  : ` ตั้งแต่ ${formatDateTime(item.teamPass.at)}`}{' '}
-                <Link
-                  href={portalBrandPath(tenantId, brandId, `/approvals/content/${itemId}`)}
-                  className="underline"
-                >
-                  ดูแบบที่ลูกค้าเห็น
-                </Link>
+                {item.teamPass === undefined ? '' : ` ตั้งแต่ ${formatDateTime(item.teamPass.at)}`}
               </p>
+              <Link
+                href={portalBrandPath(tenantId, brandId, `/approvals/content/${itemId}`)}
+                className={`${GO_CLASS} mb-3`}
+              >
+                ดูแบบที่ลูกค้าเห็น
+                <Icon path={ICON.forward} className="size-4" />
+              </Link>
               {mayApprove ? decide : null}
             </Block>
           ) : null}
@@ -324,19 +352,22 @@ export default async function ContentItemPage({
         ) : null}
         {item.liveUrl === undefined ? null : (
           <Fold title="ผลลัพธ์" open>
-            <p className="mb-3 text-sm">
-              เผยแพร่เมื่อ {formatDateTime(item.publishedAt)} ·{' '}
+            <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+              <span>
+                เผยแพร่เมื่อ {formatDateTime(item.publishedAt)}
+                {item.metrics === undefined
+                  ? ''
+                  : ` · บันทึกผลล่าสุด ${formatDateTime(item.metrics.recordedAt)}`}
+              </span>
               <a
                 href={item.liveUrl}
                 rel="noopener noreferrer"
                 target="_blank"
-                className="text-accent underline"
+                className={CHIP_CLASS}
               >
                 ดูโพสต์
+                <Icon path={ICON.out} className="size-4" />
               </a>
-              {item.metrics === undefined
-                ? ''
-                : ` · บันทึกผลล่าสุด ${formatDateTime(item.metrics.recordedAt)}`}
             </p>
             <ContentMetricsForm
               action={recordContentMetricsAction.bind(null, tenantId, brandId, itemId)}
@@ -361,6 +392,7 @@ export default async function ContentItemPage({
             />
           ))}
           <Link href={`${content}/calendar`} className={buttonClass('ghost')}>
+            <Icon path={ICON.calendar} className="size-4" />
             ดูในปฏิทิน
           </Link>
         </div>

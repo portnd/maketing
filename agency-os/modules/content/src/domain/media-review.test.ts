@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import type { ContentItemId, BrandId } from './content-item.js';
 import type { MediaAsset, MediaAssetId } from './media.js';
 import {
-  checkMediaReviewed,
   createMediaReview,
   hasSound,
   MEDIA_CRITERIA,
@@ -156,21 +155,11 @@ describe('mediaReviewStatus', () => {
     expect(mediaReviewStatus([SLIDE, PHOTO], failed)).toBe('needs_work');
   });
 
-  it('opens the gate for passed or plain work only', () => {
-    const latest = verdict(['slide'], false);
-    expect(checkMediaReviewed([PHOTO], undefined).ok).toBe(true);
-    expect(checkMediaReviewed([SLIDE], { ...latest, passed: true }).ok).toBe(true);
-    expect(field(checkMediaReviewed([SLIDE], latest))).toBe('media_needs_work');
-    expect(field(checkMediaReviewed([SLIDE], undefined))).toBe('media_not_reviewed');
-    expect(field(checkMediaReviewed([PHOTO, SLIDE], latest))).toBe('media_not_reviewed');
-  });
-
   it('lets a clip wait for an ear only when the eye has nothing left to say', () => {
     const file = clip();
     const unheard = (over: Partial<ReviewVerdict> = {}) =>
       verdict([file.id], false, { sound: 'not_heard', ...over });
     expect(mediaReviewStatus([file], unheard())).toBe('awaiting_listener');
-    expect(checkMediaReviewed([file], unheard()).ok).toBe(true);
     for (const over of [
       { fixes: ['ตัวหนังสือเล็ก'] },
       { scores: scores({ idea: 3 }) },

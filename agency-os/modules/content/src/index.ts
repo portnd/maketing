@@ -181,6 +181,118 @@ export {
   type MediaUse,
 } from './domain/media.js';
 export {
+  createProductionService,
+  MAX_QUEUE_JOBS,
+  type ProductionQueue,
+  type ProductionService,
+} from './application/production-service.js';
+export {
+  createProductionHelperService,
+  DEFAULT_HELPER_HOLD_MS,
+  DEFAULT_HELPER_INTERVAL_MS,
+  MAX_CONNECTED_HELPERS,
+  type ConnectedHelper,
+  type HelperIdentity,
+  type ProductionHelperService,
+  type QueuePresence,
+} from './application/production-helper-service.js';
+export type { HelperKeys, Pause, SecureRandom } from './application/production-ports.js';
+export {
+  HELPER_ONLINE_MS,
+  MAX_HELPER_DISK_GB,
+  MAX_HELPER_NAME_CHARS,
+  MAX_HELPER_RUNNING,
+  MAX_WAITING_FOR_HELPER,
+  type HelperHeartbeat,
+  type HelperPresence,
+  type HelperToken,
+  type ProductionHelper,
+  type ProductionHelperId,
+} from './domain/production-helper.js';
+export { createKyselyHelperKeys } from './infrastructure/kysely-production-helpers.js';
+export { timerPause } from './infrastructure/timer-pause.js';
+export {
+  createWorkshopService,
+  WORKSHOP_LIST,
+  type HouseFile,
+  type Workshop,
+  type WorkshopArchive,
+  type WorkshopText,
+  type WorkshopService,
+} from './application/workshop-service.js';
+export {
+  checkWorkshopPath,
+  isWorkshopText,
+  MAX_WORKSHOP_FILES,
+  MAX_WORKSHOP_PATH_CHARS,
+  type WorkshopFile,
+} from './domain/workshop.js';
+export {
+  createWorkshopTickets,
+  WORKSHOP_TICKET_MS,
+  type Ticket,
+  type WorkshopTickets,
+  type WorkshopUpload,
+} from './infrastructure/workshop-link.js';
+export { createIdeaService, type IdeaBoard, type IdeaService } from './application/idea-service.js';
+export type { CustomerSource } from './application/production-ports.js';
+export {
+  MAX_BATCH_IDEAS,
+  MAX_BRIEF_CHARS,
+  MAX_GROUP_IDEAS,
+  MAX_IDEA_GROUPS,
+  MAX_IDEA_SOURCES,
+  MAX_LEARNED,
+  MAX_LEARNED_CHARS,
+  MAX_REASON_CHARS,
+  MIN_GROUP_IDEAS,
+  type IdeaGroupInput,
+  type Learned,
+  type ContentIdea,
+  type CustomerGroups,
+  type IdeaBatch,
+  type IdeaBatchId,
+  type IdeaId,
+} from './domain/ideas.js';
+export {
+  LOOK_PARTS,
+  MAX_PLAN_FORMAT_CHARS,
+  MAX_PLAN_IDEA_CHARS,
+  MAX_PLAN_LINE_CHARS,
+  MAX_PLAN_LINES,
+  MAX_PLAN_MESSAGE_CHARS,
+  MIN_PLAN_REJECTED,
+  type PieceLook,
+  type ProductionPlan,
+} from './domain/production-plan.js';
+export {
+  DEFAULT_BASIS,
+  PRODUCTION_BASES,
+  PRODUCTION_BASIS_IDS,
+  type ProductionBasis,
+} from './domain/production-basis.js';
+export {
+  DEFAULT_STYLE,
+  PRODUCTION_STYLE_IDS,
+  PRODUCTION_STYLES,
+  READY_PRODUCTION_STYLES,
+  STYLE_WORLDS,
+  styleWorld,
+  type ProductionStyle,
+  type ProductionStyleId,
+} from './domain/production-style.js';
+export {
+  MAX_PRODUCTION_NOTE_CHARS,
+  PRODUCTION_KINDS,
+  PRODUCTION_STATUSES,
+  type ProductionJob,
+  type ProductionJobId,
+  type ProductionKind,
+  type ProductionReport,
+  type ProductionStatus,
+  type ProductionStep,
+} from './domain/production.js';
+export {
   createMediaReviewService,
   type MediaReviewService,
   type MediaReviewState,

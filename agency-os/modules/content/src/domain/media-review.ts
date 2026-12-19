@@ -179,7 +179,15 @@ export function mediaReviewStatus(
   assets: readonly Reviewed[],
   latest: ReviewVerdict | undefined,
 ): MediaReviewStatus {
-  if (!needsMediaReview(assets)) return 'not_needed';
+  return reviewOf(assets, latest, needsMediaReview(assets));
+}
+
+function reviewOf(
+  assets: readonly Reviewed[],
+  latest: ReviewVerdict | undefined,
+  needed: boolean,
+): MediaReviewStatus {
+  if (!needed) return 'not_needed';
   if (latest === undefined) return 'missing';
   const same =
     latest.assetIds.length === assets.length &&
@@ -187,23 +195,4 @@ export function mediaReviewStatus(
   if (!same) return 'outdated';
   if (latest.passed) return 'passed';
   return onlyUnheard(latest) ? 'awaiting_listener' : 'needs_work';
-}
-
-/**
- * Whether the item's files may go to the team's review. Files whose sound nobody has heard may:
- * the person who looks at them there has to listen before anyone else sees them (ADR 0055).
- */
-export function checkMediaReviewed(
-  assets: readonly Reviewed[],
-  latest: ReviewVerdict | undefined,
-): Result<void, AppError> {
-  const status = mediaReviewStatus(assets, latest);
-  if (status === 'not_needed' || status === 'passed' || status === 'awaiting_listener') {
-    return ok(undefined);
-  }
-  return err(
-    new AppError('CONFLICT', 'The files have not passed the quality review', {
-      details: { reason: status === 'needs_work' ? 'media_needs_work' : 'media_not_reviewed' },
-    }),
-  );
 }

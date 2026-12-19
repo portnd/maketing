@@ -467,6 +467,39 @@ export interface ContentChannelAccounts {
   updated_at: Generated<Timestamp>;
 }
 
+export interface ContentIdeaBatches {
+  brand_id: string;
+  created_at: Timestamp;
+  created_by_id: string;
+  created_by_type: string;
+  gaps: string[];
+  id: string;
+  job_id: string;
+  not_worked: string[];
+  tenant_id: string;
+  worked: string[];
+}
+
+export interface ContentIdeas {
+  audience: string;
+  batch_id: string;
+  brand_id: string;
+  brief: string;
+  customer_group: string;
+  goal: string | null;
+  hook: string;
+  hook_type: string | null;
+  id: string;
+  item_id: string | null;
+  ordered_at: Timestamp | null;
+  persona_id: string | null;
+  position: Int8;
+  reason: string;
+  sources: string[];
+  tenant_id: string;
+  title: string;
+}
+
 export interface ContentItemEmbeddings {
   brand_id: string;
   created_at: Generated<Timestamp>;
@@ -642,6 +675,50 @@ export interface ContentMediaReviews {
   tenant_id: string;
 }
 
+export interface ContentProductionHelpers {
+  created_at: Timestamp;
+  created_by: string;
+  disk_free_gb: Numeric | null;
+  id: string;
+  last_seen_at: Timestamp | null;
+  name: string;
+  revoked_at: Timestamp | null;
+  running: Int8 | null;
+  tenant_id: string;
+  token_sha256: Buffer;
+  updated_at: Timestamp;
+}
+
+export interface ContentProductionJobs {
+  attempts: Generated<Int8>;
+  /**
+   * What the piece starts from: template or new (modules/content PRODUCTION_BASES). Null on an order for ideas; null on a piece read as template.
+   */
+  basis: string | null;
+  brand_id: string;
+  claimed_at: Timestamp | null;
+  claimed_by_id: string | null;
+  claimed_by_type: string | null;
+  finished_at: Timestamp | null;
+  id: string;
+  item_id: string | null;
+  kind: string;
+  lease_expires_at: Timestamp | null;
+  note: string | null;
+  plan: Json | null;
+  requested_at: Timestamp;
+  requested_by_id: string;
+  requested_by_type: string;
+  status: string;
+  steps: Generated<Json>;
+  /**
+   * How the piece is arranged and paced (modules/content PRODUCTION_STYLES). Null on an order for ideas.
+   */
+  style: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ContentPublications {
   account_id: string;
   attempts: Generated<Int8>;
@@ -659,6 +736,18 @@ export interface ContentPublications {
   status: Generated<string>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface ContentWorkshopFiles {
+  brand_id: string;
+  byte_size: Int8;
+  id: string;
+  path: string;
+  saved_at: Generated<Timestamp>;
+  saved_by_id: string;
+  saved_by_type: string;
+  sha256: string;
+  tenant_id: string;
 }
 
 export interface CoreApprovalRequests {
@@ -1879,6 +1968,8 @@ export interface DB {
   'brand_brain.profiles': BrandBrainProfiles;
   'brand_brain.promotions': BrandBrainPromotions;
   'content.channel_accounts': ContentChannelAccounts;
+  'content.idea_batches': ContentIdeaBatches;
+  'content.ideas': ContentIdeas;
   'content.item_embeddings': ContentItemEmbeddings;
   'content.item_media': ContentItemMedia;
   'content.item_metrics': ContentItemMetrics;
@@ -1886,7 +1977,10 @@ export interface DB {
   'content.items': ContentItems;
   'content.media_assets': ContentMediaAssets;
   'content.media_reviews': ContentMediaReviews;
+  'content.production_helpers': ContentProductionHelpers;
+  'content.production_jobs': ContentProductionJobs;
   'content.publications': ContentPublications;
+  'content.workshop_files': ContentWorkshopFiles;
   'core.approval_requests': CoreApprovalRequests;
   'core.audit_chain_heads': CoreAuditChainHeads;
   'core.audit_events': CoreAuditEvents;

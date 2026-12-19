@@ -41,12 +41,11 @@ Steps:
 4. Make it in Canva with the brand kit, in the size below. Look at every page yourself before exporting: spelling, facts against the post, contrast, nothing cut off.
 5. Export, then call import_content_media with each download link right away, with an honest origin and an alt text. A file rendered on this computer goes in with create_media_upload instead. Then call set_content_item_media with the files in order.
    A piece made in several sizes (a clip, feed images, stories) is one content item of the format media_set on the channel multi, with the caption as its body: attach every size to it, clips first, then feed, then stories. The client approves it once and downloads the whole set.
-6. Have it reviewed by someone who did not make it: hand the review_media prompt to a separate agent if you can start one, and otherwise to a new chat. Give it the ids only, not your reasons. Fix what it sends back, attach the new files and review again; when only the sound is left unheard (awaiting_listener) the post can go to the team, who listens there. After three rounds, stop and show the user what still fails. Never review your own work as if you were the reviewer.
-7. Show the user what is attached and what the review said, and ask whether to submit the post for review (submit_content_for_review). The team looks at the words and these exact files together in the Ops Console, then lets the client see them; the client approves in its portal.
+6. No other reviewer looks before the team (founder, 19 Dec 2026): your own look in step 4 is the last one, so make it as the team will. A clip with sound waits for the team to listen before the client sees it.
+7. Show the user what is attached, and ask whether to submit the post for review (submit_content_for_review). The team looks at the words and these exact files together in the Ops Console, then lets the client see them; the client approves in its portal.
 
 The system can post an approved and scheduled item by itself when it has the format caption, the channel facebook or instagram, and a Page the brand connected with auto-posting on. Its body is then posted word for word with the hashtags, so it must hold the post's own words only, no shot list or slide notes. An AI picture for Facebook is posted by hand, so that a person can label it.
 
-The server refuses to submit a design, an AI picture or any video before its review has passed.
 
 If the Canva tools are not connected, say so and stop after step 3: give the shot list or the slide texts, and never claim a file was made.
 

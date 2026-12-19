@@ -24,6 +24,12 @@ module.exports = {
           '(^|/)test/',
           '\\.test\\.ts$',
           '(^|/)scripts/',
+          // Plain scripts drawn into a browser page by kit/engine/film.mjs (stage.html loads them, and
+          // house.js names each house world's file), or an example to read (ADR 0063). The engine's
+          // node code is .mjs, so every engine/*.js is such a script.
+          '^modules/studio/kit/(engine/[^/]+|guide/example-world)\\.js$',
+          // Rules the kit's engine/rules.mjs loads by file name from engine/rules/ and a workshop's rules/.
+          '^modules/studio/kit/engine/rules/[^/]+\\.mjs$',
           // Next.js entry points (apps/console): the framework loads them by file name.
           '^apps/console/src/app/',
           '^apps/console/src/proxy\\.ts$',

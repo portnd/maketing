@@ -455,6 +455,8 @@ describe('structural guarantees (every table)', () => {
       'brand_brain.profiles',
       'brand_brain.promotions',
       'content.channel_accounts',
+      'content.idea_batches',
+      'content.ideas',
       'content.item_embeddings',
       'content.item_media',
       'content.item_metrics',
@@ -462,7 +464,10 @@ describe('structural guarantees (every table)', () => {
       'content.items',
       'content.media_assets',
       'content.media_reviews',
+      'content.production_helpers',
+      'content.production_jobs',
       'content.publications',
+      'content.workshop_files',
       'core.approval_requests',
       'core.audit_chain_heads',
       'core.audit_events',
@@ -547,14 +552,16 @@ describe('structural guarantees (every table)', () => {
             AND NOT ${TENANT_SCOPED_POLICY}
             AND NOT (roles @> ARRAY['agency_outbox_relay']::name[])
             AND schemaname || '.' || tablename <> 'analytics.agent_scopes'
-            AND policyname NOT IN ('invitations_provisioner_token_lookup', 'tenant_budgets_provisioner_read')`,
+            AND policyname NOT IN ('invitations_provisioner_token_lookup', 'tenant_budgets_provisioner_read',
+                                   'production_helpers_token_lookup')`,
         [tenantTables],
       );
       return result.rows.map((row) => row.table);
     });
     // memberships also lets users see their own rows; every other tenant table is tenant-only.
-    // The relay's policies, analytics.agent_scopes and the provisioner's token lookup and budget
-    // list (ADR 0048) are the listed exceptions in the next test.
+    // The relay's policies, analytics.agent_scopes, the provisioner's token lookup and budget
+    // list (ADR 0048) and the production helper key lookup (0072) are the listed exceptions in
+    // the next test.
     expect(unscoped).toEqual([]);
   });
 
@@ -604,7 +611,7 @@ describe('structural guarantees (every table)', () => {
     ]);
   });
 
-  it('allows cross-tenant access only to the outbox relay (outbox events, confirmed bookings, due connections, published items, live trends, approved lessons, confirmed personas) and the provisioner (tenants, budgets, users, one invitation by token)', async () => {
+  it('allows cross-tenant access only to the outbox relay (outbox events, confirmed bookings, due connections, published items, live trends, approved lessons, confirmed personas), the provisioner (tenants, budgets, users, one invitation by token) and the waiting route (one production helper by key)', async () => {
     const crossTenant = await asAdmin(async (client) => {
       const result = await client.query<{ table: string; policy: string; roles: string[] }>(
         `SELECT schemaname || '.' || tablename AS table, policyname AS policy, roles::text[] AS roles
@@ -692,6 +699,13 @@ describe('structural guarantees (every table)', () => {
       {
         table: 'core.platform_operators',
         policy: 'platform_operators_own_row',
+        roles: ['agency_app'],
+      },
+      // The production helper's waiting route (migration 0072): the one helper whose key hash the
+      // transaction presents, before its tenant is known; every write stays tenant-scoped.
+      {
+        table: 'content.production_helpers',
+        policy: 'production_helpers_token_lookup',
         roles: ['agency_app'],
       },
       // Operators see every tenant's cap in the tenant list.
@@ -1071,6 +1085,38 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, $3, $4, ARRAY[$5]::uuid[], 'person', 'none', true, '{}', 'system', 'seed')`,
           [uuidV7Generator.next(), tenant.tenantId, brandId, itemId, mediaId],
         );
+        await client.query(
+          `INSERT INTO content.production_jobs (id, tenant_id, brand_id, item_id, kind, status, requested_by_type, requested_by_id, requested_at)
+           VALUES ($1, $2, $3, $4, 'make', 'queued', 'system', 'seed', now())`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId, itemId],
+        );
+        const ideasJobId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO content.production_jobs (id, tenant_id, brand_id, kind, status, requested_by_type, requested_by_id, requested_at)
+           VALUES ($1, $2, $3, 'ideas', 'queued', 'system', 'seed', now())`,
+          [ideasJobId, tenant.tenantId, brandId],
+        );
+        const ideaBatchId = uuidV7Generator.next();
+        await client.query(
+          `INSERT INTO content.idea_batches (id, tenant_id, brand_id, job_id, worked, not_worked, gaps, created_by_type, created_by_id, created_at)
+           VALUES ($1, $2, $3, $4, '{}', '{}', ARRAY['no data yet'], 'system', 'seed', now())`,
+          [ideaBatchId, tenant.tenantId, brandId, ideasJobId],
+        );
+        await client.query(
+          `INSERT INTO content.ideas (id, tenant_id, brand_id, batch_id, position, customer_group, audience, title, hook, reason, brief, sources)
+           VALUES ($1, $2, $3, $4, 1, 'Everyone', 'b2c', 'Idea', 'Hook', 'Why', 'What', '{}')`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId, ideaBatchId],
+        );
+        await client.query(
+          `INSERT INTO content.production_helpers (id, tenant_id, name, token_sha256, created_by, created_at, updated_at)
+           VALUES ($1, $2, 'Mac', sha256(convert_to($4, 'UTF8')), $3, now(), now())`,
+          [uuidV7Generator.next(), tenant.tenantId, tenant.userId, `key of ${tenant.tenantId}`],
+        );
+        await client.query(
+          `INSERT INTO content.workshop_files (id, tenant_id, brand_id, path, byte_size, sha256, saved_by_type, saved_by_id)
+           VALUES ($1, $2, $3, 'STANDARD.md', 10, repeat('a', 64), 'system', 'seed')`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId],
+        );
         const channelAccountId = uuidV7Generator.next();
         await client.query(
           `INSERT INTO content.channel_accounts (id, tenant_id, brand_id, channel, external_id, display_name, credential_id, auto_post_since, created_by_type, created_by_id)
@@ -1235,6 +1281,8 @@ describe('behavioural guarantees', () => {
     'brand_brain.profiles',
     'brand_brain.promotions',
     'content.channel_accounts',
+    'content.idea_batches',
+    'content.ideas',
     'content.item_embeddings',
     'content.item_media',
     'content.item_metrics',
@@ -1242,7 +1290,10 @@ describe('behavioural guarantees', () => {
     'content.items',
     'content.media_assets',
     'content.media_reviews',
+    'content.production_helpers',
+    'content.production_jobs',
     'content.publications',
+    'content.workshop_files',
     'core.approval_requests',
     'core.cost_entries',
     'core.outbox_events',
@@ -1391,6 +1442,46 @@ describe('behavioural guarantees', () => {
     expect(visible.memberships).toEqual([{ tenant_id: a.tenantId }]);
   });
 
+  // Migration 0072: the waiting route finds the one helper whose key hash it presents, outside
+  // any tenant, and nothing else; a malformed or missing hash finds nothing.
+  it('shows a production helper outside a tenant only to the transaction holding its key hash', async () => {
+    const hashOf = async (tenantId: TenantId) =>
+      asAdmin(async (client) => {
+        const result = await client.query<{ hash: string }>(
+          `SELECT encode(token_sha256, 'hex') AS hash FROM content.production_helpers
+            WHERE tenant_id = $1`,
+          [tenantId],
+        );
+        return result.rows[0]?.hash ?? '';
+      });
+    const visibleWith = (hash: string) =>
+      withAccessScope(db, {}, async (trx) => {
+        await sql`SELECT set_config('app.production_helper_token_sha256', ${hash}, true)`.execute(
+          trx,
+        );
+        const result = await sql<{
+          tenant_id: string;
+        }>`SELECT tenant_id FROM content.production_helpers`.execute(trx);
+        return result.rows.map((row) => row.tenant_id);
+      });
+    const hash = await hashOf(b.tenantId);
+    expect(await visibleWith(hash)).toEqual([b.tenantId]);
+    expect(await visibleWith(hash.toUpperCase())).toEqual([]);
+    expect(await visibleWith(`${hash}00`)).toEqual([]);
+    expect(await visibleWith('')).toEqual([]);
+    // Seeing it is all: the key never lets a transaction change it.
+    const updated = await withAccessScope(db, {}, async (trx) => {
+      await sql`SELECT set_config('app.production_helper_token_sha256', ${hash}, true)`.execute(
+        trx,
+      );
+      const result = await sql`UPDATE content.production_helpers SET revoked_at = now()`.execute(
+        trx,
+      );
+      return result.numAffectedRows;
+    });
+    expect(updated).toBe(0n);
+  });
+
   it('lets a signed-in user resolve themselves by IdP subject only', async () => {
     const found = await withAccessScope(db, { idpSubject: a.idpSubject }, (trx) =>
       trx.selectFrom('core.users').select('id').execute(),
@@ -1469,6 +1560,13 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM content.media_assets'],
     ["UPDATE content.media_assets SET sha256 = repeat('b', 64)"],
     ['UPDATE content.item_media SET position = 2'],
+    // A changed workshop file is a new row (0069).
+    ["UPDATE content.workshop_files SET sha256 = repeat('b', 64)"],
+    // A helper key is revoked, never deleted; its name, owner and hash never change (0072).
+    ['DELETE FROM content.production_helpers'],
+    ["UPDATE content.production_helpers SET name = 'x'"],
+    ["UPDATE content.production_helpers SET token_sha256 = sha256('x')"],
+    ['UPDATE content.production_helpers SET tenant_id = tenant_id'],
     // What was posted stays on record, for the item, account and time it was made for (0059).
     ['DELETE FROM content.channel_accounts'],
     ['DELETE FROM content.publications'],

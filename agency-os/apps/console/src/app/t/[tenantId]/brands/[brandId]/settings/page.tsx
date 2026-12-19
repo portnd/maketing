@@ -1,21 +1,29 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { setBrandToolsAction, setBusinessModelAction } from '../../../../../actions';
+import {
+  connectHelperAction,
+  disconnectHelperAction,
+  setBrandToolsAction,
+  setBusinessModelAction,
+} from '../../../../../actions';
 import { brandSettingsAccess } from '../../../../../../server/brand/access';
 import { otherPages } from '../../../../../../server/brand/navigation';
 import { load, membershipOf, requireApi } from '../../../../../../server/request';
 import { BusinessModelSummary } from '../../../../../../ui/business-model-view';
-import { Card } from '../../../../../../ui/components';
+import { Card, CHIP_CLASS, Icon, ICON } from '../../../../../../ui/components';
 import { BrandToolsForm } from '../../../../../../ui/forms/brand-tools-form';
 import { BusinessModelForm } from '../../../../../../ui/forms/business-model-form';
+import { ConnectHelperForm } from '../../../../../../ui/forms/helper-forms';
+import { HelperList } from '../../../../../../ui/production-helpers';
 
 export const metadata: Metadata = { title: 'ตั้งค่าแบรนด์' };
 
 /**
  * Brand settings (ADR 0049): how the brand sells and which claim packs apply. Every engine reads
  * its playbook from these (conversions, guards, engine order and wording). Only people who sign
- * off the profile may change them; everyone else sees them.
+ * off the profile may change them; everyone else sees them. The computers that start Claude
+ * (ADR 0066) are listed here too: the workspace has no settings page of its own.
  */
 export default async function BrandSettingsPage({
   params,
@@ -30,6 +38,10 @@ export default async function BrandSettingsPage({
     membershipOf(tenantId),
   ]);
   const access = brandSettingsAccess(membership);
+  // Connecting the computer that starts Claude is the Creative Director side's (ADR 0066).
+  const helpers = membership.permissions.includes('content.review')
+    ? await load(here, () => api.contentProduction.helpers(tenantId))
+    : null;
   const others = otherPages(
     `/t/${tenantId}/brands/${brandId}`,
     brand.tools,
@@ -49,13 +61,30 @@ export default async function BrandSettingsPage({
           />
         </Card>
       ) : null}
+      {helpers === null ? null : (
+        <Card title="เครื่องที่มี Claude">
+          <div className="space-y-5">
+            <p className="text-sm text-muted">
+              เปิดเครื่องนี้ไว้ พอมีงานสั่งเข้ามา Claude จะเริ่มทำทันที ใช้กับทุกแบรนด์ของลูกค้ารายนี้
+            </p>
+            <HelperList
+              helpers={helpers}
+              disconnect={(helperId) =>
+                disconnectHelperAction.bind(null, tenantId, brandId, helperId)
+              }
+            />
+            <ConnectHelperForm action={connectHelperAction.bind(null, tenantId, brandId)} />
+          </div>
+        </Card>
+      )}
       {others.length === 0 ? null : (
         <Card title="หน้าที่ไม่ได้อยู่ในเมนู">
-          <ul className="space-y-1 text-sm">
+          <ul className="flex flex-wrap gap-2">
             {others.map((page) => (
               <li key={page.href}>
-                <Link href={page.href} className="inline-flex min-h-9 items-center underline">
+                <Link href={page.href} className={CHIP_CLASS}>
                   {page.label}
+                  <Icon path={ICON.forward} className="size-4" />
                 </Link>
               </li>
             ))}

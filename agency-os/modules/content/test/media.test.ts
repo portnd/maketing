@@ -397,7 +397,7 @@ describe('media library (PostgreSQL)', () => {
     expect(problem(await content.submit(target))).toEqual(['CONFLICT', 'one_video']);
   });
 
-  it('lets a clip go to the approver only after the exact files passed a look', async () => {
+  it('keeps each look on the exact files it saw, and asks none before the team (19 Dec 2026)', async () => {
     const ref = await brand();
     const clip = value(await add(ref, mp4({ sound: true, filler: 'first' }))).id;
     const other = value(await add(ref, mp4({ sound: true, filler: 'other' }))).id;
@@ -411,7 +411,6 @@ describe('media library (PostgreSQL)', () => {
 
     value(await library.setItemMedia({ ...item, assetIds: [clip] }));
     expect(await status()).toEqual({ status: 'missing', hasSound: true });
-    expect(problem(await content.submit(item))).toEqual(['CONFLICT', 'media_not_reviewed']);
 
     // The eye is happy, but nobody has listened to the music.
     const unheard = value(
@@ -420,7 +419,7 @@ describe('media library (PostgreSQL)', () => {
     expect(unheard).toMatchObject({ status: 'awaiting_listener', latest: { passed: false } });
     const tooSmall = { ...LOOKS_GOOD, sound: 'not_heard' as const, fixes: ['ตัวหนังสือเล็กไป'] };
     value(await reviews.record({ ...item, review: tooSmall }));
-    expect(problem(await content.submit(item))).toEqual(['CONFLICT', 'media_needs_work']);
+    expect((await status()).status).toBe('needs_work');
 
     const person: MediaReviewInput = {
       reviewer: 'person',
@@ -438,8 +437,7 @@ describe('media library (PostgreSQL)', () => {
     // Another clip is another piece of work.
     value(await library.setItemMedia({ ...item, assetIds: [other] }));
     expect((await status()).status).toBe('outdated');
-    expect(problem(await content.submit(item))).toEqual(['CONFLICT', 'media_not_reviewed']);
-    value(await library.setItemMedia({ ...item, assetIds: [clip] }));
+    // no other look is asked before the team: the files go as they are
     value(await content.submit(item));
     expect(problem(await reviews.record({ ...item, review: person }))).toEqual([
       'CONFLICT',
@@ -470,6 +468,12 @@ describe('media library (PostgreSQL)', () => {
     };
     const item = await submitted();
     const refused = ['CONFLICT', 'sound_not_heard'];
+    // with no agent's review at all (none is asked since 19 Dec 2026), a person still listens first
+    const bare = { ...ref, itemId: (await draft(ref, SET)).id, actor: CHAT };
+    value(await library.setItemMedia({ ...bare, assetIds: [clip] }));
+    value(await content.submit(bare));
+    const unreviewed = { ...bare, userId, side: 'team' as const };
+    expect(problem(await content.passToClient(unreviewed))).toEqual(refused);
     expect(problem(await content.passToClient(item))).toEqual(refused);
     expect(problem(await content.approve({ ...item, soundHeard: false }))).toEqual(refused);
     expect(value(await content.getItem(item)).item.status).toBe('in_review');

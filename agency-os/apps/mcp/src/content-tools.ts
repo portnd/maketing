@@ -471,7 +471,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
     {
       title: 'Submit content for review',
       description:
-        'Sends a draft (or an item sent back with changes requested) to review. The server checks it against the guardrails again and opens an approval request; findings do not block, but the reviewer sees them highlighted. A design, an AI picture or any video must have been through its quality review first (review_media prompt). The team looks first in the Ops Console, then lets the client see it in the client portal, and the client approves or asks for changes: tell the user that, and never call it approved.',
+        'Sends a draft (or an item sent back with changes requested) to review. The server checks it against the guardrails again and opens an approval request; findings do not block, but the reviewer sees them highlighted. No other review of the files is asked first: the team looks at them, and listens to any sound before the client sees it. The team looks first in the Ops Console, then lets the client see it in the client portal, and the client approves or asks for changes: tell the user that, and never call it approved.',
       inputSchema: { tenantId, brandId, itemId },
       outputSchema: {
         id: z.string(),

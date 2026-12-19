@@ -6,12 +6,51 @@ import type {
   ContentStatus,
   GuardrailFinding,
 } from '../server/api/client';
+import type { ProductionBasis, ProductionStyle } from '../server/api/content-production-client';
 import { formatDateTime } from './format';
 
 /** Thai names for the Content Engine's API enums; unknown values show as-is. */
 function lookup<K extends string>(table: Readonly<Record<K, string>>, value: string): string {
   return (table as Readonly<Record<string, string>>)[value] ?? value;
 }
+
+/** The styles' names as the founder uses them: English, with the Thai in brackets. */
+const STYLE: Readonly<Record<ProductionStyle, { readonly name: string; readonly label: string }>> =
+  {
+    'cutout-poster': { name: 'Cutout Poster', label: 'Cutout Poster (โปสเตอร์ตัดแปะ)' },
+    'doodle-room': { name: 'Doodle Room', label: 'Doodle Room (ห้องวาดมือ)' },
+    'cover-story': { name: 'Cover Story', label: 'Cover Story (ปกนิตยสาร)' },
+    'swatch-deck': { name: 'Swatch Deck', label: 'Swatch Deck (การ์ดเฉดสี)' },
+    'photo-pinboard': { name: 'Photo Pinboard', label: 'Photo Pinboard (บอร์ดรูปโพลารอยด์)' },
+    'grid-reveal': { name: 'Grid Reveal', label: 'Grid Reveal (ตารางเปิดทีละช่อง)' },
+    'type-beat': { name: 'Type Beat', label: 'Type Beat (ตัวหนังสือตามจังหวะ)' },
+    'chat-bubble': { name: 'Chat Bubble', label: 'Chat Bubble (แชทกับร้าน)' },
+    'film-strip': { name: 'Film Strip', label: 'Film Strip (แถบฟิล์ม)' },
+  };
+
+/** A style with its Thai, for a choice; unknown values show as-is. */
+export const styleLabel = (value: string): string =>
+  (STYLE as Readonly<Record<string, { label: string }>>)[value]?.label ?? value;
+/** A style's short name, for a line of status. */
+export const styleName = (value: string): string =>
+  (STYLE as Readonly<Record<string, { name: string }>>)[value]?.name ?? value;
+
+/** What a piece starts from: the label on the choice, and the short form for a line of status. */
+const BASIS: Readonly<Record<ProductionBasis, { readonly label: string; readonly short: string }>> =
+  {
+    template: { label: 'แม่แบบ', short: 'จากแม่แบบ' },
+    new: { label: 'สร้างใหม่ทั้งหมด', short: 'สร้างใหม่' },
+  };
+
+/** Said under the template choice: an order is never refused for want of a template. */
+export const TEMPLATE_HINT = 'ถ้าไม่มีแม่แบบที่เข้ากัน Claude จะสร้างใหม่';
+
+/** A basis as the order choice names it; unknown values show as-is. */
+export const basisLabel = (value: string): string =>
+  (BASIS as Readonly<Record<string, { label: string }>>)[value]?.label ?? value;
+/** A basis in short, for a line of status. */
+export const basisShort = (value: string): string =>
+  (BASIS as Readonly<Record<string, { short: string }>>)[value]?.short ?? value;
 
 const FORMAT: Readonly<Record<ContentFormat, string>> = {
   carousel: 'Carousel (หลายภาพ)',

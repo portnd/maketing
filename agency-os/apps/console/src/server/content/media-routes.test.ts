@@ -9,6 +9,24 @@ const APP = 'https://app.example.test';
 const ids = { tenantId: TENANT, brandId: BRAND, assetId: IMAGE_ID };
 const apiWith = (contentMedia: Partial<ContentMediaClient>) =>
   ({ contentMedia }) as unknown as ApiClient;
+/** A failed answer as Next.js hands it over: one branch of a tee, which no cancel ever settles. */
+const teed = (status: number) => {
+  const [branch] = new ReadableStream({
+    start: (c) => {
+      c.enqueue(new TextEncoder().encode('x'));
+    },
+  }).tee();
+  return new Response(branch, { status });
+};
+const soon = <T>(answer: Promise<T>) =>
+  Promise.race([
+    answer,
+    new Promise<'stuck'>((r) =>
+      setTimeout(() => {
+        r('stuck');
+      }, 500),
+    ),
+  ]);
 
 describe('serveMedia', () => {
   const serving = (response: Response) => {
@@ -62,6 +80,11 @@ describe('serveMedia', () => {
     }
   });
 
+  it('answers a failure at once, even when its body can never be cancelled', async () => {
+    const answer = await soon(serveMedia(serving(teed(500)).api, ids, null));
+    expect(answer === 'stuck' ? answer : answer.status).toBe(502);
+  });
+
   it('asks the API nothing without a session or for an id that is not one', async () => {
     const { open, api } = serving(new Response(''));
     expect((await serveMedia(undefined, ids, null)).status).toBe(401);
@@ -104,6 +127,11 @@ describe('serveArchive', () => {
   it('serves a ZIP whose size is not known yet', async () => {
     const response = await serveArchive(serving(new Response('PK')).api, set);
     expect(response.headers.has('content-length')).toBe(false);
+  });
+
+  it('answers a failure at once, even when its body can never be cancelled', async () => {
+    const answer = await soon(serveArchive(serving(teed(500)).api, set));
+    expect(answer === 'stuck' ? answer : answer.status).toBe(502);
   });
 
   it('hides what went wrong, and asks nothing without a session or a real id', async () => {

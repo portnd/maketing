@@ -10,12 +10,20 @@ import {
   stageOf,
 } from '../../../../../../server/content/stages';
 import { load, membershipOf, requireApi } from '../../../../../../server/request';
-import { buttonClass, Card, EmptyState } from '../../../../../../ui/components';
+import {
+  buttonClass,
+  Card,
+  CHIP_CLASS,
+  EmptyState,
+  Icon,
+  ICON,
+} from '../../../../../../ui/components';
 import { PieceGrid } from '../../../../../../ui/content-cards';
 import { mediaFolder } from '../../../../../../ui/content-media';
 import { PostingProblems } from '../../../../../../ui/content-publishing';
 import { ContentSteps } from '../../../../../../ui/content-steps';
 import { ContentArchive } from '../../../../../../ui/content-view';
+import { QueueSummary } from '../../../../../../ui/production';
 import { reelPiece } from '../../../../../../ui/piece-page';
 import { Reel } from '../../../../../../ui/reel';
 
@@ -41,14 +49,16 @@ export default async function ContentPage({
   const stage = parseStage(query['stage']);
   const base = `/t/${tenantId}/brands/${brandId}/content`;
   const [api, { permissions }] = await Promise.all([requireApi(base), membershipOf(tenantId)]);
-  const [items, channels] = await load(base, () =>
+  const [items, channels, jobs, presence] = await load(base, () =>
     Promise.all([
       api.listContent(tenantId, brandId, archived ? 'archived' : undefined),
       api.contentPublishing.channels(tenantId, brandId),
+      archived ? [] : api.contentProduction.queue(tenantId, brandId),
+      archived ? null : api.contentProduction.presence(tenantId),
     ]),
   );
   const itemHref = (id: string) => `${base}/${id}`;
-  if (archived) {
+  if (archived || presence === null) {
     return (
       <Card title="คอนเทนต์ในคลัง">
         <ContentArchive items={items} itemHref={itemHref} />
@@ -72,6 +82,7 @@ export default async function ContentPage({
         {/* On a phone the button shares the line with the brand's name. */}
         <div className="flex shrink-0 gap-2.5 max-sm:-mt-12 max-sm:self-end">
           <Link href={`${base}/calendar`} className={`${buttonClass('ghost')} max-sm:hidden`}>
+            <Icon path={ICON.calendar} className="size-4" />
             ปฏิทิน
           </Link>
           {permissions.includes('content.write') ? (
@@ -81,6 +92,12 @@ export default async function ContentPage({
           ) : null}
         </div>
       </div>
+      <QueueSummary
+        jobs={jobs}
+        titleOf={(id) => items.find((item) => item.id === id)?.title}
+        base={base}
+        presence={presence}
+      />
       {channels.problems.length === 0 ? null : (
         <Card title="โพสต์ที่ต้องดู">
           <PostingProblems problems={channels.problems} itemHref={itemHref} />
@@ -114,17 +131,26 @@ export default async function ContentPage({
           />
         </section>
       )}
-      <p className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
-        <Link href={`${base}/calendar`} className="text-muted underline hover:text-ink sm:hidden">
+      <nav aria-label="หน้าอื่นของคอนเทนต์" className="flex flex-wrap justify-center gap-2">
+        <Link href={`${base}/calendar`} className={`${CHIP_CLASS} sm:hidden`}>
+          <Icon path={ICON.calendar} className="size-4" />
           ปฏิทิน
         </Link>
-        <Link href={`${base}?status=archived`} className="text-muted underline hover:text-ink">
+        <Link href={`${base}?status=archived`} className={CHIP_CLASS}>
           ดูงานที่เก็บเข้าคลัง
+          <Icon path={ICON.forward} className="size-4" />
         </Link>
-        <Link href={`${base}/channels`} className="text-muted underline hover:text-ink">
+        {permissions.includes('content.write') ? (
+          <Link href={`${base}/write`} className={CHIP_CLASS}>
+            <Icon path={ICON.edit} className="size-4" />
+            เขียนโพสต์เอง
+          </Link>
+        ) : null}
+        <Link href={`${base}/channels`} className={CHIP_CLASS}>
           ตั้งค่าโพสต์อัตโนมัติ
+          <Icon path={ICON.forward} className="size-4" />
         </Link>
-      </p>
+      </nav>
     </div>
   );
 }

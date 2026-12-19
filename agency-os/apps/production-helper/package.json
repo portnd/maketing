@@ -1,0 +1,14 @@
+{
+  "name": "@agency-os/production-helper",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs on the computer that has Claude (ADR 0066): waits for production orders and starts Claude Code on each at once.",
+  "type": "module",
+  "bin": {
+    "agency-helper": "./helper.mjs"
+  },
+  "scripts": {
+    "test": "node --test 'test/*.test.mjs'",
+    "test:coverage": "node --test 'test/*.test.mjs'"
+  }
+}

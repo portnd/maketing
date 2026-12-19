@@ -1,38 +1,108 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { createContentAction, orderContentAction } from '../../../../../../actions';
-import { requireApi } from '../../../../../../../server/request';
-import { ContentEditorForm } from '../../../../../../../ui/forms/content-forms';
-import { OrderForm } from '../../../../../../../ui/forms/order-form';
+import { askForIdeasAction, cancelIdeasAction, orderIdeasAction } from '../../../../../../actions';
+import { load, membershipOf, requireApi } from '../../../../../../../server/request';
+import { Card, EmptyState } from '../../../../../../../ui/components';
+import { formatDateTime } from '../../../../../../../ui/format';
+import { ActionButton } from '../../../../../../../ui/forms/action-button';
+import { IdeaPicker } from '../../../../../../../ui/forms/idea-picker';
+import { isOpen, LearnedView, WorkStatus, workTitle } from '../../../../../../../ui/production';
 
 export const metadata: Metadata = { title: 'สั่งผลิตชิ้นใหม่' };
 
-/** Order a piece for the queue (ADR 0055), or write one by hand. */
+/**
+ * Pick what to make (ADR 0062). Claude thinks up the ideas from the brand's results and the web,
+ * for every customer group; a person only ticks the ones to make. There is nothing to fill in.
+ */
 export default async function NewContentPage({
   params,
 }: {
   readonly params: Promise<{ readonly tenantId: string; readonly brandId: string }>;
 }): Promise<ReactNode> {
   const { tenantId, brandId } = await params;
-  await requireApi(`/t/${tenantId}/brands/${brandId}/content/new`);
+  const content = `/t/${tenantId}/brands/${brandId}/content`;
+  const [api, { permissions }] = await Promise.all([
+    requireApi(`${content}/new`),
+    membershipOf(tenantId),
+  ]);
+  const [{ batch, research }, presence] = await load(`${content}/new`, () =>
+    Promise.all([
+      api.contentProduction.ideas(tenantId, brandId),
+      api.contentProduction.presence(tenantId),
+    ]),
+  );
+  const mayWrite = permissions.includes('content.write');
+  const left = (batch?.groups ?? []).flatMap((group) =>
+    group.ideas.filter((idea) => idea.itemId === undefined),
+  ).length;
+  const thinking = isOpen(research);
+  const ask = (
+    <ActionButton
+      action={askForIdeasAction.bind(null, tenantId, brandId)}
+      label="คิดคอนเทนต์ใหม่"
+      pendingLabel="กำลังส่ง…"
+      variant={left === 0 ? 'primary' : 'secondary'}
+    />
+  );
+
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-3xl font-semibold">สั่งผลิตชิ้นใหม่</h2>
-        <p className="mt-1 max-w-prose text-muted">
-          งานจะเข้าคิวผลิต แล้วบอก Claude ว่า “ทำงานในคิวของแบรนด์นี้” ได้เลย เสร็จแล้วจะมารอให้เราตรวจ
-        </p>
-      </div>
-      <OrderForm action={orderContentAction.bind(null, tenantId, brandId)} />
-      <details className="border-t border-line pt-4">
-        <summary className="cursor-pointer py-2 font-semibold">เขียนโพสต์เองทีละช่อง</summary>
-        <div className="mt-4 max-w-3xl">
-          <ContentEditorForm
-            action={createContentAction.bind(null, tenantId, brandId)}
-            submitLabel="บันทึก"
-          />
+    <div className="space-y-9">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="text-3xl font-semibold">สั่งผลิตชิ้นใหม่</h2>
+          {batch === null ? null : (
+            <p className="text-muted">
+              Claude คิดไว้เมื่อ {formatDateTime(batch.createdAt)}
+              {left === 0 ? ' และสั่งทำครบแล้ว' : ` เหลือให้เลือก ${String(left)} ชิ้น`}
+            </p>
+          )}
         </div>
-      </details>
+        {mayWrite && !thinking && batch !== null ? ask : null}
+      </div>
+
+      {research !== null && (thinking || research.status === 'blocked') ? (
+        <Card title={workTitle(research)}>
+          <div className="space-y-4">
+            <WorkStatus job={research} presence={presence} />
+            {mayWrite && thinking ? (
+              <ActionButton
+                action={cancelIdeasAction.bind(null, tenantId, brandId)}
+                label="ยกเลิก"
+                pendingLabel="กำลังยกเลิก…"
+                variant="secondary"
+              />
+            ) : null}
+          </div>
+        </Card>
+      ) : null}
+
+      {batch === null && !thinking ? (
+        <div className="space-y-5 text-center">
+          <EmptyState>
+            ยังไม่มีคอนเทนต์ให้เลือก กดให้ Claude ดูผลโพสต์เก่า สำรวจตลาด แล้วคิดมาให้ครบทุกกลุ่มลูกค้า
+          </EmptyState>
+          {mayWrite ? ask : null}
+        </div>
+      ) : null}
+
+      {batch === null ? null : (
+        <>
+          {mayWrite ? (
+            <IdeaPicker
+              key={batch.id}
+              groups={batch.groups}
+              base={content}
+              action={orderIdeasAction.bind(null, tenantId, brandId)}
+            />
+          ) : null}
+          <details className="border-t border-line">
+            <summary className="cursor-pointer py-4 text-lg font-semibold">
+              Claude ดูผลโพสต์เก่าแล้วเจออะไร
+            </summary>
+            <LearnedView learned={batch.learned} />
+          </details>
+        </>
+      )}
     </div>
   );
 }

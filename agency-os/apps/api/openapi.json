@@ -21185,6 +21185,3431 @@
         }
       }
     },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/production": {
+      "get": {
+        "summary": "A brand's production orders that still matter",
+        "tags": ["content"],
+        "description": "The newest order of each item, and the newest order for ideas, when it waits, is being worked on or is blocked; oldest order first, at most 100.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "brandId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "itemId": {
+                            "description": "Missing on an order for ideas",
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                          "style": {
+                            "description": "How the piece is arranged and paced; missing on an order for ideas",
+                            "type": "string",
+                            "enum": [
+                              "cutout-poster",
+                              "doodle-room",
+                              "cover-story",
+                              "swatch-deck",
+                              "photo-pinboard",
+                              "grid-reveal",
+                              "type-beat",
+                              "chat-bubble",
+                              "film-strip"
+                            ]
+                          },
+                          "basis": {
+                            "description": "template or new: what the piece starts from; missing on an order for ideas",
+                            "type": "string",
+                            "enum": ["template", "new"]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                          },
+                          "attempt": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Which try this is; 0 before anyone took it"
+                          },
+                          "note": { "type": "string" },
+                          "steps": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "note": { "type": "string" }
+                              },
+                              "required": ["at", "note"],
+                              "additionalProperties": false
+                            },
+                            "description": "What the worker said it was doing, oldest first"
+                          },
+                          "plan": {
+                            "description": "What the piece is going to be, once its worker wrote it down",
+                            "type": "object",
+                            "properties": {
+                              "format": { "type": "string", "maxLength": 80 },
+                              "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                              "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                              "rejected": {
+                                "minItems": 2,
+                                "maxItems": 12,
+                                "type": "array",
+                                "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                              },
+                              "look": {
+                                "type": "object",
+                                "properties": {
+                                  "ground": {
+                                    "type": "string",
+                                    "pattern": "^#[0-9a-fA-F]{6}$",
+                                    "description": "The main ground colour"
+                                  },
+                                  "typeface": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "description": "The headline face"
+                                  },
+                                  "motion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "description": "The one way it moves"
+                                  },
+                                  "opening": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "description": "What the first picture shows"
+                                  }
+                                },
+                                "required": ["ground", "typeface", "motion", "opening"],
+                                "additionalProperties": false
+                              },
+                              "material": {
+                                "minItems": 1,
+                                "maxItems": 12,
+                                "type": "array",
+                                "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                              },
+                              "facts": {
+                                "maxItems": 12,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "says": { "type": "string", "minLength": 1, "maxLength": 300 },
+                                    "source": { "type": "string", "minLength": 1, "maxLength": 300 }
+                                  },
+                                  "required": ["says", "source"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "format",
+                              "message",
+                              "idea",
+                              "rejected",
+                              "look",
+                              "material",
+                              "facts"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "requestedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "takenAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "finishedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "brandId",
+                          "kind",
+                          "status",
+                          "attempt",
+                          "steps",
+                          "requestedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["jobs"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production": {
+      "get": {
+        "summary": "An item's newest production order",
+        "tags": ["content"],
+        "description": "`job` is null when the item was never ordered.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "brandId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "itemId": {
+                              "description": "Missing on an order for ideas",
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                            "style": {
+                              "description": "How the piece is arranged and paced; missing on an order for ideas",
+                              "type": "string",
+                              "enum": [
+                                "cutout-poster",
+                                "doodle-room",
+                                "cover-story",
+                                "swatch-deck",
+                                "photo-pinboard",
+                                "grid-reveal",
+                                "type-beat",
+                                "chat-bubble",
+                                "film-strip"
+                              ]
+                            },
+                            "basis": {
+                              "description": "template or new: what the piece starts from; missing on an order for ideas",
+                              "type": "string",
+                              "enum": ["template", "new"]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                            },
+                            "attempt": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Which try this is; 0 before anyone took it"
+                            },
+                            "note": { "type": "string" },
+                            "steps": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "note": { "type": "string" }
+                                },
+                                "required": ["at", "note"],
+                                "additionalProperties": false
+                              },
+                              "description": "What the worker said it was doing, oldest first"
+                            },
+                            "plan": {
+                              "description": "What the piece is going to be, once its worker wrote it down",
+                              "type": "object",
+                              "properties": {
+                                "format": { "type": "string", "maxLength": 80 },
+                                "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                                "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                                "rejected": {
+                                  "minItems": 2,
+                                  "maxItems": 12,
+                                  "type": "array",
+                                  "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                                },
+                                "look": {
+                                  "type": "object",
+                                  "properties": {
+                                    "ground": {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-fA-F]{6}$",
+                                      "description": "The main ground colour"
+                                    },
+                                    "typeface": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300,
+                                      "description": "The headline face"
+                                    },
+                                    "motion": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300,
+                                      "description": "The one way it moves"
+                                    },
+                                    "opening": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300,
+                                      "description": "What the first picture shows"
+                                    }
+                                  },
+                                  "required": ["ground", "typeface", "motion", "opening"],
+                                  "additionalProperties": false
+                                },
+                                "material": {
+                                  "minItems": 1,
+                                  "maxItems": 12,
+                                  "type": "array",
+                                  "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                                },
+                                "facts": {
+                                  "maxItems": 12,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "says": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300
+                                      }
+                                    },
+                                    "required": ["says", "source"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "format",
+                                "message",
+                                "idea",
+                                "rejected",
+                                "look",
+                                "material",
+                                "facts"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "requestedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "takenAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "finishedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "brandId",
+                            "kind",
+                            "status",
+                            "attempt",
+                            "steps",
+                            "requestedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["job"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Order an item to be made or fixed",
+        "tags": ["content"],
+        "description": "An item that already waits or is being made keeps its order, so sending this twice is safe. Without `style` or `basis` the piece is made in the style and from the basis of its last order, else the default. 409 once the item is in review or later.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "style": {
+                        "type": "string",
+                        "enum": [
+                          "cutout-poster",
+                          "doodle-room",
+                          "cover-story",
+                          "swatch-deck",
+                          "photo-pinboard",
+                          "grid-reveal",
+                          "type-beat",
+                          "chat-bubble",
+                          "film-strip"
+                        ],
+                        "description": "How the piece is arranged and paced, such as cutout-poster"
+                      },
+                      "basis": {
+                        "type": "string",
+                        "enum": ["template", "new"],
+                        "description": "template: start from one of the brand's approved templates, made new when none fits the message; new: made new without a template"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  { "type": "null" }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "itemId": {
+                      "description": "Missing on an order for ideas",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
+                    },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                    },
+                    "attempt": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which try this is; 0 before anyone took it"
+                    },
+                    "note": { "type": "string" },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "note": { "type": "string" }
+                        },
+                        "required": ["at", "note"],
+                        "additionalProperties": false
+                      },
+                      "description": "What the worker said it was doing, oldest first"
+                    },
+                    "plan": {
+                      "description": "What the piece is going to be, once its worker wrote it down",
+                      "type": "object",
+                      "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
+                        "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                        "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                        "rejected": {
+                          "minItems": 2,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "look": {
+                          "type": "object",
+                          "properties": {
+                            "ground": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "description": "The main ground colour"
+                            },
+                            "typeface": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The headline face"
+                            },
+                            "motion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The one way it moves"
+                            },
+                            "opening": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "What the first picture shows"
+                            }
+                          },
+                          "required": ["ground", "typeface", "motion", "opening"],
+                          "additionalProperties": false
+                        },
+                        "material": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "facts": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "says": { "type": "string", "minLength": 1, "maxLength": 300 },
+                              "source": { "type": "string", "minLength": 1, "maxLength": 300 }
+                            },
+                            "required": ["says", "source"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "takenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "kind",
+                    "status",
+                    "attempt",
+                    "steps",
+                    "requestedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production/cancel": {
+      "post": {
+        "summary": "Take an item's production order back",
+        "tags": ["content"],
+        "description": "Also while someone works on it: they learn it at their next report. 409 `not_queued` when there is no open order.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "itemId": {
+                      "description": "Missing on an order for ideas",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
+                    },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                    },
+                    "attempt": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which try this is; 0 before anyone took it"
+                    },
+                    "note": { "type": "string" },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "note": { "type": "string" }
+                        },
+                        "required": ["at", "note"],
+                        "additionalProperties": false
+                      },
+                      "description": "What the worker said it was doing, oldest first"
+                    },
+                    "plan": {
+                      "description": "What the piece is going to be, once its worker wrote it down",
+                      "type": "object",
+                      "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
+                        "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                        "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                        "rejected": {
+                          "minItems": 2,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "look": {
+                          "type": "object",
+                          "properties": {
+                            "ground": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "description": "The main ground colour"
+                            },
+                            "typeface": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The headline face"
+                            },
+                            "motion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The one way it moves"
+                            },
+                            "opening": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "What the first picture shows"
+                            }
+                          },
+                          "required": ["ground", "typeface", "motion", "opening"],
+                          "additionalProperties": false
+                        },
+                        "material": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "facts": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "says": { "type": "string", "minLength": 1, "maxLength": 300 },
+                              "source": { "type": "string", "minLength": 1, "maxLength": 300 }
+                            },
+                            "required": ["says", "source"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "takenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "kind",
+                    "status",
+                    "attempt",
+                    "steps",
+                    "requestedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/plan": {
+      "put": {
+        "summary": "Write down what a taken piece is going to be",
+        "tags": ["content"],
+        "description": "Needed before the worker of a new piece can submit it. The look is recorded, never compared: pieces of a brand may share it. 400 `plan_incomplete` when a part is missing; 409 `not_yours` when the order was given to somebody else. Sending it again replaces it.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                  "plan": {
+                    "type": "object",
+                    "properties": {
+                      "format": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "The kind of piece, such as a thing from life or the work up close"
+                      },
+                      "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                      "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                      "rejected": {
+                        "minItems": 2,
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                      },
+                      "look": {
+                        "type": "object",
+                        "properties": {
+                          "ground": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-fA-F]{6}$",
+                            "description": "The main ground colour"
+                          },
+                          "typeface": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The headline face"
+                          },
+                          "motion": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The one way it moves"
+                          },
+                          "opening": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "What the first picture shows"
+                          }
+                        },
+                        "required": ["ground", "typeface", "motion", "opening"],
+                        "additionalProperties": false
+                      },
+                      "material": {
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                      },
+                      "facts": {
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "says": { "type": "string", "minLength": 1, "maxLength": 300 },
+                            "source": { "type": "string", "minLength": 1, "maxLength": 300 }
+                          },
+                          "required": ["says", "source"],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "format",
+                      "message",
+                      "idea",
+                      "rejected",
+                      "look",
+                      "material",
+                      "facts"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["attempt", "plan"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "jobId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "itemId": {
+                      "description": "Missing on an order for ideas",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
+                    },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                    },
+                    "attempt": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which try this is; 0 before anyone took it"
+                    },
+                    "note": { "type": "string" },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "note": { "type": "string" }
+                        },
+                        "required": ["at", "note"],
+                        "additionalProperties": false
+                      },
+                      "description": "What the worker said it was doing, oldest first"
+                    },
+                    "plan": {
+                      "description": "What the piece is going to be, once its worker wrote it down",
+                      "type": "object",
+                      "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
+                        "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                        "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                        "rejected": {
+                          "minItems": 2,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "look": {
+                          "type": "object",
+                          "properties": {
+                            "ground": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "description": "The main ground colour"
+                            },
+                            "typeface": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The headline face"
+                            },
+                            "motion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The one way it moves"
+                            },
+                            "opening": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "What the first picture shows"
+                            }
+                          },
+                          "required": ["ground", "typeface", "motion", "opening"],
+                          "additionalProperties": false
+                        },
+                        "material": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "facts": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "says": { "type": "string", "minLength": 1, "maxLength": 300 },
+                              "source": { "type": "string", "minLength": 1, "maxLength": 300 }
+                            },
+                            "required": ["says", "source"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "takenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "kind",
+                    "status",
+                    "attempt",
+                    "steps",
+                    "requestedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/report": {
+      "post": {
+        "summary": "Say how a taken order goes",
+        "tags": ["content"],
+        "description": "`working` keeps the order for two more hours; `blocked` gives it back to a person with what is missing. There is no \"done\": submitting the item for review, or saving the ideas, closes the order. 409 `not_yours` when the order was cancelled or given to a later try: stop then.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                  "outcome": { "type": "string", "enum": ["working", "blocked"] },
+                  "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+                },
+                "required": ["attempt", "outcome", "note"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "jobId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "itemId": {
+                      "description": "Missing on an order for ideas",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
+                    },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                    },
+                    "attempt": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which try this is; 0 before anyone took it"
+                    },
+                    "note": { "type": "string" },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "note": { "type": "string" }
+                        },
+                        "required": ["at", "note"],
+                        "additionalProperties": false
+                      },
+                      "description": "What the worker said it was doing, oldest first"
+                    },
+                    "plan": {
+                      "description": "What the piece is going to be, once its worker wrote it down",
+                      "type": "object",
+                      "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
+                        "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                        "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                        "rejected": {
+                          "minItems": 2,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "look": {
+                          "type": "object",
+                          "properties": {
+                            "ground": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "description": "The main ground colour"
+                            },
+                            "typeface": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The headline face"
+                            },
+                            "motion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The one way it moves"
+                            },
+                            "opening": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "What the first picture shows"
+                            }
+                          },
+                          "required": ["ground", "typeface", "motion", "opening"],
+                          "additionalProperties": false
+                        },
+                        "material": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "facts": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "says": { "type": "string", "minLength": 1, "maxLength": 300 },
+                              "source": { "type": "string", "minLength": 1, "maxLength": 300 }
+                            },
+                            "required": ["says", "source"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "takenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "kind",
+                    "status",
+                    "attempt",
+                    "steps",
+                    "requestedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/content/production/take": {
+      "post": {
+        "summary": "Take the workspace's oldest waiting production order",
+        "tags": ["content"],
+        "description": "The order is the caller’s for two hours; every report starts them again. An order whose worker went silent is handed out again, three times at most. `kinds` keeps to orders of those kinds, so a shift can cap how many clips render at once. `job` is null when nothing waits.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kinds": {
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": { "type": "string", "enum": ["ideas", "make", "fix"] }
+                      }
+                    },
+                    "required": ["kinds"],
+                    "additionalProperties": false
+                  },
+                  { "type": "null" }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "brandId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "itemId": {
+                              "description": "Missing on an order for ideas",
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                            "style": {
+                              "description": "How the piece is arranged and paced; missing on an order for ideas",
+                              "type": "string",
+                              "enum": [
+                                "cutout-poster",
+                                "doodle-room",
+                                "cover-story",
+                                "swatch-deck",
+                                "photo-pinboard",
+                                "grid-reveal",
+                                "type-beat",
+                                "chat-bubble",
+                                "film-strip"
+                              ]
+                            },
+                            "basis": {
+                              "description": "template or new: what the piece starts from; missing on an order for ideas",
+                              "type": "string",
+                              "enum": ["template", "new"]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                            },
+                            "attempt": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Which try this is; 0 before anyone took it"
+                            },
+                            "note": { "type": "string" },
+                            "steps": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "note": { "type": "string" }
+                                },
+                                "required": ["at", "note"],
+                                "additionalProperties": false
+                              },
+                              "description": "What the worker said it was doing, oldest first"
+                            },
+                            "plan": {
+                              "description": "What the piece is going to be, once its worker wrote it down",
+                              "type": "object",
+                              "properties": {
+                                "format": { "type": "string", "maxLength": 80 },
+                                "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                                "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                                "rejected": {
+                                  "minItems": 2,
+                                  "maxItems": 12,
+                                  "type": "array",
+                                  "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                                },
+                                "look": {
+                                  "type": "object",
+                                  "properties": {
+                                    "ground": {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-fA-F]{6}$",
+                                      "description": "The main ground colour"
+                                    },
+                                    "typeface": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300,
+                                      "description": "The headline face"
+                                    },
+                                    "motion": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300,
+                                      "description": "The one way it moves"
+                                    },
+                                    "opening": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300,
+                                      "description": "What the first picture shows"
+                                    }
+                                  },
+                                  "required": ["ground", "typeface", "motion", "opening"],
+                                  "additionalProperties": false
+                                },
+                                "material": {
+                                  "minItems": 1,
+                                  "maxItems": 12,
+                                  "type": "array",
+                                  "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                                },
+                                "facts": {
+                                  "maxItems": 12,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "says": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300
+                                      }
+                                    },
+                                    "required": ["says", "source"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "format",
+                                "message",
+                                "idea",
+                                "rejected",
+                                "look",
+                                "material",
+                                "facts"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "requestedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "takenAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "finishedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "brandId",
+                            "kind",
+                            "status",
+                            "attempt",
+                            "steps",
+                            "requestedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["job"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/content/production/helpers": {
+      "post": {
+        "summary": "Connect a computer that starts Claude when an order waits",
+        "tags": ["content"],
+        "description": "Answers with the key once: it is never shown again. The key only waits for orders (POST /v1/public/production-helper/wait). 409 `too_many_helpers` at ten connected.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 80 } },
+                "required": ["name"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": { "type": "string" },
+                    "token": {
+                      "type": "string",
+                      "description": "Send as `Authorization: Helper <token>`; shown only here"
+                    }
+                  },
+                  "required": ["id", "name", "token"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "The workspace's connected computers",
+        "tags": ["content"],
+        "description": "First connected first; revoked ones are left out.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "helpers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": { "type": "string" },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "lastSeenAt": {
+                            "description": "Missing until the computer first asked",
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "online": {
+                            "type": "boolean",
+                            "description": "Asked within the last 45 seconds"
+                          }
+                        },
+                        "required": ["id", "name", "createdAt", "online"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["helpers"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/content/production/helpers/{helperId}": {
+      "delete": {
+        "summary": "Disconnect a computer: its key stops working at once",
+        "tags": ["content"],
+        "description": "Disconnecting one twice is fine; 404 for a computer the workspace never had.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "helperId",
+            "required": true
+          }
+        ],
+        "responses": { "204": { "description": "Default Response" } }
+      }
+    },
+    "/v1/tenants/{tenantId}/content/production/helper": {
+      "get": {
+        "summary": "Whether a computer that starts Claude is on, and how it is",
+        "tags": ["content"],
+        "description": "Online when a connected computer asked within the last 45 seconds. `lastSeenAt`, `diskFreeGb` and `running` are what the one that asked last said; missing when none ever asked. `waitingJobIds` are the orders a worker could take now, oldest first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "online": { "type": "boolean" },
+                    "lastSeenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "diskFreeGb": { "type": "number" },
+                    "running": {
+                      "description": "Claude runs going on that computer",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "waitingJobIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    }
+                  },
+                  "required": ["online", "waitingJobIds"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/production-helper/wait": {
+      "post": {
+        "summary": "Wait for a production order, as a connected computer",
+        "tags": ["content"],
+        "description": "Send `Authorization: Helper <key>` from POST …/content/production/helpers; any other, unknown or revoked key is 401 with nothing more. Records the report at once, then answers as soon as an order waits (queued, or taken by a worker that went silent), oldest first, at most five. Otherwise the question is held up to 25 seconds and answered with no jobs. Start one Claude run per answer and ask again; at most ten questions a minute.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "running": { "type": "integer", "minimum": 0, "maximum": 8 },
+                  "diskFreeGb": { "type": "number", "minimum": 0, "maximum": 100000 }
+                },
+                "required": ["running", "diskFreeGb"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                          "brandId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "itemId": {
+                            "description": "Missing on an order for ideas",
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "required": ["id", "kind", "brandId"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["jobs"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/ideas": {
+      "get": {
+        "summary": "A brand's newest ideas, per customer group",
+        "tags": ["content"],
+        "description": "`batch` is the newest round of research, `research` the newest order for one and how it goes. Both are null before the first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batch": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "learned": {
+                              "type": "object",
+                              "properties": {
+                                "worked": { "type": "array", "items": { "type": "string" } },
+                                "notWorked": { "type": "array", "items": { "type": "string" } },
+                                "gaps": {
+                                  "type": "array",
+                                  "items": { "type": "string" },
+                                  "description": "Data that was missing, so nothing is claimed about it"
+                                }
+                              },
+                              "required": ["worked", "notWorked", "gaps"],
+                              "additionalProperties": false
+                            },
+                            "groups": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": { "type": "string" },
+                                  "ideas": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                        },
+                                        "audience": { "type": "string", "enum": ["b2c", "b2b"] },
+                                        "personaId": {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                        },
+                                        "title": { "type": "string" },
+                                        "hook": { "type": "string" },
+                                        "hookType": {
+                                          "type": "string",
+                                          "enum": [
+                                            "question",
+                                            "number",
+                                            "story",
+                                            "myth",
+                                            "how_to",
+                                            "trend",
+                                            "offer",
+                                            "social_proof",
+                                            "other"
+                                          ]
+                                        },
+                                        "goal": {
+                                          "type": "string",
+                                          "enum": [
+                                            "line_add",
+                                            "booking_request",
+                                            "quote_request",
+                                            "b2b_quote",
+                                            "phone_call",
+                                            "form_lead",
+                                            "purchase",
+                                            "awareness"
+                                          ]
+                                        },
+                                        "reason": { "type": "string" },
+                                        "brief": { "type": "string" },
+                                        "sources": {
+                                          "type": "array",
+                                          "items": { "type": "string" }
+                                        },
+                                        "itemId": {
+                                          "description": "The piece it became, once ordered",
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "audience",
+                                        "title",
+                                        "hook",
+                                        "reason",
+                                        "brief",
+                                        "sources"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": ["name", "ideas"],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": ["id", "createdAt", "learned", "groups"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "research": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "brandId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "itemId": {
+                              "description": "Missing on an order for ideas",
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                            "style": {
+                              "description": "How the piece is arranged and paced; missing on an order for ideas",
+                              "type": "string",
+                              "enum": [
+                                "cutout-poster",
+                                "doodle-room",
+                                "cover-story",
+                                "swatch-deck",
+                                "photo-pinboard",
+                                "grid-reveal",
+                                "type-beat",
+                                "chat-bubble",
+                                "film-strip"
+                              ]
+                            },
+                            "basis": {
+                              "description": "template or new: what the piece starts from; missing on an order for ideas",
+                              "type": "string",
+                              "enum": ["template", "new"]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                            },
+                            "attempt": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Which try this is; 0 before anyone took it"
+                            },
+                            "note": { "type": "string" },
+                            "steps": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "note": { "type": "string" }
+                                },
+                                "required": ["at", "note"],
+                                "additionalProperties": false
+                              },
+                              "description": "What the worker said it was doing, oldest first"
+                            },
+                            "plan": {
+                              "description": "What the piece is going to be, once its worker wrote it down",
+                              "type": "object",
+                              "properties": {
+                                "format": { "type": "string", "maxLength": 80 },
+                                "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                                "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                                "rejected": {
+                                  "minItems": 2,
+                                  "maxItems": 12,
+                                  "type": "array",
+                                  "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                                },
+                                "look": {
+                                  "type": "object",
+                                  "properties": {
+                                    "ground": {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-fA-F]{6}$",
+                                      "description": "The main ground colour"
+                                    },
+                                    "typeface": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300,
+                                      "description": "The headline face"
+                                    },
+                                    "motion": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300,
+                                      "description": "The one way it moves"
+                                    },
+                                    "opening": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300,
+                                      "description": "What the first picture shows"
+                                    }
+                                  },
+                                  "required": ["ground", "typeface", "motion", "opening"],
+                                  "additionalProperties": false
+                                },
+                                "material": {
+                                  "minItems": 1,
+                                  "maxItems": 12,
+                                  "type": "array",
+                                  "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                                },
+                                "facts": {
+                                  "maxItems": 12,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "says": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300
+                                      }
+                                    },
+                                    "required": ["says", "source"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "format",
+                                "message",
+                                "idea",
+                                "rejected",
+                                "look",
+                                "material",
+                                "facts"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "requestedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "takenAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "finishedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "brandId",
+                            "kind",
+                            "status",
+                            "attempt",
+                            "steps",
+                            "requestedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["batch", "research"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Save the ideas a round of research found",
+        "tags": ["content"],
+        "description": "For the worker that holds the order; saving closes it. Every customer group the brand knows needs its own ideas: 400 `group_missing` otherwise. 409 `not_yours` when the order was cancelled or given to a later try.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                  "learned": {
+                    "type": "object",
+                    "properties": {
+                      "worked": {
+                        "maxItems": 8,
+                        "type": "array",
+                        "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                      },
+                      "notWorked": {
+                        "maxItems": 8,
+                        "type": "array",
+                        "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                      },
+                      "gaps": {
+                        "maxItems": 8,
+                        "type": "array",
+                        "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                      }
+                    },
+                    "required": ["worked", "notWorked", "gaps"],
+                    "additionalProperties": false
+                  },
+                  "groups": {
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+                        "audience": { "type": "string", "enum": ["b2c", "b2b"] },
+                        "personaId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "ideas": {
+                          "minItems": 1,
+                          "maxItems": 6,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+                              "hook": { "type": "string", "minLength": 1, "maxLength": 300 },
+                              "hookType": {
+                                "type": "string",
+                                "enum": [
+                                  "question",
+                                  "number",
+                                  "story",
+                                  "myth",
+                                  "how_to",
+                                  "trend",
+                                  "offer",
+                                  "social_proof",
+                                  "other"
+                                ]
+                              },
+                              "goal": {
+                                "type": "string",
+                                "enum": [
+                                  "line_add",
+                                  "booking_request",
+                                  "quote_request",
+                                  "b2b_quote",
+                                  "phone_call",
+                                  "form_lead",
+                                  "purchase",
+                                  "awareness"
+                                ]
+                              },
+                              "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+                              "brief": { "type": "string", "minLength": 1, "maxLength": 1700 },
+                              "sources": {
+                                "maxItems": 10,
+                                "type": "array",
+                                "items": { "type": "string", "maxLength": 2048 }
+                              }
+                            },
+                            "required": ["title", "hook", "reason", "brief"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["name", "audience", "ideas"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["jobId", "attempt", "learned", "groups"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saved": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["saved"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/ideas/research": {
+      "put": {
+        "summary": "Ask for new ideas",
+        "tags": ["content"],
+        "description": "Queues a round of research for the brand. A round that already waits or runs is kept, so sending this twice is safe.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "itemId": {
+                      "description": "Missing on an order for ideas",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
+                    },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                    },
+                    "attempt": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which try this is; 0 before anyone took it"
+                    },
+                    "note": { "type": "string" },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "note": { "type": "string" }
+                        },
+                        "required": ["at", "note"],
+                        "additionalProperties": false
+                      },
+                      "description": "What the worker said it was doing, oldest first"
+                    },
+                    "plan": {
+                      "description": "What the piece is going to be, once its worker wrote it down",
+                      "type": "object",
+                      "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
+                        "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                        "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                        "rejected": {
+                          "minItems": 2,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "look": {
+                          "type": "object",
+                          "properties": {
+                            "ground": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "description": "The main ground colour"
+                            },
+                            "typeface": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The headline face"
+                            },
+                            "motion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The one way it moves"
+                            },
+                            "opening": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "What the first picture shows"
+                            }
+                          },
+                          "required": ["ground", "typeface", "motion", "opening"],
+                          "additionalProperties": false
+                        },
+                        "material": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "facts": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "says": { "type": "string", "minLength": 1, "maxLength": 300 },
+                              "source": { "type": "string", "minLength": 1, "maxLength": 300 }
+                            },
+                            "required": ["says", "source"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "takenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "kind",
+                    "status",
+                    "attempt",
+                    "steps",
+                    "requestedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/ideas/research/cancel": {
+      "post": {
+        "summary": "Take the order for ideas back",
+        "tags": ["content"],
+        "description": "409 `not_queued` when there is no open order.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "itemId": {
+                      "description": "Missing on an order for ideas",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
+                    },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                    },
+                    "attempt": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which try this is; 0 before anyone took it"
+                    },
+                    "note": { "type": "string" },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "note": { "type": "string" }
+                        },
+                        "required": ["at", "note"],
+                        "additionalProperties": false
+                      },
+                      "description": "What the worker said it was doing, oldest first"
+                    },
+                    "plan": {
+                      "description": "What the piece is going to be, once its worker wrote it down",
+                      "type": "object",
+                      "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
+                        "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                        "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                        "rejected": {
+                          "minItems": 2,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "look": {
+                          "type": "object",
+                          "properties": {
+                            "ground": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "description": "The main ground colour"
+                            },
+                            "typeface": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The headline face"
+                            },
+                            "motion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The one way it moves"
+                            },
+                            "opening": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "What the first picture shows"
+                            }
+                          },
+                          "required": ["ground", "typeface", "motion", "opening"],
+                          "additionalProperties": false
+                        },
+                        "material": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "facts": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "says": { "type": "string", "minLength": 1, "maxLength": 300 },
+                              "source": { "type": "string", "minLength": 1, "maxLength": 300 }
+                            },
+                            "required": ["says", "source"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "takenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "kind",
+                    "status",
+                    "attempt",
+                    "steps",
+                    "requestedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/ideas/order": {
+      "post": {
+        "summary": "Order the pieces of the picked ideas",
+        "tags": ["content"],
+        "description": "Each idea becomes one media set in the production queue, all or none, made in `style` and starting from `basis` (each the default when missing). An idea that was ordered before keeps its piece, so sending this twice is safe. Answers with the new orders.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ideaIds": {
+                    "minItems": 1,
+                    "maxItems": 48,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "style": {
+                    "type": "string",
+                    "enum": [
+                      "cutout-poster",
+                      "doodle-room",
+                      "cover-story",
+                      "swatch-deck",
+                      "photo-pinboard",
+                      "grid-reveal",
+                      "type-beat",
+                      "chat-bubble",
+                      "film-strip"
+                    ],
+                    "description": "How the piece is arranged and paced, such as cutout-poster"
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": ["template", "new"],
+                    "description": "template: start from one of the brand's approved templates, made new when none fits the message; new: made new without a template"
+                  }
+                },
+                "required": ["ideaIds"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "brandId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "itemId": {
+                            "description": "Missing on an order for ideas",
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "kind": { "type": "string", "enum": ["ideas", "make", "fix"] },
+                          "style": {
+                            "description": "How the piece is arranged and paced; missing on an order for ideas",
+                            "type": "string",
+                            "enum": [
+                              "cutout-poster",
+                              "doodle-room",
+                              "cover-story",
+                              "swatch-deck",
+                              "photo-pinboard",
+                              "grid-reveal",
+                              "type-beat",
+                              "chat-bubble",
+                              "film-strip"
+                            ]
+                          },
+                          "basis": {
+                            "description": "template or new: what the piece starts from; missing on an order for ideas",
+                            "type": "string",
+                            "enum": ["template", "new"]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                          },
+                          "attempt": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Which try this is; 0 before anyone took it"
+                          },
+                          "note": { "type": "string" },
+                          "steps": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "note": { "type": "string" }
+                              },
+                              "required": ["at", "note"],
+                              "additionalProperties": false
+                            },
+                            "description": "What the worker said it was doing, oldest first"
+                          },
+                          "plan": {
+                            "description": "What the piece is going to be, once its worker wrote it down",
+                            "type": "object",
+                            "properties": {
+                              "format": { "type": "string", "maxLength": 80 },
+                              "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                              "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                              "rejected": {
+                                "minItems": 2,
+                                "maxItems": 12,
+                                "type": "array",
+                                "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                              },
+                              "look": {
+                                "type": "object",
+                                "properties": {
+                                  "ground": {
+                                    "type": "string",
+                                    "pattern": "^#[0-9a-fA-F]{6}$",
+                                    "description": "The main ground colour"
+                                  },
+                                  "typeface": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "description": "The headline face"
+                                  },
+                                  "motion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "description": "The one way it moves"
+                                  },
+                                  "opening": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "description": "What the first picture shows"
+                                  }
+                                },
+                                "required": ["ground", "typeface", "motion", "opening"],
+                                "additionalProperties": false
+                              },
+                              "material": {
+                                "minItems": 1,
+                                "maxItems": 12,
+                                "type": "array",
+                                "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                              },
+                              "facts": {
+                                "maxItems": 12,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "says": { "type": "string", "minLength": 1, "maxLength": 300 },
+                                    "source": { "type": "string", "minLength": 1, "maxLength": 300 }
+                                  },
+                                  "required": ["says", "source"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "format",
+                              "message",
+                              "idea",
+                              "rejected",
+                              "look",
+                              "material",
+                              "facts"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "requestedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "takenAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "finishedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "brandId",
+                          "kind",
+                          "status",
+                          "attempt",
+                          "steps",
+                          "requestedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["jobs"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/workshop": {
+      "get": {
+        "summary": "What a brand's workshop holds",
+        "tags": ["content"],
+        "description": "The brand's own files, without those of the house studio.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": { "type": "string" },
+                    "byteSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "string" },
+                          "byteSize": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "sha256": { "type": "string" }
+                        },
+                        "required": ["path", "byteSize", "sha256"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["version", "byteSize", "files"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/downloads": {
+      "post": {
+        "summary": "Get an address to download a brand's workshop from",
+        "tags": ["content"],
+        "description": "A ZIP with the house studio (`guide/`, `engine/`) and the files of the brand. The address opens for 15 minutes. The same `version` is the same folder.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "downloadUrl": { "type": "string" },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "version": { "type": "string" },
+                    "byteSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "files": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The brand's own files; 0 before it has a workshop"
+                    }
+                  },
+                  "required": ["downloadUrl", "expiresAt", "version", "byteSize", "files"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/uploads": {
+      "post": {
+        "summary": "Get an address that puts one file in a brand's workshop",
+        "tags": ["content"],
+        "description": "The address takes a `PUT` of exactly the file with this SHA-256 (`application/octet-stream`, at most 50 MB) for 15 minutes and puts it at `path`, over the file that was there. With `replaces` (the SHA-256 of the file as the sender last read it, or `new`), 409 `workshop_file_changed` when another worker saved it meanwhile, here or at the PUT. 400 `path_invalid`, `path_reserved` (`engine/` and `guide/` belong to the house) or `type_not_allowed`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "Where the file lies in the folder, e.g. `pictures/hand.jpg`"
+                  },
+                  "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                  "replaces": {
+                    "anyOf": [
+                      { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                      { "type": "string", "enum": ["new"] }
+                    ]
+                  }
+                },
+                "required": ["path", "sha256"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "uploadUrl": { "type": "string" },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": ["uploadUrl", "expiresAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/file": {
+      "get": {
+        "summary": "Read a text file of a brand's workshop as it is now",
+        "tags": ["content"],
+        "description": "For a worker that adds lines to a file others change too (`STANDARD.md`, `pictures/library.json`): read it, add, and save it with `replaces` set to this `sha256`. Text files (md, txt, json, js, mjs) up to 1 MB; 400 `not_text`, 404 when there is no such file.",
+        "parameters": [
+          {
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "description": "Where the file lies in the folder, e.g. `pictures/hand.jpg`"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": { "type": "string" },
+                    "sha256": { "type": "string" },
+                    "text": { "type": "string" }
+                  },
+                  "required": ["path", "sha256", "text"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/tenants/{tenantId}/brands/{brandId}/content/channels": {
       "get": {
         "summary": "A brand's connected channels and the posts that wait for a person",

@@ -7,6 +7,10 @@ import { createResearchClient, type ResearchClient } from './research-client';
 import { createLocalSearchClient, type LocalSearchClient } from './local-search-client';
 import { createContentMediaClient, type ContentMediaClient } from './content-media-client';
 import {
+  createContentProductionClient,
+  type ContentProductionClient,
+} from './content-production-client';
+import {
   createContentPublishingClient,
   type ContentPublishingClient,
 } from './content-publishing-client';
@@ -385,6 +389,7 @@ export interface ApiClient {
   /** Media Engine L1: guardrails, kill switch, performance and budget proposals (ADR 0042). */
   readonly media: MediaClient;
   readonly contentMedia: ContentMediaClient;
+  readonly contentProduction: ContentProductionClient;
   readonly contentPublishing: ContentPublishingClient;
   /** Local Search (ADR 0050): listings, own reviews, replies, requests, area pages, GEO. */
   readonly localSearch: LocalSearchClient;
@@ -645,6 +650,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       accessToken: options.accessToken,
       fetch: options.fetch,
     }),
+    contentProduction: createContentProductionClient(client),
     contentPublishing: createContentPublishingClient(client),
     localSearch: createLocalSearchClient(client),
 

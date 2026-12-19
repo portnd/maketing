@@ -118,12 +118,16 @@ export function mediaAssetStore(trx: ScopedTransaction, tenantId: TenantId): Med
     },
 
     async usedBytes() {
-      const row = await trx
-        .selectFrom('content.media_assets')
-        .select(sql<string>`coalesce(sum(byte_size), 0)`.as('bytes'))
-        .where('tenant_id', '=', tenantId)
-        .executeTakeFirstOrThrow();
-      return Number(row.bytes);
+      let total = 0;
+      for (const table of ['content.media_assets', 'content.workshop_files'] as const) {
+        const { bytes } = await trx
+          .selectFrom(table)
+          .select(sql<string>`coalesce(sum(byte_size), 0)`.as('bytes'))
+          .where('tenant_id', '=', tenantId)
+          .executeTakeFirstOrThrow();
+        total += Number(bytes);
+      }
+      return total;
     },
 
     async insert(asset) {

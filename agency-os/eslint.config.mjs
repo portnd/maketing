@@ -36,6 +36,8 @@ export default tseslint.config(
       '**/.next/**',
       '**/next-env.d.ts',
       '.semgrep/**',
+      // Scripts for the worker's computer, with their own tests (ADR 0063).
+      'modules/studio/kit/**',
     ],
   },
   js.configs.recommended,
@@ -147,6 +149,30 @@ export default tseslint.config(
   {
     files: ['**/*.mjs', '**/*.cjs'],
     ...tseslint.configs.disableTypeChecked,
+  },
+  {
+    // The helper on the computer that has Claude (ADR 0066): plain Node, its own composition root.
+    files: ['apps/production-helper/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        AbortController: 'readonly',
+        AbortSignal: 'readonly',
+        URL: 'readonly',
+      },
+    },
+    rules: {
+      'no-restricted-properties': 'off',
+      'no-restricted-syntax': 'off',
+      // a service with no terminal: its console is the log launchd keeps
+      'no-console': 'off',
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      '@typescript-eslint/explicit-module-boundary-types': 'off',
+    },
   },
   {
     files: ['**/*.cjs'],

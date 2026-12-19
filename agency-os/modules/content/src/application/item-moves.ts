@@ -1,6 +1,8 @@
 import { expectOk, type JsonObject } from '@agency-os/kernel';
 import type { Actor, ContentCommand, ContentItem } from '../domain/content-item.js';
 import type { GuardrailCheck } from '../domain/guardrails.js';
+import { settleJob } from '../domain/production.js';
+import { auditJob } from './production-audit.js';
 import type { ContentTransaction } from './ports.js';
 
 export const target = (item: ContentItem): { readonly type: string; readonly id: string } => ({
@@ -40,7 +42,13 @@ export function checkSummary(check: GuardrailCheck): JsonObject {
   };
 }
 
-/** Writes the moved item with its audit record (and outbox event) in the caller's transaction. */
+/** Moves after which nobody has to make the item any more (ADR 0062). */
+const CLOSES_PRODUCTION = { submit: 'done', archive: 'cancelled' } as const;
+
+/**
+ * Writes the moved item with its audit record (and outbox event) in the caller's transaction, and
+ * closes its production order when the move hands the item in or puts it away.
+ */
 export async function persistMove(
   tx: ContentTransaction,
   before: ContentItem,
@@ -50,6 +58,14 @@ export async function persistMove(
   now: Date,
 ): Promise<ContentItem> {
   const stored = await tx.items.update(moved);
+  if (command.action === 'submit' || command.action === 'archive') {
+    const job = await tx.production.openForUpdate(moved.id);
+    if (job !== undefined) {
+      const outcome = CLOSES_PRODUCTION[command.action];
+      await tx.production.update(settleJob(job, outcome, now));
+      expectOk(await auditJob(tx, job, outcome, actor, now));
+    }
+  }
   const metadata: JsonObject = {
     ...ids(moved),
     from: before.status,

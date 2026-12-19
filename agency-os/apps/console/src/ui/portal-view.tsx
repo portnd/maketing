@@ -5,7 +5,7 @@ import { bangkokDate } from '../server/booking/time';
 import type { PendingApprovals } from '../server/portal/loaders';
 import { approvalPath } from '../server/portal/handlers';
 import type { PipelineHeadline } from '../server/portal/view';
-import { Badge, Card, EmptyState, GO_CLASS, ICON, Icon } from './components';
+import { Badge, Card, CHIP_CLASS, EmptyState, GO_CLASS, ICON, Icon } from './components';
 import {
   formatAmount,
   formatDate,
@@ -36,8 +36,9 @@ export function PreviewBanner({
       role="note"
       className="border-b border-warn/40 bg-warn-soft px-4 py-2 text-center text-sm text-warn"
     >
-      คุณกำลังดูมุมมองลูกค้าในฐานะ{role} สิ่งที่เห็นและกดได้เป็นไปตามสิทธิ์ของคุณเอง ·{' '}
-      <Link href={consoleHref} className="font-medium underline">
+      คุณกำลังดูมุมมองลูกค้าในฐานะ{role} สิ่งที่เห็นและกดได้เป็นไปตามสิทธิ์ของคุณเอง{' '}
+      <Link href={consoleHref} className={`${CHIP_CLASS} ml-1 font-medium`}>
+        <Icon path={ICON.back} className="size-4" />
         กลับไปที่คอนโซล
       </Link>
     </div>

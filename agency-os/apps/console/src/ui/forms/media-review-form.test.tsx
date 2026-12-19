@@ -42,9 +42,10 @@ describe('MediaReviewForm', () => {
 });
 
 describe('MediaReviewSummary', () => {
-  it('says that nobody looked yet', () => {
+  it('says that no look is needed before the team (19 Dec 2026)', () => {
     render(<MediaReviewSummary review={{ status: 'missing', hasSound: false }} />);
-    expect(screen.getByText('ยังไม่ได้ตรวจ')).toBeTruthy();
+    expect(screen.getByText('ไม่มีผลตรวจ')).toBeTruthy();
+    expect(screen.getByText(/ไม่ต้องรอผลตรวจก่อนส่ง/)).toBeTruthy();
   });
 
   it('shows the scores, the sound, the note and what to fix', () => {

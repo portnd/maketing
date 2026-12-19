@@ -1,0 +1,24 @@
+{
+  "name": "@agency-os/studio",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The house studio (ADR 0063): the guide and the tools a worker needs to make a brand's content, packed into every workshop download.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@agency-os/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "kit"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run && node --test 'kit/engine/test/*.test.mjs'",
+    "test:coverage": "vitest run --coverage && node --test 'kit/engine/test/*.test.mjs'"
+  }
+}

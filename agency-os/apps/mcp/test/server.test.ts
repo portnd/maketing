@@ -112,6 +112,7 @@ describe('MCP server over HTTP', () => {
       'add_contact',
       'add_finding_evidence',
       'add_promotion',
+      'add_workshop_file',
       'assign_gap_topic',
       'capture_baseline',
       'capture_geo_baseline',
@@ -186,6 +187,7 @@ describe('MCP server over HTTP', () => {
       'propose_lesson_retirement',
       'propose_persona',
       'read_brand_document',
+      'read_workshop_file',
       'recommend_next_tests',
       'record_competitor',
       'record_competitor_gap',
@@ -202,8 +204,11 @@ describe('MCP server over HTTP', () => {
       'record_rating_snapshot',
       'record_trend_signal',
       'record_unanswered_question',
+      'report_production_job',
       'save_brand_profile_draft',
+      'save_content_ideas',
       'save_launch_intake',
+      'save_production_plan',
       'save_research_scope',
       'search_brand_documents',
       'send_opportunity_to_content',
@@ -214,6 +219,7 @@ describe('MCP server over HTTP', () => {
       'submit_for_approval',
       'submit_gap_document',
       'submit_research_for_approval',
+      'take_production_job',
       'update_content_draft',
       'update_gbp_location',
       'update_promotion',
@@ -237,6 +243,11 @@ describe('MCP server over HTTP', () => {
       'describe_content_media',
       'set_content_item_media',
       'record_media_review',
+      'take_production_job',
+      'report_production_job',
+      'save_production_plan',
+      'add_workshop_file',
+      'save_content_ideas',
       'add_brand_document',
       'add_contact',
       'create_account',
@@ -1269,6 +1280,27 @@ describe('MCP server over HTTP', () => {
     await client.close();
   });
 
+  it('offers the night shift with safe caps', async () => {
+    const client = await connect(await issuer.token());
+    const text = async (args: Record<string, string>) => {
+      const prompt = await client.getPrompt({ name: 'night_shift', arguments: args });
+      const content = prompt.messages[0]?.content;
+      return content?.type === 'text' ? content.text : '';
+    };
+    expect(await text({ folder: '/night', clipsAtOnce: '9', ideasAtOnce: 'x' })).toContain(
+      'At most 2 workers on make and fix orders at once',
+    );
+    const custom = await text({
+      folder: '/night',
+      clipsAtOnce: '1',
+      ideasAtOnce: '0',
+      stopAt: '05:30',
+    });
+    expect(custom).toContain('At most 1 workers');
+    expect(custom).toContain('at most 0 on idea orders');
+    expect(custom).toContain('After 05:30');
+  });
+
   it('offers the draft_brand_profile prompt with the reviewed drafting rules', async () => {
     const client = await connect(await issuer.token());
     const { prompts } = await client.listPrompts();
@@ -1281,6 +1313,7 @@ describe('MCP server over HTTP', () => {
       'draft_outreach_message',
       'draft_proposal',
       'launch_intake',
+      'night_shift',
       'onboard_brand',
       'produce_media',
       'progress_report',

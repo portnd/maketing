@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import type { FormState } from '../server/actions/form-state';
 import * as content from '../server/actions/content-handlers';
 import { reviewContentMedia, setContentMedia } from '../server/actions/content-media-handlers';
+import * as production from '../server/actions/content-production-handlers';
 import * as publishing from '../server/actions/content-publishing-handlers';
 import * as feedback from '../server/actions/feedback-handlers';
 import * as growth from '../server/actions/growth-handlers';
@@ -411,13 +412,77 @@ export async function markNotPostedAction(
   return finish(await publishing.markNotPosted(await requireApi('/'), tenantId, brandId, itemId));
 }
 
-export async function orderContentAction(
+// The production queue and the ideas to pick from (ADR 0062).
+
+export async function askForIdeasAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await production.askForIdeas(await requireApi('/'), tenantId, brandId));
+}
+
+export async function cancelIdeasAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await production.cancelIdeas(await requireApi('/'), tenantId, brandId));
+}
+
+export async function orderPieceAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await production.orderPiece(await requireApi('/'), tenantId, brandId, itemId));
+}
+
+export async function cancelPieceAction(
+  tenantId: string,
+  brandId: string,
+  itemId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await production.cancelPiece(await requireApi('/'), tenantId, brandId, itemId));
+}
+
+/** Connects a computer that starts Claude; its key comes back in the state, only this once. */
+export async function connectHelperAction(
+  tenantId: string,
+  brandId: string,
+  _previous: production.HelperKeyState,
+  form: FormData,
+): Promise<production.HelperKeyState> {
+  const outcome = await production.connectHelper(await requireApi('/'), tenantId, brandId, form);
+  if (outcome.revalidate !== undefined) revalidatePath(outcome.revalidate);
+  return outcome.state;
+}
+
+export async function disconnectHelperAction(
+  tenantId: string,
+  brandId: string,
+  helperId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await production.disconnectHelper(await requireApi('/'), tenantId, brandId, helperId),
+  );
+}
+
+export async function orderIdeasAction(
   tenantId: string,
   brandId: string,
   _previous: FormState,
   form: FormData,
 ): Promise<FormState> {
-  return finish(await content.orderContentItem(await requireApi('/'), tenantId, brandId, form));
+  return finish(await production.orderIdeas(await requireApi('/'), tenantId, brandId, form));
 }
 
 export async function reviewContentAction(

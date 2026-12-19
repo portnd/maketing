@@ -24,6 +24,16 @@ import type {
   MediaMimeType,
   MediaOrigin,
   MediaReviewer,
+  IdeaGroupInput,
+  Learned,
+  PieceLook,
+  ProductionBasis,
+  ProductionKind,
+  ProductionPlan,
+  ProductionReport,
+  ProductionStatus,
+  ProductionStyle,
+  ProductionStyleId,
   MediaReviewInput,
   MediaReviewStatus,
   MediaScores,
@@ -1458,6 +1468,257 @@ export interface MediaReviewStateDto {
     readonly note?: string;
     readonly createdAt: string;
   };
+}
+
+export interface WorkshopFileDto {
+  readonly path: string;
+  readonly byteSize: number;
+  readonly sha256: string;
+}
+
+/** The brands' workshops (ADR 0063): the folder that travels with every order. */
+export interface ContentWorkshopPort {
+  describe(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<
+    Result<
+      { readonly version: string; readonly byteSize: number; readonly files: WorkshopFileDto[] },
+      AppError
+    >
+  >;
+  createDownload(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<
+    Result<
+      {
+        readonly downloadUrl: string;
+        readonly expiresAt: string;
+        readonly version: string;
+        readonly byteSize: number;
+        readonly files: number;
+      },
+      AppError
+    >
+  >;
+  createUpload(
+    scope: TenantAccessScope,
+    brandId: string,
+    file: {
+      readonly path: string;
+      readonly sha256: string;
+      /** The SHA-256 of the file it replaces as last read, or `new`; left out, nothing is checked. */
+      readonly replaces?: string;
+    },
+  ): Promise<Result<{ readonly uploadUrl: string; readonly expiresAt: string }, AppError>>;
+  /** A text file of the brand's workshop as it is now. */
+  readText(
+    scope: TenantAccessScope,
+    brandId: string,
+    path: string,
+  ): Promise<
+    Result<{ readonly path: string; readonly sha256: string; readonly text: string }, AppError>
+  >;
+  /**
+   * Undefined when the ticket is forged, damaged or expired. Files whose SHA-256 is in `have` are
+   * left out of the ZIP; its `.workshop.json` lists them all.
+   */
+  open(
+    ticket: string,
+    have?: readonly string[],
+  ): Promise<
+    | Result<{ readonly byteSize: number; readonly body: AsyncIterable<Uint8Array> }, AppError>
+    | undefined
+  >;
+  acceptUpload(
+    ticket: string,
+    body: AsyncIterable<Uint8Array>,
+  ): Promise<Result<WorkshopFileDto, AppError> | undefined>;
+}
+
+/** What a piece is going to be (ADR 0062). */
+export interface ProductionPlanDto {
+  /** Empty for plans saved before the format was asked for. */
+  readonly format: string;
+  readonly message: string;
+  readonly idea: string;
+  readonly rejected: string[];
+  readonly look: PieceLook;
+  readonly material: string[];
+  readonly facts: { readonly says: string; readonly source: string }[];
+}
+
+export interface ProductionJobDto {
+  readonly id: string;
+  readonly brandId: string;
+  /** Missing on an order for ideas, which is for the whole brand. */
+  readonly itemId?: string;
+  readonly kind: ProductionKind;
+  /** How the piece is arranged and paced; missing on an order for ideas. */
+  readonly style?: ProductionStyleId;
+  /** Whether the piece starts from a template or is made new; missing on an order for ideas. */
+  readonly basis?: ProductionBasis;
+  readonly status: ProductionStatus;
+  /** Which try this is; a worker sends it back with every report. */
+  readonly attempt: number;
+  readonly note?: string;
+  /** What the worker said it was doing, oldest first. */
+  readonly steps: { readonly at: string; readonly note: string }[];
+  /** What the piece is going to be, once its worker wrote it down. */
+  readonly plan?: ProductionPlanDto;
+  readonly requestedAt: string;
+  readonly takenAt?: string;
+  readonly finishedAt?: string;
+}
+
+export interface ContentIdeaDto {
+  readonly id: string;
+  readonly audience: ContentAudience;
+  readonly personaId?: string;
+  readonly title: string;
+  readonly hook: string;
+  readonly hookType?: HookType;
+  readonly goal?: ContentGoal;
+  readonly reason: string;
+  readonly brief: string;
+  readonly sources: string[];
+  /** The piece it became, once ordered. */
+  readonly itemId?: string;
+}
+
+export interface IdeaBoardDto {
+  readonly batch: {
+    readonly id: string;
+    readonly createdAt: string;
+    readonly learned: { readonly [K in keyof Learned]: string[] };
+    readonly groups: { readonly name: string; readonly ideas: ContentIdeaDto[] }[];
+  } | null;
+  readonly research: ProductionJobDto | null;
+}
+
+/** Ideas to pick from, as the HTTP layer sees them (ADR 0062). */
+export interface ContentIdeasPort {
+  board(scope: TenantAccessScope, brandId: string): Promise<Result<IdeaBoardDto, AppError>>;
+  research(scope: TenantAccessScope, brandId: string): Promise<Result<ProductionJobDto, AppError>>;
+  cancelResearch(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<ProductionJobDto, AppError>>;
+  save(
+    scope: TenantAccessScope,
+    brandId: string,
+    found: {
+      readonly jobId: string;
+      readonly attempt: number;
+      readonly learned: Learned;
+      readonly groups: readonly IdeaGroupInput[];
+    },
+  ): Promise<Result<{ readonly saved: number }, AppError>>;
+  /** Every new piece is made in `style`, starting from `basis`; each the default when missing. */
+  order(
+    scope: TenantAccessScope,
+    brandId: string,
+    ideaIds: readonly string[],
+    style?: ProductionStyle,
+    basis?: ProductionBasis,
+  ): Promise<Result<ProductionJobDto[], AppError>>;
+}
+
+/** The production queue as the HTTP layer sees it (ADR 0062). */
+export interface ContentProductionPort {
+  plan(
+    scope: TenantAccessScope,
+    brandId: string,
+    jobId: string,
+    planned: { readonly attempt: number; readonly plan: ProductionPlan },
+  ): Promise<Result<ProductionJobDto, AppError>>;
+  queue(scope: TenantAccessScope, brandId: string): Promise<Result<ProductionJobDto[], AppError>>;
+  state(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<ProductionJobDto | null, AppError>>;
+  /**
+   * Without `style` or `basis`, the item is made in the style and from the basis of its last
+   * order, else the default.
+   */
+  order(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+    style?: ProductionStyle,
+    basis?: ProductionBasis,
+  ): Promise<Result<ProductionJobDto, AppError>>;
+  cancel(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+  ): Promise<Result<ProductionJobDto, AppError>>;
+  /** `kinds` keeps to orders of those kinds. */
+  take(
+    scope: TenantAccessScope,
+    kinds?: readonly ('ideas' | 'make' | 'fix')[],
+  ): Promise<Result<ProductionJobDto | null, AppError>>;
+  report(
+    scope: TenantAccessScope,
+    brandId: string,
+    jobId: string,
+    report: ProductionReport & { readonly attempt: number },
+  ): Promise<Result<ProductionJobDto, AppError>>;
+}
+
+/** A computer that starts Claude when an order waits (ADR 0062), as the console lists it. */
+export interface ProductionHelperDto {
+  readonly id: string;
+  readonly name: string;
+  readonly createdAt: string;
+  readonly lastSeenAt?: string;
+  readonly online: boolean;
+}
+
+/** Whether the workspace has a computer on, and where its waiting orders stand. */
+export interface HelperPresenceDto {
+  readonly online: boolean;
+  readonly lastSeenAt?: string;
+  readonly diskFreeGb?: number;
+  readonly running?: number;
+  /** The workspace's orders a worker could take now, oldest first, at most 100. */
+  readonly waitingJobIds: string[];
+}
+
+/** An order a helper is told about: enough to start Claude, nothing it could act on alone. */
+export interface WaitingJobDto {
+  readonly id: string;
+  readonly kind: 'ideas' | 'make' | 'fix';
+  readonly brandId: string;
+  readonly itemId?: string;
+}
+
+/** The helper a key belongs to, once the key was checked. */
+export interface HelperCaller {
+  readonly helperId: string;
+  readonly tenantId: TenantId;
+}
+
+export interface ContentProductionHelperPort {
+  /** The key is in this answer only. */
+  connect(
+    scope: TenantAccessScope,
+    name: string,
+  ): Promise<
+    Result<{ readonly id: string; readonly name: string; readonly token: string }, AppError>
+  >;
+  revoke(scope: TenantAccessScope, helperId: string): Promise<Result<void, AppError>>;
+  list(scope: TenantAccessScope): Promise<Result<ProductionHelperDto[], AppError>>;
+  presence(scope: TenantAccessScope): Promise<Result<HelperPresenceDto, AppError>>;
+  /** `UNAUTHENTICATED`, with nothing about why, for an unknown or revoked key. */
+  authenticate(token: string): Promise<Result<HelperCaller, AppError>>;
+  wait(
+    caller: HelperCaller,
+    heartbeat: { readonly running: number; readonly diskFreeGb: number },
+    options: { readonly signal: AbortSignal; readonly holdMs: number; readonly intervalMs: number },
+  ): Promise<Result<WaitingJobDto[], AppError>>;
 }
 
 export interface ContentMediaPort {
