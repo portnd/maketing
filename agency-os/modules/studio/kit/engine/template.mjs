@@ -11,16 +11,99 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
+// the words a place of each house world sets, as paths into the place: `lines[].me` is the `me` of every line that
+// has one, `items[]` every item. Everything else of a place (pictures, points, beats, cells, places) is proven and
+// stays. A world not listed has the cut's three.
 const TEXT = ['head', 'accent', 'line'];
-// how much longer than the approved words new words may be: the place was proven for that length
-const ROOM = { head: 2, accent: 0, line: 2 };
+export const WORDS = {
+  cut: TEXT,
+  doodle: TEXT,
+  filmstrip: TEXT,
+  cover: [
+    ...TEXT,
+    'mast',
+    'issue[]',
+    'lines[].big',
+    'lines[].head',
+    'lines[].body',
+    'flash.top',
+    'flash.big',
+    'flash.bottom',
+    'kicker',
+    'big',
+    'unit',
+    'body',
+  ],
+  // the swatch names are words; their points (`at`, `where`) belong to the picture and come with it
+  swatch: [...TEXT, 'name', 'what', 'price', 'unit', 'swatches[].name'],
+  pinboard: [...TEXT, 'prints[].note', 'price', 'unit'],
+  // `{ shop: "typing" }` is a bubble being typed, no words
+  chat: ['head', 'accent.text', 'lines[].me', 'lines[].shop'],
+  type: [...TEXT, 'over', 'under'],
+  grid: [
+    'line',
+    'cells[].word',
+    'cells[].accent',
+    'cells[].big',
+    'cells[].unit',
+    'cells[].label',
+    'cells[].title',
+    'cells[].items[]',
+  ],
+};
+// how much longer than the approved words new words may be: the place was proven for that length (an accent word,
+// a unit and a chat accent not at all; any other words two letters)
+const ROOM = { accent: 0, text: 0, unit: 0 };
+const roomOf = (key) => ROOM[key] ?? 2;
 const chars = (s) => [...String(s ?? '').normalize('NFC')].filter((c) => !/\p{M}/u.test(c)).length;
+const worldOf = (t) => t.world ?? 'cut';
+
+/** The word slots of a place: [{ at: 'lines.1.shop', path: ['lines', 1, 'shop'], key: 'shop', value }], in the
+ * order its world lists them; only those the place has, holding words. */
+export function slots(c, world = 'cut') {
+  const out = [];
+  const walk = (v, parts, path) => {
+    if (!parts.length) {
+      const key = [...path].reverse().find((x) => typeof x === 'string');
+      if (typeof v === 'string' && !(key === 'shop' && v === 'typing'))
+        out.push({ at: path.join('.'), path, key, value: v });
+      return;
+    }
+    const [head, ...rest] = parts,
+      list = head.endsWith('[]'),
+      k = list ? head.slice(0, -2) : head,
+      x = v?.[k];
+    if (list) {
+      if (Array.isArray(x)) x.forEach((y, i) => walk(y, rest, [...path, k, i]));
+    } else if (x != null) walk(x, rest, [...path, k]);
+  };
+  for (const w of WORDS[world] ?? TEXT) walk(c, w.split('.'), []);
+  return out;
+}
+const get = (o, path) => path.reduce((v, k) => (v == null ? undefined : v[k]), o);
+const set = (o, path, value) => {
+  let v = o;
+  path.forEach((k, i) => {
+    if (i === path.length - 1) v[k] = value;
+    else {
+      if (v[k] == null) v[k] = typeof path[i + 1] === 'number' ? [] : {};
+      v = v[k];
+    }
+  });
+};
+// every value a fill gives for a place, as paths: what is not a word slot (or its `pic`) cannot change
+const leaves = (v, path = []) =>
+  v != null && typeof v === 'object'
+    ? Object.entries(v).flatMap(([k, x]) => leaves(x, [...path, Array.isArray(v) ? +k : k]))
+    : v == null
+      ? []
+      : [path];
 
 /** The length each word slot of a template allows: the approved words' own, plus a little room. */
 export function limits(t) {
   return t.cut.map((c, i) =>
     Object.fromEntries(
-      TEXT.filter((k) => c[k] != null).map((k) => [k, t.max?.[i]?.[k] ?? chars(c[k]) + ROOM[k]]),
+      slots(c, worldOf(t)).map((s) => [s.at, t.max?.[i]?.[s.at] ?? chars(s.value) + roomOf(s.key)]),
     ),
   );
 }
@@ -37,7 +120,18 @@ export const ownWords = (t) => ({
   job: 'lock',
   facts: ['place'],
   caption: 'lock',
-  cut: t.cut.map((c) => Object.fromEntries(TEXT.filter((k) => c[k] != null).map((k) => [k, c[k]]))),
+  cut: t.cut.map((c) => {
+    const w = {};
+    for (const s of slots(c, worldOf(t))) set(w, s.path, s.value);
+    // a line or cell without words is still a place in its list: {} keeps the others' places
+    const holes = (v) => {
+      if (Array.isArray(v))
+        for (let i = 0; i < v.length; i++) v[i] = v[i] === undefined ? {} : holes(v[i]);
+      else if (v && typeof v === 'object') for (const k of Object.keys(v)) v[k] = holes(v[k]);
+      return v;
+    };
+    return holes(w);
+  }),
 });
 
 /** A template with the places film.mjs --places found for its own words: { feed: [...], story: [...] }. */
@@ -52,9 +146,14 @@ export function lockPlaces(t, found) {
   };
 }
 
+// what a proven picture brings to its place, replacing the approved picture's own: where it stands, and in a
+// swatch deck the points its strips' colours are read from (a new picture needs new points)
+const PLACED = ['at', 'spot', 'k', 'flip', 'zoom', 'cut', 'place', 'swatches'];
+
 /** A post from a template and a fill: { post } or { faults }. Nothing but words and proven pictures may change. */
 export function fill(t, f) {
   const faults = [],
+    world = worldOf(t),
     lim = limits(t),
     words = f.cut ?? [];
   if (words.length !== t.cut.length)
@@ -63,36 +162,19 @@ export function fill(t, f) {
     );
   for (const k of ['id', 'job', 'facts', 'caption'])
     if (f[k] == null || f[k] === '') faults.push(`the fill has no "${k}"`);
-  const cut = t.cut.map((c, i) => {
-    const w = words[i] ?? {},
-      out = { ...c };
-    for (const k of Object.keys(w))
-      if (!TEXT.includes(k) && k !== 'pic')
-        faults.push(
-          `place ${i} (${c.scene}): "${k}" cannot change; only the words and a proven picture can`,
-        );
-    for (const k of TEXT) {
-      if (c[k] == null) {
-        if (w[k] != null)
-          faults.push(`place ${i} (${c.scene}) has no ${k} in the approved piece: leave it out`);
-        continue;
-      }
-      if (w[k] == null || !String(w[k]).trim()) {
-        faults.push(`place ${i} (${c.scene}) needs its ${k}: the approved piece has one there`);
-        continue;
-      }
-      if (chars(w[k]) > lim[i][k])
-        faults.push(
-          `place ${i} (${c.scene}): the ${k} "${w[k]}" has ${chars(w[k])} letters; this place was proven for ${lim[i][k]} at most: say it shorter`,
-        );
-      out[k] = w[k];
-    }
-    return out;
-  });
-  // a picture is chosen on a page; the closes after it show the same picture, as in the approved piece
+  const cut = t.cut.map((c) => structuredClone(c));
+  // a picture is chosen on a place; the places after it that show the same picture follow it, as in the approved
+  // piece: in the cut its closes, in the other worlds every place in a row that shows it (a swatch hook, its
+  // offer and its close; a doodle room and its sign)
   for (let i = 0; i < t.cut.length; i++) {
     const want = words[i]?.pic;
     if (!want || want === t.cut[i].pic) continue;
+    if (!t.cut[i].pic && !t.choices?.[i]?.length) {
+      faults.push(
+        `place ${i} (${t.cut[i].scene}): its pictures are part of the approved piece and cannot change here`,
+      );
+      continue;
+    }
     const o = choicesAt(t, i).find((x) => x.pic === want);
     if (!o) {
       faults.push(
@@ -102,15 +184,59 @@ export function fill(t, f) {
       );
       continue;
     }
+    if (t.cut[i].swatches && o.swatches?.length !== t.cut[i].swatches.length) {
+      faults.push(
+        `place ${i}: "${want}" has no ${t.cut[i].swatches.length} swatch points of its own proven there: the strips' colours are read from the picture, so a new picture needs its own points`,
+      );
+      continue;
+    }
     const was = t.cut[i].pic;
-    for (let j = i; j < t.cut.length && (j === i || t.cut[j].scene === 'close'); j++)
+    for (
+      let j = i;
+      j < t.cut.length &&
+      (j === i || (was && (world === 'cut' ? t.cut[j].scene === 'close' : t.cut[j].pic === was)));
+      j++
+    )
       if (t.cut[j].pic === was) {
-        for (const k of ['at', 'spot', 'k', 'flip', 'zoom', 'cut', 'place']) delete cut[j][k];
-        Object.assign(cut[j], j === i ? o : { ...(o.close ?? {}) }, { pic: want });
+        for (const k of PLACED) delete cut[j][k];
+        Object.assign(cut[j], structuredClone(j === i ? o : { ...(o.close ?? {}) }), { pic: want });
         delete cut[j].close;
       }
   }
-  if (faults.length) return { faults };
+  t.cut.forEach((c, i) => {
+    const w = words[i] ?? {},
+      own = slots(c, world),
+      top = (WORDS[world] ?? TEXT).filter((k) => !/[.[]/.test(k)),
+      // the lists and groups that hold words (a chat's lines, a grid's cells): inside them only the words change
+      roots = (WORDS[world] ?? TEXT).map((k) => k.split(/[.[]/)[0]),
+      at = new Set(own.map((s) => s.at));
+    for (const path of leaves(w)) {
+      const name = path.join('.');
+      // a headline where the approved piece had none is answered below
+      if (name === 'pic' || at.has(name) || (path.length === 1 && top.includes(name))) continue;
+      faults.push(
+        roots.includes(path[0]) && path.length > 1
+          ? `place ${i} (${c.scene}): "${name}" is no word of the approved piece: give only ${[...at].join(', ')}`
+          : `place ${i} (${c.scene}): "${path[0]}" cannot change; only the words and a proven picture can`,
+      );
+    }
+    for (const k of top)
+      if (c[k] == null && w[k] != null)
+        faults.push(`place ${i} (${c.scene}) has no ${k} in the approved piece: leave it out`);
+    for (const s of own) {
+      const v = get(w, s.path);
+      if (v == null || !String(v).trim()) {
+        faults.push(`place ${i} (${c.scene}) needs its ${s.at}: the approved piece has one there`);
+        continue;
+      }
+      if (chars(v) > lim[i][s.at])
+        faults.push(
+          `place ${i} (${c.scene}): the ${s.at} "${v}" has ${chars(v)} letters; this place was proven for ${lim[i][s.at]} at most: say it shorter`,
+        );
+      set(cut[i], s.path, v);
+    }
+  });
+  if (faults.length) return { faults: [...new Set(faults)] };
   const post = {
     id: f.id,
     job: f.job,
@@ -120,7 +246,7 @@ export function fill(t, f) {
     music: t.music,
     format: t.format,
     // a template is a piece of one house world (`cut` unless it says)
-    world: t.world ?? 'cut',
+    world,
     allow: [],
     template: t.name,
     look: t.look,
@@ -151,8 +277,8 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
                   .map((x) => x.pic)
                   .join(' | ')}`
               : '') +
-            TEXT.filter((k) => c[k] != null)
-              .map((k) => `  ${k} ≤${lim[i][k]} ("${c[k]}")`)
+            slots(c, t.world ?? 'cut')
+              .map((x) => `  ${x.at} ≤${lim[i][x.at]} ("${x.value}")`)
               .join(''),
         ),
       );

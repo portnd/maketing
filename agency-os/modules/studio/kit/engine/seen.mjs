@@ -10,7 +10,9 @@ export function checkFilm(post, info, lib, songs, brand = {}) {
     shown = info.pictures.some(
       (p) => lib[p]?.kind === 'work' || lib[p]?.hero === true || lib[p]?.nails === true,
     );
-  // a brand whose look is locked (brand.json look.scenes) is made in a house world, never drawn anew (ADR 0061)
+  // a brand whose look is locked (brand.json look.scenes: its kit of colours, faces, caption box and tag, and its
+  // approved scenes) is made in a house world, any of them, chosen by the order's style; never in a world drawn anew
+  // (ADR 0061; the founder chose all eight new styles for a locked brand, 20 Dec 2026)
   if (brand.look?.scenes && !isHouse(post.world))
     out.push(
       `this brand's look is locked: make the piece in a house world (${Object.keys(HOUSE_WORLDS)

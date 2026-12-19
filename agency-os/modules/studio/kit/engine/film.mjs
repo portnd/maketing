@@ -18,6 +18,7 @@ import {
   checkBrand,
   wordsByPicture,
   checkSitters,
+  picsOf,
 } from './check.mjs';
 import { tool, chrome } from './setup.mjs';
 import { checkPace, checkSlow, checkStill, play, songBeats, runs as runsOf } from './pace.mjs';
@@ -310,11 +311,15 @@ try {
         // which place of the cut sheet the picture shows, for make.mjs to choose what is handed in
         const at = (info.scenes ?? []).findIndex(([, from, to]) => b >= from && b < to),
           place = at < 0 ? (info.scenes ?? []).length - 1 : at;
+        // a grid page has no picture of its own: its cells' pictures, the first as its picture
+        const c = post.cut?.[place],
+          ps = picsOf(c);
         if (place >= 0)
           shows[`${f}-${i + 1}`] = {
             place,
-            scene: post.cut?.[place]?.scene,
-            pic: post.cut?.[place]?.pic ?? null,
+            scene: c?.scene,
+            pic: ps[0] ?? null,
+            ...(!c?.pic && ps.length ? { pics: ps } : {}),
           };
         const full = await save(b, f, `${f}-${i + 1}.png`),
           m = await ev('seen()');

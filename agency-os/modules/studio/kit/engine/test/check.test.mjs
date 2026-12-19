@@ -8,6 +8,7 @@ import {
   sceneWords,
   holds,
   wordsByPicture,
+  picsOf,
 } from '../check.mjs';
 const brand = {
   contact: 'LINE',
@@ -260,4 +261,89 @@ test("a house world's scene says every word it sets: headline, accent and line f
   );
   assert.equal(first.label, 'x FACULTY');
   assert.match(hand.label, /^Full set\. ทั้งเซ็ต 2,000 บาท 2,000 Old gel off\./);
+});
+
+test('layout values of the new house worlds are no words: grounds, cell kinds, cell places, beats, film frames', () => {
+  // a type page's ground and a grid cell's kind, place and beat never stand on screen
+  assert.deepEqual(sceneWords({ scene: 'words', ground: 'ink', head: '750', over: 'ONE PRICE.' }), [
+    '750',
+    'ONE PRICE.',
+  ]);
+  assert.deepEqual(
+    sceneWords({
+      scene: 'page',
+      line: 'ทั้งเซ็ต 2,000 บาท',
+      cells: [
+        { kind: 'number', cell: [0, 0, 1, 1], ground: 'ink', beat: 1, big: '2,000', unit: 'บาท' },
+        { kind: 'word', cell: [1, 0], ground: 'signature', word: 'ALL/IN.' },
+        { kind: 'list', cell: [0, 1, 1, 2], items: ['ล้างสีเก่า', 'Care Gel'] },
+        { kind: 'cutout', cell: [1, 1, 1, 2], pic: 'hand' },
+      ],
+    }),
+    ['ทั้งเซ็ต 2,000 บาท', '2,000', 'บาท', 'ALL/IN.', 'ล้างสีเก่า', 'Care Gel'],
+  );
+  // a film strip's frames are picture ids, its mark a place; a chat's typing bubble has no words, its lines do
+  assert.deepEqual(
+    sceneWords({
+      scene: 'roll',
+      strips: [[{ pic: 'a', ground: true }, 'b'], ['c']],
+      mark: [0, 0],
+      head: 'Pick',
+      accent: 'yours.',
+    }),
+    ['Pick', 'yours.'],
+  );
+  assert.deepEqual(
+    sceneWords({
+      scene: 'chat',
+      headAt: 3,
+      lines: [{ me: 'สวัสดีค่ะ', at: 0.2 }, { shop: 'typing' }, { pic: 'hand', focus: [1, 2] }],
+      accent: { text: 'None.', on: 0 },
+    }),
+    ['None.', 'สวัสดีค่ะ'],
+  );
+});
+
+test("a grid page's words stand on the pictures of its cells; the cut's pages keep theirs", () => {
+  assert.deepEqual(picsOf({ scene: 'page', pic: 'p' }), ['p']);
+  assert.deepEqual(
+    picsOf({ cells: [{ kind: 'word' }, { pic: 'a' }, { pic: 'b' }, { pic: 'a' }] }),
+    ['a', 'b'],
+  );
+  assert.deepEqual(picsOf({ scene: 'sign' }), []);
+  assert.deepEqual(picsOf(undefined), []);
+  const post = {
+    world: 'grid',
+    cut: [
+      {
+        scene: 'page',
+        line: 'Holiday มี 18 ลาย',
+        cells: [
+          { kind: 'word', cell: [0, 0, 2, 1], word: 'Holiday', accent: 'set.' },
+          { kind: 'cutout', cell: [0, 1, 1, 2], pic: 'sit' },
+        ],
+      },
+      {
+        scene: 'page',
+        line: 'ทั้งเซ็ต 2,000 บาท',
+        cells: [
+          { kind: 'number', cell: [0, 0], ground: 'ink', big: '2,000', unit: 'บาท' },
+          { kind: 'photo', cell: [1, 0], pic: 'shop' },
+          { kind: 'cutout', cell: [0, 1, 1, 2], pic: 'hand' },
+        ],
+      },
+      { scene: 'sign', pic: 'sit' },
+    ],
+  };
+  const [sit, shop, hand] = wordsByPicture(
+    post,
+    ['sit', 'shop', 'hand'],
+    ['Holiday', 'ทั้งเซ็ต 2,000 บาท', 'Faculty'],
+  );
+  assert.equal(sit.label, 'Holiday มี 18 ลาย Holiday set. Faculty');
+  // the price is said with the words that name what it buys, on every picture of its page
+  assert.equal(shop.label, 'ทั้งเซ็ต 2,000 บาท 2,000 บาท');
+  assert.equal(hand.label, shop.label);
+  // and no layout value is read as a word on a picture
+  assert.doesNotMatch(sit.label + shop.label, /ink|number|cutout/);
 });

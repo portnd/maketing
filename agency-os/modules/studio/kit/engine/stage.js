@@ -304,6 +304,75 @@ window.ready = () =>
   )
     .then(() => document.fonts.ready)
     .then(() => new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(() => q(1)))));
+// The part of an element's box `g` (on the page; `w` x `h` its own CSS size) that a clip-path leaves on show, as
+// [left, top, right, bottom]: inset() in px or % of its own box, a polygon() by the bounds of its points; any other
+// shape (a circle, a url()) is taken as the whole box, never less. A transform on the element only scales it here.
+const clipPathBox = (cp, g, w, h) => {
+  const all = [g.left, g.top, g.right, g.bottom];
+  if (!cp || cp === 'none') return all;
+  const sx = w ? g.width / w : 1,
+    sy = h ? g.height / h : 1,
+    len = (v, of) => (/%$/.test(v) ? (parseFloat(v) / 100) * of : parseFloat(v) || 0),
+    m = cp.match(/^\s*(inset|polygon)\((.*)\)\s*$/);
+  if (!m) return all;
+  if (m[1] === 'inset') {
+    const v = m[2]
+        .split(/\s+round\s+/)[0]
+        .trim()
+        .split(/\s+/),
+      [t, r = t, b = t, l = r] = v;
+    return [
+      g.left + len(l, w) * sx,
+      g.top + len(t, h) * sy,
+      g.right - len(r, w) * sx,
+      g.bottom - len(b, h) * sy,
+    ];
+  }
+  const pts = m[2]
+    .replace(/^\s*(nonzero|evenodd)\s*,/, '')
+    .split(',')
+    .map((q) => q.trim().split(/\s+/));
+  const xs = pts.map(([x]) => g.left + len(x, w) * sx),
+    ys = pts.map(([, y]) => g.top + len(y, h) * sy);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+};
+// what is left of a box [l, t, r, b] inside every clip [l, t, r, b] and the frame, as [l, t, r, b]; an empty box
+// has its right at its left and its foot at its top
+const clipTo = (box, clips, fw, fh) => {
+  const [l, t, r, b] = [...clips, [0, 0, fw, fh]].reduce(
+    (a, c) => [
+      Math.max(a[0], c[0]),
+      Math.max(a[1], c[1]),
+      Math.min(a[2], c[2]),
+      Math.min(a[3], c[3]),
+    ],
+    box,
+  );
+  return [l, t, Math.max(l, r), Math.max(t, b)];
+};
+// the clips a picture lies under: its own clip-path and those of the boxes round it, and every box round it that
+// hides what overflows it (a grid cell, a type window, a film frame, a chat bubble), up to the canvas
+const clipsOf = (e) => {
+  const out = [];
+  for (let p = e; p && p !== r; p = p.parentElement) {
+    const cs = getComputedStyle(p),
+      g = p.getBoundingClientRect();
+    if (cs.clipPath && cs.clipPath !== 'none')
+      out.push(clipPathBox(cs.clipPath, g, p.offsetWidth, p.offsetHeight));
+    if (p !== e) {
+      const ox = cs.overflowX !== 'visible',
+        oy = cs.overflowY !== 'visible';
+      if (ox || oy)
+        out.push([
+          ox ? g.left : -Infinity,
+          oy ? g.top : -Infinity,
+          ox ? g.right : Infinity,
+          oy ? g.bottom : Infinity,
+        ]);
+    }
+  }
+  return out;
+};
 // what stands on the canvas now: words with the box of their letters, pictures with their enlargement
 window.seen = () => {
   const words = [...r.querySelectorAll('.t')]
@@ -347,9 +416,11 @@ window.seen = () => {
     for (let p = e; p && p !== r; p = p.parentElement)
       if (+getComputedStyle(p).opacity < 0.5 || getComputedStyle(p).visibility === 'hidden')
         seen = false;
-    // how much of the frame the picture covers where it can be seen, 0 when it is off the page
-    const w = Math.max(0, Math.min(g.right, F.w) - Math.max(g.left, 0)),
-      h = Math.max(0, Math.min(g.bottom, F.h) - Math.max(g.top, 0));
+    // how much of the frame the picture covers where it can be seen, 0 when it is off the page: only what its
+    // cell, window or frame leaves on show counts, not the whole picture behind them
+    const [cl0, ct0, cr0, cb0] = clipTo([g.left, g.top, g.right, g.bottom], clipsOf(e), F.w, F.h),
+      w = cr0 - cl0,
+      h = cb0 - ct0;
     return {
       id: e.dataset.pic,
       k: g.width && (+e.dataset.k * 1200) / e.naturalWidth,
