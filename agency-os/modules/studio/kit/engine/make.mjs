@@ -8,28 +8,32 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { fill } from './template.mjs';
 
-/** The stills to hand in, as their files' names without extension: the shop's own work first, then the page that
- * makes the offer (the last before the sign), then the first page, then the other pages, each whole; each kind
- * in the order of the film. stills: report.json's { 'feed-1': { place, scene, pic } }; lib: pictures/library.json. */
-export function choose(stills, lib, counts = { feed: 3, story: 2 }) {
-  const out = {};
+/** The stills to hand in, as their files' names without extension, each a whole page: the page that makes the
+ * offer (the last whose words carry a number: a price, an hour), the page after it, which says what that buys,
+ * the shop's own work, the first page, then the other pages; each kind in the order of the film. stills:
+ * report.json's { 'feed-1': { place, scene, pic } }; lib: pictures/library.json; says: the words of each place. */
+export function choose(stills, lib, counts = { feed: 3, story: 2 }, says = []) {
+  const out = {},
+    number = /[0-9๐-๙]/;
   for (const [kind, n] of Object.entries(counts)) {
     const all = Object.entries(stills)
       .filter(([name]) => name.startsWith(kind + '-'))
       .map(([name, s]) => ({ name, n: Number(name.split('-')[1]), ...s }))
       .sort((a, b) => a.n - b.n);
-    const pages = all.filter((s) => s.scene !== 'sign');
+    const pages = all.filter((s) => s.scene === 'page');
     // of each place, its first still: the whole page, headline and accent on it; a cut closer may end on a
     // face instead of the nails (the hairbow page of 19 Dec 2026)
-    const firstOf = (place) => all.find((s) => s.place === place);
-    const work = pages.find((s) => s.pic && lib[s.pic]?.kind === 'work'),
-      offer = pages.length && firstOf(pages[pages.length - 1].place),
-      first = pages[0],
-      // then one of every other page before a second of any
-      each = [...new Set(pages.map((s) => s.place))].map(firstOf),
-      ranked = [work && firstOf(work.place), offer, first, ...each, ...pages, ...all].filter(
-        Boolean,
-      ),
+    const firstOf = (place) => place !== undefined && all.find((s) => s.place === place);
+    const places = [...new Set(pages.map((s) => s.place))],
+      priced = places.filter((p) => number.test(says[p] ?? '')),
+      // "Send a pic." stood last before the sign; the offer was "How much?" (question-turn, 19 Dec 2026)
+      offer = priced.length ? priced[priced.length - 1] : places[places.length - 1],
+      after = places[places.indexOf(offer) + 1],
+      work = pages.find((s) => s.pic && lib[s.pic]?.kind === 'work')?.place,
+      ranked = [offer, after, work, places[0], ...places]
+        .map(firstOf)
+        .concat(pages, all)
+        .filter(Boolean),
       picked = [];
     for (const s of ranked)
       if (picked.length < n && !picked.some((p) => p.name === s.name)) picked.push(s);
@@ -91,7 +95,11 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   // the pictures to hand in stay in out/<id>/; the rest go to out/<id>/extra/, so the reviewer judges exactly
   // what is handed in (workers moved them by hand on 19 Dec 2026)
   const lib = JSON.parse(fs.readFileSync(path.join(root, 'pictures', 'library.json'), 'utf8')),
-    pick = choose(report.stills ?? {}, lib, counts(args)),
+    // the words of each place of the film, in the order of its places (the cut, then the sign)
+    says = (r.post.cut ?? []).map((c) =>
+      ['head', 'accent', 'line'].map((k) => (typeof c[k] === 'string' ? c[k] : '')).join(' '),
+    ),
+    pick = choose(report.stills ?? {}, lib, counts(args), says),
     keep = new Set([...pick.feed, ...pick.story]),
     extra = path.join(out, 'extra');
   fs.mkdirSync(extra, { recursive: true });

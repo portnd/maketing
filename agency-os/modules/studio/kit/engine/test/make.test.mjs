@@ -51,6 +51,44 @@ test('asking for more than there are gives every one, the sign last', () => {
   });
 });
 
+test('the offer is the page whose words carry its price, and the page after it says what that buys', () => {
+  // question-turn as film.mjs reported it on 19 Dec 2026: "Send a pic." stood last before the sign
+  const st = (place, scene, pic) => ({ place, scene, pic }),
+    qt = {
+      'feed-1': st(0, 'page', 'noir'),
+      'feed-2': st(1, 'page', 'sweater-lift'),
+      'feed-3': st(2, 'page', 'hairbow'),
+      'feed-4': st(3, 'page', 'modside'),
+      'feed-5': st(5, 'page', 'real-hand'),
+      'story-1': st(0, 'page', 'noir'),
+      'story-2': st(0, 'page', 'noir'),
+      'story-3': st(1, 'page', 'sweater-lift'),
+      'story-4': st(2, 'page', 'hairbow'),
+      'story-5': st(2, 'page', 'hairbow'),
+      'story-6': st(3, 'page', 'modside'),
+      'story-7': st(4, 'close', 'modside'),
+      'story-8': st(5, 'page', 'real-hand'),
+      'story-9': st(5, 'page', 'real-hand'),
+      'story-10': st(6, 'close', 'real-hand'),
+      'story-11': st(7, 'sign', null),
+    },
+    says = [
+      'Full art? nah. อยากมีลาย แต่ไม่อยากเยอะ',
+      'Just two.  ลาย 1–2 นิ้ว',
+      'How much?  เพ้นท์ลาย 1–2 นิ้ว 1,200 บาท',
+      'All in.  รวมล้างสีเก่า เตรียมเล็บ Care Gel ไม่มีบวกเพิ่ม',
+      '',
+      'Send a pic.  มีลายที่ชอบ ส่งรูปมาทาง LINE',
+      '',
+    ];
+  assert.deepEqual(choose(qt, lib, { feed: 3, story: 2 }, says), {
+    feed: ['feed-3', 'feed-4', 'feed-5'],
+    story: ['story-4', 'story-6'],
+  });
+  // a close never stands for its page, even of the shop's own work
+  assert.ok(!choose(qt, lib, { feed: 0, story: 6 }, says).story.includes('story-10'));
+});
+
 test('the counts come from the flags, three feed pictures and two stories unless told', () => {
   assert.deepEqual(counts([]), { feed: 3, story: 2 });
   assert.deepEqual(counts(['x.json', '--feed', '1', '--stories', '4']), { feed: 1, story: 4 });
