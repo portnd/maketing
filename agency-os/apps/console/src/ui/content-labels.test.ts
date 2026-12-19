@@ -44,12 +44,27 @@ describe('content labels (ADR 0049)', () => {
   });
 
   it('names the styles in English with the Thai, and shows an unknown one as it is', () => {
-    expect(ORDER_STYLES).toEqual(['cutout-poster']);
-    expect(styleLabel('cutout-poster')).toBe('Cutout Poster (โปสเตอร์ตัดแปะ)');
+    // All nine, the default first, with the same names as modules/content PRODUCTION_STYLES.
+    expect(ORDER_STYLES.map(styleLabel)).toEqual([
+      'Cutout Poster (โปสเตอร์ตัดแปะ)',
+      'Doodle Room (ห้องวาดมือ)',
+      'Cover Story (ปกนิตยสาร)',
+      'Swatch Deck (การ์ดเฉดสี)',
+      'Photo Pinboard (บอร์ดรูปโพลารอยด์)',
+      'Grid Reveal (ตารางเปิดทีละช่อง)',
+      'Type Beat (ตัวหนังสือตามจังหวะ)',
+      'Chat Bubble (แชทกับร้าน)',
+      'Film Strip (แถบฟิล์ม)',
+    ]);
+    expect(ORDER_STYLES[0]).toBe('cutout-poster');
     expect(styleName('cutout-poster')).toBe('Cutout Poster');
-    expect(styleLabel('doodle-room')).toBe('Doodle Room (ห้องวาดมือ)');
-    expect(styleName('doodle-room')).toBe('Doodle Room');
-    for (const style of ORDER_STYLES) expect(styleLabel(style)).toMatch(thai);
+    expect(styleName('film-strip')).toBe('Film Strip');
+    for (const style of ORDER_STYLES) {
+      expect(styleLabel(style).startsWith(`${styleName(style)} (`)).toBe(true);
+      expect(styleLabel(style)).toMatch(thai);
+      // Nothing here is called a theme (the founder's words: style, brand kit, template).
+      expect(styleLabel(style)).not.toMatch(/ธีม|theme/i);
+    }
     expect(styleLabel('new-style')).toBe('new-style');
     expect(styleName('new-style')).toBe('new-style');
   });

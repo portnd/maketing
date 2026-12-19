@@ -19,6 +19,13 @@ const STYLE: Readonly<Record<ProductionStyle, { readonly name: string; readonly 
   {
     'cutout-poster': { name: 'Cutout Poster', label: 'Cutout Poster (โปสเตอร์ตัดแปะ)' },
     'doodle-room': { name: 'Doodle Room', label: 'Doodle Room (ห้องวาดมือ)' },
+    'cover-story': { name: 'Cover Story', label: 'Cover Story (ปกนิตยสาร)' },
+    'swatch-deck': { name: 'Swatch Deck', label: 'Swatch Deck (การ์ดเฉดสี)' },
+    'photo-pinboard': { name: 'Photo Pinboard', label: 'Photo Pinboard (บอร์ดรูปโพลารอยด์)' },
+    'grid-reveal': { name: 'Grid Reveal', label: 'Grid Reveal (ตารางเปิดทีละช่อง)' },
+    'type-beat': { name: 'Type Beat', label: 'Type Beat (ตัวหนังสือตามจังหวะ)' },
+    'chat-bubble': { name: 'Chat Bubble', label: 'Chat Bubble (แชทกับร้าน)' },
+    'film-strip': { name: 'Film Strip', label: 'Film Strip (แถบฟิล์ม)' },
   };
 
 /** A style with its Thai, for a choice; unknown values show as-is. */

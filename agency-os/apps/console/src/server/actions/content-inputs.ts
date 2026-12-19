@@ -9,9 +9,19 @@ import { field } from './form-state';
 
 /**
  * The styles a piece may be ordered in now (modules/content PRODUCTION_STYLES), the default first.
- * Doodle Room is planned and stays out until it is ready.
+ * All nine are ready (founder, 19 Dec 2026); a style the house only plans stays out of this list.
  */
-export const ORDER_STYLES = ['cutout-poster'] as const satisfies readonly OrderStyle[];
+export const ORDER_STYLES = [
+  'cutout-poster',
+  'doodle-room',
+  'cover-story',
+  'swatch-deck',
+  'photo-pinboard',
+  'grid-reveal',
+  'type-beat',
+  'chat-bubble',
+  'film-strip',
+] as const satisfies readonly OrderStyle[];
 
 /**
  * What a piece may start from (modules/content PRODUCTION_BASES), the default first: one of the

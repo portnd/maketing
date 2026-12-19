@@ -3648,7 +3648,16 @@ export type paths = {
                  * @description How the piece is arranged and paced; missing on an order for ideas
                  * @enum {string}
                  */
-                style?: 'cutout-poster' | 'doodle-room';
+                style?:
+                  | 'cutout-poster'
+                  | 'doodle-room'
+                  | 'cover-story'
+                  | 'swatch-deck'
+                  | 'photo-pinboard'
+                  | 'grid-reveal'
+                  | 'type-beat'
+                  | 'chat-bubble'
+                  | 'film-strip';
                 /** Format: date-time */
                 takenAt?: string;
               } | null;
@@ -3777,7 +3786,16 @@ export type paths = {
              * @description How the piece is arranged and paced, such as cutout-poster
              * @enum {string}
              */
-            style?: 'cutout-poster';
+            style?:
+              | 'cutout-poster'
+              | 'doodle-room'
+              | 'cover-story'
+              | 'swatch-deck'
+              | 'photo-pinboard'
+              | 'grid-reveal'
+              | 'type-beat'
+              | 'chat-bubble'
+              | 'film-strip';
           };
         };
       };
@@ -3847,7 +3865,16 @@ export type paths = {
                  * @description How the piece is arranged and paced; missing on an order for ideas
                  * @enum {string}
                  */
-                style?: 'cutout-poster' | 'doodle-room';
+                style?:
+                  | 'cutout-poster'
+                  | 'doodle-room'
+                  | 'cover-story'
+                  | 'swatch-deck'
+                  | 'photo-pinboard'
+                  | 'grid-reveal'
+                  | 'type-beat'
+                  | 'chat-bubble'
+                  | 'film-strip';
                 /** Format: date-time */
                 takenAt?: string;
               }[];
@@ -3950,7 +3977,16 @@ export type paths = {
                * @description How the piece is arranged and paced; missing on an order for ideas
                * @enum {string}
                */
-              style?: 'cutout-poster' | 'doodle-room';
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -4054,7 +4090,16 @@ export type paths = {
                * @description How the piece is arranged and paced; missing on an order for ideas
                * @enum {string}
                */
-              style?: 'cutout-poster' | 'doodle-room';
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -6312,7 +6357,16 @@ export type paths = {
                  * @description How the piece is arranged and paced; missing on an order for ideas
                  * @enum {string}
                  */
-                style?: 'cutout-poster' | 'doodle-room';
+                style?:
+                  | 'cutout-poster'
+                  | 'doodle-room'
+                  | 'cover-story'
+                  | 'swatch-deck'
+                  | 'photo-pinboard'
+                  | 'grid-reveal'
+                  | 'type-beat'
+                  | 'chat-bubble'
+                  | 'film-strip';
                 /** Format: date-time */
                 takenAt?: string;
               } | null;
@@ -6348,7 +6402,16 @@ export type paths = {
              * @description How the piece is arranged and paced, such as cutout-poster
              * @enum {string}
              */
-            style?: 'cutout-poster';
+            style?:
+              | 'cutout-poster'
+              | 'doodle-room'
+              | 'cover-story'
+              | 'swatch-deck'
+              | 'photo-pinboard'
+              | 'grid-reveal'
+              | 'type-beat'
+              | 'chat-bubble'
+              | 'film-strip';
           } | null;
         };
       };
@@ -6417,7 +6480,16 @@ export type paths = {
                * @description How the piece is arranged and paced; missing on an order for ideas
                * @enum {string}
                */
-              style?: 'cutout-poster' | 'doodle-room';
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -6522,7 +6594,16 @@ export type paths = {
                * @description How the piece is arranged and paced; missing on an order for ideas
                * @enum {string}
                */
-              style?: 'cutout-poster' | 'doodle-room';
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -8593,7 +8674,16 @@ export type paths = {
                  * @description How the piece is arranged and paced; missing on an order for ideas
                  * @enum {string}
                  */
-                style?: 'cutout-poster' | 'doodle-room';
+                style?:
+                  | 'cutout-poster'
+                  | 'doodle-room'
+                  | 'cover-story'
+                  | 'swatch-deck'
+                  | 'photo-pinboard'
+                  | 'grid-reveal'
+                  | 'type-beat'
+                  | 'chat-bubble'
+                  | 'film-strip';
                 /** Format: date-time */
                 takenAt?: string;
               }[];
@@ -8727,7 +8817,16 @@ export type paths = {
                * @description How the piece is arranged and paced; missing on an order for ideas
                * @enum {string}
                */
-              style?: 'cutout-poster' | 'doodle-room';
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -8841,7 +8940,16 @@ export type paths = {
                * @description How the piece is arranged and paced; missing on an order for ideas
                * @enum {string}
                */
-              style?: 'cutout-poster' | 'doodle-room';
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
             };
@@ -26555,7 +26663,16 @@ export type paths = {
                  * @description How the piece is arranged and paced; missing on an order for ideas
                  * @enum {string}
                  */
-                style?: 'cutout-poster' | 'doodle-room';
+                style?:
+                  | 'cutout-poster'
+                  | 'doodle-room'
+                  | 'cover-story'
+                  | 'swatch-deck'
+                  | 'photo-pinboard'
+                  | 'grid-reveal'
+                  | 'type-beat'
+                  | 'chat-bubble'
+                  | 'film-strip';
                 /** Format: date-time */
                 takenAt?: string;
               } | null;

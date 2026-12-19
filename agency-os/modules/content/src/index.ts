@@ -276,6 +276,8 @@ export {
   PRODUCTION_STYLE_IDS,
   PRODUCTION_STYLES,
   READY_PRODUCTION_STYLES,
+  STYLE_WORLDS,
+  styleWorld,
   type ProductionStyle,
   type ProductionStyleId,
 } from './domain/production-style.js';

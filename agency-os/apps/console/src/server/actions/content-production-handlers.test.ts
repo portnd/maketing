@@ -59,7 +59,7 @@ describe('orderIdeas', () => {
     expect(calls.orderIdeas).toHaveBeenCalledWith(T, B, [I, J], undefined, undefined);
   });
 
-  it('passes the style on, and refuses one that is not ready', async () => {
+  it('passes the style on, and refuses one it does not know', async () => {
     const { api, ...calls } = stub();
     const styled = (style: string) => {
       const form = picks(I);
@@ -68,8 +68,12 @@ describe('orderIdeas', () => {
     };
     expect((await orderIdeas(api, T, B, styled('cutout-poster'))).state.status).toBe('success');
     expect(calls.orderIdeas).toHaveBeenCalledWith(T, B, [I], 'cutout-poster', undefined);
+    for (const style of ['doodle-room', 'film-strip']) {
+      expect((await orderIdeas(api, T, B, styled(style))).state.status).toBe('success');
+      expect(calls.orderIdeas).toHaveBeenLastCalledWith(T, B, [I], style, undefined);
+    }
     calls.orderIdeas.mockClear();
-    for (const style of ['doodle-room', 'vintage', '']) {
+    for (const style of ['vintage', 'cut', 'Doodle-Room', '']) {
       expect((await orderIdeas(api, T, B, styled(style))).state).toEqual({
         status: 'error',
         message: 'เลือกสไตล์จากรายการ',

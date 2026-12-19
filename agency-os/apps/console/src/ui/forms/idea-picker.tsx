@@ -112,7 +112,7 @@ export function IdeaPicker({
             id={styleId}
             name="style"
             defaultValue={ORDER_STYLES[0]}
-            className={`${INPUT_CLASS} sm:w-auto`}
+            className={`${INPUT_CLASS} cursor-pointer sm:w-auto`}
           >
             {ORDER_STYLES.map((style) => (
               <option key={style} value={style}>

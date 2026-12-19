@@ -21245,7 +21245,17 @@
                           "style": {
                             "description": "How the piece is arranged and paced; missing on an order for ideas",
                             "type": "string",
-                            "enum": ["cutout-poster", "doodle-room"]
+                            "enum": [
+                              "cutout-poster",
+                              "doodle-room",
+                              "cover-story",
+                              "swatch-deck",
+                              "photo-pinboard",
+                              "grid-reveal",
+                              "type-beat",
+                              "chat-bubble",
+                              "film-strip"
+                            ]
                           },
                           "basis": {
                             "description": "template or new: what the piece starts from; missing on an order for ideas",
@@ -21462,7 +21472,17 @@
                             "style": {
                               "description": "How the piece is arranged and paced; missing on an order for ideas",
                               "type": "string",
-                              "enum": ["cutout-poster", "doodle-room"]
+                              "enum": [
+                                "cutout-poster",
+                                "doodle-room",
+                                "cover-story",
+                                "swatch-deck",
+                                "photo-pinboard",
+                                "grid-reveal",
+                                "type-beat",
+                                "chat-bubble",
+                                "film-strip"
+                              ]
                             },
                             "basis": {
                               "description": "template or new: what the piece starts from; missing on an order for ideas",
@@ -21633,7 +21653,17 @@
                     "properties": {
                       "style": {
                         "type": "string",
-                        "enum": ["cutout-poster"],
+                        "enum": [
+                          "cutout-poster",
+                          "doodle-room",
+                          "cover-story",
+                          "swatch-deck",
+                          "photo-pinboard",
+                          "grid-reveal",
+                          "type-beat",
+                          "chat-bubble",
+                          "film-strip"
+                        ],
                         "description": "How the piece is arranged and paced, such as cutout-poster"
                       },
                       "basis": {
@@ -21710,7 +21740,17 @@
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
-                      "enum": ["cutout-poster", "doodle-room"]
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
                     },
                     "basis": {
                       "description": "template or new: what the piece starts from; missing on an order for ideas",
@@ -21917,7 +21957,17 @@
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
-                      "enum": ["cutout-poster", "doodle-room"]
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
                     },
                     "basis": {
                       "description": "template or new: what the piece starts from; missing on an order for ideas",
@@ -22217,7 +22267,17 @@
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
-                      "enum": ["cutout-poster", "doodle-room"]
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
                     },
                     "basis": {
                       "description": "template or new: what the piece starts from; missing on an order for ideas",
@@ -22441,7 +22501,17 @@
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
-                      "enum": ["cutout-poster", "doodle-room"]
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
                     },
                     "basis": {
                       "description": "template or new: what the piece starts from; missing on an order for ideas",
@@ -22658,7 +22728,17 @@
                             "style": {
                               "description": "How the piece is arranged and paced; missing on an order for ideas",
                               "type": "string",
-                              "enum": ["cutout-poster", "doodle-room"]
+                              "enum": [
+                                "cutout-poster",
+                                "doodle-room",
+                                "cover-story",
+                                "swatch-deck",
+                                "photo-pinboard",
+                                "grid-reveal",
+                                "type-beat",
+                                "chat-bubble",
+                                "film-strip"
+                              ]
                             },
                             "basis": {
                               "description": "template or new: what the piece starts from; missing on an order for ideas",
@@ -23267,7 +23347,17 @@
                             "style": {
                               "description": "How the piece is arranged and paced; missing on an order for ideas",
                               "type": "string",
-                              "enum": ["cutout-poster", "doodle-room"]
+                              "enum": [
+                                "cutout-poster",
+                                "doodle-room",
+                                "cover-story",
+                                "swatch-deck",
+                                "photo-pinboard",
+                                "grid-reveal",
+                                "type-beat",
+                                "chat-bubble",
+                                "film-strip"
+                              ]
                             },
                             "basis": {
                               "description": "template or new: what the piece starts from; missing on an order for ideas",
@@ -23636,7 +23726,17 @@
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
-                      "enum": ["cutout-poster", "doodle-room"]
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
                     },
                     "basis": {
                       "description": "template or new: what the piece starts from; missing on an order for ideas",
@@ -23833,7 +23933,17 @@
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
-                      "enum": ["cutout-poster", "doodle-room"]
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
                     },
                     "basis": {
                       "description": "template or new: what the piece starts from; missing on an order for ideas",
@@ -23999,7 +24109,17 @@
                   },
                   "style": {
                     "type": "string",
-                    "enum": ["cutout-poster"],
+                    "enum": [
+                      "cutout-poster",
+                      "doodle-room",
+                      "cover-story",
+                      "swatch-deck",
+                      "photo-pinboard",
+                      "grid-reveal",
+                      "type-beat",
+                      "chat-bubble",
+                      "film-strip"
+                    ],
                     "description": "How the piece is arranged and paced, such as cutout-poster"
                   },
                   "basis": {
@@ -24069,7 +24189,17 @@
                           "style": {
                             "description": "How the piece is arranged and paced; missing on an order for ideas",
                             "type": "string",
-                            "enum": ["cutout-poster", "doodle-room"]
+                            "enum": [
+                              "cutout-poster",
+                              "doodle-room",
+                              "cover-story",
+                              "swatch-deck",
+                              "photo-pinboard",
+                              "grid-reveal",
+                              "type-beat",
+                              "chat-bubble",
+                              "film-strip"
+                            ]
                           },
                           "basis": {
                             "description": "template or new: what the piece starts from; missing on an order for ideas",

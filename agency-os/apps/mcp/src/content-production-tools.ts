@@ -21,6 +21,7 @@ import {
   MAX_WORKSHOP_PATH_CHARS,
   MIN_GROUP_IDEAS,
   MIN_PLAN_REJECTED,
+  styleWorld,
 } from '@agency-os/content/contract';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -134,6 +135,13 @@ const jobOutput = {
     .describe(
       'How the piece is arranged and paced, e.g. cutout-poster; missing on an order for ideas',
     ),
+  world: z
+    .string()
+    .optional()
+    .describe(
+      'The house world of the style that draws the piece, e.g. cut: the post\'s "world"; ' +
+        'missing on an order for ideas',
+    ),
   basis: z
     .string()
     .optional()
@@ -209,6 +217,7 @@ export function registerContentProductionTools(
             });
           if (job === null) continue;
           const brand = await api.brand(token, workspace.tenantId, job.brandId);
+          const world = job.style === undefined ? undefined : styleWorld(job.style);
           return {
             job: {
               jobId: job.id,
@@ -220,6 +229,7 @@ export function registerContentProductionTools(
               ...(job.itemId !== undefined && { itemId: job.itemId }),
               kind: job.kind,
               ...(job.style !== undefined && { style: job.style }),
+              ...(world !== undefined && { world }),
               ...(job.basis !== undefined && { basis: job.basis }),
               requestedAt: job.requestedAt,
             },

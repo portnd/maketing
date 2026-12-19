@@ -209,14 +209,14 @@ describe('content ideas (PostgreSQL)', () => {
     expect(await held()).toMatchObject({ itemId });
   });
 
-  it('makes the picked ideas in the style asked for, and refuses one that is not ready', async () => {
+  it('makes the picked ideas in the style asked for, and refuses one the house does not know', async () => {
     const batch = await round('เจ้าสาว');
     const [first, second] = batch.ideas.map((idea) => idea.id);
     const refused = await ideas.order({
       ...ref,
       actor: TEAM,
       ideaIds: [first ?? ''],
-      style: 'doodle-room',
+      style: 'vintage',
     });
     expect(problem(refused)).toEqual(['VALIDATION_FAILED', undefined]);
     expect(value(await production.queue(ref)).jobs).toEqual([]);
@@ -225,11 +225,11 @@ describe('content ideas (PostgreSQL)', () => {
         ...ref,
         actor: TEAM,
         ideaIds: [first ?? '', second ?? ''],
-        style: 'cutout-poster',
+        style: 'doodle-room',
       }),
     );
-    expect(jobs.map((job) => job.style)).toEqual(['cutout-poster', 'cutout-poster']);
-    expect(await held()).toMatchObject({ id: jobs[0]?.id, style: 'cutout-poster' });
+    expect(jobs.map((job) => job.style)).toEqual(['doodle-room', 'doodle-room']);
+    expect(await held()).toMatchObject({ id: jobs[0]?.id, style: 'doodle-room' });
     // An order for ideas is for the whole brand and has no style.
     const research = value(await ideas.board(ref)).research;
     await expect(

@@ -159,6 +159,7 @@ describe('production queue over MCP', () => {
         itemId: PRODUCTION_JOB.itemId,
         kind: 'make',
         style: 'cutout-poster',
+        world: 'cut',
         basis: 'template',
         requestedAt: PRODUCTION_JOB.requestedAt,
       },
@@ -167,6 +168,28 @@ describe('production queue over MCP', () => {
       standard: null,
       workshop: WORKSHOP,
     });
+    await client.close();
+  });
+
+  it.each([
+    ['doodle-room', 'doodle'],
+    ['film-strip', 'filmstrip'],
+  ])('names the house world of the style %s: %s', async (style, world) => {
+    const api = fakeApi();
+    api.takeProductionJob = () => Promise.resolve({ ...PRODUCTION_JOB, style });
+    const client = await connect(api);
+    const taken = (await take(client)).structuredContent as { job: object };
+    expect(taken.job).toMatchObject({ style, world });
+    await client.close();
+  });
+
+  it('leaves the world out for a style this server does not know yet', async () => {
+    const api = fakeApi();
+    api.takeProductionJob = () => Promise.resolve({ ...PRODUCTION_JOB, style: 'vintage' });
+    const client = await connect(api);
+    const taken = (await take(client)).structuredContent as { job: object };
+    expect(taken.job).toMatchObject({ style: 'vintage' });
+    expect(taken.job).not.toHaveProperty('world');
     await client.close();
   });
 
@@ -307,6 +330,7 @@ describe('production queue over MCP', () => {
     });
     expect(taken.job).not.toHaveProperty('itemId');
     expect(taken.job).not.toHaveProperty('style');
+    expect(taken.job).not.toHaveProperty('world');
     expect(taken.job).not.toHaveProperty('basis');
     await client.close();
   });
@@ -425,8 +449,12 @@ describe('production queue over MCP', () => {
       "the brand's look is locked",
       'brand.json does not hold is not confirmed',
       'node engine/repeat.mjs',
-      'The order names its style',
-      '"world": "cut"',
+      'The order names its style (job.style) and the house world that draws it (job.world)',
+      // Every style its house world (founder chose all nine, 19 Dec 2026).
+      'cutout-poster → "cut", doodle-room → "doodle", cover-story → "cover", ' +
+        'swatch-deck → "swatch", photo-pinboard → "pinboard", grid-reveal → "grid", ' +
+        'type-beat → "type", chat-bubble → "chat", film-strip → "filmstrip"',
+      'guide/START.md has a section for each world',
       'gate 4a',
       // What the piece starts from (founder, 19 Dec 2026): a template that fits, else new.
       'The order names what the piece starts from (job.basis; missing means template)',
@@ -441,6 +469,10 @@ describe('production queue over MCP', () => {
     ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
     }
+    // Any style may be ordered now, not only Cutout Poster.
+    expect(PRODUCTION_STEPS).not.toContain(
+      "cutout-poster is the brand's locked Cutout Poster look",
+    );
     // No template that fits is no reason to stop (founder, 19 Dec 2026).
     expect(PRODUCTION_STEPS).not.toContain('When a template in templates/ fits the brief');
     // a maker proposes rules; it no longer stores them

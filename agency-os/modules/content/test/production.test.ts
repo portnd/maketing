@@ -224,10 +224,11 @@ describe('production queue (PostgreSQL)', () => {
     const item = await piece();
     const asked = value(await production.order({ ...item, actor: TEAM, style: 'cutout-poster' }));
     expect(asked).toMatchObject({ style: 'cutout-poster' });
-    // A style that is not ready is refused, also while the piece already waits.
-    expect(problem(await production.order({ ...item, actor: TEAM, style: 'doodle-room' }))).toEqual(
-      ['VALIDATION_FAILED', undefined],
-    );
+    // A style the house does not know is refused, also while the piece already waits.
+    expect(problem(await production.order({ ...item, actor: TEAM, style: 'vintage' }))).toEqual([
+      'VALIDATION_FAILED',
+      undefined,
+    ]);
     value(await production.cancel({ ...item, actor: TEAM }));
     const style = (jobId: string, to: string | null) =>
       withClient(adminUrl, (client) =>
@@ -239,11 +240,12 @@ describe('production queue (PostgreSQL)', () => {
       id: asked.id,
       style: 'cutout-poster',
     });
-    // A style that stopped being ready is not ordered again.
-    await style(asked.id, 'doodle-room');
-    expect(value(await production.state(item))).toMatchObject({ style: 'doodle-room' });
+    // Without a style, the piece is ordered again in the one it had (a style that stopped being
+    // ready falls back to the default: production-style.test.ts).
+    await style(asked.id, 'film-strip');
+    expect(value(await production.state(item))).toMatchObject({ style: 'film-strip' });
     const again = await order(item);
-    expect(again).toMatchObject({ style: 'cutout-poster' });
+    expect(again).toMatchObject({ style: 'film-strip' });
     expect(value(await production.state(item))).toEqual(again);
     await expect(style(again.id, 'Not A Style')).rejects.toThrow(/production_jobs_style_valid/);
     const { rows } = await withClient(adminUrl, (client) =>
@@ -253,7 +255,7 @@ describe('production queue (PostgreSQL)', () => {
         [item.itemId],
       ),
     );
-    expect(rows).toEqual([{ style: 'cutout-poster' }, { style: 'cutout-poster' }]);
+    expect(rows).toEqual([{ style: 'cutout-poster' }, { style: 'film-strip' }]);
   });
 
   it('orders a piece from a template or new as asked, else as it was ordered last', async () => {

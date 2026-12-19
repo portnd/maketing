@@ -19,6 +19,17 @@ const ITEM = `${BRAND}/items/${ITEM_1}/production`;
 const TAKE = `/v1/tenants/${TENANT_A}/content/production/take`;
 const SCOPE = { tenantId: TENANT_A, userId: ALICE };
 const REPORT = { attempt: 1, outcome: 'blocked', note: 'ไม่มีรูปจริง' };
+const NINE_STYLES = [
+  'cutout-poster',
+  'doodle-room',
+  'cover-story',
+  'swatch-deck',
+  'photo-pinboard',
+  'grid-reveal',
+  'type-beat',
+  'chat-bubble',
+  'film-strip',
+];
 
 interface RouteCase {
   readonly name: string;
@@ -114,7 +125,7 @@ describe('content production routes', () => {
     }
   });
 
-  it('orders in the style asked for, else leaves it out, and refuses one that is not ready', async () => {
+  it('orders in the style asked for, else leaves it out, and refuses one it does not know', async () => {
     await send({ method: 'PUT', url: ITEM, payload: { style: 'cutout-poster' } });
     await send({ method: 'PUT', url: ITEM, payload: {} });
     await send({ method: 'PUT', url: ITEM });
@@ -125,13 +136,24 @@ describe('content production routes', () => {
     ]);
     calls().length = 0;
     for (const payload of [
-      { style: 'doodle-room' },
       { style: 'vintage' },
+      // A world of the studio engine is not a style.
+      { style: 'cut' },
+      { style: 'Doodle-Room' },
+      { style: null },
       { style: 'cutout-poster', extra: 1 },
     ]) {
       expect((await send({ method: 'PUT', url: ITEM, payload })).statusCode).toBe(400);
     }
     expect(calls()).toHaveLength(0);
+  });
+
+  it('orders in every one of the nine styles (founder, 19 Dec 2026)', async () => {
+    calls().length = 0;
+    for (const style of NINE_STYLES) {
+      expect((await send({ method: 'PUT', url: ITEM, payload: { style } })).statusCode).toBe(200);
+    }
+    expect(calls().map(({ args }) => args[3])).toEqual(NINE_STYLES);
   });
 
   it('orders from a template or new as asked, else leaves it out, and refuses another', async () => {

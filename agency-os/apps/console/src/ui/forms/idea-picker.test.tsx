@@ -37,7 +37,7 @@ describe('IdeaPicker', () => {
     const { action, user } = show();
     expect(send().disabled).toBe(true);
     expect(screen.queryByRole('textbox')).toBeNull();
-    // The style is the only other choice, and it starts on the one that is ready.
+    // The style is the only other choice, and it starts on the default.
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'สไตล์' }).value).toBe(
       'cutout-poster',
@@ -79,15 +79,34 @@ describe('IdeaPicker', () => {
     expect(action.mock.calls[0]?.[1].get('basis')).toBe('new');
   });
 
-  it('offers only the styles that are ready, by their names', () => {
+  it('offers the nine styles that are ready, by their names, the default first', () => {
     show();
     const style = screen.getByRole<HTMLSelectElement>('combobox', { name: 'สไตล์' });
     expect([...style.options].map((option) => [option.value, option.text])).toEqual([
       ['cutout-poster', 'Cutout Poster (โปสเตอร์ตัดแปะ)'],
+      ['doodle-room', 'Doodle Room (ห้องวาดมือ)'],
+      ['cover-story', 'Cover Story (ปกนิตยสาร)'],
+      ['swatch-deck', 'Swatch Deck (การ์ดเฉดสี)'],
+      ['photo-pinboard', 'Photo Pinboard (บอร์ดรูปโพลารอยด์)'],
+      ['grid-reveal', 'Grid Reveal (ตารางเปิดทีละช่อง)'],
+      ['type-beat', 'Type Beat (ตัวหนังสือตามจังหวะ)'],
+      ['chat-bubble', 'Chat Bubble (แชทกับร้าน)'],
+      ['film-strip', 'Film Strip (แถบฟิล์ม)'],
     ]);
-    // Doodle Room is planned, not ready, and nothing here is called a theme.
-    expect(screen.queryByText(/Doodle Room|ธีม|theme/i)).toBeNull();
+    // Nothing here is called a theme (the founder's words: style, brand kit, template).
+    expect(screen.queryByText(/ธีม|theme/i)).toBeNull();
+    // A pressable control at least 44 px tall, named by its words.
     expect(style.className).toContain('min-h-11');
+    expect(style.className).toContain('cursor-pointer');
+  });
+
+  it('sends the style picked', async () => {
+    const { action, user } = show();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'สไตล์' }), 'Film Strip (แถบฟิล์ม)');
+    await user.click(screen.getByRole('checkbox', { name: 'ไอเดีย 1' }));
+    await user.click(send());
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(action.mock.calls[0]?.[1].get('style')).toBe('film-strip');
   });
 
   it('ticks and clears a whole customer group', async () => {

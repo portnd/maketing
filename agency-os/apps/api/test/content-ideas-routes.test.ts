@@ -123,12 +123,14 @@ describe('content ideas routes', () => {
     expect((await send(SAVE)).json()).toEqual({ saved: 3 });
     expect((await send(ORDER)).json()).toEqual({ jobs: [productionJobDto({ kind: 'make' })] });
     await send({ ...ORDER, payload: { ideaIds: [IDEA_1], style: 'cutout-poster' } });
+    await send({ ...ORDER, payload: { ideaIds: [IDEA_1], style: 'film-strip' } });
     await send({ ...ORDER, payload: { ideaIds: [IDEA_1], basis: 'new' } });
     await send({ ...ORDER, payload: { ideaIds: [IDEA_1], basis: 'template' } });
     expect(calls()).toEqual([
       { method: 'save', args: [SCOPE, BRAND_ID, FOUND] },
       { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], undefined, undefined] },
       { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], 'cutout-poster', undefined] },
+      { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], 'film-strip', undefined] },
       { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], undefined, 'new'] },
       { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], undefined, 'template'] },
     ]);
@@ -144,9 +146,9 @@ describe('content ideas routes', () => {
     ['order', { ideaIds: [] }],
     ['order', { ideaIds: ['x'] }],
     ['order', { extra: true }],
-    // Doodle Room is planned, not ready: it cannot be ordered yet.
-    ['order', { style: 'doodle-room' }],
     ['order', { style: 'vintage' }],
+    // A world of the studio engine is not a style.
+    ['order', { style: 'doodle' }],
     ['order', { style: null }],
     ['order', { basis: 'scratch' }],
     ['order', { basis: 'Template' }],
