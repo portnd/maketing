@@ -10,13 +10,26 @@ const FMT = {
 };
 
 // a shop photograph 2400 px wide on a 1200-wide sheet whose nails sit in nailBox
-const hand = (o = {}) => ({ kind: 'work', cut: false, h: 1600, nailBox: [400, 500, 800, 1000], ...o });
+const hand = (o = {}) => ({
+  kind: 'work',
+  cut: false,
+  h: 1600,
+  nailBox: [400, 500, 800, 1000],
+  ...o,
+});
 // values made in the world's own realm, compared as plain data
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const count = (html, s) => html.split(s).length - 1;
 
 // loads pinboard.js the way the stage does, with the stage's parts drawn as plain markup
-const load = ({ cut, lib = { a: hand(), b: hand(), c: hand() }, brand = {}, end, px = 2400, head = true }) => {
+const load = ({
+  cut,
+  lib = { a: hand(), b: hand(), c: hand() },
+  brand = {},
+  end,
+  px = 2400,
+  head = true,
+}) => {
   const photos = [],
     appended = [];
   const ctx = {
@@ -52,7 +65,9 @@ const load = ({ cut, lib = { a: hand(), b: hand(), c: hand() }, brand = {}, end,
       return `<photo ${id} k=${o.k}>`;
     },
     text: (t, x, y, size, font, colour, o = {}) =>
-      (o.a ?? 1) <= 0 ? '' : `<div class="t" data-role="${o.role || 'copy'}" data-a="${o.a ?? 1}" data-size="${size}">${t}</div>`,
+      (o.a ?? 1) <= 0
+        ? ''
+        : `<div class="t" data-role="${o.role || 'copy'}" data-a="${o.a ?? 1}" data-size="${size}">${t}</div>`,
     say: (t, ink, o = {}) => `<say bg="${o.bg}" in="${o.in}">${t}</say>`,
     shop: (ink, o = {}) => `<shop ink="${ink}" ${o.style}>`,
     document: {
@@ -63,7 +78,9 @@ const load = ({ cut, lib = { a: hand(), b: hand(), c: hand() }, brand = {}, end,
   };
   vm.createContext(ctx);
   vm.runInContext(SOURCE, ctx);
-  ctx.keep.push(...Object.keys(lib).map((id) => ({ src: `../pictures/${id}.jpg`, naturalWidth: px })));
+  ctx.keep.push(
+    ...Object.keys(lib).map((id) => ({ src: `../pictures/${id}.jpg`, naturalWidth: px })),
+  );
   const draw = (b, fmt = 'story') => {
     ctx.F = FMT[fmt];
     photos.length = 0;
@@ -73,8 +90,26 @@ const load = ({ cut, lib = { a: hand(), b: hand(), c: hand() }, brand = {}, end,
 };
 
 const piece = (o = {}) => [
-  { scene: 'drop', beats: 9, prints: [{ pic: 'a', note: 'all ten' }, { pic: 'b', note: 'bows' }, { pic: 'c' }], head: '18 looks.', accent: 'Holiday.', line: 'มี 18 แบบ', ...o.drop },
-  { scene: 'offer', beats: 14, pic: 'a', head: 'Full set.', price: '2,000', unit: 'บาท', accent: 'this one.', line: 'ทั้งเซ็ต 2,000 บาท', ...o.offer },
+  {
+    scene: 'drop',
+    beats: 9,
+    prints: [{ pic: 'a', note: 'all ten' }, { pic: 'b', note: 'bows' }, { pic: 'c' }],
+    head: '18 looks.',
+    accent: 'Holiday.',
+    line: 'มี 18 แบบ',
+    ...o.drop,
+  },
+  {
+    scene: 'offer',
+    beats: 14,
+    pic: 'a',
+    head: 'Full set.',
+    price: '2,000',
+    unit: 'บาท',
+    accent: 'this one.',
+    line: 'ทั้งเซ็ต 2,000 บาท',
+    ...o.offer,
+  },
   { scene: 'close', beats: 9, pic: 'b', line: 'รวมล้างสีเก่า', ...o.close },
   { scene: 'sign', beats: 12, ...o.sign },
 ];
@@ -87,7 +122,13 @@ test('the board lays its scenes end to end and keys five story stills, the feed 
     [9, 23, 32],
     [12, 32, 44],
   ]);
-  assert.deepEqual(plain(world.keys), [9 * 0.85, 9 + 14 * 0.4, 9 + 14 * 0.85, 23 + 9 * 0.6, 32 + 12 * 0.85]);
+  assert.deepEqual(plain(world.keys), [
+    9 * 0.85,
+    9 + 14 * 0.4,
+    9 + 14 * 0.85,
+    23 + 9 * 0.6,
+    32 + 12 * 0.85,
+  ]);
   assert.deepEqual(plain(world.feed), [9 + 14 * 0.85, 23 + 9 * 0.6]);
   assert.deepEqual(plain(world.pictures), ['a', 'b', 'c']);
   assert.deepEqual(plain(world.faults), []);
@@ -115,7 +156,10 @@ test('the drop lets its prints fall in one by one across the first half, each ta
   assert.equal(count(draw(2.2), 'pb-print'), 2);
   assert.equal(count(draw(4.2), 'pb-print'), 3);
   const falling = draw(0.4);
-  assert.ok(/translateY\(-[\d.]+px\) scale\(1\.0[1-9]/.test(falling), 'still in the air: above and larger');
+  assert.ok(
+    /translateY\(-[\d.]+px\) scale\(1\.0[1-9]/.test(falling),
+    'still in the air: above and larger',
+  );
   assert.equal(count(falling, 'pb-tape"'), 0);
   const lying = draw(8);
   assert.equal(count(lying, 'class="pb-tape"'), 3);
@@ -131,7 +175,10 @@ test('the turn word of a drop lands a third of the way in, with no arrow; the of
   assert.ok(!draw(8).includes('<svg'));
   const offer = draw(9 + 3);
   assert.ok(offer.includes('this one.'));
-  assert.ok(offer.includes('stroke-dashoffset="0"') && count(offer, '<path') === 2, 'the arrow is drawn with its head');
+  assert.ok(
+    offer.includes('stroke-dashoffset="0"') && count(offer, '<path') === 2,
+    'the arrow is drawn with its head',
+  );
   assert.ok(/stroke-dashoffset="[1-9]/.test(draw(9 + 1.7)), 'half drawn');
 });
 
@@ -148,11 +195,20 @@ test('every print shows its photograph with every nail inside, never past its pi
     ]) {
       const hw = p.w / 2 / (kk * P),
         hh = p.h / 2 / (kk * P);
-      assert.ok(p.cx - hw <= 400 - m && p.cx + hw >= 800 + m, `x ${p.cx - hw}..${p.cx + hw} at ${P}`);
-      assert.ok(p.cy - hh <= 500 - m && p.cy + hh >= 1000 + m, `y ${p.cy - hh}..${p.cy + hh} at ${P}`);
+      assert.ok(
+        p.cx - hw <= 400 - m && p.cx + hw >= 800 + m,
+        `x ${p.cx - hw}..${p.cx + hw} at ${P}`,
+      );
+      assert.ok(
+        p.cy - hh <= 500 - m && p.cy + hh >= 1000 + m,
+        `y ${p.cy - hh}..${p.cy + hh} at ${P}`,
+      );
     }
     assert.ok(kk <= (0.97 * 2) / 1.03 + 1e-9);
-    assert.ok(p.cx - p.w / 2 / kk >= -1e-9 && p.cy + p.h / 2 / kk <= 1600 + 1e-9, 'inside the sheet');
+    assert.ok(
+      p.cx - p.w / 2 / kk >= -1e-9 && p.cy + p.h / 2 / kk <= 1600 + 1e-9,
+      'inside the sheet',
+    );
   }
 });
 
@@ -196,14 +252,18 @@ test('the close lifts one print close to the lens and cuts closer half way', () 
   const k0 = photos[0].k;
   draw(23 + 6);
   assert.ok(photos[0].k / k0 >= 1.12);
-  assert.ok(Math.abs(photos[0].w - (800 - (2 * 5 * 800) / 72)) < 1e-9, "the square print's picture: 62 of its 72 mm");
+  assert.ok(
+    Math.abs(photos[0].w - (800 - (2 * 5 * 800) / 72)) < 1e-9,
+    "the square print's picture: 62 of its 72 mm",
+  );
 });
 
 test('the sign is a taped card with the brand’s word, punch and lines, and no photograph', () => {
   const { draw, photos } = load({ cut: piece() });
   const html = draw(32 + 10);
   assert.equal(photos.length, 0);
-  for (const w of ['>Shop<', '>Nails<', 'Mall floor 2', 'LINE: @shop', '<shop']) assert.ok(html.includes(w), w);
+  for (const w of ['>Shop<', '>Nails<', 'Mall floor 2', 'LINE: @shop', '<shop'])
+    assert.ok(html.includes(w), w);
   assert.equal(count(html, 'class="pb-tape"'), 3);
   assert.ok(!draw(32.05).includes('class="pb-tape"'), 'no tape while the card falls');
 });
@@ -236,16 +296,34 @@ test('the board reports what it cannot draw cleanly', () => {
   const faults = (o, extra = {}) => load({ cut: piece(o), ...extra }).world.faults.join('\n');
   assert.match(faults({ close: { line: '' } }), /page has no Thai line/);
   assert.match(faults({ drop: { prints: [] } }), /a drop needs its prints/);
-  assert.match(faults({ drop: { prints: [{ pic: 'a' }, { pic: 'b' }, { pic: 'c' }, { pic: 'a' }] } }), /three prints at most/);
+  assert.match(
+    faults({ drop: { prints: [{ pic: 'a' }, { pic: 'b' }, { pic: 'c' }, { pic: 'a' }] } }),
+    /three prints at most/,
+  );
   assert.match(faults({ offer: { pic: undefined } }), /the offer needs its picture/);
   assert.match(faults({ close: { pic: 'nope' } }), /nope: not in the library/);
   assert.match(faults({ sign: { line: 'ทัก LINE' } }), /sign carries the brand card alone/);
   assert.match(faults({ drop: { prints: [{ pic: 'a', note: 'set 2' }] } }), /carries no numbers/);
-  assert.match(faults({ drop: { prints: [{ pic: 'a', note: 'a very long note here' }] } }), /16 letters at most/);
-  assert.match(faults({ drop: { prints: [{ pic: 'a', note: 'the best' }] } }), /forbidden words: best/);
-  assert.match(faults({ drop: { scene: 'page' } }), /the board plays drop, offer, close, sign only/);
-  assert.match(faults({ drop: { accent: undefined }, offer: { accent: undefined } }), /no page carries the accent word/);
-  assert.match(faults({}, { lib: { a: hand({ kind: 'stock' }), b: hand(), c: hand() } }), /a found picture is never shown with a price/);
+  assert.match(
+    faults({ drop: { prints: [{ pic: 'a', note: 'a very long note here' }] } }),
+    /16 letters at most/,
+  );
+  assert.match(
+    faults({ drop: { prints: [{ pic: 'a', note: 'the best' }] } }),
+    /forbidden words: best/,
+  );
+  assert.match(
+    faults({ drop: { scene: 'page' } }),
+    /the board plays drop, offer, close, sign only/,
+  );
+  assert.match(
+    faults({ drop: { accent: undefined }, offer: { accent: undefined } }),
+    /no page carries the accent word/,
+  );
+  assert.match(
+    faults({}, { lib: { a: hand({ kind: 'stock' }), b: hand(), c: hand() } }),
+    /a found picture is never shown with a price/,
+  );
   assert.equal(
     faults(
       { drop: { accent: undefined, line: '' }, offer: { accent: undefined } },
@@ -261,11 +339,17 @@ test('a print reports nails it cannot hold, a small photograph and a focus off t
     draw(9 + 3);
     return world.faults.join('\n');
   };
-  assert.match(at(hand({ nailBox: [0, 0, 1200, 1600] })), /a nail is cut by the print's edge at every crop/);
+  assert.match(
+    at(hand({ nailBox: [0, 0, 1200, 1600] })),
+    /a nail is cut by the print's edge at every crop/,
+  );
   assert.match(at(hand(), { offer: { at: [10, 10] } }), /looks at 10,10, off the nails/);
   assert.match(at(hand({ nailBox: undefined })), /cannot keep every nail inside it/);
   assert.match(at(hand(), {}, 300), /too small to fill the print/);
-  assert.match(at(hand({ nailBox: [1100, 0, 1200, 1600] })), /a nail runs out of the print|cut by the print's edge/);
+  assert.match(
+    at(hand({ nailBox: [1100, 0, 1200, 1600] })),
+    /a nail runs out of the print|cut by the print's edge/,
+  );
 });
 
 test('places keeps each print’s crop per frame size, and a template’s place is used as kept', () => {
@@ -278,7 +362,9 @@ test('places keeps each print’s crop per frame size, and a template’s place 
   assert.equal(feed[3], null);
   draw(9 + 3, 'story');
   assert.ok(plain(world.places())[1].k1 >= plain(world.places())[1].k);
-  const kept = load({ cut: piece({ offer: { place: { story: { at: [600, 750], k: 0.5, k1: 0.6 } } } }) });
+  const kept = load({
+    cut: piece({ offer: { place: { story: { at: [600, 750], k: 0.5, k1: 0.6 } } } }),
+  });
   kept.draw(9 + 3);
   const hero = kept.photos.find((p) => p.id === 'a' && p.w > 500);
   assert.ok(Math.abs(hero.k * Math.max(hero.w / 1200, hero.h / 1600) - 0.5) < 1e-9);

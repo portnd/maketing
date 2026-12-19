@@ -138,15 +138,22 @@ W.pinboard = (() => {
       fault(`${c.pic}: the library has no nailBox, so the print cannot keep every nail inside it`);
       return { k: cover, k1: cover, cx: 600, cy: p.h / 2, cx1: 600, cy1: p.h / 2 };
     }
-    const fitsNails = Math.min((w - 2 * M) / ((n[2] - n[0]) * P), (h - 2 * M) / ((n[3] - n[1]) * P));
-    if (sharp < cover) fault(`${where}: the photograph is too small to fill the print without being enlarged`);
+    const fitsNails = Math.min(
+      (w - 2 * M) / ((n[2] - n[0]) * P),
+      (h - 2 * M) / ((n[3] - n[1]) * P),
+    );
+    if (sharp < cover)
+      fault(`${where}: the photograph is too small to fill the print without being enlarged`);
     if (fitsNails < cover)
-      fault(`${where}: a nail is cut by the print's edge at every crop: choose a picture whose nails sit closer together`);
+      fault(
+        `${where}: a nail is cut by the print's edge at every crop: choose a picture whose nails sit closer together`,
+      );
     const top = Math.max(cover, Math.min(fitsNails, sharp)),
       k = kept?.k ?? Math.max(cover, top / (c.zoom ?? LOOK.closer)),
       k1 = kept?.k1 ?? top;
     const f = c.at || kept?.at || [(n[0] + n[2]) / 2, (n[1] + n[3]) / 2];
-    if (c.at && !onNails(c.pic, c.at)) fault(`${where}: the print looks at ${c.at.join(',')}, off the nails (nailBox)`);
+    if (c.at && !onNails(c.pic, c.at))
+      fault(`${where}: the print looks at ${c.at.join(',')}, off the nails (nailBox)`);
     const centre = (kk) => {
       const hw = w / 2 / (kk * P),
         hh = h / 2 / (kk * P),
@@ -196,7 +203,13 @@ W.pinboard = (() => {
         ? ''
         : kind === 'square'
           ? tape(28, 22, slot.w * 0.24, -40) + tape(slot.w - 28, 30, slot.w * 0.2, 44)
-          : tape(slot.w / 2, 4, slot.w * 0.52, (o.i ?? 0) % 2 ? 4 : -10, (o.i ?? 0) % 2 ? 'clear' : 'sky');
+          : tape(
+              slot.w / 2,
+              4,
+              slot.w * 0.52,
+              (o.i ?? 0) % 2 ? 4 : -10,
+              (o.i ?? 0) % 2 ? 'clear' : 'sky',
+            );
     return `<div class="pb-print" style="left:${slot.x + (o.dx ?? 0)}px;top:${slot.y + (o.dy ?? 0)}px;width:${slot.w}px;height:${g.h}px;transform-origin:50% 40%;transform:rotate(${a}deg) translateY(${-60 * fall}px) scale(${1 + 0.07 * fall})">
 <div class="pb-sh" style="${shadow}"></div>${fall ? '' : '<div class="pb-curl"></div>'}<div class="pb-paper" style="background:${LOOK.print}"></div>${view(c.pic, g.side, g.top, g.iw, g.ih, kk, cx, cy)}${box(g.side, g.top, g.iw, g.ih, '', '<i class="pb-gloss"></i>')}${c.note && kind === 'mini' ? note(c.note, slot.w, g.top + g.ih, g.foot) : ''}${o.foot ? o.foot(g) : ''}${tapes}</div>`;
   };
@@ -206,28 +219,49 @@ W.pinboard = (() => {
   const digits = /\d/;
   const check = () => {
     for (const c of CUT) {
-      if (!SCENES.includes(c.scene)) fault(`scene "${c.scene}": the board plays ${SCENES.join(', ')} only`);
-      if (['drop', 'offer', 'close'].includes(c.scene) && LOOK.caption.every !== false && !String(c.line || '').trim())
-        fault(`${c.pic || c.scene} (${c.scene}): the page has no Thai line: every page carries one in its box`);
-      const pics = c.scene === 'drop' ? (c.prints || []).map((p) => p.pic) : ['offer', 'close'].includes(c.scene) ? [c.pic] : [];
-      if (c.scene === 'drop' && !(c.prints || []).length) fault('a drop needs its prints: one to three of the shop’s own pictures');
-      if (c.scene === 'drop' && (c.prints || []).length > 3) fault('a drop lays three prints at most');
+      if (!SCENES.includes(c.scene))
+        fault(`scene "${c.scene}": the board plays ${SCENES.join(', ')} only`);
+      if (
+        ['drop', 'offer', 'close'].includes(c.scene) &&
+        LOOK.caption.every !== false &&
+        !String(c.line || '').trim()
+      )
+        fault(
+          `${c.pic || c.scene} (${c.scene}): the page has no Thai line: every page carries one in its box`,
+        );
+      const pics =
+        c.scene === 'drop'
+          ? (c.prints || []).map((p) => p.pic)
+          : ['offer', 'close'].includes(c.scene)
+            ? [c.pic]
+            : [];
+      if (c.scene === 'drop' && !(c.prints || []).length)
+        fault('a drop needs its prints: one to three of the shop’s own pictures');
+      if (c.scene === 'drop' && (c.prints || []).length > 3)
+        fault('a drop lays three prints at most');
       for (const id of pics)
         if (!id) fault(`the ${c.scene} needs its picture (pic): the shop's own nails`);
         else if (!LIB[id]) fault(`${id}: not in the library`);
       if (c.scene === 'sign' && c.line)
-        fault('the sign carries the brand card alone: say the call in the caption or in post.end, not as a line on the sign');
+        fault(
+          'the sign carries the brand card alone: say the call in the caption or in post.end, not as a line on the sign',
+        );
       for (const p of c.prints || []) {
         if (!p.note) continue;
         if (digits.test(p.note)) fault(`"${p.note}": print on a card carries no numbers`);
-        if ([...String(p.note)].length > LOOK.noteMax) fault(`"${p.note}": a note of ${LOOK.noteMax} letters at most fits a print's foot`);
+        if ([...String(p.note)].length > LOOK.noteMax)
+          fault(`"${p.note}": a note of ${LOOK.noteMax} letters at most fits a print's foot`);
         for (const f of BRAND.forbidden || [])
-          if (String(p.note).toLowerCase().includes(f.toLowerCase())) fault(`"${p.note}": forbidden words: ${f}`);
+          if (String(p.note).toLowerCase().includes(f.toLowerCase()))
+            fault(`"${p.note}": forbidden words: ${f}`);
       }
-      if (c.price != null && LIB[c.pic]?.kind === 'stock') fault(`${c.pic}: a found picture is never shown with a price`);
+      if (c.price != null && LIB[c.pic]?.kind === 'stock')
+        fault(`${c.pic}: a found picture is never shown with a price`);
     }
     if (LOOK.accent.every !== false && !CUT.some((c) => c.accent))
-      fault('no page carries the accent word: give it to the drop or the offer (the look has one in every piece)');
+      fault(
+        'no page carries the accent word: give it to the drop or the offer (the look has one in every piece)',
+      );
   };
   check();
 
@@ -237,7 +271,10 @@ W.pinboard = (() => {
     grain(0.06);
   const headline = (t, b, fresh) => {
     if (!t) return '';
-    const size = Math.min(LOOK.headline.size * S().head, fit(t, headFace(), LOOK.headline.width, -0.04)),
+    const size = Math.min(
+        LOOK.headline.size * S().head,
+        fit(t, headFace(), LOOK.headline.width, -0.04),
+      ),
       x = fresh ? go(b, 0, 0.4) : 1;
     return text(t, 64, F.y0, size, headFace(), LOOK.ink, {
       role: 'headline',
@@ -253,23 +290,34 @@ W.pinboard = (() => {
       d = go(b, start + 0.3, 0.6),
       [x0, y0, x1, y1] = sl.arrow;
     return (
-      text(t, sl.x, sl.y, LOOK.accent.size * (fmt() === 'story' ? 1 : 0.85), accentFace(), LOOK.ink, {
-        role: 'headline',
-        a: x,
-        style: `transform:rotate(-4deg) translateY(${(1 - x) * 20}px)`,
-      }) +
+      text(
+        t,
+        sl.x,
+        sl.y,
+        LOOK.accent.size * (fmt() === 'story' ? 1 : 0.85),
+        accentFace(),
+        LOOK.ink,
+        {
+          role: 'headline',
+          a: x,
+          style: `transform:rotate(-4deg) translateY(${(1 - x) * 20}px)`,
+        },
+      ) +
       (arrow && d > 0
         ? svg(
             `<path d="M${x0} ${y0} C ${x0 + 60} ${y1 + 40}, ${x1 - 80} ${y1 + 30}, ${x1} ${y1}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 - 100 * d}"/>` +
-              (d >= 1 ? `<path d="M${x1 - 30} ${y1 - 14} L ${x1} ${y1} L ${x1 - 22} ${y1 + 24}"/>` : ''),
+              (d >= 1
+                ? `<path d="M${x1 - 30} ${y1 - 14} L ${x1} ${y1} L ${x1 - 22} ${y1 + 24}"/>`
+                : ''),
             `fill:none;stroke:${LOOK.ink};stroke-width:5;stroke-linecap:round;stroke-linejoin:round`,
           )
         : '')
     );
   };
   const caption = (t, b, fresh) =>
-    (t ? say(t, CAP.ink, { bg: CAP.bg, size: LOOK.caption.size, in: fresh ? go(b, 0.15, 0.4) : 1 }) : '') +
-    shop(TAG.ink, { style: `background:${TAG.bg};padding:6px 24px 8px;margin-left:4px` });
+    (t
+      ? say(t, CAP.ink, { bg: CAP.bg, size: LOOK.caption.size, in: fresh ? go(b, 0.15, 0.4) : 1 })
+      : '') + shop(TAG.ink, { style: `background:${TAG.bg};padding:6px 24px 8px;margin-left:4px` });
 
   // the prints of the drop scene before s, by index
   const dropBefore = (s) => [...spans].reverse().find((x) => x.from < s.from && x.scene === 'drop');
@@ -283,7 +331,9 @@ W.pinboard = (() => {
         .map((p, i) => {
           // the prints fall across the first half of the scene, so the board keeps changing while it is read
           const start = 0.3 + i * Math.max(LOOK.drop, (s.beats * 0.4) / Math.max(1, ps.length - 1));
-          return t < start ? '' : print(p, slots[i], { scene: 'drop', key: `${s.i}.${i}`, fall: fallOf(t, start), i });
+          return t < start
+            ? ''
+            : print(p, slots[i], { scene: 'drop', key: `${s.i}.${i}`, fall: fallOf(t, start), i });
         })
         .join('') +
       headline(s.head, t, s.head !== s.before?.head) +
@@ -301,7 +351,12 @@ W.pinboard = (() => {
       .map((p, i) => {
         const a = from[i] || S().aside[i],
           b = S().aside[i],
-          slot = { x: lerp(a.x, b.x, x), y: lerp(a.y, b.y, x), w: lerp(a.w, b.w, x), a: lerp(a.a, b.a, x) };
+          slot = {
+            x: lerp(a.x, b.x, x),
+            y: lerp(a.y, b.y, x),
+            w: lerp(a.w, b.w, x),
+            a: lerp(a.a, b.a, x),
+          };
         return print(p, slot, { scene: 'offer', key: `${d.i}.${i}.aside`, i });
       })
       .join('');
@@ -309,14 +364,30 @@ W.pinboard = (() => {
   const priceFoot = (s, t) => (g) =>
     s.price == null || t < 0.8
       ? ''
-      : text(String(s.price), 40, g.top + g.ih + g.foot * 0.14, Math.round(g.foot * 0.62), headFace(), LOOK.ink, {
-          ls: -0.045,
-          a: go(t, 0.8, 0.3),
-        }) +
+      : text(
+          String(s.price),
+          40,
+          g.top + g.ih + g.foot * 0.14,
+          Math.round(g.foot * 0.62),
+          headFace(),
+          LOOK.ink,
+          {
+            ls: -0.045,
+            a: go(t, 0.8, 0.3),
+          },
+        ) +
         (s.unit
-          ? text(s.unit, 40 + wide(String(s.price), headFace(), -0.045) * Math.round(g.foot * 0.62) + 18, g.top + g.ih + g.foot * 0.36, Math.max(28, Math.round(g.foot * 0.24)), `600 1px ${SMALL()}`, LOOK.ink, {
-              a: go(t, 0.9, 0.3),
-            })
+          ? text(
+              s.unit,
+              40 + wide(String(s.price), headFace(), -0.045) * Math.round(g.foot * 0.62) + 18,
+              g.top + g.ih + g.foot * 0.36,
+              Math.max(28, Math.round(g.foot * 0.24)),
+              `600 1px ${SMALL()}`,
+              LOOK.ink,
+              {
+                a: go(t, 0.9, 0.3),
+              },
+            )
           : '');
   const offer = (s, t) => {
     const cut = go(t, s.beats * LOOK.cutAt, 0.35);
@@ -359,28 +430,57 @@ W.pinboard = (() => {
     const c = S().card,
       word = BRAND.end?.word || BRAND.name,
       punch = BRAND.end?.punch,
-      size = Math.min(150, fit(word, headFace(), c.w - 140, -0.04), punch ? fit(punch, headFace(), c.w - 140, -0.04) : 150),
+      size = Math.min(
+        150,
+        fit(word, headFace(), c.w - 140, -0.04),
+        punch ? fit(punch, headFace(), c.w - 140, -0.04) : 150,
+      ),
       lines = POST.end || BRAND.end?.lines || [],
       font = `500 1px ${SMALL()}`,
       ls = lines.map((l) => Math.min(38, fit(l, font, c.w - 120)));
     for (const [i, l] of lines.entries())
-      if (ls[i] < 28) fault(`the closing line "${l}" is too long for the closing card: say it shorter`);
+      if (ls[i] < 28)
+        fault(`the closing line "${l}" is too long for the closing card: say it shorter`);
     const fall = fallOf(t, 0),
       y = c.y + 70;
     return (
       ground() +
       `<div class="pb-print" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;transform-origin:50% 40%;transform:rotate(-1.5deg) translateY(${-60 * fall}px) scale(${1 + 0.07 * fall})"><div class="pb-sh"></div><div class="pb-paper" style="background:${LOOK.print}"></div>${fall ? '' : tape(c.w / 2, 0, 240, -3) + tape(30, c.h - 10, 150, 40, 'clear') + tape(c.w - 30, c.h - 10, 150, -40, 'clear')}</div>` +
-      text(word, 540, y, size, headFace(), LOOK.ink, { align: 'c', ls: -0.04, role: 'headline', a: go(t, 0.3, 0.3) }) +
+      text(word, 540, y, size, headFace(), LOOK.ink, {
+        align: 'c',
+        ls: -0.04,
+        role: 'headline',
+        a: go(t, 0.3, 0.3),
+      }) +
       (punch
-        ? text(punch, 540, y + size * 1.02, size, headFace(), LOOK.ink, { align: 'c', ls: -0.04, role: 'headline', a: go(t, 0.4, 0.3) })
+        ? text(punch, 540, y + size * 1.02, size, headFace(), LOOK.ink, {
+            align: 'c',
+            ls: -0.04,
+            role: 'headline',
+            a: go(t, 0.4, 0.3),
+          })
         : '') +
-      box(c.x + 60, y + size * (punch ? 2.15 : 1.15), c.w - 120, 3, `background:${LOOK.signature};transform:scaleX(${go(t, 0.6, 0.5)})`) +
+      box(
+        c.x + 60,
+        y + size * (punch ? 2.15 : 1.15),
+        c.w - 120,
+        3,
+        `background:${LOOK.signature};transform:scaleX(${go(t, 0.6, 0.5)})`,
+      ) +
       lines
         .map((l, i) =>
-          text(l, 540, y + size * (punch ? 2.15 : 1.15) + 40 + i * 64, Math.max(28, ls[i]), font, LOOK.ink, {
-            align: 'c',
-            a: go(t, 0.7, 0.5),
-          }),
+          text(
+            l,
+            540,
+            y + size * (punch ? 2.15 : 1.15) + 40 + i * 64,
+            Math.max(28, ls[i]),
+            font,
+            LOOK.ink,
+            {
+              align: 'c',
+              a: go(t, 0.7, 0.5),
+            },
+          ),
         )
         .join('') +
       caption('', t, false)
@@ -400,7 +500,7 @@ W.pinboard = (() => {
         s.scene === 'drop'
           ? (s.prints || []).map((_, i) => placing[fmt()][`${s.i}.${i}`] ?? null)
           : s.scene === 'offer' || s.scene === 'close'
-            ? placing[fmt()][`${s.i}`] ?? null
+            ? (placing[fmt()][`${s.i}`] ?? null)
             : null,
       ),
     google: [],
@@ -409,7 +509,11 @@ W.pinboard = (() => {
       [`${LOOK.headline.weight} 100px '${FACE().headline}'`, 'Ag8'],
     ],
     pictures: [
-      ...new Set(CUT.flatMap((c) => (c.scene === 'drop' ? (c.prints || []).map((p) => p.pic) : [c.pic])).filter(Boolean)),
+      ...new Set(
+        CUT.flatMap((c) =>
+          c.scene === 'drop' ? (c.prints || []).map((p) => p.pic) : [c.pic],
+        ).filter(Boolean),
+      ),
     ],
     scenes: spans.map((s) => [s.beats, s.from, s.to]),
     keys: spans.flatMap(keyOf),
@@ -419,7 +523,8 @@ W.pinboard = (() => {
         (s) =>
           s.scene === 'offer' ||
           (s.scene === 'close' &&
-            s.pic !== [...spans].reverse().find((x) => x.from < s.from && x.scene === 'offer')?.pic),
+            s.pic !==
+              [...spans].reverse().find((x) => x.from < s.from && x.scene === 'offer')?.pic),
       )
       .map((s) => s.from + s.beats * (s.scene === 'offer' ? 0.85 : 0.6)),
     draw(b) {

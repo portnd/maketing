@@ -147,7 +147,9 @@ W.swatch = (() => {
         if (!c.pic) fault(`the ${c.scene} needs its picture (pic): the shop's own nails`);
         else if (!LIB[c.pic]) fault(`${c.pic}: not in the library`);
         if (LOOK.caption.every !== false && !String(c.line || '').trim())
-          fault(`${c.pic} (${c.scene}): the page has no Thai line: every page carries one in its box`);
+          fault(
+            `${c.pic} (${c.scene}): the page has no Thai line: every page carries one in its box`,
+          );
       }
       if (c.scene === 'sign' && c.line)
         fault(
@@ -159,7 +161,8 @@ W.swatch = (() => {
             `"${w}": print on a card carries no numbers; a price goes in price, from a listed fact`,
           );
         for (const f of BRAND.forbidden || [])
-          if (String(w).toLowerCase().includes(f.toLowerCase())) fault(`"${w}": forbidden words: ${f}`);
+          if (String(w).toLowerCase().includes(f.toLowerCase()))
+            fault(`"${w}": forbidden words: ${f}`);
       }
       if (c.price != null && LIB[c.pic]?.kind === 'stock')
         fault(`${c.pic}: a found picture is never shown with a price`);
@@ -174,12 +177,18 @@ W.swatch = (() => {
       );
     for (const s of SW) {
       if (!s.name || [...String(s.name)].length > LOOK.namesMax)
-        fault(`swatch "${s.name ?? ''}": a name of 1 to ${LOOK.namesMax} letters stands on the strip`);
+        fault(
+          `swatch "${s.name ?? ''}": a name of 1 to ${LOOK.namesMax} letters stands on the strip`,
+        );
       if (!Array.isArray(s.at)) fault(`swatch "${s.name}": no point (at) to read its colour from`);
       else if (!LIB[deckPic]?.nailBox)
-        fault(`${deckPic}: the library has no nailBox, so a swatch cannot be shown to come from the nails`);
+        fault(
+          `${deckPic}: the library has no nailBox, so a swatch cannot be shown to come from the nails`,
+        );
       else if (!onNails(deckPic, s.at))
-        fault(`swatch "${s.name}": its point ${s.at.join(',')} is not on the nails of ${deckPic} (nailBox)`);
+        fault(
+          `swatch "${s.name}": its point ${s.at.join(',')} is not on the nails of ${deckPic} (nailBox)`,
+        );
     }
   };
   check();
@@ -210,11 +219,16 @@ W.swatch = (() => {
       return { k: cover, k1: cover, cx: 600, cy: p.h / 2 };
     }
     // every nail inside the box with its margin, push-in included
-    const fitsNails = Math.min((w - 2 * M) / ((n[2] - n[0]) * P), (h - 2 * M) / ((n[3] - n[1]) * P));
+    const fitsNails = Math.min(
+      (w - 2 * M) / ((n[2] - n[0]) * P),
+      (h - 2 * M) / ((n[3] - n[1]) * P),
+    );
     if (sharp < cover)
       fault(`${where}: the photograph is too small to fill the window without being enlarged`);
     if (fitsNails < cover)
-      fault(`${where}: a nail is cut by the window at every crop: choose a picture whose nails sit closer together`);
+      fault(
+        `${where}: a nail is cut by the window at every crop: choose a picture whose nails sit closer together`,
+      );
     const top = Math.max(cover, Math.min(fitsNails, sharp)),
       zoom = s.zoom ?? LOOK.closer,
       k = kept?.k ?? Math.max(cover, top / zoom),
@@ -305,7 +319,9 @@ W.swatch = (() => {
             bh,
             `overflow:hidden;clip-path:inset(0 0 ${(1 - shut) * 100}% 0)`,
             bands
-              .map((c, i) => box(0, (i * bh) / bands.length, bw, bh / bands.length + 1, `background:${c}`))
+              .map((c, i) =>
+                box(0, (i * bh) / bands.length, bw, bh / bands.length + 1, `background:${c}`),
+              )
               .join('') + '<i class="sd-sheen"></i>',
           )
         : '';
@@ -313,9 +329,7 @@ W.swatch = (() => {
       name = s.name
         ? print(s.name, PAD, y0 + 12 * u, 34 * u, `700 1px '${FACE().headline}'`, { ls: -0.01 })
         : '',
-      what = s.what
-        ? print(s.what, PAD, y0 + 64 * u, 26 * u, `600 1px ${thaiFace()}`)
-        : '',
+      what = s.what ? print(s.what, PAD, y0 + 64 * u, 26 * u, `600 1px ${thaiFace()}`) : '',
       priced = s.price != null && s.scene === 'offer' && (o.open ?? 0) >= 1,
       price = priced
         ? loose(String(s.price), bw + PAD - 4, y0 + 70 * u, 92 * u, headFace(), {
@@ -329,11 +343,19 @@ W.swatch = (() => {
         : '',
       acc =
         s.accent && s.scene === 'offer'
-          ? text(s.accent, PAD + 4, y0 + 132 * u, LOOK.accent.size * 0.9 * u, accentFace(), LOOK.ink, {
-              role: 'headline',
-              a: o.accent ?? 1,
-              style: 'transform:rotate(-3deg)',
-            })
+          ? text(
+              s.accent,
+              PAD + 4,
+              y0 + 132 * u,
+              LOOK.accent.size * 0.9 * u,
+              accentFace(),
+              LOOK.ink,
+              {
+                role: 'headline',
+                a: o.accent ?? 1,
+                style: 'transform:rotate(-3deg)',
+              },
+            )
           : '';
     return card({
       x: g.rivet[0],
@@ -357,12 +379,17 @@ W.swatch = (() => {
       bh = g.photoH,
       word = BRAND.end?.word || BRAND.name,
       punch = BRAND.end?.punch,
-      size = Math.min(130, fit(word, headFace(), bw - 80, -0.035), punch ? fit(punch, headFace(), bw - 80, -0.035) : 130),
+      size = Math.min(
+        130,
+        fit(word, headFace(), bw - 80, -0.035),
+        punch ? fit(punch, headFace(), bw - 80, -0.035) : 130,
+      ),
       lines = POST.end || BRAND.end?.lines || [],
       font = `500 1px ${SMALL()}`,
       ls = lines.map((l) => Math.min(34, fit(l, font, bw)));
     for (const [i, l] of lines.entries())
-      if (ls[i] < 28) fault(`the closing line "${l}" is too long for the brand card: say it shorter`);
+      if (ls[i] < 28)
+        fault(`the closing line "${l}" is too long for the brand card: say it shorter`);
     const mid = PAD + bh / 2 - (punch ? size : size / 2),
       block = box(PAD, PAD, bw, bh, `background:${LOOK.signature}`, '<i class="sd-sheen"></i>');
     return card({
@@ -373,7 +400,11 @@ W.swatch = (() => {
       a,
       inner:
         block +
-        text(word, PAD + bw / 2, mid, size, headFace(), LOOK.ink, { align: 'c', ls: -0.035, role: 'headline' }) +
+        text(word, PAD + bw / 2, mid, size, headFace(), LOOK.ink, {
+          align: 'c',
+          ls: -0.035,
+          role: 'headline',
+        }) +
         (punch
           ? text(punch, PAD + bw / 2, mid + size * 1.02, size, headFace(), LOOK.ink, {
               align: 'c',
@@ -383,7 +414,11 @@ W.swatch = (() => {
           : '') +
         rule(PAD, PAD + bh + 16, bw) +
         lines
-          .map((l, i) => text(l, PAD, PAD + bh + 40 + i * 58, Math.max(28, ls[i]), font, LOOK.ink, { a: go(b, 0.4, 0.5) }))
+          .map((l, i) =>
+            text(l, PAD, PAD + bh + 40 + i * 58, Math.max(28, ls[i]), font, LOOK.ink, {
+              a: go(b, 0.4, 0.5),
+            }),
+          )
           .join(''),
     });
   };
@@ -417,8 +452,7 @@ W.swatch = (() => {
   const caption = (t, b, fresh) =>
     (t
       ? say(t, CAP.ink, { bg: CAP.bg, size: LOOK.caption.size, in: fresh ? go(b, 0.15, 0.4) : 1 })
-      : '') +
-    shop(TAG.ink, { style: `background:${TAG.bg};padding:6px 24px 8px;margin-left:4px` });
+      : '') + shop(TAG.ink, { style: `background:${TAG.bg};padding:6px 24px 8px;margin-left:4px` });
 
   // the angles of the three strips at beat t of a scene
   const angles = (s, t) => {
@@ -426,7 +460,12 @@ W.swatch = (() => {
     if (s.scene === 'hook')
       return LOOK.shut.map((v, i) => (i === 0 ? lerp(v, LOOK.swing, go(t, 1, 0.5, back)) : v));
     if (s.scene === 'offer') {
-      const was = s.before?.scene === 'hook' ? [LOOK.swing, ...LOOK.shut.slice(1)] : s.before ? LOOK.wide : LOOK.shut;
+      const was =
+        s.before?.scene === 'hook'
+          ? [LOOK.swing, ...LOOK.shut.slice(1)]
+          : s.before
+            ? LOOK.wide
+            : LOOK.shut;
       return ease(was, LOOK.open, 0, 0.8);
     }
     return ease(s.before?.scene === 'offer' ? LOOK.open : LOOK.wide, LOOK.wide, 0, 0.7);
@@ -441,7 +480,10 @@ W.swatch = (() => {
     ground() +
     strips(s, t) +
     // the shut card already carries the print of the set the offer opens on
-    windowCard({ ...spans.find((x) => x.scene === 'offer' && x.from > s.from), ...s }, { a: 0, open: 0 }) +
+    windowCard(
+      { ...spans.find((x) => x.scene === 'offer' && x.from > s.from), ...s },
+      { a: 0, open: 0 },
+    ) +
     headline(s.head, t, s.head !== s.before?.head) +
     (s.accent ? accentWord(s.accent, t, s.beats * 0.35) : '') +
     caption(s.line, t, true);
@@ -507,7 +549,11 @@ W.swatch = (() => {
       ground() +
       strips(s, t) +
       (last && swing < 1
-        ? windowCard(last, { ...(was.scene === 'close' ? POSE.tilted : POSE.lifted), open: 1, cut: 1 })
+        ? windowCard(last, {
+            ...(was.scene === 'close' ? POSE.tilted : POSE.lifted),
+            open: 1,
+            cut: 1,
+          })
         : '') +
       brandCard(t, lerp(-70, -3, swing)) +
       caption('', t, false)
@@ -515,7 +561,8 @@ W.swatch = (() => {
   };
   const scene = (b) => spans.find((s) => b < s.to) || spans[spans.length - 1];
   // the offer a close or the sign follows, whose card it still shows
-  const offerBefore = (s) => [...spans].reverse().find((x) => x.from < s.from && x.scene === 'offer') || {};
+  const offerBefore = (s) =>
+    [...spans].reverse().find((x) => x.from < s.from && x.scene === 'offer') || {};
   const keyOf = (s) =>
     s.scene === 'offer'
       ? [s.from + s.beats * 0.4, s.from + s.beats * 0.85]
@@ -523,7 +570,8 @@ W.swatch = (() => {
   return {
     faults,
     // where each window stood in the frame size last drawn, for a template to keep (template.mjs lock)
-    places: () => spans.map((s) => (s.pic && s.scene !== 'hook' ? placing[fmt()][s.i] ?? null : null)),
+    places: () =>
+      spans.map((s) => (s.pic && s.scene !== 'hook' ? (placing[fmt()][s.i] ?? null) : null)),
     google: [],
     faces: [
       [`400 100px '${BRAND.fonts?.accent || 'Rock Salt'}'`, 'Ag8'],
@@ -539,7 +587,8 @@ W.swatch = (() => {
         (s) =>
           s.scene === 'offer' ||
           (s.scene === 'close' &&
-            s.pic !== [...spans].reverse().find((x) => x.from < s.from && x.scene === 'offer')?.pic),
+            s.pic !==
+              [...spans].reverse().find((x) => x.from < s.from && x.scene === 'offer')?.pic),
       )
       .map((s) => s.from + s.beats * (s.scene === 'offer' ? 0.85 : 0.6)),
     draw(b) {
