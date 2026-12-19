@@ -41,7 +41,13 @@ const load = ({ cut, look, lib }) => {
     W: {},
     POST: { cut },
     BRAND: {
-      look: { scenes: { accent: { every: false }, ...look } },
+      look: {
+        scenes: {
+          ...look,
+          accent: { every: false, ...look?.accent },
+          caption: { every: false, ...look?.caption },
+        },
+      },
       fonts: { accent: 'Rock Salt' },
       shopLabel: 'Shop • Town',
     },
@@ -1051,4 +1057,37 @@ test('a photograph starts just under the headline letters it really has', () => 
   // no descender: the photograph rises to the baseline; a descender keeps the room under it
   assert.ok(top('New nails.') < top('Big day'), `${top('New nails.')} ${top('Big day')}`);
   assert.ok(top('New nails.') <= 285 - 20 + 320 * 0.76 + 28 + 1);
+});
+
+test('a photograph page keeps every nail inside its window under the headline (reviewer, 19 Dec 2026)', () => {
+  const shot = (nailBox) => ({
+    kind: 'work',
+    h: 1600,
+    px: 3000,
+    nailBox,
+    sheet: sheet(1600, [0, 0, 1200, 1600], [200, 160, 140]),
+  });
+  const run = (nb) => {
+    const { world } = load({
+      lib: { s: shot(nb) },
+      look: { ground: '#89ddfa' },
+      cut: [{ scene: 'page', beats: 8, pic: 's', head: 'Holiday', cut: 0 }],
+    });
+    world.draw(2);
+    return world.faults.some((f) => f.includes("out of the photograph's window"));
+  };
+  // nails at the top of the photograph fall behind the headline band; nails in its middle stand in the window
+  assert.equal(run([300, 0, 900, 200]), true);
+  assert.equal(run([400, 700, 800, 900]), false);
+});
+
+test('a page with no Thai line is a fault when the look asks for one on every page', () => {
+  const run = (line) =>
+    load({
+      lib: { p: person },
+      look: { caption: { every: true } },
+      cut: [{ scene: 'page', beats: 8, pic: 'p', head: 'Hi', line }],
+    }).world.faults.some((f) => f.includes('has no Thai line'));
+  assert.equal(run(undefined), true);
+  assert.equal(run('จองคิว'), false);
 });

@@ -665,6 +665,10 @@ W.cut = (() => {
     fault(
       'no page carries the accent word: the locked look has one in every piece. Give it to a page whose picture leaves it room',
     );
+  // and a Thai line in its box on every page ("Blend it." stood with the tag alone: founder's reviewer, 19 Dec 2026)
+  if (LOOK.caption.every !== false)
+    for (const c of CUT.filter((c) => c.scene === 'page' && !String(c.line || '').trim()))
+      fault(`${c.pic} ("${c.head}"): the page has no Thai line: every page carries one in its box`);
   // the zoom the cut may take at the place being tried, and what its words alone cost there
   let cutZoom = 1,
     wordsCost = 0;
@@ -766,6 +770,22 @@ W.cut = (() => {
     if (best.n >= 10)
       fault(
         `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}): the Thai line, the tag or the accent word melts into the photograph at every spot`,
+      );
+    // every nail inside the photograph's window under the headline, before and after the cut: the frame of a
+    // photograph page is its window, and the headline band hid Holiday's thumb nail (founder's reviewer, 19 Dec 2026)
+    const n = nailBox(c.pic),
+      m = LOOK.nailMargin;
+    if (
+      n &&
+      [1, z].some((kz) => {
+        const [k, a] = at(kz),
+          X = (sx) => F.w / 2 + (sx - a[0]) * k,
+          Y = (sy) => top + H / 2 + (sy - a[1]) * k;
+        return X(n[0]) < m || X(n[2]) > F.w - m || Y(n[1]) < top + m || Y(n[3]) > F.h - m;
+      })
+    )
+      fault(
+        `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}): a nail runs out of the photograph's window under the headline: set "at" on the nails, or show it as a close`,
       );
     return (shots[key] = best);
   };
