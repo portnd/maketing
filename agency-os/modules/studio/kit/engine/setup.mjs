@@ -13,9 +13,58 @@ const BROWSERS = [
   '/usr/bin/google-chrome',
   '/usr/bin/chromium',
 ];
-// CHROME names another Chrome-like browser on this computer
-export const browser = (env = process.env, has = fs.existsSync) =>
-  [env.CHROME, ...BROWSERS].find((f) => f && has(f));
+/**
+ * The house's own browser for drawing: Google's Chrome for Testing at one fixed version, kept in
+ * the cache, so every still and clip is drawn the same way and renders stay off the Chrome the
+ * founder browses with, which updates itself (founder, 19 Dec 2026). Its hash is Google's own
+ * (x-goog-hash of the download); Google does not sign these builds with a Developer ID.
+ */
+export const PINNED = {
+  version: '159.0.8154.112',
+  'mac-arm64': { md5: 'Y9VfEc3ruqUGjXdEEQlbsw==', size: 201509367 },
+};
+const platform = () =>
+  process.platform === 'darwin' ? `mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}` : null;
+export const pinnedUrl = (p = platform()) =>
+  `https://storage.googleapis.com/chrome-for-testing-public/${PINNED.version}/${p}/chrome-${p}.zip`;
+export const pinnedPath = (cache = cacheDir(), p = platform()) =>
+  p &&
+  path.join(
+    cache,
+    'chromium',
+    PINNED.version,
+    `chrome-${p}`,
+    'Google Chrome for Testing.app',
+    'Contents',
+    'MacOS',
+    'Google Chrome for Testing',
+  );
+// CHROME names another Chrome-like browser on this computer; then the house's own; then any Chrome
+export const browser = (env = process.env, has = fs.existsSync, own = pinnedPath()) =>
+  [env.CHROME, own, ...BROWSERS].find((f) => f && has(f));
+
+/**
+ * Downloads the house's browser when this computer has none yet, checks it against Google's hash
+ * and keeps it in the cache; nothing when it is there, or when this computer is not a known Mac.
+ */
+export function fetchPinned(cache = cacheDir(), p = platform(), run = execFileSync) {
+  const want = p && PINNED[p];
+  const to = pinnedPath(cache, p);
+  if (!want || fs.existsSync(to)) return to && fs.existsSync(to) ? to : null;
+  const dir = path.join(cache, 'chromium', PINNED.version);
+  const zip = path.join(cache, 'chromium', `.${PINNED.version}-${process.pid}.zip`);
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    run('curl', ['-fsS', '-o', zip, pinnedUrl(p)], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const md5 = createHash('md5').update(fs.readFileSync(zip)).digest('base64');
+    if (md5 !== want.md5 || fs.statSync(zip).size !== want.size)
+      throw new Error("the browser download does not match Google's hash");
+    run('ditto', ['-x', '-k', zip, dir]);
+  } finally {
+    fs.rmSync(zip, { force: true });
+  }
+  return fs.existsSync(to) ? to : null;
+}
 export const chrome = () => {
   const f = browser();
   if (!f) throw new Error('no Chrome found: name one in CHROME');
@@ -50,8 +99,19 @@ export const tools = () =>
     .filter((f) => f.endsWith('.swift'))
     .map((f) => f.slice(0, -6));
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    fetchPinned();
+  } catch (e) {
+    console.log(
+      "the house browser could not be fetched, using this computer's Chrome: " + e.message,
+    );
+  }
   const b = browser();
-  console.log(b ? 'stills: yes' : 'stills: NO, Chrome is missing');
+  console.log(
+    b
+      ? `stills: yes${b === pinnedPath() ? `, in Chrome for Testing ${PINNED.version}` : ''}`
+      : 'stills: NO, Chrome is missing',
+  );
   try {
     tools().forEach(tool);
     console.log('clips and picture tools: yes, in engine/bin');
