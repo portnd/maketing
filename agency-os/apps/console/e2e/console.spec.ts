@@ -419,7 +419,10 @@ test('a person asks for ideas, watches the work and picks what to make', async (
   await expect(page.getByText('เลือกแล้ว 2 ชิ้น')).toBeVisible();
   await page.getByRole('button', { name: 'ให้ Claude ทำ' }).click();
   await expect(page).toHaveURL(/\/content\?stage=making$/);
-  await expect(page.getByText('รอ Claude มารับ 2 งาน')).toBeVisible();
+  // No computer with Claude is on in this run, so the two orders wait for one.
+  await expect(page.getByRole('region', { name: 'งานของ Claude' })).toContainText(
+    'รอ 2 งาน · เครื่องที่มี Claude ยังไม่ได้เปิด',
+  );
   await page.goto(page.url().replace(/\?.*$/, '/new'));
   await expect(page.getByText('เหลือให้เลือก 4 ชิ้น')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -434,8 +437,11 @@ test('a person asks for ideas, watches the work and picks what to make', async (
 
   // A piece can be taken back, and ordered again.
   await page.getByRole('link', { name: 'สั่งแล้ว ดูชิ้นนี้' }).first().click();
-  await expect(page.getByRole('heading', { name: 'บรีฟ' })).toBeVisible();
-  await expect(page.locator('p', { hasText: 'กลุ่มลูกค้า: เจ้าของบ้าน' })).toBeVisible();
+  // The piece carries the idea's brief, kept folded under the work.
+  await page.getByText('บรีฟและลิงก์ติดตาม').click();
+  await expect(
+    page.getByRole('definition').filter({ hasText: 'กลุ่มลูกค้า: เจ้าของบ้าน' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'ยกเลิก' }).click();
   await page.getByRole('button', { name: 'ให้ Claude ทำ' }).click();
   await expect(page.getByRole('heading', { name: 'รอ Claude มารับงาน' })).toBeVisible();
@@ -570,7 +576,7 @@ test('a post goes from files to the team, the client and the ready files', async
   await expect(files.getByRole('listitem').first().locator('video')).toHaveCount(1);
 
   // A person's own look at the files: sent back only with a reason, then passed.
-  await expect(page.getByText('ยังไม่ได้ตรวจ', { exact: true })).toBeVisible();
+  await expect(page.getByText('ไม่มีผลตรวจ', { exact: true })).toBeVisible();
   const look = page.getByRole('form', { name: 'ตรวจคุณภาพสื่อ' });
   await look.getByRole('button', { name: 'ให้แก้ก่อน' }).click();
   await expect(look.getByText('กรุณาบอกว่าต้องแก้ไขอะไร')).toBeVisible();
