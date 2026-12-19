@@ -81,15 +81,18 @@ export function slots(c, world = 'cut') {
   return out;
 }
 const get = (o, path) => path.reduce((v, k) => (v == null ? undefined : v[k]), o);
-const set = (o, path, value) => {
-  let v = o;
-  path.forEach((k, i) => {
-    if (i === path.length - 1) v[k] = value;
-    else {
+// keys that would reach an object's prototype instead of a place of its own
+const UNSAFE_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
+/** Sets `value` at `path` in `o`, making the lists and groups on the way; a path through a prototype is refused. */
+export const setPath = (o, path, value) => {
+  if (!path.length || path.some((k) => UNSAFE_KEYS.has(k)))
+    throw new Error(`no place to set at ${JSON.stringify(path)}`);
+  const last = path.length - 1,
+    parent = path.slice(0, last).reduce((v, k, i) => {
       if (v[k] == null) v[k] = typeof path[i + 1] === 'number' ? [] : {};
-      v = v[k];
-    }
-  });
+      return v[k];
+    }, o);
+  parent[path[last]] = value;
 };
 // every value a fill gives for a place, as paths: what is not a word slot (or its `pic`) cannot change
 const leaves = (v, path = []) =>
@@ -122,7 +125,7 @@ export const ownWords = (t) => ({
   caption: 'lock',
   cut: t.cut.map((c) => {
     const w = {};
-    for (const s of slots(c, worldOf(t))) set(w, s.path, s.value);
+    for (const s of slots(c, worldOf(t))) setPath(w, s.path, s.value);
     // a line or cell without words is still a place in its list: {} keeps the others' places
     const holes = (v) => {
       if (Array.isArray(v))
@@ -233,7 +236,7 @@ export function fill(t, f) {
         faults.push(
           `place ${i} (${c.scene}): the ${s.at} "${v}" has ${chars(v)} letters; this place was proven for ${lim[i][s.at]} at most: say it shorter`,
         );
-      set(cut[i], s.path, v);
+      setPath(cut[i], s.path, v);
     }
   });
   if (faults.length) return { faults: [...new Set(faults)] };

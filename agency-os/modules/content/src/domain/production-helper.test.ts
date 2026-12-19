@@ -20,6 +20,7 @@ import {
 const NOW = new Date('2026-12-19T03:00:00.000Z');
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
 const TENANT = '00000000-0000-7000-8000-00000000000a' as TenantId;
+// nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username -- fixture UUID, not a credential
 const USER = '00000000-0000-7000-8000-0000000000a1' as UserId;
 
 const helper = (overrides: Partial<ProductionHelper> = {}): ProductionHelper => ({

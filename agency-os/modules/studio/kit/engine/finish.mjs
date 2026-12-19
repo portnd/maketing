@@ -5,23 +5,24 @@ import fs from 'fs';
 import path from 'path';
 import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
+import { sanitizedPath } from './paths.mjs';
 import { SKIN } from './check.mjs';
 import { tool } from './setup.mjs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))),
   [id, skin, looked, hidden] = process.argv.slice(2),
   file = path.join(ROOT, 'pictures/library.json');
 const lib = JSON.parse(fs.readFileSync(file, 'utf8')),
-  p = lib[id];
+  p = typeof id === 'string' && Object.hasOwn(lib, id) ? lib[id] : undefined;
 if (!p) {
   console.log('no such picture');
   process.exit(2);
 }
-const jpg = path.join(ROOT, 'pictures', id + '.jpg'),
-  cut = path.join(ROOT, 'pictures', id + '-cut.png'),
+const jpg = sanitizedPath(ROOT, 'pictures', id + '.jpg'),
+  cut = sanitizedPath(ROOT, 'pictures', id + '-cut.png'),
   sheets = path.join(ROOT, 'retouch/sheets');
 fs.mkdirSync(sheets, { recursive: true });
 const r = JSON.parse(
-  spawnSync(tool('bodycheck'), p.cut ? [jpg, cut, path.join(sheets, id + '.png')] : [jpg], {
+  spawnSync(tool('bodycheck'), p.cut ? [jpg, cut, sanitizedPath(sheets, id + '.png')] : [jpg], {
     encoding: 'utf8',
   }).stdout,
 );
@@ -38,6 +39,7 @@ p.finish = {
   body: r.status,
   ...(hidden && { hidden }),
   flagged: notes,
+  // nosemgrep: ajinabraham.njsscan.crypto.crypto_node.node_sha1 -- a fingerprint that tells a picture changed after its check (check.mjs), not a defence against a forged picture; the libraries' finish records hold SHA-1
   file: createHash('sha1')
     .update(fs.readFileSync(p.cut ? cut : jpg))
     .digest('hex'),

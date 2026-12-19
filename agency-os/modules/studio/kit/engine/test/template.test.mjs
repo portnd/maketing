@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fill, limits, choicesAt, lockPlaces, ownWords, slots } from '../template.mjs';
+import { fill, limits, choicesAt, lockPlaces, ownWords, setPath, slots } from '../template.mjs';
 
 const t = {
   name: 'worry-answer',
@@ -503,4 +503,16 @@ test('a picture inside a list is part of the approved piece; a swatch picture ch
   );
   assert.deepEqual(post.cut[1].at, [510, 410]);
   assert.deepEqual(post.cut[2].at, [510, 410]);
+});
+
+test('a place is set along its path, making the lists and groups on the way, never through a prototype', () => {
+  const o = {};
+  setPath(o, ['lines', 1, 'head'], 'Nails');
+  setPath(o, ['cells', 'a'], 'x');
+  assert.equal(o.lines.length, 2);
+  assert.deepEqual(o.lines[1], { head: 'Nails' });
+  assert.deepEqual(o.cells, { a: 'x' });
+  for (const path of [['__proto__', 'polluted'], ['constructor', 'prototype', 'polluted'], []])
+    assert.throws(() => setPath({}, path, 1), /no place to set/);
+  assert.equal({}.polluted, undefined);
 });

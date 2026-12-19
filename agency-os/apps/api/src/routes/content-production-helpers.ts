@@ -206,6 +206,7 @@ export const contentProductionHelperRoutes: FastifyPluginCallbackZod<{
       },
       onRequest: async (request) => {
         const token = HELPER_AUTHORIZATION.exec(request.headers.authorization ?? '')?.[1];
+        // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- checks the regex group is absent, compares no secret; the key is looked up by its hash
         if (token === undefined) {
           request.productionHelper = null;
           return;

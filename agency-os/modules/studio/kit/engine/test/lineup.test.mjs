@@ -56,7 +56,8 @@ test('the folder for the reviewer names nobody outside the key', () => {
   put('reference/01-one.mp4', 'an old clip');
   put('brand.json', '{}');
   put('guide/REVIEW.md');
-  put('engine/lineup.mjs', fs.readFileSync(path.join(here, 'lineup.mjs')));
+  for (const f of ['lineup.mjs', 'paths.mjs'])
+    put(`engine/${f}`, fs.readFileSync(path.join(here, f)));
   const run = () =>
     execFileSync(process.execPath, [path.join(root, 'engine/lineup.mjs'), '10-new']).toString();
   const dir = path.join(root, run().trim());

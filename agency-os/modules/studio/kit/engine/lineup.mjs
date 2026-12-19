@@ -7,6 +7,7 @@ import { randomInt } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { sanitizedPath } from './paths.mjs';
 
 const KINDS = { feed: 3, story: 2 };
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -67,21 +68,21 @@ export function lineup(approved, pick = randomInt) {
 }
 
 function build(root, id) {
-  const from = path.join(root, 'out', id),
-    reference = path.join(root, 'reference'),
+  const from = sanitizedPath(root, 'out', id),
+    reference = sanitizedPath(root, 'reference'),
     approved = pieces(fs.existsSync(reference) ? fs.readdirSync(reference) : []),
     mine = pieces(fs.existsSync(from) ? fs.readdirSync(from).map((f) => `new-${f}`) : []).new;
   if (!mine) throw new Error(`out/${id} has no finished pictures: run node engine/film.mjs ${id}`);
   delete approved[id];
   let n = 1;
-  while (fs.existsSync(path.join(root, 'review', String(n)))) n++;
-  const dir = path.join(root, 'review', String(n)),
+  while (fs.existsSync(sanitizedPath(root, 'review', String(n)))) n++;
+  const dir = sanitizedPath(root, 'review', String(n)),
     who = lineup(
       Object.keys(approved).filter((p) => approved[p].feed.length + approved[p].story.length),
     );
   const rows = [];
   for (const [letter, name] of Object.entries(who)) {
-    fs.mkdirSync(path.join(dir, letter), { recursive: true });
+    fs.mkdirSync(sanitizedPath(dir, letter), { recursive: true });
     const row = [];
     for (const [kind, most] of Object.entries(KINDS)) {
       const count = Math.min(most, mine[kind].length),
@@ -89,46 +90,48 @@ function build(root, id) {
       files.forEach((f) => {
         const to = `${letter}/${pageOf(f)}`;
         fs.copyFileSync(
-          name ? path.join(reference, f) : path.join(from, f.slice('new-'.length)),
-          path.join(dir, to),
+          name ? sanitizedPath(reference, f) : sanitizedPath(from, f.slice('new-'.length)),
+          sanitizedPath(dir, to),
         );
         row.push(to);
       });
     }
     // The clip goes with its pictures: pacing is judged on it.
     const clip = name
-      ? [path.join(reference, `${name}.mp4`)].find((f) => fs.existsSync(f))
+      ? [sanitizedPath(reference, `${name}.mp4`)].find((f) => fs.existsSync(f))
       : fs
           .readdirSync(from)
           .filter((f) => f.endsWith('.mp4'))
-          .map((f) => path.join(from, f))[0];
-    if (clip) fs.copyFileSync(clip, path.join(dir, letter, 'clip.mp4'));
+          .map((f) => sanitizedPath(from, f))[0];
+    if (clip) fs.copyFileSync(clip, sanitizedPath(dir, letter, 'clip.mp4'));
     const video = clip ? `<video src="${letter}/clip.mp4" controls></video>` : '';
     rows.push(
       `<section><h1>${letter}</h1>${row.map((f) => `<img src="${f}">`).join('')}${video}</section>`,
     );
   }
   fs.writeFileSync(
-    path.join(dir, 'sheet.html'),
+    sanitizedPath(dir, 'sheet.html'),
     `<style>body{margin:24px;background:#777;font:40px sans-serif}section{display:flex;gap:16px;margin-bottom:32px}img,video{height:520px}</style>${rows.join('')}`,
   );
-  fs.copyFileSync(path.join(root, 'brand.json'), path.join(dir, 'brand.json'));
-  fs.copyFileSync(path.join(root, 'guide/REVIEW.md'), path.join(dir, 'REVIEW.md'));
+  fs.copyFileSync(sanitizedPath(root, 'brand.json'), sanitizedPath(dir, 'brand.json'));
+  fs.copyFileSync(sanitizedPath(root, 'guide/REVIEW.md'), sanitizedPath(dir, 'REVIEW.md'));
   // a piece from a founder-approved template is judged on its words alone (REVIEW.md); the file names the
   // template, never the letter, so the lineup stays blind
-  const post = path.join(root, 'posts', `${id}.json`),
+  const post = sanitizedPath(root, 'posts', `${id}.json`),
     template = fs.existsSync(post) && JSON.parse(fs.readFileSync(post, 'utf8')).template;
-  if (template) fs.writeFileSync(path.join(dir, 'template.txt'), `${template}\n`);
+  if (template) fs.writeFileSync(sanitizedPath(dir, 'template.txt'), `${template}\n`);
   // Every file of the new piece is named in the key, for part two once the key is open: the blind sheet shows
   // only as many pages as the reference pieces have, so a fault on another story would go unseen. A copy beside
   // the sheet would let a reviewer match the new piece before judging it blind (founder's reviewers, 19 Dec 2026)
   const key = Object.entries(who).map(([letter, name]) => [letter, name ?? `THE NEW PIECE: ${id}`]);
   fs.writeFileSync(
-    path.join(dir, 'key.json'),
+    sanitizedPath(dir, 'key.json'),
     JSON.stringify(
       {
         ...Object.fromEntries(key),
-        files: everyFile(fs.readdirSync(from)).map((f) => path.relative(dir, path.join(from, f))),
+        files: everyFile(fs.readdirSync(from)).map((f) =>
+          path.relative(dir, sanitizedPath(from, f)),
+        ),
       },
       null,
       1,

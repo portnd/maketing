@@ -18,6 +18,7 @@
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
+import { sanitizedPath } from './paths.mjs';
 
 export const ruleFiles = (...dirs) =>
   dirs.flatMap((d) =>
@@ -26,13 +27,15 @@ export const ruleFiles = (...dirs) =>
           .readdirSync(d)
           .filter((f) => f.endsWith('.mjs'))
           .sort()
-          .map((f) => path.join(d, f))
+          .map((f) => sanitizedPath(d, f))
       : [],
   );
 
+/** A rule file inside the workshop `root` (a relative `file` is read from `root`); one outside it is refused. */
 export async function loadRule(file, root = process.cwd()) {
-  const m = (await import(pathToFileURL(path.resolve(file)).href)).default;
-  const name = path.relative(root, path.resolve(file));
+  const full = sanitizedPath(root, file),
+    m = (await import(pathToFileURL(full).href)).default;
+  const name = path.relative(root, full);
   if (!m || typeof m.check !== 'function' || !m.said || !m.rule)
     throw new Error(`${name}: a rule exports { said, rule, from, check(film) } by default`);
   // a rule from before sources were kept still runs, and the audit lists it as unsourced until the team adds one

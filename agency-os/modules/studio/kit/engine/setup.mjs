@@ -4,6 +4,7 @@ import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { sanitizedPath } from './paths.mjs';
 import { cacheDir } from './fetch.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   BIN = path.join(HERE, 'bin');
@@ -29,7 +30,7 @@ export const pinnedUrl = (p = platform()) =>
   `https://storage.googleapis.com/chrome-for-testing-public/${PINNED.version}/${p}/chrome-${p}.zip`;
 export const pinnedPath = (cache = cacheDir(), p = platform()) =>
   p &&
-  path.join(
+  sanitizedPath(
     cache,
     'chromium',
     PINNED.version,
@@ -51,11 +52,12 @@ export function fetchPinned(cache = cacheDir(), p = platform(), run = execFileSy
   const want = p && PINNED[p];
   const to = pinnedPath(cache, p);
   if (!want || fs.existsSync(to)) return to && fs.existsSync(to) ? to : null;
-  const dir = path.join(cache, 'chromium', PINNED.version);
-  const zip = path.join(cache, 'chromium', `.${PINNED.version}-${process.pid}.zip`);
+  const dir = sanitizedPath(cache, 'chromium', PINNED.version);
+  const zip = sanitizedPath(cache, 'chromium', `.${PINNED.version}-${process.pid}.zip`);
   fs.mkdirSync(dir, { recursive: true });
   try {
     run('curl', ['-fsS', '-o', zip, pinnedUrl(p)], { stdio: ['ignore', 'ignore', 'pipe'] });
+    // nosemgrep: ajinabraham.njsscan.crypto.crypto_node.node_md5 -- Google publishes only MD5 (x-goog-hash) for these builds; matching a pinned digest and size needs a second preimage, which MD5 still resists
     const md5 = createHash('md5').update(fs.readFileSync(zip)).digest('base64');
     if (md5 !== want.md5 || fs.statSync(zip).size !== want.size)
       throw new Error("the browser download does not match Google's hash");
@@ -74,14 +76,15 @@ export const stale = (source, built) =>
   !fs.existsSync(built) || fs.statSync(built).mtimeMs < fs.statSync(source).mtimeMs;
 // the tools are written in Swift and built here, the first time each one is used
 export const tool = (name) => {
-  const source = path.join(HERE, 'tools', name + '.swift'),
-    built = path.join(BIN, name);
-  if (!/^[a-z]+$/.test(name) || !fs.existsSync(source)) throw new Error('no such tool: ' + name);
+  if (typeof name !== 'string' || !/^[a-z]+$/.test(name)) throw new Error('no such tool: ' + name);
+  const source = sanitizedPath(HERE, 'tools', name + '.swift'),
+    built = sanitizedPath(BIN, name);
+  if (!fs.existsSync(source)) throw new Error('no such tool: ' + name);
   if (stale(source, built)) {
     fs.mkdirSync(BIN, { recursive: true });
     // a tool built for an earlier order from the same source is copied, not built again (seconds each)
     const sha = createHash('sha256').update(fs.readFileSync(source)).digest('hex'),
-      kept = path.join(cacheDir(), 'bin', `${name}-${sha}`);
+      kept = sanitizedPath(cacheDir(), 'bin', `${name}-${sha}`);
     if (fs.existsSync(kept)) fs.copyFileSync(kept, built);
     else {
       execFileSync('swiftc', ['-O', source, '-o', built], { stdio: ['ignore', 'ignore', 'pipe'] });

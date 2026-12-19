@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
+import { sanitizedPath } from './paths.mjs';
 import {
   checkWords,
   checkFinish,
@@ -26,7 +27,7 @@ import { checkSeen, checkFilm } from './seen.mjs';
 import { ruleFiles, loadRule, applyRules, audit } from './rules.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   ROOT = path.dirname(HERE),
-  J = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+  J = (f) => JSON.parse(fs.readFileSync(sanitizedPath(ROOT, f), 'utf8'));
 const args = process.argv.slice(2),
   clip = args.includes('--clip'),
   look = args.includes('--look') && args[args.indexOf('--look') + 1],
@@ -45,7 +46,7 @@ const posts = (
   mine = posts.filter((p) => p.world && (args[0] === 'all' || p.id === args[0]));
 // --rule tries one new rule on every post asked for, and nothing else
 const rules = trying
-  ? [await loadRule(trying, ROOT)]
+  ? [await loadRule(path.resolve(trying), ROOT)]
   : await Promise.all(
       ruleFiles(path.join(HERE, 'rules'), path.join(ROOT, 'rules')).map((f) => loadRule(f, ROOT)),
     );
@@ -157,8 +158,11 @@ const JOBS = Math.max(
     Math.min(4, Math.floor(os.cpus().length / 2)),
 );
 const hash = (id) =>
+  // nosemgrep: ajinabraham.njsscan.crypto.crypto_node.node_sha1 -- a fingerprint that tells a picture changed after its check (check.mjs), not a defence against a forged picture; the libraries' finish records hold SHA-1
   createHash('sha1')
-    .update(fs.readFileSync(path.join(ROOT, 'pictures', id + (lib[id].cut ? '-cut.png' : '.jpg'))))
+    .update(
+      fs.readFileSync(sanitizedPath(ROOT, 'pictures', id + (lib[id].cut ? '-cut.png' : '.jpg'))),
+    )
     .digest('hex');
 let failed = 0;
 const hits = new Map();
@@ -171,7 +175,7 @@ try {
     const id = post.id,
       song = songs[post.music],
       bad = [],
-      dir = path.join(ROOT, look ? 'look' : 'out', id),
+      dir = sanitizedPath(ROOT, look ? 'look' : 'out', id),
       made = [],
       said = new Set(),
       shows = {};
@@ -181,7 +185,7 @@ try {
     if (!look && !args.includes('--pace') && !args.includes('--places') && !trying && !auditing)
       for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : [])
         if (clip || !f.endsWith('.mp4'))
-          fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+          fs.rmSync(sanitizedPath(dir, f), { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     await size(1920);
     const info = await main.stage(id, post);
@@ -201,13 +205,13 @@ try {
       await size(f === 'feed' ? 1350 : 1920);
       await ev(`only(null,'');draw(${b},'${f}');ready()`);
       const png = await shot();
-      fs.writeFileSync(path.join(dir, name), Buffer.from(png, 'base64'));
+      fs.writeFileSync(sanitizedPath(dir, name), Buffer.from(png, 'base64'));
       made.push(name);
       // what is handed in: Instagram takes JPEG only
       if (!look) {
         const jpg = name.replace('.png', '.jpg');
         fs.writeFileSync(
-          path.join(dir, jpg),
+          sanitizedPath(dir, jpg),
           Buffer.from(await shot({ format: 'jpeg', quality: 93 }), 'base64'),
         );
         made.push(jpg);
@@ -368,7 +372,7 @@ try {
     bad.push(...(await ev('faults()')));
     if (clip && !bad.length) {
       await size(1920);
-      const seq = path.join(tmp, id),
+      const seq = sanitizedPath(tmp, id),
         N = Math.round(secs * FPS),
         more = await Promise.all(
           Array.from({ length: Math.min(JOBS, N) - 1 }, async () => {
@@ -388,7 +392,7 @@ try {
           for (let i = j; i < N; i += tabs.length) {
             await t.ev(`${frame(((i / FPS) * song.bpm) / 60)};ready()`);
             fs.writeFileSync(
-              path.join(seq, String(i).padStart(4, '0') + '.png'),
+              sanitizedPath(seq, String(i).padStart(4, '0') + '.png'),
               Buffer.from(await t.shot(), 'base64'),
             );
           }
@@ -396,14 +400,14 @@ try {
       );
       await Promise.all(helpers.splice(0).map((b) => b.close()));
       const run = (b, ...a) => execFileSync(tool(b), a, { stdio: 'pipe' }),
-        silent = path.join(tmp, id + '.mp4');
+        silent = sanitizedPath(tmp, id + '.mp4');
       run('enc', seq, '1', silent);
       run(
         'mux',
         silent,
-        path.join(ROOT, 'music', song.file),
+        sanitizedPath(ROOT, 'music', song.file),
         String(song.start),
-        path.join(dir, id + '.mp4'),
+        sanitizedPath(dir, id + '.mp4'),
         String(song.volume || 0.85),
       );
       made.push(id + '.mp4');
@@ -411,9 +415,9 @@ try {
     }
     const wait = holds(asOld, lib),
       status = bad.length ? 'FAILED' : wait.length ? 'HOLD' : 'CHECKED';
-    fs.writeFileSync(path.join(dir, 'caption.txt'), post.caption + '\n');
+    fs.writeFileSync(sanitizedPath(dir, 'caption.txt'), post.caption + '\n');
     fs.writeFileSync(
-      path.join(dir, 'report.json'),
+      sanitizedPath(dir, 'report.json'),
       JSON.stringify(
         {
           id,
