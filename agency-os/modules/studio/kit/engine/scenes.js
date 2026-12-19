@@ -72,6 +72,20 @@ W.cut = (() => {
   for (const [k, v] of Object.entries(BRAND.look?.scenes || {}))
     LOOK[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...LOOK[k], ...v } : v;
   const CUT = POST.cut || [];
+  // the measuring loops' arithmetic, held here: a global looked up per pixel is slow where the engine is run in a
+  // sandbox (the engine's tests run it in node:vm, whose globals are looked up through the sandbox)
+  const { floor, min, max, abs } = Math;
+  // busy()'s scratch, kept between calls: the sheet column of each sample column, and the holes each falls in
+  let xs = new Int32Array(512),
+    hx = new Int32Array(512);
+  const grow = () => {
+    const a = new Int32Array(xs.length * 2),
+      b = new Int32Array(xs.length * 2);
+    a.set(xs);
+    b.set(hx);
+    xs = a;
+    hx = b;
+  };
   const accentFace = () => `400 1px '${BRAND.fonts?.accent || 'Rock Salt'}'`;
   const headFace = () => `${LOOK.headline.weight} 1px '${FACE().headline}'`;
   let at = 0;
@@ -168,10 +182,10 @@ W.cut = (() => {
     for (let y = 0; y < H2; y++)
       for (let x = 0; x < W2; x++)
         if (d[4 * (y * W2 + x) + 3] > 128) {
-          x0 = Math.min(x0, x);
-          x1 = Math.max(x1, x);
-          y0 = Math.min(y0, y);
-          y1 = Math.max(y1, y);
+          x0 = min(x0, x);
+          x1 = max(x1, x);
+          y0 = min(y0, y);
+          y1 = max(y1, y);
         }
     const u = 1200 / W2;
     // where the photograph's own edge cut the body: a side that reaches the sheet's edge
@@ -191,6 +205,40 @@ W.cut = (() => {
           }
       return m;
     };
+    // busy() for a list of holes too long for its bit mask: every sample tests every hole
+    const busyEach = (r, ox, oy, k, at, fx, test, m, holes, clear) => {
+      let n = 0,
+        all = 0;
+      for (let Y = r[1]; Y < r[3]; Y += 4)
+        for (let X = r[0]; X < r[2]; X += 4) {
+          if (holes.some((h) => X >= h[0] && X < h[2] && Y >= h[1] && Y < h[3])) continue;
+          all++;
+          const x = floor((at[0] + (fx * (X - ox)) / k) / u),
+            y = floor((at[1] + (Y - oy) / k) / u);
+          if (!(x >= 0 && y >= 0 && x < W2 && y < H2)) {
+            if (clear) n++;
+            continue;
+          }
+          const j = y * W2 + x;
+          let v = m[j];
+          if (v === 255) {
+            const q = 4 * j;
+            v = m[j] = d[q + 3] > 128 ? (test(d[q], d[q + 1], d[q + 2]) ? 1 : 0) : 2;
+          }
+          if (v === 1 || (clear && v === 2)) n++;
+        }
+      return all ? n / all : 0;
+    };
+    // what each test makes of each pixel of the sheet, measured the first time a sample asks: 1 opaque and picked,
+    // 0 opaque and not picked, 2 transparent, 255 not yet measured. The placement search samples the same pixels
+    // tens of thousands of times; a test must therefore be one function kept for good (`any`, `dark`, `near(h)`),
+    // never a new closure per call
+    const masks = new WeakMap();
+    const maskOf = (test) => {
+      let m = masks.get(test);
+      if (!m) masks.set(test, (m = new Uint8Array(W2 * H2).fill(255)));
+      return m;
+    };
     return (bodies[tag] = {
       x: x0 * u,
       y: y0 * u,
@@ -203,24 +251,50 @@ W.cut = (() => {
       // the share of the frame rectangle r, less the holes (the boxes themselves), sampled every 4 px, that is
       // opaque and picked by `test`, when the sheet point `at` stands at (ox, oy) at scale k, mirrored when flip
       // clear: the ground counts too (where the sheet is transparent or ends), for a box of the ground's colour
+      // (the same samples and arithmetic as a test of every sample in turn: the sheet column of each sample column
+      // and the holes it falls in are found once per call, the sheet row once per row, the test once per pixel)
       busy(r, ox, oy, k, at, flip, test, holes = [], clear = false) {
         const fx = flip ? -1 : 1,
-          S = 4;
+          S = 4,
+          m = maskOf(test),
+          nh = holes.length;
+        // more holes than a bit mask holds: each sample tests each hole
+        if (nh > 30) return busyEach(r, ox, oy, k, at, fx, test, m, holes, clear);
+        let cols = 0;
+        for (let X = r[0]; X < r[2]; X += S) {
+          if (cols === xs.length) grow();
+          const x = floor((at[0] + (fx * (X - ox)) / k) / u);
+          // -1: off the sheet, or not a number
+          xs[cols] = x >= 0 && x < W2 ? x : -1;
+          let inX = 0;
+          for (let h = 0; h < nh; h++) if (X >= holes[h][0] && X < holes[h][2]) inX |= 1 << h;
+          hx[cols++] = inX;
+        }
         let n = 0,
           all = 0;
-        for (let Y = r[1]; Y < r[3]; Y += S)
-          for (let X = r[0]; X < r[2]; X += S) {
-            if (holes.some((h) => X >= h[0] && X < h[2] && Y >= h[1] && Y < h[3])) continue;
+        for (let Y = r[1]; Y < r[3]; Y += S) {
+          const y = floor((at[1] + (Y - oy) / k) / u),
+            row = y >= 0 && y < H2 ? y * W2 : -1;
+          let hy = 0;
+          for (let h = 0; h < nh; h++) if (Y >= holes[h][1] && Y < holes[h][3]) hy |= 1 << h;
+          for (let i = 0; i < cols; i++) {
+            if (hx[i] & hy) continue;
             all++;
-            const x = Math.floor((at[0] + (fx * (X - ox)) / k) / u),
-              y = Math.floor((at[1] + (Y - oy) / k) / u);
-            if (x < 0 || y < 0 || x >= W2 || y >= H2) {
+            const x = xs[i];
+            // off the sheet: the ground
+            if (row < 0 || x < 0) {
               if (clear) n++;
               continue;
             }
-            const i = 4 * (y * W2 + x);
-            if (d[i + 3] > 128 ? test(d[i], d[i + 1], d[i + 2]) : clear) n++;
+            const j = row + x;
+            let v = m[j];
+            if (v === 255) {
+              const q = 4 * j;
+              v = m[j] = d[q + 3] > 128 ? (test(d[q], d[q + 1], d[q + 2]) ? 1 : 0) : 2;
+            }
+            if (v === 1 || (clear && v === 2)) n++;
           }
+        }
         return all ? n / all : 0;
       },
     });
@@ -233,20 +307,28 @@ W.cut = (() => {
     (LIB[id].kind !== 'work' && Array.isArray(LIB[id].face) ? 'person' : 'hands');
   const headBottom = () => F.y0 + LOOK.headline.top + LOOK.headline.size * 0.95;
   // cloth of a box's own colour: what a white box or the black tag would melt into
-  const grey = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) < 24;
+  const grey = (r, g, b) => max(r, g, b) - min(r, g, b) < 24;
   // near-white cloth melts a white box though it is faintly tinted (arms' lilac T-shirt, 228 204 230, dissolved the
   // white box and tag: founder's reviewers, 19 Dec 2026); skin is further from grey than that
   // near white, shaded white cloth included (the gift piece's tag ended on a white sleeve in shade, 166,143,146,
   // and read as one with it: founder's reviewer, 19 Dec 2026)
   const white = (r, g, b) =>
-    Math.max(r, g, b) - Math.min(r, g, b) < 36 && 0.2126 * r + 0.7152 * g + 0.0722 * b > 135;
+    max(r, g, b) - min(r, g, b) < 36 && 0.2126 * r + 0.7152 * g + 0.0722 * b > 135;
   const black = (r, g, b) => grey(r, g, b) && 0.2126 * r + 0.7152 * g + 0.0722 * b < 90;
+  // darker than mid grey: what black letters need nothing of behind them (stage.js stands()); and anything at all
+  const dark = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 100;
+  const any = () => true;
   // a colour near the hex colour h; and whether two hex colours are near (a box of the ground's own colour melts
   // into the ground, founder's reviewer, 19 Dec 2026: the sky box on the hairbow page lost its left edge)
+  // (one test per colour, kept, so a picture measures each colour once: body().busy)
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16));
+  const nears = new Map();
   const near = (h) => {
-    const [R, G, B] = rgb(h);
-    return (r, g, b) => Math.abs(r - R) + Math.abs(g - G) + Math.abs(b - B) < 60;
+    if (nears.has(h)) return nears.get(h);
+    const [R, G, B] = rgb(h),
+      t = (r, g, b) => abs(r - R) + abs(g - G) + abs(b - B) < 60;
+    nears.set(h, t);
+    return t;
   };
   const alike = (a, b) => !!a && !!b && near(a)(...rgb(b));
   // whether the rectangle r crosses the face: a tenth of the frame round the focus of a person
@@ -269,26 +351,30 @@ W.cut = (() => {
   // picture covers more than a sixth of the width (a raised glove at one side does not fill the sky)
   const bareTop = (o, ox, oy, kk, aa, flip) => {
     for (let Y = 0; Y < F.h; Y += 12)
-      if (o.busy([0, Y, F.w, Y + 12], ox, oy, kk, aa, flip, () => true) > 1 / 6) return Y;
+      if (o.busy([0, Y, F.w, Y + 12], ox, oy, kk, aa, flip, any) > 1 / 6) return Y;
     return F.h;
   };
   // and under it, up from the frame's foot
   const bareFoot = (o, ox, oy, kk, aa, flip) => {
     for (let Y = F.h; Y > 0; Y -= 12)
-      if (o.busy([0, Y - 12, F.w, Y], ox, oy, kk, aa, flip, () => true) > 1 / 6) return F.h - Y;
+      if (o.busy([0, Y - 12, F.w, Y], ox, oy, kk, aa, flip, any) > 1 / 6) return F.h - Y;
     return F.h;
   };
   // and beside it, under the headline: the bare ground on each side, less the room the words take on their side,
   // the wider of the two (feed-2 of the 1,500 art piece left its right half flat blue beside a narrow sitter:
   // founder's reviewer, 19 Dec 2026). A2's own layout, a sitter on one side and the words on the other, passes
-  const bareSide = (o, ox, oy, kk, aa, flip, from, words, wordsRight) => {
-    const col = (X) => o.busy([X, from, X + 12, F.h], ox, oy, kk, aa, flip, () => true) > 1 / 6;
+  // (the bare ground on each side, [left, right], depends on the picture's place alone, not on the words: a search
+  // measures it once per place and asks it of every caption spot)
+  const bareBeside = (o, ox, oy, kk, aa, flip, from) => {
+    const col = (X) => o.busy([X, from, X + 12, F.h], ox, oy, kk, aa, flip, any) > 1 / 6;
     let l = 0,
       r = 0;
     while (l < F.w && !col(l)) l += 12;
     while (r < F.w && !col(F.w - 12 - r)) r += 12;
-    return Math.max(l - (wordsRight ? 0 : words), r - (wordsRight ? words : 0));
+    return [l, r];
   };
+  const bareSide = ([l, r], words, wordsRight) =>
+    Math.max(l - (wordsRight ? 0 : words), r - (wordsRight ? words : 0));
   // the words of a close at the spot where they melt least, as a page chooses: { spot, alt, n }
   const closeWords = (o, id, said, ox, oy, kk, aa, flip) => {
     let best = null;
@@ -389,7 +475,7 @@ W.cut = (() => {
           LOOK.accent.x + wide(c.accent, accentFace()) * s + m,
           y + s * 1.25 + m,
         ],
-        melt: (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 100,
+        melt: dark,
         limit: 0.02,
         none: true,
       });
@@ -485,74 +571,92 @@ W.cut = (() => {
         [hasL, hasR] = flip ? [cutR, cutL] : [cutL, cutR];
       return (hasL && l > 0) || (hasR && r < F.w) || (cutB && oy + (eB - aa[1]) * kk < F.h);
     };
-    // a body cut by the edge of its photograph shows that straight edge; the edge must lie off the frame
-    const cover = (x, flip, spot, top) =>
-      (edgeShows(x, top, k, at, flip) ? 1e9 : 0) +
+    // what a place costs whatever the caption spot, measured once per place: the bare ground on each side of the
+    // picture under the headline, and the dark behind the headline (the search asks both of every spot)
+    const besides = new Map(),
+      heads = new Map();
+    const beside = (x, top, flip) => {
+      const key = `${x}|${top}|${flip}`;
+      if (!besides.has(key)) besides.set(key, bareBeside(o, x, top, k, at, flip, headBottom()));
+      return besides.get(key);
+    };
+    const headDark = (x, top, flip) => {
+      const key = `${x}|${top}|${flip}`;
+      if (!heads.has(key)) heads.set(key, o.busy(headBox(c.head), x, top, k, at, flip, dark));
+      return heads.get(key);
+    };
+    // what a place costs, each part as the comment above it says. Every part costs 0 or more, so once the parts
+    // counted reach `bound` (the best place found so far) the place cannot win and the rest is not measured: the
+    // search then reads only that it lost (it is no better, and no place under 10 came before it)
+    const cover = (x, flip, spot, top, bound = Infinity) => {
+      // a body cut by the edge of its photograph shows that straight edge; the edge must lie off the frame
+      let n = edgeShows(x, top, k, at, flip) ? 1e9 : 0;
       // a page standing its picture by its words leaves the far side bare: try the other side first
-      (c.scene === 'page' &&
-      bareSide(o, x, top, k, at, flip, headBottom(), wordsWidth(c), spot[0] > F.w / 4) >
-        LOOK.emptySide * F.w
-        ? 10
-        : 0) +
+      n +=
+        c.scene === 'page' &&
+        bareSide(beside(x, top, flip), wordsWidth(c), spot[0] > F.w / 4) > LOOK.emptySide * F.w
+          ? 10
+          : 0;
       // every nail inside the frame, as drawn and at the end of the 3% push-in
-      (nailsIn(c.pic, x, top, k, at, flip) &&
-      nailsIn(c.pic, x, top + LOOK.rise, k, at, flip) &&
-      nailsIn(
-        c.pic,
-        F.w / 2 + (x - F.w / 2) * 1.03,
-        F.h / 2 + (top - F.h / 2) * 1.03,
-        k * 1.03,
-        at,
-        flip,
-      )
-        ? 0
-        : 1e9) +
+      n +=
+        nailsIn(c.pic, x, top, k, at, flip) &&
+        nailsIn(c.pic, x, top + LOOK.rise, k, at, flip) &&
+        nailsIn(
+          c.pic,
+          F.w / 2 + (x - F.w / 2) * 1.03,
+          F.h / 2 + (top - F.h / 2) * 1.03,
+          k * 1.03,
+          at,
+          flip,
+        )
+          ? 0
+          : 1e9;
       // a person stands in front of the headline: black letters need light behind them where hair or a glove
       // meets them (stage.js stands()); the headline leaves at the cut, so only the page before it counts
-      (person && c.head
-        ? (() => {
-            const m = o.busy(
-              headBox(c.head),
-              x,
-              top,
-              k,
-              at,
-              flip,
-              (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 100,
-            );
-            return m > 0.02 ? 10 + m : m;
-          })()
-        : 0) +
-      (wordsCost = zones(c, spot).reduce((a, zn) => {
+      if (person && c.head) {
+        const m = headDark(x, top, flip);
+        n += m > 0.02 ? 10 + m : m;
+      }
+      if (n >= bound) return n;
+      // after the cut the focus stays where it stood and the picture grows round it, no closer than the nails allow
+      // (with the push-in on top)
+      const P = 1.03,
+        [cx, cy] = [F.w / 2, F.h / 2],
+        px = x + (f[0] - at[0]) * k * (flip ? -1 : 1),
+        py = top + (f[1] - at[1]) * k,
+        zc = nailZoom(c.pic, px, py, k * 1.03, f, flip, z),
+        // a page that could cut closer but loses its cut to the nails holds one frame too long
+        lost = c.cut !== 0 && z >= LOOK.step && zc < LOOK.step ? 1e5 : 0,
+        cutsCloser = !(c.cut === 0 || zc < LOOK.step);
+      cutZoom = zc;
+      let a = 0;
+      for (const zn of zones(c, spot)) {
         // a box that would melt into cloth of its colour takes the brand's other colour instead (the guide:
         // sky blue on cream, white on sky blue; the founder: a white tag on black cloth), and then counts
         // only what that colour would melt into
-        const still = (ox, oy, kk, aa, fx, fy, st) =>
-          wordCost(o, c.pic, [zn], ox, oy, kk, aa, flip, swapped[st], person && [fx, fy]);
-        // as drawn, and at the end of the stage's 3% push-in round the middle of the frame
-        const P = 1.03,
-          [cx, cy] = [F.w / 2, F.h / 2],
-          one = (ox, oy, kk, aa, fx, fy, st) =>
-            Math.max(
-              still(ox, oy, kk, aa, fx, fy, st),
-              still(cx + (ox - cx) * P, cy + (oy - cy) * P, kk * P, aa, fx, fy, st),
-            );
-        const px = x + (f[0] - at[0]) * k * (flip ? -1 : 1),
-          py = top + (f[1] - at[1]) * k,
-          n = one(x, top, k, at, px, py, 0),
-          // after the cut the focus stays where it stood and the picture grows round it, no closer than the
-          // nails allow (with the push-in on top)
-          zc = nailZoom(c.pic, px, py, k * 1.03, f, flip, z);
-        cutZoom = zc;
-        // a page that could cut closer but loses its cut to the nails holds one frame too long
-        const lost = c.cut !== 0 && z >= LOOK.step && zc < LOOK.step ? 1e5 : 0;
+        const still = (ox, oy, kk, aa, st) =>
+            wordCost(o, c.pic, [zn], ox, oy, kk, aa, flip, swapped[st], person && [px, py]),
+          from = a + lost;
+        // as drawn, and at the end of the stage's 3% push-in round the middle of the frame; after the cut, both
+        // again: the box costs the worst of them
+        let w = still(x, top, k, at, 0);
+        if (n + (from + w) >= bound) return n + (from + w);
+        w = Math.max(w, still(cx + (x - cx) * P, cy + (top - cy) * P, k * P, at, 0));
         if (lost && blame) blame.add('the cut closer is lost to the nails');
-        return (
-          a +
-          lost +
-          (c.cut === 0 || zc < LOOK.step ? n : Math.max(n, one(px, py, k * zc, f, px, py, 1)))
-        );
-      }, 0));
+        if (cutsCloser) {
+          if (n + (from + w) >= bound) return n + (from + w);
+          const kc = k * zc;
+          w = Math.max(w, still(px, py, kc, f, 1));
+          if (n + (from + w) >= bound) return n + (from + w);
+          w = Math.max(w, still(cx + (px - cx) * P, cy + (py - cy) * P, kc * P, f, 1));
+        }
+        a = from + w;
+        wordsCost = a;
+        if (n + a >= bound) return n + a;
+      }
+      wordsCost = a;
+      return n + a;
+    };
     // the places tried: the focus anywhere in the middle band of the frame, the picture as it is and mirrored
     // (unless the post says), nearest the house place first; the first that clears wins, else the least covered
     // a template keeps the place its founder-approved piece found, per size of frame: new words never move a
@@ -601,7 +705,7 @@ W.cut = (() => {
             swapped = [{}, {}];
             cutZoom = z;
             blame = new Set();
-            const n = cover(t.x, t.flip, spot, top + dy),
+            const n = cover(t.x, t.flip, spot, top + dy, best.n),
               why = [...blame];
             blame = null;
             if (n < best.n)
@@ -663,7 +767,7 @@ W.cut = (() => {
         );
     }
     if (c.scene === 'page') {
-      const side = bareSide(o, x, at0, k, at, flip, headBottom(), wordsWidth(c), spot[0] > F.w / 4);
+      const side = bareSide(beside(x, at0, flip), wordsWidth(c), spot[0] > F.w / 4);
       if (side > LOOK.emptySide * F.w)
         fault(
           `${where}: the page leaves ${Math.round((side / F.w) * 100)}% of the frame's width bare ground beside the picture: choose a picture that fills the width, or stand it nearer the middle`,
@@ -883,18 +987,10 @@ W.cut = (() => {
     // behind them (stage.js stands()) and the words clean: the headline then fills the sky over the person
     if (got.z === 1 && c.cut !== 0 && from <= most + 1e-9 && c.head) {
       const kz = q.k * from,
-        dark = o.busy(
-          headBox(c.head),
-          px,
-          py,
-          kz,
-          f,
-          q.flip,
-          (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 100,
-        ),
+        shade = o.busy(headBox(c.head), px, py, kz, f, q.flip, dark),
         alt = {},
         n = wordCost(o, c.pic, zones(c, q.spot), px, py, kz, f, q.flip, alt, [px, py]);
-      if (dark <= 0.02 && n < 10) got = { z: from, alt, head: true };
+      if (shade <= 0.02 && n < 10) got = { z: from, alt, head: true };
     }
     return (cuts[key] = got);
   };
@@ -980,7 +1076,14 @@ W.cut = (() => {
     const p = LIB[c.pic] || {};
     return !p.cut || p.close === 'photo' || p.finish?.body === 'FAIL';
   };
+  // a close is the same frame on every beat it is drawn: measured and drawn once per size of frame, as a page's
+  // place is (the stage draws every frame of the film through it)
+  const closes = {};
   const close = (c) => {
+    const key = `${F.h}|${JSON.stringify(c)}`;
+    return key in closes ? closes[key] : (closes[key] = closeOnce(c));
+  };
+  const closeOnce = (c) => {
     if (aimsOff(c))
       fault(
         `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}, close): its "at" lies off the nails: a close looks at the nails`,
