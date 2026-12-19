@@ -3,6 +3,7 @@
 // is drawn: for about 0.3 s no brand name stood on screen. A move between two pages must carry the name across.
 const GAP = 0.2; // seconds a name may be missing, a frame or two while one hands over to the other
 export default {
+  from: { by: 'reviewer', date: '2026-12-18', post: '01a287de-ae35-7709-a756-235142cfc26d' },
   said: 'From about 28.15 to 28.45 s no brand name is on screen: the shop label drops when the doors close, and the sign is only drawn later',
   rule: 'the brand name (the shop label, or the closing sign) never leaves the screen in a clip for more than 0.2 s, transitions included',
   check({ post, brand, samples }) {

@@ -5,11 +5,8 @@
 const LIMIT = 5;
 const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 export default {
+  from: { by: 'reviewer', date: '2026-12-18', post: '01a287ff-a887-76e5-940e-80ae8cbb320c' },
   said: 'The first page runs 7.8 s. The cause is that the joke was staged as a highlight swap inside one page instead of a change of picture. Change the picture by about 4 s',
-  exempt: {
-    '06-hello-nails':
-      'made before this rule; its opening bubble HELLO? stays to 5.5 s while the chat piles up under it, half a second past the limit',
-  },
   rule: 'the first page of a clip turns by 5 s: by then its pictures change, or none of the words that opened it is still on screen',
   check({ post, samples }) {
     if (post.stills || !samples?.length) return [];

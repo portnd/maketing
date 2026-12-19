@@ -1,5 +1,6 @@
 // A set of feed pictures is not the same picture three times.
 export default {
+  from: { by: 'reviewer', date: '2026-12-18' },
   said: 'The same hand, the same size, in all three pictures of a set',
   rule: 'the feed pictures of a set do not all show the same picture large',
   check({ frames }) {

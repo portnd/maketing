@@ -67,3 +67,28 @@ test('an earlier try of the same order is left out with --item', () => {
   assert.match(run('art-1200', '--item', 'abc'), /NEW/);
   fs.rmSync(root, { recursive: true });
 });
+
+test('a piece with no fact but the place makes no offer, so it is never a repeat', () => {
+  const r = repeatOf(['place'], posts);
+  assert.equal(r.offer, false);
+  assert.deepEqual(repeatOf([], posts).offer, false);
+  assert.equal(repeatOf(['gift-1000'], posts).offer, true);
+});
+
+test('the command lets a work order with no fact through', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'repeat-')));
+  fs.mkdirSync(path.join(root, 'engine'));
+  fs.mkdirSync(path.join(root, 'posts'));
+  fs.writeFileSync(path.join(root, 'posts/a.json'), JSON.stringify({ id: 'a', facts: ['place'] }));
+  fs.copyFileSync(
+    fileURLToPath(new URL('../repeat.mjs', import.meta.url)),
+    path.join(root, 'engine/repeat.mjs'),
+  );
+  for (const args of [
+    ['place', '--item', 'x'],
+    ['--item', 'x'],
+  ]) {
+    const out = execFileSync(process.execPath, [path.join(root, 'engine/repeat.mjs'), ...args]);
+    assert.match(out.toString(), /^NO OFFER/);
+  }
+});

@@ -8,8 +8,13 @@
 //   samples: [{ t, words: [text], pics: [picture id], boxes: { words: [{ role, text, box }], pics: [{ id, box }] } }]
 //            eight looks a beat; box = [x, y, w, h] in pixels of the 1080 x 1920 story, push-in included
 //   frames: [{ fmt: 'feed'|'story', n, beat, t, words: [{ text, role, size, colour, x, y, w, h }], pics: [{ id, k, share, box }] }]
-// A new rule must fail the piece it was written for, and flag no reference piece that lacks the fault:
+// `from: { by, date, post }` says where the rule came from: by 'founder' (a verdict, in their words), 'reviewer' (an
+// independent reviewer's finding) or 'research' (a cited study), the day (YYYY-MM-DD) and the piece it was said of.
+// A maker never writes a rule from its own judgement: it proposes one in its report, and the rule enters only from one
+// of these three, 19 Dec 2026.
+// A new rule must fail the piece it was written for, and flag no piece marked `good` in posts/:
 //   node engine/film.mjs all --rule rules/<name>.mjs
+// Every rule on every post, with what each catches and which are wrong: node engine/film.mjs all --audit
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
@@ -29,8 +34,48 @@ export async function loadRule(file, root = process.cwd()) {
   const m = (await import(pathToFileURL(path.resolve(file)).href)).default;
   const name = path.relative(root, path.resolve(file));
   if (!m || typeof m.check !== 'function' || !m.said || !m.rule)
-    throw new Error(`${name}: a rule exports { said, rule, check(film) } by default`);
+    throw new Error(`${name}: a rule exports { said, rule, from, check(film) } by default`);
+  // a rule from before sources were kept still runs, and the audit lists it as unsourced until the team adds one
+  if (m.from === undefined) return { ...m, name, unsourced: true };
+  const wrong = fromWrong(m.from);
+  if (wrong) throw new Error(`${name}: ${wrong}`);
   return { ...m, name };
+}
+
+export const SOURCES = ['founder', 'reviewer', 'research'];
+
+/** Why a rule's `from` is not enough, or '' when it is. */
+export function fromWrong(from) {
+  if (!from || !SOURCES.includes(from.by))
+    return `a rule says who it came from: from: { by: ${SOURCES.map((x) => `'${x}'`).join(' | ')}, date: 'YYYY-MM-DD', post }; a maker proposes rules in its report and never writes one itself`;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from.date ?? ''))
+    return `from.date is the day it was said, as YYYY-MM-DD`;
+  return '';
+}
+
+/**
+ * What every rule caught on the posts tried. `hits` maps a rule name to the posts it flagged; a rule that flags a post
+ * marked good is wrong; one that flags nothing has not earned its place yet (it may still guard a fault no post has).
+ */
+export function audit(rules, hits, posts) {
+  const good = new Set(posts.filter((p) => p.good).map((p) => p.id));
+  return rules.map((r) => {
+    const flagged = [...(hits.get(r.name) ?? [])];
+    const onGood = flagged.filter((id) => good.has(id));
+    return {
+      name: r.name,
+      from: r.from,
+      flagged,
+      verdict: onGood.length
+        ? 'WRONG'
+        : r.unsourced
+          ? 'NOSOURCE'
+          : flagged.length
+            ? 'catches'
+            : 'idle',
+      onGood,
+    };
+  });
 }
 
 export function applyRules(rules, film) {

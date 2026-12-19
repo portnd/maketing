@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { ruleFiles, loadRule, applyRules } from '../rules.mjs';
+import { ruleFiles, loadRule, applyRules, audit, fromWrong } from '../rules.mjs';
 
 const HOUSE = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'rules');
 const rule = (name) => loadRule(path.join(HOUSE, name + '.mjs'), HOUSE);
@@ -51,7 +51,10 @@ test('a rule that breaks or answers wrongly is a problem, not a pass', () => {
 test('a brand rule is loaded from its own folder and refused without said and rule', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-'));
   fs.writeFileSync(path.join(dir, 'a.mjs'), 'export default { check: () => [] };');
-  await assert.rejects(loadRule(path.join(dir, 'a.mjs'), dir), /exports \{ said, rule, check/);
+  await assert.rejects(
+    loadRule(path.join(dir, 'a.mjs'), dir),
+    /exports \{ said, rule, from, check/,
+  );
   fs.rmSync(dir, { recursive: true });
 });
 
@@ -116,4 +119,50 @@ test('the brand name never leaves a clip for more than a moment', async () => {
   assert.match(run([named(0), bare(1), bare(1.3), named(1.6)])[0], /from 1.00 s to 1.60 s/);
   assert.deepEqual(run([named(0), bare(1), named(1.1)]), []);
   assert.deepEqual(run([named(0), { t: 1, words: ['Shop'], pics: [], shop: false }, named(2)]), []);
+});
+
+test('a rule says it came from the founder, a reviewer or research, and when', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-'));
+  const write = (name, from) =>
+    fs.writeFileSync(
+      path.join(dir, name + '.mjs'),
+      `export default { said: 's', rule: 'r', ${from ? `from: ${from},` : ''} check: () => [] };`,
+    );
+  write('none');
+  write('maker', "{ by: 'maker', date: '2026-12-19' }");
+  write('empty', '{}');
+  write('nodate', "{ by: 'founder' }");
+  write('ok', "{ by: 'founder', date: '2026-12-19', post: 'p' }");
+  // a rule from before sources were kept still runs, and is marked so the audit lists it
+  assert.equal((await loadRule(path.join(dir, 'none.mjs'), dir)).unsourced, true);
+  await assert.rejects(loadRule(path.join(dir, 'empty.mjs'), dir), /never writes one itself/);
+  await assert.rejects(loadRule(path.join(dir, 'maker.mjs'), dir), /never writes one itself/);
+  await assert.rejects(loadRule(path.join(dir, 'nodate.mjs'), dir), /YYYY-MM-DD/);
+  assert.equal((await loadRule(path.join(dir, 'ok.mjs'), dir)).from.by, 'founder');
+  assert.equal(fromWrong({ by: 'research', date: '2026-12-18' }), '');
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('the audit calls a rule that flags a good piece wrong, and one that flags nothing idle', () => {
+  const from = { by: 'reviewer', date: '2026-12-18' };
+  const rules = [
+    { name: 'a', from },
+    { name: 'b', from },
+    { name: 'c', from },
+    { name: 'd', unsourced: true },
+  ];
+  const hits = new Map([
+    ['a', ['bad1']],
+    ['b', ['bad1', 'sample']],
+  ]);
+  const rows = audit(rules, hits, [{ id: 'bad1' }, { id: 'sample', good: 'founder, 19 Dec 2026' }]);
+  assert.deepEqual(
+    rows.map((r) => [r.name, r.verdict, r.onGood]),
+    [
+      ['a', 'catches', []],
+      ['b', 'WRONG', ['sample']],
+      ['c', 'idle', []],
+      ['d', 'NOSOURCE', []],
+    ],
+  );
 });

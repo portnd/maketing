@@ -5,6 +5,9 @@
 // (posts/*.json, all of them taken together), the piece says nothing new, whatever the occasion or the
 // person it is told for: it is a repeat, and the order is reported blocked before anything is made.
 // Three queue pieces in a row failed review on exactly this, 18 Dec 2026.
+// A piece that rests on no fact but the place (a `work` piece showing a new set of nails) makes no offer, so it
+// repeats none: NO OFFER, and its news is the picture, which the pieces-made-before rule in START.md guards.
+// That gate used to block every such order, 19 Dec 2026.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,11 +15,13 @@ import { fileURLToPath } from 'node:url';
 /** Which of these facts no earlier piece states, and which pieces state the others. */
 export function repeatOf(facts, posts, self) {
   const mine = [...new Set(facts)].filter((f) => f !== 'place');
+  if (!mine.length) return { offer: false, fresh: [], said: [] };
   const said = new Map();
   for (const p of posts)
     if (p.id !== self) for (const f of p.facts ?? []) said.set(f, [...(said.get(f) ?? []), p.id]);
   return {
     fresh: mine.filter((f) => !said.has(f)),
+    offer: true,
     said: mine.filter((f) => said.has(f)).map((f) => [f, said.get(f)]),
   };
 }
@@ -35,11 +40,17 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     ? args.filter((_, i) => i !== args.indexOf(flag) && i !== args.indexOf(flag) + 1)
     : args;
   const facts = flag === '--post' ? (posts.find((p) => p.id === self)?.facts ?? []) : rest;
-  if (!facts.length) {
+  if (!facts.length && !flag) {
     console.log('usage: node engine/repeat.mjs <fact id>... [--item <item id>] | --post <post id>');
     process.exit(2);
   }
-  const { fresh, said } = repeatOf(facts, posts, self);
+  const { offer, fresh, said } = repeatOf(facts, posts, self);
+  if (!offer) {
+    console.log(
+      'NO OFFER no fact but the place: nothing to repeat; make it with a picture no earlier piece used',
+    );
+    process.exit(0);
+  }
   for (const [f, ids] of said) console.log(`  said before: ${f} (${ids.join(', ')})`);
   if (fresh.length) console.log(`NEW      ${fresh.join(', ')} is said for the first time`);
   else

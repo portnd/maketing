@@ -12,7 +12,7 @@ import { checkWords, checkFinish, holds, checkBrand } from './check.mjs';
 import { tool, chrome } from './setup.mjs';
 import { checkPace, checkSlow, checkStill, play, songBeats, runs as runsOf } from './pace.mjs';
 import { checkSeen, checkFilm } from './seen.mjs';
-import { ruleFiles, loadRule, applyRules } from './rules.mjs';
+import { ruleFiles, loadRule, applyRules, audit } from './rules.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   ROOT = path.dirname(HERE),
   J = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
@@ -20,6 +20,7 @@ const args = process.argv.slice(2),
   clip = args.includes('--clip'),
   look = args.includes('--look') && args[args.indexOf('--look') + 1],
   trying = args.includes('--rule') && args[args.indexOf('--rule') + 1],
+  auditing = args.includes('--audit'),
   FPS = 30;
 const brand = J('brand.json'),
   lib = J('pictures/library.json'),
@@ -103,6 +104,7 @@ const hash = (id) =>
     .update(fs.readFileSync(path.join(ROOT, 'pictures', id + (lib[id].cut ? '-cut.png' : '.jpg'))))
     .digest('hex');
 let failed = 0;
+const hits = new Map();
 try {
   for (const post of mine) {
     if (post.stills && (clip || args.includes('--pace') || trying)) {
@@ -118,7 +120,7 @@ try {
     // looks pile up, so a feed look and a story look of the same beats can be opened side by side
     // A run without --clip makes pictures only, so it keeps the clip that is already there:
     // a reviewer checking the pictures must never cost the maker its film.
-    if (!look && !args.includes('--pace') && !trying)
+    if (!look && !args.includes('--pace') && !trying && !auditing)
       for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : [])
         if (clip || !f.endsWith('.mp4'))
           fs.rmSync(path.join(dir, f), { recursive: true, force: true });
@@ -184,7 +186,7 @@ try {
       return checkPace(s, secs, known);
     };
     const filmOf = (runs) => ({ post, brand, lib, secs, runs, samples, frames });
-    if (trying) {
+    if (trying || auditing) {
       const p = post.stills ? { runs: [] } : await timeLines();
       for (const [f, list] of [
         ['feed', info.feed],
@@ -203,6 +205,13 @@ try {
             pics: m.pics,
           });
         }
+      if (auditing) {
+        for (const r of rules)
+          if (applyRules([r], filmOf(p.runs)).length)
+            hits.set(r.name, [...(hits.get(r.name) ?? []), id]);
+        console.log(`tried   ${id}${post.good ? ' (good)' : ''}`);
+        continue;
+      }
       const found = [...applyRules(rules, filmOf(p.runs)), ...(await ev('faults()'))];
       console.log(found.length ? `FAILS   ${id}\n   - ${found.join('\n   - ')}` : `passes  ${id}`);
       if (found.length) failed++;
@@ -354,5 +363,18 @@ try {
   try {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
   } catch {}
+}
+if (auditing) {
+  const rows = audit(rules, hits, mine);
+  console.log('\nrule audit: what each rule catches on the posts tried');
+  for (const r of rows)
+    console.log(
+      r.verdict.padEnd(8),
+      r.name,
+      r.from ? `(${r.from.by}, ${r.from.date})` : '(no source: add from, or take it out)',
+      r.flagged.length ? '\n   flags: ' + r.flagged.join(', ') : '',
+      r.onGood.length ? '\n   flags a good piece: fix the rule or take it out' : '',
+    );
+  failed = rows.filter((r) => r.verdict === 'WRONG' || r.verdict === 'NOSOURCE').length;
 }
 process.exit(failed ? 1 : 0);

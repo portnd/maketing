@@ -3,11 +3,9 @@
 // Meta and local-business guides put it in the caption, the profile and the call to action, one
 // message per picture, and an end card that says what you get and what to do.
 export default {
+  from: { by: 'founder', date: '2026-12-18' },
   said: 'The location should not be here (it stood under the headline)',
   rule: 'address and contact only in the closing sign of a clip, on the last picture of a set, and in the caption',
-  exempt: {
-    '03-eight-am': 'made before the research; its sixth story sets the address under GOOD MORNING',
-  },
   check({ post, brand, runs, frames }) {
     const end = brand.end ?? {};
     const lines = end.lines ?? [];

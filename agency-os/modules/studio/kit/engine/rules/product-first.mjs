@@ -3,13 +3,9 @@
 // in the first 5 seconds; Meta's Reels research finds brand and message in the first 5 seconds 1.7x
 // more often among the best ads, and the product shown more than once 2.7x.
 export default {
+  from: { by: 'founder', date: '2026-12-18' },
   said: 'No picture showing nails? (models in gloves)',
   rule: 'real nails within the first 5 seconds of a clip, on screen for a quarter of it, and in a feed picture',
-  exempt: {
-    '03-eight-am': 'made before the research; nails first at 7.1 s',
-    '06-hello-nails': 'made before the research; nails first at 5.5 s',
-    '08-gloves-on': 'made before the research; the gloves come off at 10.3 s',
-  },
   check({ post, lib, samples, frames }) {
     const real = (id) =>
       lib[id]?.kind === 'work' || lib[id]?.hero === true || lib[id]?.nails === true;

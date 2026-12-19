@@ -35,7 +35,7 @@ These are the house's lines for a brand without a look of its own. When the bran
 
 1. Count heads, arms, hands, fingers. Trace the outline from crown to fingertip and stop at every notch, step or spike. Look into the gaps between fingers, under arms, inside hoops: the new ground shows there, not the old one. Hair is whole or absent.
 2. `node engine/finish.mjs <picture>` measures and writes a sheet. FAIL: a part is missing. LOOK: open the sheet there. CLEAR is not a pass.
-3. Repair an edge with `matte` (whole outline in one piece), `wipe` for leftovers, `shave` for a fringe. Even the skin with `retouch` (cut-outs) or `even` and `calm` (whole photographs): oily shine, red patches, creases. Pores and knuckle lines stay. Waxy or grey skin is a failed retouch. The first lines of each file in `engine/tools/` say how to call it.
+3. Repair an edge with `matte` (whole outline in one piece), `wipe` for leftovers, `shave` for a fringe. Even the skin with `retouch` (cut-outs) or `even` and `calm` (whole photographs): oily shine, red patches, creases. Pores and knuckle lines stay. Waxy or grey skin is a failed retouch: `retouch` measures the lines it kept and stops with WAXY under 0.9, and it refuses to run until every nail, ring, prop and piece of cloth is listed as a shape. Skin that already looks like a healthy person in good light is signed off `clean`, untouched. The first lines of each file in `engine/tools/` say how to call it.
 4. Never change skin colour, a face, a body, or the product: the nail, dish or roof shown is the one the customer gets.
 5. Compare before and after at full size, then sign off: `node engine/finish.mjs <picture> <retouched|clean|none> "<what you saw>"`.
 

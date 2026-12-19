@@ -401,8 +401,9 @@ describe('production queue over MCP', () => {
       'The pieces made before win over the brief',
       'posts/<itemId>.json',
       'find them yourself',
-      'Every fault becomes a rule',
-      'every new rule in rules/',
+      'A fault someone found',
+      'you never write a rule or a STANDARD.md line yourself',
+      'NO OFFER means',
       'never rebuild a piece from its finished pictures',
       'It judges once',
       'After a FAIL the server keeps the piece out of review',
@@ -413,6 +414,8 @@ describe('production queue over MCP', () => {
     ]) {
       expect(PRODUCTION_STEPS).toContain(rule);
     }
+    // a maker proposes rules; it no longer stores them
+    expect(PRODUCTION_STEPS).not.toContain('every new rule in rules/');
     expect(PRODUCTION_STEPS).toContain('The factory always makes the piece');
     expect(PRODUCTION_STEPS).toContain('read again with read_workshop_file');
     expect(PRODUCTION_STEPS).toContain('ภาพหามาทั้งหมด ไม่มีงานจริงของร้าน');
