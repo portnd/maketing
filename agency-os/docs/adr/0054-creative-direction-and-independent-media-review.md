@@ -77,3 +77,20 @@ A pass is not an approval. A person still approves the words and the files (auto
 
 - Approvers still send back more than one passed piece in five: the standard or the scale is off.
 - The measured music library exists: replace the listener for tracks that come from it.
+
+## Amendment, 19 Dec 2026: no review before the team
+
+The founder ended the review by another agent before the team ("ให้ตัดขั้นตอนผู้ตรวจออกไป"). In the
+10-order trial of 19 Dec 2026 the reviewer was the slowest step after rendering, its verdicts on the
+same pictures went both ways between rounds, and the founder already judges every piece in the team's
+review and overruled it more than once.
+
+- `submit` no longer asks for a passed review. Files go to the team as they are; the maker's own look
+  at every still, and the engine's checks, are the last look before the team.
+- What stays: a person still listens to any clip with sound before the client sees it. With no
+  review at all, passing to the client or approving refuses `sound_not_heard` until the person ticks
+  that they heard it, as before.
+- A review can still be kept (`record_media_review`, the console form, the `review_media` prompt),
+  and its status is still shown, but it gates nothing.
+- The production queue's steps and the kit's START.md drop the blind review; `make.mjs` no longer
+  lines the piece up for one.

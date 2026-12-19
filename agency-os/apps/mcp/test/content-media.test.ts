@@ -228,10 +228,6 @@ describe('media library over MCP', () => {
     const review = { itemId: ITEM, scores: SCORES, sound: 'none', fixes: [] };
     expect(await said('record_media_review', review)).toContain('keeps the review it has');
     expect(await said('submit_content_for_review', { itemId: ITEM })).toContain('read it again');
-    reason = 'media_not_reviewed';
-    expect(await said('submit_content_for_review', { itemId: ITEM })).toContain('review_media');
-    reason = 'media_needs_work';
-    expect(await said('submit_content_for_review', { itemId: ITEM })).toContain('get_media_review');
     reason = 'plan_missing';
     expect(await said('submit_content_for_review', { itemId: ITEM })).toContain(
       'save_production_plan first',
@@ -275,10 +271,10 @@ describe('media library over MCP', () => {
       expect(text).toContain(tool);
     }
     expect(produceMediaPrompt(TENANT, BRAND)).toContain('a post the user picks');
-    // The maker works to the same taste the reviewer judges by, and never judges itself.
+    // The maker works to the house taste; no other reviewer looks before the team (19 Dec 2026).
     for (const standard of [ART_DIRECTION, FILM_DIRECTION, MUSIC_DIRECTION])
       expect(text).toContain(standard);
-    expect(text).toContain('Never review your own work');
+    expect(text).toContain('No other reviewer looks before the team');
     await client.close();
   });
 

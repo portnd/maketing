@@ -1778,10 +1778,8 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       await call(owner.subject, 'POST', `${brands}/${brandId}/profiles`, { profile: mediaProfile });
       await call(owner.subject, 'POST', `${brands}/${brandId}/profiles/1/approval`);
 
-      // A design waits for a look at its taste and finish; the approver never sees it before.
+      // A look at taste and finish can be kept, but none is needed to submit (19 Dec 2026).
       const review = `${files}-review`;
-      const submit = () => call(owner.subject, 'POST', `${content}/items/${item.id}/submit`);
-      expect((await submit()).json()).toMatchObject({ details: { reason: 'media_not_reviewed' } });
       const scores = {
         idea: 4,
         composition: 4,
@@ -1797,7 +1795,6 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         fixes: ['ตัวหนังสือเล็กเกินไปบนมือถือ'],
       });
       expect([looked.statusCode, looked.json()]).toMatchObject([201, { status: 'needs_work' }]);
-      expect((await submit()).json()).toMatchObject({ details: { reason: 'media_needs_work' } });
       expect((await call(owner.subject, 'GET', review)).json()).toEqual(looked.json());
 
       const bytes = `${content}/media/${asset.id}/content`;

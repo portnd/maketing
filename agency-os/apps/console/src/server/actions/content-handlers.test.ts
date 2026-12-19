@@ -218,8 +218,7 @@ describe('item handlers', () => {
       return (await moveContentItem(api, T, B, I, 'submit')).state;
     };
     for (const [reason, words] of [
-      ['media_not_reviewed', 'ยังไม่ผ่านการตรวจคุณภาพ'],
-      ['media_needs_work', 'ขอให้แก้ก่อน'],
+      ['set_needs_files', 'ชุดนี้ยังไม่มีไฟล์'],
       ['no_approved_profile', 'ยังไม่มีโปรไฟล์ที่อนุมัติ'],
     ] as const) {
       expect(await refusedFor(reason)).toMatchObject({

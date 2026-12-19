@@ -57,6 +57,18 @@ const audited = (tx: ContentTransaction, review: MediaReview) =>
     },
   });
 
+/** A person of the team already listened to exactly these files and called the sound good. */
+const heardByPerson = (
+  assets: readonly { readonly id: string }[],
+  latest:
+    | { readonly assetIds: readonly string[]; readonly sound: string; readonly reviewer: string }
+    | undefined,
+) =>
+  latest?.reviewer === 'person' &&
+  latest.sound === 'good' &&
+  latest.assetIds.length === assets.length &&
+  latest.assetIds.every((id, index) => id === assets[index]?.id);
+
 /**
  * Closes the one thing an agent cannot judge (ADR 0055): when only the sound is left, the person
  * who looks at the item in the team's review says that they heard it, and that is kept as their
@@ -74,7 +86,9 @@ export async function settleSound(
 ): Promise<Result<void, AppError>> {
   const assets = await tx.media.ofItem(item.brandId, item.id);
   const latest = await tx.mediaReviews.latest(item.brandId, item.id);
-  if (mediaReviewStatus(assets, latest) !== 'awaiting_listener') return ok(undefined);
+  // With or without an agent's review before it (none is asked since 19 Dec 2026), any sound in
+  // the files is heard by a person before the item moves on, unless one already heard these files.
+  if (!hasSound(assets) || heardByPerson(assets, latest)) return ok(undefined);
   if (!listener.heard) {
     return err(
       new AppError('CONFLICT', 'Listen to the clip before passing it on', {

@@ -12,8 +12,8 @@ const STATUS: Readonly<
   >
 > = {
   not_needed: { label: 'ไม่ต้องตรวจ', tone: 'neutral' },
-  missing: { label: 'ยังไม่ได้ตรวจ', tone: 'warning' },
-  outdated: { label: 'ไฟล์เปลี่ยน ต้องตรวจใหม่', tone: 'warning' },
+  missing: { label: 'ไม่มีผลตรวจ', tone: 'neutral' },
+  outdated: { label: 'ไฟล์เปลี่ยนหลังตรวจ', tone: 'neutral' },
   needs_work: { label: 'ต้องแก้ก่อน', tone: 'danger' },
   awaiting_listener: { label: 'ภาพผ่านแล้ว รอคนฟังเสียง', tone: 'warning' },
   passed: { label: 'ผ่านแล้ว', tone: 'success' },
@@ -43,7 +43,7 @@ export function MediaReviewSummary({ review }: { readonly review: MediaReviewSta
       <p className="flex flex-wrap items-center gap-2">
         <Badge tone={tone}>{label}</Badge>
         {latest === undefined
-          ? 'งานออกแบบ ภาพจาก AI และวิดีโอทุกชิ้นต้องผ่านการตรวจก่อนส่งให้อนุมัติ'
+          ? 'ไม่ต้องรอผลตรวจก่อนส่ง ทีมดูไฟล์เองในขั้นตรวจ'
           : `${latest.reviewer === 'agent' ? 'ตรวจโดย Claude' : 'ตรวจโดยทีมงาน'} ${formatDateTime(latest.createdAt)}`}
       </p>
       {latest === undefined ? null : (

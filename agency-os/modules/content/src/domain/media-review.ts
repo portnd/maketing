@@ -196,28 +196,3 @@ function reviewOf(
   if (latest.passed) return 'passed';
   return onlyUnheard(latest) ? 'awaiting_listener' : 'needs_work';
 }
-
-/**
- * Whether the item's files may go to the team's review. Files whose sound nobody has heard may:
- * the person who looks at them there has to listen before anyone else sees them (ADR 0055).
- */
-export function checkMediaReviewed(
-  assets: readonly Reviewed[],
-  latest: ReviewVerdict | undefined,
-  /** Also files that could go out on the approval alone: what Claude made is always looked at. */
-  always = false,
-): Result<void, AppError> {
-  const status = reviewOf(
-    assets,
-    latest,
-    needsMediaReview(assets) || (always && assets.length > 0),
-  );
-  if (status === 'not_needed' || status === 'passed' || status === 'awaiting_listener') {
-    return ok(undefined);
-  }
-  return err(
-    new AppError('CONFLICT', 'The files have not passed the quality review', {
-      details: { reason: status === 'needs_work' ? 'media_needs_work' : 'media_not_reviewed' },
-    }),
-  );
-}

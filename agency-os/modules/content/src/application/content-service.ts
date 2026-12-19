@@ -29,8 +29,7 @@ import {
   type ReviewSide,
 } from '../domain/content-item.js';
 import { checkItemMedia, checkSetHasFiles } from '../domain/media.js';
-import { checkMediaReviewed } from '../domain/media-review.js';
-import { checkPlanned, isWorkerOf } from '../domain/production.js';
+import { checkPlanned } from '../domain/production.js';
 import type { ItemMediaSummary } from './media-ports.js';
 import { settleSound } from './media-review-service.js';
 import { settleOnMove } from '../domain/publishing.js';
@@ -496,13 +495,8 @@ export function createContentService(deps: ContentServiceDependencies): ContentS
         if (!media.ok) return media;
         const filled = checkSetHasFiles(item, files);
         if (!filled.ok) return filled;
-        // The approver sees only files that passed a look for taste and finish (ADR 0054).
-        const reviewed = checkMediaReviewed(
-          files,
-          await tx.mediaReviews.latest(item.brandId, item.id),
-          isWorkerOf(open, command.actor),
-        );
-        if (!reviewed.ok) return reviewed;
+        // No review by another agent is asked first (founder, 19 Dec 2026): the team is the look
+        // for taste and finish, and a person still hears any sound before the client sees it.
         const now = deps.clock.now();
         const check = checkGuardrails(item, rules, now);
         const approvalId = deps.ids.next<'ApprovalId'>();

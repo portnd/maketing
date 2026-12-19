@@ -398,17 +398,17 @@ describe('production queue over MCP', () => {
       'never send it to the client and never post it',
       'guide/START.md',
       'save_production_plan',
-      'has not seen your work',
       'No paid service',
       'The pieces made before win over the brief',
       'posts/<itemId>.json',
       'find them yourself',
       'A fault someone found',
-      'you never write a rule or a STANDARD.md line yourself',
+      'You never write a rule or a STANDARD.md line yourself',
       'NO OFFER means',
       'never rebuild a piece from its finished pictures',
-      'It judges once',
-      'After a FAIL the server keeps the piece out of review',
+      'NO OTHER REVIEWER',
+      'Last, submit_content_for_review',
+      'Then delete your whole folder',
       'training/<itemId>.md',
       'Write plan.md as the cut sheet',
       "the brand's look is locked",
@@ -422,6 +422,9 @@ describe('production queue over MCP', () => {
     }
     // a maker proposes rules; it no longer stores them
     expect(PRODUCTION_STEPS).not.toContain('every new rule in rules/');
+    // no other agent reviews the piece before the team (founder, 19 Dec 2026)
+    expect(PRODUCTION_STEPS).not.toContain('record_media_review');
+    expect(PRODUCTION_STEPS).not.toContain('Start a new agent');
     expect(PRODUCTION_STEPS).toContain('The factory always makes the piece');
     expect(PRODUCTION_STEPS).toContain('read again with read_workshop_file');
     expect(PRODUCTION_STEPS).toContain('ภาพหามาทั้งหมด ไม่มีงานจริงของร้าน');
