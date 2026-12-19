@@ -448,6 +448,7 @@ test('a close keeps every nail inside the frame, coming no closer than they allo
   const nailBox = [100, 300, 1100, 700],
     h = {
       ...hands,
+      kind: 'stock',
       px: 2400,
       nailPx: 200,
       nailBox,
@@ -467,7 +468,7 @@ test('a close keeps every nail inside the frame, coming no closer than they allo
 
 test('a close shows its line whole, and its tag turns white on black cloth as a page does', () => {
   const cloth = {
-    kind: 'work',
+    kind: 'stock',
     cut: true,
     h: 1600,
     sheet: sheet(1600, [0, 300, 1200, 1600], [10, 10, 10]),
@@ -486,7 +487,12 @@ test('a close shows its line whole, and its tag turns white on black cloth as a 
 
 test('a close lowers its picture until the cut foot of the photograph lies off the frame', () => {
   // a short photo whose body runs to its foot: at the house height its straight foot would show
-  const short = { ...hands, sheet: sheet(900, [0, 200, 1200, 900], [220, 180, 160]), h: 900 };
+  const short = {
+    ...hands,
+    kind: 'stock',
+    sheet: sheet(900, [0, 200, 1200, 900], [220, 180, 160]),
+    h: 900,
+  };
   const { world, calls } = load({
     lib: { h: short },
     cut: [{ scene: 'close', beats: 3, pic: 'h' }],
@@ -560,4 +566,71 @@ test('a cut-out that kept its own background fills the frame as its photograph i
   assert.deepEqual(ph.slice(2, 6), [0, 0, 1080, 1920]);
   assert.deepEqual([ph[6].cx, ph[6].cy], [600, 700]);
   assert.ok(!calls.some(([n]) => n === 'pic'));
+});
+
+test("the shop's work fills a close as its photograph when its cut-out would leave bare ground over it", () => {
+  // a small hand low on its sheet: as a cut-out it would leave the top of the frame bare
+  const small = {
+    ...hands,
+    nailBox: [300, 900, 700, 1100],
+    sheet: sheet(1600, [200, 800, 1000, 1400]),
+  };
+  const { world, calls } = load({
+    lib: { h: small },
+    cut: [{ scene: 'close', beats: 3, pic: 'h' }],
+  });
+  world.draw(1);
+  assert.ok(
+    calls.some(([n]) => n === 'photo'),
+    'drawn as its photograph',
+  );
+  assert.ok(!calls.some(([n]) => n === 'pic'));
+  // a found hand in the same place is a fault to choose against, not a photograph
+  const found = { ...small, kind: 'stock' };
+  const f = load({ lib: { h: found }, cut: [{ scene: 'close', beats: 3, pic: 'h' }] });
+  f.world.draw(1);
+  assert.ok(
+    f.world.faults.some((x) => /bare ground/.test(x)),
+    String(f.world.faults),
+  );
+});
+
+test('a cut-out whose body check failed is shown in a close as its photograph, which still has every finger', () => {
+  const lost = { ...hands, finish: { body: 'FAIL' }, nailBox: [300, 500, 900, 800] };
+  const { world, calls } = load({
+    lib: { h: lost },
+    cut: [{ scene: 'close', beats: 3, pic: 'h' }],
+  });
+  world.draw(1);
+  assert.ok(calls.some(([n]) => n === 'photo'));
+});
+
+test('at the cut the headline stays unless the person, come closer, fills the frame up to it', () => {
+  for (const p of [person, tall]) {
+    const { world, calls } = load({
+      lib: { p },
+      cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว' }],
+    });
+    world.draw(8);
+    const [, , , y, k, o] = calls.find(([n]) => n === 'pic'),
+      top = y + (p.sheet.body[1] - o.at[1]) * k,
+      kept = calls.some(([n, t]) => n === 'text' && t === 'Nails');
+    // the headline's foot: y0 285, top -20, the house size 320 * 0.95
+    assert.ok(kept || top <= 285 - 20 + 320 * 0.95 + 1, `top ${top}, headline kept ${kept}`);
+  }
+});
+
+test('a hand is never mirrored to clear the words; a person may be', () => {
+  // a hand whose body covers the lower left, where the words stand: mirroring would clear them, but it stays
+  const left = {
+    ...hands,
+    kind: 'stock',
+    sheet: sheet(1600, [40, 400, 700, 1560], [245, 245, 245]),
+  };
+  const { world, calls } = load({
+    lib: { h: left },
+    cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', line: 'จองคิว', cut: 0 }],
+  });
+  world.draw(5);
+  assert.equal(calls.find(([n]) => n === 'pic')[5].flip, false);
 });

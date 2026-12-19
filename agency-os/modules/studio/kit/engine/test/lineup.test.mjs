@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lineup, pageOf, pieces, spread } from '../lineup.mjs';
+import { everyFile, lineup, pageOf, pieces, spread } from '../lineup.mjs';
 
 test('pictures are grouped by the piece they belong to', () => {
   const found = pieces(['03-a-b-feed-2.jpg', '03-a-b-feed-1.jpg', '03-a-b-story-1.jpg', 'x.png']);
@@ -51,7 +51,7 @@ test('the folder for the reviewer names nobody outside the key', () => {
   };
   for (const p of ['01-one', '02-two', '03-three'])
     for (const k of ['feed-1', 'feed-2', 'story-1']) put(`reference/${p}-${k}.jpg`);
-  for (const k of ['feed-1', 'feed-2', 'story-1']) put(`out/10-new/${k}.jpg`);
+  for (const k of ['feed-1', 'feed-2', 'story-1', 'story-2', 'story-3']) put(`out/10-new/${k}.jpg`);
   put('out/10-new/10-new.mp4', 'the new clip');
   put('reference/01-one.mp4', 'an old clip');
   put('brand.json', '{}');
@@ -70,5 +70,21 @@ test('the folder for the reviewer names nobody outside the key', () => {
   );
   assert.equal(fs.readFileSync(path.join(dir, letter, 'clip.mp4'), 'utf8'), 'the new clip');
   assert.doesNotMatch(fs.readFileSync(path.join(dir, 'sheet.html'), 'utf8'), /new|one|two|three/);
+  // every file of the new piece waits in all/ for part two, the stories the blind sheet left out included
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'all')).sort(), [
+    '10-new.mp4',
+    'feed-1.jpg',
+    'feed-2.jpg',
+    'story-1.jpg',
+    'story-2.jpg',
+    'story-3.jpg',
+  ]);
   fs.rmSync(root, { recursive: true });
+});
+
+test('every file a client would get: the clip and each picture, a JPG standing for its PNG', () => {
+  assert.deepEqual(
+    everyFile(['feed-1.png', 'feed-1.jpg', 'story-2.png', 'x.mp4', 'report.json', 'caption.txt']),
+    ['feed-1.jpg', 'story-2.png', 'x.mp4'],
+  );
 });

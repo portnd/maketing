@@ -58,6 +58,7 @@ W.cut = (() => {
     accentAt: 0.04,
     // the largest a picture is drawn, as a share of its own pixels, leaving room for the stage's 3% push-in
     sharp: 0.97,
+    emptyBand: 0.12, // the deepest band of bare ground a close may leave over its picture
     step: 1.12, // the least a cut closer must grow to be seen as a cut
   };
   for (const [k, v] of Object.entries(BRAND.look?.scenes || {}))
@@ -439,7 +440,8 @@ W.cut = (() => {
     if (c.x === undefined) {
       const [lo, hi] = LOOK.person.focusBand.map((v) => v * F.w),
         tries = [];
-      for (const flip of c.flip === undefined ? [false, true] : [!!c.flip]) {
+      // a person may be mirrored to clear the words; a hand never (CRAFT: hands stand as their owner sees them)
+      for (const flip of c.flip === undefined ? (person ? [false, true] : [false]) : [!!c.flip]) {
         const d = (f[0] - at[0]) * k * (flip ? -1 : 1);
         for (let t = lo - d; t <= hi - d; t += 16) tries.push({ x: t, flip });
         // where a cut edge of the photograph just leaves the frame, even past the middle band: an edge that
@@ -539,6 +541,15 @@ W.cut = (() => {
       can = p.cut ? Math.min(want, sharpOf(c.pic) / placed(c).k, placed(c).z) : want;
     return can >= LOOK.step ? can : 1;
   };
+  // where the top of the body stands in the frame after the cut closer
+  const topAfter = (c) => {
+    const q = placed(c),
+      f = focus(c),
+      o = body(c.pic),
+      py = q.top + (f[1] - q.at[1]) * q.k,
+      kk = Math.min(q.k * closer(c), sharpOf(c.pic));
+    return py + (o.y - f[1]) * kk;
+  };
   // a page: the headline, the picture, the accent word and the Thai line. Part way through (c.cut of its beats)
   // the picture cuts closer, so the frame changes while the page is read. A person stands in front of the
   // headline; at the cut the headline and the accent leave, as in A2, and the Thai line stays. Hands and photos
@@ -547,7 +558,9 @@ W.cut = (() => {
     const cut = c.cut !== 0 && closer(c) > 1 && b >= c.beats * (c.cut ?? LOOK.cutAt),
       p = LIB[c.pic],
       person = p.cut && subject(c.pic) === 'person',
-      words = !(person && cut);
+      // the headline leaves at the cut only when the person, come closer, fills the frame up to it; a cut that
+      // only grows a little would otherwise leave the top bare sky (founder's reviewers, 19 Dec 2026)
+      words = !(person && cut && topAfter(c) <= headBottom());
     return (
       ground() +
       (p.cut
@@ -562,6 +575,24 @@ W.cut = (() => {
       )
     );
   };
+  // a close that fills the frame as the photograph it is, round its nails, no closer than its own pixels and every
+  // nail inside the frame. For a picture that kept its own background (library `close: "photo"`: real-flowers'
+  // torn edge showed the ground through its notches), a cut-out whose body check failed (it may have lost a finger
+  // the photograph still has: real-holiday's thumb), and the shop's work when its cut-out would leave an empty band
+  // of ground (founder's reviewers, 19 Dec 2026)
+  const photoClose = (c, p, z, said) => {
+    const nb = p.cut && nailBox(c.pic),
+      f = c.at || (nb ? [(nb[0] + nb[2]) / 2, (nb[1] + nb[3]) / 2] : [600, p.h / 2]),
+      fill = Math.max(F.w / 1200, F.h / p.h),
+      most = Math.min(
+        sharpOf(c.pic) / fill,
+        nb ? (F.w - 2 * LOOK.nailMargin) / ((nb[2] - nb[0]) * fill * 1.03) : Infinity,
+      );
+    return (
+      photo(c.pic, 0, 0, F.w, F.h, { cx: f[0], cy: f[1], k: Math.max(1, Math.min(z, most)) }) +
+      line(said, 1)
+    );
+  };
   // a page of no words: the same picture closer still, the Thai line of the page before kept on
   const close = (c) => {
     const p = LIB[c.pic],
@@ -571,19 +602,8 @@ W.cut = (() => {
     // a torn edge with the ground through its notches when it is cut out in a close: it fills the frame as the
     // photograph it is instead, round its nails, no closer than its own pixels and every nail inside the frame
     // (founder's reviewer, 19 Dec 2026)
-    if (!p.cut || p.close === 'photo') {
-      const nb = p.cut && nailBox(c.pic),
-        f = c.at || (nb ? [(nb[0] + nb[2]) / 2, (nb[1] + nb[3]) / 2] : [600, p.h / 2]),
-        fill = Math.max(F.w / 1200, F.h / p.h),
-        most = Math.min(
-          sharpOf(c.pic) / fill,
-          nb ? (F.w - 2 * LOOK.nailMargin) / ((nb[2] - nb[0]) * fill * 1.03) : Infinity,
-        );
-      return (
-        photo(c.pic, 0, 0, F.w, F.h, { cx: f[0], cy: f[1], k: Math.max(1, Math.min(z, most)) }) +
-        line(said, 1)
-      );
-    }
+    if (!p.cut || p.close === 'photo' || p.finish?.body === 'FAIL')
+      return photoClose(c, p, z, said);
     // the picture comes closer round its focus, no closer than keeps every nail in the frame (push-in on top),
     // moved sideways just enough that a cut edge of its photograph lies off the frame
     const q = placed(c),
@@ -619,6 +639,15 @@ W.cut = (() => {
       best = at(1);
       if (best.edge) fault(`${where}: a straight edge of its photograph shows`);
       if (!best.nails) fault(`${where}: a nail runs off the frame`);
+    }
+    // a close fills its frame as A2's do: no band of bare ground over the picture deeper than LOOK.emptyBand of
+    // the frame. The shop's work then fills it as its photograph; anything else is a fault to choose against
+    const bare = best.y + (o.y - f[1]) * best.kk;
+    if (bare > LOOK.emptyBand * F.h) {
+      if (p.kind === 'work') return photoClose(c, p, z, said);
+      fault(
+        `${where}: the close leaves ${Math.round((bare / F.h) * 100)}% of the frame bare ground above the picture`,
+      );
     }
     // the tag turns the brand's other colour where it would melt into cloth of its own (founder, 19 Dec 2026)
     const tz = zones({ line: said }).find((zn) => zn.name === 'tag'),

@@ -19,7 +19,7 @@ Judge the pieces, not their obedience to a brief. The pictures may come from a f
 
 Now read `STANDARD.md`, `guide/CRAFT.md` and `guide/LESSONS.md` in the workshop: two folders up from this one (`../../`). For a film, from the workshop run `engine/bin/clipsheet <clip> <sheet.jpg> 0.3`, then `engine/bin/frame <clip> <prefix> <seconds>...` for any moment you doubt, at full size (`node engine/setup.mjs` builds every tool missing from `engine/bin`), and read the times from `node engine/film.mjs <id> --pace`. Change nothing in the maker's folder: never run `node engine/film.mjs` there except with `--pace`, which only reads.
 
-Answer each question about the new piece with **yes** or **no**, and give each answer its reason: the file, the second or the place, and what you see. One question at a time; never answer one from your feeling about another. A question that does not apply (no film, no price) is yes. Only a no can be a fault.
+Answer the questions from every file of the new piece in `all/`, not only the pages on the sheet. Answer each question about the new piece with **yes** or **no**, and give each answer its reason: the file, the second or the place, and what you see. One question at a time; never answer one from your feeling about another. A question that does not apply (no film, no price) is yes. Only a no can be a fault.
 
 **Wrong**
 1. Every price, number, place and promise is one `brand.json` carries; each price stands with what it buys and, where `brand.json` says, what it leaves out; nothing is said of a found picture that is only true of the shop's work. (brand_fit)
