@@ -115,7 +115,20 @@ export async function reviewItem(
     },
   };
   const state = await run(call[rawKind], DONE[rawKind][decision]);
-  return { state, revalidate: approvalPath(tenantId, brandId, rawKind, itemId) };
+  const revalidate = approvalPath(tenantId, brandId, rawKind, itemId);
+  // A piece sent back leaves the client's sight with the team (ADR 0055): staying would show
+  // "not found". Go on to the next waiting piece, or back to the list, saying it was sent.
+  if (rawKind === 'content' && decision === 'request_changes' && state.status === 'success') {
+    const next = id.safeParse(form.get('next'));
+    return {
+      state,
+      revalidate,
+      redirectTo: next.success
+        ? `${approvalPath(tenantId, brandId, 'content', next.data)}?sent=1`
+        : portalBrandPath(tenantId, brandId, '/approvals?sent=1'),
+    };
+  }
+  return { state, revalidate };
 }
 
 /** The booking handler's outcome, refreshing the portal's bookings page, not the console's. */

@@ -23,6 +23,70 @@ export function buttonClass(variant: ButtonVariant = 'primary'): string {
   return `${BUTTON_BASE} ${BUTTON_VARIANTS[variant]}`;
 }
 
+/**
+ * What can be pressed looks pressable (ADR 0057): never bare or underlined text. A way somewhere
+ * is a bordered pill with an arrow; a quieter one in a bar of tools is a smaller chip; an arrow
+ * alone is a round, filled button. Every one is at least 44 px tall.
+ */
+export const GO_CLASS =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-ink/35 px-4 ' +
+  'font-medium text-ink transition-colors hover:border-ink hover:bg-raised';
+
+export const CHIP_CLASS =
+  'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm ' +
+  'text-ink transition-colors hover:border-ink hover:bg-raised';
+
+export const ROUND_CLASS =
+  'grid size-11 shrink-0 place-items-center rounded-full border border-ink/35 bg-raised ' +
+  'text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper';
+
+/** A round arrow that cannot go anywhere: there, but plainly out of use. */
+export const ROUND_OFF_CLASS =
+  'grid size-11 shrink-0 place-items-center rounded-full border border-line text-muted opacity-40';
+
+/** Line drawings for controls, 24 × 24. */
+export const ICON = {
+  back: 'M19 12H5M11 6l-6 6 6 6',
+  forward: 'M5 12h14M13 6l6 6-6 6',
+  previous: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  out: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  signOut: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+  add: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6 6 18',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  compare: 'M8 4v16M16 4v16M4 8h4M16 16h4',
+  people:
+    'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M21.5 20a6.5 6.5 0 0 0-4-6',
+  swap: 'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  check: 'M5 12.5l4.5 4.5L19 7',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  clock: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+  power: 'M12 3v8M6.5 6.5a8 8 0 1 0 11 0',
+} as const;
+
+export function Icon({
+  path,
+  className = 'size-5',
+}: {
+  readonly path: string;
+  readonly className?: string;
+}): ReactNode {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={`${className} shrink-0 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]`}
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
 /** One word in a row of links: the open one is bright, the rest wait. */
 export const rowLink = (current: boolean): string =>
   `flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap focus-visible:-outline-offset-3 ${

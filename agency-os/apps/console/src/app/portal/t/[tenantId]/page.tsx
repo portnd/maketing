@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { portalBrandPath } from '../../../../server/portal/access';
 import { load, requireApi } from '../../../../server/request';
-import { EmptyState, PageHeader } from '../../../../ui/components';
+import { EmptyState, ICON, Icon, PageHeader } from '../../../../ui/components';
 
 export const metadata: Metadata = { title: 'พอร์ทัลลูกค้า' };
 
@@ -32,9 +32,10 @@ export default async function PortalBrandsPage({
             <li key={brand.id}>
               <Link
                 href={portalBrandPath(tenantId, brand.id)}
-                className="block p-4 font-medium hover:bg-raised"
+                className="flex min-h-14 items-center justify-between gap-3 p-4 font-medium hover:bg-raised"
               >
                 {brand.name}
+                <Icon path={ICON.next} className="size-6 text-muted" />
               </Link>
             </li>
           ))}

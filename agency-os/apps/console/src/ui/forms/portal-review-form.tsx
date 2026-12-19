@@ -15,6 +15,9 @@ export function PortalReviewForm({
   changesHint,
   approveLabel = 'อนุมัติ',
   example,
+  pin = false,
+  caption,
+  next,
 }: {
   readonly action: FormAction<FormState>;
   readonly idPrefix: string;
@@ -23,6 +26,12 @@ export function PortalReviewForm({
   readonly approveLabel?: string;
   /** What a useful comment looks like, shown in the empty box. */
   readonly example?: string;
+  /** Pin each note to the picture or clip moment on screen (a piece's page). */
+  readonly pin?: boolean;
+  /** Offered for rewriting when a fix is asked (a piece's page). */
+  readonly caption?: string;
+  /** The piece to go on to once this one is sent back. */
+  readonly next?: string | undefined;
 }): ReactNode {
   const { state, pending, formRef, onSubmit } = useActionForm(action);
   return (
@@ -35,7 +44,10 @@ export function PortalReviewForm({
         commentId={`${idPrefix}-comment`}
         example={example}
         hint={changesHint}
+        pin={pin}
+        caption={caption}
       />
+      {next === undefined ? null : <input type="hidden" name="next" value={next} />}
     </form>
   );
 }

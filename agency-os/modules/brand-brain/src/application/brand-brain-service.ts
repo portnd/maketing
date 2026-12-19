@@ -6,6 +6,7 @@ import {
   ok,
   type Clock,
   type IdGenerator,
+  type JsonObject,
   type Result,
   type TenantId,
   type UserId,
@@ -19,6 +20,18 @@ import {
 } from '../domain/brand-profile.js';
 import { validateBrandTools } from '../domain/brand-tools.js';
 import { validateBusinessModel, type BusinessModelSetting } from '../domain/business-model.js';
+import {
+  bangkokDate,
+  changedFields,
+  comparePromotions,
+  patchPromotion,
+  preparePromotion,
+  promotionState,
+  type PromotionId,
+  type PromotionInput,
+  type PromotionPatch,
+  type PromotionState,
+} from '../domain/promotion.js';
 import type { BusinessModel, ClaimPack } from '@agency-os/onboarding/contract';
 import type { ProfileExtraction, ProfileExtractionId } from '../domain/profile-extraction.js';
 import {
@@ -39,6 +52,7 @@ import type {
   DocumentChunkText,
   DocumentCount,
   DocumentRecord,
+  PromotionRecord,
   SearchHit,
 } from './ports.js';
 
@@ -104,6 +118,31 @@ export interface SetToolsCommand {
   readonly actor: Actor;
   /** Untrusted: validated against the closed list (ADR 0056). */
   readonly tools: readonly string[];
+}
+
+/** Every promotion of a brand is listed at once (ADR 0058); a brand runs a handful a month. */
+export const MAX_PROMOTIONS_LISTED = 500;
+
+/** A promotion with what it is today (ADR 0058). */
+export interface PromotionView extends PromotionRecord {
+  readonly state: PromotionState;
+}
+
+export interface AddPromotionCommand {
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+  readonly actor: Actor;
+  /** Untrusted: checked by the domain. */
+  readonly input: PromotionInput;
+}
+
+export interface UpdatePromotionCommand {
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+  readonly promotionId: string;
+  readonly actor: Actor;
+  /** Untrusted: checked by the domain. `active` is the switch. */
+  readonly patch: PromotionPatch;
 }
 
 export interface AddDocumentCommand {
@@ -239,6 +278,22 @@ export interface BrandBrainService {
    * same transaction. It changes menus only; the data of a tool that is off stays.
    */
   setTools(command: SetToolsCommand): Promise<Result<BrandRecord, AppError>>;
+  /**
+   * The brand's promotions with what each is today on the Bangkok calendar (ADR 0058): running,
+   * upcoming, ended, then off. `NOT_FOUND` for an unknown brand.
+   */
+  listPromotions(ref: BrandRef): Promise<Result<readonly PromotionView[], AppError>>;
+  /**
+   * Records an offer the brand runs, switched on, audited as `promotion.added` and published as
+   * `brand.promotion_changed` in the same transaction.
+   */
+  addPromotion(command: AddPromotionCommand): Promise<Result<PromotionView, AppError>>;
+  /**
+   * Edits a promotion or switches it on or off; nothing is ever deleted. Audited as
+   * `promotion.edited`, `promotion.switched_on` or `promotion.switched_off` (only what changed),
+   * and published as `brand.promotion_changed`. `NOT_FOUND` for a promotion of another brand.
+   */
+  updatePromotion(command: UpdatePromotionCommand): Promise<Result<PromotionView, AppError>>;
   listDocuments(query: BrandRef & PageQuery): Promise<Result<Page<DocumentRecord>, AppError>>;
   /**
    * What the brand holds, without any text: documents per kind and status, the approved
@@ -406,6 +461,14 @@ function invalid(field: string, message: string): AppError {
 /** Audit metadata never includes titles or text: testimonials can name real people. */
 const documentTarget = (document: DocumentRecord) => ({ type: 'brand_document', id: document.id });
 
+type PromotionAction =
+  'promotion.added' | 'promotion.edited' | 'promotion.switched_on' | 'promotion.switched_off';
+
+const promotionView = (promotion: PromotionRecord, today: string): PromotionView => ({
+  ...promotion,
+  state: promotionState(promotion, today),
+});
+
 export function createBrandBrainService(deps: BrandBrainServiceDependencies): BrandBrainService {
   async function recordDocumentChange(
     tx: BrandBrainTransaction,
@@ -429,6 +492,46 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
         aggregateId: document.id,
         eventType: action,
         payload: { documentId: document.id, brandId: document.brandId },
+        occurredAt: now,
+      }),
+    );
+  }
+
+  /** Audit (one entry per kind of change) and one event, in the caller's transaction. */
+  async function recordPromotionChange(
+    tx: BrandBrainTransaction,
+    promotion: PromotionRecord,
+    actor: Actor,
+    now: Date,
+    actions: readonly PromotionAction[],
+    detail: JsonObject,
+  ): Promise<void> {
+    for (const action of actions) {
+      expectOk(
+        await tx.effects.audit({
+          occurredAt: now,
+          actor,
+          action,
+          target: { type: 'promotion', id: promotion.id },
+          metadata: {
+            brandId: promotion.brandId,
+            active: promotion.active,
+            ...(action === 'promotion.edited' || action === 'promotion.added' ? detail : {}),
+          },
+        }),
+      );
+    }
+    expectOk(
+      await tx.effects.publish({
+        aggregateType: 'promotion',
+        aggregateId: promotion.id,
+        eventType: 'brand.promotion_changed',
+        payload: {
+          promotionId: promotion.id,
+          brandId: promotion.brandId,
+          active: promotion.active,
+          changes: actions.map((action) => action.replace('promotion.', '')),
+        },
         occurredAt: now,
       }),
     );
@@ -515,6 +618,75 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
           }),
         );
         return ok({ ...brand, tools: tools.value });
+      });
+    },
+
+    listPromotions: (ref) =>
+      deps.uow.run({ tenantId: ref.tenantId }, async (tx) => {
+        if (!(await tx.store.brandExists(ref.brandId))) return err(notFound('Brand'));
+        const today = bangkokDate(deps.clock.now());
+        const rows = await tx.store.listPromotions(ref.brandId, MAX_PROMOTIONS_LISTED);
+        return ok(rows.map((row) => promotionView(row, today)).sort(comparePromotions));
+      }),
+
+    async addPromotion(command) {
+      const now = deps.clock.now();
+      const today = bangkokDate(now);
+      const fields = preparePromotion(command.input, today);
+      if (!fields.ok) return fields;
+      return deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
+        if (!(await tx.store.brandExists(command.brandId))) return err(notFound('Brand'));
+        const promotion: PromotionRecord = {
+          ...fields.value,
+          id: deps.ids.next<'PromotionId'>(),
+          tenantId: command.tenantId,
+          brandId: command.brandId,
+          active: true,
+          createdBy: command.actor,
+          createdAt: now,
+          updatedAt: now,
+        };
+        await tx.store.insertPromotion(promotion);
+        await recordPromotionChange(tx, promotion, command.actor, now, ['promotion.added'], {
+          origin: promotion.origin,
+          startsOn: promotion.startsOn,
+          endsOn: promotion.endsOn ?? null,
+        });
+        return ok(promotionView(promotion, today));
+      });
+    },
+
+    async updatePromotion(command) {
+      return deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
+        const current = await tx.store.findPromotion(command.promotionId as PromotionId, {
+          forUpdate: true,
+        });
+        if (current?.brandId !== command.brandId) return err(notFound('Promotion'));
+        const fields = patchPromotion(current, command.patch);
+        if (!fields.ok) return fields;
+        const now = deps.clock.now();
+        const today = bangkokDate(now);
+        const edited = changedFields(current, fields.value);
+        const active = command.patch.active ?? current.active;
+        const actions: PromotionAction[] = [
+          ...(edited.length > 0 ? (['promotion.edited'] as const) : []),
+          ...(active === current.active
+            ? []
+            : ([active ? 'promotion.switched_on' : 'promotion.switched_off'] as const)),
+        ];
+        if (actions.length === 0) return ok(promotionView(current, today));
+        const { endsOn: _endsOn, sourceUrl: _sourceUrl, ...kept } = current;
+        const updated: PromotionRecord = {
+          ...kept,
+          ...fields.value,
+          active,
+          updatedAt: now < current.createdAt ? current.createdAt : now,
+        };
+        await tx.store.updatePromotion(updated);
+        await recordPromotionChange(tx, updated, command.actor, now, actions, {
+          fields: [...edited],
+        });
+        return ok(promotionView(updated, today));
       });
     },
 

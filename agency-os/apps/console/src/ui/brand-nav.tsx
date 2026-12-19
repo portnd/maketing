@@ -19,6 +19,7 @@ const ICONS = {
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5',
   approve: 'M4 12.5 9.5 18 20 7',
   files: 'M12 4v10M7.5 10 12 14.5 16.5 10M4 19h16',
+  promotions: 'M3.5 12.5V4h8.5l8.5 8.5-8.5 8.5zM8 8.5h.01',
 } as const;
 
 type IconName = keyof typeof ICONS;
@@ -32,8 +33,8 @@ interface DockItem {
 }
 
 /**
- * The menu as a dock at the foot of the window (ADR 0057). On a phone only the open menu keeps
- * its word; every link keeps its name for screen readers.
+ * The menu as a dock at the foot of the window (ADR 0057). Every item keeps its word under its
+ * drawing, on a phone too: a drawing alone does not say where it goes.
  */
 function Dock({
   label,
@@ -52,7 +53,7 @@ function Dock({
           key={item.href}
           href={item.href}
           aria-current={item.current ? 'page' : undefined}
-          className={`relative flex min-h-11 min-w-9 shrink-0 items-center justify-center gap-x-1.5 gap-y-0.5 rounded-2xl px-1.5 py-2 text-xs max-sm:grow whitespace-nowrap focus-visible:-outline-offset-3 sm:flex-col sm:px-3.5 ${
+          className={`relative flex min-h-11 min-w-9 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 py-1.5 text-[11px] whitespace-nowrap focus-visible:-outline-offset-3 max-sm:grow max-sm:basis-0 sm:px-3.5 sm:text-xs ${
             item.current ? 'bg-ink font-semibold text-paper' : 'text-muted hover:text-ink'
           }`}
         >
@@ -63,13 +64,10 @@ function Dock({
           >
             <path d={ICONS[item.icon]} />
           </svg>
-          <span className={item.current ? '' : 'max-sm:sr-only'}>{item.label}</span>
+          <span>{item.label}</span>
           {item.waiting === undefined || item.waiting.count === 0 ? null : (
             <span
-              className={`min-w-[19px] rounded-full bg-warn px-1 text-center text-xs leading-[19px] font-semibold text-on-accent sm:absolute sm:top-0.5 sm:left-1/2 sm:ml-2.5 ${
-                // On a phone the open menu has its name beside the drawing: the count follows it.
-                item.current ? '' : 'max-sm:absolute max-sm:top-0.5 max-sm:right-0.5'
-              }`}
+              className="absolute top-0.5 left-1/2 ml-2 min-w-[19px] rounded-full bg-warn px-1 text-center text-xs leading-[19px] font-semibold text-on-accent"
               aria-label={`${item.waiting.label} ${String(item.waiting.count)}`}
             >
               {item.waiting.count}
@@ -92,7 +90,7 @@ export function BrandMark({
   return (
     <div className="flex min-h-11 flex-wrap items-center gap-x-4">
       <h1 className="text-lg font-semibold break-words">{name}</h1>
-      <div className="text-sm text-muted max-sm:hidden">{children}</div>
+      <div className="text-sm text-muted">{children}</div>
     </div>
   );
 }
@@ -156,6 +154,7 @@ export function BrandPages({ menus }: { readonly menus: readonly Menu[] }): Reac
 const PORTAL_ICONS: Readonly<Record<string, IconName>> = {
   '/approvals': 'approve',
   '/approved': 'files',
+  '/promotions': 'promotions',
   '/bookings': 'booking',
   '/reports': 'results',
 };

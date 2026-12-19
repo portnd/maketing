@@ -23,9 +23,12 @@ export interface KeycloakAdminDependencies {
   readonly fetch?: typeof fetch;
 }
 
-/** Actions Keycloak makes the person complete at first sign-in (stage 0 has no email). */
-export const FIRST_SIGN_IN_ACTIONS = ['UPDATE_PASSWORD', 'CONFIGURE_TOTP'] as const;
-/** 15 random bytes = 20 base64url characters, inside the realm's length(8)…maxLength(128). */
+/**
+ * What Keycloak makes the person do at first sign-in (stage 0 has no email): their own password.
+ * A password alone signs in (ADR 0061), so no one-time code is set up.
+ */
+export const FIRST_SIGN_IN_ACTIONS = ['UPDATE_PASSWORD'] as const;
+/** 15 random bytes = 20 base64url characters, inside the realm's length(15)…maxLength(128). */
 const TEMPORARY_PASSWORD_BYTES = 15;
 /** Renew the service-account token this long before Keycloak says it expires. */
 const TOKEN_MARGIN_MS = 30_000;

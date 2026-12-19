@@ -41,6 +41,29 @@ export interface BusinessModelSetting {
   readonly businessModel: BusinessModel;
   readonly claimPacks: readonly ClaimPack[];
 }
+/** An offer the brand runs, with what it is today (ADR 0058). */
+export type Promotion = Json<
+  '/v1/tenants/{tenantId}/brands/{brandId}/promotions/{promotionId}',
+  'patch',
+  200
+>;
+export type PromotionState = Promotion['state'];
+export interface NewPromotion {
+  readonly name: string;
+  readonly offer: string;
+  readonly startsOn?: string;
+  readonly endsOn?: string;
+  readonly origin?: Promotion['origin'];
+  readonly sourceUrl?: string;
+}
+export interface PromotionChange {
+  readonly name?: string;
+  readonly offer?: string;
+  readonly startsOn?: string;
+  /** null: no last day. */
+  readonly endsOn?: string | null;
+  readonly active?: boolean;
+}
 export type BrandDocument = Json<
   '/v1/tenants/{tenantId}/brands/{brandId}/documents',
   'get',
@@ -192,6 +215,12 @@ export interface NewCustomer {
 type ContentBase = '/v1/tenants/{tenantId}/brands/{brandId}/content';
 export type ContentItem = Json<`${ContentBase}/items`, 'get', 200>['items'][number];
 export type ContentItemDetails = Json<`${ContentBase}/items/{itemId}`, 'get', 200>;
+/** A closed review round: who decided, what they wrote, and the caption and files it showed. */
+export type ContentRound = Json<
+  `${ContentBase}/items/{itemId}/rounds`,
+  'get',
+  200
+>['items'][number];
 export type ContentStatus = ContentItem['status'];
 export type ContentFormat = ContentItem['format'];
 export type ContentChannel = ContentItem['channel'];
@@ -260,6 +289,20 @@ export interface ApiClient {
     brandId: string,
     setting: BusinessModelSetting,
   ) => Promise<Brand>;
+  /** The brand's promotions, running first (ADR 0058). */
+  readonly listPromotions: (tenantId: string, brandId: string) => Promise<readonly Promotion[]>;
+  readonly addPromotion: (
+    tenantId: string,
+    brandId: string,
+    promotion: NewPromotion,
+  ) => Promise<Promotion>;
+  /** Edits a promotion or switches it on or off; nothing is deleted. */
+  readonly updatePromotion: (
+    tenantId: string,
+    brandId: string,
+    promotionId: string,
+    change: PromotionChange,
+  ) => Promise<Promotion>;
   readonly listDocuments: (tenantId: string, brandId: string) => Promise<readonly BrandDocument[]>;
   readonly addDocument: (
     tenantId: string,
@@ -361,6 +404,12 @@ export interface ApiClient {
     brandId: string,
     itemId: string,
   ) => Promise<ContentItemDetails>;
+  /** Closed review rounds, newest first; a client gets only the rounds the client decided. */
+  readonly contentRounds: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+  ) => Promise<readonly ContentRound[]>;
   readonly createContent: (
     tenantId: string,
     brandId: string,
@@ -640,6 +689,32 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await client.PUT('/v1/tenants/{tenantId}/brands/{brandId}/tools', {
           params: brandPath(tenantId, brandId),
           body: { tools: [...tools] },
+        }),
+      );
+    },
+
+    async listPromotions(tenantId, brandId): Promise<readonly Promotion[]> {
+      return unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/promotions', {
+          params: brandPath(tenantId, brandId),
+        }),
+      ).items;
+    },
+
+    async addPromotion(tenantId, brandId, promotion): Promise<Promotion> {
+      return unwrap(
+        await client.POST('/v1/tenants/{tenantId}/brands/{brandId}/promotions', {
+          params: brandPath(tenantId, brandId),
+          body: { ...promotion },
+        }),
+      );
+    },
+
+    async updatePromotion(tenantId, brandId, promotionId, change): Promise<Promotion> {
+      return unwrap(
+        await client.PATCH('/v1/tenants/{tenantId}/brands/{brandId}/promotions/{promotionId}', {
+          params: { path: { tenantId, brandId, promotionId } },
+          body: { ...change },
         }),
       );
     },
@@ -1060,6 +1135,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           params: { path: { tenantId, brandId, itemId } },
         }),
       );
+    },
+
+    async contentRounds(tenantId, brandId, itemId) {
+      const rounds = unwrap(
+        await client.GET('/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/rounds', {
+          params: { path: { tenantId, brandId, itemId } },
+        }),
+      );
+      return rounds.items;
     },
 
     async createContent(tenantId, brandId, item) {

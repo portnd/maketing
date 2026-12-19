@@ -351,6 +351,170 @@ describe('brand brain (PostgreSQL + pgvector)', () => {
     });
   });
 
+  describe('promotions (ADR 0058)', () => {
+    it('adds, edits and switches promotions, audits each change and never deletes', async () => {
+      clock.set('2026-12-01T03:00:00.000Z'); // 10:00 in Bangkok
+      const tenant = await newTenant();
+      const brandId = await brandFor(tenant);
+      const ref = { tenantId: tenant.tenantId, brandId };
+      const gift = await service.addPromotion({
+        ...ref,
+        actor: user(tenant),
+        input: {
+          name: 'บัตรของขวัญ',
+          offer: 'บัตร 1,000 บาท ใช้ได้ทุกบริการ',
+          startsOn: '2026-11-25',
+          origin: 'found',
+          sourceUrl: 'https://www.facebook.com/facultynails/posts/1',
+        },
+      });
+      expect(gift).toMatchObject({
+        ok: true,
+        value: { state: 'running', active: true, origin: 'found', startsOn: '2026-11-25' },
+      });
+      if (!gift.ok) return;
+      const later = await service.addPromotion({
+        ...ref,
+        actor: user(tenant),
+        input: {
+          name: 'เล็บปีใหม่',
+          offer: 'ลายปีใหม่ 1,500 บาท',
+          startsOn: '2026-12-26',
+          endsOn: '2027-01-05',
+          origin: 'client',
+        },
+      });
+      expect(later).toMatchObject({ value: { state: 'upcoming', endsOn: '2027-01-05' } });
+      const today = await service.addPromotion({
+        ...ref,
+        actor: user(tenant),
+        input: { name: 'วันนี้', offer: 'ลด 10%' },
+      });
+      expect(today).toMatchObject({ value: { startsOn: '2026-12-01', origin: 'team' } });
+
+      const update = (patch: object, promotionId = gift.value.id, as = tenant) =>
+        service.updatePromotion({
+          tenantId: as.tenantId,
+          brandId,
+          promotionId,
+          actor: user(as),
+          patch,
+        });
+      expect(await update({ active: false })).toMatchObject({
+        value: { state: 'off', active: false },
+      });
+      expect(
+        await update({ offer: 'บัตร 1,500 บาท', endsOn: '2026-11-30', active: true }),
+      ).toMatchObject({
+        value: { state: 'ended', offer: 'บัตร 1,500 บาท', active: true },
+      });
+      expect(await update({ sourceUrl: null })).not.toHaveProperty('value.sourceUrl');
+      // Nothing changed: nothing recorded.
+      expect(await update({ offer: 'บัตร 1,500 บาท' })).toMatchObject({ ok: true });
+      expect(await update({ endsOn: '2026-11-01' })).toMatchObject({
+        error: { code: 'VALIDATION_FAILED' },
+      });
+
+      const listed = await service.listPromotions(ref);
+      expect(listed.ok && listed.value.map(({ name, state }) => [name, state])).toEqual([
+        ['วันนี้', 'running'],
+        ['เล็บปีใหม่', 'upcoming'],
+        ['บัตรของขวัญ', 'ended'],
+      ]);
+
+      const audit = await admin((client) =>
+        client.query<{ action: string; metadata: Record<string, unknown> }>(
+          `SELECT action, metadata FROM core.audit_events
+            WHERE tenant_id = $1 AND target_type = 'promotion' AND target_id = $2 ORDER BY seq`,
+          [tenant.tenantId, gift.value.id],
+        ),
+      );
+      expect(audit.rows).toEqual([
+        {
+          action: 'promotion.added',
+          metadata: {
+            brandId,
+            active: true,
+            origin: 'found',
+            startsOn: '2026-11-25',
+            endsOn: null,
+          },
+        },
+        { action: 'promotion.switched_off', metadata: { brandId, active: false } },
+        {
+          action: 'promotion.edited',
+          metadata: { brandId, active: true, fields: ['offer', 'endsOn'] },
+        },
+        { action: 'promotion.switched_on', metadata: { brandId, active: true } },
+        { action: 'promotion.edited', metadata: { brandId, active: true, fields: ['sourceUrl'] } },
+      ]);
+      const events = (await outboxEvents(tenant.tenantId)).filter(
+        (event) =>
+          event.event_type === 'brand.promotion_changed' &&
+          event.payload['promotionId'] === gift.value.id,
+      );
+      expect(events.map((event) => event.payload['changes'])).toEqual([
+        ['added'],
+        ['switched_off'],
+        ['edited', 'switched_on'],
+        ['edited'],
+      ]);
+      const chain = await withAccessScope(db, { tenantId: tenant.tenantId }, (trx) =>
+        verifyAuditChain(trx, tenant.tenantId),
+      );
+      expect(chain.ok).toBe(true);
+    });
+
+    it('keeps promotions inside their workspace and their brand', async () => {
+      const tenant = await newTenant();
+      const other = await newTenant();
+      const brandId = await brandFor(tenant);
+      const otherBrand = await brandFor(tenant, 'Second Brand');
+      const added = await service.addPromotion({
+        tenantId: tenant.tenantId,
+        brandId,
+        actor: user(tenant),
+        input: { name: 'โปร', offer: 'ลด 10%' },
+      });
+      if (!added.ok) throw added.error;
+      const promotionId = added.value.id;
+      expect(await service.listPromotions({ tenantId: other.tenantId, brandId })).toMatchObject({
+        error: { code: 'NOT_FOUND' },
+      });
+      expect(
+        await service.addPromotion({
+          tenantId: other.tenantId,
+          brandId,
+          actor: user(other),
+          input: { name: 'x', offer: 'y' },
+        }),
+      ).toMatchObject({ error: { code: 'NOT_FOUND' } });
+      for (const [as, brand] of [
+        [other, brandId],
+        [tenant, otherBrand],
+      ] as const) {
+        expect(
+          await service.updatePromotion({
+            tenantId: as.tenantId,
+            brandId: brand,
+            promotionId,
+            actor: user(as),
+            patch: { active: false },
+          }),
+        ).toMatchObject({ error: { code: 'NOT_FOUND' } });
+      }
+      expect(
+        await service.listPromotions({ tenantId: tenant.tenantId, brandId: otherBrand }),
+      ).toEqual({ ok: true, value: [] });
+      // The app role cannot delete one, even inside its own workspace.
+      await expect(
+        withAccessScope(db, { tenantId: tenant.tenantId }, (trx) =>
+          trx.deleteFrom('brand_brain.promotions').where('id', '=', promotionId).execute(),
+        ),
+      ).rejects.toThrow(/permission denied/);
+    });
+  });
+
   describe('documents', () => {
     it('stores the document and its chunks, audits it and publishes brand_document.added', async () => {
       const tenant = await newTenant();

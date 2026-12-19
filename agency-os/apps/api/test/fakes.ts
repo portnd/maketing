@@ -6,52 +6,53 @@ import type { Role } from '../src/auth/permissions.js';
 import { createJwtVerifier } from '../src/auth/token-verifier.js';
 import { buildApp, type ApiDependencies, type ApiServer } from '../src/http/app.js';
 import type {
+  AccountDto,
+  AnalyticsPort,
+  AnomalyDto,
   ApprovalsPort,
   ApprovalView,
   AuditChainStatus,
-  AnalyticsPort,
-  AnomalyDto,
-  MarketingDayDto,
-  MetaAdsCampaignDayDto,
-  PageTwoReportDto,
   BrandBrainPort,
-  ConnectionViewDto,
-  ContentItemDto,
-  ContentPort,
-  EvidenceDto,
-  PlannerExportDetailDto,
-  FindingDto,
-  GrowthPort,
-  InsightPort,
-  OwnedAudienceDto,
-  PersonaDto,
-  PersonaLeadsDto,
-  GrowthScorecardDto,
-  NextTestsDto,
-  WinningExamplesDto,
-  LessonDto,
-  TrendSignalDto,
-  GuardrailCheckDto,
   BrandDocumentView,
   BrandView,
-  DocumentTextView,
-  ProfileExtractionView,
-  ProfileView,
-  MembershipView,
-  OnboardingPort,
-  AccountDto,
+  ConnectionViewDto,
   ContactDto,
+  ContentItemDto,
+  ContentPort,
   DealDto,
+  DocumentTextView,
+  EvidenceDto,
+  FindingDto,
   ForecastDto,
+  GrowthPort,
+  GrowthScorecardDto,
+  GuardrailCheckDto,
+  InsightPort,
+  LessonDto,
+  MarketingDayDto,
+  MembershipView,
+  MetaAdsCampaignDayDto,
+  NextTestsDto,
+  OnboardingPort,
   OutreachDto,
+  OwnedAudienceDto,
+  PageTwoReportDto,
+  PersonaDto,
+  PersonaLeadsDto,
   PipelinePort,
   PipelineSettingsDto,
+  PlannerExportDetailDto,
+  ProfileExtractionView,
+  ProfileView,
+  PromotionView,
   ProposalDto,
   ReadinessDto,
   ReadinessRequirementDto,
   TenantView,
+  TrendSignalDto,
   UserRecord,
   WeeklySummaryDto,
+  WinningExamplesDto,
 } from '../src/ports.js';
 import { fakeLaunch, fakeResearch } from './launch-fakes.js';
 import { fakeProvisioning } from './provisioning-fakes.js';
@@ -135,6 +136,23 @@ export function fakeApprovals(world: { approvals: Map<string, ApprovalView> }): 
 
 export const BRAND_1 = '00000000-0000-7000-8000-0000000000b1';
 export const DOCUMENT_1 = '00000000-0000-7000-8000-0000000000c1';
+
+export const PROMOTION_1 = '01a2b3c4-0000-7000-8000-00000000f001';
+
+export function promotionView(): PromotionView {
+  return {
+    id: PROMOTION_1,
+    name: 'บัตรของขวัญ',
+    offer: 'บัตร 1,000 บาท ใช้ได้ทุกบริการ',
+    startsOn: '2026-12-06',
+    active: true,
+    state: 'running',
+    origin: 'found',
+    sourceUrl: 'https://www.facebook.com/facultynails/posts/1',
+    createdAt: '2026-12-01T03:00:00.000Z',
+    updatedAt: '2026-12-01T03:00:00.000Z',
+  };
+}
 
 export const brandView = (id = BRAND_1): BrandView => ({
   id,
@@ -234,6 +252,10 @@ export function fakeBrandBrain(): BrandBrainPort & {
         claimPacks: ['financial_return'],
       }),
     setTools: (...args) => answer('setTools', args, { ...brandView(), tools: ['booking'] }),
+    listPromotions: (...args) => answer('listPromotions', args, [promotionView()]),
+    addPromotion: (...args) => answer('addPromotion', args, promotionView()),
+    updatePromotion: (...args) =>
+      answer('updatePromotion', args, { ...promotionView(), active: false, state: 'off' }),
     listDocuments: (...args) => answer('listDocuments', args, { items: [documentView()] }),
     addDocument: (...args) =>
       answer('addDocument', args, { document: documentView(), created: true }),
@@ -833,6 +855,17 @@ export function fakeContent(): ContentPort & {
           recordedBy: { type: 'user', id: ALICE },
         },
       }),
+    reviewRounds: (...args) =>
+      answer('reviewRounds', args, [
+        {
+          round: 1,
+          outcome: 'changes_requested' as const,
+          decidedAt: '2026-12-03T03:00:00.000Z',
+          side: 'client' as const,
+          comment: 'ขอราคา 750 เหมือนเดิม',
+          shown: { body: 'เจล 790 บาท', hashtags: ['เล็บเจล'], files: [] },
+        },
+      ]),
     updateItem: (...args) => answer('updateItem', args, contentItemDto({ status: 'draft' })),
     checkGuardrails: (...args) => answer('checkGuardrails', args, guardrailCheckDto()),
     act: (...args) => answer('act', args, contentItemDto()),

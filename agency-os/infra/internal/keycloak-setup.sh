@@ -10,9 +10,43 @@ umask 077
 
 kc() { docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
 
-# Log in as the bootstrap admin; the password stays inside the container's environment.
-docker compose exec -T keycloak sh -c \
-  '/opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"' >/dev/null
+# Log in as the bootstrap admin; the password stays inside the container's environment. Keycloak
+# may still be starting (a deploy can just have recreated it), so wait up to three minutes.
+kc_login() {
+  tries=0
+  until docker compose exec -T keycloak sh -c \
+    '/opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"' >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 60 ] || { echo "Keycloak did not answer" >&2; exit 1; }
+    sleep 3
+  done
+}
+kc_login
+
+# The sign-in look (ADR 0059). Keycloak reads a theme once at start, so a release that brings
+# changed theme files restarts it (half a minute without sign-in); the stamp says what it read.
+THEME=keycloak/themes/agency-os
+if [ -f "$THEME/login/theme.properties" ]; then
+  if command -v sha256sum >/dev/null 2>&1; then sum256() { sha256sum; }; else sum256() { shasum -a 256; }; fi
+  # The file names and their contents, in a fixed order (theme file names have no spaces).
+  THEME_SUM=$({ find "$THEME" -type f | LC_ALL=C sort; find "$THEME" -type f | LC_ALL=C sort | xargs cat; } |
+    sum256 | cut -c1-64)
+  case $THEME_SUM in
+    *[!0-9a-f]* | '') echo "could not fingerprint $THEME" >&2; exit 1 ;;
+  esac
+  [ "${#THEME_SUM}" -eq 64 ] || { echo "could not fingerprint $THEME" >&2; exit 1; }
+  if [ "$THEME_SUM" != "$(cat .keycloak-theme.sum 2>/dev/null || true)" ]; then
+    docker compose restart keycloak >/dev/null
+    kc_login
+    printf '%s\n' "$THEME_SUM" > .keycloak-theme.sum
+    echo "restarted Keycloak for the sign-in look"
+  fi
+  LOGIN_THEME=agency-os
+else
+  # Without the files Keycloak would fail every sign-in page: keep its own look instead.
+  echo "WARNING: $THEME missing; the realm keeps Keycloak's own sign-in look" >&2
+  LOGIN_THEME=keycloak.v2
+fi
 
 if ! kc get realms/agency-os >/dev/null 2>&1; then
   kc create realms -s realm=agency-os -s enabled=true >/dev/null
@@ -20,9 +54,9 @@ if ! kc get realms/agency-os >/dev/null 2>&1; then
 fi
 
 # Security baseline (ASVS-aligned): no self sign-up, brute-force lockout, strong passwords,
-# short tokens and sessions. An 8-character minimum is the founder's choice and is acceptable
-# only because TOTP is required for every account (NIST SP 800-63B: 8 minimum for a password
-# used with a second factor). If the OTP requirement is ever relaxed, raise it to 15.
+# short tokens and sessions. A password alone signs in (ADR 0061), so the minimum is 15
+# characters (NIST SP 800-63B for a single-factor password); a password set before keeps working
+# until it is next changed.
 kc update realms/agency-os \
   -s registrationAllowed=false \
   -s resetPasswordAllowed=false \
@@ -34,7 +68,7 @@ kc update realms/agency-os \
   -s failureFactor=5 \
   -s maxFailureWaitSeconds=900 \
   -s waitIncrementSeconds=60 \
-  -s 'passwordPolicy=length(8) and maxLength(128) and notUsername and notEmail and passwordHistory(3)' \
+  -s 'passwordPolicy=length(15) and maxLength(128) and notUsername and notEmail and passwordHistory(3)' \
   -s accessTokenLifespan=300 \
   -s ssoSessionIdleTimeout=1800 \
   -s ssoSessionMaxLifespan=36000 \
@@ -42,10 +76,25 @@ kc update realms/agency-os \
   -s refreshTokenMaxReuse=0 \
   -s sslRequired=external >/dev/null
 
-# Every account must set up an authenticator app before first use; after that the browser
-# flow asks for the OTP on every sign-in.
+# Thai first, English on request, in our own look (ADR 0059).
+kc update realms/agency-os \
+  -s loginTheme="$LOGIN_THEME" \
+  -s internationalizationEnabled=true \
+  -s 'supportedLocales=["th","en"]' \
+  -s defaultLocale=th >/dev/null
+
+# A password alone signs in (ADR 0061): no account is asked to set up a one-time code, also one
+# made before that still waits for it, and the browser flow no longer asks for a code, also from
+# accounts that set one up before. The step keeps its place and priority in the flow.
 kc update authentication/required-actions/CONFIGURE_TOTP -r agency-os \
-  -s enabled=true -s defaultAction=true >/dev/null
+  -s enabled=false -s defaultAction=false >/dev/null
+kc get authentication/flows/browser/executions -r agency-os --fields id,displayName,priority \
+  --format csv --noquotes |
+  awk -F, '$2 ~ /^Browser - Conditional (OTP|2FA)$/ { print $1 "," $3 }' |
+  while IFS=, read -r STEP_ID STEP_PRIORITY; do
+    printf '{"id":"%s","requirement":"DISABLED","priority":%s}' "$STEP_ID" "$STEP_PRIORITY" |
+      kc update authentication/flows/browser/executions -r agency-os -f - >/dev/null
+  done
 
 # The public `agency-os-web` client was replaced by the console's confidential client (ADR 0027).
 OLD_ID=$(kc get clients -r agency-os -q clientId=agency-os-web --fields id --format csv --noquotes)
@@ -216,7 +265,7 @@ kc update "clients/$PROV_ID/default-client-scopes/$ADMIN_SCOPE_ID" -r agency-os 
 # The founder's account, with a one-time password that must be replaced at first sign-in.
 if [ -z "$(kc get users -r agency-os -q username=founder --fields id --format csv --noquotes)" ]; then
   kc create users -r agency-os -s username=founder -s enabled=true \
-    -s 'requiredActions=["UPDATE_PASSWORD","CONFIGURE_TOTP"]' >/dev/null
+    -s 'requiredActions=["UPDATE_PASSWORD"]' >/dev/null
   PASSWORD=$(openssl rand -base64 24 | tr -d '/+=\n' | cut -c1-20)
   printf '%s\n' "$PASSWORD" > founder-initial-password
   chmod 600 founder-initial-password

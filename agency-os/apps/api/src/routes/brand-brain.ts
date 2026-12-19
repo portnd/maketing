@@ -10,6 +10,9 @@ import {
   MAX_BRAND_NAME_LENGTH,
   MAX_DOCUMENT_CHARS,
   MAX_PAGE_SIZE,
+  MAX_PROMOTION_NAME_LENGTH,
+  MAX_PROMOTION_OFFER_LENGTH,
+  MAX_PROMOTION_SOURCE_URL_LENGTH,
   MAX_QUERY_CHARS,
   MAX_SEARCH_LIMIT,
   MAX_SOURCE_URI_LENGTH,
@@ -17,6 +20,8 @@ import {
   MAX_TEXT_FROM_CHUNK,
   MAX_TITLE_LENGTH,
   PROFILE_STATUSES,
+  PROMOTION_ORIGINS,
+  PROMOTION_STATES,
 } from '@agency-os/brand-brain';
 import { BUSINESS_MODELS, CLAIM_PACKS } from '@agency-os/onboarding';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
@@ -43,6 +48,52 @@ const businessModelBody = z.strictObject({
   businessModel: z.enum(BUSINESS_MODELS),
   claimPacks: z.array(z.enum(CLAIM_PACKS)).max(CLAIM_PACKS.length),
 });
+
+const calendarDay = z.iso.date().describe('YYYY-MM-DD, Bangkok calendar');
+
+const promotionView = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  offer: z
+    .string()
+    .describe("The offer in the shop's words: what the customer gets, prices, terms"),
+  startsOn: calendarDay,
+  endsOn: calendarDay.optional().describe('The last day it runs; absent while it has no end'),
+  active: z.boolean().describe('The shop still runs it (the switch)'),
+  state: z
+    .enum(PROMOTION_STATES)
+    .describe(
+      'What it is today: off when switched off, else upcoming, running or ended by the dates',
+    ),
+  origin: z.enum(PROMOTION_ORIGINS).describe('client, team, or found in the brand’s own old posts'),
+  sourceUrl: z.string().optional(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+
+const promotionName = z.string().min(1).max(MAX_PROMOTION_NAME_LENGTH);
+const promotionOffer = z.string().min(1).max(MAX_PROMOTION_OFFER_LENGTH);
+const promotionSource = z.string().max(MAX_PROMOTION_SOURCE_URL_LENGTH);
+
+const addPromotionBody = z.strictObject({
+  name: promotionName,
+  offer: promotionOffer,
+  startsOn: calendarDay.optional().describe('Defaults to today'),
+  endsOn: calendarDay.nullable().optional(),
+  origin: z.enum(PROMOTION_ORIGINS).optional().describe('Defaults to team'),
+  sourceUrl: promotionSource.nullable().optional().describe('https link to where it was published'),
+});
+
+const updatePromotionBody = z
+  .strictObject({
+    name: promotionName.optional(),
+    offer: promotionOffer.optional(),
+    startsOn: calendarDay.optional(),
+    endsOn: calendarDay.nullable().optional().describe('null: no end'),
+    sourceUrl: promotionSource.nullable().optional().describe('null: no link'),
+    active: z.boolean().optional().describe('Switch it on or off; nothing is deleted'),
+  })
+  .refine((body) => Object.keys(body).length > 0, { error: 'Nothing to change' });
 
 const toolsBody = z.strictObject({
   tools: z.array(z.enum(BRAND_TOOLS)).max(BRAND_TOOLS.length),
@@ -116,6 +167,7 @@ const textQuery = z.strictObject({
 const tenantParams = z.object({ tenantId: z.uuid() });
 const brandParams = tenantParams.extend({ brandId: z.uuid() });
 const documentParams = brandParams.extend({ documentId: z.uuid() });
+const promotionParams = brandParams.extend({ promotionId: z.uuid() });
 const versionParams = brandParams.extend({
   version: z.coerce.number().int().min(1).max(1_000_000),
 });
@@ -270,6 +322,85 @@ export const brandBrainRoutes: FastifyPluginCallbackZod<{
           requireTenantScope(request.principal),
           request.params.brandId,
           request.body.tools,
+        ),
+      ),
+  );
+
+  app.get(
+    '/v1/tenants/:tenantId/brands/:brandId/promotions',
+    {
+      config: { access: access.tenant('brand.read') },
+      schema: {
+        summary: "The brand's promotions and what each is today (ADR 0058)",
+        description:
+          'Every promotion, running first, then upcoming, ended and switched off; the latest start ' +
+          'first within each. Content should quote only running ones.',
+        tags: ['brand-brain'],
+        params: brandParams,
+        response: { 200: z.object({ items: z.array(promotionView) }) },
+      },
+    },
+    async (request) => ({
+      items: unwrap(
+        await brandBrain.listPromotions(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+        ),
+      ),
+    }),
+  );
+
+  app.post(
+    '/v1/tenants/:tenantId/brands/:brandId/promotions',
+    {
+      config: { access: access.tenant('brand.promotion.write') },
+      schema: {
+        summary: 'Record an offer the brand runs (ADR 0058)',
+        description:
+          'Switched on. The words are kept as the shop says them; dates are YYYY-MM-DD on the ' +
+          'Bangkok calendar. Audited and published as `brand.promotion_changed`.',
+        tags: ['brand-brain'],
+        params: brandParams,
+        body: addPromotionBody,
+        response: { 201: promotionView },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .code(201)
+        .send(
+          unwrap(
+            await brandBrain.addPromotion(
+              requireTenantScope(request.principal),
+              request.params.brandId,
+              request.body,
+            ),
+          ),
+        ),
+  );
+
+  app.patch(
+    '/v1/tenants/:tenantId/brands/:brandId/promotions/:promotionId',
+    {
+      config: { access: access.tenant('brand.promotion.write') },
+      schema: {
+        summary: 'Edit a promotion or switch it on or off (ADR 0058)',
+        description:
+          'Only the fields sent change; `null` clears the last day or the link. Nothing is ever ' +
+          'deleted: switch a promotion off instead. Each change is audited.',
+        tags: ['brand-brain'],
+        params: promotionParams,
+        body: updatePromotionBody,
+        response: { 200: promotionView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await brandBrain.updatePromotion(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.promotionId,
+          request.body,
         ),
       ),
   );

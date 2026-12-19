@@ -427,6 +427,29 @@ export interface BrandBrainProfiles {
   version: Int8;
 }
 
+export interface BrandBrainPromotions {
+  /**
+   * The shop still runs it. Off keeps the record; the state (upcoming/running/ended) follows the dates.
+   */
+  active: Generated<boolean>;
+  brand_id: string;
+  created_at: Timestamp;
+  created_by_id: string;
+  created_by_type: string;
+  ends_on: Timestamp | null;
+  id: string;
+  name: string;
+  offer: string;
+  /**
+   * client: added by the client; team: added by the agency; found: recorded from the brand's own old posts.
+   */
+  origin: string;
+  source_url: string | null;
+  starts_on: Timestamp;
+  tenant_id: string;
+  updated_at: Timestamp;
+}
+
 export interface ContentChannelAccounts {
   auto_post_since: Timestamp | null;
   brand_id: string;
@@ -514,12 +537,29 @@ export interface ContentItemMetrics {
 }
 
 export interface ContentItemReviews {
+  /**
+   * The caption as submitted for this round.
+   */
+  body: string | null;
   brand_id: string;
+  /**
+   * What the decider wrote (required when changes were requested). Shown to the client only for rounds the client decided.
+   */
+  comment: string | null;
   created_at: Generated<Timestamp>;
   decided_at: Timestamp | null;
+  /**
+   * team or client: whose decision closed the round. Null while open and on rounds before 0066.
+   */
+  decision_side: string | null;
   findings: Int8;
+  hashtags: string[] | null;
   id: string;
   item_id: string;
+  /**
+   * content.media_assets ids of the files as submitted, in order (no foreign key across the array; written by the content service from the item's own files).
+   */
+  media_ids: string[] | null;
   missing_disclaimers: Int8;
   outcome: string | null;
   round: Int8;
@@ -1926,6 +1966,7 @@ export interface DB {
   'brand_brain.documents': BrandBrainDocuments;
   'brand_brain.profile_extractions': BrandBrainProfileExtractions;
   'brand_brain.profiles': BrandBrainProfiles;
+  'brand_brain.promotions': BrandBrainPromotions;
   'content.channel_accounts': ContentChannelAccounts;
   'content.idea_batches': ContentIdeaBatches;
   'content.ideas': ContentIdeas;

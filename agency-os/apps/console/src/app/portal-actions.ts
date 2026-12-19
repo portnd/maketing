@@ -1,11 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import type { FormState } from '../server/actions/form-state';
 import type { Outcome } from '../server/actions/handlers';
 import * as media from '../server/actions/media-handlers';
 import { portalBrandPath } from '../server/portal/access';
 import * as portal from '../server/portal/handlers';
+import * as promotions from '../server/portal/promotions';
 import { requireApi } from '../server/request';
 
 /**
@@ -16,6 +18,7 @@ import { requireApi } from '../server/request';
 
 function finish(outcome: Outcome): FormState {
   if (outcome.revalidate !== undefined) revalidatePath(outcome.revalidate);
+  if (outcome.redirectTo !== undefined) redirect(outcome.redirectTo);
   return outcome.state;
 }
 
@@ -69,5 +72,32 @@ export async function setPortalKillSwitchAction(
     await media.setKillSwitch(await requireApi('/'), tenantId, brandId, form, (tenant, brand) =>
       portalBrandPath(tenant, brand),
     ),
+  );
+}
+
+/** The client adds an offer it runs (ADR 0058); `origin` says whether a client or the team did. */
+export async function addPortalPromotionAction(
+  tenantId: string,
+  brandId: string,
+  origin: 'client' | 'team',
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await promotions.addPromotion(await requireApi('/'), tenantId, brandId, origin, form),
+  );
+}
+
+/** Switches an offer off or back on; nothing is deleted (ADR 0058). */
+export async function switchPortalPromotionAction(
+  tenantId: string,
+  brandId: string,
+  promotionId: string,
+  active: boolean,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await promotions.switchPromotion(await requireApi('/'), tenantId, brandId, promotionId, active),
   );
 }

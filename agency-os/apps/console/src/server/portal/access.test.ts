@@ -87,6 +87,18 @@ describe('portalAccess', () => {
       seeApprovals: true,
       seeMedia: false,
       stopAds: false,
+      seePromotions: true,
+      editPromotions: false,
+    });
+  });
+
+  it('lets whoever holds brand.promotion.write keep the offers, never without the read (ADR 0058)', () => {
+    expect(
+      portalAccess(membership('client_approver', [...APPROVER, 'brand.promotion.write'])),
+    ).toMatchObject({ seePromotions: true, editPromotions: true });
+    expect(portalAccess(membership('client_admin', ['brand.promotion.write']))).toMatchObject({
+      seePromotions: false,
+      editPromotions: false,
     });
   });
 
@@ -151,6 +163,7 @@ describe('portalNav', () => {
       { href: base, label: 'ภาพรวม' },
       { href: `${base}/approvals`, label: 'รออนุมัติ' },
       { href: `${base}/approved`, label: 'อนุมัติแล้ว' },
+      { href: `${base}/promotions`, label: 'โปรโมชั่น' },
       { href: `${base}/bookings`, label: 'การจอง' },
       { href: `${base}/reports`, label: 'รายงาน' },
     ]);
@@ -170,6 +183,7 @@ describe('portalNav', () => {
       'ภาพรวม',
       'รออนุมัติ',
       'อนุมัติแล้ว',
+      'โปรโมชั่น',
       'รายงาน',
     ]);
   });

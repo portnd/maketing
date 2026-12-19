@@ -108,6 +108,7 @@ Rules:
 /** Rules every post follows, in the plan and in each draft (ACTION_PLAN §3.3, ADR 0037). */
 export const CONTENT_RULES = `Rules for every post:
 - Facts only from the brand: get_brand_profile (the approved one) and search_brand_documents or read_brand_document. Never invent prices, credentials, results, testimonials, dates or offers; if a fact is missing, leave a [ต้องยืนยัน: ...] placeholder and say so.
+- Promotions: call list_promotions before writing about any deal, discount, gift card or special price. Use only promotions whose state is running (or upcoming, for a post planned on or after its startsOn and before its endsOn), quote the offer as stored, and say the last day when it has one. Never mention one that is off or ended, even when an old post or document still shows it: the shop switched it off. The profile's standing prices are not promotions.
 - ${CLAIM_PACK_RULES}
 - Include every guardrails.requiredDisclaimers text, word for word.
 - Write in the brand voice (voice.traits, voice.formality, voice.preferredTerms) and the language asked for; Thai by default when the profile lists it.
@@ -144,7 +145,7 @@ ${CREATOR_ROLE}
 ${goal}
 
 Steps:
-1. Call get_brand_profile without a version (stop if none is approved), list_playbook, list_trends, get_growth_scorecard and recommend_next_tests (slots: the number of posts).
+1. Call get_brand_profile without a version (stop if none is approved), list_promotions, list_playbook, list_trends, get_growth_scorecard and recommend_next_tests (slots: the number of posts).
 2. Say in a few lines what works now and what stopped working, with dates, and what the recommendations suggest testing.
 3. For each post, call find_winning_examples with its topic, format, channel and goal before writing, and learn from the examples without copying them.
 4. Draft with create_content_draft (goal, hook, hookType, trendSignalIds, variants), fix every guardrail finding with update_content_draft, and put the trackingLink in the call to action.
@@ -169,7 +170,7 @@ Steps:
 1. Call get_brand_profile without a version. If there is no approved profile, stop: say a person must approve one in the Ops Console first.
 2. Call get_content_calendar for that week to see what is already planned, and list_content for ideas and drafts not yet planned.
 3. Call list_playbook, list_trends and get_growth_scorecard for what works now (attributed leads, workingNow, stoppedWorking, A/B winners), and get_content_results for the last 90 days of recorded results. With no results yet, say so and plan a balanced mix. Call recommend_next_tests with slots set to the number of posts you will propose: follow its exploit slots unless a lesson or the calendar says otherwise, and keep its explore slots as experiments.
-4. Look at the context: the offers and audiences in the profile and where each audience is reached (playbook.channelMix), Thai holidays and seasons in that week, and any availability, scheduling, stock or seasonal facts in the brand's documents (search_brand_documents).
+4. Look at the context: the offers and audiences in the profile and where each audience is reached (playbook.channelMix), the promotions running or starting that week (list_promotions), Thai holidays and seasons in that week, and any availability, scheduling, stock or seasonal facts in the brand's documents (search_brand_documents).
 5. Propose 5–10 posts across the week: for each, the day and time (Bangkok), format, channel, audience, language, the lead goal, a working title, the hook and its hookType, the angle in one line, which brand facts it uses, which trend signals and lessons it builds on, which recommendation slot it follows (exploit or explore), and why (a result, a trend, a season, a gap). At most one post per channel per day; mark the pairs that are A/B variants.
 6. Ask the user which to make. For each chosen post, call find_winning_examples with its topic, format, channel and goal, draft it with the write_post rules (learning from the examples without copying them) and save it with create_content_draft (goal, hook, hookType, trendSignalIds, variantGroup and variantLabel, plannedAt); report the guardrail findings and fix them with update_content_draft, and put the returned trackingLink in the call to action.
 7. Submit only what the user asks you to submit, with submit_content_for_review, and remind them that the team looks at it first in the Ops Console and the client then approves it in its portal.
@@ -194,7 +195,7 @@ export function writePostPrompt(
 ${CREATOR_ROLE}
 
 Steps:
-1. Call get_brand_profile without a version (stop if none is approved) and search_brand_documents for the facts this post needs; call list_playbook, list_trends and get_growth_scorecard to choose the goal, the hook and the trends to build on.
+1. Call get_brand_profile without a version (stop if none is approved), search_brand_documents for the facts this post needs and list_promotions for the offers running now; call list_playbook, list_trends and get_growth_scorecard to choose the goal, the hook and the trends to build on.
 2. Before drafting, call recommend_next_tests (slots: 1, channel: ${channel}) and find_winning_examples (the topic, format ${format}, channel ${channel} and the goal). Learn from the examples' hook, structure and call to action without copying their words or claims.
 3. Draft the post. Shape by format: carousel, one short block per slide (at most 10 slides) and the caption after; reel_script, a hook in the first 2 seconds, then shots with on-screen text and voice-over, and the caption; caption, 1–3 short paragraphs and one clear call to action for the goal; story, at most 3 frames; linkedin_post, for business buyers, professional and concrete; gbp_post, at most 1,500 characters with one call to action; media_set, the caption for a piece made as clips, feed images and stories together (channel multi); blog_post, headings, plain answers and no keyword stuffing.
 4. Suggest at most 10 relevant hashtags and the footage to use in mediaNotes (real footage of the brand's work over stock).

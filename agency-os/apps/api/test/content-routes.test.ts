@@ -46,6 +46,7 @@ const ROUTES: readonly RouteCase[] = [
     status: 201,
   },
   { name: 'get item', method: 'GET', url: ITEM, permission: 'content.read' },
+  { name: 'review rounds', method: 'GET', url: `${ITEM}/rounds`, permission: 'content.read' },
   {
     name: 'update item',
     method: 'PATCH',
@@ -228,7 +229,12 @@ describe('content routes', () => {
   });
 
   it('tells the module which side is asking, from the role alone', async () => {
-    const reads = [`${BASE}/items`, ITEM, `${BASE}/calendar?period=week&date=2026-12-02`];
+    const reads = [
+      `${BASE}/items`,
+      ITEM,
+      `${ITEM}/rounds`,
+      `${BASE}/calendar?period=week&date=2026-12-02`,
+    ];
     for (const [role, side] of [
       ['engineer', 'team'],
       ['client_admin', 'client'],
@@ -255,6 +261,27 @@ describe('content routes', () => {
       payload: { side: 'team' },
     });
     expect(claimed.statusCode).toBe(400);
+  });
+
+  it('lists the review rounds with what each showed', async () => {
+    const response = await send({ method: 'GET', url: `${ITEM}/rounds` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      items: [
+        {
+          round: 1,
+          outcome: 'changes_requested',
+          decidedAt: '2026-12-03T03:00:00.000Z',
+          side: 'client',
+          comment: 'ขอราคา 750 เหมือนเดิม',
+          shown: { body: 'เจล 790 บาท', hashtags: ['เล็บเจล'], files: [] },
+        },
+      ],
+    });
+    expect(api.contentPort.calls[0]).toEqual({
+      method: 'reviewRounds',
+      args: [SCOPE, BRAND_ID, ITEM_1],
+    });
   });
 
   it('passes an item on with what the person heard', async () => {

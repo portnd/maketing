@@ -9,6 +9,7 @@ import {
   formatNumber,
   formatPrice,
   formatScore,
+  formatPostTime,
   formatTime,
 } from './format';
 
@@ -45,6 +46,14 @@ describe('formatting', () => {
   it('shows booking times in Bangkok time and calendar days in Thai', () => {
     expect(formatTime('2026-12-07T02:30:00.000Z')).toBe('09:30');
     expect(formatTime('not a time')).toBe('-');
+  });
+
+  it('says when a post goes out as people say it, in Bangkok time', () => {
+    // 20 Dec 2026, 12:00 UTC is 19:00 the same day in Bangkok.
+    expect(formatPostTime('2026-12-20T12:00:00.000Z')).toBe('วันอาทิตย์ที่ 20 ธันวาคม เวลา 19:00');
+    // 18:30 UTC is already the next day in Bangkok.
+    expect(formatPostTime('2026-12-20T18:30:00.000Z')).toBe('วันจันทร์ที่ 21 ธันวาคม เวลา 01:30');
+    expect(formatPostTime('not a time')).toBe('-');
     expect(formatDay('2026-12-07')).toContain('7');
     expect(formatDay('2026-12-07')).toContain('จันทร์');
     expect(formatDay('nope')).toBe('nope');

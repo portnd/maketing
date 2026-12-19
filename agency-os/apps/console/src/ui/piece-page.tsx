@@ -1,8 +1,11 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { ContentMediaFile } from '../server/api/content-media-client';
 import { filesText, type Piece } from './content-cards';
 import { contentFormatLabel } from './content-labels';
+import { PieceSpot } from './piece-spot';
+import type { PostLook } from './post-look';
+import type { Queue } from './queue';
+import { QueueNav } from './queue-nav';
 import type { ReelPiece } from './reel';
 import type { Light } from './room';
 import { RoomLight } from './room-light';
@@ -49,7 +52,11 @@ export function reelPiece(
   };
 }
 
-/** One piece on its own (ADR 0057): the work large on one side, its name and the decision beside. */
+/**
+ * One piece on its own (ADR 0057): the work large on one side, its name and the decision beside.
+ * The viewer tells the decision which picture or moment is on screen, so a fix can point at it.
+ * The way back, and the pieces either side, sit above both.
+ */
 export function PiecePage({
   title,
   files,
@@ -58,6 +65,8 @@ export function PiecePage({
   back,
   tag,
   about,
+  queue,
+  post,
   children,
 }: {
   readonly title: string;
@@ -67,30 +76,39 @@ export function PiecePage({
   readonly back: { readonly href: string; readonly label: string };
   readonly tag: ReactNode;
   readonly about: string;
+  /** Where the piece stands among those waiting, while it waits. */
+  readonly queue?: Queue;
+  /** Shows the files as the post will look in its app. */
+  readonly post?: PostLook;
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <div className="grid items-start gap-x-[clamp(20px,4vw,64px)] gap-y-5 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] app:grid-cols-[minmax(0,1.35fr)_minmax(320px,1fr)]">
-      <RoomLight light={setLight(files, folder)} />
-      <div className="app:sticky app:top-4">
-        <SetViewer files={files} folder={folder} title={title} downloadable={downloadable} />
+    <PieceSpot>
+      <div className="mb-3">
+        <QueueNav back={back} {...(queue !== undefined && { queue })} />
       </div>
-      <div className="space-y-6 app:pt-[4dvh]">
-        <div>
-          <Link
-            href={back.href}
-            className="inline-flex min-h-11 items-center text-sm text-muted hover:text-ink"
-          >
-            ← {back.label}
-          </Link>
-          <h2 className="text-4xl font-semibold break-words">{title}</h2>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted">
-            {tag}
-            <span>{about}</span>
-          </p>
+      <div className="grid items-start gap-x-[clamp(20px,4vw,64px)] gap-y-5 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] app:grid-cols-[minmax(0,1.35fr)_minmax(320px,1fr)]">
+        <RoomLight light={setLight(files, folder)} />
+        <div className="app:sticky app:top-4">
+          <SetViewer
+            files={files}
+            folder={folder}
+            title={title}
+            downloadable={downloadable}
+            {...(post !== undefined && { post })}
+          />
         </div>
-        {children}
+        <div className="space-y-6 app:pt-[2dvh]">
+          <div>
+            <h2 className="text-4xl font-semibold break-words">{title}</h2>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted">
+              {tag}
+              <span>{about}</span>
+            </p>
+          </div>
+          {children}
+        </div>
       </div>
-    </div>
+    </PieceSpot>
   );
 }

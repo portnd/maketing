@@ -21,3 +21,7 @@ Portal (ADR 0039).
 It differs from the stage 0 realm (`infra/internal/keycloak-setup.sh`) on purpose: no OTP and a
 lenient lockout, so tests can sign in unattended. The admin console is at
 http://localhost:58180/admin (user `admin`, password `admin-local-only`).
+
+The realm uses the `agency-os` login theme (ADR 0059), mounted from `infra/keycloak/themes/` by
+`compose.yaml`, with Thai as the default language. Development mode does not cache themes, so an
+edit shows on the next page load.

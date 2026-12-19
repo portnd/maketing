@@ -164,6 +164,10 @@ services:
       JAVA_OPTS_KC_HEAP: '-XX:MaxRAMPercentage=65'
     ports:
       - '127.0.0.1:18080:8080'
+    # The sign-in look (ADR 0059), shipped in the deploy bundle beside this file. Keycloak reads
+    # a theme once at start: keycloak-setup.sh restarts it when the files change.
+    volumes:
+      - ./keycloak/themes/agency-os:/opt/keycloak/themes/agency-os:ro
     depends_on:
       postgres: { condition: service_healthy }
     networks:

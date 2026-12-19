@@ -1,4 +1,9 @@
-import { brandProfileSchema, type BrandProfile } from '@agency-os/brand-brain/contract';
+import {
+  brandProfileSchema,
+  PROMOTION_ORIGINS,
+  PROMOTION_STATES,
+  type BrandProfile,
+} from '@agency-os/brand-brain/contract';
 import { BUSINESS_MODELS, CLAIM_PACKS } from '@agency-os/onboarding/contract';
 import { z } from 'zod';
 import { createFeedbackApi, type FeedbackApi } from './feedback-api.js';
@@ -415,6 +420,23 @@ export type PageTwoReport = z.output<typeof pageTwoSchema>;
 export type WeeklySummary = z.output<typeof weeklySummarySchema>;
 export type Anomalies = z.output<typeof anomaliesSchema>['items'];
 export type BrandDocuments = z.output<typeof documentsSchema>['items'];
+
+const promotionSchema = z.object({
+  id: uuid,
+  name: z.string(),
+  offer: z.string(),
+  startsOn: isoDate,
+  endsOn: isoDate.optional(),
+  active: z.boolean(),
+  state: z.enum(PROMOTION_STATES),
+  origin: z.enum(PROMOTION_ORIGINS),
+  sourceUrl: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+const promotionsSchema = z.object({ items: z.array(promotionSchema) });
+/** An offer the brand runs and what it is today (ADR 0058). */
+export type Promotion = z.output<typeof promotionSchema>;
 export type DocumentText = z.output<typeof documentTextSchema>;
 export type SearchHits = z.output<typeof searchSchema>['hits'];
 export type ProfileSummaries = z.output<typeof profilesSchema>['items'];
@@ -467,6 +489,25 @@ export interface NewContentMetrics {
 }
 
 /** A document to add to Brand Brain, as the API takes it. */
+export interface NewPromotion {
+  readonly name: string;
+  readonly offer: string;
+  readonly startsOn?: string | undefined;
+  readonly endsOn?: string | undefined;
+  readonly origin?: (typeof PROMOTION_ORIGINS)[number] | undefined;
+  readonly sourceUrl?: string | undefined;
+}
+
+/** What changes; absent fields stay. `null` clears the last day or the link. */
+export interface PromotionChange {
+  readonly name?: string | undefined;
+  readonly offer?: string | undefined;
+  readonly startsOn?: string | undefined;
+  readonly endsOn?: string | null | undefined;
+  readonly sourceUrl?: string | null | undefined;
+  readonly active?: boolean | undefined;
+}
+
 export interface NewBrandDocument {
   readonly kind: string;
   readonly title: string;
@@ -626,6 +667,21 @@ export interface AgencyApi
       readonly notes?: string | undefined;
     },
   ): Promise<Booking>;
+  /** The brand's offers, running first (ADR 0058). */
+  promotions(token: string, tenantId: string, brandId: string): Promise<Promotion[]>;
+  addPromotion(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    promotion: NewPromotion,
+  ): Promise<Promotion>;
+  updatePromotion(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    promotionId: string,
+    change: PromotionChange,
+  ): Promise<Promotion>;
   /** Adds a document; `created` is false when the same content was already stored. */
   addBrandDocument(
     token: string,
@@ -961,6 +1017,32 @@ export function createAgencyApi(deps: {
           body: { profile },
         },
         profileSchema,
+      );
+    },
+    async promotions(token, tenantId, brandId) {
+      return (await get(token, `${brandPath(tenantId, brandId)}/promotions`, {}, promotionsSchema))
+        .items;
+    },
+    async addPromotion(token, tenantId, brandId, promotion) {
+      return call(
+        token,
+        {
+          method: 'POST',
+          path: `${brandPath(tenantId, brandId)}/promotions`,
+          body: promotion,
+        },
+        promotionSchema,
+      );
+    },
+    async updatePromotion(token, tenantId, brandId, promotionId, change) {
+      return call(
+        token,
+        {
+          method: 'PATCH',
+          path: `${brandPath(tenantId, brandId)}/promotions/${uuid.parse(promotionId)}`,
+          body: change,
+        },
+        promotionSchema,
       );
     },
     async addBrandDocument(token, tenantId, brandId, document) {

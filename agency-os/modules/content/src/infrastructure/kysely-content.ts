@@ -42,6 +42,7 @@ import {
   CONTENT_REVIEW_KIND,
   HOOK_TYPES,
   REVIEW_SIDES,
+  CLIENT_VISIBLE_STATUSES,
   CONTENT_STATUSES,
   type Actor,
   type ActorType,
@@ -55,6 +56,7 @@ import {
   type GuardrailCheck,
   type GuardrailFinding,
 } from '../domain/guardrails.js';
+import type { MediaAssetId } from '../domain/media.js';
 
 type Row = Selectable<ContentItems>;
 
@@ -453,7 +455,7 @@ function roundStore(trx: ScopedTransaction, tenantId: TenantId): ReviewRoundStor
       return row.rounds;
     },
 
-    async insert(round) {
+    async insert(round, shown) {
       await trx
         .insertInto('content.item_reviews')
         .values({
@@ -467,20 +469,83 @@ function roundStore(trx: ScopedTransaction, tenantId: TenantId): ReviewRoundStor
           missing_disclaimers: round.missingDisclaimers,
           outcome: round.outcome,
           decided_at: round.decidedAt,
+          body: shown.body,
+          hashtags: [...shown.hashtags],
+          media_ids: [...shown.mediaIds],
         })
         .execute();
     },
 
-    async decide(approvalId, outcome, decidedAt) {
+    async decide(approvalId, decision) {
       await trx
         .updateTable('content.item_reviews')
-        .set({ outcome, decided_at: decidedAt })
+        .set({
+          outcome: decision.outcome,
+          decided_at: decision.decidedAt,
+          decision_side: decision.side,
+          comment: decision.comment,
+        })
         .where('tenant_id', '=', tenantId)
         .where('id', '=', approvalId)
         .execute();
     },
+
+    async decided(itemId, side) {
+      let query = trx
+        .selectFrom('content.item_reviews')
+        .select([
+          'round',
+          'outcome',
+          'decided_at',
+          'decision_side',
+          'comment',
+          'body',
+          'hashtags',
+          'media_ids',
+        ])
+        .where('tenant_id', '=', tenantId)
+        .where('item_id', '=', itemId)
+        .where('outcome', 'is not', null);
+      if (side !== undefined) query = query.where('decision_side', '=', side);
+      const rows = await query.orderBy('round', 'desc').execute();
+      return rows.map((row) => ({
+        round: Number(row.round),
+        outcome: narrow(ROUND_OUTCOMES, row.outcome, 'review outcome'),
+        /* v8 ignore next -- the decision pair CHECK: a round with an outcome has its time. */
+        decidedAt: row.decided_at ?? new Date(0),
+        side: row.decision_side === null ? null : narrow(REVIEW_SIDES, row.decision_side, 'side'),
+        comment: row.comment,
+        shown:
+          row.body === null
+            ? null
+            : {
+                body: row.body,
+                hashtags: row.hashtags ?? [],
+                mediaIds: (row.media_ids ?? []) as MediaAssetId[],
+              },
+      }));
+    },
+
+    async shownToClient(brandId, assetId) {
+      const row = await trx
+        .selectFrom('content.item_reviews as r')
+        .innerJoin('content.items as i', (join) =>
+          join.onRef('i.tenant_id', '=', 'r.tenant_id').onRef('i.id', '=', 'r.item_id'),
+        )
+        .select('r.id')
+        .where('r.tenant_id', '=', tenantId)
+        .where('r.brand_id', '=', brandId)
+        .where('r.decision_side', '=', 'client')
+        .where(sql<boolean>`r.media_ids @> ARRAY[${assetId}]::uuid[]`)
+        .where('i.status', 'in', [...CLIENT_VISIBLE_STATUSES])
+        .limit(1)
+        .executeTakeFirst();
+      return row !== undefined;
+    },
   };
 }
+
+const ROUND_OUTCOMES = ['approved', 'changes_requested'] as const;
 
 /**
  * Content reviews as `content.review` approvals, through the approvals service bound to the

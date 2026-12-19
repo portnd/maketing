@@ -33,7 +33,7 @@ const itemParams = brandParams.extend({ itemId: z.uuid() });
 /** Bytes of files one person may open a minute: pictures on a page, and the ranges a player asks. */
 const FILE_READS_PER_MINUTE = 1_500;
 
-const assetView = z.object({
+export const assetView = z.object({
   id: z.uuid(),
   brandId: z.uuid(),
   kind: z.enum(['image', 'video']),

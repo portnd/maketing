@@ -1,6 +1,6 @@
 # 0013. Managed OIDC identity provider (WorkOS by default, compared with Auth0)
 
-- **Status:** Superseded for stage 1 by [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md); kept as the AWS exit path
+- **Status:** Superseded for stage 1 by [0026](0026-stage-1-platform-on-digitalocean-with-self-hosted-keycloak.md); kept as the AWS exit path; decision 2 (MFA) amended for stage 0 by [0061](0061-a-password-alone-signs-in.md)
 - **Date:** 2026-12-01
 - **Deciders:** Founder, Claude
 - **Related:** ACTION_PLAN §2.2 A13, §5 C2, §6 W1–W2; ENGINEERING_STANDARDS §5 (ASVS L3 for authn/authz); ADR [0002](0002-modular-monolith-hexagonal-bounded-contexts.md), [0003](0003-fastify-zod-rest-openapi-3-1.md)

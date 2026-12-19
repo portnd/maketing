@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { ContentItem } from '../server/api/client';
-import { buttonClass } from './components';
+import { buttonClass, ICON, Icon } from './components';
 import { filesText, megabytes, PieceCover } from './content-cards';
 import { CopyButton } from './copy-button';
 
@@ -67,8 +67,12 @@ export function ReadyFiles({
           </Link>
           <div className="space-y-2">
             <h3 className="text-lg leading-snug font-semibold">
-              <Link href={itemHref(item.id)} className="hover:underline">
+              <Link
+                href={itemHref(item.id)}
+                className="inline-flex items-start gap-1 underline decoration-ink/30 underline-offset-4 hover:decoration-ink"
+              >
                 {item.title}
+                <Icon path={ICON.next} className="mt-0.5 size-5" />
               </Link>
             </h3>
             <p className="text-sm text-muted">

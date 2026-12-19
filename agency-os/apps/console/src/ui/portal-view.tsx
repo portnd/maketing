@@ -5,7 +5,7 @@ import { bangkokDate } from '../server/booking/time';
 import type { PendingApprovals } from '../server/portal/loaders';
 import { approvalPath } from '../server/portal/handlers';
 import type { PipelineHeadline } from '../server/portal/view';
-import { Badge, Card, EmptyState } from './components';
+import { Badge, Card, EmptyState, GO_CLASS, ICON, Icon } from './components';
 import {
   formatAmount,
   formatDate,
@@ -170,13 +170,19 @@ export function PendingList({
     <ul className="divide-y divide-line rounded-lg border border-line bg-panel">
       {rows.map((row) => (
         <li key={row.key}>
-          <Link href={row.href} className="block space-y-1 p-4 hover:bg-raised">
-            <span className="flex flex-wrap items-center gap-2">
-              <Badge tone="warning">{row.kind}</Badge>
-              <span className="font-medium break-words text-ink">{row.title}</span>
+          <Link
+            href={row.href}
+            className="flex items-center gap-3 p-4 hover:bg-raised [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1"
+          >
+            <span className="space-y-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <Badge tone="warning">{row.kind}</Badge>
+                <span className="font-medium break-words text-ink">{row.title}</span>
+              </span>
+              <span className="block text-sm text-muted">{row.detail}</span>
+              <span className="block text-xs text-muted">รอตั้งแต่ {formatDateTime(row.since)}</span>
             </span>
-            <span className="block text-sm text-muted">{row.detail}</span>
-            <span className="block text-xs text-muted">รอตั้งแต่ {formatDateTime(row.since)}</span>
+            <Icon path={ICON.next} className="size-6 text-muted" />
           </Link>
         </li>
       ))}
@@ -257,9 +263,10 @@ export function SectionCard({
     <Card title={title}>
       {children}
       {href === undefined || linkLabel === undefined ? null : (
-        <p className="mt-4 text-sm">
-          <Link href={href} className="font-medium text-ink underline hover:text-ink">
+        <p className="mt-4">
+          <Link href={href} className={GO_CLASS}>
             {linkLabel}
+            <Icon path={ICON.forward} />
           </Link>
         </p>
       )}

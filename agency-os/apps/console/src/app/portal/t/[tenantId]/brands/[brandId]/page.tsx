@@ -12,7 +12,7 @@ import { keyNumbers } from '../../../../../../server/portal/view';
 import { load, membershipOf, requireApi } from '../../../../../../server/request';
 import { approvalPath } from '../../../../../../server/portal/handlers';
 import { AnomalyList } from '../../../../../../ui/anomaly-list';
-import { EmptyState } from '../../../../../../ui/components';
+import { EmptyState, GO_CLASS, ICON, Icon } from '../../../../../../ui/components';
 import { mediaFolder } from '../../../../../../ui/content-media';
 import { formatDate, formatNumber } from '../../../../../../ui/format';
 import { KillSwitchForm } from '../../../../../../ui/forms/media-forms';
@@ -90,8 +90,9 @@ export default async function PortalHomePage({
             <p className="text-center text-muted">มีงานใหม่เมื่อไหร่จะขึ้นตรงนี้</p>
           ) : waiting > Math.min(SHOWN, dashboard.pending.content.length) ? (
             <p className="text-center">
-              <Link href={`${here}/approvals`} className="underline">
+              <Link href={`${here}/approvals`} className={GO_CLASS}>
                 ดูงานที่รออนุมัติทั้งหมด
+                <Icon path={ICON.forward} />
               </Link>
             </p>
           ) : null}

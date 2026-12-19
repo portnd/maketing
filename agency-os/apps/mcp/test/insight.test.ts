@@ -8,7 +8,12 @@ import { createTokenVerifier } from '../src/auth.js';
 import { createInsightApi, type InsightSend } from '../src/insight-api.js';
 import { PERSONA_GUIDANCE, researchAudiencesPrompt } from '../src/insight-prompts.js';
 import { evidenceProblem, plannerRowsProblem } from '../src/insight-tools.js';
-import { contentCreatorPrompt, contentPlanWeekPrompt, writePostPrompt } from '../src/prompts.js';
+import {
+  CONTENT_RULES,
+  contentCreatorPrompt,
+  contentPlanWeekPrompt,
+  writePostPrompt,
+} from '../src/prompts.js';
 import { buildMcpServer } from '../src/server.js';
 import {
   AUDIENCE,
@@ -496,5 +501,20 @@ describe('insight API client', () => {
     ]);
     expect(() => api.addFindingEvidence('t', TENANT, BRAND, 'not-a-uuid', [])).toThrow();
     expect(PERSONA).toBe(INSIGHT_PERSONA.id);
+  });
+});
+
+describe('promotions in the content prompts (ADR 0058)', () => {
+  it('reads the running promotions before any post and never mentions one switched off', () => {
+    expect(CONTENT_RULES).toContain('call list_promotions before writing about any deal');
+    expect(CONTENT_RULES).toContain('Never mention one that is off or ended');
+    for (const content of [
+      contentCreatorPrompt(TENANT, BRAND),
+      contentPlanWeekPrompt(TENANT, BRAND),
+      writePostPrompt(TENANT, BRAND, 'caption', 'instagram'),
+    ]) {
+      expect(content).toContain(CONTENT_RULES);
+      expect(content.split('Steps:')[1]).toContain('list_promotions');
+    }
   });
 });

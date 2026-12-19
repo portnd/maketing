@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account, problem, publication } from '../../test/content-publishing-fixtures';
@@ -151,6 +151,10 @@ describe('ChannelConnectForm', () => {
     await user.click(screen.getByRole('button', { name: 'เชื่อมเพจ' }));
     expect((await screen.findByRole('alert')).textContent).toBe('ไม่รับโทเค็นนี้');
     expect(token().value).toBe('secret');
+    // The field opens again once the check is over; only then can a person change the token.
+    await waitFor(() => {
+      expect(token().disabled).toBe(false);
+    });
     await user.type(token(), '2');
     expect(screen.queryByRole('alert')).toBeNull();
   });

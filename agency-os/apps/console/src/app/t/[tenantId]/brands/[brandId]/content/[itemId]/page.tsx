@@ -177,8 +177,7 @@ export default async function ContentItemPage({
           {item.decision?.outcome === 'changes_requested' && stage !== 'ready' ? (
             <p role="alert" className="mb-5 rounded-xl bg-bad-soft px-4 py-3 text-bad">
               <b>{item.decision.side === 'client' ? 'ลูกค้าขอให้แก้' : 'ทีมเราขอให้แก้'}</b>
-              <br />
-              {item.decision.comment}
+              <span className="block whitespace-pre-line">{item.decision.comment}</span>
             </p>
           ) : null}
 
