@@ -6,7 +6,7 @@ import type {
   ProductionJob,
 } from '../server/api/content-production-client';
 import { CHIP_CLASS, Icon, ICON } from './components';
-import { formatTime } from './format';
+import { formatAgo, formatElapsed, formatTime } from './format';
 import { basisShort, styleName } from './content-labels';
 import { AutoRefresh } from './forms/auto-refresh';
 
@@ -73,14 +73,24 @@ export function workTitle(job: ProductionJob): string {
 }
 
 /** One order: where it is, what was done so far, and what is missing when it stopped. */
+/** How long ago the order's latest line was written, while Claude works on it. */
+function sinceLatest(job: ProductionJob, now: Date): string | undefined {
+  const latest = job.steps.at(-1);
+  return job.status === 'working' && latest !== undefined ? formatAgo(latest.at, now) : undefined;
+}
+
 export function WorkStatus({
   job,
   presence,
+  now = new Date(),
 }: {
   readonly job: ProductionJob;
   /** Whether the computer that starts Claude is on, read with the order. */
   readonly presence: HelperPresence;
+  /** The time the page is drawn at; how long ago each line was is counted from it. */
+  readonly now?: Date;
 }): ReactNode {
+  const ago = sinceLatest(job, now);
   return (
     <div className="space-y-3">
       {isOpen(job) ? <AutoRefresh everyMs={10_000} /> : null}
@@ -105,8 +115,9 @@ export function WorkStatus({
       )}
       {job.status === 'working' && job.steps.length === 0 ? (
         <p className="text-muted">
-          รับงานแล้ว{job.takenAt === undefined ? '' : `เมื่อ ${formatTime(job.takenAt)}`}{' '}
-          กำลังอ่านข้อมูลแบรนด์
+          {job.takenAt === undefined
+            ? 'Claude รับงานแล้ว'
+            : `Claude รับงานแล้วเมื่อ ${formatTime(job.takenAt)} · ${formatElapsed(job.takenAt, now)}`}
         </p>
       ) : null}
       {job.steps.length === 0 ? null : (
@@ -123,7 +134,12 @@ export function WorkStatus({
               <time dateTime={step.at} className="shrink-0 tabular-nums">
                 {formatTime(step.at)}
               </time>
-              <span className="min-w-0 break-words">{step.note}</span>
+              <span className="min-w-0 break-words">
+                {step.note}
+                {ago !== undefined && index === job.steps.length - 1 ? (
+                  <span className="font-normal text-muted"> · {ago}</span>
+                ) : null}
+              </span>
             </li>
           ))}
         </ol>
@@ -138,6 +154,7 @@ export function QueueSummary({
   titleOf,
   base,
   presence,
+  now = new Date(),
 }: {
   readonly jobs: readonly ProductionJob[];
   readonly titleOf: (itemId: string) => string | undefined;
@@ -145,6 +162,8 @@ export function QueueSummary({
   readonly base: string;
   /** Whether the computer that starts Claude is on, read with the queue. */
   readonly presence: HelperPresence;
+  /** The time the page is drawn at; how long ago each line was is counted from it. */
+  readonly now?: Date;
 }): ReactNode {
   if (jobs.length === 0) return null;
   const shown = jobs.filter((job) => job.status !== 'queued');
@@ -160,6 +179,7 @@ export function QueueSummary({
       <ul className="space-y-1.5">
         {shown.map((job) => {
           const title = job.itemId === undefined ? undefined : titleOf(job.itemId);
+          const ago = sinceLatest(job, now);
           return (
             <li key={job.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Link
@@ -170,7 +190,12 @@ export function QueueSummary({
                 {title === undefined ? '' : `: ${title}`}
                 <Icon path={ICON.forward} className="size-4" />
               </Link>
-              {job.note === undefined ? null : <span className="text-muted">{job.note}</span>}
+              {job.note === undefined ? null : (
+                <span className="text-muted">
+                  {job.note}
+                  {ago === undefined ? '' : ` · ${ago}`}
+                </span>
+              )}
             </li>
           );
         })}

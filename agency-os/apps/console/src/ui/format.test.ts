@@ -11,6 +11,8 @@ import {
   formatScore,
   formatPostTime,
   formatTime,
+  formatAgo,
+  formatElapsed,
 } from './format';
 
 describe('formatting', () => {
@@ -46,6 +48,21 @@ describe('formatting', () => {
   it('shows booking times in Bangkok time and calendar days in Thai', () => {
     expect(formatTime('2026-12-07T02:30:00.000Z')).toBe('09:30');
     expect(formatTime('not a time')).toBe('-');
+  });
+
+  it('says how long ago something was, and how long it has run, in whole minutes', () => {
+    const now = new Date('2026-12-20T03:16:30.000Z');
+    expect(formatAgo('2026-12-20T03:16:00.000Z', now)).toBe('เมื่อสักครู่');
+    expect(formatAgo('2026-12-20T03:10:00.000Z', now)).toBe('6 นาทีที่แล้ว');
+    expect(formatAgo('2026-12-20T02:16:00.000Z', now)).toBe('1 ชั่วโมงที่แล้ว');
+    expect(formatAgo('2026-12-20T01:11:00.000Z', now)).toBe('2 ชั่วโมง 5 นาทีที่แล้ว');
+    // A server clock a little ahead of this one is still now.
+    expect(formatAgo('2026-12-20T03:17:00.000Z', now)).toBe('เมื่อสักครู่');
+    expect(formatAgo('not a time', now)).toBe('-');
+    expect(formatElapsed('2026-12-20T03:16:00.000Z', now)).toBe('ผ่านไปไม่ถึงนาที');
+    expect(formatElapsed('2026-12-20T03:10:00.000Z', now)).toBe('ผ่านไป 6 นาที');
+    expect(formatElapsed('2026-12-20T01:46:00.000Z', now)).toBe('ผ่านไป 1 ชั่วโมง 30 นาที');
+    expect(formatElapsed('2026-12-20T03:10:00.000Z', new Date(Number.NaN))).toBe('-');
   });
 
   it('says when a post goes out as people say it, in Bangkok time', () => {
