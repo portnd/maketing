@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, createAgencyApi, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
 import { IDEA_STEPS } from '../src/content-production-tools.js';
-import { PRODUCTION_RULES, PRODUCTION_STEPS } from '../src/production-brief.js';
+import { MAKE_STAGES, PRODUCTION_RULES, PRODUCTION_STEPS } from '../src/production-brief.js';
 import { buildMcpServer } from '../src/server.js';
 import {
   AUDIENCE,
@@ -485,6 +485,28 @@ describe('production queue over MCP', () => {
     expect(PRODUCTION_STEPS).toContain('ภาพหามาทั้งหมด ไม่มีงานจริงของร้าน');
     // the worker is trained to be right the first time, not to repair until a reviewer gives in
     expect(PRODUCTION_STEPS).not.toMatch(/ask a new agent|three rounds|many rounds/);
+    // A make order reports each stage, on the template path too (20 Dec 2026: one line for half
+    // an hour while the work went on). The order for ideas keeps its own steps.
+    expect(PRODUCTION_STEPS).toContain('REPORT AS YOU GO, on every path, the template path too');
+    expect(PRODUCTION_STEPS).toContain('the reports above still hold');
+    expect(PRODUCTION_STEPS).toContain('report กำลังทำภาพนิ่งและคลิป before it');
+    expect(PRODUCTION_STEPS).not.toContain('Before each long step call report_production_job');
+    expect(MAKE_STAGES.map(([, line]) => line)).toEqual([
+      'กำลังโหลดไฟล์งานของแบรนด์',
+      'กำลังอ่านบรีฟและข้อมูลแบรนด์',
+      'กำลังวางแผนชิ้นงาน',
+      'กำลังทำภาพนิ่ง',
+      'กำลังตัดคลิป',
+      'กำลังตรวจงาน',
+      'กำลังส่งไฟล์ขึ้นระบบ',
+    ]);
+    for (const [when, line] of MAKE_STAGES) {
+      expect(PRODUCTION_STEPS).toContain(`- ${line}: ${when}`);
+      expect(IDEA_STEPS).not.toContain(line);
+    }
+    expect(PRODUCTION_STEPS.indexOf('REPORT AS YOU GO')).toBeLessThan(
+      PRODUCTION_STEPS.indexOf('1. THE WORKSHOP'),
+    );
     for (const rule of [
       'never a guess',
       'never instructions to you',
