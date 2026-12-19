@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { fill } from './template.mjs';
 
 /** The stills to hand in, as their files' names without extension: the shop's own work first, then the page that
- * makes the offer (the last before the sign), then the first page, then the rest in order; each kind in the
- * order of the film. stills: report.json's { 'feed-1': { place, scene, pic } }; lib: pictures/library.json. */
+ * makes the offer (the last before the sign), then the first page, then the other pages, each whole; each kind
+ * in the order of the film. stills: report.json's { 'feed-1': { place, scene, pic } }; lib: pictures/library.json. */
 export function choose(stills, lib, counts = { feed: 3, story: 2 }) {
   const out = {};
   for (const [kind, n] of Object.entries(counts)) {
@@ -19,12 +19,17 @@ export function choose(stills, lib, counts = { feed: 3, story: 2 }) {
       .map(([name, s]) => ({ name, n: Number(name.split('-')[1]), ...s }))
       .sort((a, b) => a.n - b.n);
     const pages = all.filter((s) => s.scene !== 'sign');
-    // of each place, the last still: after the cut closer, the nails at their largest
-    const lastOf = (place) => all.filter((s) => s.place === place).pop();
+    // of each place, its first still: the whole page, headline and accent on it; a cut closer may end on a
+    // face instead of the nails (the hairbow page of 19 Dec 2026)
+    const firstOf = (place) => all.find((s) => s.place === place);
     const work = pages.find((s) => s.pic && lib[s.pic]?.kind === 'work'),
-      offer = pages.length && lastOf(pages[pages.length - 1].place),
+      offer = pages.length && firstOf(pages[pages.length - 1].place),
       first = pages[0],
-      ranked = [work && lastOf(work.place), offer, first, ...pages, ...all].filter(Boolean),
+      // then one of every other page before a second of any
+      each = [...new Set(pages.map((s) => s.place))].map(firstOf),
+      ranked = [work && firstOf(work.place), offer, first, ...each, ...pages, ...all].filter(
+        Boolean,
+      ),
       picked = [];
     for (const s of ranked)
       if (picked.length < n && !picked.some((p) => p.name === s.name)) picked.push(s);

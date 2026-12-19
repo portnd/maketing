@@ -29,8 +29,8 @@ const stills = {
 test("the shop's own work, the offer and the opening are handed in, each kind in the film's order", () => {
   assert.deepEqual(choose(stills, lib), {
     feed: ['feed-1', 'feed-2', 'feed-4'],
-    // of a page, its last still: the cut closer, nails at their largest
-    story: ['story-4', 'story-8'],
+    // of a page, its first still: the whole page, never a cut closer that may end on a face
+    story: ['story-3', 'story-7'],
   });
 });
 
@@ -38,7 +38,8 @@ test('a piece without the shop work hands in the offer and the opening, and neve
   const found = { ...lib, 'real-hand': { kind: 'found' } };
   assert.deepEqual(choose(stills, found, { feed: 2, story: 3 }), {
     feed: ['feed-1', 'feed-4'],
-    story: ['story-1', 'story-2', 'story-8'],
+    // one of every page before a second of any
+    story: ['story-1', 'story-3', 'story-7'],
   });
 });
 

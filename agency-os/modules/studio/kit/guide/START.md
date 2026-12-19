@@ -28,9 +28,9 @@ Most orders of a locked look are a founder-approved piece with new words (`templ
 2. Gate 2's repeat check. REPEAT blocks.
 3. Write `fill.json` (gate 4a): only words, each true to `brand.json`, as short as the place allows. A first page whose picture hides the nails names the service in its words.
 4. `node engine/make.mjs fill.json --feed <n> --stories <n>`, with the counts the brief asks for. It fills the template, runs every check, draws the pictures and the clip, chooses what is handed in and lines the piece up for review. When it refuses, change the words and run it again; never the places.
-5. `plan.md`: the template, the words of every place, why the template fits the brief and which facts each line says. Save it with `save_production_plan`.
+5. `plan.md`: the template, the words of every place, why the template fits the brief and which facts each line says. Save it with `save_production_plan`, its `format` as `template <name>` (the field takes 80 characters).
 6. Gate 9 on the folder `make.mjs` printed: a reviewer judges the words, the photographs being the founder's.
-7. Gate 10 with the files `make.mjs` listed, in its order.
+7. Gate 10 with the files `make.mjs` listed, in its order: each a whole page, the offer and the shop's own work first.
 
 You need not read the other guides, the training notes or every picture for this path: the template carries what they taught. Every rule of the gates still holds.
 
