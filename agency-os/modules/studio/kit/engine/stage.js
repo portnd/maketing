@@ -50,7 +50,7 @@ const pic = (id, x, y, k, o = {}) => {
     src = `../pictures/${id}${o.photo || !p.cut ? '.jpg' : '-cut.png'}`;
   const t = `translate(${x}px,${y}px) rotate(${o.turn || 0}deg) scale(${k * (o.flip ? -1 : 1)},${k}) translate(${-ax}px,${-ay}px)`;
   const i = (f, c = '') =>
-    `<img data-pic="${id}" ${c} src="${src}" style="left:0;top:0;width:1200px;transform-origin:0 0;transform:${t};filter:${f};${o.clip ? `clip-path:${o.clip};` : ''}${o.style || ''}">`;
+    `<img data-pic="${id}" ${c} decoding="sync" src="${src}" style="left:0;top:0;width:1200px;transform-origin:0 0;transform:${t};filter:${f};${o.clip ? `clip-path:${o.clip};` : ''}${o.style || ''}">`;
   return (
     (o.shadow
       ? `<div style="left:0;top:0;transform:translate(${o.shadow[0]}px,${o.shadow[1]}px);filter:blur(${o.shadow[2]}px) opacity(${o.shadow[3]})">${i('brightness(0)', 'data-shadow')}</div>`
@@ -288,8 +288,17 @@ window.draw = (b, f = 'story', push = 0) => {
         i.style.transform;
     }
 };
+// every picture decoded and drawn before a frame is taken: a picture new to the frame was captured as bare ground
+// for a frame or two at each page change (reviewer, 19 Dec 2026)
 window.ready = () =>
-  Promise.all([...document.images].map((i) => i.decode().catch(() => 0)))
+  Promise.all(
+    [...document.images].map((i) =>
+      (i.complete
+        ? Promise.resolve()
+        : new Promise((q) => i.addEventListener('load', q, { once: true }))
+      ).then(() => i.decode().catch(() => 0)),
+    ),
+  )
     .then(() => document.fonts.ready)
     .then(() => new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(() => q(1)))));
 // what stands on the canvas now: words with the box of their letters, pictures with their enlargement

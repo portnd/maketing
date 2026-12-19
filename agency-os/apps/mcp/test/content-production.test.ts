@@ -408,7 +408,8 @@ describe('production queue over MCP', () => {
       'It judges once',
       'After a FAIL the server keeps the piece out of review',
       'training/<itemId>.md',
-      'write plan.md, one line for every line under What was refused',
+      'Write plan.md as the cut sheet',
+      "the brand's look is locked",
       'brand.json does not hold is not confirmed',
       'node engine/repeat.mjs',
     ]) {

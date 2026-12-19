@@ -20,6 +20,23 @@ test("a film needs a licensed song, 15 to 34 seconds, five frames and the brand'
     3,
   );
 });
+test('a brand with a locked look is cut from its scenes, never drawn anew', () => {
+  const songs = { 1: { title: 's', licence: 'x', licenceChecked: 'd', bpm: 120 } },
+    lib = { n: { nails: true } },
+    ok = { beats: 32, keys: [1, 2, 3, 4, 5], pictures: ['n'] },
+    locked = { look: { scenes: { ground: '#89ddfa' } } };
+  assert.deepEqual(checkFilm({ music: '1', world: 'cut' }, ok, lib, songs, locked), []);
+  assert.match(
+    checkFilm({ music: '1', world: 'tea' }, ok, lib, songs, locked)[0],
+    /look is locked/,
+  );
+  assert.match(
+    checkFilm({ stills: true, world: 'tea' }, ok, lib, songs, locked)[0],
+    /look is locked/,
+  );
+  // a brand that has not locked its look may still draw a world
+  assert.deepEqual(checkFilm({ music: '1', world: 'tea' }, ok, lib, songs, {}), []);
+});
 const word = (o = {}) => ({
   text: 'Orchard',
   role: 'shop',

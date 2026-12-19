@@ -9,9 +9,15 @@ export function checkFilm(post, info, lib, songs, brand = {}) {
     shown = info.pictures.some(
       (p) => lib[p]?.kind === 'work' || lib[p]?.hero === true || lib[p]?.nails === true,
     );
+  // a brand whose look is locked (brand.json look.scenes) is cut from its scenes, never drawn anew (ADR 0061)
+  if (brand.look?.scenes && post.world !== 'cut')
+    out.push(
+      `this brand's look is locked: cut the piece from its scenes ("world": "cut"), never draw a world of its own`,
+    );
   // pictures only: no song, no scenes, no length
-  if (post.stills) return shown ? [] : [`no picture shows ${brand.hero || "the brand's own work"}`];
-  if (!song) return [`no song "${post.music}" in music/songs.json`];
+  if (post.stills)
+    return shown ? out : [...out, `no picture shows ${brand.hero || "the brand's own work"}`];
+  if (!song) return [...out, `no song "${post.music}" in music/songs.json`];
   if (!song.licence || !song.licenceChecked) out.push(`${song.title}: licence not checked`);
   const sec = (info.beats * 60) / song.bpm;
   if (checkLength(sec)) out.push(checkLength(sec));

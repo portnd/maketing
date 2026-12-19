@@ -161,6 +161,12 @@ W.cut = (() => {
           y1 = Math.max(y1, y);
         }
     const u = 1200 / W2;
+    // where the photograph's own edge cut the body: a side that reaches the sheet's edge
+    const edges = {
+      l: x0 * u <= 8 ? x0 * u : null,
+      r: (x1 + 1) * u >= 1192 ? (x1 + 1) * u : null,
+      b: (y1 + 1) * u >= p.h - 8 ? (y1 + 1) * u : null,
+    };
     // the leftmost opaque point of the rows between sy0 and sy1 of the sheet, or Infinity when they are empty
     const left = (sy0, sy1) => {
       let m = Infinity;
@@ -177,12 +183,14 @@ W.cut = (() => {
       y: y0 * u,
       w: (x1 - x0 + 1) * u,
       h: (y1 - y0 + 1) * u,
+      edges,
       left,
       // the area, in frame pixels, of the sheet's opaque pixels that `test` picks inside the frame rectangle r,
       // when the sheet point `at` stands at (ox, oy) at scale k (mirrored when flip)
       // the share of the frame rectangle r, less the holes (the boxes themselves), sampled every 4 px, that is
       // opaque and picked by `test`, when the sheet point `at` stands at (ox, oy) at scale k, mirrored when flip
-      busy(r, ox, oy, k, at, flip, test, holes = []) {
+      // clear: the ground counts too (where the sheet is transparent or ends), for a box of the ground's colour
+      busy(r, ox, oy, k, at, flip, test, holes = [], clear = false) {
         const fx = flip ? -1 : 1,
           S = 4;
         let n = 0,
@@ -193,9 +201,12 @@ W.cut = (() => {
             all++;
             const x = Math.floor((at[0] + (fx * (X - ox)) / k) / u),
               y = Math.floor((at[1] + (Y - oy) / k) / u);
-            if (x < 0 || y < 0 || x >= W2 || y >= H2) continue;
+            if (x < 0 || y < 0 || x >= W2 || y >= H2) {
+              if (clear) n++;
+              continue;
+            }
             const i = 4 * (y * W2 + x);
-            if (d[i + 3] > 128 && test(d[i], d[i + 1], d[i + 2])) n++;
+            if (d[i + 3] > 128 ? test(d[i], d[i + 1], d[i + 2]) : clear) n++;
           }
         return all ? n / all : 0;
       },
@@ -208,6 +219,14 @@ W.cut = (() => {
   const grey = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) < 24;
   const white = (r, g, b) => grey(r, g, b) && 0.2126 * r + 0.7152 * g + 0.0722 * b > 160;
   const black = (r, g, b) => grey(r, g, b) && 0.2126 * r + 0.7152 * g + 0.0722 * b < 90;
+  // a colour near the hex colour h; and whether two hex colours are near (a box of the ground's own colour melts
+  // into the ground, founder's reviewer, 19 Dec 2026: the sky box on the hairbow page lost its left edge)
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16));
+  const near = (h) => {
+    const [R, G, B] = rgb(h);
+    return (r, g, b) => Math.abs(r - R) + Math.abs(g - G) + Math.abs(b - B) < 60;
+  };
+  const alike = (a, b) => !!a && !!b && near(a)(...rgb(b));
   // whether the rectangle r crosses the face: a tenth of the frame round the focus of a person
   const crosses = (r, fx, fy) => {
     const s = 0.1 * F.h;
@@ -223,8 +242,27 @@ W.cut = (() => {
       tag = [60, F.label + 94, 60 + wide(BRAND.shopLabel, f) * 40 + 48, F.label + 148],
       said = c.line && [56, F.label - 4, 56 + wide(c.line, f) * cs + 48, F.label - 4 + cs * 1.5],
       holes = [tag, said].filter(Boolean).map((b) => grow(b, 6)),
-      out = [{ name: 'tag', r: grow(tag, 30), melt: black, alt: !!LOOK.tag.alt, altMelt: white }];
-    if (said) out.push({ name: 'line', r: grow(said, 30), melt: white, alt: !!LOOK.caption.alt });
+      out = [
+        {
+          name: 'tag',
+          r: grow(tag, 30),
+          melt: black,
+          clear: alike(LOOK.tag.bg, LOOK.ground),
+          alt: !!LOOK.tag.alt,
+          altMelt: white,
+          altClear: alike(LOOK.tag.alt?.bg, LOOK.ground),
+        },
+      ];
+    if (said)
+      out.push({
+        name: 'line',
+        r: grow(said, 30),
+        melt: white,
+        clear: alike(LOOK.caption.bg, LOOK.ground),
+        alt: !!LOOK.caption.alt,
+        altMelt: LOOK.caption.alt && near(LOOK.caption.alt),
+        altClear: alike(LOOK.caption.alt, LOOK.ground),
+      });
     if (c.accent) {
       const s = LOOK.accent.size,
         y = F.label - LOOK.accent.above - s * 1.25;
@@ -285,12 +323,13 @@ W.cut = (() => {
     const o = body(c.pic),
       person = subject(c.pic) === 'person',
       sheetH = LIB[c.pic].h,
-      cutL = o.x <= 8,
-      cutR = o.x + o.w >= 1192,
-      cutB = o.y + o.h >= sheetH - 8,
+      cutL = o.edges.l !== null,
+      cutR = o.edges.r !== null,
+      cutB = o.edges.b !== null,
+      [eL, eR, eB] = [o.edges.l ?? 0, o.edges.r ?? 1200, o.edges.b ?? sheetH],
       // a body cut by both side edges of its photograph is drawn at least as wide as the frame, so neither
       // straight edge shows
-      span = cutL && cutR ? (F.w + 8) / 1200 : 0,
+      span = cutL && cutR ? (F.w + 8) / (eR - eL) : 0,
       high = person ? F.y0 + LOOK.headline.top + LOOK.person.top : headBottom() + 40,
       fill = (F.h + LOOK.person.bleed - high) / o.h,
       // nailPx is one nail's width in the file's own pixels; on the sheet it is nailPx * 1200 / the file's width
@@ -319,9 +358,9 @@ W.cut = (() => {
     const edgeShows = (ox, oy, kk, aa, flip) => {
       const fx = flip ? -1 : 1,
         X = (sx) => ox + (sx - aa[0]) * kk * fx,
-        [l, r] = flip ? [X(1200), X(0)] : [X(0), X(1200)],
+        [l, r] = flip ? [X(eR), X(eL)] : [X(eL), X(eR)],
         [hasL, hasR] = flip ? [cutR, cutL] : [cutL, cutR];
-      return (hasL && l > 0) || (hasR && r < F.w) || (cutB && oy + (sheetH - aa[1]) * kk < F.h);
+      return (hasL && l > 0) || (hasR && r < F.w) || (cutB && oy + (eB - aa[1]) * kk < F.h);
     };
     // a body cut by the edge of its photograph shows that straight edge; the edge must lie off the frame
     const cover = (x, flip, spot, top) =>
@@ -355,42 +394,45 @@ W.cut = (() => {
             return m > 0.02 ? 10 + m : m;
           })()
         : 0) +
-      zones(c, spot).reduce((a, { name, r, holes, melt, alt, altMelt, limit = LOOK.melt }) => {
-        // a box that would melt into cloth of its colour takes the brand's other colour instead (the guide:
-        // sky blue on cream, white on sky blue; the founder: a white tag on black cloth), and then counts
-        // only what that colour would melt into
-        const still = (ox, oy, kk, aa, fx, fy, st) => {
-          const cost = (m) => (m > limit ? 10 + m : m);
-          let m = o.busy(r, ox, oy, kk, aa, flip, melt, holes);
-          if (alt && m > limit) {
-            swapped[st][name] = true;
-            m = altMelt ? o.busy(r, ox, oy, kk, aa, flip, altMelt, holes) : 0;
-          }
-          return cost(m) + (person && crosses(r, fx, fy) ? 1e6 : 0);
-        };
-        // as drawn, and at the end of the stage's 3% push-in round the middle of the frame
-        const P = 1.03,
-          [cx, cy] = [F.w / 2, F.h / 2],
-          one = (ox, oy, kk, aa, fx, fy, st) =>
-            Math.max(
-              still(ox, oy, kk, aa, fx, fy, st),
-              still(cx + (ox - cx) * P, cy + (oy - cy) * P, kk * P, aa, fx, fy, st),
-            );
-        const px = x + (f[0] - at[0]) * k * (flip ? -1 : 1),
-          py = top + (f[1] - at[1]) * k,
-          n = one(x, top, k, at, px, py, 0),
-          // after the cut the focus stays where it stood and the picture grows round it, no closer than the
-          // nails allow (with the push-in on top)
-          zc = nailZoom(c.pic, px, py, k * 1.03, f, flip, z);
-        cutZoom = zc;
-        // a page that could cut closer but loses its cut to the nails holds one frame too long
-        const lost = c.cut !== 0 && z >= LOOK.step && zc < LOOK.step ? 1e5 : 0;
-        return (
-          a +
-          lost +
-          (c.cut === 0 || zc < LOOK.step ? n : Math.max(n, one(px, py, k * zc, f, px, py, 1)))
-        );
-      }, 0);
+      zones(c, spot).reduce(
+        (a, { name, r, holes, melt, clear, alt, altMelt, altClear, limit = LOOK.melt }) => {
+          // a box that would melt into cloth of its colour takes the brand's other colour instead (the guide:
+          // sky blue on cream, white on sky blue; the founder: a white tag on black cloth), and then counts
+          // only what that colour would melt into
+          const still = (ox, oy, kk, aa, fx, fy, st) => {
+            const cost = (m) => (m > limit ? 10 + m : m);
+            let m = o.busy(r, ox, oy, kk, aa, flip, melt, holes, clear);
+            if (alt && m > limit) {
+              swapped[st][name] = true;
+              m = altMelt ? o.busy(r, ox, oy, kk, aa, flip, altMelt, holes, altClear) : 0;
+            }
+            return cost(m) + (person && crosses(r, fx, fy) ? 1e6 : 0);
+          };
+          // as drawn, and at the end of the stage's 3% push-in round the middle of the frame
+          const P = 1.03,
+            [cx, cy] = [F.w / 2, F.h / 2],
+            one = (ox, oy, kk, aa, fx, fy, st) =>
+              Math.max(
+                still(ox, oy, kk, aa, fx, fy, st),
+                still(cx + (ox - cx) * P, cy + (oy - cy) * P, kk * P, aa, fx, fy, st),
+              );
+          const px = x + (f[0] - at[0]) * k * (flip ? -1 : 1),
+            py = top + (f[1] - at[1]) * k,
+            n = one(x, top, k, at, px, py, 0),
+            // after the cut the focus stays where it stood and the picture grows round it, no closer than the
+            // nails allow (with the push-in on top)
+            zc = nailZoom(c.pic, px, py, k * 1.03, f, flip, z);
+          cutZoom = zc;
+          // a page that could cut closer but loses its cut to the nails holds one frame too long
+          const lost = c.cut !== 0 && z >= LOOK.step && zc < LOOK.step ? 1e5 : 0;
+          return (
+            a +
+            lost +
+            (c.cut === 0 || zc < LOOK.step ? n : Math.max(n, one(px, py, k * zc, f, px, py, 1)))
+          );
+        },
+        0,
+      );
     // the places tried: the focus anywhere in the middle band of the frame, the picture as it is and mirrored
     // (unless the post says), nearest the house place first; the first that clears wins, else the least covered
     let best = { n: Infinity, x: base, flip: !!c.flip, spot: [0, 0], alt: [{}, {}] };
@@ -404,8 +446,8 @@ W.cut = (() => {
         // shows is a fault, a focus off the middle only a preference
         const [hasL, hasR] = flip ? [cutR, cutL] : [cutL, cutR],
           fx = flip ? -1 : 1;
-        if (hasL) tries.push({ x: -((flip ? 1200 : 0) - at[0]) * k * fx - 2, flip });
-        if (hasR) tries.push({ x: F.w - ((flip ? 0 : 1200) - at[0]) * k * fx + 2, flip });
+        if (hasL) tries.push({ x: -((flip ? eR : eL) - at[0]) * k * fx - 2, flip });
+        if (hasR) tries.push({ x: F.w - ((flip ? eL : eR) - at[0]) * k * fx + 2, flip });
         // where the nails stand in the middle of the frame, or just inside either side of it, even past the band
         const n = nailBox(c.pic);
         if (n) {
@@ -474,7 +516,9 @@ W.cut = (() => {
       z = cut ? closer(c) : 1,
       px = q.x + (f[0] - q.at[0]) * q.k * (q.flip ? -1 : 1),
       py = q.top + (f[1] - q.at[1]) * q.k,
-      x = go(b, 0, 0.6);
+      // the first page rises in; every later one cuts in whole on its beat, as A2 does: a fade from nothing left
+      // a frame of bare ground at each page change (founder's reviewer, 19 Dec 2026)
+      x = c.before ? 1 : go(b, 0, 0.6);
     return `<div style="inset:0;opacity:${x};transform:translateY(${(1 - x) * 60}px)">${pic(c.pic, px, py, Math.min(q.k * z, sharpOf(c.pic)), { at: f, flip: q.flip })}</div>`;
   };
   // a photograph with its own background: a window under the headline
@@ -523,9 +567,22 @@ W.cut = (() => {
     const p = LIB[c.pic],
       z = c.zoom || LOOK.zoom,
       said = c.line ?? c.before?.line ?? '';
-    if (!p.cut) {
-      const f = c.at || [600, p.h / 2];
-      return photo(c.pic, 0, 0, F.w, F.h, { cx: f[0], cy: f[1], k: z }) + line(said, 1);
+    // a cut-out that kept its own background (library `close: "photo"`, as real-flowers keeps its flower bed) shows
+    // a torn edge with the ground through its notches when it is cut out in a close: it fills the frame as the
+    // photograph it is instead, round its nails, no closer than its own pixels and every nail inside the frame
+    // (founder's reviewer, 19 Dec 2026)
+    if (!p.cut || p.close === 'photo') {
+      const nb = p.cut && nailBox(c.pic),
+        f = c.at || (nb ? [(nb[0] + nb[2]) / 2, (nb[1] + nb[3]) / 2] : [600, p.h / 2]),
+        fill = Math.max(F.w / 1200, F.h / p.h),
+        most = Math.min(
+          sharpOf(c.pic) / fill,
+          nb ? (F.w - 2 * LOOK.nailMargin) / ((nb[2] - nb[0]) * fill * 1.03) : Infinity,
+        );
+      return (
+        photo(c.pic, 0, 0, F.w, F.h, { cx: f[0], cy: f[1], k: Math.max(1, Math.min(z, most)) }) +
+        line(said, 1)
+      );
     }
     // the picture comes closer round its focus, no closer than keeps every nail in the frame (push-in on top),
     // moved sideways just enough that a cut edge of its photograph lies off the frame
@@ -534,16 +591,19 @@ W.cut = (() => {
       o = body(c.pic),
       sheetH = LIB[c.pic].h,
       fx = q.flip ? -1 : 1,
-      [hasL, hasR] = q.flip ? [o.x + o.w >= 1192, o.x <= 8] : [o.x <= 8, o.x + o.w >= 1192],
-      cutB = o.y + o.h >= sheetH - 8,
+      [hasL, hasR] = q.flip
+        ? [o.edges.r !== null, o.edges.l !== null]
+        : [o.edges.l !== null, o.edges.r !== null],
+      [eL, eR, eB] = [o.edges.l ?? 0, o.edges.r ?? 1200, o.edges.b ?? sheetH],
+      cutB = o.edges.b !== null,
       where = `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}, close)`;
     const at = (zz) => {
       const kk = Math.min(q.k * zz, sharpOf(c.pic)),
         X = (sx, x) => x + (sx - f[0]) * kk * fx;
       let x = 540;
       // the focus at the house height, lower if the photograph's cut foot would otherwise show
-      const y = Math.max(F.h * 0.42, cutB ? F.h + 2 - (sheetH - f[1]) * kk : 0);
-      const lr = () => [Math.min(X(0, x), X(1200, x)), Math.max(X(0, x), X(1200, x))];
+      const y = Math.max(F.h * 0.42, cutB ? F.h + 2 - (eB - f[1]) * kk : 0);
+      const lr = () => [Math.min(X(eL, x), X(eR, x)), Math.max(X(eL, x), X(eR, x))];
       if (hasR && lr()[1] < F.w) x += F.w - lr()[1] + 2;
       if (hasL && lr()[0] > 0) x -= lr()[0] + 2;
       const [l, r] = lr(),

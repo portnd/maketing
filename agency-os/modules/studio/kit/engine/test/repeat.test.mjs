@@ -92,3 +92,9 @@ test('the command lets a work order with no fact through', () => {
     assert.match(out.toString(), /^NO OFFER/);
   }
 });
+
+test('a refused piece, never shown to anybody, said nothing', () => {
+  const refused = [{ id: 'r', facts: ['gel-750', 'place'], refused: 'founder, 18 Dec 2026' }];
+  assert.deepEqual(repeatOf(['gel-750'], refused).fresh, ['gel-750']);
+  assert.deepEqual(repeatOf(['gel-750'], [{ id: 'k', facts: ['gel-750'] }]).fresh, []);
+});

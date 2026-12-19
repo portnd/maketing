@@ -7,7 +7,8 @@
 // Three queue pieces in a row failed review on exactly this, 18 Dec 2026.
 // A piece that rests on no fact but the place (a `work` piece showing a new set of nails) makes no offer, so it
 // repeats none: NO OFFER, and its news is the picture, which the pieces-made-before rule in START.md guards.
-// That gate used to block every such order, 19 Dec 2026.
+// That gate used to block every such order, 19 Dec 2026. A post marked `refused` (never published, kept to test
+// rules on) counts for nothing.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,8 +18,10 @@ export function repeatOf(facts, posts, self) {
   const mine = [...new Set(facts)].filter((f) => f !== 'place');
   if (!mine.length) return { offer: false, fresh: [], said: [] };
   const said = new Map();
+  // a piece marked `refused` was never shown to anybody, so it said nothing: it stays as a test piece only
   for (const p of posts)
-    if (p.id !== self) for (const f of p.facts ?? []) said.set(f, [...(said.get(f) ?? []), p.id]);
+    if (p.id !== self && !p.refused)
+      for (const f of p.facts ?? []) said.set(f, [...(said.get(f) ?? []), p.id]);
   return {
     fresh: mine.filter((f) => !said.has(f)),
     offer: true,

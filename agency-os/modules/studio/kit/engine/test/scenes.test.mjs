@@ -84,6 +84,8 @@ const load = ({ cut, look, lib }) => {
 const person = { kind: 'stock', cut: true, h: 2000 },
   hands = { kind: 'work', cut: true, h: 1600, nailPx: 100 };
 person.sheet = sheet(2000, [300, 200, 900, 2000]);
+// a person whose body runs almost the sheet's whole height, drawn small enough to cut a visible step closer
+const tall = { ...person, sheet: sheet(2000, [300, 40, 900, 2000]) };
 hands.sheet = sheet(1600, [200, 400, 1000, 1400]);
 
 test('the cut lays its scenes end to end and keys a story in every scene, two in a page', () => {
@@ -110,7 +112,7 @@ test('the cut lays its scenes end to end and keys a story in every scene, two in
 
 test('a person stands in front of the headline; at the cut inside the page the headline leaves and the line stays', () => {
   const { world, calls } = load({
-    lib: { p: person },
+    lib: { p: tall },
     cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว' }],
   });
   const order = () => calls.filter(([n]) => n === 'text' || n === 'pic').map(([n]) => n);
@@ -173,6 +175,7 @@ test('with no clear place the person stands where the least of it is covered, fo
 test('a page cuts closer only when the picture can grow a visible step and stay sharp', () => {
   const big = { ...person, sheet: sheet(2000, [300, 600, 900, 2000]) };
   for (const [lib, cuts] of [
+    [{ p: tall }, true],
     [{ p: person }, true],
     [{ p: big }, false],
   ]) {
@@ -491,4 +494,70 @@ test('a close lowers its picture until the cut foot of the photograph lies off t
   world.draw(1);
   const [, , , y, k, o] = calls.find(([n]) => n === 'pic');
   assert.ok(y + (900 - o.at[1]) * k >= 1920, `the foot stands at ${y + (900 - o.at[1]) * k}`);
+});
+
+test('a sky box on a sky ground is moved off the ground, as a white box is off white cloth (reviewer, 19 Dec 2026)', () => {
+  // white cloth on the right half of the sheet only: the alt box (the ground's own colour) must stand on the cloth
+  const cloth = {
+    kind: 'work',
+    cut: true,
+    h: 1600,
+    sheet: sheet(1600, [0, 300, 1200, 1600], [245, 245, 245]),
+  };
+  const half = { ...cloth, sheet: sheet(1600, [500, 300, 1200, 1600], [245, 245, 245]) };
+  const run = (pic, ground) => {
+    const { world, calls } = load({
+      lib: { h: pic },
+      look: { ground, caption: { alt: '#89ddfa' } },
+      cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', line: 'จองคิว', cut: 0 }],
+    });
+    world.draw(5);
+    return calls.find(([n]) => n === 'say')[3].bg;
+  };
+  // on a cream ground a sky box over part ground, part cloth is fine
+  assert.equal(run(cloth, '#f7f3ee'), '#89ddfa');
+  // on a sky ground the box is not left half on the ground: the picture moves or the box stays white
+  const { world, calls } = load({
+    lib: { h: half },
+    look: { ground: '#89ddfa', caption: { alt: '#89ddfa' } },
+    cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', line: 'จองคิว', cut: 0 }],
+  });
+  world.draw(5);
+  const bg = calls.find(([n]) => n === 'say')[3].bg;
+  if (bg === '#89ddfa') {
+    // the sky box stands on the cloth: the body's left edge lies left of the box's left edge
+    const [, , x, , k, o] = calls.find(([n]) => n === 'pic');
+    const left = o.flip ? x - (1200 - o.at[0]) * k : x + (500 - o.at[0]) * k;
+    assert.ok(left <= 56 - 6, `the cloth starts at ${left}`);
+  }
+});
+
+test('every page after the first cuts in whole on its beat; only the first rises in', () => {
+  const { world } = load({
+    lib: { p: person },
+    cut: [
+      { scene: 'page', beats: 8, pic: 'p', head: 'One', cut: 0 },
+      { scene: 'page', beats: 8, pic: 'p', head: 'Two', cut: 0 },
+    ],
+  });
+  assert.match(world.draw(0.01), /opacity:0[;.]/);
+  assert.match(world.draw(8.01), /opacity:1;/);
+});
+
+test('a cut-out that kept its own background fills the frame as its photograph in a close', () => {
+  const kept = { ...hands, close: 'photo', nailBox: [400, 600, 800, 800] };
+  const { world, calls } = load({
+    lib: { h: kept },
+    cut: [
+      { scene: 'page', beats: 8, pic: 'h', head: 'Nails', line: 'จองคิว', cut: 0 },
+      { scene: 'close', beats: 3, pic: 'h' },
+    ],
+  });
+  calls.length = 0;
+  world.draw(9);
+  const ph = calls.find(([n]) => n === 'photo');
+  assert.ok(ph, 'drawn as a photograph');
+  assert.deepEqual(ph.slice(2, 6), [0, 0, 1080, 1920]);
+  assert.deepEqual([ph[6].cx, ph[6].cy], [600, 700]);
+  assert.ok(!calls.some(([n]) => n === 'pic'));
 });
