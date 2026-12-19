@@ -31,7 +31,7 @@ Answer the questions from every file of the new piece that `key.json` lists unde
 5. It repeats no earlier piece (`node engine/repeat.mjs --post <id>`: REPEAT is a no). Sharing the look is no repeat. (idea)
 
 **Look**
-6. It keeps the brand's locked look as `STANDARD.md` sets it, beside A2: the ground, the headline face, one accent word in the hand face, the caption box with the tag under it, the closing sign. Where `brand.json` locks the look (`look.scenes`), its post says `"world": "cut"`: a world of its own is a no however close it looks. (brand_fit)
+6. It keeps the brand's locked look as `STANDARD.md` sets it, beside A2: the ground, the headline face, one accent word in the hand face, the caption box with the tag under it (at the lower left, or the lower right or a little higher where the picture is in the way: no fault, founder, 19 Dec 2026), the closing sign. Where `brand.json` locks the look (`look.scenes`), its post says `"world": "cut"`: a world of its own is a no however close it looks. (brand_fit)
 7. Only the brand's colours, at most three in a layout. (colour)
 8. The headline reads at phone size (390 px wide) in half a second, a hand or head in front of it included. (typography)
 
