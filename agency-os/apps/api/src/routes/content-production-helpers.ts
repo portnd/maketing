@@ -2,25 +2,30 @@ import { normalizeIP } from '@fastify/rate-limit';
 import {
   DEFAULT_HELPER_HOLD_MS,
   DEFAULT_HELPER_INTERVAL_MS,
+  HELPER_QUIET_MS,
   MAX_HELPER_DISK_GB,
   MAX_HELPER_NAME_CHARS,
   MAX_HELPER_RUNNING,
+  MAX_PRODUCTION_ATTEMPTS,
   PRODUCTION_KINDS,
 } from '@agency-os/content';
 import { AppError, type Result } from '@agency-os/kernel';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyRequest, preValidationHookHandler } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { access, requireTenantScope } from '../http/access.js';
 import type { ContentProductionHelperPort, HelperCaller } from '../ports.js';
 
-/** Per-route limit on the waiting route: per helper, or per address for a key nobody knows. */
+/** Per-route limits on the helper's routes: per helper, or per address for a key nobody knows. */
 export interface ProductionHelperRouteLimits {
   readonly callsPerMinute: number;
+  /** Progress calls: a helper says so about each running job once a minute, two jobs at most. */
+  readonly progressPerMinute: number;
 }
 
 export const DEFAULT_PRODUCTION_HELPER_LIMITS: ProductionHelperRouteLimits = {
   callsPerMinute: 10,
+  progressPerMinute: 20,
 };
 
 /** How long a helper's question is held, and how often the queue is looked at meanwhile. */
@@ -54,11 +59,16 @@ const waitingJob = z.object({
   kind: z.enum(PRODUCTION_KINDS),
   brandId: z.uuid(),
   itemId: z.uuid().optional().describe('Missing on an order for ideas'),
+  attempt: z
+    .number()
+    .int()
+    .min(1)
+    .describe('The hand-out number the next worker gets; send it back with progress'),
 });
 
 declare module 'fastify' {
   interface FastifyRequest {
-    /** Set on the waiting route only: the helper its key belongs to, or null for no known key. */
+    /** Set on the helper's routes only: the helper its key belongs to, or null for no known key. */
     productionHelper: HelperCaller | null | undefined;
   }
 }
@@ -71,17 +81,33 @@ function keepOpen(socket: { setTimeout?: (ms: number) => unknown }, ms: number):
 /** The same answer for a missing, malformed, unknown or revoked key. */
 const unknownHelper = () => new AppError('UNAUTHENTICATED', 'Unknown production helper');
 
-/** The preValidation hook guarantees a helper on the waiting route; anything else is a bug. */
+/** The preValidation hook guarantees a helper on the helper's routes; anything else is a bug. */
 function requireHelper(request: FastifyRequest): HelperCaller {
   const caller = request.productionHelper;
-  if (!caller) throw new Error('Waiting route reached without a production helper');
+  if (!caller) throw new Error('Helper route reached without a production helper');
   return caller;
 }
+
+/** After the limiter, before the body: a caller without a key learns nothing else. */
+const onlyHelpers: preValidationHookHandler = (request, _reply, next) => {
+  if (request.productionHelper) next();
+  else next(unknownHelper());
+};
+
+/**
+ * The rate-limit key of a helper's route: a known helper has a budget of its own, and every
+ * unknown key shares its address's. Runs after the key was looked up (the route's own hook first).
+ */
+const helperLimitKey = (route: string) => (request: FastifyRequest) =>
+  request.productionHelper
+    ? `${route}:${request.productionHelper.helperId}`
+    : `${route}-ip:${normalizeIP(request.ip)}`;
 
 /**
  * The computers that start Claude as soon as an order waits (ADR 0066). The system still never
  * calls Claude: a helper holds a question open, is answered when an order waits, and starts
- * Claude, which takes the order under a person's own login. A helper's key can do nothing else.
+ * Claude, which takes the order under a person's own login. While Claude runs, the helper may
+ * say so about that order (20 Dec 2026 amendment). A helper's key can do nothing else.
  */
 export const contentProductionHelperRoutes: FastifyPluginCallbackZod<{
   helpers: ContentProductionHelperPort;
@@ -97,6 +123,18 @@ export const contentProductionHelperRoutes: FastifyPluginCallbackZod<{
 
   app.decorateRequest('productionHelper', undefined);
 
+  /** Looks the key up; the limiter and `onlyHelpers` act on what it found. */
+  const findHelper = async (request: FastifyRequest) => {
+    const token = HELPER_AUTHORIZATION.exec(request.headers.authorization ?? '')?.[1];
+    // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- checks the regex group is absent, compares no secret; the key is looked up by its hash
+    if (token === undefined) {
+      request.productionHelper = null;
+      return;
+    }
+    const caller = await helpers.authenticate(token);
+    request.productionHelper = caller.ok ? caller.value : null;
+  };
+
   app.post(
     `${base}/helpers`,
     {
@@ -106,7 +144,9 @@ export const contentProductionHelperRoutes: FastifyPluginCallbackZod<{
         summary: 'Connect a computer that starts Claude when an order waits',
         description:
           'Answers with the key once: it is never shown again. The key only waits for orders ' +
-          '(POST /v1/public/production-helper/wait). 409 `too_many_helpers` at ten connected.',
+          '(POST /v1/public/production-helper/wait) and says that Claude still runs on one ' +
+          '(POST /v1/public/production-helper/jobs/{jobId}/progress). 409 `too_many_helpers` at ' +
+          'ten connected.',
         tags: ['content'],
         params: tenantParams,
         body: z.strictObject({ name: z.string().min(1).max(MAX_HELPER_NAME_CHARS) }),
@@ -196,29 +236,11 @@ export const contentProductionHelperRoutes: FastifyPluginCallbackZod<{
         rateLimit: {
           max: limits.callsPerMinute,
           timeWindow: 60_000,
-          // Runs after the key was looked up (the route's own hook comes first): a known helper
-          // has a budget of its own, and every unknown key shares its address's.
-          keyGenerator: (request) =>
-            request.productionHelper
-              ? `production-helper:${request.productionHelper.helperId}`
-              : `production-helper-ip:${normalizeIP(request.ip)}`,
+          keyGenerator: helperLimitKey('production-helper'),
         },
       },
-      onRequest: async (request) => {
-        const token = HELPER_AUTHORIZATION.exec(request.headers.authorization ?? '')?.[1];
-        // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- checks the regex group is absent, compares no secret; the key is looked up by its hash
-        if (token === undefined) {
-          request.productionHelper = null;
-          return;
-        }
-        const caller = await helpers.authenticate(token);
-        request.productionHelper = caller.ok ? caller.value : null;
-      },
-      // After the limiter, before the body: a caller without a key learns nothing else.
-      preValidation: (request, _reply, next) => {
-        if (request.productionHelper) next();
-        else next(unknownHelper());
-      },
+      onRequest: findHelper,
+      preValidation: onlyHelpers,
       schema: {
         summary: 'Wait for a production order, as a connected computer',
         description:
@@ -256,6 +278,50 @@ export const contentProductionHelperRoutes: FastifyPluginCallbackZod<{
         reply.raw.off('close', leave);
       }
     },
+  );
+
+  app.post(
+    '/v1/public/production-helper/jobs/:jobId/progress',
+    {
+      config: {
+        access: access.public(),
+        rateLimit: {
+          max: limits.progressPerMinute,
+          timeWindow: 60_000,
+          keyGenerator: helperLimitKey('production-helper-progress'),
+        },
+      },
+      onRequest: findHelper,
+      preValidation: onlyHelpers,
+      schema: {
+        summary: 'Say that Claude still runs on an order, as the computer that started it',
+        description:
+          'Send `Authorization: Helper <key>`, as for waiting; any other key is 401 with nothing ' +
+          'more. `attempt` is the one the wait answered with the order. Keeps the order for ' +
+          'another two hours, as a report does, and when nobody wrote a line for ' +
+          `${String(HELPER_QUIET_MS / 60_000)} minutes writes one with the minutes since it was ` +
+          'taken (`added`). The words are the server’s own: a helper sends no text. 409 ' +
+          '`not_taken` while Claude has not taken that try yet (ask again later), `not_yours` ' +
+          'when the order is no longer that try’s or closed (stop sending); 404 for an order the ' +
+          'workspace does not have under that brand.',
+        tags: ['content'],
+        security: [],
+        params: z.object({ jobId: z.uuid() }),
+        body: z.strictObject({
+          brandId: z.uuid(),
+          attempt: z.number().int().min(1).max(MAX_PRODUCTION_ATTEMPTS),
+        }),
+        response: { 200: z.object({ added: z.boolean() }) },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await helpers.progress(requireHelper(request), {
+          brandId: request.body.brandId,
+          jobId: request.params.jobId,
+          attempt: request.body.attempt,
+        }),
+      ),
   );
 
   done();

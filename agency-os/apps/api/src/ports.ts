@@ -1693,6 +1693,8 @@ export interface WaitingJobDto {
   readonly kind: 'ideas' | 'make' | 'fix';
   readonly brandId: string;
   readonly itemId?: string;
+  /** The hand-out number the next worker to take it gets; the helper sends it back with progress. */
+  readonly attempt: number;
 }
 
 /** The helper a key belongs to, once the key was checked. */
@@ -1719,6 +1721,11 @@ export interface ContentProductionHelperPort {
     heartbeat: { readonly running: number; readonly diskFreeGb: number },
     options: { readonly signal: AbortSignal; readonly holdMs: number; readonly intervalMs: number },
   ): Promise<Result<WaitingJobDto[], AppError>>;
+  /** Claude still runs on the job: keeps it, and after a silence writes a line (ADR 0066). */
+  progress(
+    caller: HelperCaller,
+    job: { readonly brandId: string; readonly jobId: string; readonly attempt: number },
+  ): Promise<Result<{ readonly added: boolean }, AppError>>;
 }
 
 export interface ContentMediaPort {

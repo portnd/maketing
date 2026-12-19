@@ -31,15 +31,17 @@ The order says what the piece starts from (`basis` in `take_production_job`; mis
 
 Either way, `plan.md` and a `report_production_job` note before you hand in name what the piece started from: `template <name>`, or `new: <the one-line reason>` (`new: ordered new` when the team chose `new`).
 
+On every path, report each stage to the team with `report_production_job` as it starts, in the words the order's steps give (REPORT AS YOU GO): the console shows nothing else, and an order that said nothing from taking to hand-in looked stuck for half an hour (20 Dec 2026).
+
 With `template`, do only this, in order:
 
 1. `node engine/template.mjs list`, and read `STANDARD.md`. Choose, among the templates of the order's style (its `world`, "Which house world" below), the one whose `use` fits the order's message as gate 4a says; when none fits, leave this path and make the piece new, as said above.
 2. Gate 2's repeat check. REPEAT blocks.
 3. Write `fill.json` (gate 4a): only words, each true to `brand.json`, as short as the place allows. A first page whose picture hides the nails names the service in its words.
-4. `node engine/make.mjs fill.json --feed <n> --stories <n>`, with the counts the brief asks for. It fills the template, runs every check, draws the pictures and the clip and chooses what is handed in. When it refuses, change the words and run it again; never the places.
+4. Report `กำลังทำภาพนิ่งและคลิป`, then `node engine/make.mjs fill.json --feed <n> --stories <n>`, with the counts the brief asks for. It fills the template, runs every check, draws the pictures and the clip and chooses what is handed in. When it refuses, change the words and run it again; never the places.
 5. `plan.md`: `template <name>`, the words of every place, why the template fits the brief and which facts each line says. Save it with `save_production_plan`, its `format` as `template <name>` (the field takes 80 characters).
-6. Open every picture `make.mjs` chose, and the clip's sheet, once at full size: no other reviewer looks before the team (gate 9).
-7. Gate 10 with the files `make.mjs` listed, in its order: each a whole page, the offer and the shop's own work first.
+6. Report `กำลังตรวจงาน`, then open every picture `make.mjs` chose, and the clip's sheet, once at full size: no other reviewer looks before the team (gate 9).
+7. Report `กำลังส่งไฟล์ขึ้นระบบ`, then gate 10 with the files `make.mjs` listed, in its order: each a whole page, the offer and the shop's own work first.
 
 You need not read the other guides, the training notes or every picture for this path: the template carries what they taught. Every rule of the gates still holds.
 

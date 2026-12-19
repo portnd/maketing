@@ -510,6 +510,57 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/public/production-helper/jobs/{jobId}/progress': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Say that Claude still runs on an order, as the computer that started it
+     * @description Send `Authorization: Helper <key>`, as for waiting; any other key is 401 with nothing more. `attempt` is the one the wait answered with the order. Keeps the order for another two hours, as a report does, and when nobody wrote a line for 4 minutes writes one with the minutes since it was taken (`added`). The words are the server’s own: a helper sends no text. 409 `not_taken` while Claude has not taken that try yet (ask again later), `not_yours` when the order is no longer that try’s or closed (stop sending); 404 for an order the workspace does not have under that brand.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          jobId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            attempt: number;
+            /** Format: uuid */
+            brandId: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              added: boolean;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/public/production-helper/wait': {
     parameters: {
       query?: never;
@@ -547,6 +598,8 @@ export type paths = {
           content: {
             'application/json': {
               jobs: {
+                /** @description The hand-out number the next worker gets; send it back with progress */
+                attempt: number;
                 /** Format: uuid */
                 brandId: string;
                 /** Format: uuid */
@@ -26486,7 +26539,7 @@ export type paths = {
     put?: never;
     /**
      * Connect a computer that starts Claude when an order waits
-     * @description Answers with the key once: it is never shown again. The key only waits for orders (POST /v1/public/production-helper/wait). 409 `too_many_helpers` at ten connected.
+     * @description Answers with the key once: it is never shown again. The key only waits for orders (POST /v1/public/production-helper/wait) and says that Claude still runs on one (POST /v1/public/production-helper/jobs/{jobId}/progress). 409 `too_many_helpers` at ten connected.
      */
     post: {
       parameters: {

@@ -180,6 +180,7 @@ const app = await buildApp({
     presence: unused,
     authenticate: unused,
     wait: unused,
+    progress: unused,
   },
   contentWorkshop: {
     describe: unused,

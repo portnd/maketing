@@ -209,6 +209,67 @@ export function reportJob(
   });
 }
 
+/**
+ * How long a job may go without a line before the helper that started Claude on it writes one
+ * (ADR 0066, amendment of 20 Dec 2026): a silent make job read as stuck for half an hour.
+ */
+export const HELPER_QUIET_MS = 4 * 60 * 1000;
+
+/** The helper's line: the minutes since the job was taken, in the words the console shows. */
+export const helperNote = (minutes: number): string =>
+  `Claude กำลังทำงาน ผ่านไปแล้ว ${String(minutes)} นาที`;
+const HELPER_HEAD = 'Claude กำลังทำงาน ผ่านไปแล้ว ';
+const HELPER_TAIL = ' นาที';
+/** Whether a line is one the helper wrote: the head, whole minutes and the tail, nothing else. */
+export function isHelperNote(note: string): boolean {
+  if (!note.startsWith(HELPER_HEAD) || !note.endsWith(HELPER_TAIL)) return false;
+  const minutes = note.slice(HELPER_HEAD.length, note.length - HELPER_TAIL.length);
+  return String(Number.parseInt(minutes, 10)) === minutes;
+}
+
+/** What the helper's word did: `added` is false when a line was written recently enough. */
+export interface HelperProgress {
+  readonly job: ProductionJob;
+  readonly added: boolean;
+}
+
+/**
+ * The helper whose Claude still runs on the job says so. The job is kept for another while, like
+ * a report does; once nobody wrote a line for {@link HELPER_QUIET_MS}, a line with the minutes
+ * since the job was taken is written too, in place of the helper's own line before it, so a long
+ * silence takes one line, not thirty. `CONFLICT` `not_taken` while Claude has not taken that try
+ * yet (the helper asks again); `not_yours` as for a report: a helper whose try was replaced, or
+ * whose job closed, never writes to it.
+ */
+export function helperProgress(
+  job: ProductionJob,
+  attempt: number,
+  now: Date,
+): Result<HelperProgress, AppError> {
+  if ((job.status === 'queued' || job.status === 'working') && job.attempts < attempt) {
+    return err(
+      new AppError('CONFLICT', 'This try was not taken yet', {
+        details: { reason: 'not_taken', status: job.status },
+      }),
+    );
+  }
+  const held = checkHeld(job, attempt);
+  if (!held.ok) return held;
+  const kept = renewLease(job, now);
+  const last = job.steps.at(-1);
+  const quietSince = last?.at ?? job.claimedAt ?? now;
+  if (now.getTime() - quietSince.getTime() < HELPER_QUIET_MS)
+    return ok({ job: kept, added: false });
+  const since = job.claimedAt ?? now;
+  const note = helperNote(Math.max(0, Math.floor((now.getTime() - since.getTime()) / 60_000)));
+  const earlier =
+    last !== undefined && isHelperNote(last.note) ? job.steps.slice(0, -1) : job.steps;
+  return ok({
+    job: { ...kept, note, steps: [...earlier, { at: now, note }].slice(-MAX_PRODUCTION_STEPS) },
+    added: true,
+  });
+}
+
 /** The item moved: handed in means done, put away means nobody needs it any more. */
 export const settleJob = (job: ProductionJob, as: 'done' | 'cancelled', now: Date): ProductionJob =>
   closed(job, as, null, now);

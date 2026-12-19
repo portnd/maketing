@@ -24,7 +24,12 @@ import {
   createProductionService,
   type ProductionService,
 } from '../src/application/production-service.js';
-import { PRODUCTION_LEASE_MS, type ProductionJob } from '../src/domain/production.js';
+import {
+  HELPER_QUIET_MS,
+  helperNote,
+  PRODUCTION_LEASE_MS,
+  type ProductionJob,
+} from '../src/domain/production.js';
 import type { HelperToken, ProductionHelperId } from '../src/domain/production-helper.js';
 import { createKyselyContentUnitOfWork } from '../src/infrastructure/kysely-content.js';
 import { createKyselyHelperKeys } from '../src/infrastructure/kysely-production-helpers.js';
@@ -341,6 +346,105 @@ describe('production helpers (PostgreSQL)', () => {
     const answer = await helpers.wait({ helper, heartbeat: { running: 9, diskFreeGb: 1 }, signal });
     expect(code(answer)).toEqual(['VALIDATION_FAILED', 'heartbeat_invalid']);
     expect((await row(connected.id))?.last_seen_at).toBeNull();
+  });
+
+  describe('saying that Claude still runs', () => {
+    const jobRow = (id: string) =>
+      withClient(adminUrl, async (client) => {
+        const { rows } = await client.query<{
+          steps: { at: string; note: string }[];
+          note: string | null;
+          lease_expires_at: Date | null;
+        }>('SELECT steps, note, lease_expires_at FROM content.production_jobs WHERE id = $1', [id]);
+        return rows[0];
+      });
+    const progressRecords = (tenantId: TenantId) =>
+      withClient(adminUrl, async (client) => {
+        const { rows } = await client.query<{
+          action: string;
+          actor_type: string;
+          actor_id: string;
+          metadata: unknown;
+        }>(
+          `SELECT action, actor_type, actor_id, metadata FROM core.audit_events
+            WHERE tenant_id = $1 AND action = 'content.production_helper_progress' ORDER BY seq`,
+          [tenantId],
+        );
+        return rows;
+      });
+
+    async function taken() {
+      await order();
+      const held = value(await production.take({ tenantId: ref.tenantId, actor: WORKER }));
+      if (held === null) throw new Error('nothing taken');
+      const helper = await identity((await connect()).token);
+      const say = (attempt = held.attempts, of: Pick<ProductionJob, 'brandId' | 'id'> = held) =>
+        helpers.progress({ helper, brandId: of.brandId, jobId: of.id, attempt });
+      return { held, helper, say };
+    }
+
+    it('keeps the job, and writes a line only after a silence, recorded once', async () => {
+      const { held, helper, say } = await taken();
+      clock.advance(60_000);
+      expect(value(await say())).toEqual({ added: false });
+      expect(await jobRow(held.id)).toMatchObject({
+        steps: [],
+        lease_expires_at: new Date(clock.now().getTime() + PRODUCTION_LEASE_MS),
+      });
+      clock.advance(HELPER_QUIET_MS);
+      expect(value(await say())).toEqual({ added: true });
+      const row = await jobRow(held.id);
+      expect(row?.note).toBe(helperNote(5));
+      expect(row?.steps.map(({ note }) => note)).toEqual([helperNote(5)]);
+      clock.advance(HELPER_QUIET_MS);
+      expect(value(await say())).toEqual({ added: true });
+      expect((await jobRow(held.id))?.steps.map(({ note }) => note)).toEqual([helperNote(9)]);
+      expect(await progressRecords(ref.tenantId)).toEqual([
+        {
+          action: 'content.production_helper_progress',
+          actor_type: 'agent',
+          actor_id: helper.id,
+          metadata: { helperId: helper.id, jobId: held.id, brandId: ref.brandId, attempts: 1 },
+        },
+        expect.objectContaining({ actor_id: helper.id }) as unknown,
+      ]);
+    });
+
+    it('never writes to a job of another try, brand or workspace', async () => {
+      const { held, say } = await taken();
+      clock.advance(HELPER_QUIET_MS);
+      expect(code(await say(held.attempts + 1))).toEqual(['CONFLICT', 'not_taken']);
+      // The lease ran out and a later worker took it: the helper of the first try is stale.
+      clock.advance(PRODUCTION_LEASE_MS);
+      value(await production.take({ tenantId: ref.tenantId, actor: WORKER }));
+      expect(code(await say())).toEqual(['CONFLICT', 'not_yours']);
+      const strange = ids.next<'BrandId'>();
+      expect(code(await say(held.attempts, { brandId: strange, id: held.id }))).toEqual([
+        'NOT_FOUND',
+        undefined,
+      ]);
+      const other = await workspace();
+      const elsewhere = await identity((await connect('elsewhere', other.ref.tenantId)).token);
+      expect(
+        code(
+          await helpers.progress({
+            helper: elsewhere,
+            brandId: held.brandId,
+            jobId: held.id,
+            attempt: 2,
+          }),
+        ),
+      ).toEqual(['NOT_FOUND', undefined]);
+      expect((await jobRow(held.id))?.steps).toEqual([]);
+    });
+
+    it('stops a key revoked since it was checked', async () => {
+      const { held, helper, say } = await taken();
+      value(await helpers.revoke({ tenantId: ref.tenantId, helperId: helper.id, by: owner }));
+      clock.advance(HELPER_QUIET_MS);
+      expect(code(await say())).toEqual(['UNAUTHENTICATED', undefined]);
+      expect((await jobRow(held.id))?.steps).toEqual([]);
+    });
   });
 
   it('says whether a computer is on, how it is, and where each order stands', async () => {

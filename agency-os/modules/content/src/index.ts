@@ -282,6 +282,8 @@ export {
   type ProductionStyleId,
 } from './domain/production-style.js';
 export {
+  HELPER_QUIET_MS,
+  MAX_PRODUCTION_ATTEMPTS,
   MAX_PRODUCTION_NOTE_CHARS,
   PRODUCTION_KINDS,
   PRODUCTION_STATUSES,

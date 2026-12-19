@@ -2,8 +2,9 @@
 // node helper.mjs [helper.json]
 // Waits for production orders and starts Claude Code on each the moment it is ordered (ADR 0066).
 // macOS starts it at login (install.mjs). Waiting is a plain HTTP request the server holds open,
-// so it spends no tokens; only an order starts Claude. The helper's token can only wait: Claude
-// takes and reports the order through the agency-os MCP server under the founder's own login.
+// so it spends no tokens; only an order starts Claude. The helper's token can only wait, and say
+// that Claude still runs on an order it started (no words of its own): Claude takes and reports
+// the order through the agency-os MCP server under the founder's own login.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +18,8 @@ import {
   JOB_LIMIT_MS,
   KEYCHAIN_SERVICE,
   parseConfig,
+  PROGRESS_EVERY_MS,
+  progressBody,
   prune,
   supportDir,
   TOKEN,
@@ -61,6 +64,34 @@ export async function wait(apiUrl, token, body, signal, fetchImpl = fetch) {
   return Array.isArray(jobs) ? jobs : [];
 }
 
+/**
+ * Says that Claude still runs on an order, so the console shows it is not stuck and the order stays
+ * Claude's. The server writes the words; the helper sends none. Answers `early` while Claude has
+ * not taken the order yet, and `gone` when it is no longer this try's or closed (409), not found
+ * (404) or the key was refused (401): then the helper stops.
+ */
+export async function progress(apiUrl, token, job, body, fetchImpl = fetch) {
+  const res = await fetchImpl(
+    `${apiUrl}/v1/public/production-helper/jobs/${encodeURIComponent(job.id)}/progress`,
+    {
+      method: 'POST',
+      headers: { authorization: `Helper ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
+    },
+  );
+  if (res.status === 409) {
+    const reason = await res.json().then(
+      (b) => b?.details?.reason,
+      () => undefined,
+    );
+    return reason === 'not_taken' ? 'early' : 'gone';
+  }
+  if (res.status === 401 || res.status === 404) return 'gone';
+  if (!res.ok) throw new Error(`the server answered ${res.status}`);
+  return (await res.json())?.added === true ? 'added' : 'kept';
+}
+
 /** Runs the helper until `signal` aborts. Returns the map of running orders (for tests). */
 export function start(config, deps = {}) {
   const {
@@ -71,6 +102,7 @@ export function start(config, deps = {}) {
     signal,
     spawnImpl = spawn,
     limitMs = JOB_LIMIT_MS,
+    progressEveryMs = PROGRESS_EVERY_MS,
   } = deps;
   if (!claude) throw new Error('Claude Code is not on this computer: open the Claude app once');
   fs.mkdirSync(config.jobsDir, { recursive: true });
@@ -84,7 +116,23 @@ export function start(config, deps = {}) {
   // orders Claude ended on, and when: not started again for a while (lib.mjs RETRY_MS)
   const ended = new Map();
 
-  const launch = (job, tenant) => {
+  /** Every `progressEveryMs` while Claude runs, until the server says the order is not its. */
+  const keepSaying = (job, secret) => {
+    const body = progressBody(job);
+    if (body === undefined) return undefined;
+    const beat = setInterval(() => {
+      progress(config.apiUrl, secret, job, body, fetchImpl).then(
+        (said) => {
+          if (said === 'gone') clearInterval(beat);
+          else if (said === 'added') log(`said Claude still works on ${job.id}`);
+        },
+        (e) => log(`could not say Claude still works on ${job.id}: ${e.message}`),
+      );
+    }, progressEveryMs);
+    return beat;
+  };
+
+  const launch = (job, tenant, secret) => {
     const dir = path.join(config.jobsDir, job.id);
     fs.mkdirSync(dir, { recursive: true });
     const out = fs.openSync(path.join(config.logDir, `${job.id}.log`), 'a');
@@ -96,10 +144,12 @@ export function start(config, deps = {}) {
     });
     fs.closeSync(out);
     const stop = setTimeout(() => child.kill('SIGTERM'), limitMs);
+    const beat = keepSaying(job, secret);
     running.set(job.id, child);
     log(`started Claude on ${job.kind} ${job.id} (${tenant.name}), ${running.size} running`);
     child.on('exit', (code) => {
       clearTimeout(stop);
+      clearInterval(beat);
       running.delete(job.id);
       ended.set(job.id, Date.now());
       if (code !== 0) {
@@ -134,7 +184,7 @@ export function start(config, deps = {}) {
         );
         failures = 0;
         const now = choose(jobs, running, { maxJobs: config.maxJobs, freeGb: gb, ended });
-        for (const job of now) launch(job, tenant);
+        for (const job of now) launch(job, tenant, secret);
         // orders wait but none can start (cap or disk): ask again in a while, not at once
         if (jobs.length > 0 && now.length === 0) await sleep(5_000, signal);
       } catch (e) {

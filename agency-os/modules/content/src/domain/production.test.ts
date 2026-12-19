@@ -6,6 +6,10 @@ import type { ProductionPlan } from './production-plan.js';
 import {
   checkPlanned,
   GAVE_UP_NOTE,
+  HELPER_QUIET_MS,
+  helperNote,
+  helperProgress,
+  isHelperNote,
   MAX_PRODUCTION_ATTEMPTS,
   MAX_PRODUCTION_NOTE_CHARS,
   MAX_PRODUCTION_STEPS,
@@ -217,6 +221,97 @@ describe('reportJob', () => {
   });
 });
 
+describe('helperProgress', () => {
+  const held = takeJob(queued(), WORKER, NOW);
+  const at = (ms: number) => new Date(NOW.getTime() + ms);
+  const progress = (job: ProductionJob, ms: number, attempt = 1) => {
+    const said = helperProgress(job, attempt, at(ms));
+    if (!said.ok) throw said.error;
+    return said.value;
+  };
+
+  it('only keeps the job while a line was written recently', () => {
+    const early = progress(held, HELPER_QUIET_MS - 1);
+    expect(early.added).toBe(false);
+    expect(early.job).toEqual({
+      ...held,
+      leaseExpiresAt: new Date(at(HELPER_QUIET_MS - 1).getTime() + PRODUCTION_LEASE_MS),
+    });
+    const reported = reportJob(held, 1, { outcome: 'working', note: 'กำลังทำภาพนิ่ง' }, at(60_000));
+    if (!reported.ok) throw reported.error;
+    expect(progress(reported.value, HELPER_QUIET_MS + 59_999).added).toBe(false);
+  });
+
+  it('writes the minutes since the job was taken once nobody wrote for a while', () => {
+    const said = progress(held, HELPER_QUIET_MS + 30_000);
+    expect(said.added).toBe(true);
+    expect(said.job).toMatchObject({
+      status: 'working',
+      note: 'Claude กำลังทำงาน ผ่านไปแล้ว 4 นาที',
+      steps: [{ at: at(HELPER_QUIET_MS + 30_000), note: helperNote(4) }],
+      leaseExpiresAt: new Date(at(HELPER_QUIET_MS + 30_000).getTime() + PRODUCTION_LEASE_MS),
+    });
+  });
+
+  it("replaces its own line, never the worker's", () => {
+    const reported = reportJob(held, 1, { outcome: 'working', note: 'กำลังตัดคลิป' }, NOW);
+    if (!reported.ok) throw reported.error;
+    const first = progress(reported.value, HELPER_QUIET_MS).job;
+    const second = progress(first, 2 * HELPER_QUIET_MS).job;
+    expect(second.steps).toEqual([
+      { at: NOW, note: 'กำลังตัดคลิป' },
+      { at: at(2 * HELPER_QUIET_MS), note: helperNote(8) },
+    ]);
+    // A line the worker wrote after it stays, and the helper's next line comes after it.
+    const worker = reportJob(
+      second,
+      1,
+      { outcome: 'working', note: 'กำลังตรวจงาน' },
+      at(9 * 60_000),
+    );
+    if (!worker.ok) throw worker.error;
+    const third = progress(worker.value, 9 * 60_000 + HELPER_QUIET_MS).job;
+    expect(third.steps.map(({ note }) => note)).toEqual([
+      'กำลังตัดคลิป',
+      helperNote(8),
+      'กำลังตรวจงาน',
+      helperNote(13),
+    ]);
+  });
+
+  it('keeps the newest steps only', () => {
+    let job = held;
+    for (let i = 0; i < MAX_PRODUCTION_STEPS; i += 1) {
+      const reported = reportJob(job, 1, { outcome: 'working', note: `n${String(i)}` }, NOW);
+      if (!reported.ok) throw reported.error;
+      job = reported.value;
+    }
+    const said = progress(job, HELPER_QUIET_MS);
+    expect(said.job.steps).toHaveLength(MAX_PRODUCTION_STEPS);
+    expect(said.job.steps.at(-1)?.note).toBe(helperNote(4));
+  });
+
+  it('never writes to a job that is no longer the helper’s try', () => {
+    const lost = { ok: false, error: { code: 'CONFLICT', details: { reason: 'not_yours' } } };
+    const later = at(HELPER_QUIET_MS);
+    expect(helperProgress(takeJob(held, WORKER, later), 1, later)).toMatchObject(lost);
+    expect(helperProgress(settleJob(held, 'done', later), 1, later)).toMatchObject(lost);
+    expect(helperProgress(held, 0, later)).toMatchObject(lost);
+  });
+
+  it('tells a helper that started Claude early to ask again, not to stop', () => {
+    const early = { ok: false, error: { code: 'CONFLICT', details: { reason: 'not_taken' } } };
+    const later = at(HELPER_QUIET_MS);
+    expect(helperProgress(queued(), 1, later)).toMatchObject(early);
+    // A worker before went silent; the helper's Claude takes the next try soon.
+    expect(helperProgress(held, 2, later)).toMatchObject(early);
+    // Closed meanwhile: nobody will take it.
+    expect(helperProgress(settleJob(queued(), 'cancelled', later), 1, later)).toMatchObject({
+      error: { details: { reason: 'not_yours' } },
+    });
+  });
+});
+
 describe('planJob', () => {
   const plan: ProductionPlan = {
     format: 'thing from life',
@@ -286,5 +381,16 @@ describe('a job, whatever happens to it', () => {
         }
       }),
     );
+  });
+});
+
+describe('isHelperNote', () => {
+  it("knows only the helper's own line, with whole minutes", () => {
+    expect(isHelperNote(helperNote(0))).toBe(true);
+    expect(isHelperNote(helperNote(125))).toBe(true);
+    expect(isHelperNote('Claude กำลังทำงาน ผ่านไปแล้ว  นาที')).toBe(false);
+    expect(isHelperNote('Claude กำลังทำงาน ผ่านไปแล้ว 5x นาที')).toBe(false);
+    expect(isHelperNote('Claude กำลังทำงาน ผ่านไปแล้ว 5 นาที แล้ว')).toBe(false);
+    expect(isHelperNote('กำลังทำภาพนิ่ง')).toBe(false);
   });
 });

@@ -26,7 +26,8 @@ import {
   type ProductionHelper,
   type ProductionHelperId,
 } from '../domain/production-helper.js';
-import type { ProductionJob } from '../domain/production.js';
+import type { BrandId } from '../domain/content-item.js';
+import { helperProgress, type ProductionJob, type ProductionJobId } from '../domain/production.js';
 import type { ContentTransaction, ContentUnitOfWork } from './ports.js';
 import type { HelperKeys, Pause, SecureRandom } from './production-ports.js';
 import { MAX_QUEUE_JOBS } from './production-service.js';
@@ -89,9 +90,23 @@ export interface ProductionHelperService {
     readonly holdMs?: number;
     readonly intervalMs?: number;
   }): Promise<Result<readonly ProductionJob[], AppError>>;
+  /**
+   * The helper's Claude still runs on the job, at the hand-out number `attempt`: keeps the job for
+   * another while and, after a silence, writes a line (domain `helperProgress`). `NOT_FOUND` for a
+   * job the workspace does not have under that brand, `CONFLICT` `not_taken` while that try was
+   * not taken yet and `not_yours` once the job closed or a later try holds it, `UNAUTHENTICATED`
+   * for a key revoked since it was checked.
+   */
+  progress(command: {
+    readonly helper: HelperIdentity;
+    readonly brandId: BrandId;
+    readonly jobId: ProductionJobId;
+    readonly attempt: number;
+  }): Promise<Result<{ readonly added: boolean }, AppError>>;
 }
 
 const notFound = () => new AppError('NOT_FOUND', 'Production helper not found');
+const jobNotFound = () => new AppError('NOT_FOUND', 'Production job not found');
 
 function auditHelper(
   tx: ContentTransaction,
@@ -208,5 +223,39 @@ export function createProductionHelperService(deps: {
       if (!(await seen(command.helper, heartbeat.value))) return err(unknownHelper());
       return ok(jobs);
     },
+
+    progress: (command) =>
+      inTenant(
+        command.helper.tenantId,
+        async (tx): Promise<Result<{ readonly added: boolean }, AppError>> => {
+          // A key revoked since it was checked writes nothing.
+          const helper = await tx.helpers.findForUpdate(command.helper.id);
+          if (helper?.revokedAt !== null) return err(unknownHelper());
+          const job = await tx.production.findForUpdate(command.brandId, command.jobId);
+          if (job === undefined) return err(jobNotFound());
+          const now = deps.clock.now();
+          const said = helperProgress(job, command.attempt, now);
+          if (!said.ok) return said;
+          await tx.production.update(said.value.job);
+          // Only a line is recorded: a renewal alone is what every report does, unrecorded too.
+          if (said.value.added) {
+            expectOk(
+              await tx.effects.audit({
+                occurredAt: now,
+                actor: { type: 'agent', id: helper.id },
+                action: 'content.production_helper_progress',
+                target: { type: 'production_job', id: job.id },
+                metadata: {
+                  helperId: helper.id,
+                  jobId: job.id,
+                  brandId: job.brandId,
+                  attempts: job.attempts,
+                },
+              }),
+            );
+          }
+          return ok({ added: said.value.added });
+        },
+      ),
   };
 }
