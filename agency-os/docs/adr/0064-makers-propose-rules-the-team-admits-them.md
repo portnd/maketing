@@ -10,8 +10,7 @@
 ADR 0063 let every maker turn each fault a reviewer named into a rule (`rules/*.mjs`) or a line in
 the brand's `STANDARD.md`, so the next piece would pass. By 18 Dec 2026 makers had written nineteen
 rules for one brand: seven were wrong or dead, and one, a colour test for skin, pushed the shop's own
-photographs out of a piece. Research the founder asked for (`reports/วิธีผลิตคลิปให้ผ่านรอบแรก.md`, step
-7) found the same in the literature: an agent that stores its own lessons copies its mistakes
+photographs out of a piece. Research the founder asked for (`reports/วิธีผลิตคลิปให้ผ่านรอบแรก.md`, step 7) found the same in the literature: an agent that stores its own lessons copies its mistakes
 forward, and screening lessons before they are kept, and retiring the ones that never help, is what
 works. The founder's goal is a maker that passes the first time, which a growing pile of unproven
 rules works against.
