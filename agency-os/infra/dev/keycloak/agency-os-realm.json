@@ -1,6 +1,10 @@
 {
   "realm": "agency-os",
   "displayName": "Agency OS (local development)",
+  "loginTheme": "agency-os",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["th", "en"],
+  "defaultLocale": "th",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,

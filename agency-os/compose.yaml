@@ -112,6 +112,8 @@ services:
         aliases: [keycloak.localhost]
     volumes:
       - ./infra/dev/keycloak:/opt/keycloak/data/import:ro
+      # The sign-in look (ADR 0059); start-dev does not cache themes, so edits show on reload.
+      - ./infra/keycloak/themes/agency-os:/opt/keycloak/themes/agency-os:ro
     healthcheck:
       test:
         [
