@@ -16,7 +16,7 @@ These are the house's lines for a brand without a look of its own. When the bran
 - English headlines use words a Thai viewer knows at once: "NEW NAILS", never an idiom. The Thai line says the same thing plainly, 50 px or more.
 - Thai needs room above: line height 1.3 or more. Open every vowel and tone mark at full size. Never split a word.
 - At least 85% of a word's ink stands out 3:1 from what is behind it. If it does not, move the picture. No box, outline, glow or dark gradient to rescue it.
-- No word on the product, a hand or a face. Not even one letter on one nail.
+- No word on a nail, the product or a face. Not even one letter on one nail. The back of a hand may carry the Thai line, the tag or the accent word, clear of every nail (founder, 19 Dec 2026).
 
 ## Colour
 

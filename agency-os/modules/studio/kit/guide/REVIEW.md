@@ -36,7 +36,7 @@ Answer the questions from every file of the new piece that `key.json` lists unde
 **Nails and pictures**
 9. Real nails stand large within 5 seconds, every nail inside the frame, none altered or covered by words. (composition)
 10. Where the shop's nails are shown, they are the brightest, largest thing in the frame. (composition)
-11. Nothing collides: no word on a nail or across a face, the caption and tag clear of anything their own colour, nothing moving across them. (composition)
+11. Nothing collides: no word on a nail or across a face (words on the back of a hand, clear of every nail, are no fault: founder, 19 Dec 2026), the caption and tag clear of anything their own colour, nothing moving across them. (composition)
 12. At phone size, no step or halo on an outline, no old background inside a cut-out, no picture stretched past its size. A soft picture of the shop's own work is no fault. Before calling an edge cut, open the photograph itself (`pictures/<id>.jpg`): a straight edge the thing really has, such as a stiff ribbon or a box, is no fault. (finish)
 13. Skin looks like a healthy person in good light: not waxy, grey, blotchy or smeared. (finish)
 14. No page looks rougher or emptier than the A2 moment it stands for: no pasted inset, no empty band, no flat dead area. (composition)
