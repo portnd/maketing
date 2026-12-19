@@ -2,11 +2,20 @@ import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requestExtractionAction } from '../../../../../../app/actions';
-import { load, requireApi } from '../../../../../../server/request';
-import { Badge, Card, EmptyState } from '../../../../../../ui/components';
+import { load, membershipOf, requireApi } from '../../../../../../server/request';
+import {
+  Badge,
+  Card,
+  CHIP_CLASS,
+  EmptyState,
+  GO_CLASS,
+  Icon,
+  ICON,
+} from '../../../../../../ui/components';
 import { formatDateTime } from '../../../../../../ui/format';
 import { ActionButton } from '../../../../../../ui/forms/action-button';
 import { actorLabel, profileStatusLabel } from '../../../../../../ui/labels';
+import { profileGate, ProfileWaiting } from '../../../../../../ui/profile-gate';
 
 export const metadata: Metadata = { title: 'โปรไฟล์แบรนด์' };
 
@@ -20,34 +29,44 @@ export default async function ProfilesPage({
   const { tenantId, brandId } = await params;
   const base = `/t/${tenantId}/brands/${brandId}`;
   const here = `${base}/profiles`;
-  const api = await requireApi(here);
+  const [api, { permissions }] = await Promise.all([requireApi(here), membershipOf(tenantId)]);
   const profiles = await load(here, () => api.listProfiles(tenantId, brandId));
+  const gate = profileGate(profiles);
+  const mayApprove = permissions.includes('brand.profile.approve');
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <div className="lg:col-span-2">
+      <div className="space-y-6 lg:col-span-2">
+        {gate.state === 'draft' ? (
+          <ProfileWaiting gate={gate} profiles={here} mayApprove={mayApprove} />
+        ) : null}
         <Card title="เวอร์ชันของโปรไฟล์">
           {profiles.length === 0 ? (
             <EmptyState>ยังไม่มีโปรไฟล์ ร่างด้วย Claude จากเอกสารของแบรนด์ได้ (ดูวิธีทางขวา)</EmptyState>
           ) : (
             <ul className="divide-y divide-line">
-              {profiles.map((profile) => (
-                <li key={profile.version}>
-                  <Link
-                    href={`${here}/${String(profile.version)}`}
-                    className="flex flex-wrap items-center gap-3 py-3 hover:text-muted"
-                  >
+              {profiles.map((profile) => {
+                const waiting = profile.status === 'draft' && mayApprove;
+                return (
+                  <li key={profile.version} className="flex flex-wrap items-center gap-3 py-3">
                     <span className="font-medium">เวอร์ชัน {profile.version}</span>
                     <Badge tone={STATUS_TONE[profile.status]}>
                       {profileStatusLabel(profile.status)}
                     </Badge>
-                    <span className="ml-auto text-xs text-muted">
+                    <span className="text-xs text-muted">
                       สร้างโดย {actorLabel(profile.createdBy.type)} ·{' '}
                       {formatDateTime(profile.createdAt)}
                     </span>
-                  </Link>
-                </li>
-              ))}
+                    <Link
+                      href={`${here}/${String(profile.version)}`}
+                      className={`ml-auto ${waiting ? GO_CLASS : CHIP_CLASS}`}
+                    >
+                      {waiting ? 'ตรวจและอนุมัติ' : 'เปิดดู'}
+                      <Icon path={ICON.forward} className="size-4" />
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Card>
@@ -63,7 +82,7 @@ export default async function ProfilesPage({
           </p>
         </div>
         <details className="mt-4 text-sm">
-          <summary className="cursor-pointer text-muted">
+          <summary className={`${CHIP_CLASS} cursor-pointer text-muted`}>
             ให้ระบบร่างเอง (ต้องตั้งค่า API key ของ Anthropic บนเซิร์ฟเวอร์)
           </summary>
           <div className="mt-3">

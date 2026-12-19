@@ -7,6 +7,7 @@ import { formatDateTime } from '../../../../../../../ui/format';
 import { ActionButton } from '../../../../../../../ui/forms/action-button';
 import { IdeaPicker } from '../../../../../../../ui/forms/idea-picker';
 import { isOpen, LearnedView, WorkStatus, workTitle } from '../../../../../../../ui/production';
+import { profileGate, ProfileWaiting } from '../../../../../../../ui/profile-gate';
 
 export const metadata: Metadata = { title: 'สั่งผลิตชิ้นใหม่' };
 
@@ -25,10 +26,11 @@ export default async function NewContentPage({
     requireApi(`${content}/new`),
     membershipOf(tenantId),
   ]);
-  const [{ batch, research }, presence] = await load(`${content}/new`, () =>
+  const [{ batch, research }, presence, profiles] = await load(`${content}/new`, () =>
     Promise.all([
       api.contentProduction.ideas(tenantId, brandId),
       api.contentProduction.presence(tenantId),
+      api.listProfiles(tenantId, brandId),
     ]),
   );
   const mayWrite = permissions.includes('content.write');
@@ -59,6 +61,12 @@ export default async function NewContentPage({
         </div>
         {mayWrite && !thinking && batch !== null ? ask : null}
       </div>
+
+      <ProfileWaiting
+        gate={profileGate(profiles)}
+        profiles={`/t/${tenantId}/brands/${brandId}/profiles`}
+        mayApprove={permissions.includes('brand.profile.approve')}
+      />
 
       {research !== null && (thinking || research.status === 'blocked') ? (
         <Card title={workTitle(research)}>
