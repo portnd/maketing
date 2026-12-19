@@ -5,9 +5,13 @@ import {
   askForIdeas,
   cancelIdeas,
   cancelPiece,
+  connectHelper,
+  disconnectHelper,
   orderIdeas,
   orderPiece,
 } from './content-production-handlers';
+import { DEFAULT_HELPER_NAME } from './content-inputs';
+import { UNREACHABLE } from './form-state';
 
 const T = '01938f3e-0000-7000-8000-000000000001';
 const B = '01938f3e-0000-7000-8000-000000000002';
@@ -114,4 +118,81 @@ it('refuses forged ids before calling the API', async () => {
   ]);
   for (const { state } of outcomes) expect(state.status).toBe('error');
   for (const call of Object.values(calls)) expect(call).not.toHaveBeenCalled();
+});
+
+describe('connecting the computer that starts Claude', () => {
+  const SETTINGS = `/t/${T}/brands/${B}/settings`;
+  const named = (name?: string) => {
+    const form = new FormData();
+    if (name !== undefined) form.set('name', name);
+    return form;
+  };
+  const helperApi = (connect: () => Promise<unknown>, disconnect = () => Promise.resolve()) => {
+    const contentProduction = {
+      connectHelper: vi.fn(connect),
+      disconnectHelper: vi.fn(disconnect),
+    };
+    return { api: { contentProduction } as unknown as ApiClient, ...contentProduction };
+  };
+  const key = 'k'.repeat(43);
+
+  it('hands the key back once, and names a computer nobody named', async () => {
+    const { api, connectHelper: connect } = helperApi(() =>
+      Promise.resolve({ id: J, name: 'Mac ที่ออฟฟิศ', token: key }),
+    );
+    expect(await connectHelper(api, T, B, named('  Mac ที่ออฟฟิศ '))).toEqual({
+      state: {
+        status: 'connected',
+        message: 'เชื่อม "Mac ที่ออฟฟิศ" แล้ว',
+        name: 'Mac ที่ออฟฟิศ',
+        token: key,
+      },
+      revalidate: SETTINGS,
+    });
+    expect(connect).toHaveBeenLastCalledWith(T, 'Mac ที่ออฟฟิศ');
+    await connectHelper(api, T, B, named());
+    expect(connect).toHaveBeenLastCalledWith(T, DEFAULT_HELPER_NAME);
+  });
+
+  it('refuses a name that is too long or on two lines, and a stale page', async () => {
+    const { api, connectHelper: connect } = helperApi(() => Promise.resolve({}));
+    for (const name of ['x'.repeat(81), 'Mac\nMini']) {
+      expect((await connectHelper(api, T, B, named(name))).state).toMatchObject({
+        status: 'error',
+        fieldErrors: { name: expect.any(String) as string },
+      });
+    }
+    expect((await connectHelper(api, 'x', B, named('Mac'))).state.status).toBe('error');
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it('says plainly when ten are connected, or what else went wrong', async () => {
+    const full = helperApi(() =>
+      Promise.reject(new ApiProblem(409, 'CONFLICT', 'req-1', 'too_many_helpers')),
+    );
+    expect((await connectHelper(full.api, T, B, named('Mac'))).state).toEqual({
+      status: 'error',
+      message: 'เชื่อมได้สูงสุด 10 เครื่อง เลิกเชื่อมเครื่องที่ไม่ใช้ก่อน',
+    });
+    const refused = helperApi(() => Promise.reject(new ApiProblem(403, 'FORBIDDEN', 'req-2')));
+    expect((await connectHelper(refused.api, T, B, named('Mac'))).state).toEqual({
+      status: 'error',
+      message: 'คุณไม่มีสิทธิ์ทำรายการนี้ (รหัสอ้างอิง req-2)',
+    });
+    const down = helperApi(() => Promise.reject(new Error('socket hang up')));
+    expect((await connectHelper(down.api, T, B, named('Mac'))).state).toEqual({
+      status: 'error',
+      message: UNREACHABLE,
+    });
+  });
+
+  it('disconnects a computer and shows the settings again', async () => {
+    const { api, disconnectHelper: disconnect } = helperApi(() => Promise.resolve({}));
+    expect(await disconnectHelper(api, T, B, J)).toEqual({
+      state: { status: 'success', message: 'เลิกเชื่อมแล้ว' },
+      revalidate: SETTINGS,
+    });
+    expect(disconnect).toHaveBeenCalledWith(T, J);
+    expect((await disconnectHelper(api, T, B, 'nope')).state.status).toBe('error');
+  });
 });

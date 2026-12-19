@@ -42,15 +42,16 @@ export default async function ContentPage({
   const stage = parseStage(query['stage']);
   const base = `/t/${tenantId}/brands/${brandId}/content`;
   const [api, { permissions }] = await Promise.all([requireApi(base), membershipOf(tenantId)]);
-  const [items, channels, jobs] = await load(base, () =>
+  const [items, channels, jobs, presence] = await load(base, () =>
     Promise.all([
       api.listContent(tenantId, brandId, archived ? 'archived' : undefined),
       api.contentPublishing.channels(tenantId, brandId),
       archived ? [] : api.contentProduction.queue(tenantId, brandId),
+      archived ? null : api.contentProduction.presence(tenantId),
     ]),
   );
   const itemHref = (id: string) => `${base}/${id}`;
-  if (archived) {
+  if (archived || presence === null) {
     return (
       <Card title="คอนเทนต์ในคลัง">
         <ContentArchive items={items} itemHref={itemHref} />
@@ -87,7 +88,7 @@ export default async function ContentPage({
         jobs={jobs}
         titleOf={(id) => items.find((item) => item.id === id)?.title}
         base={base}
-        now={new Date()}
+        presence={presence}
       />
       {channels.problems.length === 0 ? null : (
         <Card title="โพสต์ที่ต้องดู">

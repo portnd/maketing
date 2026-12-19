@@ -183,6 +183,31 @@ export {
   type ProductionService,
 } from './application/production-service.js';
 export {
+  createProductionHelperService,
+  DEFAULT_HELPER_HOLD_MS,
+  DEFAULT_HELPER_INTERVAL_MS,
+  MAX_CONNECTED_HELPERS,
+  type ConnectedHelper,
+  type HelperIdentity,
+  type ProductionHelperService,
+  type QueuePresence,
+} from './application/production-helper-service.js';
+export type { HelperKeys, Pause, SecureRandom } from './application/production-ports.js';
+export {
+  HELPER_ONLINE_MS,
+  MAX_HELPER_DISK_GB,
+  MAX_HELPER_NAME_CHARS,
+  MAX_HELPER_RUNNING,
+  MAX_WAITING_FOR_HELPER,
+  type HelperHeartbeat,
+  type HelperPresence,
+  type HelperToken,
+  type ProductionHelper,
+  type ProductionHelperId,
+} from './domain/production-helper.js';
+export { createKyselyHelperKeys } from './infrastructure/kysely-production-helpers.js';
+export { timerPause } from './infrastructure/timer-pause.js';
+export {
   createWorkshopService,
   WORKSHOP_LIST,
   type HouseFile,

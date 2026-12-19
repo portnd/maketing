@@ -1,14 +1,21 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { IdeaBatch, ProductionJob } from '../server/api/content-production-client';
-import { formatDateTime, formatTime } from './format';
+import type {
+  HelperPresence,
+  IdeaBatch,
+  ProductionJob,
+} from '../server/api/content-production-client';
+import { formatTime } from './format';
 import { styleName } from './content-labels';
 import { AutoRefresh } from './forms/auto-refresh';
 
-/** What Claude is doing with an order (ADR 0058), in the words of the people who wait for it. */
+/** What Claude is doing with an order (ADRs 0058, 0062), in the words of those who wait. */
 
-/** The queue is looked at every half hour; after this long something is switched off. */
-const LATE_MS = 45 * 60 * 1000;
+/** Below this much free disk the computer does not start new work. */
+export const LOW_DISK_GB = 15;
+
+const OFFLINE = 'เครื่องที่มี Claude ยังไม่ได้เปิด เปิดเครื่องแล้วงานจะเริ่มเอง';
+const LOW_DISK = 'ดิสก์ของเครื่องที่ทำงานใกล้เต็ม งานจะยังไม่เริ่มจนกว่าจะเคลียร์พื้นที่';
 
 const WORKING: Readonly<Record<ProductionJob['kind'], string>> = {
   ideas: 'Claude กำลังคิดคอนเทนต์ใหม่',
@@ -19,8 +26,44 @@ const WORKING: Readonly<Record<ProductionJob['kind'], string>> = {
 export const isOpen = (job: Pick<ProductionJob, 'status'> | null): boolean =>
   job?.status === 'queued' || job?.status === 'working';
 
-const isLate = (job: ProductionJob, now: Date): boolean =>
-  job.status === 'queued' && now.getTime() - Date.parse(job.requestedAt) > LATE_MS;
+/** Why waiting work does not start, when something stops it: the computer is off or full. */
+export function holdUp(presence: HelperPresence): string | undefined {
+  if (!presence.online) return OFFLINE;
+  if (presence.diskFreeGb !== undefined && presence.diskFreeGb < LOW_DISK_GB) return LOW_DISK;
+  return undefined;
+}
+
+/** How many runs the computer has going, said only while it is on. */
+const busyLine = (presence: HelperPresence): string | undefined =>
+  presence.online && presence.running !== undefined && presence.running > 0
+    ? `Claude กำลังทำ ${String(presence.running)} งาน`
+    : undefined;
+
+/** The order's place among the workspace's waiting orders, oldest first; 0 when not waiting. */
+export const placeInLine = (job: Pick<ProductionJob, 'id'>, presence: HelperPresence): number =>
+  presence.waitingJobIds.indexOf(job.id) + 1;
+
+/** What a waiting order is held up by, or where it stands in line. */
+function WaitingLines({
+  job,
+  presence,
+}: {
+  readonly job: ProductionJob;
+  readonly presence: HelperPresence;
+}): ReactNode {
+  const stopped = holdUp(presence);
+  const place = placeInLine(job, presence);
+  const lines = [
+    stopped ?? (place > 1 ? `รอคิว ลำดับที่ ${String(place)}` : 'ส่งให้ Claude แล้ว เริ่มทำทันที'),
+    stopped !== undefined && place > 1 ? `รอคิว ลำดับที่ ${String(place)}` : undefined,
+    busyLine(presence),
+  ].filter((line) => line !== undefined);
+  return lines.map((line, index) => (
+    <p key={line} className={index === 0 && stopped !== undefined ? 'text-warn' : 'text-muted'}>
+      {line}
+    </p>
+  ));
+}
 
 export function workTitle(job: ProductionJob): string {
   if (job.status === 'queued') return 'รอ Claude มารับงาน';
@@ -31,22 +74,16 @@ export function workTitle(job: ProductionJob): string {
 /** One order: where it is, what was done so far, and what is missing when it stopped. */
 export function WorkStatus({
   job,
-  now,
+  presence,
 }: {
   readonly job: ProductionJob;
-  /** The time of the request. */
-  readonly now: Date;
+  /** Whether the computer that starts Claude is on, read with the order. */
+  readonly presence: HelperPresence;
 }): ReactNode {
   return (
     <div className="space-y-3">
       {isOpen(job) ? <AutoRefresh everyMs={10_000} /> : null}
-      {job.status === 'queued' ? (
-        <p className={isLate(job, now) ? 'text-warn' : 'text-muted'}>
-          {isLate(job, now)
-            ? 'รอนานกว่าปกติ คอมพิวเตอร์หรือแอป Claude อาจปิดอยู่'
-            : `สั่งเมื่อ ${formatDateTime(job.requestedAt)} Claude จะมารับภายในครึ่งชั่วโมง`}
-        </p>
-      ) : null}
+      {job.status === 'queued' ? <WaitingLines job={job} presence={presence} /> : null}
       {job.status === 'blocked' ? (
         <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 whitespace-pre-line text-warn">
           {job.note}
@@ -98,18 +135,20 @@ export function QueueSummary({
   jobs,
   titleOf,
   base,
-  now,
+  presence,
 }: {
   readonly jobs: readonly ProductionJob[];
   readonly titleOf: (itemId: string) => string | undefined;
   /** The content page's address. */
   readonly base: string;
-  /** The time of the request. */
-  readonly now: Date;
+  /** Whether the computer that starts Claude is on, read with the queue. */
+  readonly presence: HelperPresence;
 }): ReactNode {
   if (jobs.length === 0) return null;
   const shown = jobs.filter((job) => job.status !== 'queued');
   const waiting = jobs.filter((job) => job.status === 'queued');
+  const stopped = holdUp(presence);
+  const busy = busyLine(presence);
   return (
     <section
       aria-label="งานของ Claude"
@@ -133,11 +172,10 @@ export function QueueSummary({
           );
         })}
         {waiting.length === 0 ? null : (
-          <li className={waiting.some((job) => isLate(job, now)) ? 'text-warn' : 'text-muted'}>
-            รอ Claude มารับ {waiting.length} งาน
-            {waiting.some((job) => isLate(job, now))
-              ? ' นานกว่าปกติ คอมพิวเตอร์หรือแอป Claude อาจปิดอยู่'
-              : ''}
+          <li className={stopped === undefined ? 'text-muted' : 'text-warn'}>
+            {stopped === undefined
+              ? `ส่งให้ Claude แล้ว ${String(waiting.length)} งาน · ${busy ?? 'เริ่มทำทันที'}`
+              : `รอ ${String(waiting.length)} งาน · ${stopped}`}
           </li>
         )}
       </ul>

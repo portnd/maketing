@@ -169,6 +169,14 @@ const app = await buildApp({
     report: unused,
     plan: unused,
   },
+  contentProductionHelpers: {
+    connect: unused,
+    revoke: unused,
+    list: unused,
+    presence: unused,
+    authenticate: unused,
+    wait: unused,
+  },
   contentWorkshop: {
     describe: unused,
     createDownload: unused,

@@ -510,6 +510,66 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/public/production-helper/wait': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Wait for a production order, as a connected computer
+     * @description Send `Authorization: Helper <key>` from POST …/content/production/helpers; any other, unknown or revoked key is 401 with nothing more. Records the report at once, then answers as soon as an order waits (queued, or taken by a worker that went silent), oldest first, at most five. Otherwise the question is held up to 25 seconds and answered with no jobs. Start one Claude run per answer and ask again; at most ten questions a minute.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            diskFreeGb: number;
+            running: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              jobs: {
+                /** Format: uuid */
+                brandId: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Missing on an order for ideas
+                 */
+                itemId?: string;
+                /** @enum {string} */
+                kind: 'ideas' | 'make' | 'fix';
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}': {
     parameters: {
       query?: never;
@@ -25812,6 +25872,188 @@ export type paths = {
     put?: never;
     post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/content/production/helper': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Whether a computer that starts Claude is on, and how it is
+     * @description Online when a connected computer asked within the last 45 seconds. `lastSeenAt`, `diskFreeGb` and `running` are what the one that asked last said; missing when none ever asked. `waitingJobIds` are the orders a worker could take now, oldest first.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              diskFreeGb?: number;
+              /** Format: date-time */
+              lastSeenAt?: string;
+              online: boolean;
+              /** @description Claude runs going on that computer */
+              running?: number;
+              waitingJobIds: string[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/content/production/helpers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The workspace's connected computers
+     * @description First connected first; revoked ones are left out.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              helpers: {
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: date-time
+                 * @description Missing until the computer first asked
+                 */
+                lastSeenAt?: string;
+                name: string;
+                /** @description Asked within the last 45 seconds */
+                online: boolean;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Connect a computer that starts Claude when an order waits
+     * @description Answers with the key once: it is never shown again. The key only waits for orders (POST /v1/public/production-helper/wait). 409 `too_many_helpers` at ten connected.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            name: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: uuid */
+              id: string;
+              name: string;
+              /** @description Send as `Authorization: Helper <token>`; shown only here */
+              token: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/content/production/helpers/{helperId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Disconnect a computer: its key stops working at once
+     * @description Disconnecting one twice is fine; 404 for a computer the workspace never had.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          helperId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
     options?: never;
     head?: never;
     patch?: never;

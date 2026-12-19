@@ -50,6 +50,9 @@ import {
   createMetaChannelDirectory,
   createIdeaService,
   createProductionService,
+  createProductionHelperService,
+  createKyselyHelperKeys,
+  timerPause,
   createPublishingService,
   createKyselyContentUnitOfWork,
   createContentReportingFacts,
@@ -125,6 +128,7 @@ import { createContentWorkshopAdapter } from './adapters/content-workshop.js';
 import { createContentMediaAdapter } from './adapters/content-media.js';
 import { createContentIdeasAdapter, createCustomerSource } from './adapters/content-ideas.js';
 import { createContentProductionAdapter } from './adapters/content-production.js';
+import { createContentProductionHelperAdapter } from './adapters/content-production-helpers.js';
 import { createContentPublishingAdapter } from './adapters/content-publishing.js';
 import { createContentAdapter, createContentBrandSource } from './adapters/content.js';
 import {
@@ -618,6 +622,16 @@ const app = await buildApp({
       brands: createContentBrandSource(brandBrain),
       ids: uuidV7Generator,
       clock: systemClock,
+    }),
+  ),
+  contentProductionHelpers: createContentProductionHelperAdapter(
+    createProductionHelperService({
+      uow: contentUow,
+      keys: createKyselyHelperKeys(db),
+      ids: uuidV7Generator,
+      clock: systemClock,
+      random: secureRandom,
+      pause: timerPause,
     }),
   ),
   contentIdeas: createContentIdeasAdapter(

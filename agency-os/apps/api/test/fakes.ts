@@ -63,6 +63,7 @@ import { fakeContentMedia } from './content-media-fakes.js';
 import {
   fakeContentIdeas,
   fakeContentProduction,
+  fakeContentProductionHelpers,
   fakeContentWorkshop,
 } from './content-production-fakes.js';
 import { fakeContentPublishing } from './content-publishing-fakes.js';
@@ -1317,6 +1318,7 @@ export interface TestApi {
   contentPort: ReturnType<typeof fakeContent>;
   contentMediaPort: ReturnType<typeof fakeContentMedia>;
   contentProductionPort: ReturnType<typeof fakeContentProduction>;
+  contentProductionHelpersPort: ReturnType<typeof fakeContentProductionHelpers>;
   contentIdeasPort: ReturnType<typeof fakeContentIdeas>;
   contentWorkshopPort: ReturnType<typeof fakeContentWorkshop>;
   contentPublishingPort: ReturnType<typeof fakeContentPublishing>;
@@ -1369,6 +1371,7 @@ export async function createTestApi(
   const contentPort = fakeContent();
   const contentMediaPort = fakeContentMedia();
   const contentProductionPort = fakeContentProduction();
+  const contentProductionHelpersPort = fakeContentProductionHelpers(TENANT_A);
   const contentIdeasPort = fakeContentIdeas();
   const contentWorkshopPort = fakeContentWorkshop();
   const contentPublishingPort = fakeContentPublishing();
@@ -1420,6 +1423,8 @@ export async function createTestApi(
     content: contentPort,
     contentMedia: contentMediaPort,
     contentProduction: contentProductionPort,
+    contentProductionHelpers: contentProductionHelpersPort,
+    productionHelperWait: { holdMs: 5_000, intervalMs: 1_000 },
     contentIdeas: contentIdeasPort,
     contentWorkshop: contentWorkshopPort,
     contentPublishing: contentPublishingPort,
@@ -1442,6 +1447,7 @@ export async function createTestApi(
       },
       booking: { customerReadsPerMinute: 1_000 },
       invitations: { attemptsPerMinute: 1_000 },
+      productionHelpers: { callsPerMinute: 1_000 },
     },
     trustProxy: false,
   });
@@ -1455,6 +1461,7 @@ export async function createTestApi(
     contentPort,
     contentMediaPort,
     contentProductionPort,
+    contentProductionHelpersPort,
     contentIdeasPort,
     contentWorkshopPort,
     contentPublishingPort,

@@ -1612,6 +1612,59 @@ export interface ContentProductionPort {
   ): Promise<Result<ProductionJobDto, AppError>>;
 }
 
+/** A computer that starts Claude when an order waits (ADR 0058), as the console lists it. */
+export interface ProductionHelperDto {
+  readonly id: string;
+  readonly name: string;
+  readonly createdAt: string;
+  readonly lastSeenAt?: string;
+  readonly online: boolean;
+}
+
+/** Whether the workspace has a computer on, and where its waiting orders stand. */
+export interface HelperPresenceDto {
+  readonly online: boolean;
+  readonly lastSeenAt?: string;
+  readonly diskFreeGb?: number;
+  readonly running?: number;
+  /** The workspace's orders a worker could take now, oldest first, at most 100. */
+  readonly waitingJobIds: string[];
+}
+
+/** An order a helper is told about: enough to start Claude, nothing it could act on alone. */
+export interface WaitingJobDto {
+  readonly id: string;
+  readonly kind: 'ideas' | 'make' | 'fix';
+  readonly brandId: string;
+  readonly itemId?: string;
+}
+
+/** The helper a key belongs to, once the key was checked. */
+export interface HelperCaller {
+  readonly helperId: string;
+  readonly tenantId: TenantId;
+}
+
+export interface ContentProductionHelperPort {
+  /** The key is in this answer only. */
+  connect(
+    scope: TenantAccessScope,
+    name: string,
+  ): Promise<
+    Result<{ readonly id: string; readonly name: string; readonly token: string }, AppError>
+  >;
+  revoke(scope: TenantAccessScope, helperId: string): Promise<Result<void, AppError>>;
+  list(scope: TenantAccessScope): Promise<Result<ProductionHelperDto[], AppError>>;
+  presence(scope: TenantAccessScope): Promise<Result<HelperPresenceDto, AppError>>;
+  /** `UNAUTHENTICATED`, with nothing about why, for an unknown or revoked key. */
+  authenticate(token: string): Promise<Result<HelperCaller, AppError>>;
+  wait(
+    caller: HelperCaller,
+    heartbeat: { readonly running: number; readonly diskFreeGb: number },
+    options: { readonly signal: AbortSignal; readonly holdMs: number; readonly intervalMs: number },
+  ): Promise<Result<WaitingJobDto[], AppError>>;
+}
+
 export interface ContentMediaPort {
   listAssets(
     scope: TenantAccessScope,

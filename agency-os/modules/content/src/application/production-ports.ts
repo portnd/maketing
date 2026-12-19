@@ -2,6 +2,11 @@ import type { TenantId } from '@agency-os/kernel';
 import type { BrandId, ContentItemId } from '../domain/content-item.js';
 import type { ContentIdea, CustomerGroups, IdeaBatch, IdeaId } from '../domain/ideas.js';
 import type { ProductionJob, ProductionJobId, ProductionKind } from '../domain/production.js';
+import type {
+  HelperHeartbeat,
+  ProductionHelper,
+  ProductionHelperId,
+} from '../domain/production-helper.js';
 
 /** Production orders of the transaction's tenant (RLS, ADR 0058). */
 export interface ProductionJobStore {
@@ -33,7 +38,46 @@ export interface ProductionJobStore {
    * matter: waiting, being worked on, or blocked. Oldest order first, at most `limit`.
    */
   current(brandId: BrandId, limit: number): Promise<ProductionJob[]>;
+  /**
+   * Every brand's jobs a worker could take at `now`: queued, or working with a lease that ran out.
+   * Oldest order first, at most `limit`. Nothing is locked: this only says that work waits.
+   */
+  waiting(now: Date, limit: number): Promise<ProductionJob[]>;
 }
+
+/** The computers that start Claude when an order waits, of the transaction's tenant (RLS). */
+export interface ProductionHelperStore {
+  /** Only the SHA-256 of the key (lower-case hex) is stored. */
+  insert(helper: ProductionHelper, tokenSha256: string, at: Date): Promise<void>;
+  /** Helpers that were not revoked, the first connected first, at most `limit`. */
+  connected(limit: number): Promise<ProductionHelper[]>;
+  /** Locked for the rest of the transaction. */
+  findForUpdate(id: ProductionHelperId): Promise<ProductionHelper | undefined>;
+  revoke(id: ProductionHelperId, at: Date): Promise<void>;
+  /** Writes down what the helper said at `at`; false when it was revoked meanwhile. */
+  recordSeen(id: ProductionHelperId, heartbeat: HelperHeartbeat, at: Date): Promise<boolean>;
+}
+
+/** Which helper a key belongs to, looked up before the tenant is known (its own transaction). */
+export interface HelperKeys {
+  /** The helper whose key hashes to `tokenSha256` (lower-case hex), revoked or not. */
+  find(tokenSha256: string): Promise<
+    | {
+        readonly id: ProductionHelperId;
+        readonly tenantId: TenantId;
+        readonly revoked: boolean;
+      }
+    | undefined
+  >;
+}
+
+/** Cryptographically secure random bytes (node:crypto in production, fixed bytes in tests). */
+export interface SecureRandom {
+  bytes(length: number): Uint8Array;
+}
+
+/** Waits `ms`; resolves false at once when `signal` aborts (the caller went away). */
+export type Pause = (ms: number, signal: AbortSignal) => Promise<boolean>;
 
 /** Ideas of the transaction's tenant (RLS, ADR 0058). */
 export interface IdeaStore {

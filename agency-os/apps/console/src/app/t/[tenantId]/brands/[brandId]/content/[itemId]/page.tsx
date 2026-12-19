@@ -114,13 +114,14 @@ export default async function ContentItemPage({
   const content = `/t/${tenantId}/brands/${brandId}/content`;
   const here = `${content}/${itemId}`;
   const [api, { permissions }] = await Promise.all([requireApi(here), membershipOf(tenantId)]);
-  const [item, files, mediaReview, publishing, job] = await load(here, () =>
+  const [item, files, mediaReview, publishing, job, presence] = await load(here, () =>
     Promise.all([
       api.getContent(tenantId, brandId, itemId),
       api.contentMedia.itemMedia(tenantId, brandId, itemId),
       api.contentMedia.review(tenantId, brandId, itemId),
       api.contentPublishing.item(tenantId, brandId, itemId),
       api.contentProduction.job(tenantId, brandId, itemId),
+      api.contentProduction.presence(tenantId),
     ]),
   );
   const can = (action: string) => (item.allowedActions as readonly string[]).includes(action);
@@ -187,7 +188,7 @@ export default async function ContentItemPage({
             >
               <div className="space-y-4">
                 {job !== null && (claudeHasIt || stuck) ? (
-                  <WorkStatus job={job} now={new Date()} />
+                  <WorkStatus job={job} presence={presence} />
                 ) : null}
                 {claudeHasIt ? (
                   <ActionButton

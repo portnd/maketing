@@ -635,6 +635,20 @@ export interface ContentMediaReviews {
   tenant_id: string;
 }
 
+export interface ContentProductionHelpers {
+  created_at: Timestamp;
+  created_by: string;
+  disk_free_gb: Numeric | null;
+  id: string;
+  last_seen_at: Timestamp | null;
+  name: string;
+  revoked_at: Timestamp | null;
+  running: Int8 | null;
+  tenant_id: string;
+  token_sha256: Buffer;
+  updated_at: Timestamp;
+}
+
 export interface ContentProductionJobs {
   attempts: Generated<Int8>;
   brand_id: string;
@@ -1918,6 +1932,7 @@ export interface DB {
   'content.items': ContentItems;
   'content.media_assets': ContentMediaAssets;
   'content.media_reviews': ContentMediaReviews;
+  'content.production_helpers': ContentProductionHelpers;
   'content.production_jobs': ContentProductionJobs;
   'content.publications': ContentPublications;
   'content.workshop_files': ContentWorkshopFiles;

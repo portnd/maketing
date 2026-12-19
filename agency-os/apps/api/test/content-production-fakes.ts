@@ -1,7 +1,11 @@
-import { ok, type AppError } from '@agency-os/kernel';
+import { AppError, ok } from '@agency-os/kernel';
 import type {
   ContentIdeasPort,
+  ContentProductionHelperPort,
   ContentProductionPort,
+  HelperCaller,
+  HelperPresenceDto,
+  WaitingJobDto,
   ContentWorkshopPort,
   IdeaBoardDto,
   ProductionJobDto,
@@ -172,6 +176,90 @@ export function fakeContentWorkshop() {
       port.received = '';
       for await (const chunk of body) port.received += Buffer.from(chunk).toString('utf8');
       return answer('acceptUpload', [ticket], file);
+    },
+  };
+  return Object.assign(port, methods);
+}
+
+export const HELPER_1 = '00000000-0000-7000-8000-0000000000f7';
+/** A well-formed key the fake knows; any other is unknown. */
+export const HELPER_KEY = 'k'.repeat(43);
+
+export const helperPresenceDto = (): HelperPresenceDto => ({
+  online: true,
+  lastSeenAt: '2026-12-19T03:00:00.000Z',
+  diskFreeGb: 120.5,
+  running: 1,
+  waitingJobIds: [JOB_1],
+});
+
+export const waitingJobDto = (): WaitingJobDto => ({
+  id: JOB_1,
+  kind: 'make',
+  brandId: '00000000-0000-7000-8000-0000000000b1',
+  itemId: '00000000-0000-7000-8000-0000000000c1',
+});
+
+/**
+ * Scripted helpers that record their calls; `next` fails the next call once. `wait` answers what
+ * `arrive` resolves with, or no jobs when the caller goes away first.
+ */
+export function fakeContentProductionHelpers(tenantId: HelperCaller['tenantId']) {
+  const port = {
+    calls: [] as { method: keyof ContentProductionHelperPort; args: unknown[] }[],
+    next: undefined as { ok: false; error: AppError } | undefined,
+    /** What the key HELPER_KEY belongs to. */
+    caller: { helperId: HELPER_1, tenantId } as HelperCaller,
+    /** Settles a waiting question; replaced by each call to `wait`. */
+    arrive: (_jobs: WaitingJobDto[]): void => {
+      // Replaced by each call to `wait`.
+    },
+    /** Whether the last question saw its caller go away. */
+    abandoned: false,
+    /** Resolves when a question started waiting. */
+    waiting: Promise.resolve(),
+  };
+  const answer = <T>(method: keyof ContentProductionHelperPort, args: unknown[], value: T) => {
+    port.calls.push({ method, args });
+    const failure = port.next;
+    port.next = undefined;
+    return Promise.resolve(failure ?? ok(value));
+  };
+  let started = (): void => {
+    // Replaced as soon as the promise below exists.
+  };
+  port.waiting = new Promise((resolve) => (started = resolve));
+  const methods: ContentProductionHelperPort = {
+    connect: (...args) => answer('connect', args, { id: HELPER_1, name: 'Mac', token: HELPER_KEY }),
+    revoke: (...args) => answer('revoke', args, undefined),
+    list: (...args) =>
+      answer('list', args, [
+        { id: HELPER_1, name: 'Mac', createdAt: '2026-12-19T02:00:00.000Z', online: false },
+      ]),
+    presence: (...args) => answer('presence', args, helperPresenceDto()),
+    authenticate: (token) =>
+      Promise.resolve(
+        token === HELPER_KEY
+          ? ok(port.caller)
+          : { ok: false as const, error: new AppError('UNAUTHENTICATED', 'Unknown helper') },
+      ),
+    wait(caller, heartbeat, options) {
+      port.calls.push({ method: 'wait', args: [caller, heartbeat, options] });
+      const failure = port.next;
+      port.next = undefined;
+      if (failure) return Promise.resolve(failure);
+      return new Promise((resolve) => {
+        port.abandoned = false;
+        port.arrive = (jobs) => {
+          resolve(ok(jobs));
+        };
+        options.signal.addEventListener('abort', () => {
+          port.abandoned = true;
+          resolve(ok([]));
+        });
+        started();
+        port.waiting = new Promise((next) => (started = next));
+      });
     },
   };
   return Object.assign(port, methods);

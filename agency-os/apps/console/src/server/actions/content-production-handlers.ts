@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import type { ApiClient } from '../api/client';
+import { ApiProblem, problemMessage } from '../api/problem';
 import { contentPath } from './content-handlers';
-import { ORDER_STYLES } from './content-inputs';
-import { attempt, type FormState } from './form-state';
+import { DEFAULT_HELPER_NAME, ORDER_STYLES } from './content-inputs';
+import { attempt, field, invalidForm, UNREACHABLE, type FormState } from './form-state';
 import type { Outcome } from './handlers';
 import { id } from './inputs';
 
@@ -86,4 +87,80 @@ export async function cancelPiece(api: ApiClient, ...raw: readonly unknown[]): P
     'ยกเลิกแล้ว',
   );
   return { state, revalidate: `${contentPath(tenantId, brandId)}/${itemId}` };
+}
+
+// The computers that start Claude as soon as an order waits (ADR 0062).
+
+const helperName = z
+  .string()
+  .trim()
+  .max(80, 'ชื่อเครื่องยาวได้ไม่เกิน 80 ตัวอักษร')
+  .refine((name) => !/\p{Cc}/u.test(name), 'ชื่อเครื่องต้องอยู่ในบรรทัดเดียว')
+  .transform((name) => (name === '' ? DEFAULT_HELPER_NAME : name));
+const helperForm = z.object({ name: helperName });
+
+/** A form state that can carry a computer's key, to show (and copy) only this once. */
+export type HelperKeyState =
+  | FormState
+  | {
+      readonly status: 'connected';
+      readonly message: string;
+      readonly name: string;
+      readonly token: string;
+    };
+
+export interface HelperKeyOutcome {
+  readonly state: HelperKeyState;
+  readonly revalidate?: string;
+}
+
+/** Where the computers are listed: the brand's settings (the workspace has no settings page). */
+export const helperSettingsPath = (tenantId: string, brandId: string): string =>
+  `/t/${tenantId}/brands/${brandId}/settings`;
+
+export async function connectHelper(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  form: FormData,
+): Promise<HelperKeyOutcome> {
+  const input = brandInput.safeParse([rawTenantId, rawBrandId]);
+  if (!input.success) return STALE;
+  const parsed = helperForm.safeParse({ name: field(form, 'name') });
+  if (!parsed.success) return { state: invalidForm(parsed.error) };
+  const { name } = parsed.data;
+  const [tenantId, brandId] = input.data;
+  try {
+    const connected = await api.contentProduction.connectHelper(tenantId, name);
+    return {
+      state: {
+        status: 'connected',
+        message: `เชื่อม "${connected.name}" แล้ว`,
+        name: connected.name,
+        token: connected.token,
+      },
+      revalidate: helperSettingsPath(tenantId, brandId),
+    };
+  } catch (error) {
+    const message = !(error instanceof ApiProblem)
+      ? UNREACHABLE
+      : error.reason === 'too_many_helpers'
+        ? 'เชื่อมได้สูงสุด 10 เครื่อง เลิกเชื่อมเครื่องที่ไม่ใช้ก่อน'
+        : problemMessage(error);
+    return { state: { status: 'error', message } };
+  }
+}
+
+export async function disconnectHelper(
+  api: ApiClient,
+  ...raw: readonly unknown[]
+): Promise<Outcome> {
+  const input = itemInput.safeParse(raw);
+  if (!input.success) return STALE;
+  const [tenantId, brandId, helperId] = input.data;
+  const state = await attempt(
+    () => api.contentProduction.disconnectHelper(tenantId, helperId),
+    'เลิกเชื่อมแล้ว',
+  );
+  return { state, revalidate: helperSettingsPath(tenantId, brandId) };
 }

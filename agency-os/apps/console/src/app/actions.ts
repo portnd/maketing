@@ -452,6 +452,30 @@ export async function cancelPieceAction(
   return finish(await production.cancelPiece(await requireApi('/'), tenantId, brandId, itemId));
 }
 
+/** Connects a computer that starts Claude; its key comes back in the state, only this once. */
+export async function connectHelperAction(
+  tenantId: string,
+  brandId: string,
+  _previous: production.HelperKeyState,
+  form: FormData,
+): Promise<production.HelperKeyState> {
+  const outcome = await production.connectHelper(await requireApi('/'), tenantId, brandId, form);
+  if (outcome.revalidate !== undefined) revalidatePath(outcome.revalidate);
+  return outcome.state;
+}
+
+export async function disconnectHelperAction(
+  tenantId: string,
+  brandId: string,
+  helperId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await production.disconnectHelper(await requireApi('/'), tenantId, brandId, helperId),
+  );
+}
+
 export async function orderIdeasAction(
   tenantId: string,
   brandId: string,

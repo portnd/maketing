@@ -1,15 +1,31 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ProductionJob } from '../server/api/content-production-client';
-import { isOpen, LearnedView, QueueSummary, WorkStatus, workTitle } from './production';
+import type { HelperPresence, ProductionJob } from '../server/api/content-production-client';
+import {
+  holdUp,
+  isOpen,
+  LearnedView,
+  placeInLine,
+  QueueSummary,
+  WorkStatus,
+  workTitle,
+} from './production';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 afterEach(cleanup);
 
 const AT = '2026-12-18T03:00:00.000Z';
-const after = (minutes: number) => new Date(Date.parse(AT) + minutes * 60_000);
-const NOW = after(10);
+/** A computer that is on, with room, doing nothing, and this order first in line. */
+const ON: HelperPresence = {
+  online: true,
+  lastSeenAt: AT,
+  diskFreeGb: 120,
+  running: 0,
+  waitingJobIds: ['j1'],
+};
+const OFF: HelperPresence = { ...ON, online: false };
+const presence = (over: Partial<HelperPresence> = {}): HelperPresence => ({ ...ON, ...over });
 const job = (over: Partial<ProductionJob> = {}): ProductionJob => ({
   id: 'j1',
   brandId: 'b',
@@ -48,7 +64,7 @@ describe('workTitle', () => {
 
 describe('WorkStatus', () => {
   it('lists what was done, with Thai times', () => {
-    render(<WorkStatus job={job({ status: 'working', takenAt: AT, steps })} now={NOW} />);
+    render(<WorkStatus job={job({ status: 'working', takenAt: AT, steps })} presence={ON} />);
     const done = screen.getAllByRole('listitem').map((line) => line.textContent);
     expect(done).toEqual(['10:05ดูผลโพสต์เก่า', '10:20สำรวจคู่แข่ง']);
   });
@@ -64,46 +80,92 @@ describe('WorkStatus', () => {
       material: ['รูปของร้าน'],
       facts: [],
     };
-    render(<WorkStatus job={job({ status: 'working', plan, steps })} now={NOW} />);
+    render(<WorkStatus job={job({ status: 'working', plan, steps })} presence={ON} />);
     expect(screen.getByText('ใบเสร็จที่พิมพ์แล้วหยุดที่ 750')).toBeTruthy();
   });
 
   it('names the style the piece is made in, and none for ideas', () => {
-    render(<WorkStatus job={job({ style: 'cutout-poster' })} now={NOW} />);
+    render(<WorkStatus job={job({ style: 'cutout-poster' })} presence={ON} />);
     expect(screen.getByText('สไตล์:').parentElement?.textContent).toBe('สไตล์: Cutout Poster');
     cleanup();
-    render(<WorkStatus job={job({ kind: 'ideas' })} now={NOW} />);
+    render(<WorkStatus job={job({ kind: 'ideas' })} presence={ON} />);
     expect(screen.queryByText(/สไตล์/)).toBeNull();
   });
 
   it('says it started before the first report', () => {
-    render(<WorkStatus job={job({ status: 'working', takenAt: AT })} now={NOW} />);
+    render(<WorkStatus job={job({ status: 'working', takenAt: AT })} presence={ON} />);
     expect(screen.getByText(/รับงานแล้วเมื่อ 10:00/)).toBeTruthy();
   });
 
-  it('warns when nobody came for too long', () => {
-    render(<WorkStatus job={job()} now={NOW} />);
-    expect(screen.getByText(/ภายในครึ่งชั่วโมง/)).toBeTruthy();
-    cleanup();
-    render(<WorkStatus job={job()} now={after(46)} />);
-    expect(screen.getByText(/แอป Claude อาจปิดอยู่/)).toBeTruthy();
+  it('says the work starts at once when the computer is on', () => {
+    render(<WorkStatus job={job()} presence={ON} />);
+    expect(screen.getByText('ส่งให้ Claude แล้ว เริ่มทำทันที')).toBeTruthy();
+  });
+
+  it('gives the place in line, and how much Claude already has', () => {
+    render(
+      <WorkStatus job={job()} presence={presence({ waitingJobIds: ['j0', 'j1'], running: 2 })} />,
+    );
+    expect(screen.getAllByText(/.+/, { selector: 'p' }).map((line) => line.textContent)).toEqual([
+      'รอคิว ลำดับที่ 2',
+      'Claude กำลังทำ 2 งาน',
+    ]);
+  });
+
+  it('says plainly when the computer is off, and keeps the place in line', () => {
+    render(
+      <WorkStatus job={job()} presence={{ ...OFF, running: 2, waitingJobIds: ['j0', 'j1'] }} />,
+    );
+    const lines = screen.getAllByText(/.+/, { selector: 'p' });
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'เครื่องที่มี Claude ยังไม่ได้เปิด เปิดเครื่องแล้วงานจะเริ่มเอง',
+      'รอคิว ลำดับที่ 2',
+    ]);
+    expect(lines[0]?.className).toBe('text-warn');
+  });
+
+  it('says why nothing starts when the disk is nearly full', () => {
+    render(<WorkStatus job={job()} presence={presence({ diskFreeGb: 14.9 })} />);
+    expect(screen.getByText('ดิสก์ของเครื่องที่ทำงานใกล้เต็ม งานจะยังไม่เริ่มจนกว่าจะเคลียร์พื้นที่')).toBeTruthy();
+  });
+
+  it('says nothing about waiting once Claude took the order', () => {
+    render(<WorkStatus job={job({ status: 'working', takenAt: AT })} presence={OFF} />);
+    expect(screen.queryByText(/ยังไม่ได้เปิด/)).toBeNull();
   });
 
   it('shows what is missing, and what was done before it stopped', () => {
-    render(<WorkStatus job={job({ status: 'blocked', note: 'ไม่มีรูปงานจริง', steps })} now={NOW} />);
+    render(
+      <WorkStatus job={job({ status: 'blocked', note: 'ไม่มีรูปงานจริง', steps })} presence={ON} />,
+    );
     expect(screen.getByRole('alert').textContent).toBe('ไม่มีรูปงานจริง');
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 });
 
+describe('holdUp and placeInLine', () => {
+  it('names what stops waiting work: off first, then a full disk', () => {
+    expect(holdUp(ON)).toBeUndefined();
+    expect(holdUp(presence({ diskFreeGb: 15 }))).toBeUndefined();
+    expect(holdUp(presence({ diskFreeGb: 14.9 }))).toMatch(/ดิสก์/);
+    expect(holdUp({ ...OFF, diskFreeGb: 1 })).toMatch(/ยังไม่ได้เปิด/);
+    expect(holdUp({ online: false, waitingJobIds: [] })).toMatch(/ยังไม่ได้เปิด/);
+  });
+
+  it('counts from one, and zero for an order that does not wait', () => {
+    expect(placeInLine(job({ id: 'j3' }), presence({ waitingJobIds: ['j1', 'j2', 'j3'] }))).toBe(3);
+    expect(placeInLine(job({ id: 'jx' }), ON)).toBe(0);
+  });
+});
+
 describe('QueueSummary', () => {
-  const show = (jobs: readonly ProductionJob[], now = NOW) =>
+  const show = (jobs: readonly ProductionJob[], helper = ON) =>
     render(
       <QueueSummary
         jobs={jobs}
         titleOf={(id) => (id === 'i1' ? 'เล็บสุภาพ' : undefined)}
         base="/content"
-        now={now}
+        presence={helper}
       />,
     );
 
@@ -126,12 +188,19 @@ describe('QueueSummary', () => {
       ['Claude กำลังคิดคอนเทนต์ใหม่', '/content/new'],
     ]);
     expect(screen.getByText('ไม่มีรูปงานจริง')).toBeTruthy();
-    expect(screen.getByText('รอ Claude มารับ 2 งาน')).toBeTruthy();
+    expect(screen.getByText('ส่งให้ Claude แล้ว 2 งาน · เริ่มทำทันที')).toBeTruthy();
   });
 
-  it('says when the queue stands still', () => {
-    show([job()], after(60));
-    expect(screen.getByText(/นานกว่าปกติ/)).toBeTruthy();
+  it('says how much Claude has going', () => {
+    show([job()], presence({ running: 3 }));
+    expect(screen.getByText('ส่งให้ Claude แล้ว 1 งาน · Claude กำลังทำ 3 งาน')).toBeTruthy();
+  });
+
+  it('says why the queue stands still', () => {
+    show([job()], OFF);
+    const line = screen.getByText(/รอ 1 งาน/);
+    expect(line.textContent).toBe('รอ 1 งาน · เครื่องที่มี Claude ยังไม่ได้เปิด เปิดเครื่องแล้วงานจะเริ่มเอง');
+    expect(line.className).toBe('text-warn');
   });
 });
 

@@ -20,6 +20,7 @@ import { mediaReviewStore } from './kysely-media-reviews.js';
 import { mediaAssetStore } from './kysely-media.js';
 import { workshopFileStore } from './kysely-workshop.js';
 import { productionJobStore } from './kysely-production.js';
+import { productionHelperStore } from './kysely-production-helpers.js';
 import { ideaStore } from './kysely-ideas.js';
 import { channelCredentials, publishingStore } from './kysely-publishing.js';
 import { narrow } from './narrow.js';
@@ -545,6 +546,7 @@ export function createKyselyContentUnitOfWork(deps: {
           media: mediaAssetStore(trx, scope.tenantId),
           mediaReviews: mediaReviewStore(trx, scope.tenantId),
           production: productionJobStore(trx, scope.tenantId),
+          helpers: productionHelperStore(trx, scope.tenantId),
           workshop: workshopFileStore(trx, scope.tenantId),
           ideas: ideaStore(trx, scope.tenantId),
           publishing: publishingStore(trx, scope.tenantId),

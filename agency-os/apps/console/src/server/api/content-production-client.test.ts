@@ -49,6 +49,36 @@ describe('content production client', () => {
     ]);
   });
 
+  it('reads, connects and disconnects the computers that start Claude', async () => {
+    const P = `/v1/tenants/${TENANT}/content/production`;
+    const presence = { online: false, waitingJobIds: [] };
+    const { api, calls } = fakeApi({ ...presence, helpers: [{ id: 'h' }], id: 'h', token: 'k' });
+    expect(await api.presence(TENANT)).toMatchObject(presence);
+    expect(await api.helpers(TENANT)).toEqual([{ id: 'h' }]);
+    expect(await api.connectHelper(TENANT, 'Mac')).toMatchObject({ id: 'h', token: 'k' });
+    expect(calls).toEqual([
+      `GET ${P}/helper`,
+      `GET ${P}/helpers`,
+      `POST ${P}/helpers {"name":"Mac"}`,
+    ]);
+  });
+
+  it('disconnects a computer, and says when it could not', async () => {
+    const helper = '00000000-0000-7000-8000-0000000000f7';
+    const gone = createApiClient({
+      baseUrl: new URL('http://api.internal:8080/'),
+      accessToken: 'token-123',
+      fetch: (request: Request) =>
+        Promise.resolve(
+          request.url.endsWith(helper)
+            ? new Response(null, { status: 204 })
+            : Response.json({ status: 404, code: 'NOT_FOUND' }, { status: 404 }),
+        ),
+    }).contentProduction;
+    await expect(gone.disconnectHelper(TENANT, helper)).resolves.toBeUndefined();
+    await expect(gone.disconnectHelper(TENANT, ITEM)).rejects.toMatchObject({ status: 404 });
+  });
+
   it('turns a refusal into a problem with its reason', async () => {
     const { api } = fakeApi(
       { status: 409, code: 'CONFLICT', details: { reason: 'not_queued' } },

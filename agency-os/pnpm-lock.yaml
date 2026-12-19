@@ -553,6 +553,8 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
+  apps/production-helper: {}
+
   apps/worker:
     dependencies:
       '@agency-os/agent-runtime':

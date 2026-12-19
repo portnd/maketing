@@ -197,6 +197,23 @@ export function productionJobStore(trx: ScopedTransaction, tenantId: TenantId): 
       );
     },
 
+    async waiting(now, limit) {
+      // The same rows nextFreeForUpdate takes from, through production_jobs_queue_idx.
+      const rows = await jobs()
+        .where('status', 'in', OPEN)
+        .where((eb) =>
+          eb.or([
+            eb('status', '=', 'queued'),
+            eb.and([eb('status', '=', 'working'), eb('lease_expires_at', '<=', now)]),
+          ]),
+        )
+        .orderBy('requested_at')
+        .orderBy('id')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => toJob(row, tenantId));
+    },
+
     async current(brandId, limit) {
       const newest = trx
         .selectFrom('content.production_jobs')

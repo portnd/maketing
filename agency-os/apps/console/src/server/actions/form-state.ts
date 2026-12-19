@@ -13,7 +13,8 @@ export type FormState =
 
 export const IDLE: FormState = { status: 'idle' };
 
-const UNREACHABLE = 'ไม่สามารถติดต่อระบบได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง';
+/** When the API could not be reached, or failed in a way that has no message of its own. */
+export const UNREACHABLE = 'ไม่สามารถติดต่อระบบได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง';
 const INVALID = 'กรุณาตรวจสอบข้อมูลที่กรอก';
 
 /** Turns a failed schema parse into per-field Thai messages (the schema carries them). */

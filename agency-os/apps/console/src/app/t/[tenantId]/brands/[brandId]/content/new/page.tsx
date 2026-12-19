@@ -25,8 +25,11 @@ export default async function NewContentPage({
     requireApi(`${content}/new`),
     membershipOf(tenantId),
   ]);
-  const { batch, research } = await load(`${content}/new`, () =>
-    api.contentProduction.ideas(tenantId, brandId),
+  const [{ batch, research }, presence] = await load(`${content}/new`, () =>
+    Promise.all([
+      api.contentProduction.ideas(tenantId, brandId),
+      api.contentProduction.presence(tenantId),
+    ]),
   );
   const mayWrite = permissions.includes('content.write');
   const left = (batch?.groups ?? []).flatMap((group) =>
@@ -60,7 +63,7 @@ export default async function NewContentPage({
       {research !== null && (thinking || research.status === 'blocked') ? (
         <Card title={workTitle(research)}>
           <div className="space-y-4">
-            <WorkStatus job={research} now={new Date()} />
+            <WorkStatus job={research} presence={presence} />
             {mayWrite && thinking ? (
               <ActionButton
                 action={cancelIdeasAction.bind(null, tenantId, brandId)}

@@ -105,6 +105,9 @@ import {
   createMediaReviewService,
   createIdeaService,
   createProductionService,
+  createProductionHelperService,
+  createKyselyHelperKeys,
+  timerPause,
   createMediaLinks,
   createPublishingService,
   createContentReportingFacts,
@@ -122,6 +125,7 @@ import { createContentMediaAdapter } from '../src/adapters/content-media.js';
 import { createContentIdeasAdapter, createCustomerSource } from '../src/adapters/content-ideas.js';
 import { createContentWorkshopAdapter } from '../src/adapters/content-workshop.js';
 import { createContentProductionAdapter } from '../src/adapters/content-production.js';
+import { createContentProductionHelperAdapter } from '../src/adapters/content-production-helpers.js';
 import { createContentPublishingAdapter } from '../src/adapters/content-publishing.js';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
 import {
@@ -575,6 +579,18 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           clock: fixedClock,
         }),
       ),
+      contentProductionHelpers: createContentProductionHelperAdapter(
+        createProductionHelperService({
+          uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+          keys: createKyselyHelperKeys(db),
+          ids: uuidV7Generator,
+          clock: fixedClock,
+          random: { bytes: (length) => new Uint8Array(randomBytes(length)) },
+          pause: timerPause,
+        }),
+      ),
+      // Short, so a held question is answered within the test.
+      productionHelperWait: { holdMs: 3_000, intervalMs: 50 },
       contentIdeas: createContentIdeasAdapter(
         createIdeaService({
           uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
@@ -2017,6 +2033,100 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       for (const part of [...pictures, 'feed-1.png', 'story-1.png', 'caption.txt', 'ทำเล็บเจล']) {
         expect(zip.rawPayload.includes(part)).toBe(true);
       }
+    });
+
+    it('starts Claude at once: a connected computer is told about an order made while it waits', async () => {
+      const owner = await seed('agency_owner');
+      const other = await seed('agency_owner');
+      const tenant = `/v1/tenants/${owner.tenantId}/content/production`;
+      const brands = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', brands, { name: 'Helper Brand' })).json<{
+        id: string;
+      }>().id;
+      const item = (
+        await call(owner.subject, 'POST', `${brands}/${brandId}/content/items`, {
+          format: 'caption',
+          channel: 'facebook',
+          audience: 'b2c',
+          language: 'th',
+          title: 'เล็บเจล',
+          body: 'ทำเล็บเจล',
+        })
+      ).json<{ id: string }>();
+
+      expect((await call(owner.subject, 'GET', `${tenant}/helper`)).json()).toEqual({
+        online: false,
+        waitingJobIds: [],
+      });
+      const connected = await call(owner.subject, 'POST', `${tenant}/helpers`, { name: 'Mac' });
+      expect(connected.statusCode).toBe(201);
+      const { id: helperId, token } = connected.json<{ id: string; token: string }>();
+      const wait = (key: string, payload = { running: 0, diskFreeGb: 42.5 }) =>
+        app.inject({
+          method: 'POST',
+          url: '/v1/public/production-helper/wait',
+          headers: { authorization: `Helper ${key}` },
+          payload,
+        });
+
+      // Nothing waits: the question is held, and answered once the console orders a piece.
+      const held = wait(token);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await call(owner.subject, 'PUT', `${brands}/${brandId}/content/items/${item.id}/production`);
+      const answered = await held;
+      expect(answered.statusCode).toBe(200);
+      const { jobs } = answered.json<{ jobs: { id: string }[] }>();
+      expect(jobs).toEqual([{ id: jobs[0]?.id, kind: 'make', brandId, itemId: item.id }]);
+
+      expect((await call(owner.subject, 'GET', `${tenant}/helper`)).json()).toEqual({
+        online: true,
+        lastSeenAt: NOW.toISOString(),
+        diskFreeGb: 42.5,
+        running: 0,
+        waitingJobIds: [jobs[0]?.id],
+      });
+      // Another workspace's people neither see nor disconnect this computer.
+      const elsewhere = `/v1/tenants/${other.tenantId}/content/production`;
+      expect((await call(other.subject, 'GET', `${elsewhere}/helper`)).json()).toMatchObject({
+        online: false,
+        waitingJobIds: [],
+      });
+      expect(
+        (await call(other.subject, 'DELETE', `${elsewhere}/helpers/${helperId}`)).statusCode,
+      ).toBe(404);
+
+      const list: unknown = (await call(owner.subject, 'GET', `${tenant}/helpers`)).json();
+      expect(list).toEqual({
+        helpers: [
+          {
+            id: helperId,
+            name: 'Mac',
+            createdAt: NOW.toISOString(),
+            lastSeenAt: NOW.toISOString(),
+            online: true,
+          },
+        ],
+      });
+      expect(JSON.stringify(list)).not.toContain(token);
+      expect(
+        (await call(owner.subject, 'DELETE', `${tenant}/helpers/${helperId}`)).statusCode,
+      ).toBe(204);
+      expect((await wait(token)).statusCode).toBe(401);
+      expect((await call(owner.subject, 'GET', `${tenant}/helpers`)).json()).toEqual({
+        helpers: [],
+      });
+      const { rows } = await withClient(adminUrl, (client) =>
+        client.query<{ action: string; metadata: unknown }>(
+          `SELECT action, metadata FROM core.audit_events
+            WHERE tenant_id = $1 AND action LIKE 'content.production_helper_%' ORDER BY seq`,
+          [owner.tenantId],
+        ),
+      );
+      expect(rows.map(({ action }) => action)).toEqual([
+        'content.production_helper_connected',
+        'content.production_helper_revoked',
+      ]);
+      expect(JSON.stringify(rows)).not.toContain(token);
     });
 
     it('runs content from draft to published with a review, guardrails, results and RLS', async () => {

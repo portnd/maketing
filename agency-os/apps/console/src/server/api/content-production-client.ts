@@ -14,6 +14,18 @@ export type ContentIdea = IdeaGroup['ideas'][number];
 export type ProductionJob =
   paths[`${typeof C}/production`]['get']['responses'][200]['content']['application/json']['jobs'][number];
 
+const P = '/v1/tenants/{tenantId}/content/production' as const;
+
+/** Whether a computer that starts Claude is on, and where the workspace's waiting orders stand. */
+export type HelperPresence =
+  paths[`${typeof P}/helper`]['get']['responses'][200]['content']['application/json'];
+/** A computer connected to start Claude when an order waits. */
+export type ProductionHelper =
+  paths[`${typeof P}/helpers`]['get']['responses'][200]['content']['application/json']['helpers'][number];
+/** A newly connected computer, with the key that is shown only this once. */
+export type ConnectedHelper =
+  paths[`${typeof P}/helpers`]['post']['responses'][201]['content']['application/json'];
+
 /** How a piece is arranged and paced, as a job names it; ideas have none. */
 export type ProductionStyle = NonNullable<ProductionJob['style']>;
 /** A style a piece may be ordered in now. */
@@ -54,6 +66,10 @@ export interface ContentProductionClient {
     ideaIds: readonly string[],
     style?: OrderStyle,
   ) => Promise<void>;
+  readonly presence: (tenantId: string) => Promise<HelperPresence>;
+  readonly helpers: (tenantId: string) => Promise<readonly ProductionHelper[]>;
+  readonly connectHelper: (tenantId: string, name: string) => Promise<ConnectedHelper>;
+  readonly disconnectHelper: (tenantId: string, helperId: string) => Promise<void>;
 }
 
 export function createContentProductionClient(client: Client<paths>): ContentProductionClient {
@@ -63,7 +79,22 @@ export function createContentProductionClient(client: Client<paths>): ContentPro
   const item = (tenantId: string, brandId: string, itemId: string) => ({
     params: { path: { tenantId, brandId, itemId } },
   });
+  const tenant = (tenantId: string) => ({ params: { path: { tenantId } } });
   return {
+    async presence(tenantId) {
+      return unwrap(await client.GET(`${P}/helper`, tenant(tenantId)));
+    },
+    async helpers(tenantId) {
+      return unwrap(await client.GET(`${P}/helpers`, tenant(tenantId))).helpers;
+    },
+    async connectHelper(tenantId, name) {
+      return unwrap(await client.POST(`${P}/helpers`, { ...tenant(tenantId), body: { name } }));
+    },
+    async disconnectHelper(tenantId, helperId) {
+      const path = { params: { path: { tenantId, helperId } } };
+      const { response, error } = await client.DELETE(`${P}/helpers/{helperId}`, path);
+      if (!response.ok) throw ApiProblem.from(response, error);
+    },
     async queue(tenantId, brandId) {
       return unwrap(await client.GET(`${C}/production`, brand(tenantId, brandId))).jobs;
     },
