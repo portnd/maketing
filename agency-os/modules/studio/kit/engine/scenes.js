@@ -234,8 +234,10 @@ W.cut = (() => {
   const grey = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) < 24;
   // near-white cloth melts a white box though it is faintly tinted (arms' lilac T-shirt, 228 204 230, dissolved the
   // white box and tag: founder's reviewers, 19 Dec 2026); skin is further from grey than that
+  // near white, shaded white cloth included (the gift piece's tag ended on a white sleeve in shade, 166,143,146,
+  // and read as one with it: founder's reviewer, 19 Dec 2026)
   const white = (r, g, b) =>
-    Math.max(r, g, b) - Math.min(r, g, b) < 36 && 0.2126 * r + 0.7152 * g + 0.0722 * b > 160;
+    Math.max(r, g, b) - Math.min(r, g, b) < 36 && 0.2126 * r + 0.7152 * g + 0.0722 * b > 135;
   const black = (r, g, b) => grey(r, g, b) && 0.2126 * r + 0.7152 * g + 0.0722 * b < 90;
   // a colour near the hex colour h; and whether two hex colours are near (a box of the ground's own colour melts
   // into the ground, founder's reviewer, 19 Dec 2026: the sky box on the hairbow page lost its left edge)
@@ -304,6 +306,10 @@ W.cut = (() => {
   };
   // what the words cost at a place: each box over its limit 10 (plus its share), within it only its share, a box
   // on a face 1e6. swap records which boxes took the brand's other colour
+  // while blame is a Set, each box over its limit says why in it, so a fault can name the box and the cause
+  // (a worker could not tell which box failed or that a nail was the cause, 19 Dec 2026)
+  let blame = null;
+  const named = (z) => ({ tag: 'the tag', line: 'the Thai line' })[z.name] || 'the accent word';
   const wordCost = (o, id, list, ox, oy, kk, aa, flip, swap, faceAt) =>
     list.reduce((a, z) => {
       const limit = z.limit ?? LOOK.melt;
@@ -316,13 +322,15 @@ W.cut = (() => {
         nails = Array.isArray(LIB[id].nailBox)
           ? boxOn(LIB[id].nailBox, ox, oy, kk, aa, flip)
           : null;
-      return (
-        a +
-        (m > limit ? 10 + m : m) +
-        ((face ? meets(z.r, face, -24) : faceAt && crosses(z.r, ...faceAt)) ? 1e6 : 0) +
+      const onFace = face ? meets(z.r, face, -24) : faceAt && crosses(z.r, ...faceAt),
         // no word on a nail (REVIEW 9, 11: the price box lay over Holiday's thumb nail, 19 Dec 2026)
-        (nails && meets(z.r, nails, z.none ? 0 : -30) ? 1e6 : 0)
-      );
+        onNail = nails && meets(z.r, nails, z.none ? 0 : -30);
+      if (blame) {
+        if (m > limit) blame.add(`${named(z)} melts into the picture`);
+        if (onFace) blame.add(`${named(z)} crosses a face`);
+        if (onNail) blame.add(`${named(z)} stands on a nail`);
+      }
+      return a + (m > limit ? 10 + m : m) + (onFace ? 1e6 : 0) + (onNail ? 1e6 : 0);
     }, 0);
   // what the Thai line, the tag and the accent word must not stand on, as rules/caption-box-on-ground measures
   // it: the ring from 6 to 30 px round each box, the boxes themselves left out, may hold little of the box's own
@@ -358,12 +366,18 @@ W.cut = (() => {
     if (c.accent) {
       const s = LOOK.accent.size,
         y = F.label - LOOK.accent.above - s * 1.25;
+      const m = s * 0.2;
       out.push({
-        r: [LOOK.accent.x, y, LOOK.accent.x + wide(c.accent, accentFace()) * s, y + s * 1.25],
-        // black ink needs 3:1 against what lies under it (stage.js stands()); the box round the word is mostly
-        // not ink, so a little dark in it is already a lot of dark under the letters
+        // black ink needs 3:1 against what lies under it (stage.js stands()), and air round it: nothing dark
+        // within a fifth of its size (the HMM. dot sat 2-4 px over a black glove: founder's reviewer, 19 Dec 2026)
+        r: [
+          LOOK.accent.x - m,
+          y - m,
+          LOOK.accent.x + wide(c.accent, accentFace()) * s + m,
+          y + s * 1.25 + m,
+        ],
         melt: (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 100,
-        limit: 0.02,
+        limit: 0.005,
         none: true,
       });
     }
@@ -509,6 +523,7 @@ W.cut = (() => {
         cutZoom = zc;
         // a page that could cut closer but loses its cut to the nails holds one frame too long
         const lost = c.cut !== 0 && z >= LOOK.step && zc < LOOK.step ? 1e5 : 0;
+        if (lost && blame) blame.add('the cut closer is lost to the nails');
         return (
           a +
           lost +
@@ -553,9 +568,21 @@ W.cut = (() => {
           for (const t of tries) {
             swapped = [{}, {}];
             cutZoom = z;
-            const n = cover(t.x, t.flip, spot, top + dy);
+            blame = new Set();
+            const n = cover(t.x, t.flip, spot, top + dy),
+              why = [...blame];
+            blame = null;
             if (n < best.n)
-              best = { n, words: wordsCost, ...t, spot, alt: swapped, top: top + dy, z: cutZoom };
+              best = {
+                n,
+                words: wordsCost,
+                why,
+                ...t,
+                spot,
+                alt: swapped,
+                top: top + dy,
+                z: cutZoom,
+              };
             if (n < 10) break search;
           }
     }
@@ -564,15 +591,18 @@ W.cut = (() => {
       swapped = [{}, {}];
       cutZoom = z;
       const sp = c.spot ? spots(c)[c.spot] : spots(c)[0];
-      const n = cover(c.x, !!c.flip, sp, top);
-      best = { ...best, spot: sp, n, words: wordsCost, alt: swapped, z: cutZoom };
+      blame = new Set();
+      const n = cover(c.x, !!c.flip, sp, top),
+        why = [...blame];
+      blame = null;
+      best = { ...best, spot: sp, n, words: wordsCost, why, alt: swapped, z: cutZoom };
     }
     const { x, flip, spot, alt } = best;
     // words that melt into cloth of their own colour or cross a face at every place tried are a fault the film
     // reports: the engine passed them as the least bad, and the reviewer failed them (19 Dec 2026)
     if (c.scene === 'page' && best.words >= 10 && best.n < 1e9)
       fault(
-        `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}): at every place tried the Thai line, the tag or the accent word melts into the picture or crosses a face, or the cut closer is lost to the nails`,
+        `${c.pic} (${F.h > F.w * 1.5 ? 'story' : 'feed'}): at every place tried ${best.why?.length ? best.why.join(', ') : 'the Thai line, the tag or the accent word melts into the picture or crosses a face, or the cut closer is lost to the nails'}`,
       );
     // a place that still shows a cut edge or puts a nail off the frame is a fault the film reports, not a choice
     const at0 = best.top ?? top,
@@ -838,6 +868,11 @@ W.cut = (() => {
     );
   };
   // a page of no words: the same picture closer still, the Thai line of the page before kept on
+  // a close that fills its frame with the photograph, its own background and all, rather than the cut-out
+  const bareClose = (c) => {
+    const p = LIB[c.pic] || {};
+    return !p.cut || p.close === 'photo' || p.finish?.body === 'FAIL';
+  };
   const close = (c) => {
     if (aimsOff(c))
       fault(
@@ -850,8 +885,7 @@ W.cut = (() => {
     // a torn edge with the ground through its notches when it is cut out in a close: it fills the frame as the
     // photograph it is instead, round its nails, no closer than its own pixels and every nail inside the frame
     // (founder's reviewer, 19 Dec 2026)
-    if (!p.cut || p.close === 'photo' || p.finish?.body === 'FAIL')
-      return photoClose(c, p, z, said);
+    if (bareClose(c)) return photoClose(c, p, z, said);
     // the picture comes closer round its focus, no closer than keeps every nail in the frame (push-in on top),
     // moved sideways just enough that a cut edge of its photograph lies off the frame
     const q = placed(c),
@@ -923,12 +957,16 @@ W.cut = (() => {
     scenes: spans.map((s) => [s.beats, s.from, s.to]),
     // a story of every page and close once its words are in, and the sign once it is whole
     // (a page that never cuts closer gives one: a second would be the same picture)
+    // (a close that shows the bare photograph gives none: a phone photo with a caption is no story beside A2,
+    // founder's reviewer, 19 Dec 2026; it stays in the film)
     keys: spans.flatMap((s) =>
-      s.scene === 'page'
-        ? s.cut === 0
-          ? [s.from + s.beats * 0.45]
-          : [s.from + s.beats * 0.45, s.from + s.beats * 0.85]
-        : [s.from + s.beats * (s.scene === 'sign' ? 0.85 : 0.6)],
+      s.scene === 'close' && bareClose(s)
+        ? []
+        : s.scene === 'page'
+          ? s.cut === 0
+            ? [s.from + s.beats * 0.45]
+            : [s.from + s.beats * 0.45, s.from + s.beats * 0.85]
+          : [s.from + s.beats * (s.scene === 'sign' ? 0.85 : 0.6)],
     ),
     feed: spans.filter((s) => s.scene === 'page').map((s) => s.from + s.beats * 0.45),
     draw(b) {

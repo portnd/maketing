@@ -416,14 +416,15 @@ test('a body cut by the edge of its photograph keeps that edge off the frame', (
 });
 
 test("cloth is judged in the colours the stage shows it in, through the picture's tone", () => {
-  // grey cloth (150) is lifted to white (195) by its tone: a white box there takes the other colour
+  // grey cloth (110) is lifted to near white (143, as a white sleeve in shade) by its tone: a white box there
+  // takes the other colour
   const run = (tone) => {
     const cloth = {
       kind: 'work',
       cut: true,
       h: 1600,
       tone,
-      sheet: sheet(1600, [0, 300, 1200, 1600], [150, 150, 150]),
+      sheet: sheet(1600, [0, 300, 1200, 1600], [110, 110, 110]),
     };
     const { world, calls } = load({
       lib: { h: cloth },
@@ -922,4 +923,72 @@ test('a faintly tinted near-white cloth melts a white box as white cloth does', 
   });
   world.draw(5);
   assert.equal(calls.find(([n]) => n === 'say')[3].bg, '#89ddfa');
+});
+
+test('a shaded white sleeve melts a white box as white cloth does (reviewer, 19 Dec 2026)', () => {
+  const shade = {
+    kind: 'stock',
+    subject: 'person',
+    cut: true,
+    h: 1600,
+    sheet: sheet(1600, [0, 300, 1200, 1600], [166, 143, 146]),
+  };
+  const { world, calls } = load({
+    lib: { h: shade },
+    look: { caption: { alt: '#89ddfa' } },
+    cut: [{ scene: 'page', beats: 10, pic: 'h', head: 'Hi', line: 'จองคิว', cut: 0 }],
+  });
+  world.draw(5);
+  assert.equal(calls.find(([n]) => n === 'say')[3].bg, '#89ddfa');
+});
+
+test('the accent word keeps a fifth of its size clear of anything dark (reviewer, 19 Dec 2026)', () => {
+  const dark = { ...person, sheet: sheet(2000, [300, 200, 900, 2000], [20, 20, 20]) };
+  const { world, calls } = load({
+    lib: { p: dark },
+    cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Hi', accent: 'hmm.', cut: 0 }],
+  });
+  const html = String(world.draw(5));
+  if (world.faults.length) return;
+  const [, , x, y, k, o] = calls.find(([n]) => n === 'pic'),
+    [dx, dy] = (html.match(/translate\((-?[\d.]+)px,(-?[\d.]+)px\)/) || [0, 0, 0])
+      .slice(1)
+      .map(Number),
+    xs = [300, 900].map((sx) => (o.flip ? x - (sx - o.at[0]) * k : x + (sx - o.at[0]) * k)),
+    body = [Math.min(...xs), y + (200 - o.at[1]) * k, Math.max(...xs), y + (2000 - o.at[1]) * k],
+    m = 150 * 0.2 - 1,
+    word = [60 + dx - m, 1212.5 + dy - m, 390 + dx + m, 1400 + dy + m];
+  assert.ok(
+    body[2] <= word[0] || body[0] >= word[2] || body[3] <= word[1] || body[1] >= word[3],
+    `body ${body.map(Math.round)} word ${word}`,
+  );
+});
+
+test('a close that shows the bare photograph gives no story; it stays in the film (reviewer, 19 Dec 2026)', () => {
+  const kept = { ...hands, close: 'photo' };
+  const { world } = load({
+    lib: { p: person, h: kept },
+    cut: [
+      { scene: 'page', beats: 8, pic: 'p', head: 'Nails' },
+      { scene: 'close', beats: 3, pic: 'h' },
+      { scene: 'sign', beats: 8 },
+    ],
+  });
+  assert.deepEqual([...world.keys], [3.6, 6.8, 11 + 8 * 0.85]);
+  assert.equal(world.scenes.length, 3);
+});
+
+test('a word that finds no clear place is named in the fault with its cause (worker, 19 Dec 2026)', () => {
+  // a sitter in white from head to foot, wide in the frame, and no other colour for the white box
+  const snow = { ...person, sheet: sheet(2000, [100, 40, 1100, 2000], [245, 245, 245]) };
+  const { world } = load({
+    lib: { p: snow },
+    look: { caption: { alt: null } },
+    cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Hi', line: 'จองคิว', cut: 0 }],
+  });
+  world.draw(5);
+  assert.ok(
+    world.faults.some((f) => /at every place tried .*the Thai line melts into the picture/.test(f)),
+    world.faults.join('\n'),
+  );
 });
