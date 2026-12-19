@@ -152,8 +152,10 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
           {
             printf '%s %s\n' "$GITHUB_ACTOR" "$TOKEN"
+            # The deploy files, and the sign-in look (ADR 0059) as keycloak/themes/ beside them.
             tar -czf - -C agency-os/infra/internal \
-              --exclude=.env --exclude=models.env --exclude=founder-initial-password .
+              --exclude=.env --exclude=models.env --exclude=founder-initial-password . \
+              -C .. keycloak/themes
           } | ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
                 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
                 "$DEPLOY_USER@$DEPLOY_HOST" "deploy $SHA"

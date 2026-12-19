@@ -36,10 +36,13 @@ first impression as much as the password form.
    not reveal which accounts exist.
 4. **Nothing from another host.** The Anuphan font (SIL OFL, licence next to the files) and the
    icons ship inside the theme; no font service, script or image is fetched from elsewhere.
-5. **Development mounts the theme** (`compose.yaml`) and the dev realm selects it. Stage 0 needs
-   three changes before it shows there, all waiting for an order to deploy: ship the theme in the
-   deploy bundle, mount it in `infra/internal/compose.yaml`, and set `loginTheme=agency-os` with
-   the two locales in `keycloak-setup.sh`.
+5. **Development mounts the theme** (`compose.yaml`) and the dev realm selects it. **Stage 0**
+   (added 2026-12-19, on the founder's order): the deploy bundle carries `keycloak/themes/` beside
+   the deploy files, `infra/internal/compose.yaml` mounts it read-only, and `keycloak-setup.sh`
+   sets `loginTheme=agency-os` with Thai first and English. Keycloak reads a theme once at start,
+   so the setup script fingerprints the theme files and restarts Keycloak when they change (about
+   half a minute without sign-in); without the files it keeps Keycloak's own `keycloak.v2` look
+   rather than break every sign-in page.
 
 ## Alternatives considered
 

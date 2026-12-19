@@ -10,9 +10,43 @@ umask 077
 
 kc() { docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
 
-# Log in as the bootstrap admin; the password stays inside the container's environment.
-docker compose exec -T keycloak sh -c \
-  '/opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"' >/dev/null
+# Log in as the bootstrap admin; the password stays inside the container's environment. Keycloak
+# may still be starting (a deploy can just have recreated it), so wait up to three minutes.
+kc_login() {
+  tries=0
+  until docker compose exec -T keycloak sh -c \
+    '/opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"' >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 60 ] || { echo "Keycloak did not answer" >&2; exit 1; }
+    sleep 3
+  done
+}
+kc_login
+
+# The sign-in look (ADR 0059). Keycloak reads a theme once at start, so a release that brings
+# changed theme files restarts it (half a minute without sign-in); the stamp says what it read.
+THEME=keycloak/themes/agency-os
+if [ -f "$THEME/login/theme.properties" ]; then
+  if command -v sha256sum >/dev/null 2>&1; then sum256() { sha256sum; }; else sum256() { shasum -a 256; }; fi
+  # The file names and their contents, in a fixed order (theme file names have no spaces).
+  THEME_SUM=$({ find "$THEME" -type f | LC_ALL=C sort; find "$THEME" -type f | LC_ALL=C sort | xargs cat; } |
+    sum256 | cut -c1-64)
+  case $THEME_SUM in
+    *[!0-9a-f]* | '') echo "could not fingerprint $THEME" >&2; exit 1 ;;
+  esac
+  [ "${#THEME_SUM}" -eq 64 ] || { echo "could not fingerprint $THEME" >&2; exit 1; }
+  if [ "$THEME_SUM" != "$(cat .keycloak-theme.sum 2>/dev/null || true)" ]; then
+    docker compose restart keycloak >/dev/null
+    kc_login
+    printf '%s\n' "$THEME_SUM" > .keycloak-theme.sum
+    echo "restarted Keycloak for the sign-in look"
+  fi
+  LOGIN_THEME=agency-os
+else
+  # Without the files Keycloak would fail every sign-in page: keep its own look instead.
+  echo "WARNING: $THEME missing; the realm keeps Keycloak's own sign-in look" >&2
+  LOGIN_THEME=keycloak.v2
+fi
 
 if ! kc get realms/agency-os >/dev/null 2>&1; then
   kc create realms -s realm=agency-os -s enabled=true >/dev/null
@@ -41,6 +75,13 @@ kc update realms/agency-os \
   -s revokeRefreshToken=true \
   -s refreshTokenMaxReuse=0 \
   -s sslRequired=external >/dev/null
+
+# Thai first, English on request, in our own look (ADR 0059).
+kc update realms/agency-os \
+  -s loginTheme="$LOGIN_THEME" \
+  -s internationalizationEnabled=true \
+  -s 'supportedLocales=["th","en"]' \
+  -s defaultLocale=th >/dev/null
 
 # A password alone signs in (ADR 0061): no account is asked to set up a one-time code, also one
 # made before that still waits for it, and the browser flow no longer asks for a code, also from
