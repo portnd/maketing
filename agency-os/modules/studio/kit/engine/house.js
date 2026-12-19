@@ -5,4 +5,10 @@ var HOUSE_WORLDS = {
   cut: 'scenes.js',
   doodle: 'doodle.js',
   cover: 'cover.js',
+  swatch: 'swatch.js',
+  pinboard: 'pinboard.js',
+  grid: 'grid.js',
+  type: 'type.js',
+  chat: 'chat.js',
+  filmstrip: 'filmstrip.js',
 };
