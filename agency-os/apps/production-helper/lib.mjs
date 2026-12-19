@@ -10,6 +10,8 @@ export const MAX_JOBS = 2;
 export const MIN_FREE_GB = 15;
 /** An order not finished in this time is stopped: its lease is two hours (ADR 0058). */
 export const JOB_LIMIT_MS = 2 * 60 * 60 * 1000;
+/** An order Claude ended on is not started again for this long, so a failing start never loops. */
+export const RETRY_MS = 10 * 60 * 1000;
 /** The Keychain item that holds each workspace's helper token, one account per tenant id. */
 export const KEYCHAIN_SERVICE = 'agency-os-production-helper';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -105,12 +107,31 @@ function byNewest(a, b) {
  * Which waiting orders to start now: oldest first, never one already started, never more than
  * the cap, and none at all on a nearly full disk.
  */
-export function choose(jobs, running, { maxJobs = MAX_JOBS, freeGb = Infinity } = {}) {
+export function choose(
+  jobs,
+  running,
+  { maxJobs = MAX_JOBS, freeGb = Infinity, ended = new Map(), now = Date.now() } = {},
+) {
   if (freeGb < MIN_FREE_GB) return [];
   const room = Math.max(0, maxJobs - running.size);
   return jobs
-    .filter((j) => UUID.test(j?.id ?? '') && KINDS.has(j.kind) && !running.has(j.id))
+    .filter(
+      (j) =>
+        UUID.test(j?.id ?? '') &&
+        KINDS.has(j.kind) &&
+        !running.has(j.id) &&
+        !(now - (ended.get(j.id) ?? -Infinity) < RETRY_MS),
+    )
     .slice(0, room);
+}
+
+/** Why Claude could not work, read from the start of its log; undefined when nothing is known. */
+export function trouble(log) {
+  if (/Not logged in|Please run \/login|Invalid API key|OAuth token has expired/i.test(log))
+    return 'Claude Code on this computer is not signed in: sign in once with `claude auth login`';
+  if (/usage limit|rate limit/i.test(log))
+    return 'the Claude plan has reached its usage limit for now';
+  return undefined;
 }
 
 /**

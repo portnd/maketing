@@ -20,6 +20,7 @@ import {
   prune,
   supportDir,
   TOKEN,
+  trouble,
 } from './lib.mjs';
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -76,6 +77,8 @@ export function start(config, deps = {}) {
   prune(config.jobsDir, 1);
   prune(config.logDir, 14);
   const running = new Map();
+  // orders Claude ended on, and when: not started again for a while (lib.mjs RETRY_MS)
+  const ended = new Map();
 
   const launch = (job, tenant) => {
     const dir = path.join(config.jobsDir, job.id);
@@ -94,6 +97,15 @@ export function start(config, deps = {}) {
     child.on('exit', (code) => {
       clearTimeout(stop);
       running.delete(job.id);
+      ended.set(job.id, Date.now());
+      if (code !== 0) {
+        let head = '';
+        try {
+          head = fs.readFileSync(path.join(config.logDir, `${job.id}.log`), 'utf8').slice(-4000);
+        } catch {}
+        const why = trouble(head);
+        if (why) log(`Claude could not work on ${job.id}: ${why}`);
+      }
       // the files it handed in are on the server; the folder is only scratch (19 Dec 2026: old
       // folders filled the disk)
       fs.rmSync(dir, { recursive: true, force: true });
@@ -117,7 +129,7 @@ export function start(config, deps = {}) {
           fetchImpl,
         );
         failures = 0;
-        const now = choose(jobs, running, { maxJobs: config.maxJobs, freeGb: gb });
+        const now = choose(jobs, running, { maxJobs: config.maxJobs, freeGb: gb, ended });
         for (const job of now) launch(job, tenant);
         // orders wait but none can start (cap or disk): ask again in a while, not at once
         if (jobs.length > 0 && now.length === 0) await sleep(5_000, signal);

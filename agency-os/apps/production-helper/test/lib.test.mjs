@@ -14,6 +14,8 @@ import {
   parseConfig,
   prompt,
   prune,
+  RETRY_MS,
+  trouble,
 } from '../lib.mjs';
 
 const T = '01938f3e-0000-7000-8000-000000000001';
@@ -139,4 +141,17 @@ test('clears old logs and folders left by a crash', () => {
   assert.equal(prune(dir, 14), 1);
   assert.deepEqual(fs.readdirSync(dir), ['new.log']);
   fs.rmSync(dir, { recursive: true });
+});
+
+test('does not start an order again soon after Claude ended on it', () => {
+  const jobs = [{ id: id(1), kind: 'ideas' }];
+  const ended = new Map([[id(1), 1_000]]);
+  assert.deepEqual(choose(jobs, new Map(), { ended, now: 1_000 + 5_000 }), []);
+  assert.equal(choose(jobs, new Map(), { ended, now: 1_000 + RETRY_MS + 1 }).length, 1);
+});
+
+test('says why Claude could not work', () => {
+  assert.match(trouble('Not logged in · Please run /login'), /not signed in/);
+  assert.match(trouble('You have hit your usage limit'), /usage limit/);
+  assert.equal(trouble('done'), undefined);
 });
