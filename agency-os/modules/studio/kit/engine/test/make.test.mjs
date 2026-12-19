@@ -93,3 +93,16 @@ test('the counts come from the flags, three feed pictures and two stories unless
   assert.deepEqual(counts([]), { feed: 3, story: 2 });
   assert.deepEqual(counts(['x.json', '--feed', '1', '--stories', '4']), { feed: 1, story: 4 });
 });
+
+test("a grid page is found as the shop's work by any picture of its cells", () => {
+  const grid = {
+    'feed-1': { place: 0, scene: 'page', pic: 'arms', pics: ['arms'] },
+    'feed-2': { place: 1, scene: 'page', pic: 'hairbow', pics: ['hairbow', 'real-hand'] },
+    'feed-3': { place: 2, scene: 'page', pic: 'hand-melon', pics: ['hand-melon'] },
+    'feed-4': { place: 3, scene: 'sign', pic: null },
+  };
+  // the offer is the last page, the work page is the one whose second cell holds the shop's hand
+  assert.deepEqual(choose(grid, lib, { feed: 2, story: 0 }).feed, ['feed-2', 'feed-3']);
+  const without = { ...grid, 'feed-2': { ...grid['feed-2'], pics: ['hairbow'] } };
+  assert.deepEqual(choose(without, lib, { feed: 2, story: 0 }).feed, ['feed-1', 'feed-3']);
+});

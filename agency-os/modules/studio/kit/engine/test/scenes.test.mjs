@@ -76,26 +76,22 @@ const load = ({ cut, look, lib }) => {
           // alpha 255 inside the sheet's body, scaled to the canvas the scene measures on
           getImageData: () => {
             const { img, w, h } = drawn,
-              [x0, y0, x1, y1] = img.sheet.body.map((v) => (v * w) / 1200),
+              // the opaque parts scaled to the canvas, the whole body when the sheet has no parts
+              parts = (img.sheet.parts || [img.sheet.body]).map((p) =>
+                p.map((v) => (v * w) / 1200),
+              ),
+              // only brightness() of a filter is modelled
+              lift = +(drawn.filter.match(/brightness\(([\d.]+)\)/)?.[1] ?? 1),
+              [r, g, b] = (img.sheet.rgb || [0, 0, 0]).map((v) => Math.min(255, v * lift)),
               data = new Uint8ClampedArray(w * h * 4);
             for (let y = 0; y < h; y++)
               for (let x = 0; x < w; x++)
-                if (
-                  img.sheet.parts
-                    ? img.sheet.parts.some(
-                        ([a0, b0, a1, b1]) =>
-                          x >= (a0 * w) / 1200 &&
-                          x < (a1 * w) / 1200 &&
-                          y >= (b0 * w) / 1200 &&
-                          y < (b1 * w) / 1200,
-                      )
-                    : x >= x0 && x < x1 && y >= y0 && y < y1
-                ) {
-                  const i = 4 * (y * w + x),
-                    // only brightness() of a filter is modelled
-                    lift = +(drawn.filter.match(/brightness\(([\d.]+)\)/)?.[1] ?? 1),
-                    [r, g, b] = (img.sheet.rgb || [0, 0, 0]).map((v) => Math.min(255, v * lift));
-                  data.set([r, g, b, 255], i);
+                if (parts.some(([a0, b0, a1, b1]) => x >= a0 && x < a1 && y >= b0 && y < b1)) {
+                  const i = 4 * (y * w + x);
+                  data[i] = r;
+                  data[i + 1] = g;
+                  data[i + 2] = b;
+                  data[i + 3] = 255;
                 }
             return { data };
           },
@@ -1122,4 +1118,166 @@ test("a template's kept place holds the picture still whatever the words, and th
   assert.deepEqual({ ...a.kept }, place.story);
   // a place kept for the feed only leaves the story to the engine
   assert.equal(at('Nails', { feed: place.story }).x, found.x);
+});
+
+test('a close is measured once per size of frame and drawn the same on every beat (20 Dec 2026)', () => {
+  // the stage draws every frame of the film: a close, the same frame on every beat, must not be searched again each time
+  const { world, ctx } = load({
+    lib: { p: person },
+    cut: [
+      { scene: 'page', beats: 8, pic: 'p', head: 'Nails', line: 'จองคิว', cut: 0 },
+      { scene: 'close', beats: 3, pic: 'p' },
+    ],
+  });
+  world.draw(2);
+  const measure = ctx.wide;
+  let measured = 0;
+  ctx.wide = (...a) => (measured++, measure(...a));
+  const first = world.draw(8.2);
+  assert.ok(measured > 0);
+  measured = 0;
+  assert.equal(world.draw(9.5), first);
+  assert.equal(world.draw(10.9), first);
+  assert.equal(measured, 0);
+  // the feed is a frame of its own, measured for itself
+  const story = ctx.F;
+  ctx.F = { w: 1080, h: 1350, y0: 40, label: 1143 };
+  world.draw(9.5);
+  assert.ok(measured > 0);
+  ctx.F = story;
+  assert.equal(world.draw(9.5), first);
+});
+
+test('the placement search finds exactly what the plain search found, to the last digit (20 Dec 2026)', () => {
+  // the search measures each pixel once per test, each place once whatever the caption spot, and leaves a place as
+  // soon as it cannot win; what it finds must not move. These are what the plain search (every sample tested in
+  // turn, every place measured whole, every frame of a close searched again) found for three posts that run its
+  // paths: the whole search ending on the least bad place, a box of the ground's own colour and the brand's other
+  // colours on a mirrored person with a face, and hands with their nails marked, the accent word and a close
+  const feed = { w: 1080, h: 1350, y0: 40, label: 1143 };
+  const posts = {
+    dark: {
+      lib: { p: tall },
+      cut: [{ scene: 'page', beats: 10, pic: 'p', head: 'Nails', line: 'จองคิว' }],
+    },
+    sky: {
+      look: {
+        ground: '#89ddfa',
+        caption: { alt: '#89ddfa' },
+        tag: { alt: { bg: '#ffffff', ink: '#000000' } },
+      },
+      lib: {
+        p: {
+          ...person,
+          face: [350, 220, 650, 560],
+          sheet: {
+            ...sheet(2000, [40, 200, 700, 1960], [240, 240, 240]),
+            parts: [
+              [40, 200, 700, 1960],
+              [700, 1200, 1100, 1700],
+            ],
+          },
+        },
+      },
+      cut: [
+        { scene: 'page', beats: 10, pic: 'p', head: 'Holiday', line: 'จองคิวได้เลย', accent: 'Hmm.' },
+        { scene: 'close', beats: 3, pic: 'p' },
+      ],
+    },
+    hands: {
+      look: { caption: { alt: '#89ddfa' } },
+      lib: {
+        h: {
+          ...hands,
+          nailBox: [380, 500, 820, 760],
+          sheet: {
+            ...hands.sheet,
+            rgb: [240, 240, 240],
+            parts: [
+              [200, 400, 1000, 1400],
+              [100, 900, 300, 1500],
+            ],
+          },
+        },
+      },
+      cut: [
+        { scene: 'page', beats: 8, pic: 'h', head: 'Sunday', line: 'ทำเล็บ', accent: 'wow' },
+        { scene: 'close', beats: 3, pic: 'h', at: [600, 620] },
+      ],
+    },
+  };
+  // each page before and after its cut, each close once, in the story and the feed: [frame height, beat, the
+  // picture's [x, y, k, mirrored] or null, where the words stand, the line's box colour]
+  const found = (post) => {
+    const { world, calls, ctx } = load(post),
+      got = [];
+    for (const F of [ctx.F, feed]) {
+      ctx.F = F;
+      world.scenes.forEach(([beats, from], i) => {
+        for (const b of post.cut[i].scene === 'page'
+          ? [from + 0.2, from + beats * 0.9]
+          : [from + 0.2]) {
+          calls.length = 0;
+          const html = world.draw(b),
+            p = calls.find(([n]) => n === 'pic');
+          got.push([
+            F.h,
+            b,
+            p ? [p[2], p[3], p[4], !!p[5].flip] : null,
+            html
+              .match(/translate\((-?[\d.]+)px,(-?[\d.]+)px\)/)
+              ?.slice(1)
+              .map(Number) ?? null,
+            calls.find(([n]) => n === 'say')?.[3].bg ?? null,
+          ]);
+        }
+      });
+    }
+    return { got, faults: [...world.faults] };
+  };
+  const want = {
+    dark: {
+      got: [
+        [1920, 0.2, [676, 996.4000000000001, 0.7678571428571429, false], null, '#ffffff'],
+        [1920, 9, [676, 996.4000000000001, 0.7678571428571429, false], null, '#ffffff'],
+        [1350, 0.2, [628, 660.4000000000001, 0.6020408163265306, false], null, '#ffffff'],
+        [1350, 9, [628, 660.4000000000001, 0.6020408163265306, false], null, '#ffffff'],
+      ],
+      faults: [
+        'p (story): at every place tried the Thai line melts into the picture',
+        'p (feed): at every place tried the Thai line melts into the picture',
+      ],
+    },
+    sky: {
+      got: [
+        [1920, 0.2, [484, 916.4000000000001, 0.8551136363636364, false], null, '#89ddfa'],
+        [1920, 9, [484, 916.4000000000001, 0.8551136363636364, false], null, '#89ddfa'],
+        [1920, 10.2, [540, 806.4, 0.97, false], null, '#89ddfa'],
+        [1350, 0.2, [596, 580.4000000000001, 0.6704545454545454, true], [0, -390], '#ffffff'],
+        [1350, 9, [596, 580.4000000000001, 0.8715909090909091, true], [0, -390], '#ffffff'],
+        [1350, 10.2, [540, 567, 0.97, false], null, '#89ddfa'],
+      ],
+      faults: [
+        'p (story, close): the close leaves 17% of the frame bare ground above or under the picture',
+      ],
+    },
+    hands: {
+      got: [
+        [1920, 0.2, [644, 1156.1, 0.97, false], null, '#89ddfa'],
+        [1920, 7.2, [644, 1156.1, 0.97, false], null, '#89ddfa'],
+        [1920, 8.2, null, null, '#ffffff'],
+        [1350, 0.2, [644, 586.8909090909091, 0.9690909090909091, false], null, '#89ddfa'],
+        [1350, 7.2, [644, 586.8909090909091, 0.9690909090909091, false], null, '#89ddfa'],
+        [1350, 8.2, null, null, '#ffffff'],
+      ],
+      faults: [
+        'h (story): the page leaves 19% of the frame bare ground under the headline: use a picture that fills it, or show this one as a close',
+      ],
+    },
+  };
+  for (const [name, post] of Object.entries(posts)) {
+    const { got, faults } = found(post);
+    assert.deepEqual(JSON.parse(JSON.stringify(got)), want[name].got, name);
+    assert.deepEqual(faults, want[name].faults, name);
+  }
 });

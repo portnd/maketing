@@ -10,7 +10,7 @@ import { fill } from './template.mjs';
 /** The stills to hand in, as their files' names without extension, each a whole page: the page that makes the
  * offer (the last whose words carry a number: a price, an hour), the page after it, which says what that buys,
  * the shop's own work, the first page, then the other pages; each kind in the order of the film. stills:
- * report.json's { 'feed-1': { place, scene, pic } }; lib: pictures/library.json; says: the words of each place. */
+ * report.json's { 'feed-1': { place, scene, pic, pics? } }; lib: pictures/library.json; says: the words of each place. */
 export function choose(stills, lib, counts = { feed: 3, story: 2 }, says = []) {
   const out = {},
     number = /[0-9๐-๙]/;
@@ -28,7 +28,10 @@ export function choose(stills, lib, counts = { feed: 3, story: 2 }, says = []) {
       // "Send a pic." stood last before the sign; the offer was "How much?" (question-turn, 19 Dec 2026)
       offer = priced.length ? priced[priced.length - 1] : places[places.length - 1],
       after = places[places.indexOf(offer) + 1],
-      work = pages.find((s) => s.pic && lib[s.pic]?.kind === 'work')?.place,
+      // a grid page names the pictures of its cells (`pics`): its shop's work may stand in any of them
+      work = pages.find((s) =>
+        (s.pics ?? [s.pic]).some((p) => p && lib[p]?.kind === 'work'),
+      )?.place,
       ranked = [offer, after, work, places[0], ...places]
         .map(firstOf)
         .concat(pages, all)

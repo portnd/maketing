@@ -121,15 +121,61 @@ export const checkBrand = (b) => [
   ...(Array.isArray(b.forbidden) ? [] : ['forbidden is missing']),
 ];
 
+// every word a scene of a house world sets on its page: its headline, accent and line, and any copy a world lays
+// out besides (the cover's lines and flash, a spread's column, a grid page's cells, a chat's bubbles), in order;
+// ids and layout values are no words: a type page's `ground: "ink"` or a grid cell's `kind: "number"` never stood
+// on screen, and a film strip's frames are picture ids
+const NOT_WORDS = new Set([
+  'scene',
+  'pic',
+  'print',
+  'view',
+  'place',
+  'at',
+  'zoom',
+  'k',
+  'cut',
+  'spot',
+  'x',
+  'flip',
+  'ground',
+  'kind',
+  'cell',
+  'beat',
+  'strips',
+  'mark',
+  'focus',
+]);
+// a chat line `{ shop: "typing" }` is the three dots of a bubble being typed, no words
+const placeholder = (k, v) => k === 'shop' && v === 'typing';
+export const sceneWords = (c) => {
+  const out = [];
+  const walk = (v, k) => {
+    if (NOT_WORDS.has(k) || placeholder(k, v)) return;
+    if (typeof v === 'string') {
+      const t = v.trim();
+      if (t && !out.includes(t)) out.push(t);
+    } else if (Array.isArray(v)) v.forEach((x) => walk(x));
+    else if (v && typeof v === 'object') for (const [kk, x] of Object.entries(v)) walk(x, kk);
+  };
+  for (const k of ['head', 'accent', 'line']) walk(c[k], k);
+  for (const [k, v] of Object.entries(c)) if (!['head', 'accent', 'line'].includes(k)) walk(v, k);
+  return out;
+};
+/** The pictures a place of a cut stands on: its own `pic`, else the pictures of its grid cells, in order. */
+export const picsOf = (c) =>
+  c?.pic
+    ? [c.pic]
+    : [...new Set((Array.isArray(c?.cells) ? c.cells : []).map((x) => x?.pic).filter(Boolean))];
 // each picture of a piece with the words that stand on it, as the old checks read a post's scenes: in a cut, each
 // scene's headline, accent and line go to its own picture (a line on the shop's page is not said of a found picture
-// before it: worker, 19 Dec 2026); words tied to no picture (the sign, a drawn world's) go to the first
+// before it: worker, 19 Dec 2026); a grid page has no picture of its own, so its words go to each picture in its
+// cells, as a page's words go to its picture; words tied to no picture (the sign, a drawn world's) go to the first
 export function wordsByPicture(post, pictures, said) {
   const on = new Map(pictures.map((p) => [p, []]));
   for (const c of post.cut || [])
-    if (on.has(c.pic))
-      for (const w of [c.head, c.accent, c.line])
-        if (w && !on.get(c.pic).includes(w)) on.get(c.pic).push(w);
+    for (const p of picsOf(c))
+      if (on.has(p)) for (const w of sceneWords(c)) if (!on.get(p).includes(w)) on.get(p).push(w);
   const placed = new Set([...on.values()].flat().map((w) => w.toLowerCase()));
   const loose = said.filter((w) => !placed.has(w.toLowerCase()));
   return pictures.map((p, i) => ({
