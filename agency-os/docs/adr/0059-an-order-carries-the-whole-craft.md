@@ -151,3 +151,25 @@ produced off-brand pieces, and cost workers time redrawing directions that were 
   REVIEW step 5), and a picture an earlier piece opens with or shows largest is still spent. A new
   song is a preference, never a refusal. Formats are still tried and named, so results can show
   which one works.
+
+## Amendment (19 Dec 2026): a worker downloads only what changed
+
+A workshop had grown to about half a gigabyte, downloaded whole by every order, and a piece made from
+a template took half an hour, most of it in steps the template had already settled. The founder
+asked for the time to come down.
+
+- **`POST /v1/public/workshop/:ticket`** takes `{ have: [sha256, ...] }` (at most 2,000) and answers
+  the same folder as the `GET` without the files whose SHA-256 is listed. The signed ticket stays
+  the only authorization, as for the `GET`; the body is validated strictly, and the audit event
+  records how many files were left out (`kept`).
+- **Every workshop ZIP carries `.workshop.json`**: the version and every file's path, SHA-256 and
+  size, those left out included.
+- **`engine/fetch.mjs`** keeps the files on the worker's computer by SHA-256
+  (`~/.cache/agency-workshop`, files unused for 30 days removed), checks each copy's SHA-256 before
+  using it, refuses a listed path that leaves the folder, and downloads the whole folder again when a
+  copy is damaged. `engine/setup.mjs` keeps the files of a workshop it set up, and the built picture
+  tools by the SHA-256 of their source.
+- **`engine/make.mjs`** makes a piece from a template in one command (fill, checks, stills, clip,
+  hand-in choice, lineup), and `engine/film.mjs` draws a clip's frames in several Chromes at once
+  (`--jobs`). A piece from a founder-approved template skips the reviewer's blind part
+  (`template.txt` in the review folder); its photographs are the founder's, its words are judged.

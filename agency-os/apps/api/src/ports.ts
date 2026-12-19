@@ -1471,9 +1471,13 @@ export interface ContentWorkshopPort {
   ): Promise<
     Result<{ readonly path: string; readonly sha256: string; readonly text: string }, AppError>
   >;
-  /** Undefined when the ticket is forged, damaged or expired. */
+  /**
+   * Undefined when the ticket is forged, damaged or expired. Files whose SHA-256 is in `have` are
+   * left out of the ZIP; its `.workshop.json` lists them all.
+   */
   open(
     ticket: string,
+    have?: readonly string[],
   ): Promise<
     | Result<{ readonly byteSize: number; readonly body: AsyncIterable<Uint8Array> }, AppError>
     | undefined

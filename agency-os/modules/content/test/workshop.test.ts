@@ -145,6 +145,41 @@ describe('workshops (PostgreSQL)', () => {
     ]);
   });
 
+  it('leaves out the files a worker already keeps, and lists every file of the folder', async () => {
+    value(await save('STANDARD.md', 'The standard'));
+    value(await save('worlds/receipt.js', 'W.receipt'));
+    const listOf = (zip: Uint8Array) =>
+      JSON.parse(/\{"version":.*?\]\}/s.exec(Buffer.from(zip).toString('latin1'))?.[0] ?? '{}') as {
+        version: string;
+        files: { path: string; sha256: string; byteSize: number }[];
+      };
+    const whole = value(await workshop.open({ ...ref, actor: WORKER }));
+    const wholeZip = await collect(whole.body);
+    const kept = new Set([shaOf(Buffer.from('Start here')), shaOf(Buffer.from('The standard'))]);
+    const part = value(await workshop.open({ ...ref, actor: WORKER, have: kept }));
+    const partZip = await collect(part.body);
+    expect(partZip.length).toBe(part.byteSize);
+    expect(part.byteSize).toBeLessThan(whole.byteSize);
+    expect(part.version).toBe(whole.version);
+    const text = Buffer.from(partZip);
+    expect(text.includes('W.receipt')).toBe(true);
+    for (const gone of ['Start here', 'The standard']) expect(text.includes(gone)).toBe(false);
+    // the list names every file, those left out included, the same in both
+    const list = listOf(partZip);
+    expect(list).toEqual(listOf(wholeZip));
+    expect(list.version).toBe(whole.version);
+    expect(list.files.map(({ path }) => path).sort()).toEqual([
+      'STANDARD.md',
+      'guide/START.md',
+      'worlds/receipt.js',
+    ]);
+    expect(list.files.find(({ path }) => path === 'STANDARD.md')).toEqual({
+      path: 'STANDARD.md',
+      sha256: shaOf(Buffer.from('The standard')),
+      byteSize: 'The standard'.length,
+    });
+  });
+
   it('has the same version only for the same folder', async () => {
     const version = async (service = workshop) => value(await service.describe(ref)).version;
     const empty = await version();

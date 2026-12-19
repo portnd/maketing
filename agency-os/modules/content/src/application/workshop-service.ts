@@ -8,6 +8,7 @@ import {
   type Result,
 } from '@agency-os/kernel';
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import type { Actor } from '../domain/content-item.js';
 import type { MediaAssetId } from '../domain/media.js';
 import {
@@ -78,9 +79,19 @@ export interface WorkshopService {
   ): Promise<Result<void, AppError>>;
   /** A text file of the brand as it is now, to add lines to: `NOT_FOUND` when there is none. */
   read(ref: BrandRef & { readonly path: string }): Promise<Result<WorkshopText, AppError>>;
-  /** The house studio and the brand's files as one folder in a ZIP. */
-  open(ref: BrandRef & { readonly actor: Actor }): Promise<Result<WorkshopArchive, AppError>>;
+  /**
+   * The house studio and the brand's files as one folder in a ZIP, with `.workshop.json` listing
+   * every file of the folder (`path`, `sha256`, `byteSize`). Files whose SHA-256 is in `have` are
+   * left out: a worker that keeps earlier workshops takes only what changed, and lays out the rest
+   * from its own copies by the list.
+   */
+  open(
+    ref: BrandRef & { readonly actor: Actor; readonly have?: ReadonlySet<string> },
+  ): Promise<Result<WorkshopArchive, AppError>>;
 }
+
+/** The list of every file a workshop ZIP carries, those left out included. */
+export const WORKSHOP_LIST = '.workshop.json';
 
 const full = (reason: string, message: string) =>
   err(new AppError('CONFLICT', message, { details: { reason } }));
@@ -211,7 +222,7 @@ export function createWorkshopService(deps: {
       }
     },
 
-    async open({ actor, ...ref }) {
+    async open({ actor, have, ...ref }) {
       const found = await filesOf(ref);
       if (!found.ok) return found;
       const files = found.value;
@@ -235,17 +246,33 @@ export function createWorkshopService(deps: {
             actor,
             action: 'content.workshop_downloaded',
             target: { type: 'brand', id: ref.brandId },
-            metadata: { version, files: files.length },
+            metadata: { version, files: files.length, kept: have?.size ?? 0 },
           }),
         );
       });
+      const listed = Buffer.from(
+        JSON.stringify({
+          version,
+          files: [...deps.house, ...files].map(({ path, sha256, byteSize }) => ({
+            path,
+            sha256,
+            byteSize,
+          })),
+        }),
+      );
+      const wanted = (file: { readonly sha256: string }) => !(have?.has(file.sha256) ?? false);
       const archive = deps.archiver.archive([
-        ...deps.house.map((file) => ({
+        {
+          name: WORKSHOP_LIST,
+          byteSize: listed.length,
+          open: () => Promise.resolve(Readable.from([listed]) as AsyncIterable<Uint8Array>),
+        },
+        ...deps.house.filter(wanted).map((file) => ({
           name: file.path,
           byteSize: file.byteSize,
           open: () => Promise.resolve(file.open()),
         })),
-        ...files.map((file) => ({
+        ...files.filter(wanted).map((file) => ({
           name: file.path,
           byteSize: file.byteSize,
           open: async () => {

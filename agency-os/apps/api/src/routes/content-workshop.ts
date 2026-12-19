@@ -1,5 +1,6 @@
-import { MAX_WORKSHOP_PATH_CHARS } from '@agency-os/content';
+import { MAX_WORKSHOP_FILES, MAX_WORKSHOP_PATH_CHARS } from '@agency-os/content';
 import { AppError } from '@agency-os/kernel';
+import type { FastifyReply } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { Readable } from 'node:stream';
 import { z } from 'zod';
@@ -157,21 +158,40 @@ export const contentWorkshopRoutes: FastifyPluginCallbackZod<{
       ),
   );
 
-  // The signed ticket is the authorization of both public routes: one brand, a quarter of an hour.
+  // The signed ticket is the authorization of the public routes: one brand, a quarter of an hour.
+  const send = async (
+    reply: FastifyReply,
+    opened: Awaited<ReturnType<ContentWorkshopPort['open']>>,
+  ) => {
+    if (opened === undefined) throw new AppError('NOT_FOUND', 'No such download');
+    const archive = unwrap(opened);
+    return reply
+      .type('application/zip')
+      .header('content-length', archive.byteSize)
+      .header('content-disposition', 'attachment; filename="workshop.zip"')
+      .header('cache-control', 'private, no-store')
+      .send(Readable.from(archive.body));
+  };
   app.get(
     `${WORKSHOP_PATH}/:ticket`,
     { config: { access: access.public() }, schema: { hide: true, params: ticketParams } },
-    async (request, reply) => {
-      const opened = await workshop.open(request.params.ticket);
-      if (opened === undefined) throw new AppError('NOT_FOUND', 'No such download');
-      const archive = unwrap(opened);
-      return reply
-        .type('application/zip')
-        .header('content-length', archive.byteSize)
-        .header('content-disposition', 'attachment; filename="workshop.zip"')
-        .header('cache-control', 'private, no-store')
-        .send(Readable.from(archive.body));
+    async (request, reply) => send(reply, await workshop.open(request.params.ticket)),
+  );
+  // The same folder without the files a worker already keeps (engine/fetch.mjs): the ZIP's
+  // `.workshop.json` lists every file, so the worker lays out the rest from its own copies.
+  app.post(
+    `${WORKSHOP_PATH}/:ticket`,
+    {
+      config: { access: access.public() },
+      schema: {
+        hide: true,
+        params: ticketParams,
+        // the house's files and the brand's, each at most once
+        body: z.strictObject({ have: z.array(sha256).max(MAX_WORKSHOP_FILES * 2) }),
+      },
     },
+    async (request, reply) =>
+      send(reply, await workshop.open(request.params.ticket, request.body.have)),
   );
 
   const uploads: FastifyPluginCallbackZod = (upload, _options, registered) => {

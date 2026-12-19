@@ -84,11 +84,15 @@ export function createContentWorkshopAdapter(
 
     readText: async (scope, brandId, path) => service.read({ ...brand(scope, brandId), path }),
 
-    async open(token) {
+    async open(token, have) {
       const holder = tickets.openDownload(token);
       if (holder === undefined) return undefined;
       const { userId, ...ref } = holder;
-      return service.open({ ...ref, actor: { type: 'user', id: userId } });
+      return service.open({
+        ...ref,
+        actor: { type: 'user', id: userId },
+        ...(have !== undefined && { have: new Set(have) }),
+      });
     },
 
     async acceptUpload(token, body) {

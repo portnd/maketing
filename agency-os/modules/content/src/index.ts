@@ -184,6 +184,7 @@ export {
 } from './application/production-service.js';
 export {
   createWorkshopService,
+  WORKSHOP_LIST,
   type HouseFile,
   type Workshop,
   type WorkshopArchive,
@@ -193,6 +194,7 @@ export {
 export {
   checkWorkshopPath,
   isWorkshopText,
+  MAX_WORKSHOP_FILES,
   MAX_WORKSHOP_PATH_CHARS,
   type WorkshopFile,
 } from './domain/workshop.js';

@@ -1,8 +1,10 @@
 // node engine/setup.mjs   Says whether this computer can make stills and clips, and builds the picture tools it needs.
 import { execFileSync } from 'child_process';
+import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { cacheDir } from './fetch.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   BIN = path.join(HERE, 'bin');
 const BROWSERS = [
@@ -28,7 +30,17 @@ export const tool = (name) => {
   if (!/^[a-z]+$/.test(name) || !fs.existsSync(source)) throw new Error('no such tool: ' + name);
   if (stale(source, built)) {
     fs.mkdirSync(BIN, { recursive: true });
-    execFileSync('swiftc', ['-O', source, '-o', built], { stdio: ['ignore', 'ignore', 'pipe'] });
+    // a tool built for an earlier order from the same source is copied, not built again (seconds each)
+    const sha = createHash('sha256').update(fs.readFileSync(source)).digest('hex'),
+      kept = path.join(cacheDir(), 'bin', `${name}-${sha}`);
+    if (fs.existsSync(kept)) fs.copyFileSync(kept, built);
+    else {
+      execFileSync('swiftc', ['-O', source, '-o', built], { stdio: ['ignore', 'ignore', 'pipe'] });
+      fs.mkdirSync(path.dirname(kept), { recursive: true });
+      fs.copyFileSync(built, `${kept}.${process.pid}`);
+      fs.renameSync(`${kept}.${process.pid}`, kept);
+    }
+    fs.chmodSync(built, 0o755);
   }
   return built;
 };
@@ -49,4 +61,8 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
         String(e.stderr || e.message).split('\n')[0],
     );
   }
+  // the files of this workshop, kept for the next order: it downloads only what changed (engine/fetch.mjs)
+  execFileSync(process.execPath, [path.join(HERE, 'fetch.mjs'), '--keep', path.dirname(HERE)], {
+    stdio: 'inherit',
+  });
 }

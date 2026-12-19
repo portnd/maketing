@@ -132,6 +132,31 @@ describe('content workshop routes', () => {
     expect(answer.body).toBe('zip');
   });
 
+  it('leaves out of the folder what the worker already keeps, and takes nothing else', async () => {
+    const have = [SHA, 'b'.repeat(64)];
+    const post = (payload: unknown) =>
+      api.app.inject({ method: 'POST', url: PUBLIC, payload: payload as Record<string, unknown> });
+    const answer = await post({ have });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.headers).toMatchObject({
+      'content-type': 'application/zip',
+      'cache-control': 'private, no-store',
+    });
+    expect(answer.body).toBe('zip');
+    expect(api.contentWorkshopPort.calls.at(-1)).toEqual({
+      method: 'open',
+      args: ['t'.repeat(150), have],
+    });
+    const before = api.contentWorkshopPort.calls.length;
+    for (const wrong of [{ have: ['x'] }, { have: [SHA], also: 1 }, {}]) {
+      expect((await post(wrong)).statusCode).toBe(400);
+    }
+    expect((await post({ have: Array.from({ length: 2001 }, () => SHA) })).statusCode).toBe(400);
+    expect(api.contentWorkshopPort.calls).toHaveLength(before);
+    api.contentWorkshopPort.valid = false;
+    expect((await post({ have })).statusCode).toBe(404);
+  });
+
   it('takes a file at its address, and only as raw bytes', async () => {
     const put = (type: string) =>
       api.app.inject({
@@ -201,6 +226,8 @@ describe('createContentWorkshopAdapter', () => {
     expect(downloadUrl).toMatch(/^https:\/\/api\.example\.com\/v1\/public\/workshop\//);
     expect(await port.open(ticketOf(downloadUrl))).toMatchObject({ ok: true });
     expect(service.open).toHaveBeenCalledWith({ ...ref, actor });
+    await port.open(ticketOf(downloadUrl), [SHA]);
+    expect(service.open).toHaveBeenLastCalledWith({ ...ref, actor, have: new Set([SHA]) });
     expect(await port.open('x')).toBeUndefined();
   });
 
