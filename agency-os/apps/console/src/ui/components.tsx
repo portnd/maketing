@@ -16,7 +16,8 @@ const BUTTON_VARIANTS: Readonly<Record<ButtonVariant, string>> = {
   primary: 'bg-accent text-on-accent hover:bg-accent-strong',
   secondary: 'border border-ink/45 text-ink hover:border-ink hover:bg-raised',
   danger: 'bg-bad text-paper hover:opacity-90',
-  ghost: 'text-ink hover:bg-raised',
+  // The quiet one still has an edge: nothing pressable is bare text (ADR 0057).
+  ghost: 'border border-line text-ink hover:border-ink hover:bg-raised',
 };
 
 export function buttonClass(variant: ButtonVariant = 'primary'): string {

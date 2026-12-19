@@ -104,6 +104,11 @@ describe('IdeaPicker', () => {
     const link = screen.getByRole('link', { name: 'สั่งแล้ว ดูชิ้นนี้' });
     expect(link.getAttribute('href')).toBe('/content/i3');
     expect(screen.getAllByRole('link', { name: 'example.com' })).toHaveLength(3);
+    // Every link and button here looks pressable: bordered, 44 px, never underlined text.
+    for (const control of [...screen.getAllByRole('link'), ...screen.getAllByRole('button')]) {
+      expect(control.className).not.toContain('underline');
+      expect(control.className).toContain('min-h-11');
+    }
   });
 
   it('forgets a tick when the idea was ordered meanwhile', async () => {

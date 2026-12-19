@@ -5,6 +5,7 @@ import type {
   IdeaBatch,
   ProductionJob,
 } from '../server/api/content-production-client';
+import { CHIP_CLASS, Icon, ICON } from './components';
 import { formatTime } from './format';
 import { basisShort, styleName } from './content-labels';
 import { AutoRefresh } from './forms/auto-refresh';
@@ -160,13 +161,14 @@ export function QueueSummary({
         {shown.map((job) => {
           const title = job.itemId === undefined ? undefined : titleOf(job.itemId);
           return (
-            <li key={job.id} className="flex flex-wrap gap-x-3">
+            <li key={job.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Link
                 href={job.itemId === undefined ? `${base}/new` : `${base}/${job.itemId}`}
-                className={`font-semibold underline ${job.status === 'blocked' ? 'text-warn' : ''}`}
+                className={`${CHIP_CLASS} py-1.5 font-semibold ${job.status === 'blocked' ? 'text-warn' : ''}`}
               >
                 {workTitle(job)}
                 {title === undefined ? '' : `: ${title}`}
+                <Icon path={ICON.forward} className="size-4" />
               </Link>
               {job.note === undefined ? null : <span className="text-muted">{job.note}</span>}
             </li>

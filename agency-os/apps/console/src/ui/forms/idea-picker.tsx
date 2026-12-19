@@ -9,7 +9,7 @@ import type {
   OrderBasis,
 } from '../../server/api/content-production-client';
 import type { FormState } from '../../server/actions/form-state';
-import { Button, INPUT_CLASS } from '../components';
+import { Button, CHIP_CLASS, GO_CLASS, Icon, ICON, INPUT_CLASS } from '../components';
 import { basisLabel, styleLabel, TEMPLATE_HINT } from '../content-labels';
 import { FormNotice } from './form-notice';
 import { useActionForm, type FormAction } from './use-action-form';
@@ -67,8 +67,9 @@ export function IdeaPicker({
                 onClick={() => {
                   set(open, !all);
                 }}
-                className="float-right min-h-11 text-muted underline hover:text-ink"
+                className={`${CHIP_CLASS} float-right`}
               >
+                <Icon path={all ? ICON.close : ICON.check} className="size-4" />
                 {all ? 'ไม่เลือกกลุ่มนี้' : 'เลือกทั้งกลุ่ม'}
               </button>
             )}
@@ -198,11 +199,9 @@ function Idea({
       {itemId !== undefined ? (
         <div className="grow p-4">
           {words}
-          <Link
-            href={`${base}/${itemId}`}
-            className="mt-2 inline-flex min-h-11 items-center text-ok underline"
-          >
+          <Link href={`${base}/${itemId}`} className={`${GO_CLASS} mt-3 text-sm`}>
             สั่งแล้ว ดูชิ้นนี้
+            <Icon path={ICON.forward} className="size-4" />
           </Link>
         </div>
       ) : (
@@ -222,10 +221,13 @@ function Idea({
         </label>
       )}
       <details className="border-t border-line px-4 text-sm">
-        <summary className="min-h-11 cursor-pointer content-center text-muted">ดูรายละเอียด</summary>
+        <summary className={`${CHIP_CLASS} my-2 cursor-pointer list-none text-muted`}>
+          <Icon path={ICON.down} className="size-4" />
+          ดูรายละเอียด
+        </summary>
         <p className="pb-3 break-words whitespace-pre-line">{idea.brief}</p>
         {idea.sources.length === 0 ? null : (
-          <p className="flex flex-wrap gap-x-3 pb-3 text-muted">
+          <p className="flex flex-wrap items-center gap-2 pb-3 text-muted">
             อ้างอิง
             {idea.sources.map((source) => (
               <a
@@ -233,9 +235,10 @@ function Idea({
                 href={source}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline"
+                className={CHIP_CLASS}
               >
                 {host(source)}
+                <Icon path={ICON.out} className="size-4" />
               </a>
             ))}
           </p>

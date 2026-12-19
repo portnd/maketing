@@ -36,6 +36,11 @@ describe('UI building blocks', () => {
   it('has a class for each variant', () => {
     expect(buttonClass('secondary')).toContain('border');
     expect(buttonClass('ghost')).toContain('hover:bg-raised');
+    // Even the quietest control looks pressable: never bare text.
+    for (const variant of ['primary', 'secondary', 'danger', 'ghost'] as const) {
+      expect(buttonClass(variant)).toMatch(/\b(border|bg-)/);
+      expect(buttonClass(variant)).toContain('min-h-11');
+    }
   });
 
   it('renders cards, headers, badges and empty states', () => {

@@ -201,6 +201,13 @@ describe('QueueSummary', () => {
     ]);
     expect(screen.getByText('ไม่มีรูปงานจริง')).toBeTruthy();
     expect(screen.getByText('ส่งให้ Claude แล้ว 2 งาน · เริ่มทำทันที')).toBeTruthy();
+    // Each is a bordered, 44 px pill with an arrow, never bare or underlined text.
+    for (const link of screen.getAllByRole('link')) {
+      expect(link.className).toContain('border');
+      expect(link.className).toContain('min-h-11');
+      expect(link.className).not.toContain('underline');
+      expect(link.querySelector('svg')).not.toBeNull();
+    }
   });
 
   it('says how much Claude has going', () => {

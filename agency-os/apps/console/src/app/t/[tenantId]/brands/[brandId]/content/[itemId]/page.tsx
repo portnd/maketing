@@ -19,7 +19,7 @@ import { MAX_MEDIA_FILES } from '../../../../../../../server/actions/content-med
 import { stageOf } from '../../../../../../../server/content/stages';
 import { portalBrandPath } from '../../../../../../../server/portal/access';
 import { load, membershipOf, requireApi } from '../../../../../../../server/request';
-import { buttonClass } from '../../../../../../../ui/components';
+import { buttonClass, CHIP_CLASS, GO_CLASS, Icon, ICON } from '../../../../../../../ui/components';
 import { StageTag } from '../../../../../../../ui/content-cards';
 import {
   contentActionLabel,
@@ -243,16 +243,15 @@ export default async function ContentItemPage({
             <Block title="รอลูกค้าอนุมัติ">
               <p className="mb-3 text-muted">
                 ลูกค้าเห็นชิ้นนี้แล้ว
-                {item.teamPass === undefined
-                  ? ''
-                  : ` ตั้งแต่ ${formatDateTime(item.teamPass.at)}`}{' '}
-                <Link
-                  href={portalBrandPath(tenantId, brandId, `/approvals/content/${itemId}`)}
-                  className="underline"
-                >
-                  ดูแบบที่ลูกค้าเห็น
-                </Link>
+                {item.teamPass === undefined ? '' : ` ตั้งแต่ ${formatDateTime(item.teamPass.at)}`}
               </p>
+              <Link
+                href={portalBrandPath(tenantId, brandId, `/approvals/content/${itemId}`)}
+                className={`${GO_CLASS} mb-3`}
+              >
+                ดูแบบที่ลูกค้าเห็น
+                <Icon path={ICON.forward} className="size-4" />
+              </Link>
               {mayApprove ? decide : null}
             </Block>
           ) : null}
@@ -353,19 +352,22 @@ export default async function ContentItemPage({
         ) : null}
         {item.liveUrl === undefined ? null : (
           <Fold title="ผลลัพธ์" open>
-            <p className="mb-3 text-sm">
-              เผยแพร่เมื่อ {formatDateTime(item.publishedAt)} ·{' '}
+            <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+              <span>
+                เผยแพร่เมื่อ {formatDateTime(item.publishedAt)}
+                {item.metrics === undefined
+                  ? ''
+                  : ` · บันทึกผลล่าสุด ${formatDateTime(item.metrics.recordedAt)}`}
+              </span>
               <a
                 href={item.liveUrl}
                 rel="noopener noreferrer"
                 target="_blank"
-                className="text-accent underline"
+                className={CHIP_CLASS}
               >
                 ดูโพสต์
+                <Icon path={ICON.out} className="size-4" />
               </a>
-              {item.metrics === undefined
-                ? ''
-                : ` · บันทึกผลล่าสุด ${formatDateTime(item.metrics.recordedAt)}`}
             </p>
             <ContentMetricsForm
               action={recordContentMetricsAction.bind(null, tenantId, brandId, itemId)}
@@ -390,6 +392,7 @@ export default async function ContentItemPage({
             />
           ))}
           <Link href={`${content}/calendar`} className={buttonClass('ghost')}>
+            <Icon path={ICON.calendar} className="size-4" />
             ดูในปฏิทิน
           </Link>
         </div>

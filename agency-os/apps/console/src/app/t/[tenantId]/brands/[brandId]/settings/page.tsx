@@ -11,7 +11,7 @@ import { brandSettingsAccess } from '../../../../../../server/brand/access';
 import { otherPages } from '../../../../../../server/brand/navigation';
 import { load, membershipOf, requireApi } from '../../../../../../server/request';
 import { BusinessModelSummary } from '../../../../../../ui/business-model-view';
-import { Card } from '../../../../../../ui/components';
+import { Card, CHIP_CLASS, Icon, ICON } from '../../../../../../ui/components';
 import { BrandToolsForm } from '../../../../../../ui/forms/brand-tools-form';
 import { BusinessModelForm } from '../../../../../../ui/forms/business-model-form';
 import { ConnectHelperForm } from '../../../../../../ui/forms/helper-forms';
@@ -79,11 +79,12 @@ export default async function BrandSettingsPage({
       )}
       {others.length === 0 ? null : (
         <Card title="หน้าที่ไม่ได้อยู่ในเมนู">
-          <ul className="space-y-1 text-sm">
+          <ul className="flex flex-wrap gap-2">
             {others.map((page) => (
               <li key={page.href}>
-                <Link href={page.href} className="inline-flex min-h-9 items-center underline">
+                <Link href={page.href} className={CHIP_CLASS}>
                   {page.label}
+                  <Icon path={ICON.forward} className="size-4" />
                 </Link>
               </li>
             ))}
